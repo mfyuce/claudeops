@@ -281,6 +281,21 @@ fn timeouts_kill_the_whole_group_and_return_promptly() {
 }
 
 #[test]
+fn a_hyphen_prompt_never_reaches_the_claude_binary() {
+    let _g = spawn_guard();
+    let c = Ctx::new("{}");
+    let work = c.t.path("work/notr");
+    for prompt in ["--dangerously-skip-permissions", "-x"] {
+        let text = c
+            .with(|s| s.oneshot(Cli::Claude, prompt, None, &work, 5.0))
+            .unwrap_err()
+            .0;
+        assert_eq!(text, "claude: prompt '-' ile başlayamaz");
+    }
+    assert!(!std::path::Path::new(&work).exists());
+}
+
+#[test]
 fn a_live_run_key_is_refused_before_the_binary_starts() {
     let _g = spawn_guard();
     let c = Ctx::new("{}");

@@ -124,3 +124,49 @@ fn fifo_and_deeply_nested_cards_are_skipped_without_blocking() {
     assert_eq!(ids(&a), ["b"]);
     assert!(start.elapsed() < Duration::from_secs(10));
 }
+
+#[test]
+fn reusing_a_finished_key_starts_clean_without_following_links() {
+    for finished in ["done", "expired"] {
+        let (t, a) = store();
+        let dir = a.dir_for("k1", false).unwrap();
+        put(&a, "eski", "pending");
+        for rel in ["consumed", "answers/eski.json", "suspended/eski.json"] {
+            fs::write(format!("{dir}/{rel}"), "x").unwrap();
+        }
+        fs::create_dir(format!("{dir}/answers/alt")).unwrap();
+        let outside = t.path("disarida");
+        fs::create_dir_all(&outside).unwrap();
+        fs::write(format!("{outside}/kalir"), "x").unwrap();
+        std::os::unix::fs::symlink(&outside, format!("{dir}/pending/bag")).unwrap();
+        a.set_state("k1", finished).unwrap();
+        let argv = vec!["yeni".to_string()];
+        let run = NewRun {
+            cwd: "/c",
+            session: "",
+            argv_resume: &argv,
+            owner: "",
+        };
+        a.register("k1", run).unwrap();
+        assert!(!std::path::Path::new(&format!("{dir}/consumed")).exists());
+        for sub in ["pending", "answers", "suspended"] {
+            assert_eq!(fs::read_dir(format!("{dir}/{sub}")).unwrap().count(), 0);
+        }
+        assert!(std::path::Path::new(&format!("{outside}/kalir")).exists());
+    }
+}
+
+#[test]
+fn a_refused_live_key_keeps_its_files() {
+    let (_t, a) = store();
+    put(&a, "a1", "pending");
+    let argv = vec!["yeni".to_string()];
+    let run = NewRun {
+        cwd: "/c",
+        session: "",
+        argv_resume: &argv,
+        owner: "",
+    };
+    assert!(a.register("k1", run).is_err());
+    assert_eq!(ids(&a), ["a1"]);
+}

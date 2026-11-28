@@ -477,6 +477,8 @@ class CliProvider(ABC):
         argv = self.oneshot_argv(prompt, model)
         if argv is None:
             return None
+        if prompt.startswith("-") and prompt != "-":      # konumsal prompt CLI'da bayrak sayılır
+            raise OneshotError(f"{self.name}: prompt '-' ile başlayamaz")
         try:
             os.makedirs(cwd, exist_ok=True)
             res = _run_grouped(argv, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)

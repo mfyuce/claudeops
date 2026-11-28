@@ -333,6 +333,13 @@ impl OneShot<'_, '_> {
         let Some(argv) = self.providers.oneshot_argv(cli, prompt, model) else {
             return Ok(None);
         };
+        if prompt.starts_with('-') && prompt != "-" {
+            // konumsal prompt CLI'da bayrak sayılır
+            return Err(OneshotError(format!(
+                "{}: prompt '-' ile başlayamaz",
+                cli.name()
+            )));
+        }
         self.run_argv(cli.name(), &argv, cwd, timeout).map(Some)
     }
 

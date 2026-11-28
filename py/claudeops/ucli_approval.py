@@ -14,6 +14,7 @@ import hashlib
 import json
 import os
 import re
+import shutil
 import stat
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -115,6 +116,24 @@ def _slot_free(idx: Dict[str, Any], run_key: str) -> bool:
     return isinstance(rec, dict) and rec.get("state") in ("done", "expired")
 
 
+def _clear_run_artifacts(d: str) -> None:
+    """Anahtar yeni koşuya verilirken önceki koşunun `consumed` işareti ve kartları silinir: eski işaret yeni koşuyu
+    sürdürülemez kılar, eski onay kimliği yeni `argv_resume`ye bağlanırdı. Silinemezse `OSError` (kayıt yapılmaz)."""
+    try:
+        os.unlink(os.path.join(d, "consumed"))
+    except FileNotFoundError:
+        pass
+    for sub in ("pending", "suspended", "answers"):
+        p = os.path.join(d, sub)
+        with os.scandir(p) as entries:
+            found = list(entries)
+        for e in found:      # bağlantı İZLENMEZ: bağın kendisi silinir
+            if e.is_dir(follow_symlinks=False):
+                shutil.rmtree(e.path)
+            else:
+                os.unlink(e.path)
+
+
 def register(run_key: str, cwd: str, session: str, argv_resume: List[str], owner: str = "") -> str:
     """Koşuyu kayda alır (`running`) ve dizinini açar. Döner: dizin."""
     d = dir_for(run_key, create=True)
@@ -122,6 +141,7 @@ def register(run_key: str, cwd: str, session: str, argv_resume: List[str], owner
         idx = _load_index_for_overwrite()
         if not _slot_free(idx, run_key):
             raise FileExistsError(errno.EEXIST, "run_key kullanımda", run_key)
+        _clear_run_artifacts(d)
         idx[run_key] = {"cwd": cwd, "session": session, "argv_resume": [str(a) for a in argv_resume],
                         "owner": owner, "created_at": time.time(), "state": "running"}
         atomic_write_json(_index_path(), idx, mode=0o600)

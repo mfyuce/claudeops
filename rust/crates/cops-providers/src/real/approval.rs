@@ -98,6 +98,32 @@ fn read_regular(path: &Path) -> Result<Option<Vec<u8>>, ApprovalError> {
     Ok(Some(raw))
 }
 
+/// `_clear_run_artifacts`: anahtar yeni koşuya verilirken önceki koşunun `consumed` işareti ve kartları silinir
+/// (bağlantı İZLENMEZ); silinemezse hata, kayıt yapılmaz.
+fn clear_run_artifacts(dir: &str) -> Result<(), ApprovalError> {
+    let consumed = format!("{dir}/consumed");
+    match fs::remove_file(&consumed) {
+        Err(e) if e.kind() != io::ErrorKind::NotFound => return Err(os_error(&e, &consumed)),
+        _ => {}
+    }
+    for sub in ["pending", "suspended", "answers"] {
+        let path = format!("{dir}/{sub}");
+        for entry in fs::read_dir(&path).map_err(|e| os_error(&e, &path))? {
+            let entry = entry.map_err(|e| os_error(&e, &path))?;
+            let inner = entry.path();
+            let name = inner.to_string_lossy();
+            let kind = entry.file_type().map_err(|e| os_error(&e, &name))?;
+            if kind.is_dir() {
+                fs::remove_dir_all(&inner)
+            } else {
+                fs::remove_file(&inner)
+            }
+            .map_err(|e| os_error(&e, &name))?;
+        }
+    }
+    Ok(())
+}
+
 #[derive(Clone)]
 pub struct ApprovalStore {
     root: String,
@@ -258,6 +284,7 @@ impl ApprovalStore {
                 run_key,
             ));
         }
+        clear_run_artifacts(&dir)?;
         self.write_index(index)?;
         Ok(dir)
     }
