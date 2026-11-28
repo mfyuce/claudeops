@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 619 | 153 | 466 | 0 |
-| test durumu (159 dosya) | 1985 | 115 | 1870 | 0 |
+| test durumu (160 dosya) | 1990 | 115 | 1875 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -225,31 +225,31 @@ Yok.
 | `providers/base.py::CliProvider.mcp_setup_command` | işlev:454 | kapsam dışı | yok | yok | MCP kaydı ve açılış argümanları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 | `providers/base.py::CliProvider.oneshot_argv` | işlev:466 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
 | `providers/base.py::CliProvider.oneshot` | işlev:473 | kapsam dışı | yok | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
-| `providers/base.py::CliProvider.matches_proc` | işlev:501 | karşılandı | `providers.rs::Cli::detect` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `providers/base.py::CliProvider.extract_name` | işlev:505 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names`<br>`tests/fake_proc.rs::broken_proc_fields` | yok |
-| `providers/base.py::CliProvider.extract_info` | işlev:510 | karşılandı | `providers.rs::Cli::extract_info`<br>`providers.rs::Info` | `golden.rs::provider_detect_and_info` | yok |
-| `providers/base.py::CliProvider.model_choices` | işlev:522 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.refresh_stored_model` | işlev:525 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.permission_modes` | işlev:534 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.effort_levels` | işlev:538 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.model_effort_levels` | işlev:541 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.effort_levels_for` | işlev:551 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.default_permission_mode` | işlev:557 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.preferred_default_model` | işlev:562 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.default_effort` | işlev:567 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.resolve_effort` | işlev:573 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `providers/base.py::CliProvider.mode_status_patterns` | işlev:585 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.busy_status_pattern` | işlev:592 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.background_work` | işlev:602 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.live_busy` | işlev:608 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_tools` | işlev:621 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_context` | işlev:626 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_usage` | işlev:633 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_failed_turns` | işlev:643 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.live_phase` | işlev:648 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
-| `providers/base.py::CliProvider.cyclable_modes` | işlev:657 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
-| `providers/base.py::CliProvider.snapshot_for_live_sid` | işlev:666 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
-| `providers/base.py::CliProvider.discover_live_sid` | işlev:687 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.matches_proc` | işlev:503 | karşılandı | `providers.rs::Cli::detect` | `providers.rs::detect`<br>`golden.rs::provider_detect_and_info`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `providers/base.py::CliProvider.extract_name` | işlev:507 | karşılandı | `providers.rs::Cli::extract_name` | `tests/fake_proc.rs::discovers_each_cli_and_names`<br>`tests/fake_proc.rs::broken_proc_fields` | yok |
+| `providers/base.py::CliProvider.extract_info` | işlev:512 | karşılandı | `providers.rs::Cli::extract_info`<br>`providers.rs::Info` | `golden.rs::provider_detect_and_info` | yok |
+| `providers/base.py::CliProvider.model_choices` | işlev:524 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.refresh_stored_model` | işlev:527 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.permission_modes` | işlev:536 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.effort_levels` | işlev:540 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.model_effort_levels` | işlev:543 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.effort_levels_for` | işlev:553 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.default_permission_mode` | işlev:559 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.preferred_default_model` | işlev:564 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.default_effort` | işlev:569 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.resolve_effort` | işlev:575 | kapsam dışı | yok | yok | açılış argv/env ve model/effort/izin kuralları. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `providers/base.py::CliProvider.mode_status_patterns` | işlev:587 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.busy_status_pattern` | işlev:594 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.background_work` | işlev:604 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.live_busy` | işlev:610 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_tools` | işlev:623 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_context` | işlev:628 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_usage` | işlev:635 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_failed_turns` | işlev:645 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.live_phase` | işlev:650 | kapsam dışı | yok | yok | `/api/status` satır alanları (durum dosyası/transkript). İz: T1 (durum) |
+| `providers/base.py::CliProvider.cyclable_modes` | işlev:659 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
+| `providers/base.py::CliProvider.snapshot_for_live_sid` | işlev:668 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
+| `providers/base.py::CliProvider.discover_live_sid` | işlev:689 | kapsam dışı | yok | yok | devam/devir/canlı model değiştirme. İz: T4 (yaşam döngüsü) |
 
 ### `py/claudeops/providers/claude_provider.py`
 
@@ -1603,6 +1603,16 @@ Yok.
 | `test_rsprov_g10_oneshot.py::UcliOneshot.test_fifo_key_file_does_not_block` | 63 | kapsam dışı | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
 | `test_rsprov_g10_oneshot.py::UcliOneshot.test_missing_key_file_and_directory_mean_no_key` | 82 | kapsam dışı | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
 | `test_rsprov_g10_oneshot.py::UcliOneshot.test_unopenable_cwd` | 88 | kapsam dışı | yok | tek atımlık model çağrısı. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+
+### `py/tests/test_rsprov_g10_reuse.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_rsprov_g10_reuse.py::Reuse.test_finished_key_reuse_starts_clean` | 27 | kapsam dışı | yok | biten onay anahtarının yeniden kullanımı ve '-' ile başlayan prompt. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+| `test_rsprov_g10_reuse.py::Reuse.test_symlink_inside_is_removed_not_followed` | 35 | kapsam dışı | yok | biten onay anahtarının yeniden kullanımı ve '-' ile başlayan prompt. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+| `test_rsprov_g10_reuse.py::Reuse.test_live_run_files_are_kept` | 45 | kapsam dışı | yok | biten onay anahtarının yeniden kullanımı ve '-' ile başlayan prompt. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+| `test_rsprov_g10_reuse.py::Reuse.test_unremovable_artifact_refuses_registration` | 52 | kapsam dışı | yok | biten onay anahtarının yeniden kullanımı ve '-' ile başlayan prompt. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
+| `test_rsprov_g10_reuse.py::HyphenPrompt.test_hyphen_prompt_is_refused_before_spawn` | 61 | kapsam dışı | yok | biten onay anahtarının yeniden kullanımı ve '-' ile başlayan prompt. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T10 (değnekçi) |
 
 ### `py/tests/test_rsprov_g1_fixes.py`
 

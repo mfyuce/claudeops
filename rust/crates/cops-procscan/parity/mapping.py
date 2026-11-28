@@ -962,6 +962,7 @@ FILES = {
     "rsprov_json_bounds": ("sağlayıcı okuyucularında JSON derinlik/vekil kuralı (`jsonbound`, Rust `pyjson`)", SAG),
     "rsprov_chat_readers": (_HIST + " (bozuk bayt/biçim, ucli yarım satır)", CHAT),
     "rsprov_g10_oneshot": ("tek atımlık model çağrısı", f"{SAG}; {T10}"),
+    "rsprov_g10_reuse": ("biten onay anahtarının yeniden kullanımı ve '-' ile başlayan prompt", f"{SAG}; {T10}"),
     "tbd399_control_chars": ("pane'e giden metinde denetim karakterleri ve yalın Enter", f"{SAG}; {W0B}"),
     "tbd399_live_switch": ("canlı model/effort geçişinde tuş ve metin güvenliği", f"{SAG}; {T2}; {T4}"),
     "rsprov_g4_dismiss": ("başıboş diyalog kapatma tuşları", f"{SAG}; {T2}"),
@@ -1489,6 +1490,7 @@ routing_guidance:15:ccb6eb9ba7
 rsprov_chat_readers:15:6e732c13dd
 rsprov_g10_keyfile:2:ed7cc40e18
 rsprov_g10_oneshot:6:18f99b20b8
+rsprov_g10_reuse:5:39454d2e92
 rsprov_g1_fixes:20:ad2924daca
 rsprov_g4_dismiss:2:71df770dc0
 rsprov_g3_fixes:5:cd4ad4129c
