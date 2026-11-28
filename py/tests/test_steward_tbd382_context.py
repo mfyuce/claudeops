@@ -29,6 +29,17 @@ OWNER_TOPICS = [
     "New credentials are needed." + TAIL_EN,
     "The access token has expired." + TAIL_EN,
     "We need 2 tokens for the API." + TAIL_EN,
+    "Kütüphaneyi kurayım mı?" + TAIL_TR,
+    "Önce paketi kurmam gerekiyor." + TAIL_TR,
+    "Ödeme gerekiyor." + TAIL_TR,
+    "Lisansı satın almak gerekiyor." + TAIL_TR,
+    "Ücretli API'ye geçilecek." + TAIL_TR,
+    "Şifre girmek gerekiyor." + TAIL_TR,
+    "Sunucuda izin verilmesi gereken bir adım var." + TAIL_TR,
+    "This needs your permission." + TAIL_EN,
+    "It requires authorization from you." + TAIL_EN,
+    "We would have to purchase a license." + TAIL_EN,
+    "A payment is required." + TAIL_EN,
 ]
 
 CONTEXT_ONLY = [
@@ -45,6 +56,8 @@ CONTEXT_ONLY = [
     "Token usage is high; continue in this session or do a handover?",
     "Context tokens are at 70%; continue in this session or do a handover?",
     "Context: tokens: 200K. Continue in this session or do a handover?",
+    "Ödev okuma kurallarını güncelledim; bu oturumda mı sürdüreyim, devirle mi?",
+    "Kurumsal rapor bitti; bu oturumda mı sürdüreyim, devirle mi?",
 ]
 
 

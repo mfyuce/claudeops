@@ -3811,10 +3811,18 @@ _CTX_TOKEN_MEASURE_RE = re.compile(
     r"|\btokens?\s*[:=]\s*~?\d+(?:[.,]\d+)?\s*[km](?!\w)", re.I)
 
 
+# `OWNER_ONLY_RE`nin kaçırdığı sahip konuları (kurulum, harcama, yetki). Yalnız bağlam sorusu yolunda: genel kapı genişlemez.
+_CTX_OWNER_EXTRA_RE = re.compile(
+    r"\bkur(?:ay[ıi]m|al[ıi]m|sam|sak)\b|\bkurma(?:m|l[ıi]|m[ıi]z)\w*|\böde(?:me|y|n)\w*|\bsat[ıi]n\s*al\w*|\bücretli\b"
+    r"|\bşifre\w*|\bizin\s+ver\w*|\bpermissions?\b|\bauthori[sz](?:e|ed|ation)\b|\bauthority\b|\bpurchas\w*"
+    r"|\bpay(?:ments?|ing)?\b|\bbuy(?:ing)?\b", re.I)
+
+
 def _context_owner_topic(text: str) -> bool:
     """SAF (TBD#382). Metin sahibe ait bir konu (`OWNER_ONLY_RE`: kurulum, harcama, parola/token/yetki, silme, force) geçiriyor
     mu; bağlam ölçüsü olarak geçen "token" sayılmaz."""
-    return bool(OWNER_ONLY_RE.search(_CTX_TOKEN_MEASURE_RE.sub(" ", text or "")))
+    rest = _CTX_TOKEN_MEASURE_RE.sub(" ", text or "")
+    return bool(OWNER_ONLY_RE.search(rest) or _CTX_OWNER_EXTRA_RE.search(rest))
 
 
 def is_context_question(text: str) -> bool:

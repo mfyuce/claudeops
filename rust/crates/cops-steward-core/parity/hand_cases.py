@@ -1256,6 +1256,10 @@ CTXQ = ["Bağlam 210K token oldu.", "~910K token'lık okuma.", "Bağlam 210K/300
 for a in CTXQ:
     add("_context_owner_topic", {"text": a})
     add("is_context_question", {"text": a + TAIL})
+for a in ["Paketi kurayım mı?", "Önce kurmam gerekiyor.", "KURMALIYIM", "Ödeme gerek.", "ödev kuralı", "Kurumsal rapor.", "satın almak lazım", "SATINALMA", "Ücretli API.",
+          "Şifre gir.", "ŞİFRE", "izin verilmesi gerek", "İzin ver.", "permission", "authorized", "authority", "purchase it", "payment", "payload", "buy it", "busybox"]:
+    add("_context_owner_topic", {"text": a})
+    add("is_context_question", {"text": a + TAIL})
 for extra in [{"options": ["paketi kur (sudo)", "bırak"]}, {"options": ["210K token sonra", "şimdi"]}, {"detail": "Durum: API harcaması."}, {"detail": "Bağlam 210K token."},
               {"extra_texts": ["Parola dosyasını okuyayım mı?"]}, {"prev_texts": ["Yetki vereyim mi?"]}, {"options": ["commit et"]}, {}]:
     for tokens in (1000, 290000):
