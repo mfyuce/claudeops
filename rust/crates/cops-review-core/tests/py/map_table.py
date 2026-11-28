@@ -199,6 +199,7 @@ classes("test_review", _runner, "TestClaudeArgv TestCodexArgv TerminateReapsTest
 classes("test_review_anthropic", CORE, "TestAnthropicCost")
 classes("test_review_anthropic", _runner, "TestTrialComplete")
 classes("test_review_bad_records", CORE, "BadRecordTest CorruptStoreTest")
+classes("test_review_redact_credentials", CORE, "ReviewRedactCredentialsTests")
 tests("test_review_bad_records.CorruptStoreTest", out(ST, "`steward._corrupt_backup`; review payı `store.rs::backed_up`"),
       "corrupt_backup_not_repeated")
 classes("test_review_backlog", CORE, "BacklogTest")

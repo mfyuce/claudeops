@@ -247,6 +247,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-credmask"
+version = "0.1.0"
+dependencies = [
+ "regex",
+]
+
+[[package]]
 name = "cops-ep-state"
 version = "0.1.0"
 dependencies = [
@@ -373,6 +380,7 @@ name = "cops-review-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "cops-credmask",
  "cops-state",
  "libc",
  "regex",
@@ -397,6 +405,7 @@ name = "cops-steward-core"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "cops-credmask",
  "fancy-regex",
  "flate2",
  "indexmap",

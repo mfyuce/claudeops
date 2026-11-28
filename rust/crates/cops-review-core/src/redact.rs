@@ -172,5 +172,5 @@ pub fn redact_secrets(text: &str, learned: &[String]) -> String {
             re.replace_all(&out, regex::NoExpand(MASK)).into_owned()
         };
     }
-    out
+    cops_credmask::mask_credentials(&out)
 }
