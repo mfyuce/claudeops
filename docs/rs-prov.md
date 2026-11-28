@@ -271,6 +271,16 @@ Python 31 MB.
 - Not (soru değil, açık kalan): TBD#401 `endpoint` alanını sınırlamadı; `/api/io/ask` izinli bir anahtar adını (ör.
   `ANTHROPIC_API_KEY`) çağıranın verdiği adrese hâlâ gönderebilir.
 
+## 28 Kas akşam: `main` birleşiminden sonra kapanan kalanlar
+- Gerçek `ProjectDirs`: `real::probe::HomeProjects` (kodlama rs/proc `encode_cwd`); testlerdeki iki kopya kaldırıldı
+  (`real_fs::project_dirs_encode_cwd_like_python`).
+- Aşağıdaki gruplarda "testsiz" diye geçen şu yollar artık sınanıyor: 64 MiB üstü hata kaydı
+  (`real_bg_record::an_oversized_failed_turn_record_is_counted_without_its_error`), WAL SQLite Python paritesi
+  (`real_fs::wal_databases_read_the_same_as_python`), maliyet defteri yaz saati paritesi
+  (`real_ledger::day_start_and_date_ms_match_python_across_dst`), IPv6, `https://` vekil, sistem kökü (`real_http`).
+- Açık kalan: saat dilimsiz damga sabit UTC farkıyla yorumlanır (yaz saatli dilimde kayabilir; bağlayan uç `Clock`u
+  buna göre kurmalı).
+
 ## Parite testinde bakılacak bilinen farklar / şüpheler
 Parite testinde kayıtlı ayrışmalar yukarıdaki "Parite" bölümünde. Açık kalanlar:
 - Gerçek tmux ile Python'a karşı (paritenin dışında, `tests/real_pane.rs`): bilinçli tek fark özel tuşta maske denetimi
