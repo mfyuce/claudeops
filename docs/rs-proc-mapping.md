@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 564 | 153 | 411 | 0 |
-| test durumu (130 dosya) | 1728 | 115 | 1613 | 0 |
+| test durumu (130 dosya) | 1729 | 115 | 1614 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -660,15 +660,15 @@ Yok.
 
 | Python | Tür:satır | Durum | Rust | Parite testi | Not / gerekçe ve iz |
 |---|---|---|---|---|---|
-| `paths.py::HOME` | sabit:6 | karşılandı | `lib.rs::Config.claude_dir`<br>`lib.rs::Config::from_env` | `run.py:scan_sessions` | `HOME` yoksa Rust `None` (Python parola veritabanına düşer) |
-| `paths.py::CLAUDE_DIR` | sabit:7 | karşılandı | `lib.rs::Config.claude_dir`<br>`lib.rs::Config::from_env` | `run.py:scan_sessions` | `HOME` yoksa Rust `None` (Python parola veritabanına düşer) |
-| `paths.py::_test_code_loaded` | işlev:10 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
-| `paths.py::_under_test_runner` | işlev:25 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
-| `paths.py::CLAUDEOPS_DIR` | sabit:46 | karşılandı | `lib.rs::Config::from_env` | `run.py:scan_agy_learned` | yalnız canlı parite `CLAUDEOPS_DIR` ile koşar; test yalıtımı kuralı `_under_test_runner` satırında |
-| `paths.py::STATE_DIR` | sabit:52 | karşılandı | `needs_ho.rs::NeedsHo.state_dir`<br>`needs_ho.rs::NeedsHo::new` | `tests/needs_ho_git.rs::git_signals_and_baseline`<br>`run.py:needs_ho_repos` | dizini çağıran verir |
-| `paths.py::_LateTestImportGuard` | sınıf:55 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
-| `paths.py::_LateTestImportGuard.__init__` | işlev:61 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
-| `paths.py::_LateTestImportGuard.find_spec` | işlev:64 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
+| `paths.py::HOME` | sabit:7 | karşılandı | `lib.rs::Config.claude_dir`<br>`lib.rs::Config::from_env` | `run.py:scan_sessions` | `HOME` yoksa Rust `None` (Python parola veritabanına düşer) |
+| `paths.py::CLAUDE_DIR` | sabit:8 | karşılandı | `lib.rs::Config.claude_dir`<br>`lib.rs::Config::from_env` | `run.py:scan_sessions` | `HOME` yoksa Rust `None` (Python parola veritabanına düşer) |
+| `paths.py::_test_code_loaded` | işlev:11 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
+| `paths.py::_under_test_runner` | işlev:26 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
+| `paths.py::CLAUDEOPS_DIR` | sabit:47 | karşılandı | `lib.rs::Config::from_env` | `run.py:scan_agy_learned` | yalnız canlı parite `CLAUDEOPS_DIR` ile koşar; test yalıtımı kuralı `_under_test_runner` satırında |
+| `paths.py::STATE_DIR` | sabit:53 | karşılandı | `needs_ho.rs::NeedsHo.state_dir`<br>`needs_ho.rs::NeedsHo::new` | `tests/needs_ho_git.rs::git_signals_and_baseline`<br>`run.py:needs_ho_repos` | dizini çağıran verir |
+| `paths.py::_LateTestImportGuard` | sınıf:56 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
+| `paths.py::_LateTestImportGuard.__init__` | işlev:62 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
+| `paths.py::_LateTestImportGuard.find_spec` | işlev:65 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
 | `paths.py::_install_late_test_guard` | işlev:77 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
 | `paths.py::REPO_DIR` | sabit:93 | kapsam dışı | yok | yok | açılış/koruma yolu sabitleri. İz: T4 (yaşam döngüsü) |
 | `paths.py::ROSTER_TSV` | sabit:95 | kapsam dışı | yok | yok | durum dizini çözümü, test yalıtımı ve durum dosyaları. İz: W0-a durum (rs/state) |
@@ -1299,9 +1299,10 @@ Yok.
 | `test_paths_isolation.py::LateTestImportTest.test_unittest_after_live_dir_refused` | 62 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
 | `test_paths_isolation.py::LateTestImportTest.test_repo_test_module_after_live_dir_refused` | 68 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
 | `test_paths_isolation.py::LateTestImportTest.test_plain_imports_still_work` | 73 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
-| `test_paths_isolation.py::LateTestImportTest.test_real_dir_opt_in_allows_unittest` | 78 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
-| `test_paths_isolation.py::IsolationTest.test_state_dir_is_not_live_under_runner` | 84 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
-| `test_paths_isolation.py::IsolationTest.test_runner_detection` | 89 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+| `test_paths_isolation.py::LateTestImportTest.test_importlib_not_preloaded_does_not_recurse` | 78 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+| `test_paths_isolation.py::LateTestImportTest.test_real_dir_opt_in_allows_unittest` | 85 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+| `test_paths_isolation.py::IsolationTest.test_state_dir_is_not_live_under_runner` | 91 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+| `test_paths_isolation.py::IsolationTest.test_runner_detection` | 96 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
 
 ### `py/tests/test_proc07_io_ucli_not_fleet.py`
 
