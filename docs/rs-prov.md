@@ -3904,4 +3904,11 @@ Testler: `cops-providers/tests/depth_bound.rs`, `parity_settings::too_deep_setti
 | Python testi | Rust testi / neden gereksiz | durum |
 |---|---|---|
 | `BackendLastGood.test_too_deep_document_keeps_last_good` (py/tests/test_state_backend_last_good.py) | `cops-state` derin belgeyi ayrıştırmaz, son iyi kip kalır (`depth_bound.rs` sınırı sabitler); ayrı vaka yok | karşılandı (dolaylı) |
+SearXNG'nin üç okuyucusu da `jsonbound` kullanır (29 Kas); derin JSON'da `RecursionError` kaçırıyordu. Rust eşi
+`cops-providers/src/real/searxng.rs` zaten `pyjson` ile ayrıştırıyor (512 üstü ayrıştırılamaz).
+| Python testi | Rust testi / neden gereksiz | durum |
+|---|---|---|
+| `DeepJsonReadersTests.test_state_file` (py/tests/test_searxng.py) | `pyjson` sınırı `depth_bound.rs`; ayrı vaka yok | karşılandı (dolaylı) |
+| `DeepJsonReadersTests.test_search_probe_body` (py/tests/test_searxng.py) | aynı | karşılandı (dolaylı) |
+| `DeepJsonReadersTests.test_inspect_output` (py/tests/test_searxng.py) | aynı | karşılandı (dolaylı) |
 

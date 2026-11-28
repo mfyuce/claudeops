@@ -34,7 +34,6 @@ import fcntl
 import getpass
 import hashlib
 import http.client
-import json
 import os
 import re
 import secrets
@@ -50,6 +49,7 @@ from dataclasses import dataclass
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
 from .atomic_json import atomic_write_json, file_lock
+from . import jsonbound as _jsonbound
 from . import preview
 from .childgroup import _run_grouped
 from .diaglog import diag_log
@@ -206,7 +206,7 @@ def inspect_box() -> Box:
             return Box()
         raise DockerUnavailable(_tail(res.stderr or res.stdout) or f"inspect rc={res.returncode}")
     try:
-        info = json.loads(res.stdout)[0]
+        info = _jsonbound.loads(res.stdout)[0]
         labels = (info.get("Config") or {}).get("Labels") or {}
         state = info.get("State") or {}
         binds = ((info.get("HostConfig") or {}).get("PortBindings") or {}).get(f"{CONTAINER_PORT}/tcp") or [{}]
@@ -251,7 +251,7 @@ def json_search_works(port: int, timeout: float = 25.0) -> Tuple[bool, str]:
     if status != 200:
         return False, f"http_{status}"
     try:
-        ok = isinstance(json.loads(body).get("results"), list)
+        ok = isinstance(_jsonbound.loads(body).get("results"), list)
     except (ValueError, AttributeError):
         ok = False
     return ok, "" if ok else "bad_json"
@@ -272,7 +272,7 @@ def _wait_healthy(port: int, seconds: float) -> bool:
 def _read_state() -> Dict[str, Any]:
     try:
         with open(_state_path(), encoding="utf-8") as f:
-            d = json.load(f)
+            d = _jsonbound.load(f)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
