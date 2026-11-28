@@ -218,6 +218,35 @@ class Apply(_Tmp):
         self.assertFalse(ws._consume_fresh_start("p", "default"))
         self.assertIn("no_work_reopen", [e["event"] for e in sw.tail_log(20)])
 
+    def close(self, name):
+        """"iş yok" devri bitti, oturum durdu: motorun `stop` + `pause` yükü."""
+        act = sw.Action("stop", name, "x", {"pause": {"project": name, "reason": snw.NO_WORK_REASON}})
+        with mock.patch.object(ws, "_act", lambda *a, **k: {"ok": True}), mock.patch.object(ws, "_target", lambda *a, **k: None):
+            ws._apply(act, sw.Config(enabled=True), sw.load_projects())
+
+    def test_cadence_project_stays_planned_after_no_work_close(self):
+        # 28 Kas buweb (cadence 720): "iş yok" kapanışı paused yapınca 12 saatlik tur ölüyordu
+        sw.upsert_project("buweb", phase="planned", cadence_minutes=720, notes="eski not")
+        self.close("buweb")
+        p = sw.load_projects()["buweb"]
+        self.assertEqual(p.phase, "planned")                                  # paused yalnız sahip kararı
+        self.assertIn("eski not", p.notes)
+        self.assertIn(f"[kapandı ", p.notes)
+        self.assertNotIn("buweb", sw.load_state().get("no_work_paused") or {})
+        self.assertTrue(ws._consume_fresh_start("buweb", "default"))          # sıradaki tur yine YENİ konuşma (`--new`)
+
+    def test_manual_only_project_is_still_paused_after_no_work_close(self):
+        sw.upsert_project("m", phase="planned", cadence_minutes=0)
+        self.close("m")
+        self.assertEqual(sw.load_projects()["m"].phase, "paused")
+        self.assertIn("m", sw.load_state()["no_work_paused"])
+        self.assertFalse(ws._consume_fresh_start("m", "default"))             # bayrağı yeniden açılış (`no_work_reopen`) koyar
+
+    def test_owner_paused_cadence_project_stays_paused(self):
+        sw.upsert_project("o", phase="paused", cadence_minutes=720)
+        self.close("o")
+        self.assertEqual(sw.load_projects()["o"].phase, "paused")
+
     def test_manual_pause_is_not_reopened_by_directive(self):
         sw.upsert_project("q", phase="paused", cadence_minutes=0)
         self.assertFalse(ws._no_work_directive_reopen(sw.load_projects()["q"], "default"))

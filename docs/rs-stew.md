@@ -1003,9 +1003,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2033 satır)
+### Python testleri (2036 satır)
 
-Test satırı özeti: 2033 satır; doğrudan açık (aşağıda `AÇIK`) 204; parite ile bağlı olup crate dışı çağrısı da olan 857, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 99. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2036 satır; doğrudan açık (aşağıda `AÇIK`) 204; parite ile bağlı olup crate dışı çağrısı da olan 860, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 99. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2374,6 +2374,9 @@ Test satırı özeti: 2033 satır; doğrudan açık (aşağıda `AÇIK`) 204; pa
 | `test_steward_nowork.Reopen.test_triggers` | AÇIK (taşınmadı ya da kısmen): `plan_no_work_reopen` tetikleyicileri; `steward_nowork.py`; saf planlayıcı, bu crate yalnız steward.py, iz T10 |
 | `test_steward_nowork.Reopen.test_no_trigger_no_reopen` | AÇIK (taşınmadı ya da kısmen): `plan_no_work_reopen` tetikleyicileri; `steward_nowork.py`; saf planlayıcı, bu crate yalnız steward.py, iz T10 |
 | `test_steward_nowork.Apply.test_directive_reopens_only_no_work_paused` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, steward.load_state, steward.save_state, steward.tail_log, web_steward._consume_fresh_start (+1) |
+| `test_steward_nowork.Apply.test_cadence_project_stays_planned_after_no_work_close` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+21); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, steward.load_state, web_steward._apply, web_steward._consume_fresh_start |
+| `test_steward_nowork.Apply.test_manual_only_project_is_still_paused_after_no_work_close` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+21); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, steward.load_state, web_steward._apply, web_steward._consume_fresh_start |
+| `test_steward_nowork.Apply.test_owner_paused_cadence_project_stays_paused` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::from_dict_drops_unknown_and_requires (+21); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, web_steward._apply |
 | `test_steward_nowork.Apply.test_manual_pause_is_not_reopened_by_directive` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+13); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, web_steward._no_work_directive_reopen |
 | `test_steward_nowork.LessonContext.test_undelivered_lesson_blocks_close_and_reopens` | AÇIK (taşınmadı ya da kısmen): `web_steward._close_ctx` ders kümesi (yalnız `pending`); G/Ç katmanı taşınmadı, iz T10 |
 | `test_steward_nowork.LessonContext.test_sent_or_failed_lesson_neither_blocks_nor_reopens` | AÇIK (taşınmadı ya da kısmen): `web_steward._close_ctx` ders kümesi (yalnız `pending`); G/Ç katmanı taşınmadı, iz T10 |

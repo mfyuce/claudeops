@@ -164,8 +164,10 @@ class DeliverTest(_Tmp):
         self.assertIn("keepwarm zinciri: 3 dürtmede iş yok", p.notes)
         self.assertIn("eski not", p.notes)
         self.assertEqual(notes, [])                                              # ntfy yok
-        # "iş yok" kapatması (kendi yeniden açılış tetikleyicileri var) paused yapar
+        # cadence 0 projede "iş yok" kapatması (kendi yeniden açılış tetikleyicileri var) paused yapar
         from claudeops import steward_nowork as snw
+        sw.upsert_project("cli", cadence_minutes=0)
+        proj = {"cli": sw.load_projects()["cli"]}
         act2 = sw.Action("stop", "cli", "x", {"pause": {"project": "cli", "reason": snw.NO_WORK_REASON}})
         with mock.patch.object(web_steward, "_act", lambda *a, **k: {"ok": True}), mock.patch.object(web_steward, "_notify", lambda c, m: None), \
                 mock.patch.object(web_steward, "_target", lambda *a, **k: None):
