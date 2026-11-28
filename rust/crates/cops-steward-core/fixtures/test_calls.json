@@ -4141,6 +4141,13 @@
 "marker_next_work",
 "scan_markers"
 ],
+"test_stated_next.Helper.test_none_with_reason_is_not_work": [
+"_is_no_work_value",
+"_unwrap_ticks",
+"marker_next_work",
+"next_none_stated",
+"scan_markers"
+],
 "test_stated_next.IdleNudge.test_chain_limit_still_applies": [
 "_bare_marker",
 "_is_no_work_value",
@@ -4164,6 +4171,25 @@
 "needs_ho.rfh_marker_in",
 "next_line",
 "next_none_stated",
+"owner_wait",
+"plan_claude_idle",
+"scan_markers",
+"turn_failed",
+"waiting_for_gate"
+],
+"test_stated_next.IdleNudge.test_none_with_reason_gets_no_nudge": [
+"_bare_marker",
+"_done_at_line_end",
+"_is_no_work_value",
+"_last_next_line",
+"_unwrap_ticks",
+"bg_blocks_message",
+"idle_finish_marker",
+"marker_next_work",
+"needs_ho.rfh_marker_in",
+"next_line",
+"next_none_stated",
+"next_work_hint",
 "owner_wait",
 "plan_claude_idle",
 "scan_markers",
@@ -9829,6 +9855,86 @@
 "test_steward_core_b.TourDeliveryTest.test_short_tour_inline": [],
 "test_steward_core_b.UcliStuckLadderTest.test_ladder": [],
 "test_steward_core_b.UcliStuckLadderTest.test_shorten_helper": [],
+"test_steward_cred_mask.MaskRecords.test_detail_set_later_and_options_are_masked": [
+"_from_dict",
+"_mask_credentials",
+"_pp",
+"_question_sentences",
+"_secret_like",
+"_words",
+"add_question",
+"add_question_ex",
+"find_answered_duplicate",
+"find_answered_hold",
+"find_open_same_ask",
+"find_open_similar",
+"find_open_topic",
+"normalize_options",
+"paths_for",
+"set_question_detail",
+"topic_tokens"
+],
+"test_steward_cred_mask.MaskRecords.test_question_and_answer_are_masked_on_record": [
+"_from_dict",
+"_mask_credentials",
+"_pp",
+"_question_sentences",
+"_secret_like",
+"_words",
+"add_question",
+"add_question_ex",
+"answer_question",
+"find_answered_duplicate",
+"find_answered_hold",
+"find_open_same_ask",
+"find_open_similar",
+"find_open_topic",
+"is_defer_answer",
+"normalize_options",
+"paths_for",
+"resolve_answer",
+"topic_tokens"
+],
+"test_steward_cred_mask.MaskRecords.test_same_question_still_deduplicated": [
+"_from_dict",
+"_mask_credentials",
+"_pp",
+"_question_sentences",
+"_secret_like",
+"_words",
+"add_question_ex",
+"find_answered_duplicate",
+"find_answered_hold",
+"find_open_same_ask",
+"find_open_similar",
+"find_open_topic",
+"normalize_options",
+"paths_for",
+"topic_tokens"
+],
+"test_steward_cred_mask.MaskText.test_idempotent": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_keyword_with_separator": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_long_unbroken_token_is_linear": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_plain_text_untouched": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_pwd_user_value": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_same_user_and_password": [
+"_mask_credentials"
+],
 "test_steward_ctx.ContextQuestionTest.test_classifier": [
 "_context_owner_topic",
 "is_context_question"
@@ -37821,6 +37927,27 @@
 "undelivered_answers",
 "world_for"
 ],
+"test_steward_nowork.Apply.test_cadence_project_stays_planned_after_no_work_close": [
+"World.host_of",
+"World.resolve",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"derived_of",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
 "test_steward_nowork.Apply.test_directive_reopens_only_no_work_paused": [
 "_from_dict",
 "_log_dedup",
@@ -37836,6 +37963,27 @@
 "upsert_project",
 "valid_name"
 ],
+"test_steward_nowork.Apply.test_manual_only_project_is_still_paused_after_no_work_close": [
+"World.host_of",
+"World.resolve",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"derived_of",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
 "test_steward_nowork.Apply.test_manual_pause_is_not_reopened_by_directive": [
 "_from_dict",
 "_pp",
@@ -37849,6 +37997,27 @@
 "services_path",
 "upsert_project",
 "valid_name"
+],
+"test_steward_nowork.Apply.test_owner_paused_cadence_project_stays_paused": [
+"World.host_of",
+"World.resolve",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"derived_of",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
 ],
 "test_steward_nowork.ChainStopIsExact.test_pause_payload_stop_passes_exact": [
 "World.resolve",

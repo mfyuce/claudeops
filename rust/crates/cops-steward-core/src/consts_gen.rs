@@ -49,6 +49,12 @@ pub const RESERVED_IDS: &[&str] = &["all", "default", "service", "services", "st
 pub const BRAIN_PREFIX: &str = "degnekci";
 pub const P_HOST_STATE_KEYS: &[&str] = &["ho_pending", "ho_close", "ho_pause", "ho_dialog", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred"];
 pub const P_PROJECT_TEXT_FIELDS: &[&str] = &["goal", "model", "effort", "last_directive"];
+pub const CRED_MASK: &str = "[parola maskelendi]";
+pub static P_CRED_KEY_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?:^|(?<=[^A-Za-z]))(?:[Pp]ass(?:word|wd)|PASS(?:WORD|WD)|[Pp]wd|PWD|[Pp]arola|PAROLA|[Şş]ifre|ŞİFRE|[Ss]ifre|SIFRE)[A-Za-zçğıöşüÇĞİÖŞÜ]{0,6}[\\\"'`]{0,2}[ \\t]{0,8}[:=][ \\t]{0,8}[\\\"'`]{0,2}").expect("_CRED_KEY_RE"));
+pub static P_CRED_PWD_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?:^|(?<=[^A-Za-z]))(?:pwd|PWD|Pwd)[ \\t]{1,8}[^ \\t\\r\\n]{1,64}[ \\t]{1,8}[\\\"'`]{0,2}").expect("_CRED_PWD_RE"));
+pub static P_CRED_VALUE_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("[^ \\t\\r\\n\\\"'`]{1,129}").expect("_CRED_VALUE_RE"));
+pub const P_CRED_SAME_MARK: &str = "(kullanıcı adı ve parola aynı)";
+pub const P_CRED_SYMBOLS: &str = "!@#$%^&*+=?|";
 pub const DEFER_SECONDS: i64 = 86400;
 pub static P_DEFER_ANSWER_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)^\\W*(?:sonra|şimdi değil|simdi degil|daha sonra|sonra bakarım|sonra veririm|bekle|tbd|later|not now|kararları şimdi vereceğim|kararlari simdi vereceğim|kararları sonra vereceğim|şimdi vereceğim|simdi vereceğim|kararlari (?:simdi|sonra) verecegim|simdi verecegim)\\W*$").expect("_DEFER_ANSWER_RE"));
 pub const REASK_WINDOW_SECONDS: i64 = 43200;
@@ -205,8 +211,8 @@ pub static P_DATED_TAIL_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Reg
 pub static P_AJ_CHILD_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("_aj\\d+$").expect("_AJ_CHILD_RE"));
 pub static P_NEXT_NOTE_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)(?:sıradaki|siradaki|next)\\s*(?:iş|is|adım|adim|step|task)?\\s*[:：]\\s*(.+)").expect("_NEXT_NOTE_RE"));
 pub const P_NO_WORK_VALUES: &[&str] = &["-", "bitti", "done", "n/a", "none", "yok", "–", "—"];
-pub static P_NEXT_DONE_VALUE_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?i)^[`*_\\s]*(?:[-—–][`*_\\s.,;:!]*$|(?:n/a|bitti|done)[`*_]*(?:\\s*$|[.,;:!](?=[`*_\\s]|$)|\\s*\\(|\\s+[-—–]\\s))").expect("_NEXT_DONE_VALUE_RE"));
-pub static P_NEXT_DONE_THEN_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?is)^[`*_\\s]*(?:bitti|done)[`*_]*(?:\\s*[.,;:!]|\\s+[-—–])[`*_\\s]*(?:şimdi|s[ıi]rada(?:ki)?|next|now|then)(?![^\\W\\d_])(?:\\s+(?:iş|is|adım|adim|step|task)(?![^\\W\\d_]))?[`*_\\s]*(?:[:：][`*_\\s]*)?(?P<rest>(?=.*[^\\W_])\\S.*)$").expect("_NEXT_DONE_THEN_RE"));
+pub static P_NEXT_DONE_VALUE_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?i)^[`*_\\s]*(?:[-—–][`*_\\s.,;:!]*$|(?:yok|none|n/a|bitti|done)[`*_]*(?:\\s*$|[.,;:!](?=[`*_\\s]|$)|\\s*\\(|\\s+[-—–]\\s))").expect("_NEXT_DONE_VALUE_RE"));
+pub static P_NEXT_DONE_THEN_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?is)^[`*_\\s]*(?:yok|none|bitti|done)[`*_]*(?:\\s*[.,;:!]|\\s+[-—–])[`*_\\s]*(?:şimdi|s[ıi]rada(?:ki)?|next|now|then)(?![^\\W\\d_])(?:\\s+(?:iş|is|adım|adim|step|task)(?![^\\W\\d_]))?[`*_\\s]*(?:[:：][`*_\\s]*)?(?P<rest>(?=.*[^\\W_])\\S.*)$").expect("_NEXT_DONE_THEN_RE"));
 pub static P_NEXT_IDLE_REST_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)^(?:yok|none|nothing|iş yok|no work|bekliyor|bekleniyor|beklemede|waiting|wait|idle)").expect("_NEXT_IDLE_REST_RE"));
 pub static P_DONE_TEXT_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?<![-\\w])STEWARD-DONE(?![-\\w])").expect("_DONE_TEXT_RE"));
 pub static P_NEGATED_TAIL_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)[\\s,;:.]*(?:demiyorum|demedim|değil|degil|diyemem|diyemiyorum|not true|isn't|is not)").expect("_NEGATED_TAIL_RE"));

@@ -3,6 +3,7 @@
 
 use crate::consts_gen::*;
 use crate::identity::{self, OwnedElsewhere, OwnershipIndex, ReservedName, ReviewerRefused};
+use crate::mask::mask_credentials;
 use crate::pyc;
 use crate::questions::*;
 use crate::types::{Idea, Project, Question};
@@ -89,11 +90,13 @@ pub fn add_question_ex(
     now: f64,
     mint: &mut dyn FnMut() -> Minted,
 ) -> Result<Added, EmptyText> {
-    let Ask { project, source, options, routine, detail, .. } = ask;
-    let text = cap(pyc::strip(ask.text), P_MAX_QUESTION_CHARS);
+    let Ask { project, source, options, routine, .. } = ask;
+    let text = cap(&mask_credentials(pyc::strip(ask.text)), P_MAX_QUESTION_CHARS);
     if text.is_empty() {
         return Err(EmptyText("question"));
     }
+    let detail = mask_credentials(ask.detail);
+    let detail = detail.as_str();
     // farklı dosyalı iş istekleri Jaccard'da birbirine benzer: kopya/birleştirme sayılmaz
     let is_job = text.starts_with(JOB_REQUEST_PREFIX);
     let solo = is_job || text.starts_with(P_HELD_ANSWER_PREFIX);
@@ -217,7 +220,7 @@ pub fn add_question<'a>(
 ///
 /// py: set_question_detail
 pub fn set_question_detail(questions: &mut [Question], question_id: &str, detail: &str) -> bool {
-    let detail = cap(pyc::strip(detail), P_MAX_DETAIL_CHARS);
+    let detail = cap(&mask_credentials(pyc::strip(detail)), P_MAX_DETAIL_CHARS);
     if detail.is_empty() {
         return false;
     }
@@ -294,7 +297,7 @@ pub fn answer_question(
     }
     let resolved = resolve_answer(q, answer);
     q.deferred_until = 0.0;
-    q.answer = cap(&resolved, P_MAX_QUESTION_CHARS);
+    q.answer = cap(&mask_credentials(&resolved), P_MAX_QUESTION_CHARS);
     if by == "cops" && q.source != REVIEW_ASK_SOURCE && !q.answer.starts_with(ON_BEHALF_PREFIX) {
         q.answer = cap(&format!("{ON_BEHALF_PREFIX}{}", q.answer), P_MAX_QUESTION_CHARS);
     }

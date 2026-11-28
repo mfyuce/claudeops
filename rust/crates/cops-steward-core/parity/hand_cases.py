@@ -709,7 +709,8 @@ for ttl in ["", "1h", " 1H ", "5m", "1 h"]:
 
 # TBD#387/2-3: "iş yok" değerleri ve boş "sıradaki:" satırı (rastgele üretici KULLANILMAZ: diğer girdiler kaymasın)
 V387 = ["-", "—", "–", "- .", "`-`", "- testleri koş", "- [ ] x", "n/a", "N/A.", "n/a (sahipte)", "n/a değerlerini ayıkla", "bitti", "Bitti.", "**bitti**", "BİTTİ", "bıtti", "bitti (devir)", "bitti, kalan", "bitti - sahipte",
-        "bitti — x", "bitti mi bak", "bitti_listesi", "done", "done.", "done.md düzenle", "done: x", "done!x", "done !", "", "   ", "**", "`", "\nF5", "\n\nSTEWARD-DONE", "\n  ", "\r\nyok", "\u2028x", "**\n- a"]
+        "bitti — x", "bitti mi bak", "bitti_listesi", "done", "done.", "done.md düzenle", "done: x", "done!x", "done !", "", "   ", "**", "`", "\nF5", "\n\nSTEWARD-DONE", "\n  ", "\r\nyok", "\u2028x", "**\n- a",
+        "yok (sahip kararı)", "`yok` - bekliyor", "yok, sahipte", "yok; x", "yok: x", "yok olan testi yaz", "yoksa x", "yok.md düzenle", "yok, şimdi x", "none (x)", "none; next: x", "none of them"]
 for v, head, tail in itertools.product(V387, ["sıradaki:", "SIRADAKİ :", "**next:** ", "sıradaki\t:"], ["", "\nSTEWARD-DONE", "\nREADY FOR HANDOVER"]):
     t = f"{head} {v}{tail}"
     for fn in ("next_line", "stated_next_work", "idle_finish_marker", "next_none_stated"):
@@ -1444,6 +1445,21 @@ for i in range(400):
     cfg = C(lang=rmx.choice(["tr", "en"]))
     args = {"proj": projects["hc"], "views": views, "projects": projects, "state": state, "cfg": cfg, "now": NOW, "questions": [], "actions": [], "world": w}
     add_cb("explain_idle", args, lambda c: sw.explain_idle(projects["hc"], views, projects, state, cfg, NOW, [], [], w, c["open_work"]), {"open_work": {"hc": 1}})
+
+# Danış 4 (28 Kas, copsdev): kayıtta parola maskeleme; ayrı üreteç
+rcm = random.Random(4431)
+CM = ["password:", "Password=", "PAROLA :", "parola:", "parolası:", "şifre:", "ŞİFRE=", "db_password=", "\"password\": \"", "compwd:", "pwd", "PWD", "pwd:",
+      "(kullanıcı adı ve parola aynı)", "/", " / ", "zzuser", "Zz9!uydurma1", "abc12345", "AbCdEfGh", "maskelensin", "Sahip", "$DB_PASS", "/etc/x1", "-P", ">|",
+      "<değer>", "get(env1)", "ab1", "x" * 127 + "1", "x" * 128 + "1", "ğüş123", "ABCDEF", "²²²²²²", "k9#kkkk,", "q!q!q!).", "'", "\"", "`", "=", ":", "\n", "\t",
+      "\u00a0", "İ", "ı", "u"]
+for _ in range(600):
+    add("_mask_credentials", {"text": "".join(rcm.choice(CM) + rcm.choice(["", " ", " ", "  "]) for _ in range(rcm.randint(0, 12)))})
+for text in ["a" * 198 + " zz / zz (kullanıcı adı ve parola aynı)", "ş" * 250 + "ab/ab (kullanıcı adı ve parola aynı)", "pwd " + "u" * 64 + " Abc12345",
+             "pwd " + "u" * 65 + " Abc12345", "password:" + " " * 9 + "Abc12345", "(kullanıcı adı ve parola aynı) / x (kullanıcı adı ve parola aynı)",
+             "q / q (kullanıcı adı ve parola aynı) ve r/r (kullanıcı adı ve parola aynı)"]:
+    add("_mask_credentials", {"text": text})
+for value in CM + ["", "abcdef", "abcde1", "Abcdef", "abcDef", "ABCdef", "-abc123", ".abc123", "|abc123", "abc(123", "abc123)", "a" * 129, "çğışöü", "çğİşöü", "123456"]:
+    add("_secret_like", {"value": value})
 
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
