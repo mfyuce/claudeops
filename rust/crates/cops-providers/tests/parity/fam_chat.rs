@@ -1550,7 +1550,7 @@ fn rs_chat(e: &Env, c: &Case) -> RsOut {
         probe: &probe,
         clock: Clock {
             now: 0.0,
-            utc_offset_secs: 0,
+            zone: cops_providers::bg_work::Zone::Fixed(0),
         },
     };
     let exchange = live

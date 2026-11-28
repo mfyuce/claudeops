@@ -17,11 +17,20 @@ pub const TRANSCRIPT_TAIL_BYTES: u64 = 8 * 1024 * 1024;
 /// Bildirimi hiç gelmemiş iş bu yaştan sonra sayılmaz (saniye).
 pub const PENDING_MAX_AGE_SECONDS: f64 = 6.0 * 3600.0;
 
-/// Saat: Python `time.time()` ve saat dilimsiz zaman damgasının yorumlandığı yerel UTC farkı (saniye).
+/// Saat dilimsiz zaman damgasının yorumlanışı.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Zone {
+    /// Sürecin yerel dilimi (Python `datetime.timestamp()`; yaz saati damganın tarihine göre).
+    Local,
+    /// Sabit UTC farkı, saniye (test saati).
+    Fixed(i64),
+}
+
+/// Saat: Python `time.time()` ve saat dilimsiz zaman damgasının yorumlandığı dilim.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct Clock {
     pub now: f64,
-    pub utc_offset_secs: i64,
+    pub zone: Zone,
 }
 
 /// Python `\w` sınıfının içi: Python 3.10'un Unicode 13 tablosundan ([`crate::py_word::WORD`]); `regex`in `\p{L}\p{N}`
@@ -266,9 +275,7 @@ pub fn transcript_pending<'a>(lines: impl IntoIterator<Item = &'a str>, clock: C
         let Some(message) = dict_or_empty(o.get("message")) else {
             continue;
         };
-        let ts = o
-            .get("timestamp")
-            .and_then(|v| iso_epoch(v, clock.utc_offset_secs));
+        let ts = o.get("timestamp").and_then(|v| iso_epoch(v, clock.zone));
         if let Some(note) = notification_text(&o, message) {
             let done = groups(&STATUS, note)
                 .next()
@@ -386,7 +393,7 @@ pub fn codex_subagents_pending<'a>(lines: impl IntoIterator<Item = &'a str>, clo
             Some("started") => {
                 let at = o
                     .get("timestamp")
-                    .and_then(|v| iso_epoch(v, clock.utc_offset_secs))
+                    .and_then(|v| iso_epoch(v, clock.zone))
                     .filter(|t| *t != 0.0);
                 started.insert(agent, at.unwrap_or(clock.now));
             }
@@ -413,8 +420,8 @@ pub fn decode_lines(data: &[u8]) -> Vec<String> {
 // ---------------------------------------------------------------------------------------------- zaman damgası
 
 /// `datetime.fromisoformat(v.replace("Z", "+00:00")).timestamp()` (Python 3.10 sözdizimi); dize değilse ya da
-/// ayrıştırılamazsa None. Saat dilimsiz damga `local_offset` ile yorumlanır (yaz saati geçişi hesaba katılmaz).
-pub fn iso_epoch(v: &Py, local_offset: i64) -> Option<f64> {
+/// ayrıştırılamazsa None. Saat dilimsiz damga `zone` ile yorumlanır.
+pub fn iso_epoch(v: &Py, zone: Zone) -> Option<f64> {
     let s = v.as_str()?.replace('Z', "+00:00");
     let b = s.as_bytes();
     if b.len() < 10 || b[4] != b'-' || b[7] != b'-' {
@@ -468,17 +475,63 @@ pub fn iso_epoch(v: &Py, local_offset: i64) -> Option<f64> {
     // Python: dilimli damga mikro saniye farkı / 1e6, dilimsiz damga tam saniye + mikro / 1e6
     Some(match offset_micro {
         Some(off) => (seconds * 1_000_000 + micro - off) as f64 / 1e6,
-        None => {
-            // CPython `local_to_seconds` yerel saati `t + fark` ve `t - 1 gün` noktalarında da yoklar; 1-9999 dışına
-            // taşan yoklama `ValueError` (yıl 1'in ilk günü, 9999'un son saatleri), Python `_epoch` None döner (R-G6-2).
-            const MIN_SECS: i64 = -62_135_596_800; // 0001-01-01T00:00:00
-            const MAX_SECS: i64 = 253_402_300_799; // 9999-12-31T23:59:59
-            if seconds - 86_400 < MIN_SECS || seconds + local_offset > MAX_SECS {
-                return None;
-            }
-            (seconds - local_offset) as f64 + micro as f64 / 1e6
-        }
+        None => naive_epoch(seconds, zone)? as f64 + micro as f64 / 1e6,
     })
+}
+
+const MIN_SECS: i64 = -62_135_596_800; // 0001-01-01T00:00:00
+const MAX_SECS: i64 = 253_402_300_799; // 9999-12-31T23:59:59
+
+/// Dilimsiz duvar saati (1970'ten saniye) -> epoch. CPython `local_to_seconds` yerel saati `t + fark` ve `t - 1 gün`
+/// noktalarında da yoklar; 1-9999 dışına taşan yoklama `ValueError` (yıl 1'in ilk günü, 9999'un son saatleri), Python
+/// `_epoch` None döner (R-G6-2).
+fn naive_epoch(t: i64, zone: Zone) -> Option<i64> {
+    match zone {
+        Zone::Fixed(offset) => {
+            (t - 86_400 >= MIN_SECS && t + offset <= MAX_SECS).then(|| t - offset)
+        }
+        Zone::Local => local_to_epoch(t, local_wall),
+    }
+}
+
+/// CPython 3.10 `local_to_seconds` (`fold=0`): `wall(u) == t` çözümü. Geri alınan saatte (iki çözüm) erken olan,
+/// atlanan saatte (çözüm yok) geçişten önceki farkla bulunan an.
+fn local_to_epoch(t: i64, wall: impl Fn(i64) -> Option<i64>) -> Option<i64> {
+    let a = wall(t)? - t;
+    let u1 = t - a;
+    let t1 = wall(u1)?;
+    let b = if t1 == t {
+        let probe = u1 - 86_400;
+        let b = wall(probe)? - probe;
+        if a == b {
+            return Some(u1);
+        }
+        b
+    } else {
+        t1 - u1
+    };
+    let u2 = t - b;
+    let t2 = wall(u2)?;
+    Some(if t2 == t {
+        u2
+    } else if t1 == t {
+        u1
+    } else {
+        u1.max(u2)
+    })
+}
+
+/// `u` anının yerel duvar saati (1970'ten saniye); 1-9999 dışı ya da `localtime_r` hatası None.
+fn local_wall(u: i64) -> Option<i64> {
+    let time = libc::time_t::try_from(u).ok()?;
+    // SAFETY: `tm` düz C yapısıdır, sıfır geçerli bir başlangıçtır; iki işaretçi de çağrı boyunca yaşar.
+    let mut out: libc::tm = unsafe { std::mem::zeroed() };
+    // SAFETY: geçerli girdi ve çıktı işaretçileri.
+    if unsafe { libc::localtime_r(&time, &mut out) }.is_null() {
+        return None;
+    }
+    let wall = u.checked_add(out.tm_gmtoff)?;
+    (MIN_SECS..=MAX_SECS).contains(&wall).then_some(wall)
 }
 
 fn digits(b: &[u8]) -> Option<i64> {
@@ -532,7 +585,7 @@ mod tests {
 
     #[test]
     fn iso_forms() {
-        let at = |s: &str| iso_epoch(&Py::Str(s.into()), 3 * 3600);
+        let at = |s: &str| iso_epoch(&Py::Str(s.into()), Zone::Fixed(3 * 3600));
         assert_eq!(at("1970-01-01T00:00:00Z"), Some(0.0));
         assert_eq!(at("1970-01-01T03:00:00"), Some(0.0));
         assert_eq!(at("1970-01-02"), Some(86_400.0 - 10_800.0));
@@ -569,7 +622,7 @@ mod tests {
         let seed = "{\"timestamp\":\"2026-11-23ğ10:00:00.123+03:00\",\"message\":{\"content\":[{\"type\":\"tool_use\",\"id\":\"t\",\"input\":{\"run_in_background\":true}},-1.5e+3,NaN,\"\\ud83d\\ude00 background 🙂 SubAgentActivity\"]}}";
         let clock = Clock {
             now: 0.0,
-            utc_offset_secs: 0,
+            zone: Zone::Fixed(0),
         };
         let mut variants: Vec<String> = Vec::new();
         for (at, _) in seed.char_indices() {
@@ -581,7 +634,7 @@ mod tests {
         }
         for v in &variants {
             let _ = Py::parse(v).map(|p| (p.py_repr(), p.dumps()));
-            let _ = iso_epoch(&Py::Str(v.clone()), 0);
+            let _ = iso_epoch(&Py::Str(v.clone()), Zone::Fixed(0));
             let _ = transcript_pending([v.as_str()], clock);
             let _ = codex_subagents_pending([v.as_str()], clock);
             let _ = (screen_bg_count(v), screen_bg_work(v), codex_screen_count(v));
@@ -589,8 +642,11 @@ mod tests {
         let stamp = "2026-11-23T10:00:00.123456+03:00:00.000001";
         for at in 0..=stamp.len() {
             for c in ["", "ğ", ":", "+", ".", "9"] {
-                let _ = iso_epoch(&Py::Str(format!("{}{c}{}", &stamp[..at], &stamp[at..])), 0);
-                let _ = iso_epoch(&Py::Str(format!("{}{c}", &stamp[..at])), 0);
+                let _ = iso_epoch(
+                    &Py::Str(format!("{}{c}{}", &stamp[..at], &stamp[at..])),
+                    Zone::Fixed(0),
+                );
+                let _ = iso_epoch(&Py::Str(format!("{}{c}", &stamp[..at])), Zone::Fixed(0));
             }
         }
         let deep = "[".repeat(100_000);

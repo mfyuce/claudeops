@@ -168,7 +168,7 @@ fn with<T>(mem: &Mem, f: impl FnOnce(&Live<'_>) -> T) -> T {
         probe: mem,
         clock: Clock {
             now: 0.0,
-            utc_offset_secs: 0,
+            zone: cops_providers::bg_work::Zone::Fixed(0),
         },
     })
 }
@@ -473,4 +473,19 @@ fn effort_never_outlives_its_model() {
     };
     assert_eq!(far(bare("b")), None);
     assert_eq!(far(bare("a")), max);
+}
+
+#[test]
+fn token_counts_beyond_i128_saturate_instead_of_wrapping() {
+    let huge = format!("1{}", "0".repeat(60));
+    let request = |a: &str, b: &str| {
+        let line = format!(
+            r#"{{"type":"assistant","timestamp":"2027-01-15T08:00:00Z","message":{{"model":"m","usage":{{"input_tokens":{a},"cache_read_input_tokens":{b}}}}}}}"#
+        );
+        with(&one(line), |l| l.last_real_request_epoch("/p/s.jsonl"))
+    };
+    // iki dev sayaç sarmadan pozitif kalır
+    assert_eq!(request(&huge, &huge), Some(1_800_000_000.0));
+    // birbirini götüren dev sayaçlar doygun toplamda negatife düşer: istek sayılmaz (Python da 0 ile saymaz)
+    assert_eq!(request(&huge, &format!("-{huge}")), None);
 }

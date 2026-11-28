@@ -191,7 +191,7 @@ fn with<T>(mem: &Mem, f: impl FnOnce(&Live<'_>) -> T) -> T {
         probe: mem,
         clock: Clock {
             now: 0.0,
-            utc_offset_secs: 0,
+            zone: cops_providers::bg_work::Zone::Fixed(0),
         },
     })
 }

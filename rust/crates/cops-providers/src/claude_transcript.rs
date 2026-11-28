@@ -8,7 +8,7 @@
 //! İki tarafta da nesne olmayan satır/`message` yalnız o satırı atlatır ve `<synthetic>` yer tutucusu model sayılmaz.
 //! Python'dan bilerek ayrılan yer (güvenli yön; parite testinde `known` kaydı): metin olmayan model atlanır.
 
-use crate::bg_work::iso_epoch;
+use crate::bg_work::{iso_epoch, Zone};
 use crate::live::Live;
 use crate::provider::Cli;
 use crate::pyfmt::{is_path_part, strip};
@@ -78,7 +78,7 @@ fn assistant_effort(row: &Py) -> Option<String> {
 
 /// Satır gerçek bir API isteğinin yanıtıysa damgası: alt ajan satırı, yer tutucu ve token saymayan satır değil.
 /// Damga tam 0 ise Python gibi yok sayılır.
-fn real_request_epoch(row: &Py, utc_offset_secs: i64) -> Option<f64> {
+fn real_request_epoch(row: &Py, zone: Zone) -> Option<f64> {
     if sidechain(row) {
         return None;
     }
@@ -108,7 +108,7 @@ fn real_request_epoch(row: &Py, utc_offset_secs: i64) -> Option<f64> {
     if tokens <= 0 {
         return None;
     }
-    iso_epoch(row.get("timestamp")?, utc_offset_secs).filter(|t| *t != 0.0)
+    iso_epoch(row.get("timestamp")?, zone).filter(|t| *t != 0.0)
 }
 
 impl Live<'_> {
@@ -138,7 +138,7 @@ impl Live<'_> {
                 if let Some(since) = since {
                     let at = row
                         .get("timestamp")
-                        .and_then(|t| iso_epoch(t, self.clock.utc_offset_secs));
+                        .and_then(|t| iso_epoch(t, self.clock.zone));
                     if at.is_some_and(|at| at < since) {
                         return None;
                     }
@@ -176,8 +176,8 @@ impl Live<'_> {
 
     /// Dosyadaki son gerçek model isteğinin zamanı (epoch sn).
     pub fn last_real_request_epoch(&self, path: &str) -> Option<f64> {
-        let offset = self.clock.utc_offset_secs;
-        self.last_assistant_value(path, None, |row| real_request_epoch(row, offset))
+        let zone = self.clock.zone;
+        self.last_assistant_value(path, None, |row| real_request_epoch(row, zone))
     }
 
     /// Transkriptteki canlı model; belirlenemezse (claude değil, konuşma kimliği çözülemiyor, transkript ya da assistant

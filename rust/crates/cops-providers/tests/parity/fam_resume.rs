@@ -1134,7 +1134,7 @@ fn rs_resume(e: &Env, c: &Case) -> RsOut {
     let probe = FsProbe::new(e, c);
     let clock = cops_providers::bg_work::Clock {
         now: 0.0,
-        utc_offset_secs: 0,
+        zone: cops_providers::bg_work::Zone::Fixed(0),
     };
     let live = Live {
         settings: &settings,

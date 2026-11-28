@@ -687,7 +687,7 @@ fn clock(case: &Case) -> Clock {
     };
     Clock {
         now: case.args["now"].as_f64().unwrap(),
-        utc_offset_secs: offset,
+        zone: cops_providers::bg_work::Zone::Fixed(offset),
     }
 }
 
@@ -722,7 +722,7 @@ fn rs_bg(e: &Env, c: &Case) -> RsOut {
         "tail_lines": files.iter().map(|f| live.tail_lines(Some(f))).collect::<Vec<_>>(),
         "tail_bytes": bg_work::TRANSCRIPT_TAIL_BYTES,
         "epochs": strs(c.args.get("stamps")).iter()
-            .map(|s| bg_work::iso_epoch(&Py::Str(s.clone()), clock.utc_offset_secs)).collect::<Vec<_>>(),
+            .map(|s| bg_work::iso_epoch(&Py::Str(s.clone()), clock.zone)).collect::<Vec<_>>(),
     }))
 }
 

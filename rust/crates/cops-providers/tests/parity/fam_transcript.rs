@@ -1025,7 +1025,7 @@ fn rs_transcript(e: &Env, c: &Case) -> RsOut {
         probe: &probe,
         clock: Clock {
             now: START,
-            utc_offset_secs: offset,
+            zone: cops_providers::bg_work::Zone::Fixed(offset),
         },
     };
     let list = |k: &str| {
@@ -1052,7 +1052,12 @@ fn rs_transcript(e: &Env, c: &Case) -> RsOut {
         .collect();
     let stamps: Vec<Value> = list("stamps")
         .iter()
-        .map(|v| epoch(iso_epoch(&Py::parse(&v.to_string()).unwrap(), offset)))
+        .map(|v| {
+            epoch(iso_epoch(
+                &Py::parse(&v.to_string()).unwrap(),
+                cops_providers::bg_work::Zone::Fixed(offset),
+            ))
+        })
         .collect();
     let keeps: Vec<Value> = list("models")
         .iter()
