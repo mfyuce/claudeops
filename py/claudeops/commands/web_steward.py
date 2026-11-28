@@ -3730,8 +3730,10 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             reason = str(pz.get("reason") or "")
             cur = projects.get(str(pz["project"]))
             # `paused` SAHİBİN kararıdır (değnekçi bir daha açmaz): keepwarm zinciri projeyi `planned` bırakır (oturum kapalı, TODO/cadence
-            # ile yeniden açılır; 17 Kas: ysf/zlkrn 3 gün sessiz kaldı). Yalnız "iş yok" kapatması (kendi yeniden açılış tetikleyicileri var) paused yapar.
-            to_paused = reason == snw.NO_WORK_REASON
+            # ile yeniden açılır; 17 Kas: ysf/zlkrn 3 gün sessiz kaldı). Yalnız cadence'sız (0 = elle) projede "iş yok" kapatması (kendi yeniden
+            # açılış tetikleyicileri var) paused yapar; cadence'lı projede periyodik tur sürer (28 Kas, buweb: 12 saatlik tur ölmüştü).
+            periodic = reason == snw.NO_WORK_REASON and cur is not None and cur.cadence_minutes > 0
+            to_paused = reason == snw.NO_WORK_REASON and not periodic
             tag = "paused" if to_paused else "kapandı"
             note = ((cur.notes + "\n") if cur is not None and cur.notes else "") + f"[{tag} {time.strftime('%Y-%m-%d %H:%M')}] {reason}"
             if to_paused:
@@ -3739,7 +3741,12 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             else:
                 sw.upsert_project(str(pz["project"]), paths=paths, notes=note)
             sw.log_event("keepwarm_chain_pause", paths=paths, name=name, project=pz["project"], reason=reason)
-            if reason == snw.NO_WORK_REASON:       # yeniden açılış tetikleyicileri için: durdurma anındaki TODO sha'sı
+            if periodic:                           # sıradaki cadence ziyareti yine YENİ konuşma (`--new`): devir notu CLAUDE.md'de
+                with sw.steward_lock(paths):
+                    st = sw.load_state(paths)
+                    st["fresh_start"] = dict(st.get("fresh_start") or {}, **{str(pz["project"]): time.time()})
+                    sw.save_state(st, paths)
+            if to_paused:                          # yeniden açılış tetikleyicileri için: durdurma anındaki TODO sha'sı
                 with sw.steward_lock(paths):
                     st = sw.load_state(paths)
                     npz = dict(st.get("no_work_paused") or {})

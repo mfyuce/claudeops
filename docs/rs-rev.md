@@ -944,13 +944,13 @@ atlanan işlev: 33
 | `test_steward_lessons.py:113` `DeliverTest.test_success_marks_sent_once_and_failure_counts` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
 | `test_steward_lessons.py:132` `DeliverTest.test_answer_delivery_failures_alert_once_and_answer_stays` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
 | `test_steward_lessons.py:149` `DeliverTest.test_stop_with_pause_payload_pauses_with_reason_after_ok_only` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
-| `test_steward_lessons.py:175` `DeliverTest.test_lessons_reads_reviewer_workspaces_only_when_enabled` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
-| `test_steward_lessons.py:184` `AckTest.test_scan_markers_reads_lesson_ack` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
-| `test_steward_lessons.py:190` `AckTest.test_parse_ack` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
-| `test_steward_lessons.py:196` `AckTest.test_message_carries_ids_and_ack_instruction` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
-| `test_steward_lessons.py:204` `AckStateTest.test_ack_only_for_sent_lessons_first_wins_and_rows` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
-| `test_steward_lessons.py:218` `AckStateTest.test_stale_failed_and_resend` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
-| `test_steward_lessons.py:231` `AckStateTest.test_apply_lesson_ack_action` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
+| `test_steward_lessons.py:177` `DeliverTest.test_lessons_reads_reviewer_workspaces_only_when_enabled` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
+| `test_steward_lessons.py:186` `AckTest.test_scan_markers_reads_lesson_ack` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
+| `test_steward_lessons.py:192` `AckTest.test_parse_ack` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
+| `test_steward_lessons.py:198` `AckTest.test_message_carries_ids_and_ack_instruction` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
+| `test_steward_lessons.py:206` `AckStateTest.test_ack_only_for_sent_lessons_first_wins_and_rows` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
+| `test_steward_lessons.py:220` `AckStateTest.test_stale_failed_and_resend` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
+| `test_steward_lessons.py:233` `AckStateTest.test_apply_lesson_ack_action` | yok | kapsam dışı: ders teslimi; iz T10 `steward_lessons.py` | kapsam dışı |
 | `test_steward_review_api.py:46` `TestPool.test_pool_add_disable_enable_remove` | `load_pool`, `pool_enabled`, `save_pool` | kapsam dışı: reviewer HTTP uçları; iz T8/T10 `commands/web_steward.py`; bu testte yan çağrı olarak parite altında: `load_pool`, `pool_enabled`, `save_pool` | kapsam dışı |
 | `test_steward_review_api.py:60` `TestPool.test_remove_of_auto_project_is_not_reenabled_by_sync` | `load_pool`, `pool_enabled`, `pool_sync`, `save_pool` | kapsam dışı: reviewer HTTP uçları; iz T8/T10 `commands/web_steward.py`; bu testte yan çağrı olarak parite altında: `load_pool`, `pool_enabled`, `pool_sync`, `save_pool` | kapsam dışı |
 | `test_steward_review_api.py:66` `TestPool.test_list_row_carries_role_only_for_reviewer` | yok | kapsam dışı: reviewer HTTP uçları; iz T8/T10 `commands/web_steward.py` | kapsam dışı |
