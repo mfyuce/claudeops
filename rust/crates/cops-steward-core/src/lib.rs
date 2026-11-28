@@ -20,6 +20,7 @@ pub mod idletext;
 pub mod inserts;
 pub mod logdedup;
 pub mod markers;
+pub mod mask;
 pub mod notify;
 pub mod observe;
 pub mod prompts;

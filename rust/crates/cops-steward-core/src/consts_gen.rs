@@ -49,6 +49,12 @@ pub const RESERVED_IDS: &[&str] = &["all", "default", "service", "services", "st
 pub const BRAIN_PREFIX: &str = "degnekci";
 pub const P_HOST_STATE_KEYS: &[&str] = &["ho_pending", "ho_close", "ho_pause", "ho_dialog", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred"];
 pub const P_PROJECT_TEXT_FIELDS: &[&str] = &["goal", "model", "effort", "last_directive"];
+pub const CRED_MASK: &str = "[parola maskelendi]";
+pub static P_CRED_KEY_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?:^|(?<=[^A-Za-z]))(?:[Pp]ass(?:word|wd)|PASS(?:WORD|WD)|[Pp]wd|PWD|[Pp]arola|PAROLA|[Şş]ifre|ŞİFRE|[Ss]ifre|SIFRE)[A-Za-zçğıöşüÇĞİÖŞÜ]{0,6}[\\\"'`]{0,2}[ \\t]{0,8}[:=][ \\t]{0,8}[\\\"'`]{0,2}").expect("_CRED_KEY_RE"));
+pub static P_CRED_PWD_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?:^|(?<=[^A-Za-z]))(?:pwd|PWD|Pwd)[ \\t]{1,8}[^ \\t\\r\\n]{1,64}[ \\t]{1,8}[\\\"'`]{0,2}").expect("_CRED_PWD_RE"));
+pub static P_CRED_VALUE_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("[^ \\t\\r\\n\\\"'`]{1,129}").expect("_CRED_VALUE_RE"));
+pub const P_CRED_SAME_MARK: &str = "(kullanıcı adı ve parola aynı)";
+pub const P_CRED_SYMBOLS: &str = "!@#$%^&*+=?|";
 pub const DEFER_SECONDS: i64 = 86400;
 pub static P_DEFER_ANSWER_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)^\\W*(?:sonra|şimdi değil|simdi degil|daha sonra|sonra bakarım|sonra veririm|bekle|tbd|later|not now|kararları şimdi vereceğim|kararlari simdi vereceğim|kararları sonra vereceğim|şimdi vereceğim|simdi vereceğim|kararlari (?:simdi|sonra) verecegim|simdi verecegim)\\W*$").expect("_DEFER_ANSWER_RE"));
 pub const REASK_WINDOW_SECONDS: i64 = 43200;

@@ -2,6 +2,7 @@
 //! Depo okuma ve saat çağırandadır; "açık/cevaplanmış/iletilmemiş" süzgeçlerinin tek kopyası burasıdır.
 
 use crate::consts_gen::*;
+use crate::mask::mask_credentials;
 use crate::pyc;
 use crate::types::Question;
 use regex::Regex;
@@ -37,7 +38,7 @@ pub fn normalize_options(options: &Value) -> Vec<String> {
         if matches!(o, Value::Bool(_) | Value::Null) {
             continue;
         }
-        let collapsed = pyc::collapse_ws(&pyc::str_of(o));
+        let collapsed = mask_credentials(&pyc::collapse_ws(&pyc::str_of(o)));
         let t = pyc::head(&collapsed, P_MAX_OPTION_CHARS as usize);
         if !t.is_empty() && !out.iter().any(|x| x == t) {
             out.push(t.to_string());

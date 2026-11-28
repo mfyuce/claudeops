@@ -1008,6 +1008,63 @@ def save_questions(questions: List[Question], paths: Any = None) -> None:
         _save_json(_pp(paths).questions, [dataclasses.asdict(q) for q in questions])
 
 
+# ── kayıtta parola maskeleme (Danış 4, sahip 28 Kas 2026) ────────────────────
+# Soru/cevap kaydına parola benzeri dizge HAM yazılmaz. Dar kalıplar: anahtar sözcük + `:`/`=`, `pwd <kullanıcı> <parola>` ve
+# "X / X (kullanıcı adı ve parola aynı)". Hepsi doğrusal (sınırlı yineleme, geri başvuru yok); `\s`/`re.I` yok ki Rust eşi
+# (`cops-steward-core::mask`) birebir olsun.
+CRED_MASK = "[parola maskelendi]"
+_CRED_KEY_RE = re.compile(r"(?:^|(?<=[^A-Za-z]))(?:[Pp]ass(?:word|wd)|PASS(?:WORD|WD)|[Pp]wd|PWD|[Pp]arola|PAROLA|[Şş]ifre|ŞİFRE|[Ss]ifre|SIFRE)"
+                          r"[A-Za-zçğıöşüÇĞİÖŞÜ]{0,6}[\"'`]{0,2}[ \t]{0,8}[:=][ \t]{0,8}[\"'`]{0,2}")
+_CRED_PWD_RE = re.compile(r"(?:^|(?<=[^A-Za-z]))(?:pwd|PWD|Pwd)[ \t]{1,8}[^ \t\r\n]{1,64}[ \t]{1,8}[\"'`]{0,2}")
+_CRED_VALUE_RE = re.compile(r"[^ \t\r\n\"'`]{1,129}")
+_CRED_SAME_MARK = "(kullanıcı adı ve parola aynı)"
+_CRED_SYMBOLS = "!@#$%^&*+=?|"
+
+
+def _secret_like(value: str) -> bool:
+    """Anahtar sözcükten sonra gelen parça parolaya benziyor mu (düz Türkçe sözcük, yol, değişken, yer tutucu DEĞİL)."""
+    if not 6 <= len(value) <= 128 or value[0] in "$/~<>[{(*-.|" or "(" in value:
+        return False
+    if any(c in "0123456789" or c in _CRED_SYMBOLS for c in value):
+        return True
+    return any(c.isupper() for c in value[1:]) and any(c.islower() for c in value)
+
+
+def _mask_credentials(text: str) -> str:
+    """`text` içindeki parola benzeri değerleri `CRED_MASK` yapar. SAF, yinelenebilir, doğrusal."""
+    text = str(text or "")
+    spans: List[Tuple[int, int]] = []
+    for rx in (_CRED_KEY_RE, _CRED_PWD_RE):
+        for m in rx.finditer(text):
+            v = _CRED_VALUE_RE.match(text, m.end())
+            if v is None:
+                continue
+            value = v.group(0).rstrip(".,;:)")
+            if _secret_like(value):
+                spans.append((v.start(), v.start() + len(value)))
+    at = text.find(_CRED_SAME_MARK)
+    while at >= 0:
+        head = text[max(0, at - 200):at].rstrip(" \t")
+        base = at - len(text[max(0, at - 200):at])
+        slash = head.rfind("/")
+        if slash >= 0:
+            right = head[slash + 1:].lstrip(" \t")
+            left = head[:slash].rstrip(" \t")
+            if 0 < len(right) <= 64 and not any(c in " \t\r\n" for c in right) and left.endswith(right):
+                spans.append((base + len(left) - len(right), base + len(left)))
+                spans.append((base + len(head) - len(right), base + len(head)))
+        at = text.find(_CRED_SAME_MARK, at + 1)
+    out, last = [], 0
+    for start, end in sorted(spans):
+        if start < last:
+            continue
+        out.append(text[last:start])
+        out.append(CRED_MASK)
+        last = end
+    out.append(text[last:])
+    return "".join(out)
+
+
 def normalize_options(options: Any) -> List[str]:
     """Seçenek listesi: dize/sayı elemanlar, boşluk kırpılır, boş/yinelenen atılır, en çok `QUESTION_MAX_OPTIONS`,
     her biri `_MAX_OPTION_CHARS`. Liste değilse (ör. tek dize, None) boş liste = serbest metin sorusu."""
@@ -1019,7 +1076,7 @@ def normalize_options(options: Any) -> List[str]:
     for o in options:
         if isinstance(o, bool) or o is None:
             continue
-        t = " ".join(str(o).split())[:_MAX_OPTION_CHARS]
+        t = _mask_credentials(" ".join(str(o).split()))[:_MAX_OPTION_CHARS]
         if t and t not in out:
             out.append(t)
         if len(out) >= QUESTION_MAX_OPTIONS:
@@ -1347,9 +1404,10 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
     """`add_question` + ne olduğu: "new" (yeni soru), "reasked" (cevaplanmış soru yeniden iletilecek), "same" (aynı metinli
     açık soru zaten var), "merged" (benzer açık soru, sayaç arttı), "promoted" (açık RUTİN soru, bu kez sahibe giden soru
     olarak yeniden soruldu: `routine` kalktı, sahibe bildirilmeli). Bildirim yalnız "new"/"promoted"da gider."""
-    text = str(text).strip()[:_MAX_QUESTION_CHARS]
+    text = _mask_credentials(str(text).strip())[:_MAX_QUESTION_CHARS]
     if not text:
         raise ValueError("empty question")
+    detail = _mask_credentials(str(detail or ""))
     with steward_lock(paths):
         questions = load_questions(paths)
         # Oturum yakın zamanda cevaplanmış bir soruyu yeniden sordu: yeni soru açma, cevabı "zaten cevapladım"
@@ -1422,7 +1480,7 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
 
 def set_question_detail(question_id: str, detail: str, paths: Any = None) -> bool:
     """Soruya detay yaz; zaten dolu detay EZİLMEZ (oturumun kendi STEWARD-DETAIL'i üretilenden önce gelir). Yazıldıysa True."""
-    detail = str(detail or "").strip()[:_MAX_DETAIL_CHARS]
+    detail = _mask_credentials(str(detail or "").strip())[:_MAX_DETAIL_CHARS]
     if not detail:
         return False
     with steward_lock(paths):
@@ -1466,7 +1524,7 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
                     save_questions(questions, paths)
                     return q
                 q.deferred_until = 0.0
-                q.answer = resolve_answer(q, answer)[:_MAX_QUESTION_CHARS]
+                q.answer = _mask_credentials(resolve_answer(q, answer))[:_MAX_QUESTION_CHARS]
                 if by == "cops" and q.source != review_remote.ASK_SOURCE and not q.answer.startswith(ON_BEHALF_PREFIX):
                     q.answer = (ON_BEHALF_PREFIX + q.answer)[:_MAX_QUESTION_CHARS]
                 if prefix:
