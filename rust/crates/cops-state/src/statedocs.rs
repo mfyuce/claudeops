@@ -186,6 +186,8 @@ pub struct StateDocs {
     /// `CLAUDEOPS_STORE_BACKEND` her çağrıda okunur (Python `backend()` gibi); `isolated` kapatır.
     read_env: bool,
     db_url: String,
+    /// [`StateDocs::with_db_path`]: `db_url`den üstün açık SQLite yolu.
+    db_path: Option<PathBuf>,
     state: Mutex<State>,
     /// `None` = [`StateDocs::diag_log`].
     logger: Option<Logger>,
@@ -212,6 +214,7 @@ impl StateDocs {
             forced: None,
             read_env: true,
             db_url,
+            db_path: None,
             state: Mutex::new(State::default()),
             logger: None,
             read_only: false,
@@ -225,6 +228,20 @@ impl StateDocs {
         s.db_url = db_url.to_string();
         s
     }
+    /// Açık SQLite yolu (`CLAUDEOPS_DB_URL` ve durum dizini varsayılanından üstün): copsd `--db` (R-B1-3).
+    pub fn with_db_path(mut self, path: &Path) -> StateDocs {
+        self.db_path = Some(path.to_path_buf());
+        self
+    }
+
+    /// Kullanılacak SQLite yolu: [`StateDocs::with_db_path`], yoksa `db_url`, o da boşsa durum dizinindeki DB.
+    pub fn db_path(&self) -> Result<PathBuf, StoreError> {
+        match &self.db_path {
+            Some(p) => Ok(p.clone()),
+            None => sqlite_path_from_url(&self.db_url, &self.dir.db()),
+        }
+    }
+
     pub fn with_logger(mut self, f: impl Fn(&str) + Send + Sync + 'static) -> StateDocs {
         self.logger = Some(Box::new(f));
         self
@@ -273,7 +290,19 @@ impl StateDocs {
 
     /// `diaglog.diag_log(event)`: `{"ts": yerel saniye, "event": ..}` satırı + `log` akışı `diag` (dual/db). Best-effort:
     /// hiçbir hata çağırana dönmez; dosyaya yazılamazsa DB'ye de eklenmez (Python gibi).
+    /// Alınamayan dosya kilidi (`atomic_json._log_lock_refused`, TBD#397): reddi yutan çağıranda da iz kalsın.
+    pub fn log_lock_refused(&self, path: &Path) {
+        let mut m = Map::new();
+        m.insert("path".into(), path.to_string_lossy().into_owned().into());
+        self.diag_log_with("file_lock_refused", m);
+    }
+
     pub fn diag_log(&self, event: &str) {
+        self.diag_log_with(event, Map::new());
+    }
+
+    /// `diaglog.diag_log(event, **data)`: alanlar `ts` ve `event`ten sonra (Python sözlük sırası).
+    pub fn diag_log_with(&self, event: &str, data: Map) {
         if self.read_only {
             match &self.logger {
                 Some(f) => f(event),
@@ -287,6 +316,7 @@ impl StateDocs {
         let mut m = Map::new();
         m.insert("ts".into(), ts.into());
         m.insert("event".into(), event.into());
+        m.extend(data);
         let entry = Json::Object(m);
         let path = self.diag_log_path();
         if crate::diaglog::append(&path, &entry).is_ok() {
@@ -448,7 +478,7 @@ impl StateDocs {
         if let Some(s) = &self.lock().store {
             return Ok(s.clone());
         }
-        let path = sqlite_path_from_url(&self.db_url, &self.dir.db())?;
+        let path = self.db_path()?;
         let s = Arc::new(Store::open(&path)?);
         Ok(self.lock().store.get_or_insert(s).clone())
     }
@@ -456,18 +486,23 @@ impl StateDocs {
     /// Yalnız okuyan komutlar için ayrı, önbelleklenmeyen salt okunur bağlantı ([`Store::open_read_only`]).
     ///
     /// DB şeması bu koddan YENİYSE (Python yeni göç ekledi, ikili güncellenmedi) okuma sürer; süreç başına sürüm başına BİR
-    /// kez günlüğe yazılır (sessiz değil, ama her okumada da değil).
+    /// kez günlüğe yazılır (sessiz değil, ama her okumada da değil). Bu açılış dosya yazmaz: günlükçü yoksa uyarı kipten
+    /// bağımsız stderr'e gider, `diag.log`a değil.
     pub fn read_only_store(&self) -> Result<Store, StoreError> {
-        let st = Store::open_read_only(&sqlite_path_from_url(&self.db_url, &self.dir.db())?)?;
+        let st = Store::open_read_only(&self.db_path()?)?;
         static LOGGED: std::sync::atomic::AtomicI64 = std::sync::atomic::AtomicI64::new(0);
         let v = st.schema();
         if v > crate::store::SCHEMA_VERSION
             && LOGGED.swap(v, std::sync::atomic::Ordering::SeqCst) != v
         {
-            self.log(&format!(
+            let msg = format!(
                 "DB şema sürümü {v}, bu kod {} biliyor: salt okuma sürüyor (göçler yalnız sona eklenir; ikiliyi güncelleyin)",
                 crate::store::SCHEMA_VERSION
-            ));
+            );
+            match &self.logger {
+                Some(f) => f(&msg),
+                None => eprintln!("statedocs {msg}"),
+            }
         }
         Ok(st)
     }

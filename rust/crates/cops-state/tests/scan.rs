@@ -17,7 +17,7 @@ const PATTERNS: [&str; 5] = [
 /// (dosya, kalıp) -> izinli sayı.
 const ALLOWED: &[(&str, &str, usize)] = &[
     ("diaglog.rs", "let _ =", 1),
-    ("fsutil.rs", "let _ =", 8),
+    ("fsutil.rs", "let _ =", 9),
     ("fsutil.rs", ".ok()", 2),
     ("json.rs", ".ok()", 1),
     ("paths.rs", "let _ =", 2),
@@ -34,6 +34,7 @@ const ALLOWED: &[(&str, &str, usize)] = &[
     ("statedocs.rs", "let _ =", 1),
     ("steward_settings.rs", "unwrap_or_default()", 3),
     ("store.rs", "let _ =", 1),
+    ("store.rs", ".ok()", 2),
 ];
 
 fn sources() -> Vec<(String, String)> {

@@ -533,6 +533,25 @@ def _recheck_targets(name: str, exact: bool = False) -> Optional[list]:
     return list(now or [])
 
 
+_SCAN_LOCK = threading.Lock()
+_scan_last: Optional[tuple] = None  # (taramanın başladığı monotonic an, find_sessions sonucu)
+
+
+def _shared_find_sessions(since: float) -> list:
+    """`find_sessions(measure_cpu=False)` tek-uçuş (R-B2a-4): `since`ten SONRA başlamış bir tarama varsa onun sonucu (çağıranın
+    kendi taramasıyla aynı tazelik), yoksa kilit altında yeni tarama. Soğuk önbellekte eşzamanlı N çözüm tek tarama yapar;
+    sıralı çağrılar ayrı tarar. Liste paylaşılır: çağıran DEĞİŞTİRMEZ (yalnız süzer)."""
+    global _scan_last
+    with _SCAN_LOCK:
+        last = _scan_last
+        if last is not None and last[0] > since:
+            return last[1]
+        started = time.monotonic()
+        sessions = find_sessions(measure_cpu=False)
+        _scan_last = (started, sessions)
+        return sessions
+
+
 def _find_running_for_action(name: str, cli: Optional[str] = None) -> tuple:
     """`_find_running`'in TEKİL-HEDEFLİ/yıkıcı çağrılar (stop/retire/close/
     handover/compact/adopt/terminal-routing) için güvenli hâli.
@@ -567,12 +586,17 @@ def _find_running_for_action(name: str, cli: Optional[str] = None) -> tuple:
     coexistence-suffix'li kimliği varsa) base-fallback'ten ÇIKAR — sadece
     hiç kayıtlı olmayan/legacy proc'lar (ör. `hc58`, suffix sistemi
     2026-06-28'de kaldırılmadan kalma) base-fallback'ten bulunabilsin."""
-    sessions = find_sessions(measure_cpu=False)
+    sessions = _shared_find_sessions(time.monotonic())
     if cli:
         sessions = [s for s in sessions if s.cli == cli]
     exact = [s for s in sessions if s.name == name]
     if exact:
         return "exact", exact
+    # Çok kullanıcı (authorizer kayıtlı): yetki İSTEKTEKİ ada verilir; taban ad geri düşüşü `x`in sahibine kayıtsız `x7`yi
+    # açardı. Yalnız tam ad (kapalı yön); belirsizlik hatası da aday adları sızdırmasın diye "none".
+    from .. import authz as _az
+    if _az.has_authorizer():
+        return "none", []
     base_matches = [
         s for s in sessions
         if s.base == name and inst_mod.get_instance(s.name) is None
@@ -4443,6 +4467,8 @@ def _snapshot_resume(saved_at: Optional[float] = None, hidden: bool = False, lan
 def _instances_list() -> dict:
     """Geçmiş sekmesi: tüm instance kayıtları + şu an çalışıp çalışmadığı, en yeni önce."""
     live = {s.name for s in find_sessions(measure_cpu=False)}
+    # `dict(rec, ...)` SIĞ kopya: iç içe değerler (`cli_opts` vb.) `view_instances` önbelleğinin KENDİSİ. Burada yalnız üst
+    # düzey anahtar eklenir (`badge`/`title`); iç içe bir değeri değiştirecek kod önce `inst_mod.get_instance` ile kopyalasın.
     items = [dict(rec, name=name, running=name in live, host=LOCAL_HOST_NAME)
              for name, rec in inst_mod.view_instances().items() if not rec.get("forgotten")]
     items.sort(key=lambda r: r.get("last_started_at") or r.get("created_at") or 0, reverse=True)

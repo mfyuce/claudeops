@@ -247,7 +247,12 @@ impl<'a> Instances<'a> {
             }
         };
         let data = match self.docs.read(DOC, &path) {
-            Read::Value(v) => v,
+            // db kipinde temiz DB belgesi: aynadaki vekil yazımı kilitlemez (Python `_mutate` DB'yi okuyup yazar; files/dual
+            // kipinde `read` dosyayı yeniden okuyup yine `Lossy` döner)
+            Read::Value(v) => {
+                lossy = false;
+                v
+            }
             Read::Lossy(v) => {
                 lossy = true;
                 v
@@ -334,8 +339,11 @@ impl<'a> Instances<'a> {
             return Err(InstancesError::Write(WriteError::ReadOnly)); // kilit dosyası da açılmaz
         }
         let path = self.docs.dir().instances_json();
-        let _lock = FileLock::exclusive(&self.docs.dir().join("instances.json.lock"))
-            .map_err(InstancesError::Lock)?;
+        let _lock =
+            FileLock::exclusive(&self.docs.dir().join("instances.json.lock")).map_err(|e| {
+                self.docs.log_lock_refused(&path); // Python `instances._locked` (path=INSTANCES_JSON)
+                InstancesError::Lock(e)
+            })?;
         let (mut data, lossy) = self.read_checked()?;
         if lossy {
             return Err(InstancesError::Corrupt(
