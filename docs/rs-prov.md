@@ -281,6 +281,25 @@ Python 31 MB.
 - Saat dilimsiz damga `Zone::Local` ile Python `datetime.timestamp()` gibi çözülür (yaz saati dahil;
   `local_zone::naive_stamps_follow_the_local_zone_like_python`); bağlayan uç `Clock`u `Zone::Local` ile kurmalı.
 
+## Süre sınırı ve performans ölçümü (28 Kas gece)
+- `HttpClient` süre sınırı ad çözümlemeyi kapsar: `with_resolver` dikişi,
+  `real_http::a_slow_name_lookup_is_bounded_by_the_request_timeout` (`shutdown_background` çıkarılınca 4 sn bekleyip
+  düşüyor), `real_http::the_resolved_addresses_are_tried_in_order_and_lookup_failures_are_errors`. Terk edilen çözümleme iş
+  parçacığı kendi süresini bitirir (sayısı sınırlanmıyor).
+- Ölçüm `tests/perf_readers.rs` (`--release -- --ignored --nocapture`; sentetik dosyalar, 1 ısınma + 15 koşu ortancası,
+  yük ortalaması ~11 olan makinede iki koşunun aralığı, ms; sonuçlar Python ile eşit):
+
+| okuma | Rust | Python |
+|---|---|---|
+| son satırdaki model (64 MiB dosya) | 0,12-0,15 | 0,16-0,40 |
+| ~7 MiB gerideki model | 26-32 | 72-90 |
+| ~7 MiB gerideki istek zamanı | 18-38 | 70-112 |
+| arka plan işi (8 MiB kuyruk) | 19-32 | 42-72 |
+| süreç kaydı durumu (20 kayıt) | 0,25-0,27 | 0,46-0,93 |
+| `RealModelIo::read_file` (256 KiB) | 0,02-0,03 | ölçülmedi |
+| `RealModelIo::run_stdout` (`/bin/echo`) | 0,8-1,3 | ölçülmedi |
+| `RealModelIo::http_get` (loopback, istek başına çalışma zamanı) | 0,4-0,8 | ölçülmedi |
+
 ## Parite testinde bakılacak bilinen farklar / şüpheler
 Parite testinde kayıtlı ayrışmalar yukarıdaki "Parite" bölümünde. Açık kalanlar:
 - Gerçek tmux ile Python'a karşı (paritenin dışında, `tests/real_pane.rs`): bilinçli tek fark özel tuşta maske denetimi
@@ -624,7 +643,9 @@ Crate geneli tek tabloya taşındı ve yeniden doğrulandı: "Ders listesi: crat
 - ucli: UTF-16 gövde (Rust yalnız UTF-8, BOM kabul; Rust'ta başarısız çekim + `models_fetch_failed`).
 - hizmet: eşlenmemiş vekil ve 512'den derin gövde: 28 Kas `jsonbound` (TODO 279) ile Python da 512 sınırında ve vekili U+FFFD yapıyor: bu ayrışmalar kalktı, vakalar eşit (`agrees(`/`agree(`/`fixed(`).
 - Testsiz ya da yalnız birim testli farklar: okuma üst sınırları (Python sınırsız); süre toplam (Python soket işlemi başına);
-  `catalog` effort'u kimliğinde taşıyan agy modeli ve ucli `reasoning_effort=off` için de listeyi ister; katlanmış başlık
+  `catalog` effort'u kimliğinde taşıyan agy modeli ve ucli `reasoning_effort=off` için de listeyi ister
+  (`model_sources::catalog_fetches_even_where_the_launch_does_not_need_the_list`; açılış sonucu listeye bağlı değil;
+  gidermek bağlayan ucun `catalog`a amaç vermesini ister); katlanmış başlık
   (`\r\n `) reddedilir; agy stderr'i UTF-8 değilse Python listeyi atar, Rust stderr'e bakmaz; arka plan işi başlatılamazsa Python
   `RuntimeError`, Rust eski liste; arka plan yenilemesi çok hızlı biterse Python aynı çağrıda yeni listeyi döndürebilir, Rust hep
   eskiyi; `/models` ve codex belgesinde `NaN`/`Infinity` değer `null` olur (NaN `priority` codex belgesini kullanılmaz kılabilir,
@@ -2240,10 +2261,10 @@ Güncel sayım (27 Kas): 1554 satır: TAŞINDI 753, TAŞINDI-TESTSİZ 0, KAPSAM 
 | `ClaudeModelsStoreTest.test_write_goes_to_db_and_mirror_and_reads_from_db` (py/tests/test_claude_models_store.py:35) | rs/state: `statedocs.rs::DB_READY` `claude_models`; liste kuralı `parity_model_effort` `claude-state` | KAPSAM DIŞI |
 | `ClaudeModelsStoreTest.test_db_wins_over_corrupt_or_missing_file` (py/tests/test_claude_models_store.py:42) | `tests/model_sources.rs::catalog_touches_only_its_own_source` (crate dosyayı okumaz, belge `ModelIo`dan); DB önceliği rs/state `statedocs` | TAŞINDI |
 | `ClaudeModelsStoreTest.test_fallback_to_hardcoded_when_empty` (py/tests/test_claude_models_store.py:50) | `parity.rs::parity_model_effort` `claude-state` | TAŞINDI |
-| `TrustFolder.test_adds_and_keeps_comments` (py/tests/test_copilot_trust.py:14) | `parity.rs::parity_build` `trust-dolu` | TAŞINDI |
-| `TrustFolder.test_empty_list` (py/tests/test_copilot_trust.py:21) | `parity.rs::parity_build` `trust-bos` | TAŞINDI |
-| `TrustFolder.test_keeps_private_mode` (py/tests/test_copilot_trust.py:38) | `tests/real_fs.rs::atomic_write_keeps_the_private_mode_replaces_links_and_leaves_no_tmp` | TAŞINDI |
-| `TrustFolder.test_idempotent_and_missing` (py/tests/test_copilot_trust.py:78) | `parity.rs::parity_build` `trust-var` `trust-anahtar-yok` | TAŞINDI |
+| `TrustFolder.test_adds_and_keeps_comments` (py/tests/test_copilot_trust.py:15) | `parity.rs::parity_build` `trust-dolu` | TAŞINDI |
+| `TrustFolder.test_empty_list` (py/tests/test_copilot_trust.py:22) | `parity.rs::parity_build` `trust-bos` | TAŞINDI |
+| `TrustFolder.test_keeps_private_mode` (py/tests/test_copilot_trust.py:39) | `tests/real_fs.rs::atomic_write_keeps_the_private_mode_replaces_links_and_leaves_no_tmp` | TAŞINDI |
+| `TrustFolder.test_idempotent_and_missing` (py/tests/test_copilot_trust.py:79) | `parity.rs::parity_build` `trust-var` `trust-anahtar-yok` | TAŞINDI |
 | `FindSessionsSidTests.test_a_fresh_session_gets_the_live_sid_from_the_json_entry` (py/tests/test_discovery_sid.py:80) | rs/proc: rs-proc.md test eşlemesi: `fake_proc::json_sid_merge_rules_like_python`, `json_source_merges_with_proc_scan` | KAPSAM DIŞI |
 | `FindSessionsSidTests.test_a_resumed_session_keeps_its_sid_and_stays_resumed` (py/tests/test_discovery_sid.py:88) | rs/proc: rs-proc.md test eşlemesi: `fake_proc::json_sid_merge_rules_like_python`, `json_source_merges_with_proc_scan` | KAPSAM DIŞI |
 | `FindSessionsSidTests.test_the_live_json_sid_wins_over_a_stale_cmdline_sid` (py/tests/test_discovery_sid.py:95) | rs/proc: rs-proc.md test eşlemesi: `fake_proc::json_sid_merge_rules_like_python`, `json_source_merges_with_proc_scan` | KAPSAM DIŞI |
