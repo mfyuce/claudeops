@@ -122,6 +122,78 @@ def fold_text(text: Any) -> str:
     return s
 
 
+# -- yetki sınırı ----------------------------------------------------------------------------------------------------
+# Çocuğun argv'si güncel ayarlardan kurulur; üst oturum ise başlatıldığı andaki bayraklarla yaşar (ayar sonradan açılmış
+# ya da SearXNG o an hazır olmayabilir). Alt küme kuralı (unified-cli K-3 R2): web/betik bayrakları üstün argv'siyle kesişir.
+_SCRIPT_RANK = {"": 0, "read": 1, "full": 2}
+_SEARCH_FLAGS = ("--search-url", "--search-flavor", "--search-token-env")
+
+
+def read_cmdline(pid: Any) -> List[str]:
+    """Çalışan sürecin argv'si; okunamazsa `[]` (hiçbir yetki sayılmaz)."""
+    if not isinstance(pid, int) or pid <= 0:
+        return []
+    try:
+        with open(f"/proc/{pid}/cmdline", "rb") as f:
+            raw = f.read()
+    except OSError:
+        return []
+    return [a.decode("utf-8", "replace") for a in raw.split(b"\0") if a]
+
+
+def parent_caps(argv: List[str]) -> Dict[str, Any]:
+    """Üst oturumun argv'sindeki web/betik yetkileri. Değersiz `--allow-script` en dar kip (`read`) sayılır."""
+    search = fetch = False
+    domains: List[str] = []
+    script = ""
+    for i, tok in enumerate(argv):
+        flag, eq, val = tok.partition("=")
+        if not eq:
+            val = argv[i + 1] if i + 1 < len(argv) else ""
+        if flag == "--search-url":
+            search = True
+        elif flag == "--allow-fetch":
+            fetch = True
+        elif flag == "--allow-fetch-domain" and val:
+            domains.append(val)
+        elif flag == "--allow-script":
+            script = tok.partition("=")[2] if eq else "read"
+    return {"search": search, "fetch_domains": domains if fetch else [],
+            "script": script if script in _SCRIPT_RANK else "read"}
+
+
+def limit_to_caps(argv: List[str], caps: Any) -> List[str]:
+    """Çocuk argv'sinden `caps`i aşan web/betik bayraklarını çıkarır. `caps` yoksa/bozuksa hiçbiri kalmaz."""
+    caps = caps if isinstance(caps, dict) else {}
+    search = caps.get("search") is True
+    raw = caps.get("fetch_domains")
+    allowed = {d for d in raw if isinstance(d, str)} if isinstance(raw, list) else set()
+    script = caps.get("script") if caps.get("script") in ("read", "full") else ""
+    keep_fetch = any(a == "--allow-fetch-domain" and i + 1 < len(argv) and argv[i + 1] in allowed
+                     for i, a in enumerate(argv))
+    out: List[str] = []
+    i = 0
+    while i < len(argv):
+        tok = argv[i]
+        if tok in _SEARCH_FLAGS and not search:
+            i += 2
+        elif tok == "--allow-fetch-domain":
+            if i + 1 < len(argv) and argv[i + 1] in allowed:
+                out += argv[i:i + 2]
+            i += 2
+        elif tok == "--allow-fetch" and not keep_fetch:
+            i += 1
+        elif tok.startswith("--allow-script="):
+            mode = min(tok.partition("=")[2], script, key=lambda m: _SCRIPT_RANK.get(m, 0))
+            if _SCRIPT_RANK.get(mode, 0):
+                out.append(f"--allow-script={mode}")
+            i += 1
+        else:
+            out.append(tok)
+            i += 1
+    return out
+
+
 # -- kayıt defteri ---------------------------------------------------------------------------------------------------
 
 def _empty() -> Dict[str, Any]:

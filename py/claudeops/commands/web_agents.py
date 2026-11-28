@@ -287,7 +287,8 @@ def _start(data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
         cli_opts["max_cost_usd"] = cap
     name, why = ag.reserve_child(parent, set(running), ops.name_taken,
                                  {"cwd": cwd, "model": model, "service": entry["service"], "effort": effort,
-                                  "mode": mode, "max_cost_usd": cap})
+                                  "mode": mode, "max_cost_usd": cap,
+                                  "parent_caps": ag.parent_caps(ag.read_cmdline(getattr(psess, "pid", None)))})
     if name is None:
         return _err(why, 429)
     try:

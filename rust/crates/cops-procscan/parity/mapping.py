@@ -967,6 +967,7 @@ FILES = {
     "stuck_kills_parent": ("takılan oturumu kurtarma", T4),
     "tmux_list_utf8": ("tmux liste sorgularında UTF-8 (TBD#366 P5)", W0B),
     "ucli_agents": ("ucli alt ajan bayrak/env", SAG),
+    "ucli_agents_caps": ("alt ajan web/betik yetki sınırı (üstün argv'siyle kesişim)", SAG),
     "ucli_ask_dir": ("ucli `--ask-dir`", SAG),
     "ucli_unpriced_model_cap": ("fiyatsız modelde USD tavanı", SAG),
     "ucli_brain_mcp": ("ucli MCP kaydı ve beyin argv'si", f"{SAG}; {T10}"),
@@ -1460,6 +1461,7 @@ store_tsv:6:310f8c657f
 stuck_kills_parent:4:f6dcaf3ebf
 tmux_list_utf8:3:1f73edfe38
 ucli_agents:15:545cd4828b
+ucli_agents_caps:9:735b6612e1
 ucli_ask_dir:6:78468c20fd
 ucli_brain_mcp:26:f5509e6d5a
 ucli_broad_glob_and_instr_check:11:ea6a9ab95d

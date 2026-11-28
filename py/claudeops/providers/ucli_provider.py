@@ -1044,6 +1044,8 @@ class UcliProvider(CliProvider):
         service_env = ""
         if cli_opts:
             argv, service_env = _apply_cli_opts(argv, cli_opts, session_name, cwd, effort)
+        if ucli_agents.is_child_name(session_name):     # alt ajan üstün web/betik yetkisini aşamaz (kayıt yoksa: hiçbiri)
+            argv = ucli_agents.limit_to_caps(argv, (ucli_agents.get_child(session_name) or {}).get("parent_caps"))
         agent_args, agent_env = _agent_setup(argv[0], session_name)
         argv += agent_args
         inner =" ".join(shlex.quote(a) for a in argv)
