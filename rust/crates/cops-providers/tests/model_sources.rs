@@ -6,6 +6,7 @@ use cops_providers::model_sources::{
 };
 use cops_providers::ucli::{self, reasoning_effort_for};
 use cops_providers::ucli_opts::{Toolchain, SERVICE_MODELS_RETRY, SERVICE_MODELS_TTL};
+use cops_providers::ModelCatalog;
 use cops_providers::{
     agy, codex, Cli, HttpRequest, McpRegisterError, ModelIo, ModelSources, Paths, Probe, Providers,
     RunRequest, SecretValue, Settings,
@@ -642,4 +643,39 @@ fn a_second_caller_waits_for_the_cold_agy_fetch() {
     release.send(()).unwrap();
     assert_eq!(first.join().unwrap(), ["m1"]);
     assert_eq!(second.join().unwrap(), ["m1"]);
+}
+
+/// Bilinen ayrışma (`docs/rs-prov.md`): `catalog` açılışın amacını bilmez, Python'un liste istemediği iki yolda da
+/// ister. Açılış kararı listeye bağlı DEĞİL: boş katalogla aynı sonuç çıkar.
+#[test]
+fn catalog_fetches_even_where_the_launch_does_not_need_the_list() {
+    // agy: effort kimliğin içinde
+    let (io, sources) = setup();
+    io.set(|s| s.run = Some(b"Fetching\nm1\tM One\n".to_vec()));
+    let (settings, paths) = (Settings::default(), paths());
+    let full = sources.catalog(Cli::Agy, &settings, &paths, &Which);
+    assert_eq!(io.counts(), (1, 0, 0));
+    let empty = ModelCatalog::default();
+    for catalog in [&full, &empty] {
+        let p = Providers {
+            settings: &settings,
+            catalog,
+            paths: &paths,
+            probe: &Which,
+        };
+        assert_eq!(
+            p.resolve_effort(Cli::Agy, "gemini-3.8-flash-high", "max"),
+            "high"
+        );
+    }
+
+    // ucli: `reasoning_effort=off`
+    let (io, sources) = setup();
+    io.set(|s| s.http = Some(live_body("deepseek-v4-flash")));
+    let off = Settings::from_json(
+        &json!({"byok": {"ucli": {"UCLI_API_KEY": "k"}}, "ucli_limits": {"reasoning_effort": "off"}})
+            .to_string(),
+    );
+    sources.catalog(Cli::Ucli, &off, &paths, &Which);
+    assert_eq!(io.counts(), (0, 1, 0));
 }
