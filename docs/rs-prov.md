@@ -278,8 +278,8 @@ Python 31 MB.
   (`real_bg_record::an_oversized_failed_turn_record_is_counted_without_its_error`), WAL SQLite Python paritesi
   (`real_fs::wal_databases_read_the_same_as_python`), maliyet defteri yaz saati paritesi
   (`real_ledger::day_start_and_date_ms_match_python_across_dst`), IPv6, `https://` vekil, sistem kökü (`real_http`).
-- Açık kalan: saat dilimsiz damga sabit UTC farkıyla yorumlanır (yaz saatli dilimde kayabilir; bağlayan uç `Clock`u
-  buna göre kurmalı).
+- Saat dilimsiz damga `Zone::Local` ile Python `datetime.timestamp()` gibi çözülür (yaz saati dahil;
+  `local_zone::naive_stamps_follow_the_local_zone_like_python`); bağlayan uç `Clock`u `Zone::Local` ile kurmalı.
 
 ## Parite testinde bakılacak bilinen farklar / şüpheler
 Parite testinde kayıtlı ayrışmalar yukarıdaki "Parite" bölümünde. Açık kalanlar:
@@ -469,8 +469,8 @@ Crate geneli tek tabloya taşındı ve yeniden doğrulandı: "Ders listesi: crat
   resolve_resume_id}`); `rs/proc` `transcript.rs::jsonl_path_for` yalnız tam sid eşler (düşüş yok), birleştirmede karıştırılmamalı.
 - Birleştirmede tekleştirilecek: `pyjson.rs` ile `rs/state` `cops-state::json::Json`; `bg_work.rs::iso_epoch` ile `rs/state`
   `pytime.rs`. İkisi de bu dalda olmadığı için bağlanmadı.
-- `Clock {now, utc_offset_secs}` çağırandan gelir. Saat dilimsiz damga sabit farkla yorumlanır (yaz saati geçişi yok;
-  Claude ve codex damgaları `Z` taşır).
+- `Clock {now, zone}` çağırandan gelir. Saat dilimsiz damga `Zone::Local` (CPython `local_to_seconds`, `fold=0`) ya da
+  testte `Zone::Fixed` ile yorumlanır (Claude ve codex damgaları `Z` taşır).
 - Tablo dışında kalıp taşınanlar: `screen_bg_work`, `transcript_pending`, `_epoch` (`iso_epoch`), `chat_session_dir`
   (`chat_session_dirs()[0]`; ayrı işlev yok).
 - Taşınmayan: `web_steward` durum dosyası kullanımı ve panel sarmalayıcıları (T1/T10); `quota_equivalent_tokens`,
@@ -568,7 +568,7 @@ bu ize yönlendirilmeli.
 - `live_or_spawn_*`: sid biliniyorsa `Live::jsonl_path_for`; bilinmiyorsa yalnız `pid`in kendi kayıt dosyası (`pid`,
   `procStart`, kaydın ve transkriptin cwd'si doğrulanır), "cwd'deki en yeni" düşüşü yok (S1). Süreci öldüren çağıran
   değeri öldürmeden önce okumalı (T4). `last_request_epoch` yalnız tam `<sid>.jsonl`; pid kimliği `Live::session_file_sid`.
-- Saat dilimsiz damga `Clock::utc_offset_secs` ile yorumlanır (G6 ile aynı sınır).
+- Saat dilimsiz damga `Clock::zone` ile yorumlanır (G6 ile aynı).
 - Taşınmayan: `web._live_model_effort` önbelleği ve
   `_live_model`/`_live_effort` uçları (T1: "yalnız tam `<sid>.jsonl`, yalnız süreç başlangıcından sonrası" kuralını T1
   uygulamalı); `handover` politikası (T4); `handover_*_downgrade` ve canlı geçiş (G4, `tui.rs`); `web_steward.context_tokens_for`
@@ -576,7 +576,7 @@ bu ize yönlendirilmeli.
 
 ### Bilinen ayrışmalar (0; 28 Kas'ta son kayıt da kalktı)
 - (28 Kas: 1. yılın ilk günü dilimsiz damga iki tarafta None, R-G6-2; vaka `esit-yil-bir`.) 512'den derin satır ve eşlenmemiş vekil: 28 Kas `jsonbound` (TODO 279) ile Python da 512 sınırında ve vekili U+FFFD yapıyor: bu ayrışmalar kalktı, vakalar eşit (`agrees(`/`agree(`/`fixed(`).
-- Testsiz fark: i128'e sığmayan birbirini götüren token sayaçları (doygun toplam); yaz saati geçişli dilimsiz damga.
+- Testsiz fark: i128'e sığmayan birbirini götüren token sayaçları (doygun toplam).
 
 ### Python hatası şüpheleri (hepsi DÜZELDİ; 4 ve 6 sahip onayıyla, S1 ve S2)
 1. DÜZELDİ (TBD#386): `last_assistant_model` `<synthetic>` yer tutucusunu atlar (`test_rsprov_model_reader.py`, parite
@@ -1027,11 +1027,11 @@ Taşınan: `OneshotError`, `CliProvider.oneshot`, `UcliProvider.oneshot`, `ucli_
 | # | Aday | Sonuç / neden bekliyor |
 |---|---|---|
 | 1 | `api_key_env` yalnız `api_key` verilince denetleniyordu: `/api/io/ask` alanları `api_key_env` + `endpoint` serbest, ortamdaki herhangi bir değişken seçilen adrese "API anahtarı" olarak gönderilebiliyordu | DÜZELDİ (TBD#401 (a), sahip onayı; `99cd8ff4` + `f82c9b7b`): yalnız `UCLI_API_KEY` ve ayarlardaki ucli hizmetlerinin `env`i; ret alt süreç ve ortam okumasından ÖNCE, ad yankılanmaz; `settings.json` okunamıyor/bozuksa ya da `ucli_services` liste değilse yalnız `UCLI_API_KEY`. AÇIK KALAN (karar dışı): `endpoint` serbest, izinli bir anahtar adı seçilen adrese gönderilebilir |
-| 2 | `done` anahtar yeniden kullanılınca eski `consumed` işareti ve `pending/`, `answers/` dosyaları kalır: yeni koşu sürdürülemez ya da eski onay kimliği yeni koşuda görünür | T7 (cevap/sürdürme) kapsamı; üretimde `run_key` veren yok |
+| 2 | `done` anahtar yeniden kullanılınca eski `consumed` işareti ve `pending/`, `answers/` dosyaları kalır: yeni koşu sürdürülemez ya da eski onay kimliği yeni koşuda görünür | DÜZELDİ (28 Kas, iki tarafta): `register` yuva boşsa `consumed` ve `pending/`, `suspended/`, `answers/` içeriğini siler (bağlantı izlenmez), silemezse kaydı reddeder |
 | 3 | `register` ile `set_state` arasında çökme `running` kaydı bırakır; 8 numaralı ret yüzünden o anahtar elle temizlenene dek kullanılamaz | kapalı yön; kurtarma T7 `recover_resuming` ile |
 | 4 | zaman aşımında torun süreç yetim (G8 adayı 8 ile aynı) | DÜZELDİ (TBD#397) |
 | 5 | DÜZELDİ (27 Kas): açılamayan (izin) anahtar dosyası "yok" sayılmaz, `ucli: anahtar dosyası okunamadı (açılamadı)` (ikili başlatılmaz); yok, `ENOTDIR` ve dizin hâlâ anahtarsız | `test_rsprov_paths_keyfile.py`, `real_oneshot::an_unreadable_key_file_is_refused_not_treated_as_missing` |
-| 6 | `claude -p <prompt>`: `-` ile başlayan prompt denetlenmiyor (bugün prompt yalnız iç kart metni) | dış girdi yolu yok |
+| 6 | `claude -p <prompt>`: `-` ile başlayan prompt denetlenmiyor (bugün prompt yalnız iç kart metni) | DÜZELDİ (28 Kas, iki tarafta): tek `-` dışında `-` ile başlayan prompt ikili başlatılmadan `OneshotError` |
 
 ### Test edilemeyenler
 Gerçek `ucli`/`claude` ikilisi, gerçek API çağrısı ve ucli'nin kendi onay akışı (yasak: harcama); `-` kuralı ucli
@@ -1960,6 +1960,7 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `begin_resume` (py/claudeops/ucli_approval.py:198) | T7: onay cevabı, sürdürme ve listeleme (`/api/ucli/approvals`; çağıran yalnız `web.py`/`authz.py`/`_resume_approval`) | - | KAPSAM DIŞI |
 | `recover_resuming` (py/claudeops/ucli_approval.py:210) | `real/approval.rs::ApprovalStore::recover_resuming` (+ `RECOVER_MAX_AGE`), `approval.rs::recover` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_run_with_only_a_resumed_card_is_closed` | TAŞINDI |
 | `pending` (py/claudeops/ucli_approval.py:275) | `real/approval.rs::ApprovalStore::pending`, `approval.rs::pending_view` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_resumed_card_is_not_pending` | TAŞINDI |
+| `_clear_run_artifacts` (py/claudeops/ucli_approval.py:119) | `real/approval.rs::clear_run_artifacts` | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
 | `_pending_files` (py/claudeops/ucli_approval.py:249) | `real/approval.rs::ApprovalStore::pending_files`, `approval.rs::is_card` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::fifo_and_deeply_nested_cards_are_skipped_without_blocking` | TAŞINDI |
 | `_resume_started` (py/claudeops/ucli_approval.py:269) | `approval.rs::resume_started` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_chained_suspension_keeps_only_the_new_card` | TAŞINDI |
 | `_read_regular` (py/claudeops/ucli_approval.py:53) | `real/approval.rs::read_regular` | `parity.rs::parity_oneshot` `kayit-okunamaz` `kart-dizin-kart`; `tests/real_approval.rs::fifo_and_deeply_nested_cards_are_skipped_without_blocking` | TAŞINDI |
@@ -3589,6 +3590,11 @@ Güncel sayım (27 Kas): 1554 satır: TAŞINDI 753, TAŞINDI-TESTSİZ 0, KAPSAM 
 | `ProcessErrors.test_child_does_not_inherit_stdin` (py/tests/test_rsprov_g10_chat.py:60) | `parity.rs::parity_oneshot` `sohbet-stdin` | TAŞINDI |
 | `ProcessErrors.test_unopenable_approval_dir_is_ucli_error` (py/tests/test_rsprov_g10_chat.py:74) | `parity.rs::parity_oneshot` `onay-kok-dosya` | TAŞINDI |
 | `PromptFlagInjection.test_hyphen_prompt_is_refused_before_spawn` (py/tests/test_rsprov_g10_chat.py:81) | `parity.rs::parity_oneshot` `prompt`; `tests/real_oneshot.rs::a_live_run_key_is_refused_before_the_binary_starts` | TAŞINDI |
+| `Reuse.test_finished_key_reuse_starts_clean` (py/tests/test_rsprov_g10_reuse.py:27) | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
+| `Reuse.test_symlink_inside_is_removed_not_followed` (py/tests/test_rsprov_g10_reuse.py:35) | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
+| `Reuse.test_live_run_files_are_kept` (py/tests/test_rsprov_g10_reuse.py:45) | `tests/real_approval.rs::a_refused_live_key_keeps_its_files` | TAŞINDI |
+| `Reuse.test_unremovable_artifact_refuses_registration` (py/tests/test_rsprov_g10_reuse.py:52) | `real/approval.rs::clear_run_artifacts` hatası `register`ı keser (`?`); Python tarafı sahte `unlink` ile | TAŞINDI |
+| `HyphenPrompt.test_hyphen_prompt_is_refused_before_spawn` (py/tests/test_rsprov_g10_reuse.py:61) | `tests/real_oneshot.rs::a_hyphen_prompt_never_reaches_the_claude_binary` | TAŞINDI |
 | `PromptFlagInjection.test_lone_hyphen_and_inner_hyphen_still_pass` (py/tests/test_rsprov_g10_chat.py:87) | `parity.rs::parity_oneshot` `prompt0` `prompt4` | TAŞINDI |
 | `SecretRedaction.test_explicit_key_never_reaches_error_text` (py/tests/test_rsprov_g10_chat.py:93) | `parity.rs::parity_oneshot` `sir-acik` | TAŞINDI |
 | `SecretRedaction.test_inherited_key_never_reaches_error_text` (py/tests/test_rsprov_g10_chat.py:100) | `parity.rs::parity_oneshot` `sir-miras` | TAŞINDI |
