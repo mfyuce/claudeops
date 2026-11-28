@@ -920,17 +920,17 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_copilot_trust.py::TrustFolder.test_adds_and_keeps_comments` | 14 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_empty_list` | 21 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_comment_only_list_gets_no_trailing_comma` | 26 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_slashes_inside_a_string_are_not_a_comment` | 33 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_keeps_private_mode` | 38 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_bracket_in_registered_path_does_not_duplicate` | 46 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_bracket_cwd_is_added_once_and_rest_is_kept` | 53 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_comments_inside_list_and_escaped_quote` | 61 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_non_ascii_entry_stored_raw_is_not_duplicated` | 68 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_unterminated_list_is_left_alone` | 73 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
-| `test_copilot_trust.py::TrustFolder.test_idempotent_and_missing` | 78 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_adds_and_keeps_comments` | 15 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_empty_list` | 22 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_comment_only_list_gets_no_trailing_comma` | 27 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_slashes_inside_a_string_are_not_a_comment` | 34 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_keeps_private_mode` | 39 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_bracket_in_registered_path_does_not_duplicate` | 47 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_bracket_cwd_is_added_once_and_rest_is_kept` | 54 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_comments_inside_list_and_escaped_quote` | 62 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_non_ascii_entry_stored_raw_is_not_duplicated` | 69 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_unterminated_list_is_left_alone` | 74 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
+| `test_copilot_trust.py::TrustFolder.test_idempotent_and_missing` | 79 | kapsam dışı | yok | klasöre güven kaydı. İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_cpu_hogs.py`
 

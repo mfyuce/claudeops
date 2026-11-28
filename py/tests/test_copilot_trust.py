@@ -1,4 +1,5 @@
-import json, os, tempfile, shutil, unittest
+import json, os, sys, tempfile, shutil, unittest
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from claudeops.providers.copilot_provider import trust_folder
 
 
