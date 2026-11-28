@@ -143,20 +143,23 @@ class CodexSyncTest(_Tmp):
 
 class SonnetMainTextTest(unittest.TestCase):
     """Sahip kararı 28 Kas 2026 19:2x (KALICI, "artık varsayılan sonnet medium"): ana oturum Sonnet 5.5 + medium; alt ajan
-    kademeleri ve Claude'da aynı anda en çok 10 alt ajan kuralı değişmez."""
+    kademeleri değişmez. Aynı gün sonraki karar: alt ajan dispatch'i Claude dahil yeniden SIRALI."""
     def test_routing_md_names_sonnet_medium_main(self):
         text = open(routing.BUNDLED_PATH, encoding="utf-8").read()
         self.assertIn("claude: Sonnet 5.5, medium", text)
         self.assertNotIn("Opus 5.5, medium", text)
         self.assertIn("Fable", text)
         self.assertIn("Hacimli ve mekanik iş alt ajanda", text)
+        self.assertIn("Dispatch sıralı", text)
+        self.assertNotIn("en çok 10", text)
 
     def test_steward_persona_economy_line(self):
         from claudeops.steward import BUNDLED_PERSONA
         line = next(ln for ln in open(BUNDLED_PERSONA, encoding="utf-8").read().splitlines() if ln.startswith("- Ekonomi:"))
         self.assertIn("Sonnet 5.5 medium", line)
         self.assertNotIn("Opus 5.5 medium", line)
-        self.assertIn("10", line)
+        self.assertIn("alt ajanlar sıralı", line)
+        self.assertNotIn("en çok 10", line)
         self.assertNotIn("tek tek", line)
 
 
