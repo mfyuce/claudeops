@@ -714,7 +714,8 @@ for ttl in ["", "1h", " 1H ", "5m", "1 h"]:
 
 # TBD#387/2-3: "iş yok" değerleri ve boş "sıradaki:" satırı (rastgele üretici KULLANILMAZ: diğer girdiler kaymasın)
 V387 = ["-", "—", "–", "- .", "`-`", "- testleri koş", "- [ ] x", "n/a", "N/A.", "n/a (sahipte)", "n/a değerlerini ayıkla", "bitti", "Bitti.", "**bitti**", "BİTTİ", "bıtti", "bitti (devir)", "bitti, kalan", "bitti - sahipte",
-        "bitti — x", "bitti mi bak", "bitti_listesi", "done", "done.", "done.md düzenle", "done: x", "done!x", "done !", "", "   ", "**", "`", "\nF5", "\n\nSTEWARD-DONE", "\n  ", "\r\nyok", "\u2028x", "**\n- a"]
+        "bitti — x", "bitti mi bak", "bitti_listesi", "done", "done.", "done.md düzenle", "done: x", "done!x", "done !", "", "   ", "**", "`", "\nF5", "\n\nSTEWARD-DONE", "\n  ", "\r\nyok", "\u2028x", "**\n- a",
+        "yok (sahip kararı)", "`yok` - bekliyor", "yok, sahipte", "yok; x", "yok: x", "yok olan testi yaz", "yoksa x", "yok.md düzenle", "yok, şimdi x", "none (x)", "none; next: x", "none of them"]
 for v, head, tail in itertools.product(V387, ["sıradaki:", "SIRADAKİ :", "**next:** ", "sıradaki\t:"], ["", "\nSTEWARD-DONE", "\nREADY FOR HANDOVER"]):
     t = f"{head} {v}{tail}"
     for fn in ("next_line", "stated_next_work", "idle_finish_marker", "next_none_stated"):

@@ -4141,6 +4141,13 @@
 "marker_next_work",
 "scan_markers"
 ],
+"test_stated_next.Helper.test_none_with_reason_is_not_work": [
+"_is_no_work_value",
+"_unwrap_ticks",
+"marker_next_work",
+"next_none_stated",
+"scan_markers"
+],
 "test_stated_next.IdleNudge.test_chain_limit_still_applies": [
 "_bare_marker",
 "_is_no_work_value",
@@ -4164,6 +4171,25 @@
 "needs_ho.rfh_marker_in",
 "next_line",
 "next_none_stated",
+"owner_wait",
+"plan_claude_idle",
+"scan_markers",
+"turn_failed",
+"waiting_for_gate"
+],
+"test_stated_next.IdleNudge.test_none_with_reason_gets_no_nudge": [
+"_bare_marker",
+"_done_at_line_end",
+"_is_no_work_value",
+"_last_next_line",
+"_unwrap_ticks",
+"bg_blocks_message",
+"idle_finish_marker",
+"marker_next_work",
+"needs_ho.rfh_marker_in",
+"next_line",
+"next_none_stated",
+"next_work_hint",
 "owner_wait",
 "plan_claude_idle",
 "scan_markers",

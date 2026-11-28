@@ -5385,12 +5385,13 @@ def _observe_cluster(a: Action) -> str:
 _AJ_CHILD_RE = re.compile(r"_aj\d+$")                          # ucli alt ajanı (`<üst>_aj<N>`): proje oturumu DEĞİL
 _NEXT_NOTE_RE = re.compile(r"(?:sıradaki|siradaki|next)\s*(?:iş|is|adım|adim|step|task)?\s*[:：]\s*(.+)", re.IGNORECASE)
 _NO_WORK_VALUES = {"yok", "none", "-", "—", "–", "n/a", "bitti", "done"}
-# TBD#387/2: "-", "n/a", "bitti", "done" ardında noktalama ya da açıklamayla da iş değildir; "done.md düzenle", "- testleri koş" iştir.
-_NEXT_DONE_VALUE_RE = re.compile(r"^[`*_\s]*(?:[-—–][`*_\s.,;:!]*$|(?:n/a|bitti|done)[`*_]*(?:\s*$|[.,;:!](?=[`*_\s]|$)|\s*\(|\s+[-—–]\s))",
+# TBD#387/2: "-", "yok", "none", "n/a", "bitti", "done" ardında noktalama ya da açıklamayla da iş değildir ("yok (sahip kararı
+# bekliyor)", qve 28 Kas); "done.md düzenle", "yok olan testleri yaz", "- testleri koş" iştir.
+_NEXT_DONE_VALUE_RE = re.compile(r"^[`*_\s]*(?:[-—–][`*_\s.,;:!]*$|(?:yok|none|n/a|bitti|done)[`*_]*(?:\s*$|[.,;:!](?=[`*_\s]|$)|\s*\(|\s+[-—–]\s))",
                                  re.IGNORECASE)
-# "bitti, şimdi X" / "done; next: X": "bitti" önceki işi anlatır, devamı (`rest`) sıradaki iştir. Yalnız açık devam sözcüğüyle.
+# "bitti, şimdi X" / "done; next: X" ("yok, şimdi X" da): "bitti" önceki işi anlatır, devamı (`rest`) sıradaki iştir. Yalnız açık devam sözcüğüyle.
 _NEXT_DONE_THEN_RE = re.compile(
-    r"^[`*_\s]*(?:bitti|done)[`*_]*(?:\s*[.,;:!]|\s+[-—–])[`*_\s]*(?:şimdi|s[ıi]rada(?:ki)?|next|now|then)(?![^\W\d_])"
+    r"^[`*_\s]*(?:yok|none|bitti|done)[`*_]*(?:\s*[.,;:!]|\s+[-—–])[`*_\s]*(?:şimdi|s[ıi]rada(?:ki)?|next|now|then)(?![^\W\d_])"
     r"(?:\s+(?:iş|is|adım|adim|step|task)(?![^\W\d_]))?[`*_\s]*(?:[:：][`*_\s]*)?(?P<rest>(?=.*[^\W_])\S.*)$",
     re.IGNORECASE | re.DOTALL)
 _NEXT_IDLE_REST_RE = re.compile(r"^(?:yok|none|nothing|iş yok|no work|bekliyor|bekleniyor|beklemede|waiting|wait|idle)", re.IGNORECASE)
