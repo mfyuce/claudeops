@@ -272,20 +272,19 @@ def load_settings() -> Dict[str, Any]:
 _LAST_BACKEND: Dict[str, Any] = {}     # yol -> son başarılı okumadaki `store_backend`
 
 
-_MAX_JSON_DEPTH = 512      # Rust `cops_state::json::MAX_DEPTH`: bir değer en çok bu kadar kapsayıcının içinde olabilir
+_MAX_JSON_DEPTH = 512      # Rust `cops_state::json::MAX_DEPTH`: aynı anda en çok bu kadar açık dizi/nesne
 
 
 def _too_deep(obj: Any, limit: int = _MAX_JSON_DEPTH) -> bool:
-    """Bir değer `limit`ten çok dizi/nesnenin içinde mi (özyinelemesiz; Rust ayrıştırıcısının sınırıyla aynı sayım)."""
-    stack = [(obj, 0)]
+    """`limit`ten çok dizi/nesne iç içe mi (özyinelemesiz; Rust ayrıştırıcıları ve `jsonbound.too_deep` ile aynı sayım)."""
+    stack = [(obj, 1)]
     while stack:
-        v, depth = stack.pop()
-        if depth > limit:
+        v, level = stack.pop()
+        if not isinstance(v, (dict, list)):
+            continue
+        if level > limit:
             return True
-        if isinstance(v, dict):
-            stack.extend((c, depth + 1) for c in v.values())
-        elif isinstance(v, list):
-            stack.extend((c, depth + 1) for c in v)
+        stack.extend((c, level + 1) for c in (v.values() if isinstance(v, dict) else v))
     return False
 
 

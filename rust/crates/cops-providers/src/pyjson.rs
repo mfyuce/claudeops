@@ -13,8 +13,8 @@ use crate::pyfmt::float_repr;
 use cops_state::pycompat::repr_str;
 use std::collections::HashMap;
 
-/// İç içe dizi/nesne sınırı.
-pub const MAX_DEPTH: usize = 512;
+/// İç içe dizi/nesne sınırı (`cops-state` ile tek sabit).
+pub const MAX_DEPTH: usize = cops_state::json::MAX_DEPTH;
 /// Python 3.10.7+ `int` dizge sınırı.
 const MAX_INT_DIGITS: usize = 4300;
 

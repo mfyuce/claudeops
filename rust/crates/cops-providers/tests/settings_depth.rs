@@ -1,5 +1,5 @@
-//! Çok derin iç içe `settings.json` (Python `py/tests/test_rsprov_settings_depth.py`): değer en çok 512 kapsayıcının
-//! içinde olabilir; daha derin belge bozuk sayılır, varsayılanlar döner. Python `settings._too_deep` ile aynı sayım.
+//! Çok derin iç içe `settings.json` (Python `py/tests/test_rsprov_settings_depth.py`): aynı anda en çok 512 açık
+//! dizi/nesne; daha derin belge bozuk sayılır, varsayılanlar döner. Python `settings._too_deep` ile aynı sayım.
 
 use cops_state::settings::Settings;
 
@@ -18,12 +18,14 @@ fn doc(deep: &str) -> String {
 }
 
 #[test]
-fn limit_is_512_enclosing_containers() {
+fn limit_is_512_open_containers() {
     let default = Settings::from_text(None).str_of("fleet_sort").to_string();
     assert_ne!(default, "cwd");
-    assert_eq!(fleet_sort(&doc(&nested(511, ""))), "cwd");
-    assert_eq!(fleet_sort(&doc(&nested(511, "1"))), default);
-    assert_eq!(fleet_sort(&doc(&nested(512, ""))), default);
+    // dıştaki iki nesneyle birlikte 512 izinli, 513 bozuk (en içteki boş olsa da)
+    for inner in ["", "1"] {
+        assert_eq!(fleet_sort(&doc(&nested(510, inner))), "cwd");
+        assert_eq!(fleet_sort(&doc(&nested(511, inner))), default);
+    }
     assert_eq!(fleet_sort(&doc(&nested(100_000, ""))), default);
     let unknown = format!(
         r#"{{"fleet_sort": "cwd", "bilinmeyen": {}}}"#,

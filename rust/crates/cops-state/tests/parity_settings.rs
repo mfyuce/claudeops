@@ -572,7 +572,8 @@ fn missing_or_empty_settings_not_backed_up() {
 #[test]
 fn too_deep_settings_backed_up_on_both_sides() {
     let py = "from claudeops import settings as s\ns._backup_if_corrupt()\nimport glob\nprint(len(glob.glob(str(s.SETTINGS_JSON) + '.corrupt-*')))";
-    for (n, want) in [(511usize, false), (600, true), (5000, true)] {
+    // dış nesneyle birlikte `n + 1` kapsayıcı: 512 izinli, 513 bozuk
+    for (n, want) in [(511usize, false), (512, true), (600, true), (5000, true)] {
         let doc = format!(
             r#"{{"byok": {{"x": "S"}}, "d": {}{}}}"#,
             "[".repeat(n),

@@ -1,13 +1,14 @@
 """Çok derin iç içe `settings.json` (TODO rs-prov, #397 ajanının gördüğü): `load_settings` `RecursionError` fırlatmasın.
-Rust (`cops_state::json::MAX_DEPTH` = 512: bir değer en çok 512 kapsayıcının içinde) gibi belge bozuk sayılır:
+Rust (`cops_state::json::MAX_DEPTH` = 512: aynı anda en çok 512 açık dizi/nesne) gibi belge bozuk sayılır:
 varsayılanlar döner, `store_backend` son iyi değeri korur."""
+import json
 import os
 import shutil
 import tempfile
 import unittest
 from unittest import mock
 
-from claudeops import settings as st
+from claudeops import jsonbound, settings as st
 
 
 def _nested(levels: int, inner: str = "") -> str:
@@ -46,15 +47,19 @@ class DeepSettingsDocument(unittest.TestCase):
             self.assertEqual(out["fleet_sort"], st.DEFAULT_SETTINGS["fleet_sort"])
 
     def test_limit_matches_rust(self):
-        # belge > stewards: iki kapsayıcı; `_nested(n)` dizileri 2..n+1 düzeyinde. Değer derinliği = içinde olduğu
-        # kapsayıcı sayısı; 512 izinli, 513 bozuk (Rust `cops_state::json`).
-        self._write(self._doc(_nested(511)))            # en içteki boş dizi 512. düzeyde
-        self.assertEqual(st.load_settings()["fleet_sort"], "cwd")
-        self.assertEqual(st.load_settings()["fleet_sort"], "cwd")      # önbellek kopyası da taşmaz
-        self._write(self._doc(_nested(511, "1")))       # 1, 513. düzeyde
-        self.assertEqual(st.load_settings()["fleet_sort"], st.DEFAULT_SETTINGS["fleet_sort"])
-        self._write(self._doc(_nested(512)))
-        self.assertEqual(st.load_settings()["fleet_sort"], st.DEFAULT_SETTINGS["fleet_sort"])
+        # belge > stewards: iki kapsayıcı; `_nested(n)` ile toplam `n + 2` iç içe kapsayıcı. 512 izinli, 513 bozuk
+        # (Rust `cops_state::json` ve sağlayıcı okuyucularının `jsonbound`u aynı sayar).
+        for inner in ("", "1"):
+            self._write(self._doc(_nested(510, inner)))
+            self.assertEqual(st.load_settings()["fleet_sort"], "cwd", inner)
+            self.assertEqual(st.load_settings()["fleet_sort"], "cwd", inner)      # önbellek kopyası da taşmaz
+            self._write(self._doc(_nested(511, inner)))     # inner boşken de 513. kapsayıcı bozar
+            self.assertEqual(st.load_settings()["fleet_sort"], st.DEFAULT_SETTINGS["fleet_sort"], inner)
+
+    def test_same_boundary_as_provider_readers(self):
+        for n in (510, 511, 512, 513):
+            for text in (_nested(n), _nested(n, "1"), '{"a": ' * n + "1" + "}" * n):
+                self.assertEqual(st._too_deep(json.loads(text)), jsonbound.too_deep(text), (n, text[:12]))
 
     def test_dropped_deep_key_still_counts(self):
         # tanınmayan anahtardaki derin değer de belgeyi bozar (Rust ayrıştırıcı bütün belgeyi reddeder)

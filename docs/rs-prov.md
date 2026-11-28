@@ -853,8 +853,8 @@ sınırlı, review dosyayı bütün okur).
 ### Bilinen ayrışmalar (testte kayıtlı olan yok: yalnız Rust testinde ya da testsiz)
 - Defter: var ama
   ayrıştırılamayan `settings.json` ve geçersiz tavan iki tarafta reddedilir (TBD#397); `credit_window` sonlu olmayan
-  girdiyi `null` yazar. 512'den derin `settings.json`da Rust "bozuk" reddi verir, Python daha derine dek okur, çok derinde
-  `load_settings` `RecursionError` atar (başlatma yine olmaz; düzeltilmedi).
+  girdiyi `null` yazar. 512'den derin `settings.json` iki tarafta bozuk sayılır (`load_settings` `84d7f4da`; sayım aşağıda
+  "Tek derinlik sınırı"). Defterin kendi okuyucusunda bu derinlik için ayrı vaka yok.
 - SearXNG: docker çıktısı 4 MiB sınırlı; zaman aşımında docker süreç grubu öldürülür; sağlık yoklaması yalnız durum satırına
   bakar, `User-Agent: claudeops`; kilit alınamazsa durum yazılmaz; hata metinleri (`repr(OSError)`) testsiz köşelerde
   farklı olabilir; docker zaman aşımı metni yalnız Rust testinde.
@@ -3893,3 +3893,11 @@ Karar (teknik): kısmi toplam, iki kopyanın zaten verdiği alt sınır; `report
 | `SessionRecordReaders.test_regular_record_is_still_read` (py/tests/test_rsprov_session_record_regular.py) | `parity_resume` `devam-kayit-` | TAŞINDI |
 | `SessionRecordReaders.test_oversized_record_is_ignored` (py/tests/test_rsprov_session_record_regular.py) | Rust sınırı `SESSION_FILE_MAX_BYTES` (`read_bytes`) | TAŞINDI |
 | `SessionRecordReaders.test_fifo_does_not_block` (py/tests/test_rsprov_session_record_regular.py) | `real_fs::reading_takes_only_regular_files_and_never_blocks_on_a_fifo` | TAŞINDI |
+
+## Tek derinlik sınırı (28 Kas gece, TBD#448 kalanı)
+Kural: bir JSON belgesinde aynı anda en çok 512 açık dizi/nesne. `cops_state::json::MAX_DEPTH` tek sabit;
+`cops-providers::pyjson::MAX_DEPTH` ona bağlı; Python `settings._too_deep` ve `jsonbound.too_deep` aynı sayar.
+Önceden `cops_state::json` ile `settings._too_deep` en içteki boş 513. diziyi/nesneyi kabul ediyordu.
+Testler: `cops-providers/tests/depth_bound.rs`, `parity_settings::too_deep_settings_backed_up_on_both_sides`,
+`py/tests/test_rsprov_settings_depth.py`.
+
