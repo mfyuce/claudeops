@@ -28,6 +28,19 @@ class Helper(unittest.TestCase):
             self.assertEqual(sw.marker_next_work(t), "", t)
 
 
+    def test_none_with_reason_is_not_work(self):
+        # qve 28 Kas: "yok (... sahip kararı bekliyor)" iş sayıldı, idle_nudge `devam: yok (...)` gönderdi
+        for v in ("yok (63 Fable cila maddesi iki kitap kararını bekliyor, sahip kararı 3f1a)", "YOK (x)", "`yok` (x)", "**yok** - sahipte",
+                  "yok — TBD#3 bekliyor", "yok, sahip cevabı gerekiyor", "yok; kalanlar sahipte", "yok. Kalan her şey TBD'de", "yok: sahipte",
+                  "none (waiting on the owner)", "none, all items are in TBD", "yok, şimdi bekliyor"):
+            t = "STEWARD-NEXT: " + v
+            self.assertEqual(sw.marker_next_work(t), "", v)
+            self.assertTrue(sw.next_none_stated(t), v)
+        for v in ("yok olan testleri yaz", "yoksa raporu hazırla", "none of the maps run: fix map.py", "yok.md dosyasını düzenle",
+                  "yok, şimdi raporu yaz", "none; next: write the report"):
+            self.assertNotEqual(sw._is_no_work_value(v), True, v)
+
+
 class Keepwarm(unittest.TestCase):
     def test_keepwarm_sends_devam_with_next_not_ok(self):
         pr = sw.Project(name="p", phase="planned", cadence_minutes=0, notes="")
@@ -53,6 +66,9 @@ class IdleNudge(unittest.TestCase):
     def test_no_next_empty_todo_no_nudge_as_before(self):
         self.assertEqual(self.plan([_view(NONE)])[0], [])
         self.assertEqual(self.plan([_view("STEWARD-ASK: soru? öneri: a")])[0], [])
+
+    def test_none_with_reason_gets_no_nudge(self):
+        self.assertEqual(self.plan([_view("STEWARD-NEXT: yok (cila maddeleri sahip kararını bekliyor, 3f1a)")])[0], [])
 
     def test_chain_limit_still_applies(self):
         _, st = self.plan([_view()])
