@@ -36,6 +36,7 @@ from .. import paths as paths_mod
 from .. import settings as settings_mod
 from .. import hosts as hosts_mod
 from .. import instances as inst_mod
+from .. import labels
 from .. import review as rv
 from .. import steward as sw
 from .. import steward_ask
@@ -3733,8 +3734,10 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             cur = projects.get(str(pz["project"]))
             # `paused` SAHİBİN kararıdır (değnekçi bir daha açmaz): keepwarm zinciri projeyi `planned` bırakır (oturum kapalı, TODO/cadence
             # ile yeniden açılır; 17 Kas: ysf/zlkrn 3 gün sessiz kaldı). Yalnız cadence'sız (0 = elle) projede "iş yok" kapatması (kendi yeniden
-            # açılış tetikleyicileri var) paused yapar; cadence'lı projede periyodik tur sürer (28 Kas, buweb: 12 saatlik tur ölmüştü).
-            periodic = reason == snw.NO_WORK_REASON and cur is not None and cur.cadence_minutes > 0
+            # açılış tetikleyicileri var) paused yapar; cadence'lı VE `periodic` etiketli projede periyodik tur sürer (28 Kas, buweb: 12 saatlik tur
+            # ölmüştü; sahip q20261128_213941_c6a7 = c: yalnız cadence yetmez, insanın atadığı etiket gerekir).
+            periodic = (reason == snw.NO_WORK_REASON and cur is not None and cur.cadence_minutes > 0
+                        and "periodic" in labels.labels_of(str(pz["project"])))
             to_paused = reason == snw.NO_WORK_REASON and not periodic
             tag = "paused" if to_paused else "kapandı"
             note = ((cur.notes + "\n") if cur is not None and cur.notes else "") + f"[{tag} {time.strftime('%Y-%m-%d %H:%M')}] {reason}"
