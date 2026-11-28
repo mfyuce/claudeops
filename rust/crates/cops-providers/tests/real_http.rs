@@ -3,7 +3,7 @@
 #[path = "g8/support.rs"]
 mod support;
 
-use cops_providers::real::http::{HttpClient, HttpError};
+use cops_providers::real::http::{HttpClient, HttpError, Resolver};
 use cops_providers::real::modelio::RealModelIo;
 use cops_providers::real::Env;
 use cops_providers::{HttpRequest, ModelIo, ModelSources, RunRequest, SecretValue, Settings};
@@ -633,4 +633,46 @@ fn system_roots_accept_a_certificate_they_trust() {
         String::from_utf8_lossy(&out.stderr)
     );
     assert!(text(&rx.recv().unwrap()).contains(KEY));
+}
+
+/// Süre sınırı ad çözümlemeyi de kapsar: yavaş çözücü beklenmez (doğrudan ve vekil yolu).
+#[test]
+fn a_slow_name_lookup_is_bounded_by_the_request_timeout() {
+    let slow: Resolver = Arc::new(|_, _| {
+        std::thread::sleep(Duration::from_secs(4));
+        Ok(Vec::new())
+    });
+    for vars in [&[][..], &[("http_proxy", "http://vekil.invalid:8")][..]] {
+        let client = HttpClient::new(env(vars)).with_resolver(slow.clone());
+        let start = Instant::now();
+        let got = client.get(&request("http://yavas.invalid/".into(), 300, 100));
+        assert_eq!(got, Err(HttpError::Timeout));
+        assert!(
+            start.elapsed() < Duration::from_secs(2),
+            "{:?}",
+            start.elapsed()
+        );
+    }
+}
+
+#[test]
+fn the_resolved_addresses_are_tried_in_order_and_lookup_failures_are_errors() {
+    let (port, _rx) = fixed(b"HTTP/1.1 200 OK\r\nContent-Length: 2\r\n\r\nok");
+    let closed = {
+        let l = TcpListener::bind("127.0.0.1:0").unwrap();
+        l.local_addr().unwrap()
+    };
+    let found: Resolver = Arc::new(move |host, p| {
+        assert_eq!((host, p), ("ad.invalid", 81));
+        Ok(vec![closed, ([127, 0, 0, 1], port).into()])
+    });
+    let url = || request("http://ad.invalid:81/".into(), 5000, 100);
+    let client = HttpClient::new(env(&[])).with_resolver(found);
+    assert_eq!(client.get(&url()), Ok(b"ok".to_vec()));
+    let none: Resolver = Arc::new(|_, _| Err(std::io::ErrorKind::NotFound.into()));
+    let empty: Resolver = Arc::new(|_, _| Ok(Vec::new()));
+    for broken in [none, empty] {
+        let client = HttpClient::new(env(&[])).with_resolver(broken);
+        assert_eq!(client.get(&url()), Err(HttpError::Connect));
+    }
 }

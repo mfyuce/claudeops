@@ -17,6 +17,8 @@ use hyper::header::{
 };
 use hyper::{Method, Request, Uri};
 use hyper_util::rt::TokioIo;
+use std::io;
+use std::net::{SocketAddr, ToSocketAddrs};
 use std::sync::{Arc, OnceLock};
 use tokio::io::{AsyncRead, AsyncReadExt, AsyncWrite, AsyncWriteExt};
 use tokio::net::TcpStream;
@@ -44,9 +46,17 @@ pub enum HttpError {
     Protocol,
 }
 
+/// Ad çözümleme (`ad`, kapı) -> adresler; bloklayabilir, ayrı iş parçacığında koşar.
+pub type Resolver = Arc<dyn Fn(&str, u16) -> io::Result<Vec<SocketAddr>> + Send + Sync>;
+
+fn system_resolver() -> Resolver {
+    Arc::new(|host, port| Ok((host, port).to_socket_addrs()?.collect()))
+}
+
 pub struct HttpClient {
     env: Env,
     tls: OnceLock<Option<Arc<ClientConfig>>>,
+    resolver: Resolver,
 }
 
 fn config(roots: RootCertStore) -> Option<Arc<ClientConfig>> {
@@ -86,6 +96,7 @@ impl HttpClient {
         HttpClient {
             env,
             tls: OnceLock::new(),
+            resolver: system_resolver(),
         }
     }
 
@@ -93,7 +104,27 @@ impl HttpClient {
     pub fn with_roots(env: Env, roots: RootCertStore) -> HttpClient {
         let tls = OnceLock::new();
         let _ = tls.set(config(roots));
-        HttpClient { env, tls }
+        HttpClient {
+            env,
+            tls,
+            resolver: system_resolver(),
+        }
+    }
+
+    /// Sistem çözücüsü yerine `resolver` (test).
+    pub fn with_resolver(mut self, resolver: Resolver) -> HttpClient {
+        self.resolver = resolver;
+        self
+    }
+
+    /// Adı çözer, adresleri sırayla dener.
+    async fn connect(&self, host: &str, port: u16) -> Option<TcpStream> {
+        let (resolve, host) = (self.resolver.clone(), host.to_string());
+        let addrs = tokio::task::spawn_blocking(move || resolve(&host, port))
+            .await
+            .ok()?
+            .ok()?;
+        TcpStream::connect(&addrs[..]).await.ok()
     }
 
     fn tls(&self) -> Result<Arc<ClientConfig>, HttpError> {
@@ -147,9 +178,7 @@ impl HttpClient {
         let stream: Box<dyn Stream> = match &route {
             Route::Unusable => return Err(HttpError::Proxy),
             Route::Direct => {
-                let tcp = TcpStream::connect((host.as_str(), port))
-                    .await
-                    .map_err(|_| HttpError::Connect)?;
+                let tcp = self.connect(&host, port).await.ok_or(HttpError::Connect)?;
                 if https {
                     self.secure(Box::new(tcp), &host).await?
                 } else {
@@ -163,9 +192,7 @@ impl HttpClient {
             } => {
                 let proxy_default = if https || *tls_to_proxy { 443 } else { 80 };
                 let (phost, pport) = host_port(hostport, proxy_default).ok_or(HttpError::Proxy)?;
-                let mut tcp = TcpStream::connect((phost.as_str(), pport))
-                    .await
-                    .map_err(|_| HttpError::Proxy)?;
+                let mut tcp = self.connect(&phost, pport).await.ok_or(HttpError::Proxy)?;
                 if https {
                     tunnel(&mut tcp, &host, port, auth.as_ref().map(|a| a.expose())).await?;
                     self.secure(Box::new(tcp), &host).await?
