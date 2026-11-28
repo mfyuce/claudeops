@@ -52,9 +52,9 @@ def _sha_text(text):
 # değişmemeli (her beyin açılışında yeniden yazıldığı için fark = gereksiz yeniden yazım). "PERSONA" ve paketlenmiş persona.
 GOLDEN_MD = {
     ("tr", "PERSONA"): (7223, "048c390e47719793391d36751d6578c53d85e142e152e4251a69bfbd3c9bb492"),
-    ("tr", "BUNDLED"): (12396, "4a781e9b8bf9fd50ce750e7549b4d7d20c9622617c1af6a4cfe37178b7db76d8"),
+    ("tr", "BUNDLED"): (12350, "24790e3e8139fe3d4183626b5de2901ac6dbe2c7d6a792f86eec9edffb941e84"),
     ("en", "PERSONA"): (5690, "40c0417ce952b53bb67e82c1d726e89ad28558e714e5e8753d01a961e7511de1"),
-    ("en", "BUNDLED"): (10863, "840a9e634fa2a63bd4fb1254af6af9aa9176bec1b8a87399a41b0e78f5ae9db3"),
+    ("en", "BUNDLED"): (10817, "8aaca449974fc35e64e1567b4fd95dc5a2c824aa12e09db95a7e5125ba9f6dd6"),
 }
 
 
