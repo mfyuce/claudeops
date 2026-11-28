@@ -1,5 +1,6 @@
 //! Grup 1 (soru okumaları) paritesi. Elle testlerdeki beklenen değerler Python davranışıdır.
 use crate::harness::{as_set, parity, Case};
+use cops_steward_core::mask::{mask_credentials, secret_like};
 use cops_steward_core::questions::*;
 use cops_steward_core::types::Question;
 use std::collections::BTreeSet;
@@ -19,6 +20,8 @@ type Finder = for<'a> fn(&'a [Question], &str, &str, f64) -> Option<&'a Question
 parity!("normalize_options", normalize_options_vectors, |c| {
     normalize_options(c.args.get("options").expect("options"))
 });
+parity!("_mask_credentials", mask_credentials_vectors, |c| { mask_credentials(&c.str("text")) });
+parity!("_secret_like", secret_like_vectors, |c| { secret_like(&c.str("value")) });
 parity!("resolve_answer", resolve_answer_vectors, |c| { resolve_answer(&c.arg::<Question>("q"), &c.str("raw")) });
 parity!("is_defer_answer", is_defer_answer_vectors, |c| { is_defer_answer(&c.str("raw")) });
 parity!("_words", p_words, |c| as_set(c, words(&c.str("text"))));

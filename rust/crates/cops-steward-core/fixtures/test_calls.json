@@ -9829,6 +9829,86 @@
 "test_steward_core_b.TourDeliveryTest.test_short_tour_inline": [],
 "test_steward_core_b.UcliStuckLadderTest.test_ladder": [],
 "test_steward_core_b.UcliStuckLadderTest.test_shorten_helper": [],
+"test_steward_cred_mask.MaskRecords.test_detail_set_later_and_options_are_masked": [
+"_from_dict",
+"_mask_credentials",
+"_pp",
+"_question_sentences",
+"_secret_like",
+"_words",
+"add_question",
+"add_question_ex",
+"find_answered_duplicate",
+"find_answered_hold",
+"find_open_same_ask",
+"find_open_similar",
+"find_open_topic",
+"normalize_options",
+"paths_for",
+"set_question_detail",
+"topic_tokens"
+],
+"test_steward_cred_mask.MaskRecords.test_question_and_answer_are_masked_on_record": [
+"_from_dict",
+"_mask_credentials",
+"_pp",
+"_question_sentences",
+"_secret_like",
+"_words",
+"add_question",
+"add_question_ex",
+"answer_question",
+"find_answered_duplicate",
+"find_answered_hold",
+"find_open_same_ask",
+"find_open_similar",
+"find_open_topic",
+"is_defer_answer",
+"normalize_options",
+"paths_for",
+"resolve_answer",
+"topic_tokens"
+],
+"test_steward_cred_mask.MaskRecords.test_same_question_still_deduplicated": [
+"_from_dict",
+"_mask_credentials",
+"_pp",
+"_question_sentences",
+"_secret_like",
+"_words",
+"add_question_ex",
+"find_answered_duplicate",
+"find_answered_hold",
+"find_open_same_ask",
+"find_open_similar",
+"find_open_topic",
+"normalize_options",
+"paths_for",
+"topic_tokens"
+],
+"test_steward_cred_mask.MaskText.test_idempotent": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_keyword_with_separator": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_long_unbroken_token_is_linear": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_plain_text_untouched": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_pwd_user_value": [
+"_mask_credentials",
+"_secret_like"
+],
+"test_steward_cred_mask.MaskText.test_same_user_and_password": [
+"_mask_credentials"
+],
 "test_steward_ctx.ContextQuestionTest.test_classifier": [
 "_context_owner_topic",
 "is_context_question"
