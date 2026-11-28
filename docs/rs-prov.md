@@ -3900,4 +3900,8 @@ Kural: bir JSON belgesinde aynı anda en çok 512 açık dizi/nesne. `cops_state
 Önceden `cops_state::json` ile `settings._too_deep` en içteki boş 513. diziyi/nesneyi kabul ediyordu.
 Testler: `cops-providers/tests/depth_bound.rs`, `parity_settings::too_deep_settings_backed_up_on_both_sides`,
 `py/tests/test_rsprov_settings_depth.py`.
+`statedocs.backend()` depo kipi okuyucusu da `jsonbound.load` kullanır (29 Kas): derin belgede `RecursionError` kaçırıyordu.
+| Python testi | Rust testi / neden gereksiz | durum |
+|---|---|---|
+| `BackendLastGood.test_too_deep_document_keeps_last_good` (py/tests/test_state_backend_last_good.py) | `cops-state` derin belgeyi ayrıştırmaz, son iyi kip kalır (`depth_bound.rs` sınırı sabitler); ayrı vaka yok | karşılandı (dolaylı) |
 

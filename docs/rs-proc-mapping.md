@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 619 | 153 | 466 | 0 |
-| test durumu (161 dosya) | 1995 | 115 | 1880 | 0 |
+| test durumu (161 dosya) | 1996 | 115 | 1881 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -1920,8 +1920,9 @@ Yok.
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
 | `test_state_backend_last_good.py::BackendLastGood.test_corrupt_or_unreadable_keeps_last_good` | 30 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
-| `test_state_backend_last_good.py::BackendLastGood.test_missing_file_is_files` | 38 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
-| `test_state_backend_last_good.py::BackendLastGood.test_corrupt_from_start_is_files` | 43 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+| `test_state_backend_last_good.py::BackendLastGood.test_too_deep_document_keeps_last_good` | 38 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+| `test_state_backend_last_good.py::BackendLastGood.test_missing_file_is_files` | 45 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+| `test_state_backend_last_good.py::BackendLastGood.test_corrupt_from_start_is_files` | 50 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
 
 ### `py/tests/test_state_instances_cache_copy.py`
 

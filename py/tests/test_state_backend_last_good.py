@@ -35,6 +35,13 @@ class BackendLastGood(unittest.TestCase):
         with mock.patch("builtins.open", side_effect=PermissionError("yok")):
             self.assertEqual(self._backend(), "db")
 
+    def test_too_deep_document_keeps_last_good(self):
+        # derin belge `RecursionError` kaçırmasın; 512'yi aşan belge bozuk sayılır (Rust `cops_state` gibi)
+        self.assertEqual(self._backend(b'{"store_backend": "db"}'), "db")
+        for levels in (600, 100000):
+            deep = b"[" * levels + b"]" * levels
+            self.assertEqual(self._backend(b'{"store_backend": "files", "x": ' + deep + b"}"), "db", levels)
+
     def test_missing_file_is_files(self):
         self._backend(b'{"store_backend": "db"}')
         os.remove(self.path)
