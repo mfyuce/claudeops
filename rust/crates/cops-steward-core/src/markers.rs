@@ -106,10 +106,7 @@ pub fn count_open_tbd(text: &str) -> usize {
             closed = top_closed || closed_mark(ln);
             counted = false;
         }
-        if hit(&ITEM_RE, ln) && !closed_mark(ln) {
-            n += 1;
-            counted = true;
-        } else if !closed && !counted && status_open(ln) {
+        if (hit(&ITEM_RE, ln) && !closed_mark(ln)) || (!closed && !counted && status_open(ln)) {
             n += 1;
             counted = true;
         }
