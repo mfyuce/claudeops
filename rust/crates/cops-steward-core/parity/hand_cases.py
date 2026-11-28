@@ -1461,6 +1461,14 @@ for text in ["a" * 198 + " zz / zz (kullanıcı adı ve parola aynı)", "ş" * 2
 for value in CM + ["", "abcdef", "abcde1", "Abcdef", "abcDef", "ABCdef", "-abc123", ".abc123", "|abc123", "abc(123", "abc123)", "a" * 129, "çğışöü", "çğİşöü", "123456"]:
     add("_secret_like", {"value": value})
 
+# `**Durum:** AÇIK` biçimli açık karar (qve 28 Kas); ayrı üreteç
+rtb = random.Random(2811)
+TB = ["## 1. A", "## ~~B~~", "## C KAPANDI", "## Açık", "## Kapalı", "## 2026 TBD#4: x AÇIK", "### 1) Soru?", "### 2. S ✅", "### alt", "**Durum:** AÇIK",
+      "- **Durum**: AÇIK (ek)", "**Durum:** **AÇIK**", "** Durum :** AÇIK değil", "**Durum:** AÇIK** değil", "**Durum:** AÇIKLAMA", "**Durum:** AÇIK_x", "**Durum:** AÇIK2",
+      "**Durum:** ESKİ/KAPANDI", "Durum: AÇIK", "  *  **Durum:**\tAÇIK.", "**Durum:**\u001cAÇIK", "**Durum:** AÇIK\u00a0değil", "**Durum:** açık", "gövde", ""]
+for _ in range(500):
+    add("count_open_tbd", {"text": rtb.choice(["\n", "\r\n"]).join(rtb.choice(TB) for _ in range(rtb.randint(0, 10)))})
+
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
 for old in glob.glob(os.path.join(dst, "*.jsonl.gz")):

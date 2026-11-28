@@ -2428,22 +2428,40 @@ def _unwrap_ticks(prefix: str, body: str) -> str:
 _PLACEHOLDER_BODY_RE = re.compile(r"^<[^<>\n]{1,80}>[\s`.…]*$")   # '<soru>' gibi YER TUTUCU: yazım örneği, gerçek soru değil
 
 
+# Başlıksız biçim (qve 28 Kas): bölüm gövdesinde `**Durum:** AÇIK ...` satırı o bölümü açık karar yapar (ardından "değil" gelmiyorsa)
+_TBD_STATUS_OPEN_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*\s*Durum\s*(?::\s*\*\*|\*\*\s*:)[\s*]*AÇIK\b(?P<rest>.*)$")
+
+
 def count_open_tbd(text: str) -> int:
     """TOBEDECIDED.md'deki AÇIK karar sayısı: `## Açık` altındaki `### N)` başlıkları; üstü çizili (`~~`), KAPANDI/KARAR
-    (kullanıcı kararı yazılmış) olanlar sayılmaz. Kaba ve SAF; `## Açık` yoksa tüm `### N)` başlıkları taranır."""
+    (kullanıcı kararı yazılmış) olanlar sayılmaz. Başlığıyla sayılmayan, kapalı işaretsiz `##`/`###` bölümü gövdesinde
+    `**Durum:** AÇIK` satırı varsa bir kez sayılır. Kaba ve SAF; `## Açık` yoksa tüm başlıklar taranır."""
     n, in_open, has_open_hdr = 0, False, bool(re.search(r"^##\s+Açık", text or "", re.M))
+    top_closed = closed = counted = False      # geçerli bölüm: üst `##` kapalı mı, bölüm kapalı mı, zaten sayıldı mı
     for ln in (text or "").splitlines():
         if ln.startswith("## "):
             in_open = ln.startswith("## Açık")
+            top_closed = closed = bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            counted = False
             # -prv'nin yeni biçimi (`## <tarih> TBD#N: ...`, `###` başlığı yok): güvenilir açık/kapalı işareti olmadığı için YALNIZ
             # başlıkta `AÇIK` sözcüğü varsa açık sayılır (kapalı kararı yanlışlıkla açık sayıp DONE'ı tutmasın)
             if re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln):
                 n += 1
+                counted = True
             continue
         if has_open_hdr and not in_open:
             continue
+        if ln.startswith("### "):
+            closed = top_closed or bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            counted = False
         if re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln):
             n += 1
+            counted = True
+            continue
+        m = _TBD_STATUS_OPEN_RE.match(ln)
+        if m and not closed and not counted and not m.group("rest").lstrip(" *").startswith("değil"):
+            n += 1
+            counted = True
     return n
 
 

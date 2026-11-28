@@ -16,6 +16,7 @@ static NEXT_DONE_VALUE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_DONE_VA
 static NEXT_DONE_THEN_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_DONE_THEN_RE.as_str()));
 static CONFIRM_DENIAL_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CONFIRM_DENIAL_RE.as_str()));
 static NEXT_IDLE_REST_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_IDLE_REST_RE.as_str()));
+static TBD_STATUS_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_STATUS_OPEN_RE.as_str()));
 
 /// `needs_ho._RFH`
 const RFH: &str = "READY FOR HANDOVER";
@@ -69,25 +70,48 @@ fn closed_mark(line: &str) -> bool {
     line.contains("~~") || line.contains("KAPANDI") || pyc::contains_word(line, "KARAR") || line.contains('✅')
 }
 
+/// `**Durum:** AÇIK ...` satırı; ardından "değil" geliyorsa sayılmaz.
+fn status_open(line: &str) -> bool {
+    let found = TBD_STATUS_RE.as_ref().and_then(|re| re.captures(line).ok().flatten());
+    let Some(rest) = found.and_then(|c| c.name("rest")) else {
+        return false;
+    };
+    !rest.as_str().trim_start_matches([' ', '*']).starts_with("değil")
+}
+
 /// TOBEDECIDED.md'deki AÇIK karar sayısı.
 ///
 /// py: count_open_tbd
 pub fn count_open_tbd(text: &str) -> usize {
     let (mut n, mut in_open) = (0, false);
+    // geçerli bölüm: üst `##` kapalı mı, bölüm kapalı mı, zaten sayıldı mı
+    let (mut top_closed, mut closed, mut counted) = (false, false, false);
     let has_open_hdr = hit(&OPEN_HDR_RE, text);
     for ln in pyc::splitlines(text) {
         if ln.starts_with("## ") {
             in_open = ln.starts_with("## Açık");
+            top_closed = closed_mark(ln);
+            closed = top_closed;
+            counted = false;
             if hit(&NEW_TBD_RE, ln) && pyc::contains_word(ln, "AÇIK") && !closed_mark(ln) {
                 n += 1;
+                counted = true;
             }
             continue;
         }
         if has_open_hdr && !in_open {
             continue;
         }
+        if ln.starts_with("### ") {
+            closed = top_closed || closed_mark(ln);
+            counted = false;
+        }
         if hit(&ITEM_RE, ln) && !closed_mark(ln) {
             n += 1;
+            counted = true;
+        } else if !closed && !counted && status_open(ln) {
+            n += 1;
+            counted = true;
         }
     }
     n

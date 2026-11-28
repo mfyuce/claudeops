@@ -4255,7 +4255,8 @@ def _scan_todo(projects: Dict[str, sw.Project], proj: str, skip_cila: bool = Fal
 
 
 def _oldest_open_of(projects: Dict[str, sw.Project]) -> Callable[[str], str]:
-    """Projenin YEREL TODO.md'sindeki EN ESKİ (dosyada ilk) açık sahipsiz `- [ ]` satırı metni; yok/okunamayan = ''."""
+    """Projenin YEREL TODO.md'sindeki EN ESKİ (dosyada ilk) açık sahipsiz `- [ ]` satırı metni; `Fable cila` maddeleri en sona
+    (yalnız onlar kaldıysa ilki); yok/okunamayan = ''."""
     def first(proj: str) -> str:
         try:
             p = projects.get(proj)
@@ -4264,10 +4265,15 @@ def _oldest_open_of(projects: Dict[str, sw.Project]) -> Callable[[str], str]:
             real = _doc_path(_cwd_resolver()(proj), "TODO.md")
             if not real or os.path.getsize(real) > sa.TODO_MAX_BYTES:
                 return ""
+            cila = ""
             with open(real, encoding="utf-8", errors="replace") as f:
                 for ln in f:
                     if re.match(r"\s*(?:[-*+]|\d+[.)])\s*\[[ ~]\]", ln) and not sw.OWNER_WAIT_LINE_RE.search(ln):
-                        return re.sub(r"^\s*(?:[-*+]|\d+[.)])\s*\[[ ~]\]\s*", "", ln).strip()
+                        item = re.sub(r"^\s*(?:[-*+]|\d+[.)])\s*\[[ ~]\]\s*", "", ln).strip()
+                        if "Fable cila" not in ln:
+                            return item
+                        cila = cila or item
+            return cila
         except OSError:
             pass
         return ""

@@ -224,6 +224,21 @@
 "test_card_prompt_blockers.CardPromptBlockersTest.test_tr_prompt_demands_currently_open_blockers": [
 "build_card_prompt"
 ],
+"test_cila_gate_nudge.CilaGatedOpenWork.test_durum_acik_variants": [
+"count_open_tbd"
+],
+"test_cila_gate_nudge.CilaGatedOpenWork.test_oldest_open_prefers_non_cila": [],
+"test_cila_gate_nudge.CilaGatedOpenWork.test_only_cila_and_durum_acik_section_is_no_work": [
+"count_open_tbd"
+],
+"test_cila_gate_nudge.CilaGatedOpenWork.test_only_cila_and_no_open_tbd_is_cila_ready": [
+"count_open_tbd"
+],
+"test_cila_gate_nudge.CilaGatedOpenWork.test_only_cila_and_open_tbd_is_no_work": [
+"count_open_tbd"
+],
+"test_cila_gate_nudge.CilaGatedOpenWork.test_real_work_counts_without_cila": [],
+"test_cila_gate_nudge.CilaGatedOpenWork.test_unknown_stays_unknown": [],
 "test_directive_auto_todo.DirectiveAutoTodo.test_adds_line_with_id_and_flattens_text": [
 "todo_insert_directive"
 ],
@@ -37948,6 +37963,27 @@
 "valid_steward_id",
 "world_for"
 ],
+"test_steward_nowork.Apply.test_cadence_project_without_periodic_label_is_paused_after_no_work_close": [
+"World.host_of",
+"World.resolve",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"derived_of",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
 "test_steward_nowork.Apply.test_directive_reopens_only_no_work_paused": [
 "_from_dict",
 "_log_dedup",
@@ -37999,6 +38035,27 @@
 "valid_name"
 ],
 "test_steward_nowork.Apply.test_owner_paused_cadence_project_stays_paused": [
+"World.host_of",
+"World.resolve",
+"_from_dict",
+"_log_dedup",
+"_pp",
+"_project_key",
+"brain_name_for",
+"build_ownership_index",
+"derived_of",
+"is_reviewer",
+"normalize_host",
+"paths_for",
+"reserved_reason",
+"reviewer_ids",
+"services_path",
+"upsert_project",
+"valid_name",
+"valid_steward_id",
+"world_for"
+],
+"test_steward_nowork.Apply.test_periodic_label_without_cadence_is_paused": [
 "World.host_of",
 "World.resolve",
 "_from_dict",
