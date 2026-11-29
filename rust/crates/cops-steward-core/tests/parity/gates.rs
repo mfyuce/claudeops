@@ -79,7 +79,8 @@ parity!("upper_main_views", upper_main_views_vectors, |c| upper_main_views(
     &c.arg::<Vec<SessionView>>("views"),
     &c.arg::<Projects>("projects"),
     &c.arg::<Config>("cfg"),
-    c.opt::<World>("world").as_ref()
+    c.opt::<World>("world").as_ref(),
+    &c.or("main_default", String::new())
 ));
 
 parity!("upper_main_text", upper_main_text_vectors, |c| upper_main_text(

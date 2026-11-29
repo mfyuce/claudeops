@@ -700,7 +700,7 @@ def redact_secrets(text: str, learned: Sequence[str] = ()) -> str:
             out = rx.sub(lambda m: m.group(1) + "[REDACTED]", out)
         else:
             out = rx.sub("[REDACTED]", out)
-    return out
+    return sw._mask_credentials(out)    # `parola:`, `pwd <kullanıcı> <parola>` kalıpları (soru/cevap kaydıyla aynı süzgeç)
 
 
 # ── agy izin kuralı (başsız kipte komut izni sorulamaz: koşu "auto-denied" ile ölür) ───────────

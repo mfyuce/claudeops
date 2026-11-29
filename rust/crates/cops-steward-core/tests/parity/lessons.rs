@@ -28,6 +28,7 @@ fn actions(views: &[SessionView], phase: &str, questions: &[Question]) -> Vec<Ac
         claim_check: None,
         todo_sha: None,
         open_work_real: None,
+        ready_check: None,
     })
     .expect("plan");
     acts

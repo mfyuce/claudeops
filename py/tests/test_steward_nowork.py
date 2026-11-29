@@ -227,6 +227,7 @@ class Apply(_Tmp):
     def test_cadence_project_stays_planned_after_no_work_close(self):
         # 28 Kas buweb (cadence 720): "iş yok" kapanışı paused yapınca 12 saatlik tur ölüyordu
         sw.upsert_project("buweb", phase="planned", cadence_minutes=720, notes="eski not")
+        ws.labels.update("buweb", ["periodic"])
         self.close("buweb")
         p = sw.load_projects()["buweb"]
         self.assertEqual(p.phase, "planned")                                  # paused yalnız sahip kararı
@@ -234,6 +235,20 @@ class Apply(_Tmp):
         self.assertIn(f"[kapandı ", p.notes)
         self.assertNotIn("buweb", sw.load_state().get("no_work_paused") or {})
         self.assertTrue(ws._consume_fresh_start("buweb", "default"))          # sıradaki tur yine YENİ konuşma (`--new`)
+
+    def test_cadence_project_without_periodic_label_is_paused_after_no_work_close(self):
+        # sahip q20261128_213941_c6a7 (c): yalnız `periodic` etiketli proje planned kalır
+        sw.upsert_project("c", phase="planned", cadence_minutes=720)
+        self.close("c")
+        self.assertEqual(sw.load_projects()["c"].phase, "paused")
+        self.assertIn("c", sw.load_state()["no_work_paused"])
+        self.assertFalse(ws._consume_fresh_start("c", "default"))
+
+    def test_periodic_label_without_cadence_is_paused(self):
+        sw.upsert_project("z", phase="planned", cadence_minutes=0)
+        ws.labels.update("z", ["periodic"])
+        self.close("z")
+        self.assertEqual(sw.load_projects()["z"].phase, "paused")
 
     def test_manual_only_project_is_still_paused_after_no_work_close(self):
         sw.upsert_project("m", phase="planned", cadence_minutes=0)

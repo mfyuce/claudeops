@@ -382,7 +382,7 @@ DEFS[STEWARD] = [
     oos("REMOTE_READ_BUDGET_SECONDS MAX_REMOTE_CARDS_PER_TICK REMOTE_CARD_BUDGET_SECONDS REMOTE_DESTRUCTIVE_KINDS "
         "REMOTE_STOP_TIMEOUT_SECONDS REMOTE_INPUT_TIMEOUT_SECONDS REMOTE_HANDOVER_TIMEOUT_SECONDS "
         "REMOTE_START_TIMEOUT_SECONDS REMOTE_READY_UNKNOWN_POLLS REMOTE_READY_POLL_SECONDS "
-        "REMOTE_BORN_TOLERANCE_SECONDS REMOTE_DENIED_DEDUP_SECONDS REMOTE_GIT_UNKNOWN",
+        "REMOTE_BORN_TOLERANCE_SECONDS REMOTE_DENIED_DEDUP_SECONDS REMOTE_GIT_UNKNOWN READY_REMOTE_TIMEOUT_SECONDS",
         "değnekçi bütçe/zaman aşımı/politika sabitleri; crate işlevleri süreyi parametre alır", T10),
     ok("_RemoteIO _remote _RemoteIO.status", "status.rs::StatusBook::cached status.rs::StatusBook::last_ok_at",
        f"{_TOL} {P_STEW}", "değnekçinin G/Ç bağdaştırıcısı; Rust karşılığı `Federation` alanları"),
@@ -437,7 +437,8 @@ DEFS[STEWARD] = [
         "_START_BACKOFF_STEPS _start_backoff_remaining _start_backoff_note _remote_born _name_host_in "
         "_refresh_remote_cards _remote_nudge _remote_handover _remote_wait_closed _remote_stop_and_wait "
         "_remote_respawn _remote_respawn.failed _advance_candidates.remote_todo_of _remote_read_full "
-        "_remote_append_idea _in_remote_roster _register_remote _REMOTE_CREATABLE _remote_before _remote_edit_doc",
+        "_remote_append_idea _in_remote_roster _register_remote _REMOTE_CREATABLE _remote_before _remote_edit_doc "
+        "_ready_check_of.remote",
         _T10, T10),
     oos("RemoteReviewDriver RemoteReviewDriver.POLL_STALE_NONE RemoteReviewDriver.__init__ RemoteReviewDriver._owner "
         "RemoteReviewDriver._rows RemoteReviewDriver._project_cwd_remote RemoteReviewDriver._ambiguous "
@@ -855,6 +856,7 @@ FILES = {
                         "çağıranlar; bu crate maske sınamaz, maske `cops-tmux`te)", T2),
     "session_lock": ("oturum kilidi ucu (yerel)", T7),
     "snapshot_mirrors": ("anlık görüntü ve yansılar", T3),
+    "steward_ready_marker": ("beklenen tamamlanma işareti denetimi (`_ready_check_of`; saf çıkarım rs/stew `awaited_markers`)", T10),
     "steward_remote": (_STEW_POL, T10),
     "steward_remote_actions": (_STEW_POL, T10),
     "steward_remote_cards": ("uzak proje kartları ve dosya dışa aktarımı", T10),
@@ -1262,6 +1264,7 @@ review_uzops_p3b:2:618c9ca3d3
 send_mask_guard:12:dcd6910b89
 session_lock:11:1deed1d545
 snapshot_mirrors:40:9b4093b114
+steward_ready_marker:18:26c1ecc4d1
 steward_remote:28:d4daee9dff
 steward_remote_actions:18:cde799e0c0
 steward_remote_cards:16:4ea5fb6fea

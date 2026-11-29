@@ -907,6 +907,16 @@ class SmartTickTest(unittest.TestCase):
         self.assertEqual(sw.count_open_tbd(t), 2)
         self.assertEqual(sw.count_open_tbd(""), 0)
 
+    def test_count_open_tbd_dash_suffix_heading(self):
+        """`### 10o. … — AÇIK (28 Kas)`: harfli numara sayılmıyordu; başlık sonundaki tireli AÇIK açık karardır."""
+        self.assertEqual(sw.count_open_tbd("### 10o. Fotoğraf izni — AÇIK (28 Kas)\ngövde\n"), 1)
+        self.assertEqual(sw.count_open_tbd("## Ek karar – AÇIK\n**Durum:** AÇIK\n"), 1)          # bir kez
+        self.assertEqual(sw.count_open_tbd("### 5) a — AÇIK\n"), 1)
+        for t in ("### ~~x~~ — AÇIK\n", "### x KARAR — AÇIK\n", "## y KAPANDI\n### x — AÇIK\n",
+                  "### AÇIK 2 maddesi (DONE)\n", "### x — AÇIKLAMA\n", "### x — AÇIK değil\n", "x — AÇIK\n",
+                  "## Açık\n## Kapalı\n### x — AÇIK\n"):
+            self.assertEqual(sw.count_open_tbd(t), 0, t)
+
     def test_routine_question_skips_tour_interval(self):
         cfg = _cfg(tour_minutes=15)
         brain = _view("degnekci", busy=False)

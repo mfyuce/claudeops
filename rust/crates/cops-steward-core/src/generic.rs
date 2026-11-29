@@ -36,7 +36,8 @@ pub fn is_claude_model(model: &str) -> bool {
     pyc::strip(model).to_lowercase().starts_with("claude-")
 }
 
-/// Fiilen üst kademede çalışan proje ana oturumları (sahibin bilinçli seçimi hariç).
+/// Fiilen üst kademede çalışan proje ana oturumları (sahibin bilinçli seçimi hariç). `main_default`: ana oturumun
+/// açıldığı model (Ayarlar'daki claude varsayılanı); o model + üst olmayan effort da sahibin seçimidir.
 ///
 /// py: upper_main_views
 pub fn upper_main_views<'a>(
@@ -44,6 +45,7 @@ pub fn upper_main_views<'a>(
     projects: &IndexMap<String, Project>,
     cfg: &Config,
     world: Option<&World>,
+    main_default: &str,
 ) -> Vec<&'a SessionView> {
     if cfg.role == "reviewer" {
         return Vec::new();
@@ -61,8 +63,16 @@ pub fn upper_main_views<'a>(
             is_claude_model(&v.live_model)
                 && is_upper_tier(&v.live_model, &v.live_effort)
                 && !is_upper_tier(&model, &effort)
+                && !(!main_default.is_empty()
+                    && base_model(&v.live_model) == base_model(main_default)
+                    && !is_upper_tier("", &v.live_effort))
         })
         .collect()
+}
+
+/// `[1m]` gibi ek olmadan model kimliği.
+fn base_model(model: &str) -> &str {
+    pyc::strip(model.split('[').next().unwrap_or_default())
 }
 
 fn or_dash(s: &str) -> &str {

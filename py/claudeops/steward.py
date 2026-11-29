@@ -45,6 +45,7 @@ from typing import Any, Callable, Dict, Iterable, List, Optional, Sequence, Set,
 from . import hosts as hosts_mod      # yaprak modül (yalnız paths'e bağlı): proje `host` doğrulaması
 from . import review_remote           # yaprak modül (saf yardımcılar): uzak proje review kararı (TBD#114)
 from .atomic_json import atomic_write_json, atomic_write_text
+from .diaglog import diag_log
 from .paths import CLAUDEOPS_DIR
 
 STEWARD_DIR = os.path.join(CLAUDEOPS_DIR, "steward")
@@ -366,9 +367,9 @@ class Config:
     ucli_idle_max_consecutive: int = 2    # dürtmeye rağmen etkinlik yoksa zincir bu kadar dürtmede KESİLİR
     keepwarm_max_consecutive: int = 3  # dürtmeye rağmen gerçek etkinlik yoksa zincir bu kadar dürtmede dolar (sahip 7 Kas: 3)
     keepwarm_chain_close: str = "dry"  # zincir dolunca: off = yalnız kes | dry = YALNIZ `would:idle_close` (marker keepwarm_chain) | act = devir + kapat + phase=paused (gerekçeli, ntfy yok; pause devir BİTİNCE yazılır)
-    no_work_close: str = "dry"            # işi olmayan oturum: off | dry (YALNIZ `would:idle_close` marker no_work + state.no_work_report) | act (devir + kapat; cadence 0 ise paused "iş yok", cadence > 0 planned kalır)
+    no_work_close: str = "dry"            # işi olmayan oturum: off | dry (YALNIZ `would:idle_close` marker no_work + state.no_work_report) | act (devir + kapat; cadence > 0 ve `periodic` etiketli proje planned kalır, diğerleri paused "iş yok")
     no_work_close_minutes: int = 30       # bu kadar dk boşta olmadan kapatılmaz
-    no_work_open_q_hours: float = 2.0     # KAYITLI açık soru en az bu kadar sa açıksa (cevap yok/iletilmemiş değil) no_work_close'u artık engellemez: devir + kapat (cadence 0 ise paused), cevap gelince yeniden açılır; 0 = soru süresiz engeller (eski davranış)
+    no_work_open_q_hours: float = 2.0     # KAYITLI açık soru en az bu kadar sa açıksa (cevap yok/iletilmemiş değil) no_work_close'u artık engellemez: devir + kapat (`periodic` etiketli cadence'lı proje dışında paused), cevap gelince yeniden açılır; 0 = soru süresiz engeller (eski davranış)
     keepwarm_pause_exempt: str = "copsdev"   # virgüllü proje adları: zincir dolsa da paused OLMAZ, yalnız kesilir (TBD#163 b); ayrıca notta "devam etmeli" geçen proje
     wake_gate: str = "dry"             # uyandırma kapısı (TBD#121): aynı metinli `due`/`idle`/`review` direktifi `wake_repeat_minutes` içinde tekrar giderse: off = denetim yok | dry = YALNIZ `would:wake_repeat` olayı (gönderir) | act = göndermez
     brain_wake_max_per_day: int = 6    # uyandırma kapısı (TBD#138): BEYİN direktifi (`reason=brain`, actor=brain, cevapsız) oturum başına 24 saatte en çok bu kadar; aşımda `wake_gate` kipine uyar (dry = `would:brain_wake_cap`); 0 = sınırsız
@@ -2428,22 +2429,43 @@ def _unwrap_ticks(prefix: str, body: str) -> str:
 _PLACEHOLDER_BODY_RE = re.compile(r"^<[^<>\n]{1,80}>[\s`.…]*$")   # '<soru>' gibi YER TUTUCU: yazım örneği, gerçek soru değil
 
 
+# Başlıksız biçim (qve 28 Kas): bölüm gövdesinde `**Durum:** AÇIK ...` satırı o bölümü açık karar yapar (ardından "değil" gelmiyorsa)
+_TBD_STATUS_OPEN_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*\s*Durum\s*(?::\s*\*\*|\*\*\s*:)[\s*]*AÇIK\b(?P<rest>.*)$")
+_TBD_HEAD_OPEN_RE = re.compile(r"^###?\s.*[—–]\s*AÇIK(?:\s*\([^()]*\))?\s*$")
+
+
 def count_open_tbd(text: str) -> int:
     """TOBEDECIDED.md'deki AÇIK karar sayısı: `## Açık` altındaki `### N)` başlıkları; üstü çizili (`~~`), KAPANDI/KARAR
-    (kullanıcı kararı yazılmış) olanlar sayılmaz. Kaba ve SAF; `## Açık` yoksa tüm `### N)` başlıkları taranır."""
+    (kullanıcı kararı yazılmış) olanlar sayılmaz. Başlığıyla sayılmayan, kapalı işaretsiz `##`/`###` bölümü gövdesinde
+    `**Durum:** AÇIK` satırı varsa bir kez sayılır; tireyle biten `… — AÇIK (tarih)` başlığı da açıktır. Kaba ve SAF; `## Açık` yoksa tüm başlıklar taranır."""
     n, in_open, has_open_hdr = 0, False, bool(re.search(r"^##\s+Açık", text or "", re.M))
+    top_closed = closed = counted = False      # geçerli bölüm: üst `##` kapalı mı, bölüm kapalı mı, zaten sayıldı mı
     for ln in (text or "").splitlines():
         if ln.startswith("## "):
             in_open = ln.startswith("## Açık")
+            top_closed = closed = bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            counted = False
             # -prv'nin yeni biçimi (`## <tarih> TBD#N: ...`, `###` başlığı yok): güvenilir açık/kapalı işareti olmadığı için YALNIZ
             # başlıkta `AÇIK` sözcüğü varsa açık sayılır (kapalı kararı yanlışlıkla açık sayıp DONE'ı tutmasın)
-            if re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln):
+            if (_TBD_HEAD_OPEN_RE.match(ln) and not closed and (in_open or not has_open_hdr)) or (
+                    re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)):
                 n += 1
+                counted = True
             continue
         if has_open_hdr and not in_open:
             continue
-        if re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln):
+        if ln.startswith("### "):
+            closed = top_closed or bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            counted = False
+        if (re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)) or (
+                _TBD_HEAD_OPEN_RE.match(ln) and not closed):
             n += 1
+            counted = True
+            continue
+        m = _TBD_STATUS_OPEN_RE.match(ln)
+        if m and not closed and not counted and not m.group("rest").lstrip(" *").startswith("değil"):
+            n += 1
+            counted = True
     return n
 
 
@@ -2565,7 +2587,7 @@ _PROTOCOL_TR = (
     "'bekliyorum', 'bitti', 'yeni soru yok' gibi durum cümlesi için KULLANMA\n"
     f"- aklına bu projeyle ilgisiz yeni bir fikir gelirse: `{MARK_IDEA} <fikir>`\n"
     f"- (opsiyonel) uzun soruyu açıklamak için `{MARK_ASK}` satırının hemen altına `{MARK_DETAIL} <Markdown: Durum, Seçenekler ve sonuçları, Öneri>` (alt satırlar madde işaretiyle sürebilir, boş satır keser); panelde 'Detay' düğmesi olur\n"
-    f"- cevabının sonunda sıradaki işini bildir: `{MARK_NEXT} <iş>` ya da sahipsiz iş kalmadıysa `{MARK_NEXT} yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir)\n"
+    f"- cevabının sonunda sıradaki işini bildir: `{MARK_NEXT} <iş>` ya da sahipsiz iş kalmadıysa `{MARK_NEXT} yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir). Bir koşunun bitişini bekliyorsan oluşacak işaret dosyasının (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) proje klasörüne göreli yolunu parantezle yaz, ör. `STEWARD-NEXT: eğitim bitince (logs/train.done) değerlendirme`; dosya oluşunca değnekçi fark eder\n"
     f"- paylaşımlı servise (varaka) iş göndermek istiyorsan, istek dosyasını projede hazırla ve: `{MARK_JOB} <iş türü> <dosya yolu> [kısa açıklama]`; "
     "değnekçi beyni işi kuyruğa gönderir, sonucu sana iletilir; sahibe 'devam de' deme. HIZLI YOL (beyin turu beklemeden, saniyeler içinde gider): sql_readonly için "
     f"`{MARK_JOB} sql_readonly SELECT ...`, embed/import_registry/import_shamela için parametreleri JSON olarak yaz `{MARK_JOB} embed {{\"kaynak\": \"x\"}} <dosya>`; "
@@ -2600,7 +2622,7 @@ _PROTOCOL_EN = (
     "the steward brain answers it, not me\n"
     f"- a new idea unrelated to this project: `{MARK_IDEA} <idea>`\n"
     f"- (optional) to explain a long question, put `{MARK_DETAIL} <Markdown: status, options with consequences, recommendation>` right below the `{MARK_ASK}` line (continuation lines may be bullets; a blank line ends it); the panel shows a 'Details' button\n"
-    f"- end your reply with your next work: `{MARK_NEXT} <work>` or `{MARK_NEXT} none` if no ownerless work is left (shown in the panel; otherwise you are asked to pick the next TODO item when idle)\n"
+    f"- end your reply with your next work: `{MARK_NEXT} <work>` or `{MARK_NEXT} none` if no ownerless work is left (shown in the panel; otherwise you are asked to pick the next TODO item when idle). If you are waiting for a run to finish, write the project-relative path of the marker file it will create (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) in parentheses, e.g. `STEWARD-NEXT: evaluate when training finishes (logs/train.done)`; the steward notices when the file appears\n"
     f"- to send a job to the shared service (varaka), prepare the request file in the project and write: `{MARK_JOB} <job kind> <file path> [short note]`; "
     "the steward brain submits it to the queue and its result is delivered to you; do NOT ask me to say 'go on'. Do NOT stop with 'waiting for varaka' before you hold a job number; "
     f"if there is none, write `{MARK_BLOCKED} job not submitted: <why>`\n"
@@ -3093,15 +3115,20 @@ STALE_ANSWER_SECONDS = 6 * 3600.0     # kayıtlı projeye bağlı olmayan, bu ka
 BLOCKED_MAX_TOURS = 2                 # iletilemeyen cevap (`blocked`) bu kadar turda beyne gösterilir, çözülmediyse sebep yazılarak kapanır
 
 
-def item_signature(v: "SessionView", projects: Dict[str, "Project"], questions: List["Question"]) -> str:
+def item_signature(v: "SessionView", projects: Dict[str, "Project"], questions: List["Question"],
+                   ready: Optional[List[str]] = None) -> str:
     """Oturum maddesinin DURUM imzası: son asistan metni, projenin fazı ve oturumla/projeyle ilgili soruların (kimlik, durum).
+    `ready`: beklenen tamamlanma işaretlerinden diskte VAR olanlar (`awaited_markers`); boşsa imza onlarsız hesapla aynıdır.
     Beyin maddeyi `skip` ettikten sonra imza değişmedikçe madde yeniden tura girmez; yeni çıktı/soru/cevap/faz imzayı değiştirir. SAF."""
     rel = sorted((q.id, q.status) for q in questions if q.source == v.name or (v.project and q.project == v.project))
     phase = projects[v.project].phase if v.project in projects else ""
     last = (v.last_assistant or "").strip()
     if re.fullmatch(r"(?i)ok\.?|tamam\.?", last):
         last = ""      # keepwarm dürtmesinin "ok" cevabı: her dürtmede imzayı bozup `skip_seen`i boşa çıkarmasın
-    raw = json.dumps([hashlib.sha1(last.encode("utf-8", "replace")).hexdigest()[:12], phase, rel])
+    parts: List[Any] = [hashlib.sha1(last.encode("utf-8", "replace")).hexdigest()[:12], phase, rel]
+    if ready:
+        parts.append(sorted(ready))
+    raw = json.dumps(parts)
     return hashlib.sha1(raw.encode("utf-8")).hexdigest()[:16]
 
 
@@ -3183,13 +3210,16 @@ def review_items(views: List[SessionView], projects: Dict[str, Project], cfg: Co
                  sigs_out: Optional[Dict[str, str]] = None,
                  open_work: Optional[Callable[[str], Optional[int]]] = None,
                  claim_check: Optional[Callable[[str], List[str]]] = None,
-                 state: Optional[Dict[str, Any]] = None) -> List[Dict[str, Any]]:
+                 state: Optional[Dict[str, Any]] = None,
+                 ready_check: Optional[Callable[["SessionView", List[str]], List[str]]] = None) -> List[Dict[str, Any]]:
     """Beynin yargısını gerektiren maddeler: boşta bekleyen proje oturumu (`idle`), uzun süredir meşgul
     olup gözden geçirilmemiş oturum (`review`), yeni fikir (`idea`), oturuma iletilemeyen cevap
     (`blocked`). `plan_tick` bunu çağırır; elle "tur" (`web_steward.run_tour(force=True)`) de aynı listeyi alır.
     `world` verilirse yalnız o kimliğin projeleri/oturumları (fikir/soru zaten kimliğin kendi deposundan gelir).
     `skip_seen` ({oturum: {at, sig}}): beynin `skip` ettiği ve imzası (`item_signature`) DEĞİŞMEMİŞ idle/review maddesi
-    `SKIP_QUIET_SECONDS` boyunca atlanır; `sigs_out` verilirse eklenen oturum maddelerinin imzası içine yazılır."""
+    `SKIP_QUIET_SECONDS` boyunca atlanır; `sigs_out` verilirse eklenen oturum maddelerinin imzası içine yazılır.
+    `ready_check(görünüm, yollar)`: oturumun beklediği tamamlanma işaretlerinden (`awaited_markers`) VAR olanlar; doluysa
+    imzaya girer (eski `skip` düşer) ve maddeye çelişki satırı eklenir. Yalnız aday oturum için çağrılır; hata = hazır değil."""
     skip = skip or set()
     skip_seen = skip_seen or {}
     lda = last_directive_at or {}
@@ -3216,7 +3246,15 @@ def review_items(views: List[SessionView], projects: Dict[str, Project], cfg: Co
             continue
         if due_idle and open_work is not None and open_work(v.project) == 0:
             continue    # yerel TODO.md'de açık `- [ ]` iş yok: boşta oturumu dürtmenin anlamı yok (TBD sahibe soru olarak kalır)
-        sig = item_signature(v, projects, questions)
+        ready: List[str] = []
+        awaited = awaited_markers(v.last_assistant or "") if ready_check is not None else []
+        if awaited:
+            try:
+                found = set(ready_check(v, list(awaited)))
+                ready = [p for p in awaited if p in found]
+            except Exception as e:      # denetim tick'i hiçbir zaman düşürmez
+                diag_log("ready_check_failed", project=v.project, error=repr(e))
+        sig = item_signature(v, projects, questions, ready)
         seen_rec = skip_seen.get(v.name)
         if isinstance(seen_rec, dict) and seen_rec.get("sig") == sig and now - float(seen_rec.get("at") or 0) < SKIP_QUIET_SECONDS:
             continue    # beyin bu durumu zaten gördü ve dokunmadı; durum değişmedi
@@ -3235,6 +3273,14 @@ def review_items(views: List[SessionView], projects: Dict[str, Project], cfg: Co
                 if en else
                 f"oturum STEWARD-NEXT ile SAHİPSİZ iş bildirdi: «{sn}». 'Sahipsiz yeni iş yok' diye skip etme: "
                 "steward_directive ile bu işe devam ettir (sahip cevabı bekleyen soru bunu engellemiyorsa)."]
+        if ready:
+            names = ", ".join(ready)
+            items[-1]["contradictions"] = list(items[-1].get("contradictions") or []) + [
+                f"the completion marker the session was waiting for now EXISTS: {names}. The awaited condition is met: "
+                "do not skip it, continue the session with steward_directive (if no pending owner answer blocks it)."
+                if en else
+                f"oturumun beklediği tamamlanma işareti artık VAR: {names}. Beklenen koşul gerçekleşti: skip etme, "
+                "steward_directive ile oturumu devam ettir (sahip cevabı bekleyen soru bunu engellemiyorsa)."]
         if claim_check is not None:
             contradictions = claim_check(v.project)
             if contradictions:
@@ -3793,10 +3839,18 @@ _CTX_TOKEN_MEASURE_RE = re.compile(
     r"|\btokens?\s*[:=]\s*~?\d+(?:[.,]\d+)?\s*[km](?!\w)", re.I)
 
 
+# `OWNER_ONLY_RE`nin kaçırdığı sahip konuları (kurulum, harcama, yetki). Yalnız bağlam sorusu yolunda: genel kapı genişlemez.
+_CTX_OWNER_EXTRA_RE = re.compile(
+    r"\bkur(?:ay[ıi]m|al[ıi]m|sam|sak)\b|\bkurma(?:m|l[ıi]|m[ıi]z)\w*|\böde(?:me|y|n)\w*|\bsat[ıi]n\s*al\w*|\bücretli\b"
+    r"|\bşifre\w*|\bizin\s+ver\w*|\bpermissions?\b|\bauthori[sz](?:e|ed|ation)\b|\bauthority\b|\bpurchas\w*"
+    r"|\bpay(?:ments?|ing)?\b|\bbuy(?:ing)?\b", re.I)
+
+
 def _context_owner_topic(text: str) -> bool:
     """SAF (TBD#382). Metin sahibe ait bir konu (`OWNER_ONLY_RE`: kurulum, harcama, parola/token/yetki, silme, force) geçiriyor
     mu; bağlam ölçüsü olarak geçen "token" sayılmaz."""
-    return bool(OWNER_ONLY_RE.search(_CTX_TOKEN_MEASURE_RE.sub(" ", text or "")))
+    rest = _CTX_TOKEN_MEASURE_RE.sub(" ", text or "")
+    return bool(OWNER_ONLY_RE.search(rest) or _CTX_OWNER_EXTRA_RE.search(rest))
 
 
 def is_context_question(text: str) -> bool:
@@ -3974,12 +4028,14 @@ def is_claude_model(model: str) -> bool:
 
 
 def upper_main_views(views: List[SessionView], projects: Dict[str, "Project"], cfg: "Config",
-                     world: Optional["World"] = None) -> List[SessionView]:
+                     world: Optional["World"] = None, main_default: str = "") -> List[SessionView]:
     """Denetim (TODO 1233/5): proje ANA oturumu fiilen üst kademede mi (canlı model/effort `is_upper_tier`). SAF.
     Yalnız çalışan, instance OLMAYAN (blueprint yok), bu kimliğin kayıtlı projesine ait görünümler. Sahibin bilinçli seçimi
     (proje override'ı ya da kimliğin faz ayarı, `phase_model_effort`) zaten üst kademeyse işaretlenmez; reviewer rolü
     proje oturumu yönetmez, denetlenmez. Yalnız claude ailesi canlı modeller (`is_claude_model`) değerlendirilir; boş
-    ya da claude dışı model (ör. ucli/evren deepseek-v4-flash + high) atlanır."""
+    ya da claude dışı model (ör. ucli/evren deepseek-v4-flash + high) atlanır. `main_default`: değnekçinin ana oturumu
+    açtığı model (Ayarlar'daki claude varsayılanı); canlı model buysa (`[1m]` gibi ek sayılmaz) ve effort üst değilse bu da
+    sahibin seçimidir."""
     if getattr(cfg, "role", "") == "reviewer":
         return []
     if world is not None:
@@ -3993,6 +4049,9 @@ def upper_main_views(views: List[SessionView], projects: Dict[str, "Project"], c
         if not is_upper_tier(v.live_model, v.live_effort):
             continue
         if is_upper_tier(*phase_model_effort(projects[v.name], cfg)):
+            continue
+        if (main_default and v.live_model.split("[", 1)[0].strip() == main_default.split("[", 1)[0].strip()
+                and not is_upper_tier("", v.live_effort)):
             continue
         out.append(v)
     return out
@@ -4387,7 +4446,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
               open_tbd: Optional[Callable[[str], Optional[int]]] = None,
               claim_check: Optional[Callable[[str], List[str]]] = None,
               todo_sha: Optional[Callable[[str], str]] = None,
-              open_work_real: Optional[Callable[[str], Optional[int]]] = None) -> Tuple[List[Action], Dict[str, Any]]:
+              open_work_real: Optional[Callable[[str], Optional[int]]] = None,
+              ready_check: Optional[Callable[[SessionView, List[str]], List[str]]] = None) -> Tuple[List[Action], Dict[str, Any]]:
     """Bir tick'in kararları. SAF: hiçbir yan etki yok; `state`'in GÜNCELLENMİŞ kopyasını döner
     (motor kaydeder). Sıra: ekonomi (handover/respawn) → işaretler → cevap iletimi → uğrama/başlatma →
     slot baskısı → beyin turu.
@@ -4982,7 +5042,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
     sigs: Dict[str, str] = {}
     items = review_items(views, projects, cfg, now, questions, ideas,
                          skip=busy_names | set(ho_pending), last_directive_at=last_directive_at, reviewed_at=reviewed_at,
-                         world=world, skip_seen=skip_seen, sigs_out=sigs, open_work=open_work, claim_check=claim_check, state=st)
+                         world=world, skip_seen=skip_seen, sigs_out=sigs, open_work=open_work, claim_check=claim_check, state=st,
+                         ready_check=ready_check)
     for q in stale_answers(questions, projects, cfg, now, {v.name for v in views if v.running}):      # bayat blokaj kaydı: kapat (her tick beyne düşmesin)
         actions.append(Action("close_stale_answer", q.project, "bayat blokaj kaydı", {"question_id": q.id}))
     # `blocked` maddesinin beynin yapabileceği bir şeyi yok (iletim aracı yok, `skip` kalıcı değil): aynı madde art arda
@@ -5420,6 +5481,43 @@ def marker_next_work(text: str) -> str:
     if not val or _is_no_work_value(val) or is_conditional_note(val):
         return ""
     return clip_words(val, 200)
+
+
+_AWAIT_DONE_RE = re.compile(r"bitince|tamamlanınca|oluşunca|\bwhen\b.{0,160}?\b(?:finish|complet|appear)\w*", re.IGNORECASE)
+_PAREN_RE = re.compile(r"\(([^()]*)\)")
+AWAITED_MARKER_NAMES = ("FINISHED", "DONE", "_SUCCESS")
+AWAITED_MARKER_MAX_PATHS = 3
+AWAITED_MARKER_MAX_CHARS = 200
+
+
+def _is_marker_path(path: str) -> bool:
+    """Proje klasörüne göreli, güvenli bir tamamlanma işareti yolu mu (`logs/x.done`, `out/FINISHED`). Kuşkulu = False. SAF."""
+    if not path or len(path) > AWAITED_MARKER_MAX_CHARS or path.startswith(("/", "~")):
+        return False
+    if any(c <= " " or "\x7f" <= c <= "\x9f" or c.isspace() for c in path):
+        return False
+    parts = path.split("/")
+    base = parts[-1]
+    return ".." not in parts and (base.lower().endswith(".done") or base in AWAITED_MARKER_NAMES)
+
+
+def awaited_markers(text: str) -> List[str]:
+    """SAF. Son `STEWARD-NEXT` satırı bir tamamlanma bekliyorsa ("... bitince (logs/x.done)") parantez içinde yazılan işaret
+    yolları (göreli, en çok `AWAITED_MARKER_MAX_PATHS`); yoksa []. `marker_next_work` KULLANILMAZ: "bitince" notu koşullu
+    sayıp boş döner."""
+    if not text or "STEWARD-NEXT" not in text:
+        return []
+    val = str(scan_markers(text).get("next") or "").strip()
+    if _is_no_work_value(val) or not _AWAIT_DONE_RE.search(val):
+        return []
+    out: List[str] = []
+    for inner in _PAREN_RE.findall(val):
+        path = inner.strip().strip("`").strip()
+        if _is_marker_path(path) and path not in out:
+            out.append(path)
+    return out[:AWAITED_MARKER_MAX_PATHS]
+
+
 _DONE_TEXT_RE = re.compile(r"(?<![-\w])STEWARD-DONE(?![-\w])")
 _NEGATED_TAIL_RE = re.compile(r"[\s,;:.]*(?:demiyorum|demedim|değil|degil|diyemem|diyemiyorum|not true|isn't|is not)", re.IGNORECASE)
 # "sıradaki: yok" (ya da STEWARD-NEXT: yok) = oturum sıradaki sahipsiz iş KALMADI diyor; dürtme TODO değişene/yeni etkinliğe dek durur

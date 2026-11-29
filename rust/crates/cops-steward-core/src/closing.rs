@@ -19,6 +19,7 @@ static CTX_SESSION_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CTX_Q_SESSION_RE
 static CTX_HANDOVER_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CTX_Q_HANDOVER_RE.as_str()));
 static CTX_EXCLUDE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CTX_Q_EXCLUDE_RE.as_str()));
 static CTX_TOKEN_MEASURE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CTX_TOKEN_MEASURE_RE.as_str()));
+static CTX_OWNER_EXTRA_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CTX_OWNER_EXTRA_RE.as_str()));
 static DONE_NO_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_DONE_NO_RE.as_str()));
 static DONE_HEDGE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_DONE_HEDGE_RE.as_str()));
 static DONE_YES_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_DONE_YES_RE.as_str()));
@@ -313,14 +314,16 @@ pub fn plan_shutdown(
 
 // ── bağlam sorusu ─────────────────────────────────────────────────────────────
 
-/// Metin sahibe ait bir konu geçiriyor mu (`owner_only` kapsamı); bağlam ölçüsü olarak geçen "token" sayılmaz.
+/// Metin sahibe ait bir konu geçiriyor mu (`owner_only` kapsamı ve `_CTX_OWNER_EXTRA_RE`); bağlam ölçüsü olarak geçen
+/// "token" sayılmaz.
 /// Desen derlenemez ya da aranamazsa KAPALI yöne düşer (`true`).
 ///
 /// py: _context_owner_topic
 pub fn context_owner_topic(text: &str) -> bool {
     let t = pyc::ci_input(text);
     let Some(measure) = CTX_TOKEN_MEASURE_RE.as_ref() else { return true };
-    measure.try_replacen(&t, 0, " ").map_or(true, |rest| owner_only(&rest))
+    let Some(extra) = CTX_OWNER_EXTRA_RE.as_ref() else { return true };
+    measure.try_replacen(&t, 0, " ").map_or(true, |rest| owner_only(&rest) || extra.is_match(&rest).unwrap_or(true))
 }
 
 /// "Bu oturumda mı sürdüreyim, devirle mi?" kalıbı (commit/push/silme ya da sahibe ait konu geçen soru sayılmaz).

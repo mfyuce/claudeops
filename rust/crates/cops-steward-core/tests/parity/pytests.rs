@@ -195,6 +195,7 @@ fn auto_start_off_never_starts_a_due_project() {
             claim_check: None,
             todo_sha: None,
             open_work_real: None,
+            ready_check: None,
         })
         .expect("plan");
         let n = actions.iter().filter(|a| a.kind == "start").count();

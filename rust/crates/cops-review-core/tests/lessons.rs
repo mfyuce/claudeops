@@ -233,6 +233,33 @@ fn decision_keeps_verdict_fields() {
     assert_eq!(res.get("ok"), Some(&Json::Bool(false)));
 }
 
+/// Soru/cevap kaydının parola süzgeci review çıktısında da çalışır (ortak `cops-credmask`).
+///
+/// py: test_review_redact_credentials.ReviewRedactCredentialsTests
+#[test]
+fn redact_secrets_masks_credential_phrases() {
+    for text in [
+        "Sunucu parola: Zz9!uydurma1 olarak gömülü",
+        "şifre=Uyd0rmaPw",
+        "pwd deneme Uyd0rmaPw",
+        "ayse1 / ayse1 (kullanıcı adı ve parola aynı)",
+    ] {
+        let out = redact::redact_secrets(text, &[]);
+        for raw in ["uydurma", "Uyd0rmaPw", "ayse1"] {
+            assert!(!out.contains(raw), "{out}");
+        }
+    }
+    for text in [
+        "parola: sorulmuyor",
+        "pwd -P >| /tmp/x1",
+        "şifre: $PAROLA",
+        "compwd: Zz9!uydurma1",
+        "def f(password: str) -> None:",
+    ] {
+        assert_eq!(redact::redact_secrets(text, &[]), text);
+    }
+}
+
 /// 2.7 gizli değer corpus'u (`aee9a43`): tırnaklı, kaçışlı JSON, DSN (öğrenilen parola tekrarı dahil), `sk-proj`, Bearer, argv.
 #[test]
 fn redact_secrets_corpus() {

@@ -19,7 +19,7 @@ use crate::cards::BadValue;
 use crate::identity;
 use crate::prompts::{bad, is_project_session, object_of};
 use crate::pyc;
-use crate::tour::{ClaimCheck, OpenWork};
+use crate::tour::{ClaimCheck, OpenWork, ReadyCheck};
 use crate::types::{Action, Config, Idea, Project, Question, SessionView, World};
 use indexmap::IndexMap;
 use serde_json::{Map, Value};
@@ -47,6 +47,7 @@ pub struct TickInput<'a> {
     pub claim_check: Option<ClaimCheck<'a>>,
     pub todo_sha: Option<TodoSha<'a>>,
     pub open_work_real: Option<OpenWork<'a>>,
+    pub ready_check: Option<ReadyCheck<'a>>,
 }
 
 /// Bir tick'in kararları: `state`in güncellenmiş KOPYASI döner (girdi değişmez). Sıra: ekonomi (devir/yeniden açma) ->

@@ -265,6 +265,7 @@ classes("test_rsprov_cost_line_length", out("rs/prov + T7 `ucli_cost.py`", "uzun
                                             "(`sorun` dönüşü); toplam payı `cops-providers` `usage_two_copies`"),
         "LineLimit Streaming")
 classes("test_review_bad_records", CORE, "BadRecordTest CorruptStoreTest")
+classes("test_review_redact_credentials", CORE, "ReviewRedactCredentialsTests")
 tests("test_review_bad_records.CorruptStoreTest", out(ST, "`steward._corrupt_backup`; review payı `store.rs::backed_up`"),
       "corrupt_backup_not_repeated")
 classes("test_review_backlog", CORE, "BacklogTest")

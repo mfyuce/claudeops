@@ -16,6 +16,9 @@ static NEXT_DONE_VALUE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_DONE_VA
 static NEXT_DONE_THEN_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_DONE_THEN_RE.as_str()));
 static CONFIRM_DENIAL_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CONFIRM_DENIAL_RE.as_str()));
 static NEXT_IDLE_REST_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_IDLE_REST_RE.as_str()));
+static AWAIT_DONE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_AWAIT_DONE_RE.as_str()));
+static TBD_STATUS_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_STATUS_OPEN_RE.as_str()));
+static TBD_HEAD_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_HEAD_OPEN_RE.as_str()));
 
 /// `needs_ho._RFH`
 const RFH: &str = "READY FOR HANDOVER";
@@ -69,25 +72,52 @@ fn closed_mark(line: &str) -> bool {
     line.contains("~~") || line.contains("KAPANDI") || pyc::contains_word(line, "KARAR") || line.contains('✅')
 }
 
+/// `**Durum:** AÇIK ...` satırı; ardından "değil" geliyorsa sayılmaz.
+fn status_open(line: &str) -> bool {
+    let found = TBD_STATUS_RE.as_ref().and_then(|re| re.captures(line).ok().flatten());
+    let Some(rest) = found.and_then(|c| c.name("rest")) else {
+        return false;
+    };
+    !rest.as_str().trim_start_matches([' ', '*']).starts_with("değil")
+}
+
+/// Tireyle biten `… — AÇIK (tarih)` başlığı.
+fn head_open(line: &str) -> bool {
+    TBD_HEAD_RE.as_ref().is_some_and(|re| re.is_match(line).unwrap_or(false))
+}
+
 /// TOBEDECIDED.md'deki AÇIK karar sayısı.
 ///
 /// py: count_open_tbd
 pub fn count_open_tbd(text: &str) -> usize {
     let (mut n, mut in_open) = (0, false);
+    // geçerli bölüm: üst `##` kapalı mı, bölüm kapalı mı, zaten sayıldı mı
+    let (mut top_closed, mut closed, mut counted) = (false, false, false);
     let has_open_hdr = hit(&OPEN_HDR_RE, text);
     for ln in pyc::splitlines(text) {
         if ln.starts_with("## ") {
             in_open = ln.starts_with("## Açık");
-            if hit(&NEW_TBD_RE, ln) && pyc::contains_word(ln, "AÇIK") && !closed_mark(ln) {
+            top_closed = closed_mark(ln);
+            closed = top_closed;
+            counted = false;
+            if (head_open(ln) && !closed && (in_open || !has_open_hdr))
+                || (hit(&NEW_TBD_RE, ln) && pyc::contains_word(ln, "AÇIK") && !closed_mark(ln))
+            {
                 n += 1;
+                counted = true;
             }
             continue;
         }
         if has_open_hdr && !in_open {
             continue;
         }
-        if hit(&ITEM_RE, ln) && !closed_mark(ln) {
+        if ln.starts_with("### ") {
+            closed = top_closed || closed_mark(ln);
+            counted = false;
+        }
+        if (hit(&ITEM_RE, ln) && !closed_mark(ln)) || (!closed && (head_open(ln) || (!counted && status_open(ln)))) {
             n += 1;
+            counted = true;
         }
     }
     n
@@ -422,6 +452,47 @@ pub fn clip_words(text: &str, limit: usize) -> String {
 /// py: is_conditional_note
 pub fn is_conditional_note(text: &str) -> bool {
     pyc::is_match(&COND_RE, &pyc::ci_input(text))
+}
+
+/// Proje klasörüne göreli, güvenli bir tamamlanma işareti yolu mu (`logs/x.done`, `out/FINISHED`). Kuşkulu = değil.
+///
+/// py: _is_marker_path
+pub fn is_marker_path(path: &str) -> bool {
+    let long = pyc::len(path) > usize::try_from(AWAITED_MARKER_MAX_CHARS).unwrap_or(0);
+    if path.is_empty() || long || path.starts_with(['/', '~']) {
+        return false;
+    }
+    if path.chars().any(|c| c <= ' ' || ('\u{7f}'..='\u{9f}').contains(&c) || pyc::is_space(c)) {
+        return false;
+    }
+    let base = path.rsplit('/').next().unwrap_or_default();
+    !path.split('/').any(|part| part == "..")
+        && (base.to_lowercase().ends_with(".done") || AWAITED_MARKER_NAMES.contains(&base))
+}
+
+/// Son `STEWARD-NEXT` satırı bir tamamlanma bekliyorsa parantez içinde yazılan göreli işaret yolları (en çok
+/// `AWAITED_MARKER_MAX_PATHS`). Koşullu not elemesi (`marker_next_work`) uygulanmaz.
+///
+/// py: awaited_markers
+pub fn awaited_markers(text: &str) -> Vec<String> {
+    let mut out: Vec<String> = Vec::new();
+    if !text.contains("STEWARD-NEXT") {
+        return out;
+    }
+    let next = scan_markers(text).next.unwrap_or_default();
+    let val = pyc::strip(&next);
+    if is_no_work(val) || !pyc::is_match(&AWAIT_DONE_RE, &pyc::ci_input(val)) {
+        return out;
+    }
+    for found in P_PAREN_RE.captures_iter(val) {
+        let inner = found.get(1).map_or("", |m| m.as_str());
+        let path = pyc::strip(pyc::strip(inner).trim_matches('`'));
+        if is_marker_path(path) && !out.iter().any(|p| p == path) {
+            out.push(path.to_string());
+        }
+    }
+    out.truncate(usize::try_from(AWAITED_MARKER_MAX_PATHS).unwrap_or(0));
+    out
 }
 
 /// "sıradaki" değeri "iş yok" anlamında mı (yok/none/-/n/a/bitti/done).

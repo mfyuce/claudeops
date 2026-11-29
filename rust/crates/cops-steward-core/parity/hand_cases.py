@@ -1261,6 +1261,10 @@ CTXQ = ["Bağlam 210K token oldu.", "~910K token'lık okuma.", "Bağlam 210K/300
 for a in CTXQ:
     add("_context_owner_topic", {"text": a})
     add("is_context_question", {"text": a + TAIL})
+for a in ["Paketi kurayım mı?", "Önce kurmam gerekiyor.", "KURMALIYIM", "Ödeme gerek.", "ödev kuralı", "Kurumsal rapor.", "satın almak lazım", "SATINALMA", "Ücretli API.",
+          "Şifre gir.", "ŞİFRE", "izin verilmesi gerek", "İzin ver.", "permission", "authorized", "authority", "purchase it", "payment", "payload", "buy it", "busybox"]:
+    add("_context_owner_topic", {"text": a})
+    add("is_context_question", {"text": a + TAIL})
 for extra in [{"options": ["paketi kur (sudo)", "bırak"]}, {"options": ["210K token sonra", "şimdi"]}, {"detail": "Durum: API harcaması."}, {"detail": "Bağlam 210K token."},
               {"extra_texts": ["Parola dosyasını okuyayım mı?"]}, {"prev_texts": ["Yetki vereyim mi?"]}, {"options": ["commit et"]}, {}]:
     for tokens in (1000, 290000):
@@ -1465,6 +1469,72 @@ for text in ["a" * 198 + " zz / zz (kullanıcı adı ve parola aynı)", "ş" * 2
     add("_mask_credentials", {"text": text})
 for value in CM + ["", "abcdef", "abcde1", "Abcdef", "abcDef", "ABCdef", "-abc123", ".abc123", "|abc123", "abc(123", "abc123)", "a" * 129, "çğışöü", "çğİşöü", "123456"]:
     add("_secret_like", {"value": value})
+
+# `**Durum:** AÇIK` biçimli açık karar (qve 28 Kas); ayrı üreteç
+rtb = random.Random(2811)
+TB = ["## 1. A", "## ~~B~~", "## C KAPANDI", "## Açık", "## Kapalı", "## 2026 TBD#4: x AÇIK", "### 1) Soru?", "### 2. S ✅", "### alt", "**Durum:** AÇIK",
+      "- **Durum**: AÇIK (ek)", "**Durum:** **AÇIK**", "** Durum :** AÇIK değil", "**Durum:** AÇIK** değil", "**Durum:** AÇIKLAMA", "**Durum:** AÇIK_x", "**Durum:** AÇIK2",
+      "**Durum:** ESKİ/KAPANDI", "Durum: AÇIK", "  *  **Durum:**\tAÇIK.", "**Durum:**\u001cAÇIK", "**Durum:** AÇIK\u00a0değil", "**Durum:** açık", "gövde", ""]
+TB += ["### 10o. İzin — AÇIK (28 Kas)", "## Ek – AÇIK", "### x — AÇIK", "### x —AÇIK ()", "### x — AÇIK değil", "### x — AÇIKLAMA", "### x — AÇIK (a) (b)", "### ~~x~~ — AÇIK", "#### x — AÇIK", "x — AÇIK", "###\u001cx —\u001cAÇIK\u00a0(1)"]
+for _ in range(500):
+    add("count_open_tbd", {"text": rtb.choice(["\n", "\r\n"]).join(rtb.choice(TB) for _ in range(rtb.randint(0, 10)))})
+
+# beklenen tamamlanma işareti (`awaited_markers`, `ready_check`); ayrı üreteç
+rrd = random.Random(2911)
+RDW = ["bitince", "BİTİNCE", "bıtınce", "tamamlanınca", "oluşunca", "when it finishes", "WHEN the run completes", "when (x.done) appears", "when done", "whenever finish", "bitti", "olursa", ""]
+RDP = ["logs/pld_gen_seeds.done", "a.done", "A.DONE", ".done", "out/FINISHED", "finished", "DONE", "x/_SUCCESS", "_success", "`b.done`", " c.done ", "` d.done `", "``e.done``", "/etc/x.done", "~/x.done", "~x.done",
+       "../x.done", "a/../x.done", "a/..", "..a.done", "./x.done", "x.done/", "a b.done", "a\u00a0b.done", "a\u001cb.done", "a\x01.done", "a\x7f.done", "a\x9f.done", "a\u200b.done", "x.txt", "ç/ğİ.done", "İ.DONE", "x.DONE.txt",
+       "x" * 195 + ".done", "x" * 196 + ".done", "ç" * 195 + ".done", "yok", ""]
+for p in RDP:
+    add("_is_marker_path", {"path": p})
+for w, p in itertools.product(RDW, RDP):
+    add("awaited_markers", {"text": f"STEWARD-NEXT: koşu {w} ({p}) devam"})
+for _ in range(500):
+    bits = " ".join(rrd.choice([f"({rrd.choice(RDP)})", rrd.choice(RDW), rrd.choice(RDP), "(", ")", "yok", "((a.done))", "`"]) for _ in range(rrd.randint(0, 8)))
+    add("awaited_markers", {"text": rrd.choice(["STEWARD-NEXT: ", "STEWARD-NEXT: yok ", "`STEWARD-NEXT: ", "x STEWARD-NEXT: ", "rapor "]) + bits + rrd.choice(["", "\nSTEWARD-NEXT: raporu yaz", "\nSTEWARD-NEXT: bitince (z.done)"])})
+for ready in [[], ["a.done"], ["b.done", "a.done"], ["ç/ğ.done", "a\"b.done", "A.done"]]:
+    for text in ["", "ok", "STEWARD-NEXT: bitince (a.done)"]:
+        v = V("p", True, last_assistant=text)
+        add("item_signature", {"v": v, "projects": {"p": P("p")}, "questions": [Q("q", "p", "t")], "ready": ready})
+
+
+def add_ready(name, args, table):
+    """`ready_check` geri çağrısı: tablo {oturum adı: VAR olan yollar}; satır `[[görünüm, yollar], sonuç]`."""
+    before = json.loads(json.dumps(enc(args)))
+    log = []
+
+    def ready(view, paths):
+        got = table.get(view.name, [])
+        log.append([[enc(view), list(paths)], got])
+        return got
+    ret = getattr(sw, name)(**args, ready_check=ready)
+    rec = {"args": before, "ret": enc(ret), "now": NOW, "callbacks": {"ready_check": log}}
+    after = {k: enc(v) for k, v in args.items() if enc(v) != before[k]}
+    if after:
+        rec["after"] = after
+    OUT.setdefault(name, []).append(json.dumps(rec, ensure_ascii=False, separators=(",", ":")))
+
+
+for _ in range(300):
+    names = rrd.sample(["a", "b", "c"], rrd.randint(1, 3))
+    views = [V(n, True, tmux=True, busy=rrd.choice([False, False, True]), last_activity=NOW - rrd.choice([60, 7200]), started_at=NOW - 90000,
+               last_assistant=f"STEWARD-NEXT: {rrd.choice(['bitince', 'oluşunca', 'raporu yaz'])} " + " ".join(f"({rrd.choice(['x.done', 'logs/y.done', 'DONE', '/z.done'])})" for _ in range(rrd.randint(0, 4)))) for n in names]
+    projects = {n: P(n, phase="planned") for n in names}
+    table = {n: rrd.choice([[], ["x.done"], ["DONE", "x.done", "logs/y.done"], ["baska.done"]]) for n in names}
+    skip_seen = {v.name: {"at": NOW - 10, "sig": sw.item_signature(v, projects, [], rrd.choice([[], [], ["x.done"]]))} for v in views if rrd.random() < 0.6}
+    cfg = C(lang=rrd.choice(["tr", "en"]), enabled=True, tour_minutes=1, brain_name="degnekci")
+    if rrd.random() < 0.6:
+        add_ready("review_items", {"views": views, "projects": projects, "cfg": cfg, "now": NOW, "questions": [], "ideas": [], "skip": set(), "last_directive_at": {}, "reviewed_at": {},
+                                   "world": None, "skip_seen": skip_seen, "sigs_out": {}, "state": {}}, table)
+    else:
+        add_ready("plan_tick", {"views": views + [V("degnekci", True, busy=False)], "projects": projects, "state": {"skip_seen": skip_seen}, "cfg": cfg, "now": NOW, "questions": [], "ideas": [], "world": None}, table)
+
+rmd = random.Random(2912)
+for _ in range(200):
+    views = [V(n, True, live_model=rmd.choice(["claude-opus-5-5", "claude-opus-5-5[1m]", " claude-opus-5-5 ", "claude-fable-5-1", "claude-sonnet-5-5", ""]),
+               live_effort=rmd.choice(["", "medium", "high", " Max "])) for n in rmd.sample(["a", "b", "c"], rmd.randint(1, 3))]
+    add("upper_main_views", {"views": views, "projects": {v.name: P(v.name, phase="planned") for v in views}, "cfg": C(), "world": None,
+                             "main_default": rmd.choice(["", "claude-opus-5-5", "claude-opus-5-5[1m]", "claude-fable-5-1", "claude-sonnet-5-5"])})
 
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)

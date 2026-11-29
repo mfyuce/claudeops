@@ -4,7 +4,8 @@ Depo: `<CLAUDEOPS_DIR>/labels.json` (makine geneli, yalnız YEREL)
     {"version": 1, "defs": {ad: {"color", "desc"}}, "assign": {proje: [etiket, ...]}}
 Anahtar = blueprint/proje adı; tarihli oturum satırı etiketini blueprint'inden alır (`key_for`).
 Sistem etiketleri koddadır (`SYSTEM`): dosyaya yazılmaz, silinemez, rengi/açıklaması sabit.
-Yalnız İNSAN atar (panel/CLI). Değnekçi yalnız KALDIRIR (`auto_remove`, projeye girince); otomatik ekleme yok.
+Yalnız İNSAN atar (panel/CLI). Değnekçi yalnız KALDIRIR (`auto_remove`, projeye girince); otomatik ekleme yok. `periodic` hiç kaldırılmaz;
+değnekçi onu "iş yok" kapanışında OKUR.
 
 Yazım: `atomic_write_json` + `file_lock` (süreçler arası, okuma-değiştirme-yazma bütün kilit altında).
 `statedocs`/DB aynasına BİLEREK girmez: tek kaynak dosya, SQL göçünde gerekirse eklenir.
@@ -22,7 +23,7 @@ _DERIVED_RE = re.compile(r"^([a-z][a-z0-9]*?)(\d{8})([a-z0-9_]*)$")
 DEFAULT_COLOR = "#6b7280"
 _COLOR_RE = re.compile(r"^#[0-9a-fA-F]{6}$")
 
-# Az ve anlamlı: hepsi "insan/dış engel" ekseninde, ayrıntı `desc`te. Renkler açık ve koyu temada okunur orta tonlar.
+# Az ve anlamlı: `periodic` dışında hepsi "insan/dış engel" ekseninde, ayrıntı `desc`te. Renkler açık ve koyu temada okunur orta tonlar.
 SYSTEM: Dict[str, Dict[str, Any]] = {
     "stuck": {"color": "#dc2626", "system": True,
               "desc": "Sahip girdisi olmadan ilerleyemez (karar, onay, bilgi bekliyor). Değnekçi projeye girince kalkar."},
@@ -36,6 +37,8 @@ SYSTEM: Dict[str, Dict[str, Any]] = {
                      "desc": "Çıktı hazır, sahibin gözden geçirmesi gerekiyor."},
     "paused-by-owner": {"color": "#6b7280", "system": True,
                         "desc": "Sahip bilerek durdurdu; kendiliğinden devam etmez."},
+    "periodic": {"color": "#15803d", "system": True,
+                 "desc": "Periyodik iş: cadence'lı projede \"iş yok\" kapanışı paused yapmaz, sıradaki tur açılır."},
 }
 # Değnekçi projeye girince kaldırılan etiketler (insan engeli: girdi artık geldi ya da proje çalışmaya döndü).
 AUTO_REMOVE_ON_ENTER = ("stuck", "waiting-owner")

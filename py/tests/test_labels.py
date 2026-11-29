@@ -44,7 +44,7 @@ class TestLabels(_L):
 
     def test_system_defs_present_and_undeletable(self):
         defs = labels.definitions()
-        for n in ("stuck", "waiting-owner", "waiting-external", "blocked-budget", "needs-review", "paused-by-owner"):
+        for n in ("stuck", "waiting-owner", "waiting-external", "blocked-budget", "needs-review", "paused-by-owner", "periodic"):
             self.assertTrue(defs[n]["system"] and defs[n]["desc"])
         self.assertFalse(labels.delete_def("stuck")["ok"])
         self.assertFalse(labels.define("stuck", "#ffffff")["ok"])
@@ -135,6 +135,7 @@ class TestStewardAutoRemove(_L, _Tmp):
         self.assertIn("stuck", labels.labels_of("pp"))
         sw.upsert_project("pp", phase="planned")
         self.assertEqual(labels.labels_of("pp"), ["paused-by-owner"])
+        self.assertNotIn("periodic", labels.AUTO_REMOVE_ON_ENTER)               # değnekçi kaldırmaz
         with open(sw.LOG_JSONL) as f:
             self.assertIn("label_auto_removed", f.read())
 

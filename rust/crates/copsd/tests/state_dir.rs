@@ -5,17 +5,11 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::{Command, Stdio};
+use std::time::Duration;
 
-struct Proc(Child);
-
-impl Drop for Proc {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+mod common;
+use common::{spawn_listening, try_listen, Proc, CLOSED_PORT};
 
 struct TmpDir(PathBuf);
 
@@ -38,14 +32,6 @@ fn token(dir: &Path, v: &str) {
     std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o600)).unwrap();
 }
 
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
-}
-
 /// `GET path` durum kodu; bağlanamazsa `None`.
 fn status(port: u16, path: &str) -> Option<u16> {
     let mut s = TcpStream::connect(("127.0.0.1", port)).ok()?;
@@ -60,87 +46,28 @@ fn status(port: u16, path: &str) -> Option<u16> {
     buf.split_whitespace().nth(1)?.parse().ok()
 }
 
-/// copsd'yi başlatır ve dinlemeye başlayana dek bekler. Seçilen port arada kapılıp süreç çıkarsa yeni portla dener.
+/// copsd'yi başlatır ve dinlemeye başlayana dek bekler (`common::spawn_listening`).
 fn spawn(home: &Path, env_dir: Option<&Path>, extra: &[&str]) -> (Proc, u16) {
-    let mut last = String::new();
-    for _ in 0..3 {
-        match try_spawn(home, env_dir, extra, free_port()) {
-            Ok(v) => return v,
-            Err(e) => last = e,
-        }
-    }
-    panic!("copsd açılmadı: {last}");
+    spawn_listening(|port| command(home, env_dir, extra, port))
 }
 
-/// Süreç dinlemeden çıkarsa `Err` (çıkış durumu + stderr); yaşadığı hâlde açılmazsa panik.
-fn try_spawn(
-    home: &Path,
-    env_dir: Option<&Path>,
-    extra: &[&str],
-    port: u16,
-) -> Result<(Proc, u16), String> {
-    let up = free_port(); // kapalı: vekillenen istek 502
+fn command(home: &Path, env_dir: Option<&Path>, extra: &[&str], port: u16) -> Command {
     let mut c = Command::new(env!("CARGO_BIN_EXE_copsd"));
     c.args([
         "--listen",
         &format!("127.0.0.1:{port}"),
         "--upstream",
-        &format!("127.0.0.1:{up}"),
+        &format!("127.0.0.1:{CLOSED_PORT}"), // kapalı: vekillenen istek 502
     ])
     .args(extra)
     .env("HOME", home)
     .env_remove("CLAUDEOPS_DIR")
     .env_remove("CLAUDEOPS_FRONT_SECRET")
-    .stdout(Stdio::null())
     .stderr(Stdio::piped());
     if let Some(d) = env_dir {
         c.env("CLAUDEOPS_DIR", d);
     }
-    let mut p = Proc(c.spawn().unwrap());
-    // stderr boru dolup süreci kilitlemesin: ayrı iş parçacığında okunur
-    let mut pipe = p.0.stderr.take().unwrap();
-    let err = std::thread::spawn(move || {
-        let mut s = String::new();
-        let _ = pipe.read_to_string(&mut s);
-        s
-    });
-    let t = Instant::now();
-    loop {
-        // "porta bağlanılıyor" yetmez: portu başkası tutuyorsa bağlantı copsd daha çıkmadan tutar; dinleyen BU süreç olmalı
-        let up_now = listens(p.0.id(), port);
-        if let Some(st) = p.0.try_wait().unwrap() {
-            return Err(format!("{st}: {}", err.join().unwrap_or_default()));
-        }
-        if up_now {
-            return Ok((p, port));
-        }
-        assert!(
-            t.elapsed() < Duration::from_secs(60),
-            "copsd 60 sn içinde dinlemedi"
-        );
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
-/// `127.0.0.1:port`u dinleyen soket `pid`in açık dosyalarından biri mi (`/proc/net/tcp`: durum `0A` = LISTEN).
-fn listens(pid: u32, port: u16) -> bool {
-    let table = std::fs::read_to_string("/proc/net/tcp").unwrap();
-    let local = format!(":{port:04X}");
-    let sockets: Vec<String> = table
-        .lines()
-        .skip(1)
-        .filter_map(|l| {
-            let f: Vec<&str> = l.split_whitespace().collect();
-            (f.len() > 9 && f[1].ends_with(&local) && f[3] == "0A")
-                .then(|| format!("socket:[{}]", f[9]))
-        })
-        .collect();
-    let Ok(fds) = std::fs::read_dir(format!("/proc/{pid}/fd")) else {
-        return false;
-    };
-    fds.flatten()
-        .filter_map(|e| std::fs::read_link(e.path()).ok())
-        .any(|l| sockets.iter().any(|s| l.as_os_str() == s.as_str()))
+    c
 }
 
 #[test]
@@ -212,7 +139,7 @@ fn taken_port_is_reported_with_the_reason() {
     let home = tmp("home3");
     let hold = TcpListener::bind("127.0.0.1:0").unwrap();
     let port = hold.local_addr().unwrap().port();
-    let Err(e) = try_spawn(&home.0, None, &[], port) else {
+    let Err(e) = try_listen(command(&home.0, None, &[], port), port) else {
         panic!("dolu portta açıldı sayıldı");
     };
     assert!(!e.is_empty());

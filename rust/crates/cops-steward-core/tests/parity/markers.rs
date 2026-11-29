@@ -193,6 +193,26 @@ fn count_open_tbd_edges() {
     }
 }
 
+/// py: test_steward_core_b.SmartTickTest.test_count_open_tbd_dash_suffix_heading
+#[test]
+fn count_open_tbd_dash_suffix_heading() {
+    assert_eq!(count_open_tbd("### 10o. Fotoğraf izni — AÇIK (28 Kas)\ngövde\n"), 1);
+    assert_eq!(count_open_tbd("## Ek karar – AÇIK\n**Durum:** AÇIK\n"), 1);
+    assert_eq!(count_open_tbd("### 5) a — AÇIK\n"), 1);
+    for t in [
+        "### ~~x~~ — AÇIK\n",
+        "### x KARAR — AÇIK\n",
+        "## y KAPANDI\n### x — AÇIK\n",
+        "### AÇIK 2 maddesi (DONE)\n",
+        "### x — AÇIKLAMA\n",
+        "### x — AÇIK değil\n",
+        "x — AÇIK\n",
+        "## Açık\n## Kapalı\n### x — AÇIK\n",
+    ] {
+        assert_eq!(count_open_tbd(t), 0, "{t}");
+    }
+}
+
 /// py: text_lang_mismatch
 #[test]
 fn text_lang_mismatch_edges() {

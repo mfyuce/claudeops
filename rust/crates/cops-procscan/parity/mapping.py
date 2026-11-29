@@ -1019,6 +1019,7 @@ FILES = {
     "stuck_kills_parent": ("takılan oturumu kurtarma", T4),
     "tmux_list_utf8": ("tmux liste sorgularında UTF-8 (TBD#366 P5)", W0B),
     "ucli_agents": ("ucli alt ajan bayrak/env", SAG),
+    "ucli_agents_caps": ("alt ajan web/betik yetki sınırı (üstün argv'siyle kesişim)", SAG),
     "ucli_ask_dir": ("ucli `--ask-dir`", SAG),
     "ucli_brain_mcp": ("ucli MCP kaydı ve beyin argv'si", f"{SAG}; {T10}"),
     "ucli_broad_glob_and_instr_check": (_BUILD, SAG),
@@ -1475,7 +1476,7 @@ model_usage:3:46df4bab8c
 needs_ho_transcript:4:270118e250
 orch_store_db:5:647ecdf3af
 orphan_watch:12:e645fcc095
-paths_isolation:9:f1712b221a
+paths_isolation:10:3768547fa3
 proc08_model_switch_no_blind_enter:3:7cba6c87a9
 provider_live_context:7:8fdef1d7cc
 provider_wants_split:3:2d8ab8759a
@@ -1523,7 +1524,7 @@ steward_api_recovery:17:f79402b74c
 steward_audit_p9:24:36a9eb8914
 steward_brain:34:b4c732deb9
 steward_core_a:123:714f2e5607
-steward_core_b:78:2244b4e122
+steward_core_b:79:bddb30a0f7
 steward_ctx:21:12df78f872
 steward_generic:25:f4969150e9
 steward_ho_on_open:9:d3f0301c62
@@ -1542,6 +1543,7 @@ store_tsv:6:310f8c657f
 stuck_kills_parent:4:f6dcaf3ebf
 tmux_list_utf8:3:1f73edfe38
 ucli_agents:15:545cd4828b
+ucli_agents_caps:9:735b6612e1
 ucli_ask_dir:6:78468c20fd
 ucli_brain_mcp:26:f5509e6d5a
 ucli_broad_glob_and_instr_check:11:ea6a9ab95d

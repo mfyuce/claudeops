@@ -5,9 +5,9 @@
   - iş yok: no_next_work ya da next_none (gerçek STEWARD-NEXT yok, TODO'da sahipsiz açık madde ve notta `sıradaki:` yok / oturum "yok" diyor)
   - BEKLEMİYOR: oturumun/projenin cevapsız sorusu (sahibe ya da beyne, ROUTINE dahil), iletilmemiş cevap, son yanıtta ASK/BLOCKED/ROUTINE/JOB işareti,
     kapıda bekleme, sahipte bekleme; onaylı/doğrulanmış ama iletilmemiş review bulgusu, gönderilmemiş ders, koşan review, açık varaka işi
-Kapanış mevcut yolla (`idle_close`: devir -> kapat, gerekçe "iş yok"). Cadence'lı projede (`cadence_minutes` > 0) faz DEĞİŞMEZ: sıradaki
-cadence ziyareti `start --new` ile açar (28 Kas: paused periyodik turu öldürüyordu). Cadence 0 projede phase=paused; yeniden açılış: sahip cevabı,
-TODO sha değişimi, review bulgusu/ders iletimi ya da direktif -> paused -> planned + `start` (--new, devir notuyla). Saf planlayıcı; uygulama
+Kapanış mevcut yolla (`idle_close`: devir -> kapat, gerekçe "iş yok"). Cadence'lı (`cadence_minutes` > 0) VE `periodic` etiketli projede faz
+DEĞİŞMEZ: sıradaki cadence ziyareti `start --new` ile açar (28 Kas: paused periyodik turu öldürüyordu; etiket şartı sahip q20261128_213941_c6a7).
+Diğer projede phase=paused; yeniden açılış: sahip cevabı, TODO sha değişimi, review bulgusu/ders iletimi ya da direktif -> paused -> planned + `start` (--new, devir notuyla). Saf planlayıcı; uygulama
 `web_steward`."""
 from __future__ import annotations
 

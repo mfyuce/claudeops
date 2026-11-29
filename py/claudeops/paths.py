@@ -1,6 +1,7 @@
 """Sabit yollar — tek kaynak (bash claudeops'taki dağınık path'lerin yerine)."""
 import os
 import stat
+from importlib.machinery import PathFinder   # find_spec İÇİNDE yüklenirse kendini çağırır
 from pathlib import Path
 
 HOME = os.path.expanduser("~")
@@ -64,7 +65,6 @@ class _LateTestImportGuard:
     def find_spec(self, name, path=None, target=None):
         hit = name == "unittest" or name.startswith("unittest.")
         if not hit and path is None and "." not in name:
-            from importlib.machinery import PathFinder
             spec = PathFinder.find_spec(name)
             hit = bool(spec and (spec.origin or "").startswith(self.tests_dir))
         if hit:

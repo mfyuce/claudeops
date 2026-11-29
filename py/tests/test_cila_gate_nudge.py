@@ -48,6 +48,30 @@ class CilaGatedOpenWork(unittest.TestCase):
         self.write(self.CILA)                      # TBD dosyası yok
         self.assertEqual(self.count(), 2)
 
+    # qve 28 Kas: açık karar `## N.` başlığı altında `**Durum:** AÇIK` satırıyla; sayaç 0 döndü, 63 cila "açık iş" sayıldı
+    DURUM_TBD = "# kalemler\n## 1. Yayınevi Stratejisi\ngovde\n**Durum:** AÇIK (eski kayıt; sahipte)\n"
+
+    def test_only_cila_and_durum_acik_section_is_no_work(self):
+        self.assertEqual(sw.count_open_tbd(self.DURUM_TBD), 1)
+        self.write(self.CILA, self.DURUM_TBD)
+        self.assertEqual(self.count(), 0)
+
+    def test_durum_acik_variants(self):
+        n = sw.count_open_tbd
+        self.assertEqual(n("## 1. A\n- **Durum**: AÇIK\n## 2. B\n**Durum:** **AÇIK**\n"), 2)
+        self.assertEqual(n("## 1. A\n**Durum:** AÇIK\n**Durum:** AÇIK (ek)\n"), 1)            # bölüm başına bir
+        self.assertEqual(n("## Açık\n### 1) Soru?\n**Durum:** AÇIK\n"), 1)                     # başlıkla sayılan ikinci kez sayılmaz
+        for closed in ("## 1. A\n**Durum:** ESKİ/KAPANDI\n", "## 1. A KAPANDI\n**Durum:** AÇIK\n", "## ~~1. A~~\n**Durum:** AÇIK\n",
+                       "## 1. A\n**Durum:** AÇIK değil\n", "## 1. A\nDurum AÇIK diye bir not\n", "## 1. A\n**Durum:** AÇIKLAMA bekliyor\n",
+                       "## Açık\n## Kapalı\n**Durum:** AÇIK\n"):
+            self.assertEqual(n(closed), 0, closed)
+
+    def test_oldest_open_prefers_non_cila(self):
+        self.write(self.CILA + "- [ ] testi yaz\n")
+        self.assertEqual(ws._oldest_open_of(self.projects)("p"), "testi yaz")
+        self.write(self.CILA)
+        self.assertEqual(ws._oldest_open_of(self.projects)("p"), "Fable cila: bölüm 3 (üslup)")
+
     def test_real_work_counts_without_cila(self):
         self.write("- [ ] testi yaz\n" + self.CILA, self.OPEN_TBD)
         self.assertEqual(self.count(), 1)
