@@ -6,14 +6,16 @@ use crate::consts_gen::*;
 use crate::identity::{self, OwnershipIndex};
 use crate::prompts::object_of;
 use crate::pyc;
+use crate::tour::OpenWork;
 use crate::types::{Action, Config, Project, Question, SessionView, World};
 use chrono::{Datelike, Local, NaiveDate, TimeZone};
 use indexmap::IndexMap;
 use serde::{Deserialize, Serialize};
-use serde_json::{Map, Value};
+use serde_json::{json, Map, Value};
 use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
+type Doc = Map<String, Value>;
 type Fancy = LazyLock<Option<fancy_regex::Regex>>;
 
 /// `time.strptime(s, "%Y-%m-%dT%H:%M:%S")` deseni (`_strptime`: büyük/küçük harf duyarsız, tek haneli alanlar geçerli).
@@ -392,6 +394,325 @@ pub fn manual_hold_step(
     }
     out.retain(|k, _| keep.contains(k));
     Ok((out, asks, resolved))
+}
+
+// ── boşta kalan elle açılmış oturumu benimseme ───────────────────────────────
+
+/// Sahibin `session` için "izlenmesin" kaydı mı: o adı anan (adı ayırt edilemeyen `owned_adopt` sorusu her ad için)
+/// ertelenmiş ya da açıkça olumlu olmayan cevap almış izleme sorusu. Değnekçinin kendi kapatma cevabı sayılmaz.
+///
+/// py: _manual_refusal
+pub fn manual_refusal(q: &Question, session: &str) -> bool {
+    let texts = || std::iter::once(&q.text).chain(&q.prev_texts).chain(&q.extra_texts);
+    let about = MANUAL_ASK_MARKS.iter().any(|m| {
+        let mark = format!("{m}{session}'");
+        texts().any(|t| t.contains(&mark))
+    });
+    let named = MANUAL_ASK_MARKS.iter().any(|m| texts().any(|t| t.contains(m)));
+    if !about && (named || q.source != OWNED_ADOPT_SOURCE) {
+        return false;
+    }
+    if q.status == "open" {
+        return q.deferred_until != 0.0;
+    }
+    q.answer != OWNED_AUTO_ADOPT_ANSWER
+        && !(crate::idletext::is_open_answer(&q.answer) && !crate::idletext::is_negative_answer(&q.answer))
+}
+
+/// `state.manual_block` ({proje: [ad]}): geri alınmış ad. Okunamayan kayıt = engelli.
+///
+/// py: manual_adopt_blocked
+pub fn manual_adopt_blocked(state: &Doc, project: &str, session: &str) -> bool {
+    match state.get("manual_block") {
+        None | Some(Value::Null) => false,
+        Some(Value::Object(block)) => match block.get(project) {
+            None | Some(Value::Null) => false,
+            Some(Value::Array(names)) => names.iter().any(|n| n.as_str() == Some(session)),
+            Some(_) => true,
+        },
+        Some(_) => true,
+    }
+}
+
+fn object_or_empty(v: Option<&Value>) -> Map<String, Value> {
+    v.and_then(Value::as_object).cloned().unwrap_or_default()
+}
+
+/// `session`ı `state.manual_block`a ekler (en çok `MANUAL_BLOCK_KEEP` ad).
+///
+/// py: _block_manual
+pub fn block_manual(state: &mut Doc, project: &str, session: &str) {
+    let mut block = object_or_empty(state.get("manual_block"));
+    let mut names: Vec<Value> = match block.get(project) {
+        Some(Value::Array(old)) => old.iter().filter(|n| n.as_str() != Some(session)).cloned().collect(),
+        _ => Vec::new(),
+    };
+    names.push(Value::String(session.to_string()));
+    let skip = names.len().saturating_sub(MANUAL_BLOCK_KEEP as usize);
+    block.insert(project.to_string(), Value::Array(names.split_off(skip)));
+    state.insert("manual_block".into(), Value::Object(block));
+}
+
+/// `cops steward owned set|clear` (`session` yok = clear) -> (yeni durum, kendiliğinden benimsenmesi engellenen ad ya
+/// da ""). Kendiliğinden benimsemeyi geri alırken `clear` kaydı silmez, "" yazar; o kayıt ikinci `clear` ile de silinmez.
+///
+/// py: owned_override
+pub fn owned_override(state: &Doc, project: &str, session: Option<&str>) -> Result<(Doc, String), BadValue> {
+    let mut st = state.clone();
+    let mut owned = crate::tick::dict_of(st.get("owned"))?;
+    let prev = owned.get(project).filter(|v| pyc::truthy(v)).map(pyc::str_of).unwrap_or_default();
+    let mut adopted = object_or_empty(st.get("manual_adopted"));
+    let changed = session != Some(prev.as_str());
+    let undo = changed
+        && !prev.is_empty()
+        && adopted.get(project).and_then(|r| r.get("session")).and_then(Value::as_str) == Some(prev.as_str());
+    let mut undone: Vec<Value> = st.get("manual_undone").and_then(Value::as_array).cloned().unwrap_or_default();
+    let listed = undone.iter().any(|p| p.as_str() == Some(project));
+    let keep = undo || (prev.is_empty() && owned.contains_key(project) && listed);
+    match session {
+        Some(s) => {
+            owned.insert(project.to_string(), Value::String(s.to_string()));
+        }
+        None if keep => {
+            owned.insert(project.to_string(), Value::String(String::new()));
+        }
+        None => {
+            owned.shift_remove(project);
+        }
+    }
+    let blocked = if !prev.is_empty() && changed && (session.is_none() || undo) { prev } else { String::new() };
+    if !blocked.is_empty() {
+        block_manual(&mut st, project, &blocked);
+    }
+    if changed && adopted.shift_remove(project).is_some() {
+        st.insert("manual_adopted".into(), Value::Object(adopted));
+    }
+    let marked = session.is_none() && keep;
+    if marked != listed {
+        undone.retain(|p| p.as_str() != Some(project));
+        if marked {
+            undone.push(Value::String(project.to_string()));
+        }
+        st.insert("manual_undone".into(), Value::Array(undone));
+    }
+    st.insert("owned".into(), Value::Object(owned));
+    Ok((st, blocked))
+}
+
+/// Sahibe tek bildirimin gövdesi (geri alma komutuyla).
+///
+/// py: manual_adopt_notice
+pub fn manual_adopt_notice(project: &str, prev: &str, session: &str, open_work: i64, sid: &str, lang: &str) -> String {
+    let hours = MANUAL_HOLD_ASK_SECONDS / 3600;
+    let flag = if sid == "default" { String::new() } else { format!(" -s {sid}") };
+    let cmd = format!("py/cops steward{flag} owned clear {project}");
+    if lang == "en" {
+        format!(
+            "{project}: the registered session '{prev}' is not running; your own session '{session}' has been idle for {hours}+ h \
+             and TODO has {open_work} open item(s), so the steward now tracks '{session}'.\n→ undo: {cmd}"
+        )
+    } else {
+        format!(
+            "{project}: kayıtlı oturum '{prev}' çalışmıyor; elle açtığınız '{session}' {hours}+ saattir boşta ve TODO'da {open_work} \
+             açık iş var: değnekçi artık '{session}' oturumunu izliyor.\n→ geri al: {cmd}"
+        )
+    }
+}
+
+/// `idle_confirmed(oturum adı)`: uygulayıcının sıkı boşta doğrulaması.
+pub type Confirm<'a> = &'a dyn Fn(&str) -> bool;
+
+/// `manual_adopt_step` girdisi.
+#[derive(Clone, Copy)]
+pub struct AdoptInput<'a> {
+    pub state: &'a Doc,
+    pub views: &'a [SessionView],
+    pub world: &'a World,
+    pub questions: &'a [Question],
+    pub now: f64,
+    pub open_work: Option<OpenWork<'a>>,
+    pub idle_confirmed: Option<Confirm<'a>>,
+}
+
+/// Tek proje denetimi: tüm koşullar kanıtlıysa `manual_adopt` eylemi. Bilinmeyen her değer "hayır"dır; geri çağrılar
+/// yalnız ucuz koşulların hepsi sağlanınca sorulur.
+///
+/// py: _manual_adopt_candidate
+pub fn manual_adopt_candidate(input: &AdoptInput<'_>, name: &str, proj: &Project) -> Option<Action> {
+    let AdoptInput { state, views, world, questions, now, open_work, idle_confirmed } = *input;
+    if matches!(proj.phase.as_str(), "done" | "paused")
+        || proj.only_task
+        || !proj.host.is_empty()
+        || !world.host_of(name).is_empty()
+        || world.unavailable.contains(name)
+    {
+        return None;
+    }
+    let reg = world.owned.get(name).filter(|r| !r.is_empty())?;
+    let recorded = state.get("owned").and_then(Value::as_object)?.get(name).and_then(Value::as_str);
+    if recorded != Some(reg.as_str()) || views.iter().any(|v| v.running && &v.name == reg) {
+        return None;
+    }
+    let mine: Vec<&SessionView> = views
+        .iter()
+        .filter(|v| {
+            v.running
+                && (world.owned_key(&v.name, v.blueprint.as_deref()) == name
+                    || world.project_key(&v.name) == name
+                    || v.blueprint.as_deref() == Some(name))
+        })
+        .collect();
+    let [v] = mine.as_slice() else { return None };
+    if world.session_class(&v.name, v.blueprint.as_deref()) != "manual"
+        || world.owned_key(&v.name, v.blueprint.as_deref()) != name
+    {
+        return None;
+    }
+    if v.cli != "claude"
+        || !v.tmux
+        || !identity::normalize_host(&Value::String(v.host.clone())).is_empty()
+        || v.busy != Some(false)
+    {
+        return None;
+    }
+    if v.subagent_active || v.subagent_unknown || v.question_open || !v.waiting_for.is_empty() {
+        return None;
+    }
+    let hold = state.get("manual_hold")?.get(name)?.as_object()?;
+    if hold.get("session").and_then(Value::as_str) != Some(v.name.as_str()) {
+        return None;
+    }
+    let since = hold.get("since").filter(|s| s.is_number()).and_then(Value::as_f64)?;
+    let wait = MANUAL_HOLD_ASK_SECONDS as f64;
+    if !(since > 0.0 && now - since >= wait) {
+        return None;
+    }
+    let sent = match state.get("last_directive_at") {
+        None => 0.0,
+        Some(stamps) => match stamps.as_object()?.get(&v.name) {
+            None => 0.0,
+            Some(s) => s.as_f64().filter(|_| s.is_number())?,
+        },
+    };
+    let seen = [v.last_activity, v.owner_input_at, v.started_at];
+    if !seen.iter().all(|t| *t > 0.0) {
+        return None;
+    }
+    let idle = now - seen.iter().fold(sent, |a, b| a.max(*b));
+    if idle < wait || manual_adopt_blocked(state, name, &v.name) {
+        return None;
+    }
+    let asked: Vec<&Question> = questions.iter().filter(|q| q.project == name).collect();
+    let pending =
+        asked.iter().any(|q| q.status == "answered" && q.delivered_at == 0.0 && q.source == OWNED_ADOPT_SOURCE);
+    if pending || asked.iter().any(|q| manual_refusal(q, &v.name)) {
+        return None;
+    }
+    let n = open_work.and_then(|f| f(name)).filter(|n| *n > 0)?;
+    if !idle_confirmed.is_some_and(|f| f(&v.name)) {
+        return None;
+    }
+    // yalnız saf izleme sorusu kapatılır
+    let marked = |t: &String| MANUAL_ASK_MARKS.iter().any(|m| t.contains(m));
+    let close: Vec<&str> = asked
+        .iter()
+        .filter(|q| {
+            q.status == "open"
+                && q.source == OWNED_ADOPT_SOURCE
+                && q.extra_texts.is_empty()
+                && std::iter::once(&q.text).chain(&q.prev_texts).all(marked)
+        })
+        .map(|q| q.id.as_str())
+        .collect();
+    let idle = idle as i64;
+    let reason = format!("kayıtlı '{reg}' kapalı, elle açılan oturum {idle} sn boşta, {n} açık iş");
+    let payload = json!({"project": name, "session": v.name, "prev": reg, "idle_secs": idle, "open_work": n,
+                         "question_ids": close});
+    Some(Action::new("manual_adopt", &v.name, reason, object_or_empty(Some(&payload))))
+}
+
+/// `manual_adopt_step` geri alma satırı.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AdoptRevert {
+    pub project: String,
+    pub session: String,
+    pub question_id: String,
+    pub untracked: bool,
+}
+
+/// `manual_adopt_step` dönüşü: (yeni durum, uygulanan eylemler, kuru eylemler, geri almalar).
+pub type AdoptStep = (Doc, Vec<Action>, Vec<Action>, Vec<AdoptRevert>);
+
+/// "Elle açılan oturum sessizce benimsenmez" kuralının tek istisnası: kayıtlı ad kapalı + tek elle açılan oturum + açık
+/// iş + 6 saattir boşta ve sahip girdisi yok. Sahip sonradan "hayır" derse geri alınır (her kipte); `drain`de yeni
+/// benimseme yok, `observe`ta yalnız `would:`. Bozuk belge Python'da istisnaydı: `Err`.
+///
+/// py: manual_adopt_step
+pub fn manual_adopt_step(
+    input: &AdoptInput<'_>,
+    projects: &IndexMap<String, Project>,
+    mode: &str,
+    drain: bool,
+) -> Result<AdoptStep, BadValue> {
+    let AdoptInput { state, world, questions, now, .. } = *input;
+    let mut st = state.clone();
+    let mut reverts = Vec::new();
+    let adopted = object_or_empty(state.get("manual_adopted"));
+    let mut names: Vec<&String> = adopted.keys().collect();
+    names.sort();
+    for name in names {
+        let rec = adopted[name].as_object();
+        let session =
+            rec.and_then(|r| r.get("session")).filter(|v| pyc::truthy(v)).map(pyc::str_of).unwrap_or_default();
+        if session.is_empty() || !world.owns(name) {
+            continue;
+        }
+        let at = rec.and_then(|r| r.get("at")).filter(|v| v.is_number()).and_then(Value::as_f64).unwrap_or(0.0);
+        let Some(no) = questions.iter().find(|q| {
+            &q.project == name && q.status == "answered" && q.answered_at > at && manual_refusal(q, &session)
+        }) else {
+            continue;
+        };
+        let owned = crate::tick::dict_of(st.get("owned"))?;
+        let untracked = owned.get(name).and_then(Value::as_str) == Some(session.as_str());
+        if untracked {
+            st = owned_override(&st, name, None)?.0;
+        } else {
+            block_manual(&mut st, name, &session);
+            let mut records = object_or_empty(st.get("manual_adopted"));
+            records.shift_remove(name);
+            st.insert("manual_adopted".into(), Value::Object(records));
+        }
+        reverts.push(AdoptRevert { project: name.clone(), session, question_id: no.id.clone(), untracked });
+    }
+    if drain {
+        return Ok((st, Vec::new(), Vec::new(), reverts));
+    }
+    let own = world.own_projects(projects);
+    let mut keys: Vec<&String> = own.keys().collect();
+    keys.sort();
+    let now_input = AdoptInput { state: &st, ..*input };
+    let actions: Vec<Action> =
+        keys.into_iter().filter_map(|name| manual_adopt_candidate(&now_input, name, &own[name])).collect();
+    if actions.is_empty() {
+        return Ok((st, Vec::new(), Vec::new(), reverts));
+    }
+    let mode = if mode == "act" { "act" } else { "observe" };
+    let (done, dry, mut st) = crate::observe::observe_filter(&actions, mode, &st, now)?;
+    for a in &done {
+        let Some(name) = a.payload.get("project").and_then(Value::as_str) else { continue };
+        let mut owned = object_or_empty(st.get("owned"));
+        owned.insert(name.to_string(), Value::String(a.name.clone()));
+        st.insert("owned".into(), Value::Object(owned));
+        let mut records = object_or_empty(st.get("manual_adopted"));
+        let prev = a.payload.get("prev").cloned().unwrap_or(Value::Null);
+        records.insert(name.to_string(), json!({"session": a.name, "prev": prev, "at": now}));
+        st.insert("manual_adopted".into(), Value::Object(records));
+        let mut hold = object_or_empty(st.get("manual_hold"));
+        hold.shift_remove(name);
+        st.insert("manual_hold".into(), Value::Object(hold));
+    }
+    Ok((st, done, dry, reverts))
 }
 
 /// `update_owned` değişiklik satırı.

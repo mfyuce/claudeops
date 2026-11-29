@@ -127,7 +127,7 @@ MODES = ("observe", "act")
 # observe'da UYGULANMAYAN (yalnız `would:<kind>` olarak kaydedilen) eylemler: canlı oturuma dokunanlar.
 # ask_user / idea / set_phase / kart yenileme observe'da da çalışır (kayıt tutar, oturuma dokunmaz).
 SUBAGENT_QUIET_SECONDS = 90.0    # alt ajan transkripti bu kadar sessizse bitmiş sayılır (cevap iletimi bekletilir)
-OBSERVE_SKIPPED = ("todo_triage", "auto_answer", "handover", "respawn", "start", "stop", "deliver_answer", "deliver_job", "deliver_lesson", "deliver_findings", "tour", "nudge", "keepwarm", "idle_nudge", "idle_close", "no_work_reopen", "owner_todo_move")
+OBSERVE_SKIPPED = ("todo_triage", "auto_answer", "handover", "respawn", "start", "stop", "deliver_answer", "deliver_job", "deliver_lesson", "deliver_findings", "tour", "nudge", "keepwarm", "idle_nudge", "idle_close", "no_work_reopen", "owner_todo_move", "manual_adopt")
 OBSERVE_DEDUP_SECONDS = 6 * 3600   # aynı (tür, ad, soru) `would:` kaydı bu sürede bir kez yazılır
 
 # Oturum yanıtlarında aranan işaretler — protokol/parse sözleşmesi, yerelleştirilmez
@@ -1263,8 +1263,8 @@ def find_answered_duplicate(questions: List["Question"], project: str, text: str
     for q in questions:
         if q.status != "answered" or q.project != project or not q.answered_at:
             continue
-        if now - q.answered_at > REASK_WINDOW_SECONDS:
-            continue
+        if now - q.answered_at > REASK_WINDOW_SECONDS or q.answer == OWNED_AUTO_ADOPT_ANSWER:
+            continue   # motorun kapattığı izleme sorusu sahip cevabı değil: yeni oturum için soru yutulmasın
         if "anlamad" in q.answer.lower() or "understand" in q.answer.lower():
             continue   # "anlamadım, ayrıntılı sor" = sahibi yeniden sorulmasını istedi
         theirs = _words(q.text)
@@ -3609,6 +3609,9 @@ def update_owned(owned: Dict[str, str], views: List["SessionView"], world: "Worl
 
 OWNED_ADOPT_SOURCE = "owned_adopt"          # "elle açılan oturumu izleyeyim mi?" sorusunun `source`u (cevabı oturuma iletilmez)
 MANUAL_HOLD_ASK_SECONDS = 6 * 3600          # izlenen ad kapalı + sahibin elle açtığı TEK oturum bu kadar sürünce sahibe sorulur
+MANUAL_ASK_MARKS = ("sizin açtığınız '", "your own session '")     # o sorunun metninde elle açılan oturum adının önündeki kalıp (tr, en)
+OWNED_AUTO_ADOPT_ANSWER = "(motor) oturum kendiliğinden izlemeye alındı; bu soru kapatıldı."   # sahip cevabı DEĞİL: ne olumlu ne ret sayılır
+MANUAL_BLOCK_KEEP = 50          # proje başına "kendiliğinden benimsenmez" ad listesinin üst sınırı
 
 
 def manual_hold_step(hold: Dict[str, Any], views: List["SessionView"], world: "World", projects: Dict[str, "Project"],
@@ -3661,6 +3664,199 @@ def manual_hold_step(hold: Dict[str, Any], views: List["SessionView"], world: "W
         if proj not in keep:
             out.pop(proj, None)
     return out, asks, resolved
+
+
+# ── boşta kalan elle açılmış oturumu benimseme (sahip 29 Kas: "sesim iş varsa yapmalı") ──────────────────────────
+
+def _manual_refusal(q: "Question", session: str) -> bool:
+    """`q` sahibin `session` için "izlenmesin" kaydı mı: izleme sorusu (metin ya da önceki/ek metinleri o adı anıyor; adı hiç
+    ayırt edilemeyen `owned_adopt` kaynaklı soru projedeki HER ad için) ertelenmiş ya da açıkça olumlu OLMAYAN cevap almış.
+    Değnekçinin kendi kapatma cevabı sayılmaz. SAF."""
+    texts = [q.text, *(q.prev_texts or []), *(q.extra_texts or [])]
+    about = any(m + session + "'" in t for t in texts for m in MANUAL_ASK_MARKS)
+    named = any(m in t for t in texts for m in MANUAL_ASK_MARKS)
+    if not about and (named or q.source != OWNED_ADOPT_SOURCE):
+        return False
+    if q.status == "open":
+        return bool(q.deferred_until)
+    return q.answer != OWNED_AUTO_ADOPT_ANSWER and not (is_open_answer(q.answer) and not is_negative_answer(q.answer))
+
+
+def manual_adopt_blocked(state: Dict[str, Any], project: str, session: str) -> bool:
+    """`state.manual_block` ({proje: [ad]}): geri alınmış ad. Okunamayan kayıt = engelli (kapalı taraf). SAF."""
+    block = state.get("manual_block")
+    if block is None:
+        return False
+    if not isinstance(block, dict):
+        return True
+    names = block.get(project)
+    if names is None:
+        return False
+    return not isinstance(names, list) or session in names
+
+
+def _block_manual(state: Dict[str, Any], project: str, session: str) -> None:
+    """`session`ı `state.manual_block`a ekler (iç içe belgeler kopyalanır: çağıranın sığ kopyası yeter)."""
+    block = dict(state["manual_block"]) if isinstance(state.get("manual_block"), dict) else {}
+    old = block.get(project)
+    names = [n for n in old if n != session] if isinstance(old, list) else []
+    block[project] = (names + [session])[-MANUAL_BLOCK_KEEP:]
+    state["manual_block"] = block
+
+
+def owned_override(state: Dict[str, Any], project: str, session: Optional[str]) -> Tuple[Dict[str, Any], str]:
+    """`cops steward owned set|clear` (`session` None = clear) → (yeni durum, kendiliğinden benimsenmesi engellenen ad ya da "").
+    Kendiliğinden benimsemeyi geri almada (`manual_adopted` kaydındaki ad hâlâ izlenen ad) `clear` kaydı SİLMEZ, "" yazar:
+    oturum yine sahibindir, "ilk görüşte tek oturum benimsenir" kuralı onu geri almaz; o "" kaydı (`manual_undone`) ikinci bir
+    `clear` ile de silinmez (`set` kaldırır). Başka `clear` eskisi gibi siler. `clear` ile ya da geri almada izlemeden çıkan ad
+    bir daha boşta kaldı diye benimsenmez. SAF."""
+    st = dict(state)
+    owned = dict(st.get("owned") or {})
+    prev = str(owned.get(project) or "")
+    adopted = dict(st["manual_adopted"]) if isinstance(st.get("manual_adopted"), dict) else {}
+    rec = adopted.get(project)
+    changed = session != prev
+    undo = changed and bool(prev) and isinstance(rec, dict) and rec.get("session") == prev
+    undone = list(st["manual_undone"]) if isinstance(st.get("manual_undone"), list) else []
+    keep = undo or (not prev and project in owned and project in undone)
+    if session is not None:
+        owned[project] = session
+    elif keep:
+        owned[project] = ""
+    else:
+        owned.pop(project, None)
+    blocked = prev if prev and changed and (session is None or undo) else ""
+    if blocked:
+        _block_manual(st, project, blocked)
+    if changed and project in adopted:
+        adopted.pop(project)
+        st["manual_adopted"] = adopted
+    marked = session is None and keep
+    if marked != (project in undone):
+        st["manual_undone"] = [p for p in undone if p != project] + ([project] if marked else [])
+    st["owned"] = owned
+    return st, blocked
+
+
+def manual_adopt_notice(project: str, prev: str, session: str, open_work: int, sid: str = "default", lang: str = "tr") -> str:
+    """Sahibe tek bildirimin gövdesi (geri alma komutuyla). SAF."""
+    hours = MANUAL_HOLD_ASK_SECONDS // 3600
+    cmd = f"py/cops steward{'' if sid == 'default' else ' -s ' + sid} owned clear {project}"
+    if lang == "en":
+        return (f"{project}: the registered session '{prev}' is not running; your own session '{session}' has been idle for {hours}+ h "
+                f"and TODO has {open_work} open item(s), so the steward now tracks '{session}'.\n→ undo: {cmd}")
+    return (f"{project}: kayıtlı oturum '{prev}' çalışmıyor; elle açtığınız '{session}' {hours}+ saattir boşta ve TODO'da {open_work} "
+            f"açık iş var: değnekçi artık '{session}' oturumunu izliyor.\n→ geri al: {cmd}")
+
+
+def _manual_adopt_candidate(state: Dict[str, Any], views: List["SessionView"], world: "World", name: str, proj: "Project",
+                            questions: List["Question"], now: float, open_work: Optional[Callable[[str], Optional[int]]],
+                            idle_confirmed: Optional[Callable[[str], bool]]) -> Optional["Action"]:
+    """`manual_adopt_step`in tek proje denetimi: TÜM koşullar kanıtlıysa `manual_adopt` eylemi, aksi halde None. Bilinmeyen her
+    değer "hayır"dır. Geri çağrılar (dosya okuması) yalnız ucuz koşulların hepsi sağlanınca sorulur. SAF."""
+    if proj.phase in ("done", "paused") or proj.only_task or proj.host or world.host_of(name) or name in world.unavailable:
+        return None
+    owned = state.get("owned")
+    reg = world.owned.get(name) or ""
+    if not reg or not isinstance(owned, dict) or owned.get(name) != reg or any(v.running and v.name == reg for v in views):
+        return None
+    mine = [v for v in views if v.running and name in (world.owned_key(v.name, v.blueprint), world.project_key(v.name), v.blueprint)]
+    if len(mine) != 1:
+        return None
+    v = mine[0]
+    if world.session_class(v.name, v.blueprint) != "manual" or world.owned_key(v.name, v.blueprint) != name:
+        return None
+    # süreç kutusu, diyalog ve sahip girdisi yalnız yerel claude oturumunda ölçülür
+    if v.cli != "claude" or not v.tmux or normalize_host(v.host) or v.busy is not False:      # tmux'suz oturuma iş verilemez
+        return None
+    if v.subagent_active or v.subagent_unknown or v.question_open or v.waiting_for:
+        return None
+    holds = state.get("manual_hold")
+    hold = holds.get(name) if isinstance(holds, dict) else None
+    since = hold.get("since") if isinstance(hold, dict) and hold.get("session") == v.name else None
+    if not isinstance(since, (int, float)) or isinstance(since, bool) or not (since > 0 and now - since >= MANUAL_HOLD_ASK_SECONDS):
+        return None
+    stamps = state.get("last_directive_at", {})
+    if not isinstance(stamps, dict):
+        return None
+    sent = stamps.get(v.name, 0.0)
+    if not isinstance(sent, (int, float)) or isinstance(sent, bool):
+        return None
+    seen = (v.last_activity, v.owner_input_at, v.started_at)
+    if not all(t > 0 for t in seen):
+        return None
+    idle = now - max(*seen, sent)
+    if idle < MANUAL_HOLD_ASK_SECONDS:
+        return None
+    if manual_adopt_blocked(state, name, v.name):
+        return None
+    asked = [q for q in questions if q.project == name]
+    if any(q.status == "answered" and not q.delivered_at and q.source == OWNED_ADOPT_SOURCE for q in asked):
+        return None      # bekleyen cevabı soru yolu (`manual_hold_step`) işlesin
+    if any(_manual_refusal(q, v.name) for q in asked):
+        return None
+    try:
+        n = open_work(name) if open_work is not None else None
+        if not n or n < 0 or idle_confirmed is None or idle_confirmed(v.name) is not True:
+            return None
+    except Exception as e:
+        diag_log("manual_adopt_check_failed", project=name, error=repr(e))
+        return None
+    # yalnız saf izleme sorusu kapatılır: başka konu birleşmişse sahibin cevabını beklemeye devam eder
+    close = [q.id for q in asked if q.status == "open" and q.source == OWNED_ADOPT_SOURCE and not q.extra_texts
+             and all(any(m in t for m in MANUAL_ASK_MARKS) for t in [q.text, *(q.prev_texts or [])])]
+    return Action("manual_adopt", v.name, f"kayıtlı '{reg}' kapalı, elle açılan oturum {int(idle)} sn boşta, {n} açık iş",
+                  {"project": name, "session": v.name, "prev": reg, "idle_secs": int(idle), "open_work": n, "question_ids": close})
+
+
+def manual_adopt_step(state: Dict[str, Any], views: List["SessionView"], world: "World", projects: Dict[str, "Project"],
+                      questions: List["Question"], now: float, mode: str, drain: bool = False,
+                      open_work: Optional[Callable[[str], Optional[int]]] = None,
+                      idle_confirmed: Optional[Callable[[str], bool]] = None
+                      ) -> Tuple[Dict[str, Any], List["Action"], List["Action"], List[Dict[str, Any]]]:
+    """10 Kas "L2: sahibin elle açtığı oturum sessizce benimsenmez" kuralının TEK istisnası (sahip 29 Kas): kayıtlı ad kapalı +
+    projede TEK elle açılmış çalışan oturum + açık sahipsiz iş (`open_work`) + o oturum `MANUAL_HOLD_ASK_SECONDS` boyunca boşta
+    ve sahip girdisi yok (+ `idle_confirmed` sıkı doğrulaması) → soru beklemeden `owned` yazılır. done/paused, yalnız görev,
+    uzak proje, açık kutu/diyalog, arka plan işi, geri alınmış ya da reddedilmiş ad benimsenmez; `drain`de yeni benimseme yok,
+    `observe`ta yalnız `would:` (`observe_filter`). Sahip benimsemeden SONRA "hayır" derse kayıt "" olur (her kipte).
+    SAF; `state` değişmez. Dönüş: (yeni durum, uygulanan eylemler, kuru eylemler, geri almalar
+    [{project, session, question_id, untracked}])."""
+    st = dict(state)
+    reverts: List[Dict[str, Any]] = []
+    adopted = st.get("manual_adopted")
+    for name, rec in sorted(adopted.items()) if isinstance(adopted, dict) else []:
+        sess = str(rec.get("session") or "") if isinstance(rec, dict) else ""
+        if not sess or not world.owns(name):
+            continue
+        at = rec.get("at")
+        at = at if isinstance(at, (int, float)) and not isinstance(at, bool) else 0.0
+        no = next((q for q in questions if q.project == name and q.status == "answered" and q.answered_at > at
+                   and _manual_refusal(q, sess)), None)
+        if no is None:
+            continue
+        untracked = (st.get("owned") or {}).get(name) == sess
+        if untracked:
+            st, _ = owned_override(st, name, None)
+        else:       # kayıt başka ada geçmiş: ona dokunulmaz, reddedilen ad engellenir
+            _block_manual(st, name, sess)
+            st["manual_adopted"] = {k: v for k, v in st["manual_adopted"].items() if k != name}
+        reverts.append({"project": name, "session": sess, "question_id": no.id, "untracked": untracked})
+    if drain:
+        return st, [], [], reverts
+    found = [_manual_adopt_candidate(st, views, world, name, proj, questions, now, open_work, idle_confirmed)
+             for name, proj in sorted(world.own_projects(projects).items())]
+    actions = [a for a in found if a is not None]
+    if not actions:
+        return st, [], [], reverts
+    done, dry, st = observe_filter(actions, "act" if mode == "act" else "observe", st, now)
+    for a in done:
+        name = a.payload["project"]
+        st["owned"] = dict(st["owned"], **{name: a.name})
+        records = dict(st["manual_adopted"]) if isinstance(st.get("manual_adopted"), dict) else {}
+        records[name] = {"session": a.name, "prev": a.payload["prev"], "at": now}
+        st["manual_adopted"] = records
+        st["manual_hold"] = {k: v for k, v in st["manual_hold"].items() if k != name}
+    return st, done, dry, reverts
 
 
 def select_rows(rows: List[Dict[str, Any]], world: World, fresh_hosts: Any = ()) -> List[Dict[str, Any]]:

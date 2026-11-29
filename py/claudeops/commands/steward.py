@@ -378,8 +378,10 @@ def cmd_questions(args) -> int:
 
 
 def cmd_owned(args) -> int:
-    """L2: değnekçinin izlediği oturumlar (proje → tam oturum adı; "" = izlenen yok, çalışan oturumlar sahibin)."""
+    """L2: değnekçinin izlediği oturumlar (proje → tam oturum adı; "" = izlenen yok, çalışan oturumlar sahibin).
+    `clear` / `set` kendiliğinden benimsemeyi geri alır (`sw.owned_override`)."""
     sid = _sid(args)
+    blocked = ""
     with sw.steward_lock(sid):
         st = sw.load_state(sid)
         owned = dict(st.get("owned") or {})
@@ -387,19 +389,19 @@ def cmd_owned(args) -> int:
             if not args.project:
                 print("proje adı gerekli")
                 return 2
-            if args.action == "set":
-                if not args.session:
-                    print("oturum adı gerekli")
-                    return 2
-                owned[args.project] = args.session
-            else:
-                owned.pop(args.project, None)      # kayıt yok = ilk görüşte tek oturum benimsenir
-            st["owned"] = owned
+            if args.action == "set" and not args.session:
+                print("oturum adı gerekli")
+                return 2
+            # `clear`: kayıt silinir (ilk görüşte tek oturum benimsenir); kendiliğinden benimsemeyi geri alırken "" yazılır
+            st, blocked = sw.owned_override(st, args.project, args.session if args.action == "set" else None)
+            owned = dict(st.get("owned") or {})
             sw.save_state(st, sid)
     if args.action in ("set", "clear"):
         sw.log_event("owned", paths=sid, project=args.project, name=owned.get(args.project, ""),
                      how="human_" + args.action)
     seeded = "evet" if st.get("owned_seeded") else "hayır"
+    if blocked:
+        print(f"'{blocked}' bir daha boşta kaldı diye kendiliğinden izlemeye alınmaz")
     print(f"tohumlandı: {seeded}")
     for p in sorted(owned):
         print(f"  {p:20} {owned[p] or '- (izlenen yok; çalışan oturum sahibin)'}")

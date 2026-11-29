@@ -190,6 +190,67 @@ def _maintain_manual_hold(views: List[sw.SessionView], projects: Dict[str, sw.Pr
         return world
 
 
+def _idle_confirmed_of(now: float) -> Callable[[str], bool]:
+    """`sw.manual_adopt_step` için benimsemeden önceki SIKI doğrulama (görünüm alanları hata durumunda "boş" döner, burada
+    bilinmeyen = hayır): yerel claude oturumunun KENDİ süreç kaydı `idle` (açık tur, kabuk, ajan, kutu yok), kendi
+    transkriptinde `MANUAL_HOLD_ASK_SECONDS`ten eski bir sahip girdisi var ve açık diyalog yok. Başka oturumun transkripti
+    (cwd'deki en yeni dosya tahmini) kanıt sayılmaz."""
+    def confirmed(name: str) -> bool:
+        from ..providers.claude_provider import jsonl_path_for, session_file_sid
+        try:
+            s = _running(name)
+            if s is None or s.cli != "claude":
+                return False
+            current = session_file_sid(s.pid)
+            if not current or bg_work.session_record_status(paths_mod.SESSIONS_DIR, current) != "idle":
+                return False
+            last = 0.0
+            for conv in dict.fromkeys(c for c in (current, s.sid) if c):      # `/clear` sonrası güncel + açılıştaki konuşma
+                is_open, at = owner_dialog.owner_dialog_state(bg_work.tail_lines(str(jsonl_path_for(s.cwd, conv) or "")))
+                if is_open or (conv == current and at <= 0):
+                    return False
+                last = max(last, at)
+            return now - last >= sw.MANUAL_HOLD_ASK_SECONDS
+        except Exception as e:
+            diag_log("steward_idle_confirm_failed", name=name, error=repr(e))
+            return False
+    return confirmed
+
+
+def _maintain_manual_adopt(views: List[sw.SessionView], projects: Dict[str, sw.Project], world: sw.World, paths: Any,
+                           sid: str, now: float, cfg: sw.Config) -> sw.World:
+    """`sw.manual_adopt_step`i uygular: durum yazımı, açık izleme sorusunun kapatılması, olay kaydı ve benimseme başına sahibe
+    TEK bildirim (geri alma komutuyla). observe kipinde yalnız `would:manual_adopt`. Hata olursa `world` aynen."""
+    try:
+        with sw.steward_lock(paths):
+            st = sw.load_state(paths)
+            new, done, dry, reverts = sw.manual_adopt_step(st, views, world, projects, sw.load_questions(paths), now, cfg.mode,
+                                                           cfg.drain, _open_work_gated_of(projects), _idle_confirmed_of(now))
+            if new != st:
+                sw.save_state(new, paths)
+        owned = dict(world.owned)
+        for r in reverts:
+            if r["untracked"]:
+                owned[r["project"]] = ""
+            sw.log_event("manual_adopt_reverted", paths=paths, **r)
+        for a in dry:
+            _remember_dry(a, _ctx(sid))
+        for a in done:
+            p = a.payload
+            owned[p["project"]] = a.name
+            sw.log_event("owned", paths=paths, project=p["project"], name=a.name, how="auto_adopt", prev=p["prev"])
+            sw.log_event("manual_adopt", paths=paths, **p)
+            for qid in p["question_ids"]:       # `only_open`: sahip bu arada cevapladıysa ezilmez (sıradaki tick "hayır"ı geri alır)
+                if sw.answer_question(qid, sw.OWNED_AUTO_ADOPT_ANSWER, paths, by="motor", only_open=True) is not None:
+                    sw.mark_delivered(qid, paths)
+            text = sw.manual_adopt_notice(p["project"], p["prev"], a.name, p["open_work"], cfg.sid, cfg.lang)
+            _notify(cfg, f"{_ask_prefix(p['project'], cfg.sid)} {text}")
+        return dataclasses.replace(world, owned=owned) if owned != world.owned else world
+    except Exception as e:
+        diag_log("steward_manual_adopt_failed", sid=sid, error=repr(e))
+        return world
+
+
 OWNED_SEED_REQUEST = "owned_seed.request"   # kimlik dizininde varsa sıradaki tick log KANITIYLA tohumlar (L2 canlı geçişi, tek sefer)
 OWNED_SEED_LOG_LINES = 20000     # L2 geçiş tohumlamasında taranan son log satırı (kanıt: değnekçinin start/directive olayları)
 
@@ -5050,6 +5111,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
             _note_conflicts(ctx, idx, set(projects), t0)
             views = _collect_views(cfg, **rkw)
             world = _maintain_owned(views, projects, world, paths, sid, t0)     # L2: izlenen oturum kaydı (+ tek seferlik tohum)
+            world = _maintain_manual_adopt(views, projects, world, paths, sid, t0, cfg)  # boşta + açık iş: sormadan benimse (sahip 29 Kas)
             world = _maintain_manual_hold(views, projects, world, paths, sid, t0, cfg)   # L2: bayat kayıt -> sahibe "izleyeyim mi?"
             _check_outcomes(cfg, views, paths, t0)        # L5: önceki tick'lerin eylemleri gerçekten sonuç verdi mi
             if sw.load_state(paths).get("act_journal"):
