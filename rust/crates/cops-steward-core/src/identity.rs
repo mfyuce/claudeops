@@ -1,7 +1,9 @@
 //! Kimlik, yol ve sahiplik (grup A): `steward.py` baş kısmının SAF öğeleri. Kök dizin (`STEWARD_DIR`) parametredir;
 //! ayar ve dosya okuması çağırandadır.
 
-use crate::consts_gen::{BRAIN_PREFIX, DERIVED_TAIL_RE, P_NAME_RE, P_SID_RE, RESERVED_IDS, STEWARD_ID_RE};
+use crate::consts_gen::{
+    BRAIN_PREFIX, DERIVED_TAIL_RE, P_BOOL_WORDS, P_NAME_RE, P_SID_RE, RESERVED_IDS, STEWARD_ID_RE,
+};
 use crate::pyc;
 use crate::types::{Idea, Project, Question};
 use indexmap::IndexMap;
@@ -116,6 +118,22 @@ pub fn services_path(base: &str) -> String {
 
 /// Proje/istek host alanı: boşluk kırpılır, `local` ve boş (ya da Python'da "yanlış" değer) = "".
 ///
+/// Açık/kapalı proje alanı: bool, 0/1 ya da on|off|true|false|1|0 metni; başka her şey `None` (bozuk tür).
+///
+/// py: coerce_bool
+pub fn coerce_bool(value: &Value) -> Option<bool> {
+    match value {
+        Value::Bool(b) => Some(*b),
+        Value::Number(n) => match n.as_i64() {
+            Some(0) => Some(false),
+            Some(1) => Some(true),
+            _ => None,
+        },
+        Value::String(s) => P_BOOL_WORDS.get(pyc::strip(s).to_lowercase()).and_then(Value::as_bool),
+        _ => None,
+    }
+}
+
 /// py: normalize_host
 pub fn normalize_host(host: &Value) -> String {
     if !pyc::truthy(host) {

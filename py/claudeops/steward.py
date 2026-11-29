@@ -189,6 +189,21 @@ class Project:
     host: str = ""                  # oturumun çalıştığı host (`hosts.json` adı); "" = yerel ("local" de yerele normalize edilir)
     review_where: str = ""          # uzak proje için sahip kararı (TBD#114): ""|ask|local|remote|off; bkz. `review_remote`
     local_path: str = ""            # review_where=local iken yerel kopyanın mutlak yolu (uzağa yazılmaz, review öncesi git pull --ff-only)
+    only_task: bool = False         # "yalnız görev" (sahip 29 Kas): periyodik görevli proje; değnekçi TODO.md maddesini iş diye VERMEZ (boşta dürtme/erken açma/keepwarm/bulgu iletimi yok), beyin direktif gönderemez
+
+
+_BOOL_WORDS = {"on": True, "true": True, "1": True, "off": False, "false": False, "0": False}
+
+
+def coerce_bool(value: Any) -> Optional[bool]:
+    """Açık/kapalı proje alanı: bool, 0/1 ya da on|off|true|false|1|0 metni; başka her şey None (bozuk tür). SAF."""
+    if isinstance(value, bool):
+        return value
+    if isinstance(value, int):
+        return bool(value) if value in (0, 1) else None
+    if isinstance(value, str):
+        return _BOOL_WORDS.get(value.strip().lower())
+    return None
 
 
 def normalize_host(host: Any) -> str:
@@ -740,6 +755,7 @@ def load_projects(paths: Any = None) -> Dict[str, Project]:
                 if p.phase not in PHASES:
                     p.phase = "planned"
                 p.host = normalize_host(p.host)    # elle yazılmış "local" / bozuk tip: yerel
+                p.only_task = coerce_bool(p.only_task) is True    # elle yazılmış "false"/bozuk tip: kapalı
                 out[p.name] = p
     return out
 
@@ -781,9 +797,9 @@ _PROJECT_TEXT_FIELDS = ("goal", "model", "effort", "last_directive")   # diğer 
 
 
 class _BadFieldType(ValueError):
-    """`upsert_project`: metin alanına metin olmayan değer. `ValueError`: HTTP ucu ve CLI hata yanıtı verir."""
-    def __init__(self, field_name: str):
-        super().__init__(f"bad field type: {field_name} (expected a string)")
+    """`upsert_project`: alana uymayan türde değer. `ValueError`: HTTP ucu ve CLI hata yanıtı verir."""
+    def __init__(self, field_name: str, expected: str = "a string"):
+        super().__init__(f"bad field type: {field_name} (expected {expected})")
 
 
 def upsert_project(name: str, *, paths: Any = None, force: bool = False,
@@ -847,6 +863,10 @@ def upsert_project(name: str, *, paths: Any = None, force: bool = False,
                 continue
             if k in _PROJECT_TEXT_FIELDS and not isinstance(v, str):      # kayıt yazılmadan reddedilir (`goal=5` kalıcı olmasın)
                 raise _BadFieldType(k)
+            if k == "only_task":
+                v = coerce_bool(v)
+                if v is None:
+                    raise _BadFieldType(k, "a boolean: on|off")
             if k == "local_path":
                 v = os.path.expanduser(str(v).strip())
                 if v and not os.path.isabs(v):
@@ -2704,6 +2724,30 @@ def lang_fix_action(name: str, proj: str, text: str, cfg: "Config", state: Dict[
                   {"text": LANG_FIX_TEXT_EN if cfg.lang == "en" else LANG_FIX_TEXT_TR, "project": proj, "lang_fix": True})
 
 
+ONLY_TASK_TEXT_TR = (
+    "Bu proje YALNIZ GÖREV projesi. YALNIZ periyodik görevini (Amaç / Değnekçi notu) yap. TODO.md ya da PLAN.md'den başka iş ALMA; "
+    "değnekçi protokolündeki TODO'yu yürütme cümleleri bu proje için geçerli değil. Görev bitince (değişiklik varsa) commit+push, "
+    "DONE.md'ye tek satır ekle ve yanıtını `STEWARD-NEXT: yok` satırıyla bitir."
+)
+ONLY_TASK_TEXT_EN = (
+    "This is a TASK-ONLY project. Do ONLY your periodic task (Goal / Steward note). Take NO other work from TODO.md or PLAN.md; "
+    "the sentences of the steward protocol about working on TODO items do not apply to this project. When the task is done, commit+push "
+    "(if anything changed), add one line to DONE.md and end your reply with `STEWARD-NEXT: yok`."
+)
+
+
+def only_task_text(lang: str = "tr") -> str:
+    return ONLY_TASK_TEXT_EN if lang == "en" else ONLY_TASK_TEXT_TR
+
+
+def respawn_note(project: Optional[Project], note: str, lang: str = "tr") -> str:
+    """Devir süresi dolunca yeni oturuma giden kart notu `extra` olduğu için faz metnini ezer: yalnız görev projesinde kısıt
+    notun ÖNÜNE eklenir. Not yoksa "" (faz metni zaten kısıtı taşır). SAF."""
+    if note and project is not None and project.only_task:
+        return only_task_text(lang) + "\n\n" + note
+    return note
+
+
 def build_directive(project: Project, lang: str = "tr", extra: str = "", answer: Optional[Question] = None,
                     more: Optional[List[Question]] = None, compact: bool = False, paths: Any = None) -> str:
     """Bir proje oturumuna gönderilecek faz direktifi. `answer` verilirse önce insanın cevabı iletilir.
@@ -2757,6 +2801,8 @@ def build_directive(project: Project, lang: str = "tr", extra: str = "", answer:
                 "Record decisions in TOBEDECIDED.md (TBD#), deferred work in TODO.md. Commit+push at every step.\n"
                 f"When the plan is ready to execute, end your reply with `{MARK_PLAN_READY}`."
             )
+    elif project.phase == "planned" and project.only_task:
+        parts.append(only_task_text(lang))
     elif project.phase == "planned":
         if tr:
             parts.append(
@@ -2870,6 +2916,9 @@ def build_tour_prompt(items: List[Dict[str, Any]], lang: str = "tr", open_qs: Op
         if it.get("phase"):
             kindp = ("  tür: " if tr else "  kind: ") + str(it["kindp"]) if it.get("kindp") else ""
             lines.append(("faz: " if tr else "phase: ") + str(it["phase"]) + kindp)
+        if it.get("only_task"):
+            lines.append("yalnız görev: bu projeye direktif gönderemezsin (motor reddeder); TODO işi verme" if tr else
+                         "task only: you cannot send this project a directive (the engine rejects it); give it no TODO work")
         if it.get("goal"):
             lines.append(("amaç: " if tr else "goal: ") + _clip(it["goal"], 300))
         if it.get("idle_minutes") is not None:
@@ -3267,7 +3316,10 @@ def review_items(views: List[SessionView], projects: Dict[str, Project], cfg: Co
             items.append({"kind": "idle", "name": v.name, "idle_minutes": (now - idle_since) / 60})
         else:
             items.append({"kind": "review", "name": v.name})
-        sn = marker_next_work(v.last_assistant or "")
+        only_task = projects[v.project].only_task
+        if only_task:       # "direktifle devam ettir" çelişkileri YOK: beyin bu projeye direktif gönderemez
+            items[-1]["only_task"] = True
+        sn = "" if only_task else marker_next_work(v.last_assistant or "")
         if sn:      # "son yanıt" 700 karakterde kesilir, STEWARD-NEXT satırı sonda kaybolurdu: ayrı alan + çelişki uyarısı
             items[-1]["stated_next"] = sn
             items[-1]["contradictions"] = [
@@ -3276,7 +3328,7 @@ def review_items(views: List[SessionView], projects: Dict[str, Project], cfg: Co
                 if en else
                 f"oturum STEWARD-NEXT ile SAHİPSİZ iş bildirdi: «{sn}». 'Sahipsiz yeni iş yok' diye skip etme: "
                 "steward_directive ile bu işe devam ettir (sahip cevabı bekleyen soru bunu engellemiyorsa)."]
-        if ready:
+        if ready and not only_task:
             names = ", ".join(ready)
             items[-1]["contradictions"] = list(items[-1].get("contradictions") or []) + [
                 f"the completion marker the session was waiting for now EXISTS: {names}. The awaited condition is met: "
@@ -4921,6 +4973,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         paused_asked: Dict[str, float] = {k: float(v) for k, v in dict(st.get("todo_paused_asked") or {}).items()}
         todo_swept: Dict[str, float] = {k: float(v) for k, v in dict(st.get("todo_swept") or {}).items()}
         for p in projects.values():
+            if p.only_task:
+                continue      # yalnız görev: TODO değişimi erken açmaz, süpürme/done→planned/paused sorusu yok
             try:
                 cur = str(todo_sha(p.name) or "")
             except Exception:
@@ -4970,7 +5024,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
                for k, v in dict(st.get("brain_stopped") or {}).items()):
             continue     # beyin "kalan iş yok / sahip kararı bekliyor" diye durdurdu: cadence soğuk bağlamla hemen yeniden açmaz
         if visit_of(p) == 0 or p.name in todo_changed or (now - visit_of(p)) >= p.cadence_minutes * 60:
-            if open_work is not None and open_tbd is not None and open_work(p.name) == 0 and (tbd_n := open_tbd(p.name) or 0) > 0:
+            if (not p.only_task and open_work is not None and open_tbd is not None and open_work(p.name) == 0
+                    and (tbd_n := open_tbd(p.name) or 0) > 0):
                 # yalnız TBD kaldı (yerel TODO'da açık iş yok): oturum açmak boşa tur; sahibe tek soru, cevap gelince `answer → start`
                 if now - tbd_asked.get(p.name, 0.0) >= 6 * 3600:      # günde en çok ~4 kez; aynı soru zaten açıksa birleşir
                     actions.append(Action("ask_user", p.name, "yalnız TBD kaldı",
@@ -5807,7 +5862,7 @@ def stale_next_note(notes: str, todo_text: str, done_text: str = "") -> str:
 
 def without_stale_note(proj: Project, todo_text: str, lang: str = "tr", done_text: str = "") -> Project:
     """`sıradaki:` işi kapanmışsa o not satırı uyarıyla değiştirilmiş KOPYA (kayıt DEĞİŞMEZ), yoksa aynı nesne. SAF."""
-    what = stale_next_note(proj.notes, todo_text, done_text)
+    what = "" if proj.only_task else stale_next_note(proj.notes, todo_text, done_text)   # yalnız görev: uyarı "TODO işi al" derdi
     if not what:
         return proj
     warn = (f"Değnekçi notundaki iş TODO.md/DONE.md'de KAPALI görünüyor, onu yapma: «{what}». TODO.md'deki açık işi al." if lang != "en" else
@@ -5967,18 +6022,20 @@ def plan_ucli_idle(views: List[SessionView], projects: Dict[str, Project], state
                 # D1: ardışık başarısız turlar: dürtmeyi kes, oturumu kapat, sahibe TEK soru (uygulama `_apply` idle_close marker=turn_failed)
                 out.append(Action("idle_close", v.name, f"ucli ardışık {chain} başarısız tur, dürtme kesildi",
                                   {"project": proj.name, "idle_secs": int(now - since), "threshold": thr, "n": chain,
-                                   "mode": "stop", "pause": True, "marker": "turn_failed", "next": ""}))   # paused: aksi halde `due` aynı hatalı oturumu yeniden açar (D5)
+                                   "mode": "stop", "pause": not proj.only_task, "marker": "turn_failed", "next": ""}))   # paused: aksi halde `due` aynı hatalı oturumu yeniden açar (D5); yalnız görev: faz değişmez
                 rec_all[v.name] = {"at": now, "n": chain, "mode": cfg.ucli_idle, "failed_closed": True}
                 changed = True
             continue
         if waiting_for_gate(v.last_assistant):
             continue                            # kapı onayı bekliyor: dürtme de kapatma da yok (bekle)
-        hint = next_work_hint(proj, open_work)
+        hint = "" if proj.only_task else next_work_hint(proj, open_work)
         marker, ready = idle_finish_marker(v.last_assistant)
         info = {"project": proj.name, "idle_secs": int(now - since), "threshold": thr, "n": chain + 1}
         if marker:
-            pause = not hint
-            if ready:
+            pause = not hint and not proj.only_task
+            if proj.only_task:
+                mode = "stop"       # yalnız görev: tur bitti, kapat; faz değişmez, sıradaki periyodik tur yeni oturum açar
+            elif ready:
                 mode = "respawn" if hint else "stop"
             else:
                 mode = "handover"
@@ -5988,7 +6045,7 @@ def plan_ucli_idle(views: List[SessionView], projects: Dict[str, Project], state
                 ho_pending[v.name] = now
                 if pause:
                     ho_close[v.name] = proj.name
-        elif next_work_hint(proj, open_work, real_only=True):
+        elif not proj.only_task and next_work_hint(proj, open_work, real_only=True):
             hint = next_work_hint(proj, open_work, real_only=True)
             text = one_line(f"devam: {hint}" + ("" if hint.startswith(_TODO_HINT_PREFIX) else IDLE_STALE_NOTE_ESCAPE), 600)
             if at and since > at and not failed and rec.get("text") == text and rec.get("mode", "dry") == cfg.ucli_idle:
@@ -6067,7 +6124,7 @@ def plan_claude_idle(views: List[SessionView], projects: Dict[str, Project], sta
         if v.busy is not False or bg_blocks_message(v) or v.question_open or v.waiting_for:
             continue
         proj = projects.get(v.project)
-        if proj is None or proj.phase in ("done", "paused"):
+        if proj is None or proj.phase in ("done", "paused") or proj.only_task:      # yalnız görev: HİÇBİR boşta dürtmesi yok
             continue
         if world is not None and world.session_class(v.name, v.blueprint) != "own":
             continue
@@ -6225,6 +6282,7 @@ _WHY_TR = {
     "running": "oturum çalışıyor", "observe": "gözlem kipi: eylem uygulanmaz",
     "dialog_stuck": "diyalogda takılı (güven/resume/giriş): mesaj gitmiyor, elle geçilmeli", "send_failed": "art arda gönderim hatası: oturum takılı olabilir",
     "bg_running": "arka plan işi (alt ajan/kabuk/Monitor) çalışıyor ya da bilinmiyor: yönerge/dürtü bitmesini bekliyor",
+    "only_task": "yalnız görev projesi: boşta dürtme yok, TODO'dan iş verilmez",
 }
 _WHY_EN = {
     "phase_paused": "project is paused", "phase_done": "project is done", "notes_wait": "notes start with BEKLEME (waiting)",
@@ -6244,6 +6302,7 @@ _WHY_EN = {
     "running": "session is running", "observe": "observe mode: actions are not applied",
     "dialog_stuck": "stuck at a dialog (trust/resume/login): messages do not arrive, answer it by hand", "send_failed": "repeated send failures: the session may be stuck",
     "bg_running": "background work (sub-agent/shell/Monitor) running or unknown: directives/nudges wait for it",
+    "only_task": "task only project: no idle nudges, no work handed out from TODO",
 }
 _START_BLOCK_TR = {"max_starts": "tick başına başlatma sınırı (max_starts)", "max_active": "etkin oturum sınırı (max_active)",
                    "max_active_total": "makine geneli etkin sınır (max_active_total)", "auto_start_off": "auto_start kapalı",
@@ -6318,7 +6377,10 @@ def explain_idle(proj: Project, views: List[SessionView], projects: Dict[str, Pr
         last = max(proj.last_visit, float(observed.get(name) or 0.0))
         if last and (now - last) < proj.cadence_minutes * 60:
             left = int((proj.cadence_minutes * 60 - (now - last)) // 60)
-            return _why("cadence_wait", lang, f"{left} dk sonra" if lang != "en" else f"in {left} min", minutes_left=left)
+            detail = f"{left} dk sonra" if lang != "en" else f"in {left} min"
+            if proj.only_task:
+                detail += "; yalnız görev: TODO değişimi erken açmaz" if lang != "en" else "; task only: a TODO change does not open it early"
+            return _why("cadence_wait", lang, detail, minutes_left=left)
         sb = state.get("start_blocked") or {}
         if name in (sb.get("projects") or []):
             reason = str(sb.get("reason") or "")
@@ -6352,6 +6414,8 @@ def explain_idle(proj: Project, views: List[SessionView], projects: Dict[str, Pr
             return why("owner_wait", lang)
     if bg_blocks_message(v):         # alt ajan/arka plan işi çalışıyor ya da bilinmiyor: yönerge/dürtü/teslim gitmez
         return why("bg_running", lang, "?" if v.subagent_unknown else "")
+    if proj.only_task:
+        return why("only_task", lang)
     for a in actions:
         if a.kind == "idle_nudge" and a.name == v.name:
             return why("nudging", lang, str(a.payload.get("next") or "")[:160])

@@ -1087,6 +1087,8 @@ export interface StewardProject {
   goal: string;
   priority: number;
   cadence_minutes: number;
+  /** "Task only": the steward hands out no TODO work, only the periodic task (absent on older servers). */
+  only_task?: boolean;
   notes: string;
   model: string;
   effort: string;

@@ -11,13 +11,14 @@ import math
 import os
 import calendar
 import re
+import stat
 import subprocess
 import time
 import unicodedata
 from .diaglog import diag_log
 from .textutil import collapse_ws
 from dataclasses import dataclass
-from typing import Any, Callable, Dict, List, Optional, Sequence, Set, Tuple
+from typing import Any, Callable, Dict, Iterator, List, Optional, Sequence, Set, Tuple
 
 from . import steward as sw
 
@@ -1465,13 +1466,12 @@ def usage_summary(reviews_root: str, project: str = "") -> List[Dict[str, Any]]:
                                              "completion_tokens": 0, "reasoning_tokens": 0, "cached_tokens": 0, "total_tokens": 0,
                                              "seconds": 0.0})
             try:
-                with open(os.path.join(dp, fn), encoding="utf-8", errors="replace") as f:
+                f = _open_regular_rb(os.path.join(dp, fn))
+                if f is None:                           # FIFO/aygıt: koşu sayılmaz, bloklanmaz
+                    continue
+                with f:
                     a["runs"] += 1                      # okunamayan dosya "koşu" sayılmaz
-                    for ln in f:
-                        try:
-                            e = json.loads(ln)
-                        except ValueError:
-                            continue
+                    for e in _usage_json_lines(f, os.path.join(dp, fn)):
                         if not isinstance(e, dict) or e.get("event") != "request":
                             continue
                         u = e.get("usage") if isinstance(e.get("usage"), dict) else {}
@@ -1848,50 +1848,199 @@ def anthropic_price(model: str) -> Tuple[float, float, float, float]:
     return ANTHROPIC_PRICES["opus-5-5"]       # bilinmeyen model: en pahalı varsayım (bütçe güvenli tarafta)
 
 
+_MAX_USAGE_TOKENS = 1e15      # tek istek sayacı için akla yatkın üst sınır (üstü bozuk kayıt; toplam `inf` olmasın)
+_USAGE_COUNT_KEYS = ("cache_read_input_tokens", "cached_tokens", "cache_read_tokens", "cache_creation_input_tokens",
+                     "cache_write_tokens", "input_tokens", "prompt_tokens", "output_tokens", "completion_tokens")
+
+
+def _usage_number(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool) and 0 <= v <= _MAX_USAGE_TOKENS     # NaN karşılaştırması False
+
+
+_MAX_LINE_DEPTH = 512      # iç içe dizi/nesne sınırı (Rust `usage::MAX_LINE_DEPTH` ile aynı); gerçek kayıt 2-3 katlı
+_DEPTH_TOKEN_RE = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"?|[\[\]{}]', re.S)      # dize (yarım da olur) içindeki ayraç sayılmaz
+_UNCOUNTABLE_SPENT_USD = 1e18      # harcama sayılamıyorken `anthropic_spent_usd`in döndürdüğü değer (sonlu)
+_MAX_LINE_BYTES = 16 << 20      # tek kullanım satırının (satır sonu hariç) bayt sınırı (Rust `usage::MAX_LINE_BYTES` ile aynı)
+
+
+def _usage_lines(f) -> Iterator[Optional[bytes]]:
+    """İkili günlüğün satırları. `_MAX_LINE_BYTES`i aşan satır belleğe alınmaz: yerine `None` verilir, kalanı parça parça
+    okunup atılır."""
+    while True:
+        raw = f.readline(_MAX_LINE_BYTES + 1)
+        if not raw:
+            return
+        if len(raw) <= _MAX_LINE_BYTES or raw.endswith(b"\n"):
+            yield raw
+            continue
+        del raw
+        yield None      # atlamadan ÖNCE: kalanı okurken hata olsa da satır sayılamadı olarak kalır
+        while True:
+            rest = f.readline(1 << 16)
+            if not rest or rest.endswith(b"\n"):
+                break
+
+
+def _open_regular_rb(path: str):
+    """Yalnız normal dosyayı ikili kipte açar (FIFO açılışta bloklamasın: `O_NONBLOCK`, sonra kaldırılır); normal dosya
+    değilse None. Açılamazsa `OSError`."""
+    fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)
+    try:
+        if not stat.S_ISREG(os.fstat(fd).st_mode):
+            os.close(fd)
+            return None
+        os.set_blocking(fd, True)
+        return os.fdopen(fd, "rb")
+    except BaseException:
+        try:
+            os.close(fd)
+        except OSError:
+            pass
+        raise
+
+
+def _usage_json_lines(f, path: str) -> Iterator[Any]:
+    """Sayım için okunan (bütçe kapısı DIŞI) kullanım günlüğünün ayrıştırılmış satırları: `_MAX_LINE_BYTES`ten uzun ya da
+    `_MAX_LINE_DEPTH`ten derin satır belleğe alınmadan / ayrıştırılmadan atlanır (`_log_bad`), ayrıştırılamayan satır
+    sessizce atlanır. `f` ikili kipte açılmış olmalı; satırlar eski metin kipindeki gibi `\r` ile de ayrılır (evrensel satır
+    sonu; Rust `report::text_lines`)."""
+    for raw in _usage_lines(f):
+        if raw is None:
+            _log_bad("usage.length", path)
+            continue
+        text = raw.decode("utf-8", errors="replace")
+        text = text[:-1] if text.endswith("\n") else text
+        for line in (text[:-1] if text.endswith("\r") else text).split("\r"):
+            if _too_deep(line):
+                _log_bad("usage.depth", path)
+                continue
+            try:
+                yield json.loads(line)
+            except (ValueError, RecursionError):
+                continue
+
+
+def _too_deep(line: str) -> bool:
+    if line.count("[") + line.count("{") <= _MAX_LINE_DEPTH:
+        return False
+    depth = 0
+    for m in _DEPTH_TOKEN_RE.finditer(line):
+        token = m.group()
+        if token in ("[", "{"):
+            depth += 1
+            if depth > _MAX_LINE_DEPTH:
+                return True
+        elif token in ("]", "}"):
+            depth = max(0, depth - 1)
+    return False
+
+
 def usage_cost_usd(path: str, model: str, since_ms: float = 0.0, write_mult: float = 1.0) -> float:
     """Bir `.usage.jsonl` dosyasının $ maliyeti (istek başına ucli `usage`: girdi/çıktı/önbellek okuma/yazma). Tanınmayan
-    alan 0 sayılır; hiç ayrıştırılamazsa dosya boyutundan bağımsız 0 döner (bütçe kapısı `anthropic_spent_usd` yedek tahmin ekler)."""
-    # `model` boş: modeli kaydın kendisinden (task_start) izle (uzun ömürlü oturum günlüğü). `since_ms` > 0: yalnız o andan sonraki
+    ya da geçersiz (negatif, NaN, sayı olmayan) alan 0 sayılır; hiç ayrıştırılamazsa dosya boyutundan bağımsız 0 döner.
+    Toplamın güvenilirliğini bildirmez (kapılar `_scan_usage` / `_anthropic_spend` kullanır)."""
+    return _scan_usage(path, model, since_ms, write_mult)[0]
+
+
+def _scan_usage(path: str, model: str, since_ms: float, write_mult: float) -> Tuple[float, str]:
+    """(usd, sorun). `sorun` boş değilse toplama GÜVENİLMEZ (dosya okunamadı, normal dosya değil, bir istek kaydında
+    geçersiz sayı, `_MAX_LINE_DEPTH`ten derin, `_MAX_LINE_BYTES`ten uzun ya da basamak sınırını aşan tam sayılı satır):
+    açık bir harcama tavanı bunu "izin" saymamalı. Olmayan dosya ve ayrıştırılamayan (yarım yazılmış) satır sorun sayılmaz."""
+    usd, problem, skipped = _scan_usage_windows(path, model, (since_ms,), write_mult)[since_ms]
+    for what in skipped:
+        _log_bad(what, path)
+    return usd, problem
+
+
+def _scan_usage_windows(path: str, model: str, windows: Sequence[float],
+                        write_mult: float) -> Dict[float, Tuple[float, str, List[str]]]:
+    """Dosyayı TEK geçişte okuyup her pencere (`since_ms`) için (usd, sorun, atlanan kayıt türleri) döndürür; her pencerenin
+    sonucu o pencereyle tek başına yapılan taramanınkiyle aynıdır. Günlüğe yazmaz: türleri (ilk görülme sırasıyla) çağıran
+    `_log_bad`e verir."""
+    # `model` boş: modeli kaydın kendisinden (task_start) izle (uzun ömürlü oturum günlüğü). pencere > 0: yalnız o andan sonraki
     # istekler (günlük toplam). `write_mult`: önbellek YAZMA fiyatına çarpan (1h TTL yazma 2x = 5 dk 1,25x'in 1,6 katı).
     pi, po, pr, pw = anthropic_price(model or "opus-5-5")
-    tot = 0.0
+    tallies: Dict[float, list] = {since: [0.0, "", []] for since in windows}      # since -> [usd, sorun, atlanan türler]
+    every = list(tallies.values())
+
+    def _fail(why: str, into: Sequence[list]) -> None:
+        for tally in into:
+            tally[1] = why
+
+    def _skip(what: str, into: Sequence[list]) -> None:
+        for tally in into:
+            if what not in tally[2]:
+                tally[2].append(what)
+
     try:
-        with open(path, "rb") as f:
-            for raw in f:
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK)      # FIFO açılışta bloklamasın
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                os.close(fd)
+                _fail("normal dosya değil", every)
+                return {since: (t[0], t[1], t[2]) for since, t in tallies.items()}
+            f = os.fdopen(fd, "rb")
+        except OSError:
+            os.close(fd)
+            raise
+        with f:
+            for raw in _usage_lines(f):
+                if raw is None:      # sayılamayan satır: toplama girmez, pencere bilinmediği için hepsi güvenilmez
+                    _fail("çok uzun satır", every)
+                    _skip("usage.length", every)
+                    continue
                 try:
                     line = raw.decode("utf-8")
                 except UnicodeDecodeError:
-                    _log_bad("usage.line", path)      # yalnız bozuk satır atlanır; kalan istekler maliyete girer
+                    _skip("usage.line", every)      # yalnız bozuk satır atlanır; kalan istekler maliyete girer
+                    continue
+                if _too_deep(line):      # toplama girmez ama sessiz de kalmaz: pencere bilinmediği için hepsi güvenilmez
+                    _fail("çok derin satır", every)
+                    _skip("usage.depth", every)
                     continue
                 try:
                     rec = json.loads(line)
                     if not isinstance(rec, dict):
                         continue
-                except ValueError:
+                except json.JSONDecodeError:
+                    continue
+                except ValueError:      # yorumlayıcının tam sayı basamak sınırı (4300): satır geçerli olabilir ama sayılamadı
+                    _fail("çok uzun sayı", every)
+                    _skip("usage.number", every)
+                    continue
+                except RecursionError:      # sınır içinde ama çağıranın yığını yetmedi: yine sayılamadı
+                    _fail("çok derin satır", every)
+                    _skip("usage.depth", every)
                     continue
                 if not model and rec.get("event") == "task_start" and rec.get("model"):
                     pi, po, pr, pw = anthropic_price(str(rec["model"]))
                     continue
                 try:
                     t_rec = float(rec.get("t") or 0)
+                    t_ok = True
                 except (TypeError, ValueError):
-                    t_rec = 0.0
+                    t_rec, t_ok = 0.0, False
                 except OverflowError:
-                    t_rec = math.inf
-                if not math.isfinite(t_rec):
-                    _log_bad("usage.record", path)
-                    continue
-                if since_ms and t_rec < since_ms:
-                    continue
+                    t_rec, t_ok = math.inf, False
                 u = rec.get("usage")
+                if (not t_ok or not math.isfinite(t_rec)) and isinstance(u, dict):
+                    _fail("geçersiz zaman damgası", every)
+                if not math.isfinite(t_rec):
+                    _skip("usage.record", every)
+                    continue
+                hit = [t for since, t in tallies.items() if not (since and t_rec < since)]      # kaydı sayan pencereler
+                if not hit:
+                    continue
                 if not isinstance(u, dict) or rec.get("event") == "task_end":     # task_end: görevin TOPLAMI, istekler zaten sayıldı
                     continue
+                if any(u.get(n) is not None and not _usage_number(u[n]) for n in _USAGE_COUNT_KEYS):
+                    _fail("geçersiz sayaç", hit)
                 if not all(_finite(v) for v in u.values() if isinstance(v, (int, float))):
-                    _log_bad("usage.record", path)
+                    _skip("usage.record", hit)
                     continue
                 def g(*names: str) -> float:
                     for n in names:
-                        if isinstance(u.get(n), (int, float)):
+                        if _usage_number(u.get(n)):
                             return float(u[n])
                     return 0.0
                 cr = g("cache_read_input_tokens", "cached_tokens", "cache_read_tokens")
@@ -1899,7 +2048,7 @@ def usage_cost_usd(path: str, model: str, since_ms: float = 0.0, write_mult: flo
                 # `input_tokens` (Anthropic yerli) önbelleği İÇERMEZ; ucli'nin normalleştirilmiş `prompt_tokens`ı önbellek okuma+yazmayı
                 # İÇERİR (21534 = 21530 yazma + 4): bu yüzden o alandan çıkarılır, yoksa önbellekli token'lar bir de tam girdi fiyatından
                 # sayılırdı (2 Kas 2026: günlük sayaç Console'dan ~5 kat şişkindi).
-                if isinstance(u.get("input_tokens"), (int, float)):
+                if _usage_number(u.get("input_tokens")):
                     inp = max(0.0, float(u["input_tokens"]) - (0 if "cache_read_input_tokens" in u else cr) - (0 if "cache_creation_input_tokens" in u else cw))
                 else:
                     inp = max(0.0, g("prompt_tokens") - cr - cw)
@@ -1911,29 +2060,89 @@ def usage_cost_usd(path: str, model: str, since_ms: float = 0.0, write_mult: flo
                 if (pi, po, pr, pw) == ANTHROPIC_PRICES["haiku-5-5"] and inp + cr + cw > HAIKU_LONG_PROMPT:
                     long_in, out_price, read_price, write_price = HAIKU_LONG_PRICE
                     inp_price = long_in if inp_price == pi else write_price
-                tot += (inp * inp_price + g("output_tokens", "completion_tokens") * out_price + cr * read_price
+                cost = (inp * inp_price + g("output_tokens", "completion_tokens") * out_price + cr * read_price
                         + cw * write_price * write_mult) / 1e6
-    except OSError:
+                for tally in hit:
+                    tally[0] += cost
+    except FileNotFoundError:
         pass
-    return tot
+    except OSError:
+        _fail("okunamadı", every)
+    return {since: (t[0], t[1], t[2]) for since, t in tallies.items()}
 
 
-def anthropic_spent_usd(reviews_root: str) -> float:
-    """Tüm `anthropic` koşularının toplam $ (`<root>/<proje>/anthropic/<model>/**/<ts>.usage.jsonl`). Derinlik SABİT varsayılmaz
-    (effortsız/lensli koşular da sayılır); model, `anthropic/` altındaki İLK bileşendir."""
-    import glob
+def _anthropic_spend(reviews_root: str) -> Tuple[float, str]:
+    """Tüm `anthropic` koşularının (toplam $, sorun) (`<root>/<proje>/anthropic/<model>/**/<ts>.usage.jsonl`). Derinlik
+    SABİT varsayılmaz (effortsız/lensli koşular da sayılır); model, `anthropic/` altındaki İLK bileşendir.
+
+    `sorun` boş değilse harcama SAYILAMIYOR (`<köke göre yol>: <neden>`, ilk görülen): günlük dolar tavanıyla
+    (`ucli_cost._ledger_problem`) aynı kural, yani listelenemeyen dizin, okunamayan ya da normal olmayan dosya,
+    `_scan_usage`ın sorunları. Ağaç özyinelemeli gezildiğinden içine girilmeyen bağlantı dizini de sorundur. Olmayan
+    kök/dizin/dosya ve ayrıştırılamayan (yarım yazılmış) satır sorun değildir."""
+    root = reviews_root or "."
     tot = 0.0
-    for adir in glob.glob(os.path.join(glob.escape(reviews_root), "*", "anthropic")):
-        for dirpath, _dirs, files in os.walk(adir):
+    problems: List[str] = []
+
+    def _problem(path: str, why: str) -> None:
+        rel = os.path.relpath(path, root)
+        text = f"{'reviews' if rel == '.' else rel}: {why}"
+        problems.append(text.encode("utf-8", "backslashreplace").decode("utf-8"))     # UTF-8 olmayan ad günlüğü düşürmesin
+
+    def _unlisted(path: str, exc: OSError) -> None:
+        if not isinstance(exc, FileNotFoundError):
+            _problem(path, "dizin okunamadı")
+
+    try:
+        names = os.listdir(root)
+    except OSError as e:
+        _unlisted(root, e)
+        names = []
+    for name in names:
+        if name.startswith("."):
+            continue
+        adir = os.path.join(root, name, "anthropic")
+        try:
+            os.lstat(adir)
+        except (FileNotFoundError, NotADirectoryError):      # `anthropic` koşusu yok / kökte proje olmayan dosya
+            continue
+        except OSError:
+            _problem(adir, "okunamadı")
+            continue
+        for dirpath, dirs, files in os.walk(adir, onerror=lambda e: _unlisted(e.filename or adir, e)):
+            for dn in dirs:
+                sub = os.path.join(dirpath, dn)
+                if os.path.islink(sub):      # `os.walk` izlemez: içindeki harcama sayılmaz
+                    _problem(sub, "bağlantı dizini sayılamıyor")
+                elif dn.endswith(".usage.jsonl"):
+                    _problem(sub, "normal dosya değil")
             for fn in files:
-                if not fn.endswith(".usage.jsonl"):
-                    continue
                 f = os.path.join(dirpath, fn)
+                if not fn.endswith(".usage.jsonl"):
+                    try:      # hedefine bakılamayan bağlantı bir dizin olabilir
+                        if stat.S_ISLNK(os.lstat(f).st_mode):
+                            os.stat(f)
+                    except (FileNotFoundError, NotADirectoryError):
+                        pass
+                    except OSError:
+                        _problem(f, "okunamadı")
+                    continue
                 rel = os.path.relpath(f, adir).split(os.sep)
                 if len(rel) < 2:
                     continue
-                tot += usage_cost_usd(f, rel[0])
-    return tot
+                usd, why, skipped = _scan_usage_windows(f, rel[0], (0.0,), 1.0)[0.0]
+                for what in skipped:
+                    _log_bad(what, f)
+                tot += usd
+                if why:
+                    _problem(f, why)
+    return tot, (problems[0] if problems else "")
+
+
+def anthropic_spent_usd(reviews_root: str) -> float:
+    """`_anthropic_spend`in toplamı; harcama sayılamıyorsa `_UNCOUNTABLE_SPENT_USD`: eksik toplam bütçenin altında
+    görünmesin."""
+    usd, problem = _anthropic_spend(reviews_root)
+    return _UNCOUNTABLE_SPENT_USD if problem else usd
 
 
 # Genişleme noktası: `claudeops_enterprise` yüklüyse mercekleri kaydeder, yoksa sessizce geçer (çekirdek paketi ASLA doğrudan import etmez).

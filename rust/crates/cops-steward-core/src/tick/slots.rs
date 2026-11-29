@@ -206,7 +206,8 @@ impl<'a> Tick<'a> {
         let mut paused_asked = float_map(self.st.get("todo_paused_asked"))?;
         let mut todo_swept = float_map(self.st.get("todo_swept"))?;
         let get = |m: &Map<String, Value>, k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(0.0);
-        for p in self.projects.values() {
+        // yalnız görev: TODO değişimi erken açmaz, süpürme / done→planned / paused sorusu yok
+        for p in self.projects.values().filter(|p| !p.only_task) {
             let cur = todo_sha(&p.name).unwrap_or_default();
             if cur.is_empty() {
                 continue;
@@ -286,7 +287,7 @@ impl<'a> Tick<'a> {
             if !due_now {
                 continue;
             }
-            if let (Some(ow), Some(tbd)) = (self.inp.open_work, self.inp.open_tbd) {
+            if let (false, Some(ow), Some(tbd)) = (p.only_task, self.inp.open_work, self.inp.open_tbd) {
                 // sayı TEK kez okunur: ikinci okuma başarısız olursa metne "None" yazılırdı
                 let n = if ow(&p.name) == Some(0) { tbd(&p.name).unwrap_or(0) } else { 0 };
                 if n > 0 {
@@ -407,6 +408,8 @@ impl<'a> Tick<'a> {
             let idle_since =
                 [directed, v.started_at].into_iter().fold(v.last_activity, |a, b| if b > a { b } else { a });
             if v.busy == Some(false)
+                && !v.question_open
+                && v.waiting_for.is_empty()
                 && idle_since != 0.0
                 && (now - idle_since) >= cfg.stop_idle_minutes.saturating_mul(60) as f64
             {

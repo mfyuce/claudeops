@@ -93,18 +93,24 @@ from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 import psutil
 
+from .. import preview
 from .. import searxng
 from .. import ucli_agents
 from ..diaglog import diag_log
+from .. import paths
 from ..paths import shared_write_allowed, ucli_key_file
 from .. import ucli_cost
+from ..childgroup import _run_grouped
 from ..settings import ucli_cost_config
+from ..ucli_session_opts import _open_no_redirect
 from ..ucli_session_opts import BROAD_GLOBS, services as _services, effort_levels_for, exec_flags, expand_exec_cmds, path_executables, validate_opts as validate_start_opts
 from ..settings import (ucli_show_reasoning_enabled, byok_env_for, ucli_endpoint, ucli_limit_overrides, ucli_reasoning_mode, ucli_script_mode, ucli_state_dir_enabled, ucli_stream_enabled,
                         ucli_web_config)
+from ..ucli_client import _read_turns
 from ..ucli_client import (UcliError, binary_derives_context, binary_flag_values, chat_help_text, binary_supports_flag, legacy_chat_dir, read_chat_history, state_dir_for, read_status_file, status_is_busy, failed_turn_records, resolve_binary,
                            ucli_chat_once)
-from .base import CliProvider, McpServerSpec, OneshotError
+from .base import CliProvider, McpServerSpec, OneshotError, _open_private_target, _path_part_ok
+from .. import jsonbound as _jsonbound
 
 # effort: "ne kadar düşünsün" anlamında GERÇEK bir karşılığı yok (unified-cli
 # TOBEDECIDED.md'sine bu boşluk ayrıca not edildi) — ama 2026-09-24'te
@@ -241,9 +247,10 @@ def _fetch_live_models() -> Optional[List[str]]:
         headers={"X-API-Key": key},
     )
     try:
-        with urllib.request.urlopen(req, timeout=5.0) as resp:
-            payload = json.loads(resp.read())
-    except (urllib.error.URLError, OSError, ValueError):
+        with _open_no_redirect(req, timeout=5.0) as resp:
+            payload = _jsonbound.loads(resp.read())
+    except (urllib.error.URLError, OSError, ValueError, RecursionError):     # RecursionError: aşırı derin gövde
+        diag_log("models_fetch_failed", source="ucli")      # yutulan hata günlüğe (anahtar/adres yok)
         return None
     # `task` alanına göre filtrele — canlı yanıt (2026-09-24) chat DIŞI
     # modeller de içeriyordu (dots-ocr/qwen3-embedding-8b/qwen3-reranker-8b/
@@ -252,9 +259,14 @@ def _fetch_live_models() -> Optional[List[str]]:
     # alanı yoksa/tanınmayan bir değerse (ileride yeni bir kategori eklenirse)
     # temkinli davranıp DIŞARIDA bırakılıyor — sessizce yanlış bir modeli
     # sunmaktansa listeden eksik kalması daha güvenli.
+    data = payload.get("data", []) if isinstance(payload, dict) else None
+    if not isinstance(data, list):
+        return None
+    # Kimlik dolu METİN olmalı: sayı listeye sayı olarak giriyordu, liste kimlik `capabilities` sözlüğünde `TypeError`
+    # (asla fırlatmaz sözüne aykırı) veriyordu; model kimliği komut satırına metin olarak gider.
     chat = [
-        m for m in payload.get("data", [])
-        if isinstance(m, dict) and isinstance(m.get("id"), str) and m["id"] and m.get("task") == "chat"
+        m for m in data
+        if isinstance(m, dict) and isinstance(m.get("id"), str) and m.get("id") and m.get("task") == "chat"
     ]
     if chat:
         # AYNI çekimden model yetenekleri de saklanır (`--effort` kapısı, bkz. `reasoning_effort_for`): ikinci bir
@@ -339,6 +351,8 @@ def _sync_api_key_file() -> bool:
         if not same:
             diag_log("shared_key_readonly", file=os.path.basename(_API_KEY_FILE))
         return same
+    if preview.active():      # gerçek koşunun döneceği cevap; dosyaya dokunulmaz
+        return bool(key) or (not os.path.isfile(_API_KEY_MANAGED_MARKER) and os.path.isfile(_API_KEY_FILE))
     if not key:
         if os.path.isfile(_API_KEY_MANAGED_MARKER):
             for p in (_API_KEY_FILE, _API_KEY_MANAGED_MARKER):
@@ -348,11 +362,11 @@ def _sync_api_key_file() -> bool:
                     pass
             return False
         return os.path.isfile(_API_KEY_FILE)
-    fd = os.open(_API_KEY_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    fd = _open_private_target(_API_KEY_FILE)
     os.fchmod(fd, 0o600)  # retroactive: O_CREAT's mode arg only applies on FIRST creation
     with os.fdopen(fd, "w") as f:
         f.write(key)
-    os.close(os.open(_API_KEY_MANAGED_MARKER, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600))
+    os.close(_open_private_target(_API_KEY_MANAGED_MARKER))
     return True
 
 
@@ -447,7 +461,8 @@ def _metrics_file_args(binary: str, session_name: str = "") -> List[str]:
         from ..paths import CLAUDEOPS_DIR
         safe = "".join(c if (c.isalnum() or c in "-_.") else "_" for c in session_name)
         d = os.path.join(CLAUDEOPS_DIR, "ucli_metrics")
-        os.makedirs(d, mode=0o700, exist_ok=True)
+        if not preview.active():
+            os.makedirs(d, mode=0o700, exist_ok=True)
         return ["--metrics-file", os.path.join(d, safe + ".jsonl")]
     except Exception:
         return []
@@ -467,14 +482,15 @@ def _state_dir_args(binary: str, cwd: str, session_name: str = "", force: bool =
     dosyaları depo dışına gider. Atlanır: ayar kapalı, ikili bayrağı tanımıyor (günlüğe yazılır) ya da GEÇMİŞİ eski dizinde olan
     oturum (`<kök>/.ucli/chat/NAME.jsonl` var: yeni dizinle açılırsa konuşma geçmişi görünmez olurdu; o oturum eskisi gibi sürer)."""
     sdir = state_dir_for(cwd)
+    named = _path_part_ok(session_name)     # `/` ya da NUL taşıyan ad hiçbir dizinde aranmaz
     # Ayar sonradan kapatılsa bile geçmişi YENİ dizinde olan oturum onunla açılır (aksi halde konuşması kaybolurdu).
-    in_new = bool(session_name) and os.path.exists(os.path.join(sdir, f"{session_name}.jsonl"))
+    in_new = named and os.path.exists(os.path.join(sdir, f"{session_name}.jsonl"))
     if not (ucli_state_dir_enabled() or in_new or force):      # force: ucli_checks mod dosyası state-dir ister
         return []
     if not binary_supports_flag(binary, "--state-dir"):
         diag_log("ucli_flag_unsupported", name=session_name, flag="--state-dir", binary=binary)
         return []
-    if not in_new and session_name and os.path.exists(os.path.join(legacy_chat_dir(cwd), f"{session_name}.jsonl")):
+    if not in_new and named and os.path.exists(os.path.join(legacy_chat_dir(cwd), f"{session_name}.jsonl")):
         return []
     return ["--state-dir", sdir]
 
@@ -537,7 +553,12 @@ def _set_flag_value(argv: List[str], flag: str, value: str) -> List[str]:
 
 
 def _service_key_file(service: str) -> str:
-    return ucli_key_file(service)
+    """Hizmet anahtarının yazılıp okunduğu dosya. Ortak dosya salt okunursa (`paths.shared_write_allowed`: ikinci/deneme
+    örnek) aynı adla `CLAUDEOPS_DIR` altında: deneme anahtarı canlınınkini ezmez (TBD#417 S6)."""
+    path = ucli_key_file(service)
+    if shared_write_allowed(path):
+        return path
+    return os.path.join(paths.CLAUDEOPS_DIR, os.path.basename(path))
 
 
 _INSTRUCTIONS_MAX_BYTES = 40960   # ucli `--instructions` dosya başına sınırı (40 KiB)
@@ -580,10 +601,11 @@ def _claude_service_flags(argv: List[str], session_name: str, cwd: str = "") -> 
     aşıldıysa REDDET; `--cache-ttl` (ayar, varsayılan 1h: insan hızında turlar arası 5 dk önbelleği soğutur), `--max-output-tokens`
     16000 (4096'da uzun bir write_file araç argümanının ortasında kesiliyordu), `--usage-log` (dolar sayacı: `ucli_cost`),
     `--instructions-auto` (AGENTS.md/CLAUDE.md). Her bayrak YALNIZ ikili tanıyorsa eklenir, yoksa günlüğe yazılır."""
-    if ucli_cost.cap_exceeded():
-        st = ucli_cost.state(use_cache=False)
-        raise ucli_cost.DailyCapExceeded(st['today_usd'], st['cap_usd'])
-    ucli_cost.reserve(session_name)      # eşanlı başlatmalar: her biri kısa süreli pay ayırır (tavan aşılırsa DailyCapExceeded)
+    with ucli_cost._one_read():      # kapının bütün adımları harcama günlüklerini birlikte, dosya başına bir kez okur
+        if ucli_cost.cap_exceeded():
+            st = ucli_cost.state(use_cache=False)
+            raise ucli_cost.DailyCapExceeded(st['today_usd'], st['cap_usd'])
+        ucli_cost.reserve(session_name)      # eşanlı başlatmalar: her biri kısa süreli pay ayırır (tavan aşılırsa DailyCapExceeded)
     binary = argv[0]
     cfg = ucli_cost_config()
     argv = _set_flag_value(argv, "--max-output-tokens", "16000")
@@ -597,7 +619,8 @@ def _claude_service_flags(argv: List[str], session_name: str, cwd: str = "") -> 
             continue
         if flag == "--usage-log":
             usage_log = ucli_cost.log_path(session_name)
-            os.makedirs(os.path.dirname(usage_log), mode=0o700, exist_ok=True)
+            if not preview.active():
+                os.makedirs(os.path.dirname(usage_log), mode=0o700, exist_ok=True)
             argv = _set_flag_value(argv, flag, usage_log)
         elif val == "":
             if flag not in argv:
@@ -715,17 +738,21 @@ def register_mcp(binary: str, cwd: str, spec: McpServerSpec, session_name: str =
         if os.path.islink(os.path.join(cwd, ".ucli")):
             diag_log("ucli_mcp_register_failed", name=session_name, cwd=cwd, error=".ucli is a symlink")
             return False
+        if preview.active():      # kayıt silinmez/yazılmaz, `mcp add` koşmaz; komut satırı başarılı kayıttaki gibi
+            return True
         if os.path.lexists(path):
             os.unlink(path)         # symlink'se hedefi değil bağlantının kendisi silinir
     except OSError as e:
         diag_log("ucli_mcp_register_failed", name=session_name, cwd=cwd, error=repr(e))
         return False
     try:
-        r = subprocess.run(mcp_add_argv(binary, cwd, spec), stdin=subprocess.DEVNULL, capture_output=True, text=True,
-                           timeout=_MCP_ADD_TIMEOUT, cwd=cwd)
+        r = _run_grouped(mcp_add_argv(binary, cwd, spec), stdin=subprocess.DEVNULL, capture_output=True, text=True,
+                         errors="replace", timeout=_MCP_ADD_TIMEOUT, cwd=cwd)
     except (OSError, subprocess.SubprocessError) as e:
         diag_log("ucli_mcp_register_failed", name=session_name, cwd=cwd, error=repr(e))
         return False
+    if "\ufffd" in (r.stdout or "") + (r.stderr or ""):     # sonucu çıkış kodu belirler; bozuk çıktı yalnız bildirilir
+        diag_log("ucli_mcp_output_not_utf8", name=session_name, cwd=cwd)
     if r.returncode != 0:
         diag_log("ucli_mcp_register_failed", name=session_name, cwd=cwd, rc=r.returncode,
                  error=(r.stderr or r.stdout or "")[-300:])
@@ -746,14 +773,22 @@ def _apply_cli_opts(argv: List[str], opts: Dict[str, Any], session_name: str = "
         wire, ep, env_name = _services()[service]
         key = byok_env_for("ucli").get(env_name, "").strip()
         if not key:
+            # Anahtar ayardan kaldırılmış: eski açılışın yazdığı dosya diskte kalmasın (sahip, TBD#451 (a)). Yalnız bu
+            # tanımlı hizmetin bu örneğin yazdığı dosyası; bağlantının kendisi silinir, hata yutulur.
+            if not preview.active():
+                try:
+                    os.remove(_service_key_file(service))
+                except OSError:
+                    pass
             raise ValueError(f"{service}: anahtar yok (Model anahtarları panelinden gir: {env_name})")
         if wire and not binary_supports_flag(binary, "--provider"):
             raise ValueError("ucli ikilisi --provider bayrağını tanımıyor")
         path = _service_key_file(service)
-        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)   # symlink'i izleyip başka yere yazmasın
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w") as f:
-            f.write(key)
+        if not preview.active():
+            fd = _open_private_target(path)   # symlink'i izleyip başka yere yazmasın
+            os.fchmod(fd, 0o600)
+            with os.fdopen(fd, "w") as f:
+                f.write(key)
         argv = _set_flag_value(argv, "--endpoint", ep)
         argv = _set_flag_value(argv, "--api-key-env", env_name)
         if wire:
@@ -774,7 +809,8 @@ def _apply_cli_opts(argv: List[str], opts: Dict[str, Any], session_name: str = "
         if binary_supports_flag(argv[0], "--usage-log"):
             try:
                 usage_log = ucli_cost.other_log_path(session_name)
-                os.makedirs(os.path.dirname(usage_log), mode=0o700, exist_ok=True)
+                if not preview.active():
+                    os.makedirs(os.path.dirname(usage_log), mode=0o700, exist_ok=True)
                 argv = _set_flag_value(argv, "--usage-log", usage_log)
             except OSError as e:
                 diag_log("ucli_usage_log_dir_failed", name=session_name, error=str(e)[:120])
@@ -845,7 +881,7 @@ def _apply_cli_opts(argv: List[str], opts: Dict[str, Any], session_name: str = "
             diag_log("ucli_flag_unsupported", name=session_name, flag="--ask-dir", binary=binary)
             raise ValueError("ucli ikilisi --ask-dir bayrağını tanımıyor (soru kanalı yarım uygulanmaz)")
         from .. import ucli_ask
-        argv = _set_flag_value(argv, "--ask-dir", ucli_ask.dir_for(session_name, create=True))
+        argv = _set_flag_value(argv, "--ask-dir", ucli_ask.dir_for(session_name, create=not preview.active()))
     if opts.get("exec_cmds"):
         names, err = expand_exec_cmds(opts["exec_cmds"], path_executables())
         if err:
@@ -941,10 +977,11 @@ class UcliProvider(CliProvider):
     def prepare_input(self, text: str) -> str:
         """ucli çok satırlı girdide her satırı AYRI komut/tur sayar: tek satıra indir
         (satır sonları ve sekmeler boşluğa, boş satırlar atılır; tüm boşluklar tek boşluk, KESME YOK).
-        Sekme tek satırda bile Tab tamamlamayı tetikleyebilir."""
+        Sekme tek satırda bile Tab tamamlamayı tetikleyebilir. Geriye hiçbir şey kalmıyorsa metin AYNEN döner (boş
+        metne inerse yalın Enter olurdu; `tmux_send_keys` onu reddeder)."""
         if not isinstance(text, str) or ("\n" not in text and "\r" not in text and "\t" not in text):
             return text
-        return " ".join(text.split())
+        return " ".join(text.split()) or text
 
     def has_conversation(self) -> bool:
         return True  # gerçek bir sohbet: .ucli/chat/NAME.jsonl geçmişi tutuyor
@@ -975,7 +1012,7 @@ class UcliProvider(CliProvider):
         if not binary_supports_flag(binary, "--with-mcp"):
             diag_log("ucli_flag_unsupported", flag="--with-mcp", binary=binary)
             return []
-        tools = [str(t) for t in spec.allowed_tools if _MCP_TOOL_RE.match(str(t))]
+        tools = [str(t) for t in spec.allowed_tools if _MCP_TOOL_RE.fullmatch(str(t))]
         if not tools:
             diag_log("ucli_mcp_skipped", server=spec.name, reason="no allowed tools")
             return []
@@ -1061,7 +1098,7 @@ class UcliProvider(CliProvider):
             # anahtar SADECE ucli process'inin (argv'de DEĞİL) ortamında kalır,
             # `exec` sh'yi ucli ile DEĞİŞTİRDİĞİ için (aynı PROC_TAG deseni,
             # bkz. shell_provider.py) discovery'nin gördüğü argv de temiz kalır.
-            wrapped = f'UCLI_API_KEY="$(cat {_API_KEY_FILE})" {agent_prefix}exec {inner}'
+            wrapped = f'UCLI_API_KEY="$(cat {shlex.quote(_API_KEY_FILE)})" {agent_prefix}exec {inner}'
             return "sh -c " + shlex.quote(wrapped)
         if agent_prefix:
             return "sh -c " + shlex.quote(f'{agent_prefix}exec {inner}')
@@ -1071,13 +1108,26 @@ class UcliProvider(CliProvider):
         # argv ile ifade edilemez (anahtar argv'ye girmez, `ucli_client` env'e koyar): `oneshot_argv` None kalır.
         # Evren uç noktası + BYOK anahtarı spawn ile AYNI kaynaktan (`byok.ucli.UCLI_API_KEY`, yoksa anahtar dosyası).
         key = byok_env_for("ucli").get("UCLI_API_KEY", "").strip() or None
+        bad_key = ""
         if key is None:
-            try:
-                with open(_API_KEY_FILE, encoding="utf-8") as f:
-                    key = f.read().strip() or None
-            except OSError:
-                key = None
-        os.makedirs(cwd, exist_ok=True)
+            if os.path.exists(_API_KEY_FILE) and not (os.path.isfile(_API_KEY_FILE) or os.path.isdir(_API_KEY_FILE)):
+                bad_key = "normal dosya değil"      # FIFO/aygıt: açmak bloklar
+            else:
+                try:
+                    with open(_API_KEY_FILE, encoding="utf-8") as f:
+                        key = f.read().strip() or None
+                except (FileNotFoundError, NotADirectoryError, IsADirectoryError):
+                    key = None
+                except OSError:             # var ama açılamıyor (izin): "yok" sayılıp miras ortam anahtarıyla sürülmez
+                    bad_key = "açılamadı"
+                except UnicodeDecodeError:
+                    bad_key = "UTF-8 değil"
+        if bad_key:     # `except` dışında: istisna zinciri anahtar baytlarını taşımasın
+            raise OneshotError(f"ucli: anahtar dosyası okunamadı ({bad_key})")
+        try:
+            os.makedirs(cwd, exist_ok=True)
+        except OSError as e:
+            raise OneshotError(f"ucli: çalışma dizini açılamadı: {e}") from e
         try:
             res = ucli_chat_once(cwd, prompt, model=(model or None), endpoint=endpoint(), api_key=key, timeout=timeout)
         except UcliError as e:
@@ -1160,6 +1210,12 @@ class UcliProvider(CliProvider):
         if not sid:
             return None
         return read_chat_history(cwd, sid)
+
+    def last_message_role(self, cwd: str, sid: Optional[str]) -> Optional[str]:
+        # Yarım yazılmış son satır varken rol BİLİNMİYOR: takılma tespiti öncekine bakıp oturumu yeniden açmasın.
+        if sid and _read_turns(cwd, sid)[1]:
+            return None
+        return super().last_message_role(cwd, sid)
 
     def sid_for_stopped_session(self, cwd: str, session_name: str) -> Optional[str]:
         # sid = session adının kendisi (modül docstring'i, `extract_info`): durmuş bir ucli
@@ -1257,12 +1313,12 @@ class UcliProvider(CliProvider):
         out: Dict[str, Any] = {"count": len(recs), "last_unix": recs[-1][0]}
         try:
             with open(recs[-1][1], encoding="utf-8") as f:
-                err = json.load(f).get("error")
+                err = _jsonbound.load(f).get("error")
             if isinstance(err, dict):
                 err = err.get("message") or err.get("error") or json.dumps(err, ensure_ascii=False)
             if err:
                 out["last_error"] = " ".join(str(err).split())[:160]
-        except (OSError, ValueError, AttributeError):
+        except (OSError, ValueError, AttributeError, RecursionError):
             pass
         return out
 

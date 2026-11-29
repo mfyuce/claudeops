@@ -33,7 +33,7 @@ import contextlib
 import fcntl
 import getpass
 import hashlib
-import json
+import http.client
 import os
 import re
 import secrets
@@ -48,7 +48,10 @@ import urllib.request
 from dataclasses import dataclass
 from typing import Any, Dict, Iterator, List, Optional, Sequence, Tuple
 
-from .atomic_json import atomic_write_json
+from .atomic_json import atomic_write_json, file_lock
+from . import jsonbound as _jsonbound
+from . import preview
+from .childgroup import _run_grouped
 from .diaglog import diag_log
 from .paths import CLAUDE_DIR, CLAUDEOPS_DIR
 
@@ -135,7 +138,7 @@ def _tail(text: Optional[str], n: int = 240) -> str:
 def _int(v: Any) -> Optional[int]:
     try:
         n = int(v)
-    except (TypeError, ValueError):
+    except (TypeError, ValueError, OverflowError):
         return None
     return n if 0 < n < 65536 else None
 
@@ -147,15 +150,15 @@ _down_reason = ""
 
 
 def _docker(*args: str, timeout: float = 10.0) -> "subprocess.CompletedProcess[str]":
-    """docker CLI'yı çalıştırır. Bu modüldeki TEK `subprocess` çağrısı noktası (testler burayı yamalar).
+    """docker CLI'yı çalıştırır. Bu modüldeki TEK docker çağrısı noktası (testler burayı yamalar).
     CLI yok / daemon'a erişilemiyor / zaman aşımı → `DockerUnavailable`; komutun kendi hatası (rc != 0)
     istisna DEĞİL, çağıran `returncode`a bakar."""
     exe = shutil.which("docker")
     if not exe:
         raise DockerUnavailable("docker PATH'te yok")
     try:
-        return subprocess.run([exe, *args], capture_output=True, text=True, errors="replace",
-                              timeout=timeout, stdin=subprocess.DEVNULL)
+        return _run_grouped([exe, *args], capture_output=True, text=True, errors="replace",
+                            timeout=timeout, stdin=subprocess.DEVNULL)
     except subprocess.TimeoutExpired:
         raise DockerUnavailable(f"docker {args[0] if args else ''} {timeout:g} sn içinde bitmedi")
     except OSError as e:
@@ -203,28 +206,35 @@ def inspect_box() -> Box:
             return Box()
         raise DockerUnavailable(_tail(res.stderr or res.stdout) or f"inspect rc={res.returncode}")
     try:
-        info = json.loads(res.stdout)[0]
+        info = _jsonbound.loads(res.stdout)[0]
         labels = (info.get("Config") or {}).get("Labels") or {}
         state = info.get("State") or {}
         binds = ((info.get("HostConfig") or {}).get("PortBindings") or {}).get(f"{CONTAINER_PORT}/tcp") or [{}]
-    except (ValueError, IndexError, TypeError, AttributeError):
+        key, _, val = LABEL.partition("=")
+        return Box(exists=True, ours=labels.get(key) == val, running=bool(state.get("Running")),
+                   status=str(state.get("Status") or ""), port=_int((binds[0] or {}).get("HostPort")))
+    except (ValueError, LookupError, TypeError, AttributeError):
         raise DockerUnavailable("inspect çıktısı ayrıştırılamadı")
-    key, _, val = LABEL.partition("=")
-    return Box(exists=True, ours=labels.get(key) == val, running=bool(state.get("Running")),
-               status=str(state.get("Status") or ""), port=_int((binds[0] or {}).get("HostPort")))
 
 
 # ── HTTP yoklamaları (docker'sız) ────────────────────────────────────────────────────────────────────
 
+class _NoRedirect(urllib.request.HTTPRedirectHandler):
+    """Yoklama yönlendirme İZLEMEZ: kayıtlı portu başkası tutuyorsa istek dışarı taşınmasın, "sağlıklı" da sayılmasın."""
+
+    def redirect_request(self, *a: Any, **kw: Any) -> None:
+        return None
+
+
 def _http_get(url: str, timeout: float) -> Tuple[int, bytes]:
     # ortam proxy'si (http_proxy) loopback'e girmesin: urllib 127.0.0.1'i kendiliğinden proxy dışı SAYMAZ
-    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
+    opener = urllib.request.build_opener(urllib.request.ProxyHandler({}), _NoRedirect())
     try:
         with opener.open(url, timeout=timeout) as r:
             return r.status, r.read(2_000_000)
     except urllib.error.HTTPError as e:
         return e.code, b""
-    except (urllib.error.URLError, OSError, ValueError):
+    except (urllib.error.URLError, http.client.HTTPException, OSError, ValueError):     # portta HTTP olmayan dinleyici
         return 0, b""
 
 
@@ -241,7 +251,7 @@ def json_search_works(port: int, timeout: float = 25.0) -> Tuple[bool, str]:
     if status != 200:
         return False, f"http_{status}"
     try:
-        ok = isinstance(json.loads(body).get("results"), list)
+        ok = isinstance(_jsonbound.loads(body).get("results"), list)
     except (ValueError, AttributeError):
         ok = False
     return ok, "" if ok else "bad_json"
@@ -262,22 +272,24 @@ def _wait_healthy(port: int, seconds: float) -> bool:
 def _read_state() -> Dict[str, Any]:
     try:
         with open(_state_path(), encoding="utf-8") as f:
-            d = json.load(f)
+            d = _jsonbound.load(f)
         return d if isinstance(d, dict) else {}
     except (OSError, ValueError):
         return {}
 
 
 def _update_state(**kw: Any) -> None:
-    """`None` değer o anahtarı siler. Best-effort: durum yazılamazsa akış bozulmaz."""
-    st = _read_state()
-    for k, v in kw.items():
-        if v is None:
-            st.pop(k, None)
-        else:
-            st[k] = v
+    """`None` değer o anahtarı siler. Best-effort: durum yazılamazsa akış bozulmaz. Oku-değiştir-yaz `file_lock` altında
+    (panel ve ayrık kurulum süreci aynı dosyayı yazar; kurulum kilidi `.lock`tan AYRI: o dakikalarca tutulur)."""
     try:
-        atomic_write_json(_state_path(), st, mode=0o600)
+        with file_lock(_state_path()):
+            st = _read_state()
+            for k, v in kw.items():
+                if v is None:
+                    st.pop(k, None)
+                else:
+                    st[k] = v
+            atomic_write_json(_state_path(), st, mode=0o600)
     except OSError:
         pass
 
@@ -540,6 +552,8 @@ def _ensure(session_name: str) -> Optional[str]:
     port = _int(_read_state().get("port"))
     if port and healthy(port):
         return search_url(port)
+    if preview.active():
+        return None                       # kuru çalıştırma docker'a dokunmaz: yalnız ŞU AN cevap veren adres
     if _now() < _down_until:
         return None                       # docker yakın zamanda kullanılamıyordu; her spawn'da yeniden yoklama
     box = inspect_box()

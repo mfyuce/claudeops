@@ -297,7 +297,8 @@ fn ci_remove(re: &Fancy, text: &str) -> String {
 ///
 /// py: without_stale_note
 pub fn without_stale_note<'a>(proj: &'a Project, todo_text: &str, lang: &str, done_text: &str) -> Cow<'a, Project> {
-    let what = stale_next_note(&proj.notes, todo_text, done_text);
+    // yalnız görev: uyarı "TODO işi al" derdi
+    let what = if proj.only_task { String::new() } else { stale_next_note(&proj.notes, todo_text, done_text) };
     if what.is_empty() {
         return Cow::Borrowed(proj);
     }

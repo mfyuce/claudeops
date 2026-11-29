@@ -15,6 +15,7 @@ import json
 import os
 import re
 import shutil
+import stat
 import urllib.parse
 from typing import Any, Dict, Tuple, TYPE_CHECKING
 
@@ -256,19 +257,58 @@ def load_settings() -> Dict[str, Any]:
     except OSError:
         sig = None
     if sig is not None and _LOAD_CACHE["sig"] == sig:
-        return copy.deepcopy(_LOAD_CACHE["val"])
+        return _json_copy(_LOAD_CACHE["val"])
     val, cacheable = _load_settings_uncached()
     if sig is not None and cacheable:
         try:
             st2 = os.stat(SETTINGS_JSON)
             if (str(SETTINGS_JSON), st2.st_mtime_ns, st2.st_size, st2.st_ino) == sig:     # okurken değişmediyse sakla
-                _LOAD_CACHE["sig"], _LOAD_CACHE["val"] = sig, copy.deepcopy(val)
+                _LOAD_CACHE["sig"], _LOAD_CACHE["val"] = sig, _json_copy(val)
         except OSError:
             pass
     return val
 
 
 _LAST_BACKEND: Dict[str, Any] = {}     # yol -> son başarılı okumadaki `store_backend`
+
+
+_MAX_JSON_DEPTH = 512      # Rust `cops_state::json::MAX_DEPTH`: aynı anda en çok bu kadar açık dizi/nesne
+
+
+def _too_deep(obj: Any, limit: int = _MAX_JSON_DEPTH) -> bool:
+    """`limit`ten çok dizi/nesne iç içe mi (özyinelemesiz; Rust ayrıştırıcıları ve `jsonbound.too_deep` ile aynı sayım)."""
+    stack = [(obj, 1)]
+    while stack:
+        v, level = stack.pop()
+        if not isinstance(v, (dict, list)):
+            continue
+        if level > limit:
+            return True
+        stack.extend((c, level + 1) for c in (v.values() if isinstance(v, dict) else v))
+    return False
+
+
+def _json_copy(obj: Any) -> Any:
+    """JSON değerinin (dict/list/sayı/metin) özyinelemesiz derin kopyası: `copy.deepcopy` 512 düzeyli izinli belgede
+    `RecursionError` verirdi. Başka türler (JSON'da olmaz) olduğu gibi paylaşılır."""
+    def fresh(v: Any) -> Any:
+        return {} if isinstance(v, dict) else [] if isinstance(v, list) else v
+    root = fresh(obj)
+    stack = [(obj, root)]
+    while stack:
+        src, dst = stack.pop()
+        if isinstance(src, dict):
+            for k, v in src.items():
+                dst[k] = c = fresh(v)
+                if c is not v:
+                    stack.append((v, c))
+        else:
+            for v in src:
+                c = fresh(v)
+                dst.append(c)
+                if c is not v:
+                    stack.append((v, c))
+    return root
 
 
 def _load_settings_uncached() -> Tuple[Dict[str, Any], bool]:
@@ -278,6 +318,8 @@ def _load_settings_uncached() -> Tuple[Dict[str, Any], bool]:
     try:
         with open(SETTINGS_JSON, encoding="utf-8") as f:
             stored = json.load(f)
+        if _too_deep(stored):       # çok derin belge bozuk sayılır (önbellek derin kopyası da `RecursionError` verirdi)
+            raise ValueError("settings.json çok derin")
         if isinstance(stored, dict):
             out.update({k: v for k, v in stored.items() if k in DEFAULT_SETTINGS})
             if not isinstance(out.get("default_model"), dict):
@@ -308,8 +350,8 @@ def _load_settings_uncached() -> Tuple[Dict[str, Any], bool]:
             return out, True
     except FileNotFoundError:
         return out, True
-    except ValueError:      # JSONDecodeError + UnicodeDecodeError: içerikten gelen hata, imzayla önbelleğe alınabilir
-        pass
+    except (ValueError, RecursionError):    # JSONDecodeError + UnicodeDecodeError + aşırı derin belge: içerikten gelen hata,
+        pass                                # imzayla önbelleğe alınabilir
     except OSError:
         return _keep_backend(out, path), False
     return _keep_backend(out, path), True
@@ -350,9 +392,10 @@ def _backup_if_corrupt() -> None:
     if not raw.strip():
         return
     try:
-        if isinstance(json.loads(raw.decode("utf-8")), dict):
+        stored = json.loads(raw.decode("utf-8"))
+        if isinstance(stored, dict) and not _too_deep(stored):
             return
-    except (ValueError, UnicodeDecodeError):
+    except (ValueError, RecursionError):    # aşırı derin belge de bozuk: `load` onu varsayılanlarla okur, yazım ezerdi
         pass
     import hashlib
     dest = f"{SETTINGS_JSON}.corrupt-{hashlib.sha256(raw).hexdigest()[:8]}"
@@ -880,6 +923,42 @@ def ucli_cost_config() -> Dict[str, Any]:
         v = str(raw.get(k) or "").strip()
         dates[k] = v if re.match(r"^\d{4}-\d{2}-\d{2}$", v) else ""
     return {"daily_cap_usd": cap, "cache_ttl": ttl if ttl in ("5m", "1h") else "1h", "credit_total_usd": credit, **dates}
+
+
+def _ucli_cap_problem() -> str:
+    """Günlük USD tavanı güvenle OKUNAMIYORSA nedeni, aksi "" (TBD#397 soru 1). `ucli_cost_config` bozuk belgeyi/değeri
+    "tavan yok" yapar; başlatma kapısı bunu izin saymasın diye dosyayı ayrıca okur. Dosyanın, bloğun ya da anahtarın
+    olmaması, boş değer ve 0 "tavan yok"tur."""
+    try:
+        fd = os.open(str(SETTINGS_JSON), os.O_RDONLY | os.O_NONBLOCK)      # FIFO açılışta bloklamasın
+        try:
+            if not stat.S_ISREG(os.fstat(fd).st_mode):
+                raise OSError("normal dosya değil")
+            with os.fdopen(fd, "rb", closefd=False) as f:
+                stored = json.loads(f.read().decode("utf-8"))
+        finally:
+            os.close(fd)
+    except FileNotFoundError:
+        return ""
+    except (OSError, ValueError, RecursionError):
+        return "settings.json okunamadı ya da bozuk"
+    if not isinstance(stored, dict):
+        return "settings.json okunamadı ya da bozuk"
+    block = stored.get("ucli_cost")
+    if block is None or block == "":
+        return ""
+    if not isinstance(block, dict):
+        return "ucli_cost ayarı geçersiz"
+    raw = block.get("daily_cap_usd")
+    if raw is None or (isinstance(raw, str) and not raw.strip()):
+        return ""
+    if isinstance(raw, (int, float, str)) and not isinstance(raw, bool):
+        try:
+            if 0 <= float(str(raw).replace(",", ".")) < float("inf"):
+                return ""
+        except ValueError:
+            pass
+    return "ucli_cost.daily_cap_usd geçersiz"
 
 
 def ucli_script_mode() -> str:

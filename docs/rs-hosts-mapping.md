@@ -11,15 +11,15 @@ Rust yolları `rust/crates/cops-hosts/src/` altındadır; `tests/...` crate'in e
 
 | Küme | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|
-| tanım | 371 | 251 | 120 | 0 |
-| test durumu (68 dosya) | 961 | 173 | 788 | 0 |
+| tanım | 372 | 251 | 121 | 0 |
+| test durumu (68 dosya) | 963 | 173 | 790 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|---|
 | `commands/web_hosts.py` | TAM | 159 | 159 | 0 | 0 |
 | `hosts.py` | TAM | 31 | 23 | 8 | 0 |
 | `commands/web_grpc.py` | TAM | 44 | 22 | 22 | 0 |
-| `commands/web_steward.py` | seçili (`(?i)remote\|host\|caps\|facts\|backoff\|backing_off\|transport\|_HEALTH\|_RECOVERED_DOWN`) | 128 | 38 | 90 | 0 |
+| `commands/web_steward.py` | seçili (`(?i)remote\|host\|caps\|facts\|backoff\|backing_off\|transport\|_HEALTH\|_RECOVERED_DOWN`) | 129 | 38 | 91 | 0 |
 | `authz.py` | seçili (giden imza) | 9 | 9 | 0 | 0 |
 
 ## AÇIK satırlar
@@ -331,84 +331,85 @@ Yok.
 | `commands/web_steward.py::_remote_last_assistant` | işlev:553 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
 | `commands/web_steward.py::_remote_last_assistant.work` | işlev:566 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
 | `commands/web_steward.py::_remote_view` | işlev:597 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::REMOTE_CAPS_RECHECK_SECONDS` | sabit:620 | karşılandı | `health.rs::CAPS_RECHECK_SECONDS` | `tests/parity.rs::shared_constants_and_error_texts_equal_python`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
-| `commands/web_steward.py::_CAPS` | sabit:621 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
-| `commands/web_steward.py::_CAPS_LOCK` | sabit:622 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
-| `commands/web_steward.py::_caps_put` | işlev:625 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
-| `commands/web_steward.py::_caps_cached` | işlev:633 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
-| `commands/web_steward.py::_probe_facts` | işlev:644 | karşılandı | `health.rs::CapabilityCache::probe_facts` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking`<br>`tests/fake_health.rs::probe_facts_transient_failure_is_not_cached` | yok |
-| `commands/web_steward.py::host_capabilities` | işlev:672 | karşılandı | `health.rs::CapabilityCache::host_capabilities`<br>`health.rs::CAPS_PROBE_TIMEOUT` | `tests/fake_health.rs::host_capabilities_uses_cache_then_probes_once` | yok |
-| `commands/web_steward.py::_apply_facts` | işlev:682 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_views` | işlev:702 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_views.probe` | işlev:741 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_DRYABLE_REMOTE` | sabit:876 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_log_remote_denied` | işlev:908 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_denied` | işlev:921 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_target.remote` | işlev:979 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::REMOTE_GIT_UNKNOWN` | sabit:1116 | kapsam dışı | yok | yok | değnekçi bütçe/zaman aşımı/politika sabitleri; crate işlevleri süreyi parametre alır. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_running_listing` | işlev:1119 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::remote_health` | işlev:1138 | karşılandı | `health.rs::health_view` | `health.rs::health_view_matches_python_remote_health`<br>`tests/parity.rs::steward_client_parts_match_python` | yok |
-| `commands/web_steward.py::_remote_folder_of` | işlev:1158 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_ref` | işlev:1168 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_cwd` | işlev:1207 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_file_head` | işlev:1212 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_last_exchange` | işlev:1227 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_read_context` | işlev:1240 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_files_gate` | işlev:1269 | karşılandı | `health.rs::files_gate` | `tests/fake_health.rs::freshness_and_files_gate` | yok |
-| `commands/web_steward.py::_REMOTE_CARD_CHECKED` | sabit:1279 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_raw_card` | işlev:1282 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_transient_host_error` | işlev:1548 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_rows` | işlev:1890 | karşılandı | `health.rs::host_fresh`<br>`health.rs::Breaker::backing_off`<br>`health.rs::running_row` | `tests/parity.rs::steward_client_parts_match_python` | tick anlık görüntüsünden okuma (`rt.statuses`) T10 |
-| `commands/web_steward.py::_remote_running_row` | işlev:1904 | karşılandı | `health.rs::running_row` | `health.rs::running_row_is_exact_truthy_and_ambiguous_is_unknown`<br>`tests/parity.rs::steward_client_parts_match_python` | yok |
-| `commands/web_steward.py::_remote_named_rows` | işlev:1918 | karşılandı | `health.rs::named_running_rows` | `health.rs::running_row_is_exact_truthy_and_ambiguous_is_unknown`<br>`tests/fake_health.rs::ambiguous_or_inexact_target_sends_nothing` | yok |
-| `commands/web_steward.py::_remote_key` | işlev:1923 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_project_rows` | işlev:1932 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_session` | işlev:1942 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_sleep` | sabit:1998 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_wait_ready` | işlev:2001 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_ensure_running_remote` | işlev:2023 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_oversized_resume` | işlev:2076 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::remote_resume_warning` | işlev:2092 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_cli` | işlev:2172 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_START_BACKOFF_STEPS` | sabit:2265 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_start_backoff_remaining` | işlev:2268 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_start_backoff_note` | işlev:2277 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_born` | işlev:2425 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_name_host_in` | işlev:2875 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_refresh_remote_cards` | işlev:2939 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_nudge` | işlev:3465 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_handover` | işlev:3501 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_stop` | işlev:3518 | karşılandı | `health.rs::exact_target`<br>`health.rs::remote_stop` | `tests/fake_health.rs::ambiguous_or_inexact_target_sends_nothing`<br>`tests/fake_health.rs::remote_stop_sends_one_exact_stop_per_host_per_tick` | projeye göre satır seçimi, `not_own`, `manual`, olay yazımı T10; kodlar Python ile aynı (`no_exact_row`, `ambiguous_sessions`, `caps_unknown`, `remote_too_old`, `destructive_budget`, `host_down`) |
-| `commands/web_steward.py::_remote_wait_closed` | işlev:3569 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_stop_and_wait` | işlev:3583 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_respawn` | işlev:3610 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_respawn.failed` | işlev:3621 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_ready_check_of.remote` | işlev:4561 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_advance_candidates.remote_todo_of` | işlev:4634 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_read_full` | işlev:6118 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_append_idea` | işlev:6130 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_in_remote_roster` | işlev:6324 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_register_remote` | işlev:6459 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_REMOTE_CREATABLE` | sabit:7008 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_before` | işlev:7011 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::_remote_edit_doc` | işlev:7025 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
-| `commands/web_steward.py::RemoteReviewDriver` | sınıf:8925 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.POLL_STALE_NONE` | sabit:8932 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.__init__` | işlev:8934 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver._owner` | işlev:8939 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver._rows` | işlev:8943 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver._project_cwd_remote` | işlev:8946 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver._ambiguous` | işlev:8955 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.ready` | işlev:8961 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.cwd` | işlev:8973 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver._wait_closed` | işlev:8980 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.start` | işlev:8983 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.send` | işlev:9022 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.poll` | işlev:9033 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.read_rel` | işlev:9048 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.export_file` | işlev:9059 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.sweep` | işlev:9106 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
-| `commands/web_steward.py::RemoteReviewDriver.stop` | işlev:9118 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::REMOTE_CAPS_RECHECK_SECONDS` | sabit:622 | karşılandı | `health.rs::CAPS_RECHECK_SECONDS` | `tests/parity.rs::shared_constants_and_error_texts_equal_python`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
+| `commands/web_steward.py::_CAPS` | sabit:623 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
+| `commands/web_steward.py::_CAPS_LOCK` | sabit:624 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
+| `commands/web_steward.py::_caps_put` | işlev:627 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
+| `commands/web_steward.py::_caps_cached` | işlev:635 | karşılandı | `health.rs::CapabilityCache`<br>`health.rs::CapabilityCache::cached` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking` | yok |
+| `commands/web_steward.py::_probe_facts` | işlev:646 | karşılandı | `health.rs::CapabilityCache::probe_facts` | `tests/fake_health.rs::probe_facts_reads_caps_and_facts_in_one_request`<br>`tests/fake_health.rs::probe_facts_404_caches_old_host_and_stops_asking`<br>`tests/fake_health.rs::probe_facts_transient_failure_is_not_cached` | yok |
+| `commands/web_steward.py::host_capabilities` | işlev:674 | karşılandı | `health.rs::CapabilityCache::host_capabilities`<br>`health.rs::CAPS_PROBE_TIMEOUT` | `tests/fake_health.rs::host_capabilities_uses_cache_then_probes_once` | yok |
+| `commands/web_steward.py::_apply_facts` | işlev:684 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_views` | işlev:710 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_views.probe` | işlev:749 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_DRYABLE_REMOTE` | sabit:884 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_log_remote_denied` | işlev:916 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_denied` | işlev:929 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_target.remote` | işlev:987 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::REMOTE_GIT_UNKNOWN` | sabit:1124 | kapsam dışı | yok | yok | değnekçi bütçe/zaman aşımı/politika sabitleri; crate işlevleri süreyi parametre alır. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_running_listing` | işlev:1127 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::remote_health` | işlev:1146 | karşılandı | `health.rs::health_view` | `health.rs::health_view_matches_python_remote_health`<br>`tests/parity.rs::steward_client_parts_match_python` | yok |
+| `commands/web_steward.py::_remote_folder_of` | işlev:1166 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_ref` | işlev:1176 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_cwd` | işlev:1215 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_file_head` | işlev:1220 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_last_exchange` | işlev:1235 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_read_context` | işlev:1248 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_files_gate` | işlev:1277 | karşılandı | `health.rs::files_gate` | `tests/fake_health.rs::freshness_and_files_gate` | yok |
+| `commands/web_steward.py::_REMOTE_CARD_CHECKED` | sabit:1287 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_raw_card` | işlev:1290 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_waiting` | işlev:1442 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_transient_host_error` | işlev:1599 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_rows` | işlev:1941 | karşılandı | `health.rs::host_fresh`<br>`health.rs::Breaker::backing_off`<br>`health.rs::running_row` | `tests/parity.rs::steward_client_parts_match_python` | tick anlık görüntüsünden okuma (`rt.statuses`) T10 |
+| `commands/web_steward.py::_remote_running_row` | işlev:1955 | karşılandı | `health.rs::running_row` | `health.rs::running_row_is_exact_truthy_and_ambiguous_is_unknown`<br>`tests/parity.rs::steward_client_parts_match_python` | yok |
+| `commands/web_steward.py::_remote_named_rows` | işlev:1969 | karşılandı | `health.rs::named_running_rows` | `health.rs::running_row_is_exact_truthy_and_ambiguous_is_unknown`<br>`tests/fake_health.rs::ambiguous_or_inexact_target_sends_nothing` | yok |
+| `commands/web_steward.py::_remote_key` | işlev:1974 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_project_rows` | işlev:1983 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_session` | işlev:1993 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_sleep` | sabit:2049 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_wait_ready` | işlev:2052 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_ensure_running_remote` | işlev:2074 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_oversized_resume` | işlev:2127 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::remote_resume_warning` | işlev:2143 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_cli` | işlev:2223 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_START_BACKOFF_STEPS` | sabit:2316 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_start_backoff_remaining` | işlev:2319 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_start_backoff_note` | işlev:2328 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_born` | işlev:2476 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_name_host_in` | işlev:2927 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_refresh_remote_cards` | işlev:2991 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_nudge` | işlev:3530 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_handover` | işlev:3566 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_stop` | işlev:3583 | karşılandı | `health.rs::exact_target`<br>`health.rs::remote_stop` | `tests/fake_health.rs::ambiguous_or_inexact_target_sends_nothing`<br>`tests/fake_health.rs::remote_stop_sends_one_exact_stop_per_host_per_tick` | projeye göre satır seçimi, `not_own`, `manual`, olay yazımı ve beynin kutuda bekleyen oturum için `waiting_for` reddi (`_remote_waiting`) T10; kodlar Python ile aynı (`no_exact_row`, `ambiguous_sessions`, `caps_unknown`, `remote_too_old`, `destructive_budget`, `host_down`) |
+| `commands/web_steward.py::_remote_wait_closed` | işlev:3639 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_stop_and_wait` | işlev:3653 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_respawn` | işlev:3680 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_respawn.failed` | işlev:3691 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_ready_check_of.remote` | işlev:4673 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_advance_candidates.remote_todo_of` | işlev:4746 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_read_full` | işlev:6244 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_append_idea` | işlev:6256 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_in_remote_roster` | işlev:6450 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_register_remote` | işlev:6589 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_REMOTE_CREATABLE` | sabit:7138 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_before` | işlev:7141 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::_remote_edit_doc` | işlev:7155 | kapsam dışı | yok | yok | uzak değnekçi politikası (dünya/sahiplik/görünüm/kart/oturum yönetimi); crate yalnız yapı taşlarını verir. İz: T10 (değnekçi) |
+| `commands/web_steward.py::RemoteReviewDriver` | sınıf:9069 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.POLL_STALE_NONE` | sabit:9076 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.__init__` | işlev:9078 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver._owner` | işlev:9083 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver._rows` | işlev:9087 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver._project_cwd_remote` | işlev:9090 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver._ambiguous` | işlev:9099 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.ready` | işlev:9105 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.cwd` | işlev:9117 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver._wait_closed` | işlev:9124 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.start` | işlev:9127 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.send` | işlev:9166 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.poll` | işlev:9177 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.read_rel` | işlev:9192 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.export_file` | işlev:9203 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.sweep` | işlev:9250 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
+| `commands/web_steward.py::RemoteReviewDriver.stop` | işlev:9262 | kapsam dışı | yok | yok | uzak review oturumu sürücüsü (belirsiz ad kuralı `health::running_row` ile aynı). İz: T8 (reviewer) |
 
 ### `py/claudeops/authz.py`
 
@@ -1224,9 +1225,11 @@ Yok.
 | `test_steward_remote_destructive.py::TestRemoteRespawn.test_two_respawns_on_one_host_second_is_deferred_to_next_tick` | 325 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
 | `test_steward_remote_destructive.py::TestRemoteRespawn.test_restart_stops_waits_then_directs` | 340 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
 | `test_steward_remote_destructive.py::TestRemoteRespawn.test_restart_leaves_open_remote_question_alone` | 352 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
-| `test_steward_remote_destructive.py::TestRemoteRespawn.test_restart_without_confirmed_stop_sends_nothing_more` | 359 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
-| `test_steward_remote_destructive.py::TestRemoteRespawn.test_restart_host_mismatch_is_denied` | 368 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
-| `test_steward_remote_destructive.py::TestLocalUnchanged.test_local_stop_and_respawn_use_the_local_callbacks` | 388 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
+| `test_steward_remote_destructive.py::TestRemoteRespawn.test_restart_leaves_a_waiting_remote_session_alone` | 359 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
+| `test_steward_remote_destructive.py::TestRemoteRespawn.test_brain_cannot_stop_a_waiting_remote_session` | 368 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
+| `test_steward_remote_destructive.py::TestRemoteRespawn.test_restart_without_confirmed_stop_sends_nothing_more` | 378 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
+| `test_steward_remote_destructive.py::TestRemoteRespawn.test_restart_host_mismatch_is_denied` | 387 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
+| `test_steward_remote_destructive.py::TestLocalUnchanged.test_local_stop_and_respawn_use_the_local_callbacks` | 407 | kapsam dışı | yok | uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile). İz: T10 (değnekçi) |
 
 ### `py/tests/test_steward_remote_facts.py`
 

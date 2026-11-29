@@ -48,7 +48,11 @@ from pathlib import Path
 from typing import Any, Dict, List, Optional, Sequence, Tuple
 
 from . import paths as _paths
+from . import preview
+from .childgroup import _run_grouped
+from .diaglog import diag_log
 from .settings import load_settings
+from . import jsonbound as _jsonbound
 
 # claudeops'un KENDİ ucli kopyası: `<repo>/bin/ucli` (kullanıcı kararı, 2026-10-09:
 # "claudeops ucli'yi kendi reposunda tutsun, gerektiğinde release'i/debug'ı oraya
@@ -149,12 +153,13 @@ def resolve_binary(binary: Optional[str] = None) -> str:
 # alt süreç açmasın, ama teslim edilen yeni bir ikili (`install-ucli.sh`) mtime/boyutu değiştirip
 # yoklamayı kendiliğinden tazelesin.
 _HELP_CACHE: Dict[Tuple[str, int, int], str] = {}
+_HELP_UNREADABLE: set = set()       # UTF-8 olmayan çıktısı günlüğe girmiş (yol, mtime_ns, boyut): yoklama başına tekrar yazılmaz
 _HELP_TIMEOUT_SECONDS = 10.0
 
 
 def chat_help_text(binary: str) -> str:
-    """`<binary> chat --help` çıktısı (stdout + stderr); çalıştırılamazsa "" (ve
-    ÖNBELLEĞE ALINMAZ: geçici bir hata kalıcı 'bayrak yok' kararına dönüşmesin)."""
+    """`<binary> chat --help` çıktısı (stdout + stderr); çalıştırılamazsa ya da çıktı UTF-8 değilse "" (hiçbir bayrak
+    tanınmaz; ÖNBELLEĞE ALINMAZ: geçici bir hata kalıcı 'bayrak yok' kararına dönüşmesin)."""
     binary = shutil.which(binary) or binary       # çıplak komut adı (`ucli`) PATH'ten çözülür; os.stat onu bulamazdı
     try:
         st = os.stat(binary)
@@ -165,9 +170,15 @@ def chat_help_text(binary: str) -> str:
     if hit is not None:
         return hit
     try:
-        res = subprocess.run([binary, "chat", "--help"], capture_output=True, text=True,
+        # stdin verilmezse girdi bekleyen ikili 10 sn asılır ve çağıranın girdisini (CLI terminali) tüketir
+        res = _run_grouped([binary, "chat", "--help"], capture_output=True, text=True, stdin=subprocess.DEVNULL,
                              timeout=_HELP_TIMEOUT_SECONDS)
     except (OSError, subprocess.SubprocessError):
+        return ""
+    except UnicodeDecodeError:
+        if key not in _HELP_UNREADABLE and not preview.active():      # kuru kipte günlük yok: işaret de tüketilmez
+            _HELP_UNREADABLE.add(key)
+            diag_log("help_output_not_utf8", binary=binary)
         return ""
     text = (res.stdout or "") + (res.stderr or "")
     if not text.strip():
@@ -248,6 +259,42 @@ def _subprocess_env(api_key_env: str, api_key: Optional[str]) -> Optional[Dict[s
     return {**os.environ, api_key_env: api_key}
 
 
+def _key_env_refusal(name: str) -> str:
+    """TBD#401: tek atımlık çağrıda anahtar adı yalnız `UCLI_API_KEY` ya da ayarlarda tanımlı bir ucli hizmetinin `env`i
+    olabilir (başka ad, ortamdaki herhangi bir değişkeni çağıranın verdiği uç noktaya "anahtar" diye gönderirdi). Boş metin =
+    kabul; değilse ret metni (ad yankılanmaz: alana yanlışlıkla anahtar yapıştırılmış olabilir). `settings.json` var ama
+    okunamıyor, normal dosya değil, bozuk ya da `ucli_services` liste değilse yalnız `UCLI_API_KEY`."""
+    if name == "UCLI_API_KEY":
+        return ""
+    from . import settings
+    stored: Any = None
+    try:
+        if os.path.exists(settings.SETTINGS_JSON) and not os.path.isfile(settings.SETTINGS_JSON):
+            raise ValueError("normal dosya değil")      # FIFO/aygıt: açmak bloklar
+        with open(settings.SETTINGS_JSON, encoding="utf-8") as f:
+            stored = _jsonbound.load(f)
+    except FileNotFoundError:
+        stored = {}
+    except (OSError, ValueError, RecursionError):
+        pass
+    if not isinstance(stored, dict) or not isinstance(stored.get("ucli_services", []), list):
+        return "api_key_env kabul edilmedi: settings.json okunamadı ya da bozuk, yalnız UCLI_API_KEY kullanılabilir"
+    if name in {s["env"] for s in settings.normalize_ucli_services(stored.get("ucli_services"))}:
+        return ""
+    return "api_key_env kabul edilmedi: yalnız UCLI_API_KEY ya da ayarlarda tanımlı ucli hizmetlerinin anahtar adları"
+
+
+def _redact(text: str, secret: Optional[str]) -> str:
+    """Hata metnine / onay kaydına giren çocuk çıktısından API anahtarını siler (8 karakterden kısa değer anahtar sayılmaz)."""
+    secret = (secret or "").strip()
+    return text.replace(secret, "<redacted>") if len(secret) >= 8 else text
+
+
+def _effective_key(api_key_env: str, api_key: Optional[str]) -> Optional[str]:
+    """Çocuğun göreceği anahtar: açıkça verilen, yoksa miras alınan ortam değişkeni."""
+    return api_key if api_key is not None else os.environ.get(api_key_env or "")
+
+
 STATE_ROOT = os.path.expanduser("~/.claude/claudeops/ucli-state")
 
 
@@ -312,7 +359,8 @@ def failed_turn_records(cwd: str, session: str) -> list:
             if not nm.endswith(".json"):
                 continue
             parts = nm[:-5].rsplit("-", 2)
-            if len(parts) != 3 or parts[0] != session or not parts[1].isdigit() or not parts[2].isdigit():
+            # `isdecimal`: `isdigit` üst simgeyi de kabul eder, `int()` onda istisna atıp TÜM kayıtları gizliyordu
+            if len(parts) != 3 or parts[0] != session or not parts[1].isdecimal() or not parts[2].isdecimal():
                 continue
             out.append((int(parts[1]), int(parts[2]), os.path.join(fd, nm)))
     out.sort()
@@ -372,11 +420,13 @@ def read_status_file(cwd: str, session: str) -> Optional[Dict[str, Any]]:
     `/exit`'te siler ama crash/kill'de BİLEREK silmez — kendisi de bir sinyal,
     bkz. status.rs) — hiçbiri hata sayılmaz, hepsinde `None` (çağıran
     pane-capture'a düşsün)."""
+    if "/" in str(session) or "\0" in str(session):      # yol parçası olamayan ad: oturum dizininin dışı okunmaz
+        return None
     path = find_chat_file(cwd, f"{session}.status.json")
     try:
         with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, json.JSONDecodeError, UnicodeDecodeError):
+            data = _jsonbound.load(f)
+    except (OSError, ValueError, RecursionError):     # bozuk JSON/UTF-8, dev sayı, aşırı derin yapı
         return None
     return data if isinstance(data, dict) else None
 
@@ -411,27 +461,39 @@ def read_chat_history(cwd: str, session: str) -> Optional[List[Dict[str, str]]]:
     """`{session}.jsonl`'ı `[{"role":..., "text":...}, ...]`'a çevirir.
     Dosya yoksa boş liste (henüz mesaj yok, hata değil) — okunamaz/bozuksa
     `None` (çağıran "desteklenmiyor" ile "henüz mesaj yok"u ayırabilsin).
+    Yazım sürerken yarım kalan SON satır (satır sonu yok ve ayrışmıyor) atlanır; tamamlanmış bozuk satır yine `None`.
 
     Yeni ucli sürümlerinde dosyanın ilk satırı `{"ucli_session_schema_version":1}` başlığı
     (`role` yok): eskiden `KeyError` → `None` → panel ucli sohbetini "desteklenmiyor" diye
     gösteriyordu (2026-10-14, Geçmiş'te "chat görünmüyor"); `role`süz satır atlanır."""
+    return _read_turns(cwd, session)[0]
+
+
+def _read_turns(cwd: str, session: str):
+    """`read_chat_history`nin gövdesi: `(turlar | None, yarım son satır atlandı mı)`."""
+    if "/" in str(session) or "\0" in str(session):      # yol parçası olamayan ad: okunamaz sayılır, oturum dizininin dışı okunmaz
+        return None, False
     path = find_chat_file(cwd, f"{session}.jsonl")
     if not os.path.isfile(path):
-        return []
+        return [], False
     turns: List[Dict[str, str]] = []
     try:
-        with open(path, encoding="utf-8") as f:
-            for line in f:
-                line = line.strip()
-                if not line:
-                    continue
-                turn = json.loads(line)
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            for raw in f:
+                try:
+                    raw.encode("utf-8")         # bozuk bayt: `UnicodeEncodeError` (`ValueError`)
+                    line = raw.strip()
+                    if not line:
+                        continue
+                    turn = _jsonbound.loads(line)
+                except (ValueError, RecursionError):
+                    return (None, False) if raw.endswith("\n") else (turns, True)
                 if not isinstance(turn, dict) or "role" not in turn:
                     continue
                 turns.append({"role": turn["role"], "text": turn["content"]})
-    except (OSError, json.JSONDecodeError, KeyError):
-        return None
-    return turns
+    except (OSError, KeyError):
+        return None, False
+    return turns, False
 
 
 _BUDGET_NOTES = {
@@ -457,7 +519,7 @@ def _parse_turn(line: str) -> Dict[str, Any]:
     if not line:
         raise UcliError("ucli hiçbir çıktı vermeden kapandı")
     try:
-        value = json.loads(line)
+        value = _jsonbound.loads(line)
     except json.JSONDecodeError as e:
         raise UcliError(f"ucli çıktısı tek-satır JSON değildi: {e}\nsatır={line!r}") from e
     if "error" in value:
@@ -490,7 +552,12 @@ def ucli_chat_once(
     "tool_calls"}` (`AgentAnswer`, agent.rs) — `chat` (repl'siz) hep pretty-
     printed JSON yazar ama `json.loads` boşluğa bakmaz, framing derdi yok
     (process ömrü boyunca TEK değer). `api_key` verilirse (çağıranın kendi
-    ortamına güvenmek yerine, ör. bir web formundan) bkz. `_subprocess_env`."""
+    ortamına güvenmek yerine, ör. bir web formundan) bkz. `_subprocess_env`. `api_key_env`: bkz. `_key_env_refusal`."""
+    refusal = _key_env_refusal(api_key_env)     # her şeyden önce: alt süreç yok, ortam okunmaz
+    if refusal:
+        raise UcliError(refusal)
+    if len(prompt) > 1 and prompt.startswith("-"):   # prompt konumsal argüman: `-` ile başlarsa ucli bayrak sayar (izin enjeksiyonu)
+        raise UcliError("prompt '-' ile başlayamaz (ucli bayrak sanır)")
     bin_path = resolve_binary(binary)
     extra: list[str] = []
     if session:
@@ -507,9 +574,11 @@ def ucli_chat_once(
         from . import ucli_approval
         if not binary_supports_flag(bin_path, "--approval-dir"):
             raise UcliError("ucli ikilisi --approval-dir bayrağını tanımıyor (onay kanalı yarım uygulanmaz)")
+        if not ucli_approval._slot_free(ucli_approval._load_index(), approval_run_key):
+            raise UcliError(f"run_key kullanımda (bitmemiş onay koşusu var): {approval_run_key!r}")
         try:
             approval_dir = ucli_approval.dir_for(approval_run_key, create=True)
-        except ValueError as e:
+        except (ValueError, OSError) as e:
             raise UcliError(str(e)) from e
         extra = list(extra) + ["--approval-dir", approval_dir]
     argv = build_chat_argv(
@@ -520,10 +589,17 @@ def ucli_chat_once(
     argv_resume = list(argv)             # prompt'tan ÖNCEKİ bayraklar: `--resume-approval ID` bunlarla (gizli değer yok: anahtar ortamdan)
     argv.append(prompt)
     env = _subprocess_env(api_key_env, api_key)
+    secret = _effective_key(api_key_env, api_key)
     try:
-        result = subprocess.run(argv, capture_output=True, text=True, timeout=timeout, env=env)
+        result = _run_grouped(argv, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout, env=env)
     except subprocess.TimeoutExpired as e:
         raise UcliError(f"ucli {timeout}s içinde cevap vermedi") from e
+    except UnicodeDecodeError:
+        raise UcliError("ucli çıktısı UTF-8 değildi") from None
+    except OSError as e:
+        raise UcliError(f"ucli çalıştırılamadı: {e}") from e
+    except ValueError:              # argv/env içinde NUL ya da kodlanamayan karakter; metin değeri taşıyabilir, eklenmez
+        raise UcliError("ucli çalıştırılamadı: geçersiz argüman ya da ortam değeri") from None
     if approval_run_key and result.returncode == 75:
         from . import ucli_approval
         susp = ucli_approval.parse_suspended(result.stdout)
@@ -531,18 +607,20 @@ def ucli_chat_once(
             try:
                 ucli_approval.register(approval_run_key, root, session or "", argv_resume, owner=approval_owner)
                 ucli_approval.set_state(approval_run_key, "suspended")
-            except OSError as e:        # kayıt yoksa koşu sürdürülemez: sessizce düşmesin (TBD#383)
+            except (OSError, ValueError) as e:        # kayıt yoksa koşu sürdürülemez: sessizce düşmesin (TBD#383)
                 _diag_approval(approval_run_key, e)
                 raise UcliError(f"ucli koşusu onay bekliyor (onay {susp['id']}) ama kayıt yazılamadı: {e}") from e
             return {"ok": True, "status": "suspended", "run_key": approval_run_key, "approval_id": susp["id"]}
     if result.returncode != 0:
-        raise UcliError(result.stderr.strip() or f"ucli exit={result.returncode}")
+        raise UcliError(_redact(result.stderr.strip(), secret) or f"ucli exit={result.returncode}")
     try:
-        value = json.loads(result.stdout)
-    except json.JSONDecodeError as e:
-        raise UcliError(f"ucli çıktısı JSON değildi: {e}\nstdout={result.stdout!r}") from e
+        value = _jsonbound.loads(result.stdout)
+    except (ValueError, RecursionError) as e:
+        raise UcliError(f"ucli çıktısı JSON değildi: {e}\nstdout={_redact(result.stdout, secret)!r}") from None
+    if not isinstance(value, dict):
+        raise UcliError(f"ucli çıktısı JSON nesnesi değildi: stdout={_redact(result.stdout, secret)!r}")
     if "error" in value:
-        raise UcliError(value["error"])
+        raise UcliError(_redact(str(value["error"]), secret))
     return mark_budget_exhausted(value)
 
 
@@ -704,8 +782,8 @@ def _run_resume(run_key: str, approval_id: str, argv: List[str], timeout: float,
     from . import ucli_approval
     try:
         api_key_env = argv[argv.index("--api-key-env") + 1] if "--api-key-env" in argv else "UCLI_API_KEY"
-        result = subprocess.run(argv + ["--resume-approval", approval_id], capture_output=True, text=True, timeout=timeout,
-                                env=_subprocess_env(api_key_env, api_key))
+        result = _run_grouped(argv + ["--resume-approval", approval_id], capture_output=True, text=True, timeout=timeout,
+                              env=_subprocess_env(api_key_env, api_key))
     except Exception as e:      # noqa: BLE001  (zaman aşımı dahil)
         ucli_approval.set_result(run_key, "done", {"error": f"{type(e).__name__}: {e}"[:300]})
         return {"ok": False, "error": "resume failed"}
@@ -715,10 +793,11 @@ def _run_resume(run_key: str, approval_id: str, argv: List[str], timeout: float,
             ucli_approval.set_result(run_key, "suspended", {"status": "suspended", "approval_id": susp["id"]})
             return {"ok": True, "status": "suspended", "approval_id": susp["id"]}
     if result.returncode != 0:
-        ucli_approval.set_result(run_key, "done", {"error": (result.stderr.strip() or f"ucli exit={result.returncode}")})
+        err = _redact(result.stderr.strip(), _effective_key(api_key_env, api_key))
+        ucli_approval.set_result(run_key, "done", {"error": (err or f"ucli exit={result.returncode}")})
         return {"ok": False, "error": "ucli failed"}
     try:
-        value = json.loads(result.stdout)
+        value = _jsonbound.loads(result.stdout)
     except ValueError:
         ucli_approval.set_result(run_key, "done", {"error": "ucli output was not JSON"})
         return {"ok": False, "error": "bad output"}

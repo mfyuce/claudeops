@@ -14,7 +14,9 @@ import os
 import shutil
 from typing import Dict, Optional
 
+from . import preview
 from .atomic_json import atomic_write_text
+from .diaglog import diag_log
 from .paths import CLAUDEOPS_DIR
 from .settings import load_settings, routing_guidance_enabled
 
@@ -53,8 +55,13 @@ def claude_guidance_path() -> Optional[str]:
             with open(OVERRIDE_PATH, encoding="utf-8") as f:
                 if f.read() == text:
                     return OVERRIDE_PATH
+        except UnicodeError as e:      # elle bozulmuş dosya EZİLMEZ: bayraksız açılır, sessiz değil
+            diag_log("routing_guidance_unreadable", path=OVERRIDE_PATH, error=e.__class__.__name__)
+            return None
         except OSError:
             pass
+        if preview.active():
+            return OVERRIDE_PATH
         os.makedirs(CLAUDEOPS_DIR, exist_ok=True)
         from .atomic_json import atomic_write_text
         atomic_write_text(OVERRIDE_PATH, text)
@@ -80,7 +87,8 @@ def _with_block(existing: str, block_body: Optional[str]) -> str:
 
 def _sync_one(path: str, create: bool) -> str:
     """Tek dosyada işaretli bloğu Ayarlar'a göre yaz/kaldır. `create`: dosya yoksa yalnız bu blokla oluştur (agy);
-    değilse dosya yokken dokunma (codex kurulu değilse yeni dosya açma). Sonuç: written|removed|unchanged|skipped:<neden>."""
+    değilse dosya yokken dokunma (codex kurulu değilse yeni dosya açma). Sonuç: written|removed|unchanged|skipped:<neden>.
+    Yedek gerekirken `.bak-routing` hedefsiz bir bağlantıysa hiçbir şey yazılmaz (`skipped:broken backup link`)."""
     exists = os.path.isfile(path)
     if not exists and not create:
         return "skipped:no file"
@@ -97,11 +105,18 @@ def _sync_one(path: str, create: bool) -> str:
             os.remove(path)   # biz oluşturduk ve içinde başka bir şey kalmadı
             return "removed"
         backup = path + ".bak-routing"
+        if exists and os.path.islink(backup) and not os.path.exists(backup):
+            # kırık bağlantı: copy2 onu izleyip dizin dışına yazardı. Yedek alınamıyorsa yönerge dosyasına da dokunulmaz.
+            diag_log("routing_guidance_backup_broken_link", path=path, backup=backup)
+            return "skipped:broken backup link"
         if exists and not os.path.exists(backup):
             shutil.copy2(path, backup)
         # symlink'i düz dosyayla DEĞİŞTİRME (dotfiles deposu): asıl hedefe yaz; izin korunur, fsync + benzersiz tmp yardımcıda
         atomic_write_text(os.path.realpath(path), new)
         return "written" if body.strip() else "removed"
+    except UnicodeError as e:      # bozuk UTF-8 kullanıcı dosyasına dokunulmaz; öteki dosya eşitlenmeye devam eder
+        diag_log("routing_guidance_unreadable", path=path, error=e.__class__.__name__)
+        return f"skipped:{e.__class__.__name__}"
     except OSError as e:
         return f"skipped:{e.__class__.__name__}"
 

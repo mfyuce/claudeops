@@ -20,6 +20,7 @@ import re
 import sys
 import time
 
+from .. import preview
 from ..discovery import find_by_name, find_sessions
 from ..guard import guard_lock
 from ..handover import ancestor_pids, default_handover_effort
@@ -213,6 +214,13 @@ def run(args) -> int:
     display = args.display or detect_display()
     models = read_models()
     roster = roster_by_name()
+
+    if args.dry_run:
+        # Kuru koşu baştan önizleme kipinde: `--kill-first` süreç taraması `spawn_session`dan ÖNCE koşar ve
+        # keşif (agy `extract_info` -> `_remember_agy_sid`) önizleme dışında öğrenilen sid'i diske yazardı.
+        # guard.lock ALINMAZ: kuru koşu öldürmez/açmaz; kilit tutulurken 5 sn bekleyip düşmesin, kilit dosyası açılmasın.
+        with preview.preview_only():
+            return _run_inner(args, display, models, roster)
 
     # guard.lock: kill-first sırasında guard cron ile DUP spawn önle
     try:

@@ -762,6 +762,7 @@ export function StewardTab({ onOpenTerminal, search = "" }: { onOpenTerminal?: (
                     )}
                     <HostBadge host={p.host} health={p.host ? state.remote_hosts?.[p.host] : undefined} />
                     {p.kind && p.kind !== "other" ? <span className="cli-badge" style={{ marginLeft: ".3rem" }}>{p.kind}</span> : null}
+                    {p.only_task ? <span className="cli-badge" style={{ marginLeft: ".3rem" }} title={t.stewardOnlyTaskTitle}>{t.stewardOnlyTask}</span> : null}
                   </td>
                   <td>
                     <span className="phase-badge">{p.phase}</span>
@@ -791,6 +792,15 @@ export function StewardTab({ onOpenTerminal, search = "" }: { onOpenTerminal?: (
                         onChange={(e) => void run(() => apiStewardProjectSet(p.name, { phase: e.target.checked ? "planned" : "paused" }, sid), () => showToast(t.stewardSaved, "success"))}
                       />{" "}
                       {t.stewardProjRun}
+                    </label>
+                    <label title={t.stewardOnlyTaskTitle}>
+                      <input
+                        type="checkbox"
+                        checked={Boolean(p.only_task)}
+                        disabled={busy}
+                        onChange={(e) => void run(() => apiStewardProjectSet(p.name, { only_task: e.target.checked }, sid), () => showToast(t.stewardSaved, "success"))}
+                      />{" "}
+                      {t.stewardOnlyTask}
                     </label>
                     {p.running ? (
                       <button

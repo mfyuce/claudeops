@@ -14,6 +14,8 @@ from typing import Any, Dict, List, Optional, Tuple
 
 from .atomic_json import atomic_write_text, file_lock
 from .paths import CLAUDEOPS_DIR
+from . import jsonbound as _jsonbound
+from .childgroup import _run_grouped
 
 ROOT = os.path.join(CLAUDEOPS_DIR, "ucli_checks")
 MODES = ("restricted", "full")
@@ -25,7 +27,7 @@ _NAME = re.compile(r"^[a-z][a-z0-9_-]{0,47}$")
 
 def registry_path(owner: str = "") -> str:
     owner = owner or "owner"
-    if not _OWNER.match(owner):
+    if not _OWNER.fullmatch(owner):
         raise ValueError("geçersiz kayıt sahibi")
     return os.path.join(ROOT, owner + ".json")
 
@@ -69,9 +71,18 @@ def load_registry(owner: str = "") -> Tuple[Dict[str, Any], str]:
     if st.st_size > MAX_BYTES:
         return {}, "kayıt çok büyük"
     try:
-        with open(path, encoding="utf-8") as f:
-            data = json.load(f)
-    except (OSError, ValueError):
+        # denetim ile okuma arasında dosya değişebilir: bağlantı izlenmez, tür/izin açılan tanıtıcıdan yeniden denetlenir
+        with os.fdopen(os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK), "rb") as f:
+            st = os.fstat(f.fileno())
+            if not stat.S_ISREG(st.st_mode):
+                return {}, "kayıt düz dosya olmalı (symlink/özel dosya reddedilir)"
+            if st.st_mode & 0o077:
+                return {}, "kayıt dosyası 0600 olmalı"
+            raw = f.read(MAX_BYTES + 1)
+        if len(raw) > MAX_BYTES:
+            return {}, "kayıt çok büyük"
+        data = _jsonbound.loads(raw.decode("utf-8"))
+    except (OSError, ValueError, RecursionError):
         return {}, "kayıt geçerli JSON değil"
     ok, why = check_shape(data)
     return (data, "") if ok else ({}, why)
@@ -97,13 +108,18 @@ TEMPLATES: Dict[str, Dict[str, Any]] = {
 }
 
 
+_PROBE_TIMEOUT = 10.0       # `checks validate --help`
+_VALIDATE_TIMEOUT = 20.0    # `checks validate --json`
+
+
 def probe_checks(binary: str) -> Tuple[Optional[bool], str]:
     """`checks validate` yoklaması: True = alt komut var, False = yok (eski ikili: kullanım hatası, çıkış 2), None =
     yoklanamadı (ikinci değer neden; çağıran doğrulanmış saymaz)."""
     try:
         # yalnız çıkış kodu: çıktı çözülmez (UTF-8 olmayan yardım metni "alt komut yok" sayılırsa doğrulama atlanırdı)
-        r = subprocess.run([binary, "checks", "validate", "--help"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                           stderr=subprocess.DEVNULL, timeout=10)
+        # kendi süreç grubunda: zaman aşımında torunlar da sonlanır (TBD#397, `childgroup`)
+        r = _run_grouped([binary, "checks", "validate", "--help"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+                         stderr=subprocess.DEVNULL, timeout=_PROBE_TIMEOUT)
     except (OSError, subprocess.SubprocessError) as e:
         return None, e.__class__.__name__
     if r.returncode in (0, 2):
@@ -123,10 +139,10 @@ def ucli_validate(data: Dict[str, Any], binary: str) -> Tuple[bool, str]:
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             json.dump(data, f)
         os.chmod(tmp, 0o600)
-        r = subprocess.run([binary, "checks", "validate", "--checks-file", tmp, "--json", "--not-under", ROOT.replace("ucli_checks", "__none__")],
-                           capture_output=True, text=True, timeout=20)
+        r = _run_grouped([binary, "checks", "validate", "--checks-file", tmp, "--json", "--not-under", ROOT.replace("ucli_checks", "__none__")],
+                         stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=_VALIDATE_TIMEOUT)
         try:
-            doc = json.loads(r.stdout or "{}")
+            doc = _jsonbound.loads(r.stdout or "{}")
         except ValueError:
             return False, (r.stderr or r.stdout or "doğrulama çıktısı okunamadı").strip()[:300]
         if not isinstance(doc, dict):
@@ -222,7 +238,7 @@ def delete_check(name: str, owner: str = "", binary: str = "", warn: Optional[Li
 
 
 def mode_file(state_dir: str, session: str) -> str:
-    if not _OWNER.match(session or ""):
+    if not _OWNER.fullmatch(session or ""):
         raise ValueError("geçersiz oturum adı")
     return os.path.join(state_dir, session + ".checks.json")
 
@@ -241,7 +257,7 @@ def set_mode(state_dir: str, session: str, mode: str, cap: str, *, confirm: bool
         cur, seq = "off", 0
         try:
             with open(path, encoding="utf-8") as f:
-                d = json.load(f)
+                d = _jsonbound.load(f)
             cur, seq = str(d.get("mode") or "off"), int(d.get("seq") or 0)
         except (OSError, ValueError, TypeError):
             pass
@@ -266,7 +282,7 @@ def get_mode(state_dir: str, session: str) -> Dict[str, Any]:
     """Mod dosyasının içeriği (`mode`, `seq`); dosya yok/bozuk/geçersiz ad = kapalı. Salt okur."""
     try:
         with open(mode_file(state_dir, session), encoding="utf-8") as f:
-            d = json.load(f)
+            d = _jsonbound.load(f)
         mode = str(d.get("mode") or "off")
         return {"mode": mode if mode in _RANK else "off", "seq": int(d.get("seq") or 0)}
     except (OSError, ValueError, TypeError):

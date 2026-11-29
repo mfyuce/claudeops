@@ -3,10 +3,15 @@ use crate::badrec;
 use crate::error::Result;
 use crate::py::{self, S};
 use crate::store::round_to;
-use crate::targets::{ci, ANTHROPIC_PRICES, HAIKU_LONG_PRICE, HAIKU_LONG_PROMPT};
+use crate::targets::{ci, ANTHROPIC_PRICES};
+use crate::usage::{self, Line, Raw};
 use cops_state::json::{Json, Map};
 use regex::Regex;
 use std::collections::{BTreeMap, HashMap, HashSet};
+use std::ffi::OsStr;
+use std::io;
+use std::os::unix::ffi::OsStrExt;
+use std::path::Path;
 use std::sync::LazyLock;
 
 pub const HEALTH_DAYS: f64 = 7.0;
@@ -80,6 +85,45 @@ impl UsageRow {
     }
 }
 
+/// Python `usage_summary` iç döngüsü: tek kullanım satırını `a`ya ekler.
+fn add_usage_line(a: &mut UsageRow, line: &str, path: &str) {
+    let Ok(Json::Object(e)) = Json::parse(line) else {
+        return;
+    };
+    if !py::is_str(e.get("event"), "request") {
+        return;
+    }
+    let usage = e.get("usage").and_then(Json::as_object);
+    let Some(sec) = badrec::field(&e, "seconds", "usage.record", path) else {
+        return;
+    };
+    let non_finite = |v: &Json| matches!(v, Json::Float(f) if !f.is_finite());
+    if usage.is_some_and(|u| u.values().any(non_finite)) {
+        badrec::log_bad("usage.record", path);
+        return;
+    }
+    a.requests += 1;
+    a.seconds += sec;
+    let Some(u) = usage else { return };
+    for (key, slot) in [
+        ("prompt_tokens", &mut a.prompt_tokens),
+        ("completion_tokens", &mut a.completion_tokens),
+        ("reasoning_tokens", &mut a.reasoning_tokens),
+        ("cached_tokens", &mut a.cached_tokens),
+        ("total_tokens", &mut a.total_tokens),
+    ] {
+        let n = match u.get(key) {
+            Some(Json::Int(i)) => *i,
+            Some(Json::Float(f)) => f.trunc() as i64,
+            // Python keyfi büyüklükte toplar; burada sınıra kırpılır.
+            Some(Json::BigInt(s)) if s.starts_with('-') => i64::MIN,
+            Some(Json::BigInt(_)) => i64::MAX,
+            _ => continue,
+        };
+        *slot = slot.saturating_add(n);
+    }
+}
+
 /// `<ts>.usage.jsonl` dosyalarını (proje, mod/model) başına toplar.
 pub fn usage_summary(reviews_root: &str, project: &str) -> Result<Vec<UsageRow>> {
     let root = py::abspath(reviews_root);
@@ -109,45 +153,30 @@ pub fn usage_summary(reviews_root: &str, project: &str) -> Result<Vec<UsageRow>>
                 rows.len() - 1
             });
             let a = &mut rows[i];
-            let Ok(bytes) = std::fs::read(&path) else {
+            // Python `_open_regular_rb`: yalnız normal dosya, FIFO açılışta bloklamaz (koşu sayılmaz)
+            let Ok(file) = open_regular_nonblocking(Path::new(&path)) else {
                 continue;
             };
             a.runs += 1;
-            for line in text_lines(&String::from_utf8_lossy(&bytes)) {
-                let Ok(Json::Object(e)) = Json::parse(line) else {
-                    continue;
-                };
-                if !py::is_str(e.get("event"), "request") {
-                    continue;
+            let mut reader = io::BufReader::new(file);
+            let mut raw = Vec::new();
+            loop {
+                match usage::next_line(&mut reader, &mut raw) {
+                    // yarıda okuma hatası: kalan satırlar atlanır, sayılanlar kalır (Python `except OSError`)
+                    Ok(Raw::End) | Err(_) => break,
+                    Ok(Raw::TooLong) => {
+                        badrec::log_bad("usage.length", &path);
+                        continue;
+                    }
+                    Ok(Raw::Line) => {}
                 }
-                let usage = e.get("usage").and_then(Json::as_object);
-                let Some(sec) = badrec::field(&e, "seconds", "usage.record", &path) else {
-                    continue;
-                };
-                let non_finite = |v: &Json| matches!(v, Json::Float(f) if !f.is_finite());
-                if usage.is_some_and(|u| u.values().any(non_finite)) {
-                    badrec::log_bad("usage.record", &path);
-                    continue;
-                }
-                a.requests += 1;
-                a.seconds += sec;
-                let Some(u) = usage else { continue };
-                for (key, slot) in [
-                    ("prompt_tokens", &mut a.prompt_tokens),
-                    ("completion_tokens", &mut a.completion_tokens),
-                    ("reasoning_tokens", &mut a.reasoning_tokens),
-                    ("cached_tokens", &mut a.cached_tokens),
-                    ("total_tokens", &mut a.total_tokens),
-                ] {
-                    let n = match u.get(key) {
-                        Some(Json::Int(i)) => *i,
-                        Some(Json::Float(f)) => f.trunc() as i64,
-                        // Python keyfi büyüklükte toplar; burada sınıra kırpılır.
-                        Some(Json::BigInt(s)) if s.starts_with('-') => i64::MIN,
-                        Some(Json::BigInt(_)) => i64::MAX,
-                        _ => continue,
-                    };
-                    *slot = slot.saturating_add(n);
+                let text = String::from_utf8_lossy(&raw);
+                for line in text_lines(text.strip_suffix('\n').unwrap_or(&text)) {
+                    if usage::too_deep(line) {
+                        badrec::log_bad("usage.depth", &path);
+                        continue;
+                    }
+                    add_usage_line(a, line, &path);
                 }
             }
         }
@@ -403,144 +432,356 @@ pub fn anthropic_price(model: &str) -> [f64; 4] {
         .map_or_else(|| ANTHROPIC_PRICES[2].1, |(_, v)| *v)
 }
 
-/// Bir `.usage.jsonl` dosyasının $ maliyeti. `model` boşsa kayıttan izlenir; `since_ms > 0` yalnız sonrası.
-pub fn usage_cost_usd(path: &str, model: &str, since_ms: f64, write_mult: f64) -> Result<f64> {
-    let [mut pi, mut po, mut pr, mut pw] =
-        anthropic_price(if model.is_empty() { "opus-5-5" } else { model });
-    let mut total = 0.0;
-    let Ok(bytes) = std::fs::read(path) else {
-        return Ok(0.0);
-    };
-    for raw in bytes.split(|b| *b == b'\n') {
-        let Ok(line) = std::str::from_utf8(raw) else {
-            badrec::log_bad("usage.line", path); // yalnız bozuk satır atlanır; kalan istekler maliyete girer
-            continue;
-        };
-        let line = line.trim_end_matches('\r');
-        let Ok(Json::Object(rec)) = Json::parse(line) else {
-            continue;
-        };
-        if model.is_empty()
-            && py::is_str(rec.get("event"), "task_start")
-            && py::truthy(rec.get("model"))
-        {
-            [pi, po, pr, pw] = anthropic_price(&py::str_or_empty(rec.get("model")));
-            continue;
-        }
-        // `float(t or 0)`: sayı olmayan 0; sonlu olmayan ya da sığmayan satır bozuktur.
-        let t = match rec.get("t").filter(|v| v.truthy()) {
-            Some(v @ Json::BigInt(_)) => py::float(v).unwrap_or(f64::INFINITY),
-            Some(v) => py::float(v).unwrap_or(0.0),
-            None => 0.0,
-        };
-        if !t.is_finite() {
-            badrec::log_bad("usage.record", path);
-            continue;
-        }
-        if since_ms != 0.0 && t < since_ms {
-            continue;
-        }
-        let Some(u) = rec.get("usage").and_then(Json::as_object) else {
-            continue;
-        };
-        if py::is_str(rec.get("event"), "task_end") {
-            continue; // görevin toplamı: istek satırları zaten sayıldı
-        }
-        let broken = |v: &Json| {
-            matches!(v, Json::Int(_) | Json::Float(_) | Json::BigInt(_))
-                && !py::float(v).is_some_and(f64::is_finite)
-        };
-        if u.values().any(broken) {
-            badrec::log_bad("usage.record", path);
-            continue;
-        }
-        // `isinstance(x, (int, float))`: bool de sayılır.
-        let numeric = |k: &str| match u.get(k) {
-            Some(Json::Str(_)) | None => None,
-            Some(v) => py::float(v),
-        };
-        let g = |names: &[&str]| names.iter().find_map(|n| numeric(n)).unwrap_or(0.0);
-        let cr = g(&[
-            "cache_read_input_tokens",
-            "cached_tokens",
-            "cache_read_tokens",
-        ]);
-        let cw = g(&["cache_creation_input_tokens", "cache_write_tokens"]);
-        let inp = match numeric("input_tokens") {
-            Some(i) => f64::max(
-                0.0,
-                i - (if u.contains_key("cache_read_input_tokens") {
-                    0.0
-                } else {
-                    cr
-                }) - (if u.contains_key("cache_creation_input_tokens") {
-                    0.0
-                } else {
-                    cw
-                }),
-            ),
-            None => f64::max(0.0, g(&["prompt_tokens"]) - cr - cw),
-        };
-        let inp_price =
-            if u.contains_key("cached_tokens") && !u.contains_key("cache_creation_input_tokens") {
-                pw
-            } else {
-                pi
-            };
-        let (mut out_price, mut read_price, mut write_price, mut in_price) =
-            (po, pr, pw, inp_price);
-        if [pi, po, pr, pw] == ANTHROPIC_PRICES[0].1 && inp + cr + cw > HAIKU_LONG_PROMPT {
-            let long_in;
-            [long_in, out_price, read_price, write_price] = HAIKU_LONG_PRICE;
-            in_price = if inp_price == pi {
-                long_in
-            } else {
-                write_price
-            };
-        }
-        total += (inp * in_price
-            + g(&["output_tokens", "completion_tokens"]) * out_price
-            + cr * read_price
-            + cw * write_price * write_mult)
-            / 1e6;
+/// Python `_scan_usage_windows` açılışı: `O_NONBLOCK` (FIFO açılışta bloklamaz). Olmayan dosya `Err(None)` (sorun
+/// değil); açılamayan ya da normal olmayan dosya `Err(Some(neden))`.
+fn open_regular_nonblocking(
+    path: &Path,
+) -> std::result::Result<std::fs::File, Option<&'static str>> {
+    use std::os::unix::fs::OpenOptionsExt;
+    let f = std::fs::OpenOptions::new()
+        .read(true)
+        .custom_flags(libc::O_NONBLOCK | libc::O_NOCTTY)
+        .open(path)
+        .map_err(|e| (e.kind() != io::ErrorKind::NotFound).then_some(UNREADABLE))?;
+    match f.metadata() {
+        Ok(m) if m.is_file() => Ok(f),
+        Ok(_) => Err(Some(NOT_REGULAR)),
+        Err(_) => Err(Some(UNREADABLE)),
     }
-    Ok(total)
 }
 
-/// Tüm `anthropic` koşularının toplam $.
-pub fn anthropic_spent_usd(reviews_root: &str) -> Result<f64> {
+const UNREADABLE: &str = "okunamadı";
+const NOT_REGULAR: &str = "normal dosya değil";
+const UNLISTED: &str = "dizin okunamadı";
+
+/// Harcama sayılamıyorken [`anthropic_spent_usd`]in döndürdüğü değer (Python `_UNCOUNTABLE_SPENT_USD`).
+pub const UNCOUNTABLE_SPENT_USD: f64 = 1e18;
+
+/// Bir `.usage.jsonl` dosyasının $ maliyeti. `model` boşsa kayıttan izlenir; `since_ms > 0` yalnız sonrası. Toplamın
+/// güvenilirliğini bildirmez.
+pub fn usage_cost_usd(path: &str, model: &str, since_ms: f64, write_mult: f64) -> Result<f64> {
+    Ok(scan_report(Path::new(path), model, since_ms, write_mult).0)
+}
+
+/// (toplam, sorun). `sorun` doluysa toplama güvenilmez (Python `_scan_usage`ın ikinci dönüşü; neden listesi aynı).
+fn scan_report(
+    path: &Path,
+    model: &str,
+    since_ms: f64,
+    write_mult: f64,
+) -> (f64, Option<&'static str>) {
+    let file = match open_regular_nonblocking(path) {
+        Ok(file) => file,
+        Err(why) => return (0.0, why),
+    };
+    let key = path.to_string_lossy();
+    scan_lines(
+        &mut io::BufReader::new(file),
+        &key,
+        model,
+        since_ms,
+        write_mult,
+    )
+}
+
+/// [`scan_report`]ın satır döngüsü (açılmış dosya).
+fn scan_lines(
+    reader: &mut impl io::BufRead,
+    path: &str,
+    model: &str,
+    since_ms: f64,
+    write_mult: f64,
+) -> (f64, Option<&'static str>) {
+    let mut price = anthropic_price(if model.is_empty() { "opus-5-5" } else { model });
     let mut total = 0.0;
-    let Ok(rd) = std::fs::read_dir(if reviews_root.is_empty() {
+    let mut problem = None;
+    let mut raw = Vec::new();
+    loop {
+        let read = match usage::next_line(reader, &mut raw) {
+            Ok(Raw::End) => break,
+            Ok(Raw::TooLong) => usage::too_long(),
+            Ok(Raw::Line) => {
+                let Ok(line) = std::str::from_utf8(raw.strip_suffix(b"\n").unwrap_or(&raw)) else {
+                    badrec::log_bad("usage.line", path); // yalnız bozuk satır atlanır; kalan istekler maliyete girer
+                    continue;
+                };
+                usage::read_line(line, model.is_empty())
+            }
+            Err(_) => {
+                // yarıda okunamadı: sayılanlar kalır, toplam güvenilmez (Python ve `cops-providers` ledger ile aynı)
+                problem = Some(UNREADABLE);
+                break;
+            }
+        };
+        let record = match read {
+            Line::Ignored => continue,
+            Line::Uncountable { problem: why, kind } => {
+                problem = Some(why);
+                badrec::log_bad(kind, path);
+                continue;
+            }
+            Line::Model(found) => {
+                price = found;
+                continue;
+            }
+            Line::Record(record) => record,
+        };
+        if record.bad_time {
+            problem = Some("geçersiz zaman damgası");
+        }
+        if !record.time.is_finite() {
+            badrec::log_bad("usage.record", path);
+            continue;
+        }
+        if since_ms != 0.0 && record.time < since_ms {
+            continue;
+        }
+        let Some(charge) = record.charge(price, write_mult) else {
+            continue;
+        };
+        if charge.bad_count {
+            problem = Some("geçersiz sayaç");
+        }
+        match charge.usd {
+            Some(usd) => total += usd,
+            None => badrec::log_bad("usage.record", path),
+        }
+    }
+    (total, problem)
+}
+
+/// `ENOENT`.
+fn absent(e: &io::Error) -> bool {
+    e.kind() == io::ErrorKind::NotFound
+}
+
+/// Python `_anthropic_spend`: tüm `anthropic` koşularının (toplam $, sorun). `sorun` doluysa harcama SAYILAMIYOR
+/// (`<köke göre yol>: <neden>`, ilk görülen): günlük dolar tavanıyla aynı kural (listelenemeyen dizin, okunamayan ya da
+/// normal olmayan dosya, satır sorunları) + içine girilmeyen bağlantı dizini. Olmayan kök/dizin/dosya ve
+/// ayrıştırılamayan satır sorun değildir. Yollar ham baytlarla gezilir (UTF-8 olmayan adlı günlük sayımdan düşmez).
+pub fn anthropic_spend(reviews_root: &str) -> (f64, Option<String>) {
+    let root = Path::new(if reviews_root.is_empty() {
         "."
     } else {
         reviews_root
-    }) else {
-        return Ok(0.0);
+    });
+    let mut spend = Spend {
+        root,
+        total: 0.0,
+        problem: None,
     };
-    for e in rd.flatten() {
-        let name = e.file_name().to_string_lossy().into_owned();
-        if name.starts_with('.') {
+    let entries = match std::fs::read_dir(root) {
+        Ok(rd) => rd.collect::<io::Result<Vec<_>>>(),
+        Err(e) if absent(&e) => return (0.0, None),
+        Err(e) => Err(e),
+    };
+    let Ok(entries) = entries else {
+        spend.note(root, UNLISTED);
+        return (spend.total, spend.problem);
+    };
+    for entry in entries {
+        let name = entry.file_name();
+        if name.as_encoded_bytes().starts_with(b".") {
             continue;
         }
-        let adir = py::path_join(reviews_root, &[&name, "anthropic"]);
-        if std::fs::symlink_metadata(&adir).is_err() {
-            continue;
+        let adir = root.join(&name).join("anthropic");
+        match std::fs::symlink_metadata(&adir) {
+            Ok(_) => spend.tree(&adir),
+            // `anthropic` koşusu yok / kökte proje olmayan dosya
+            Err(e) if absent(&e) || e.raw_os_error() == Some(libc::ENOTDIR) => {}
+            Err(_) => spend.note(&adir, UNREADABLE),
         }
-        walk(&adir, &mut |dir, files| {
-            for f in files {
-                if !f.ends_with(".usage.jsonl") {
-                    continue;
-                }
-                let path = py::path_join(dir, &[f]);
-                let rel = py::relpath(&path, &adir);
-                let parts: Vec<&str> = rel.split('/').collect();
-                if parts.len() < 2 {
-                    continue;
-                }
-                total += usage_cost_usd(&path, parts[0], 0.0, 1.0)?;
-            }
-            Ok(())
-        })?;
     }
-    Ok(total)
+    (spend.total, spend.problem)
+}
+
+struct Spend<'a> {
+    root: &'a Path,
+    total: f64,
+    problem: Option<String>,
+}
+
+impl Spend<'_> {
+    /// İlk görülen sorun kalır.
+    fn note(&mut self, path: &Path, why: &str) {
+        if self.problem.is_some() {
+            return;
+        }
+        let rel = path.strip_prefix(self.root).unwrap_or(path);
+        let rel = if rel.as_os_str().is_empty() {
+            "reviews".into()
+        } else {
+            py_backslashed(rel.as_os_str().as_bytes())
+        };
+        self.problem = Some(format!("{rel}: {why}"));
+    }
+
+    /// Bir `anthropic/` ağacı (Python `os.walk`: yukarıdan aşağı, bağlantı dizinine girmez).
+    fn tree(&mut self, adir: &Path) {
+        let mut stack = vec![adir.to_path_buf()];
+        while let Some(dir) = stack.pop() {
+            let entries = match std::fs::read_dir(&dir) {
+                Ok(rd) => rd.collect::<io::Result<Vec<_>>>(),
+                Err(e) if absent(&e) => continue,
+                Err(e) => Err(e),
+            };
+            let Ok(entries) = entries else {
+                self.note(&dir, UNLISTED);
+                continue;
+            };
+            // Python: önce dizinler denetlenir, sonra dosyalar okunur
+            let (dirs, files): (Vec<_>, Vec<_>) =
+                entries.into_iter().partition(|e| e.path().is_dir());
+            let mut next = Vec::new();
+            for entry in dirs {
+                let path = entry.path();
+                if entry.file_type().is_ok_and(|t| t.is_symlink()) {
+                    self.note(&path, "bağlantı dizini sayılamıyor");
+                    continue;
+                }
+                if is_usage_log(&entry.file_name()) {
+                    self.note(&path, NOT_REGULAR);
+                }
+                next.push(path);
+            }
+            for entry in files {
+                self.file(adir, &entry.path());
+            }
+            stack.extend(next.into_iter().rev());
+        }
+    }
+
+    fn file(&mut self, adir: &Path, path: &Path) {
+        if !path.file_name().is_some_and(is_usage_log) {
+            // hedefine bakılamayan bağlantı bir dizin olabilir
+            let looked = std::fs::symlink_metadata(path).and_then(|m| {
+                if m.file_type().is_symlink() {
+                    std::fs::metadata(path)?;
+                }
+                Ok(())
+            });
+            if looked.is_err_and(|e| !absent(&e) && e.raw_os_error() != Some(libc::ENOTDIR)) {
+                self.note(path, UNREADABLE);
+            }
+            return;
+        }
+        let Ok(rel) = path.strip_prefix(adir) else {
+            return;
+        };
+        let mut parts = rel.components();
+        let (Some(model), Some(_)) = (parts.next(), parts.next()) else {
+            return;
+        };
+        let (usd, why) = scan_report(path, &model.as_os_str().to_string_lossy(), 0.0, 1.0);
+        self.total += usd;
+        if let Some(why) = why {
+            self.note(path, why);
+        }
+    }
+}
+
+fn is_usage_log(name: &OsStr) -> bool {
+    name.as_encoded_bytes().ends_with(b".usage.jsonl")
+}
+
+/// Python `os.fsdecode(b).encode("utf-8", "backslashreplace")`: UTF-8 olmayan her bayt `\udcXX` yazılır.
+fn py_backslashed(bytes: &[u8]) -> String {
+    let mut out = String::new();
+    for chunk in bytes.utf8_chunks() {
+        out.push_str(chunk.valid());
+        for b in chunk.invalid() {
+            out.push_str(&format!("\\udc{b:02x}"));
+        }
+    }
+    out
+}
+
+/// [`anthropic_spend`]in toplamı; harcama sayılamıyorsa [`UNCOUNTABLE_SPENT_USD`].
+pub fn anthropic_spent_usd(reviews_root: &str) -> Result<f64> {
+    let (total, problem) = anthropic_spend(reviews_root);
+    Ok(if problem.is_some() {
+        UNCOUNTABLE_SPENT_USD
+    } else {
+        total
+    })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::{BufRead, Read};
+    use std::os::unix::fs::OpenOptionsExt;
+
+    /// `ok` baytını verir, sonra her okumada `EIO`.
+    struct FailsAfter(io::Cursor<Vec<u8>>);
+
+    impl Read for FailsAfter {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            match self.0.read(buf)? {
+                0 => Err(io::Error::from_raw_os_error(libc::EIO)),
+                n => Ok(n),
+            }
+        }
+    }
+
+    impl BufRead for FailsAfter {
+        fn fill_buf(&mut self) -> io::Result<&[u8]> {
+            if self.0.position() as usize >= self.0.get_ref().len() {
+                return Err(io::Error::from_raw_os_error(libc::EIO));
+            }
+            self.0.fill_buf()
+        }
+        fn consume(&mut self, n: usize) {
+            self.0.consume(n)
+        }
+    }
+
+    /// Yarıda okunamayan dosya: sayılan istekler toplamda kalır, sorun "okunamadı" (Python `_scan_usage_windows` ve
+    /// `cops-providers` `real/ledger.rs` ile aynı; rs-prov 28 Kas).
+    #[test]
+    fn a_read_error_mid_file_keeps_the_partial_total() {
+        let line = b"{\"event\": \"request\", \"t\": 1, \"usage\": {\"input_tokens\": 1000000}}\n"
+            .to_vec();
+        let mut whole = io::Cursor::new(line.clone());
+        let (full, ok) = scan_lines(&mut whole, "x", "claude-opus-5-5", 0.0, 1.0);
+        assert!(full > 0.0 && ok.is_none(), "{full} {ok:?}");
+        let mut broken = FailsAfter(io::Cursor::new(line));
+        let (partial, why) = scan_lines(&mut broken, "x", "claude-opus-5-5", 0.0, 1.0);
+        assert_eq!(why, Some(UNREADABLE));
+        assert_eq!(partial, full);
+    }
+
+    /// Yazanı olmayan FIFO `usage_summary`yi bloklamaz: atlanır (koşu sayılmaz), öteki günlük sayılır.
+    #[test]
+    fn usage_summary_skips_a_fifo_without_blocking() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = dir.path().join("p/m/model/a");
+        let b = dir.path().join("p/m/model/b");
+        std::fs::create_dir_all(&a).unwrap();
+        std::fs::create_dir_all(&b).unwrap();
+        let fifo = std::ffi::CString::new(a.join("a.usage.jsonl").as_os_str().as_bytes()).unwrap();
+        assert_eq!(unsafe { libc::mkfifo(fifo.as_ptr(), 0o600) }, 0);
+        std::fs::write(
+            b.join("b.usage.jsonl"),
+            "{\"event\": \"request\", \"seconds\": 1}\n",
+        )
+        .unwrap();
+        let root = dir.path().to_string_lossy().into_owned();
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let _ = tx.send(usage_summary(&root, ""));
+        });
+        let got = rx.recv_timeout(std::time::Duration::from_secs(5));
+        if got.is_err() {
+            // bloklanan açılışı serbest bırak, sonra düş
+            let _ = std::fs::OpenOptions::new()
+                .write(true)
+                .custom_flags(libc::O_NONBLOCK)
+                .open(a.join("a.usage.jsonl"));
+            panic!("usage_summary FIFO açılışında bloklandı");
+        }
+        let rows = got.unwrap().unwrap();
+        assert_eq!(rows.len(), 1);
+        assert_eq!((rows[0].runs, rows[0].requests), (1, 1));
+    }
 }

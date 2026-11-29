@@ -44,7 +44,8 @@ class WebHandover(Base):
         sent = []
         with mock.patch.object(web, "_find_running_for_action", lambda n: ("exact", [proc])), \
                 mock.patch.object(web, "is_tmux_backed", lambda p: True), \
-                mock.patch.object(web, "apply_handover_downgrades", lambda *a, **k: sent.append("model")), \
+                mock.patch.object(web, "apply_handover_downgrades",
+                                  lambda *a, **k: sent.append("model") or handover.HandoverDowngrade()), \
                 mock.patch.object(web, "tmux_send_keys", lambda *a, **k: sent.append("keys") or True), \
                 mock.patch.object(web.get_provider(cli), "dismiss_stray_dialog", lambda *a: None):
             return web._handover("a"), sent
@@ -85,7 +86,8 @@ class BatchHandover(Base):
         with mock.patch.object(handover, "find_sessions", lambda **k: [s]), \
                 mock.patch.object(handover, "ancestor_pids", lambda: set()), \
                 mock.patch.object(handover, "is_tmux_backed", lambda p: True), \
-                mock.patch.object(handover, "apply_handover_downgrades", lambda *a, **k: sent.append("model")), \
+                mock.patch.object(handover, "apply_handover_downgrades",
+                                  lambda *a, **k: sent.append("model") or handover.HandoverDowngrade()), \
                 mock.patch.object(handover, "tmux_send_keys", lambda *a, **k: sent.append("keys") or True), \
                 mock.patch.object(paths, "STATE_DIR", __import__("pathlib").Path(self.dir)), \
                 mock.patch("builtins.print"):

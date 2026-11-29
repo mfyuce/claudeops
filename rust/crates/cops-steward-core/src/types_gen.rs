@@ -25,6 +25,7 @@ pub struct Project {
     pub host: String,
     pub review_where: String,
     pub local_path: String,
+    pub only_task: bool,
 }
 
 impl Default for Project {
@@ -47,6 +48,7 @@ impl Default for Project {
             host: String::new(),
             review_where: String::new(),
             local_path: String::new(),
+            only_task: false,
         }
     }
 }
@@ -161,6 +163,8 @@ pub struct SessionView {
     pub shell_only_stale: bool,
     pub question_open: bool,
     pub owner_input_at: f64,
+    pub waiting_for: String,
+    pub waiting_since: f64,
 }
 
 impl Default for SessionView {
@@ -191,6 +195,8 @@ impl Default for SessionView {
             shell_only_stale: false,
             question_open: false,
             owner_input_at: 0.0,
+            waiting_for: String::new(),
+            waiting_since: 0.0,
         }
     }
 }

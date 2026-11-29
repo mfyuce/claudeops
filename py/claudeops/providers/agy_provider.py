@@ -75,12 +75,16 @@ import threading
 import time
 from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg
+from ..sqlite_uri import ro_sqlite_uri
+from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _path_part_ok
 from ..atomic_json import LockError, atomic_write_json, file_lock
+from ..childgroup import _run_grouped
 from ..diaglog import diag_log
+from .. import preview
 from ..effort import sort_levels, split_tier
 from ..paths import CLAUDEOPS_DIR
 from ..settings import resolved_binary
+from .. import jsonbound as _jsonbound
 
 CONVERSATIONS_CACHE =os.path.expanduser("~/.gemini/antigravity-cli/cache/last_conversations.json")
 CONVERSATIONS_DIR = os.path.expanduser("~/.gemini/antigravity-cli/conversations")
@@ -213,22 +217,55 @@ def _load_agy_sids() -> Dict[str, str]:
         return {}
 
 
+_ABSENT = object()
+
+
+def _load_agy_sids_for_write() -> Optional[Dict[str, str]]:
+    """Yazımdan önce (kilit altında) okuma: belge yoksa `{}`; var ama okunamıyor, UTF-8/JSON değil, nesne değil ya da
+    geri yazılamıyorsa (eşlenmemiş vekil) None. `_load_agy_sids` bozuk belgeyi `{}` sayar: yazım ona dayanırsa öğrenilen bütün eşleşmeler yedeksiz ezilirdi."""
+    from .. import statedocs
+    bad: List[str] = []
+    data = statedocs.read_json("agy_sids", AGY_SIDS_JSON, _ABSENT, on_corrupt=bad.append)
+    if bad:
+        return None
+    if data is _ABSENT:
+        return None if os.path.lexists(AGY_SIDS_JSON) else {}      # var ama açılamıyor (izin, dizin)
+    if not isinstance(data, dict):
+        return None
+    try:
+        json.dumps(data, ensure_ascii=False).encode("utf-8")
+    except UnicodeEncodeError:
+        return None
+    return data
+
+
 def _remember_agy_sid(session_name: str, sid: str) -> None:
     """`extract_info()`'nun her discovery tick'inde çağırdığı öğrenme adımı —
     zaten aynı değer kayıtlıysa diske hiç yazmaz (4s'lik poll döngüsünde
-    gereksiz I/O yapmamak için)."""
+    gereksiz I/O yapmamak için). Var olan belge okunamıyorsa ya da nesne değilse HİÇ yazılmaz (`agy_sids_unreadable`
+    günlüğü): bozuk belge boş sayılıp ezilmez."""
+    if preview.active():            # kuru çalıştırmanın süreç taraması öğrenilen sid'i yazmaz
+        return
     if _load_agy_sids().get(session_name) == sid:
         return                      # ucuz yol: kilitsiz
     from .. import statedocs
     try:
         with file_lock(AGY_SIDS_JSON):  # oku-değiştir-yaz bütün kilit altında: eşzamanlı iki agy açılışı birbirinin kaydını silmez (SQL göçü Adım C)
-            known = _load_agy_sids()
+            known = _load_agy_sids_for_write()
+            if known is None:
+                diag_log("agy_sids_unreadable", name=session_name)
+                return
             if known.get(session_name) == sid:
                 return
             known[session_name] = sid
             statedocs.write_json("agy_sids", AGY_SIDS_JSON, known, writer=atomic_write_json)
     except LockError as e:          # keşif turu düşmesin: sonraki turda yeniden öğrenilir
         diag_log("agy_sids_lock_busy", error=str(e)[:200])
+
+
+def _conversation_db_exists(sid: str) -> bool:
+    """Konuşmanın veritabanı dosyası duruyor mu (kimlik tek yol parçası olmalı: mutlak/`../` kimlik dizinin dışını açmaz)."""
+    return _path_part_ok(sid) and os.path.isfile(os.path.join(CONVERSATIONS_DIR, f"{sid}.db"))
 
 
 def _sid_claimed_by_other(known: Dict[str, str], sid: str, session_name: str) -> bool:
@@ -241,9 +278,16 @@ def _sid_claimed_by_other(known: Dict[str, str], sid: str, session_name: str) ->
 class AgyProvider(CliProvider):
     name = "agy"
 
+    def wants_stuck_recovery(self) -> bool:
+        """TBD#441 (= a, 28 Kas): komut satırındaki konuşma kimliği CLI içinde `/new` ile bayatlayabilir ve canlı
+        konuşmayı gösteren yerel kanıt yok: otomatik takılma kurtarması kapalı, takılan oturumu sahip elle açar."""
+        return False
+
     def __init__(self) -> None:
-        self._cache_ts = 0.0
+        self._cache_ts: Optional[float] = None      # hiç denenmedi (0.0 açılıştan sonraki ilk TTL'de çekimi engelliyordu)
         self._cache_models: List[str] = []
+        self._state_lock = threading.Lock()
+        self._fetch_lock = threading.Lock()         # soğuk çekim: ikinci çağıran boş liste almaz, bekler
 
     def resolve_resume_id(self, cwd: str, in_use: FrozenSet[str] = frozenset(),
                           session_name: str = "") -> Optional[str]:
@@ -257,12 +301,13 @@ class AgyProvider(CliProvider):
         alternatif YOK, fresh başlanır (None)."""
         known = _load_agy_sids()
         own = known.get(session_name) if session_name else None
-        if own and own not in in_use:
+        # Öğrenilen kimlik yalnız metinse ve konuşmanın veritabanı hâlâ duruyorsa (silinmiş konuşma devralınmaz).
+        if isinstance(own, str) and own not in in_use and _conversation_db_exists(own):
             return own
         try:
             with open(CONVERSATIONS_CACHE, encoding="utf-8") as f:
-                data = json.load(f)
-        except (FileNotFoundError, json.JSONDecodeError, OSError):
+                data = _jsonbound.load(f)
+        except (OSError, ValueError, RecursionError):      # ValueError: bozuk JSON ve UTF-8 olmayan dosya
             return None
         if not isinstance(data, dict):
             return None
@@ -270,7 +315,10 @@ class AgyProvider(CliProvider):
         if not (isinstance(val, str) and val.strip()):
             return None
         sid = val.strip()
-        return None if sid in in_use else sid
+        # Önbellekteki kimlik BAŞKA ada öğrenilmişse alınmaz: o oturum kapalıyken konuşmasını yeni ad devralmasın.
+        if sid in in_use or _sid_claimed_by_other(known, sid, session_name):
+            return None
+        return sid
 
     def build_inner_command(self, cwd, model, permission_mode, effort,
                              resume_id, prompt, session_name, extra_args: Sequence[str] = ()) -> str:
@@ -364,8 +412,8 @@ class AgyProvider(CliProvider):
             # turu olmamış demektir.
             try:
                 with open(CONVERSATIONS_CACHE, encoding="utf-8") as f:
-                    cache = json.load(f)
-            except (FileNotFoundError, json.JSONDecodeError, OSError):
+                    cache = _jsonbound.load(f)
+            except (OSError, ValueError, RecursionError):      # ValueError: UTF-8 olmayan önbellek de keşif turunu düşürmesin
                 cache = {}
             cached = cache.get(cwd) if isinstance(cache, dict) else None
             if isinstance(cached, str) and cached.strip():
@@ -383,8 +431,12 @@ class AgyProvider(CliProvider):
 
     def _fetch_models(self) -> None:
         try:
-            out = subprocess.run([resolved_binary("agy"), "models"], capture_output=True, text=True,
-                                  timeout=5).stdout
+            done = _run_grouped([resolved_binary("agy"), "models"], capture_output=True, text=True,
+                                timeout=5)
+            if done.returncode != 0:        # başarısız komutun çıktısı liste sayılmaz: eski liste kalır
+                diag_log("models_fetch_failed", source="agy")
+                return
+            out = done.stdout
             # "agy models" gerçek satırlardan ÖNCE bir durum satırı basıyor
             # ("Fetching available models..." — tab YOK) — sadece gerçek
             # `id\tLabel` satırlarını al, yoksa bu satır ilk "model" gibi görünüp
@@ -393,23 +445,40 @@ class AgyProvider(CliProvider):
             if models:
                 self._cache_models = models
         except Exception:
-            pass  # eski (belki boş) cache kalır — status endpoint'i asla patlamasın
+            # eski (belki boş) cache kalır — status endpoint'i asla patlamasın; hata yutulmaz, günlüğe (sırsız) yazılır
+            diag_log("models_fetch_failed", source="agy")
 
     def model_choices(self) -> List[str]:
         now = time.monotonic()
-        if now - self._cache_ts > _MODELS_TTL:
-            # Denemeyi başarısız/boş olsa BİLE damgala — yoksa (agy sign-out/hata
-            # durumunda) `if models:` hiç tetiklenmez, _cache_ts sabit kalır ve TTL
-            # asla dolmadığı için panel her 4s status poll'unda yeniden subprocess
-            # çalıştırır (canlı yaşandı: agy sign-out olunca her poll'da ~1s'lik
-            # `agy models` çağrısı — TTL'nin var oluş amacını boşa çıkarıyordu).
-            self._cache_ts = now
-            if self._cache_models:
-                # bayat ama dolu önbellek: eskiyi HEMEN döndür, yenisini arka planda çek (/api/status her TTL'de ~1,4 sn
-                # takılmasın; 21 Kas ölçümü: soğuk/TTL sonrası çağrı `agy models` alt sürecini istek iş parçacığında bekliyordu)
-                threading.Thread(target=self._fetch_models, daemon=True, name="agy-models-refresh").start()
+        with self._state_lock:
+            due = self._cache_ts is None or now - self._cache_ts > _MODELS_TTL
+            if not due:
+                if self._cache_models:
+                    return self._cache_models
+                fetching = False
             else:
+                # Denemeyi başarısız/boş olsa BİLE damgala — yoksa (agy sign-out/hata
+                # durumunda) `if models:` hiç tetiklenmez, _cache_ts sabit kalır ve TTL
+                # asla dolmadığı için panel her 4s status poll'unda yeniden subprocess
+                # çalıştırır (canlı yaşandı: agy sign-out olunca her poll'da ~1s'lik
+                # `agy models` çağrısı — TTL'nin var oluş amacını boşa çıkarıyordu).
+                self._cache_ts = now
+                if self._cache_models:
+                    # bayat ama dolu önbellek: eskiyi HEMEN döndür, yenisini arka planda çek (/api/status her TTL'de ~1,4 sn
+                    # takılmasın; 21 Kas ölçümü: soğuk/TTL sonrası çağrı `agy models` alt sürecini istek iş parçacığında bekliyordu)
+                    stale = self._cache_models
+                    threading.Thread(target=self._fetch_models, daemon=True, name="agy-models-refresh").start()
+                    return stale
+                # soğuk: çekim kilidi durum kilidi altında alınır, arada gelen çağıran boş listeyle dönmez, bekler
+                fetching = self._fetch_lock.acquire(blocking=False)
+        if fetching:
+            try:
                 self._fetch_models()      # önbellek hiç yok (soğuk): bloklayarak çek
+            finally:
+                self._fetch_lock.release()
+        else:
+            with self._fetch_lock:        # soğuk çekim başka çağıranda sürüyor: bitmesini bekle (en çok çekim süre sınırı)
+                pass
         return self._cache_models
 
     def permission_modes(self) -> List[str]:
@@ -490,7 +559,8 @@ class AgyProvider(CliProvider):
             if len(parts) != 4:
                 continue
             group, metric, percent, reset_at = parts
-            if not percent.rstrip("%").isdigit():
+            pct = percent.rstrip("%")
+            if not (pct.isascii() and pct.isdigit()):     # yalnız ASCII rakam (`isdigit()` `²`, `①` da sayıyordu)
                 continue
             rows.append({
                 "label": f"{group} — {metric}",
@@ -506,7 +576,7 @@ class AgyProvider(CliProvider):
         muadili) `resolve_resume_id` ile cwd'den çözülür (aynı `--conversation`
         argümanının spawn-zamanındaki çözümü)."""
         conv_id = sid or self.resolve_resume_id(cwd)
-        if not conv_id:
+        if not _path_part_ok(conv_id):      # boş ya da `/` taşıyan kimlik: konuşma dizininin dışı açılmaz
             return []
         db_path = os.path.join(CONVERSATIONS_DIR, f"{conv_id}.db")
         if not os.path.isfile(db_path):
@@ -516,10 +586,11 @@ class AgyProvider(CliProvider):
             # aktif yazılıyor olabilir) yanlışlıkla dokunmak/var-olmayan bir
             # dosya yaratmak İSTENMİYOR (sqlite3.connect normal modda dosya
             # yoksa SESSİZCE boş bir dosya YARATIR — ro modu bunu da engeller).
-            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0)
+            conn = sqlite3.connect(ro_sqlite_uri(db_path), uri=True, timeout=2.0)
             try:
                 rows = conn.execute(
-                    "SELECT step_type, step_payload FROM steps WHERE step_type IN (?, ?, ?) ORDER BY idx",
+                    "SELECT step_type, step_payload FROM steps WHERE step_type IN (?, ?, ?) "
+                    "AND typeof(step_payload) = 'blob' ORDER BY idx",
                     (_STEP_TYPE_USER, _STEP_TYPE_ASSISTANT, _STEP_TYPE_CHECKPOINT),
                 ).fetchall()
             finally:
@@ -533,18 +604,21 @@ class AgyProvider(CliProvider):
         """`_transcript_steps` ile AYNI süzgeç/sözleşme, ama SONDAN BAŞA ve tembel: `last_exchange` yalnız son asistan+kullanıcı
         çiftini ister; bütün konuşmayı (büyük payload'lar) belleğe çekmek uzak hostta `mode=last`ı 13 sn'ye çıkarıyordu."""
         conv_id = sid or self.resolve_resume_id(cwd)
-        if not conv_id:
+        if not _path_part_ok(conv_id):      # boş ya da `/` taşıyan kimlik: konuşma dizininin dışı açılmaz
             return
         db_path = os.path.join(CONVERSATIONS_DIR, f"{conv_id}.db")
         if not os.path.isfile(db_path):
             return
         try:
-            conn = sqlite3.connect(f"file:{db_path}?mode=ro", uri=True, timeout=2.0)
+            conn = sqlite3.connect(ro_sqlite_uri(db_path), uri=True, timeout=2.0)
         except sqlite3.Error:
             return
         try:
             cur = conn.execute(
-                "SELECT step_type, step_payload FROM steps WHERE step_type IN (?, ?, ?) ORDER BY idx DESC",
+                # Yalnız BLOB yük çekilir: bozuk bir metin hücresi okunurken doğan hata, imleç bir satır önden okuduğu
+                # için ondan önceki sağlam satırı da düşürüyordu.
+                "SELECT step_type, step_payload FROM steps WHERE step_type IN (?, ?, ?) "
+                "AND typeof(step_payload) = 'blob' ORDER BY idx DESC",
                 (_STEP_TYPE_USER, _STEP_TYPE_ASSISTANT, _STEP_TYPE_CHECKPOINT),
             )
             for t, pl in cur:
@@ -598,7 +672,7 @@ class AgyProvider(CliProvider):
         id tutuyor, yani aynı klasördeki durmuş instance'ların hepsine aynı (en yeni) konuşmayı
         gösterir; öğrenme 2026-09-29'da eklendi, öncesinin adı yok → None → eski davranış."""
         sid = _load_agy_sids().get(session_name) if session_name else None
-        if isinstance(sid, str) and sid and os.path.isfile(os.path.join(CONVERSATIONS_DIR, f"{sid}.db")):
+        if isinstance(sid, str) and _conversation_db_exists(sid):
             return sid
         return None
 

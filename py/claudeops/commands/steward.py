@@ -13,7 +13,7 @@ Kullanım:
   py/cops steward projects [--phase planned]  # proje listesi
   py/cops steward cards [NAME] [--refresh]    # proje kartları (NAME: tek kartın tamamı); --refresh: şimdi yenile (panel üzerinden)
   py/cops steward set NAME [--phase planning] [--kind book] [--goal "..."] [--priority 2]
-                           [--cadence 240] [--note "..."] [--model m] [--effort e]
+                           [--cadence 240] [--note "..."] [--model m] [--effort e] [--only-task on|off]
                            [--host HOST [--force]]   # uzak proje (hosts.json adı; local = yerel): panel üzerinden
   py/cops steward skip NAME [--reason R]     # sıradaki idle/review maddesini ertele (durum değişmedikçe 6 sa tura girmez)
   py/cops steward handover NAME [--reason R]  # NAME'e devir (handover) başlat
@@ -189,6 +189,9 @@ def cmd_status(args) -> int:
         who = "BEYİN " if e["name"] == cfg.brain_name else ""
         print(f"API hatası: {who}{e['name']} ({_ago(e['since'])} beri, {e['nudges']} 'devam'"
               + (", BIRAKILDI" if e["gave_up"] else "") + ")")
+    only_task = sorted(n for n, p in projects.items() if p.only_task)
+    if only_task:
+        print(f"yalnız görev: {', '.join(only_task)}")
     remote = sorted(f"{p.name}@{p.host}" for p in projects.values() if p.host)
     if remote:
         print(f"uzak projeler: {', '.join(remote)}   uzak eylem: {'açık' if cfg.remote_actions else 'kapalı'}")
@@ -241,7 +244,8 @@ def cmd_projects(args) -> int:
     for p in rows:
         nxt = sw.card_one_liner(cards.get(p.name)) or p.goal
         h = f"{(p.host or 'local'):<12}" if remote else ""
-        print(f"{p.name:<24}{p.phase:<10}{h}{p.priority:>2} {p.cadence_minutes:>5} {_ago(p.last_visit):>6}  {nxt[:70]}")
+        flag = "[yalnız görev] " if p.only_task else ""
+        print(f"{p.name:<24}{p.phase:<10}{h}{p.priority:>2} {p.cadence_minutes:>5} {_ago(p.last_visit):>6}  {flag}{nxt[:70]}")
     return 0
 
 
@@ -293,7 +297,8 @@ def cmd_set(args) -> int:
         cur = sw.load_projects(paths=_sid(args)).get(args.name)
         args.note = merge_note(cur.notes if cur else "", args.append_note)
     fields = {"phase": args.phase, "kind": args.kind, "goal": args.goal, "priority": args.priority,
-              "cadence_minutes": args.cadence, "notes": args.note, "model": args.model, "effort": args.effort}
+              "cadence_minutes": args.cadence, "notes": args.note, "model": args.model, "effort": args.effort,
+              "only_task": getattr(args, "only_task", None)}
     if getattr(args, "host", None) is not None:
         # Host (uzak proje) PANEL üzerinden yazılır: "projenin çalışan oturumu var mı" ve uzak roster denetimi panelin
         # uzak host önbelleğine bakar (bu süreçte yok).
@@ -1252,6 +1257,8 @@ def register(sub):
     ps.add_argument("--append-note", dest="append_note", metavar="TEXT", help="eski notu koru, bu satırı sona ekle")
     ps.add_argument("--model")
     ps.add_argument("--effort")
+    ps.add_argument("--only-task", dest="only_task", choices=("on", "off"),
+                    help="yalnız görev: periyodik görevli projede TODO.md maddesi iş diye verilmez (boşta dürtme/erken açma/beyin direktifi yok)")
     ps.add_argument("--host", default=None, metavar="HOST",
                     help="oturumun çalıştığı host (hosts.json adı; local = yerel). Panel üzerinden yazılır")
     ps.add_argument("--force", action="store_true", help="--host: çalışan oturum denetimini atla")

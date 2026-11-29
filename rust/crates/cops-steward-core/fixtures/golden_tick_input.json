@@ -167,7 +167,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -194,7 +196,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -221,7 +225,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -248,7 +254,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -275,7 +283,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -302,7 +312,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -329,7 +341,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -356,7 +370,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -383,7 +399,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -404,7 +422,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -423,7 +442,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -442,7 +462,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -461,7 +482,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -480,7 +502,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -499,7 +522,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -518,7 +542,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760000000.0,
@@ -725,7 +750,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -752,7 +779,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -779,7 +808,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -806,7 +837,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -833,7 +866,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -860,7 +895,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -887,7 +924,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -914,7 +953,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -941,7 +982,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -962,7 +1005,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -981,7 +1025,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -1000,7 +1045,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -1019,7 +1065,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -1038,7 +1085,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -1057,7 +1105,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -1076,7 +1125,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760001200.0,
@@ -1283,7 +1333,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -1310,7 +1362,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -1337,7 +1391,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -1364,7 +1420,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -1391,7 +1449,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -1418,7 +1478,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -1445,7 +1507,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -1472,7 +1536,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -1493,7 +1559,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -1512,7 +1579,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -1531,7 +1599,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -1550,7 +1619,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -1569,7 +1639,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -1588,7 +1659,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -1607,7 +1679,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760002400.0,
@@ -1945,7 +2018,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -1972,7 +2047,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -1999,7 +2076,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -2026,7 +2105,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -2053,7 +2134,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -2080,7 +2163,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -2107,7 +2192,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -2134,7 +2221,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -2161,7 +2250,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -2182,7 +2273,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -2201,7 +2293,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -2220,7 +2313,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -2239,7 +2333,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -2258,7 +2353,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -2277,7 +2373,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -2296,7 +2393,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760000000.0,
@@ -2503,7 +2601,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -2530,7 +2630,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -2557,7 +2659,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -2584,7 +2688,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -2611,7 +2717,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -2638,7 +2746,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -2665,7 +2775,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -2692,7 +2804,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -2719,7 +2833,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -2740,7 +2856,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -2759,7 +2876,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -2778,7 +2896,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -2797,7 +2916,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -2816,7 +2936,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -2835,7 +2956,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -2854,7 +2976,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760001200.0,
@@ -3061,7 +3184,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -3088,7 +3213,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -3115,7 +3242,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -3142,7 +3271,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -3169,7 +3300,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -3196,7 +3329,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -3223,7 +3358,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -3250,7 +3387,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -3271,7 +3410,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -3290,7 +3430,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -3309,7 +3450,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -3328,7 +3470,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -3347,7 +3490,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -3366,7 +3510,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -3385,7 +3530,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760002400.0,
@@ -3723,7 +3869,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -3750,7 +3898,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -3777,7 +3927,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -3804,7 +3956,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -3831,7 +3985,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -3858,7 +4014,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -3885,7 +4043,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -3912,7 +4072,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -3939,7 +4101,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -3960,7 +4124,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -3979,7 +4144,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -3998,7 +4164,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -4017,7 +4184,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -4036,7 +4204,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -4055,7 +4224,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -4074,7 +4244,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760000000.0,
@@ -4281,7 +4452,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -4308,7 +4481,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -4335,7 +4510,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -4362,7 +4539,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -4389,7 +4568,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -4416,7 +4597,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -4443,7 +4626,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -4470,7 +4655,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -4497,7 +4684,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -4518,7 +4707,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -4537,7 +4727,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -4556,7 +4747,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -4575,7 +4767,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -4594,7 +4787,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -4613,7 +4807,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -4632,7 +4827,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760001200.0,
@@ -4839,7 +5035,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -4866,7 +5064,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -4893,7 +5093,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -4920,7 +5122,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -4947,7 +5151,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -4974,7 +5180,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -5001,7 +5209,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -5028,7 +5238,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -5049,7 +5261,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "ncs2": {
        "name": "ncs2",
@@ -5068,7 +5281,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "wifi5gppr": {
        "name": "wifi5gppr",
@@ -5087,7 +5301,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "zlkrn": {
        "name": "zlkrn",
@@ -5106,7 +5321,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "mkt": {
        "name": "mkt",
@@ -5125,7 +5341,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "a": {
        "name": "a",
@@ -5144,7 +5361,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       },
       "kitap": {
        "name": "kitap",
@@ -5163,7 +5381,8 @@
        "updated_at": 0.0,
        "host": "",
        "review_where": "",
-       "local_path": ""
+       "local_path": "",
+       "only_task": false
       }
      },
      "now": 1760002400.0,

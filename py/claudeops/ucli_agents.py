@@ -10,6 +10,7 @@ Güvenlik duruşu:
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import json
 import os
@@ -17,11 +18,14 @@ import re
 import secrets
 import threading
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, Iterator, List, Optional, Tuple
 
-from .atomic_json import atomic_write_json, atomic_write_text
+from .atomic_json import atomic_write_json, atomic_write_text, file_lock
 from .paths import CLAUDEOPS_DIR
+from . import preview
+from .preview import preview_only  # noqa: F401  (eski yol: `ucli_agents.preview_only`)
 from .settings import load_settings
+from . import jsonbound as _jsonbound
 
 STATE_FILE = os.path.join(CLAUDEOPS_DIR, "ucli_agents.json")
 TOKEN_DIR = os.path.join(CLAUDEOPS_DIR, "ucli_agent_tokens")
@@ -36,16 +40,6 @@ _CHILD_RE = re.compile(r"^(?P<parent>.+)_aj(?P<n>[1-9][0-9]*)$")
 _SAFE_NAME_RE = re.compile(r"\A[A-Za-z0-9][A-Za-z0-9_.-]{0,99}\Z")     # `$` sondaki satır sonunu da kabul ederdi
 
 _LOCK = threading.RLock()
-_PREVIEW = threading.local()
-
-
-class preview_only:
-    """Ön-doğrulama (kuru komut kurulumu): `issue_token` token ÜRETMEZ/dosya yazmaz (çalışan oturumun token'ı bozulmasın)."""
-    def __enter__(self):
-        _PREVIEW.on = True
-
-    def __exit__(self, *exc):
-        _PREVIEW.on = False
 _PANEL_PORT: Optional[int] = None
 
 
@@ -203,7 +197,7 @@ def _empty() -> Dict[str, Any]:
 def _load() -> Dict[str, Any]:
     try:
         with open(STATE_FILE, encoding="utf-8") as f:
-            data = json.load(f)
+            data = _jsonbound.load(f)
     except (OSError, ValueError):
         return _empty()
     if not isinstance(data, dict):
@@ -214,9 +208,40 @@ def _load() -> Dict[str, Any]:
     return data
 
 
+def _keep_corrupt_copy() -> None:
+    """Defter bozuksa (`_load` boş sayar) üzerine yazmadan ÖNCE `<defter>.corrupt-<özet>` kopyası (0600) bırak.
+    Okunamayan defter ya da yazılamayan kopya `OSError`: üzerine yazılmaz."""
+    try:
+        with open(STATE_FILE, "rb") as f:
+            raw = f.read()
+    except FileNotFoundError:
+        return
+    try:
+        data = _jsonbound.loads(raw.decode("utf-8"))
+        if isinstance(data, dict) and all(isinstance(data.get(k, {}), dict) for k in ("parents", "children")):
+            return
+    except (ValueError, RecursionError):
+        pass
+    copy = f"{STATE_FILE}.corrupt-{hashlib.sha256(raw).hexdigest()[:12]}"
+    try:
+        fd = os.open(copy, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o600)
+    except FileExistsError:
+        return
+    with os.fdopen(fd, "wb") as f:
+        f.write(raw)
+
+
 def _save(data: Dict[str, Any]) -> None:
+    _keep_corrupt_copy()
     os.makedirs(os.path.dirname(STATE_FILE), mode=0o700, exist_ok=True)
     atomic_write_json(STATE_FILE, data, mode=0o600)      # benzersiz tmp + O_EXCL|O_NOFOLLOW + fsync + replace (review cliops R-8)
+
+
+@contextlib.contextmanager
+def _writing() -> Iterator[None]:
+    """Oku-değiştir-yaz kilidi: süreç içi + süreçler arası (CLI ve panel aynı defteri yazar; kayıt kaybolmasın)."""
+    with _LOCK, file_lock(STATE_FILE):
+        yield
 
 
 def _digest(token: str) -> str:
@@ -242,12 +267,17 @@ def issue_token(session_name: str) -> str:
     dönen değer DOSYA YOLU (token'ın kendisi hiçbir yerde dönmez). Çocuk adı ya da güvensiz ad için ValueError."""
     if is_child_name(session_name):
         raise ValueError("child sessions do not get an agent token (depth 1)")
-    if getattr(_PREVIEW, "on", False):
+    if preview.active():      # kuru kurulum token ÜRETMEZ/dosya yazmaz (çalışan oturumun token'ı bozulmasın)
+        if not _SAFE_NAME_RE.match(session_name or ""):
+            raise ValueError("unsafe session name")      # gerçek koşuyla aynı red
         return token_file(session_name)
     token = secrets.token_hex(32)
-    with _LOCK:     # dosya + özet TEK kilitte: eşzamanlı iki çağrıda dosyadaki token ile kayıtlı özet ayrışmasın
-        path = _write_token_file(session_name, token)
+    with _writing():     # dosya + özet TEK kilitte: eşzamanlı iki çağrıda dosyadaki token ile kayıtlı özet ayrışmasın
+        _keep_corrupt_copy()      # kopyalanamıyorsa token dosyasına da dokunma
         data = _load()
+        if not isinstance(data["parents"].get(session_name, {}), dict):      # token yazılmadan ÖNCE reddet
+            raise TypeError("ucli_agents: üst oturum kaydı nesne değil; defteri düzelt")
+        path = _write_token_file(session_name, token)
         rec = data["parents"].setdefault(session_name, {})
         rec.update(sha256=_digest(token), issued=time.time())
         rec.setdefault("seq", 0)
@@ -272,7 +302,7 @@ def parent_for_token(token: str) -> Optional[str]:
 
 def revoke_parent(session_name: str) -> None:
     """Üst oturum kapandı: token dosyası silinir, özet düşer (çocuk kayıtları KALIR: status/result okunabilsin)."""
-    with _LOCK:
+    with _writing():
         if _SAFE_NAME_RE.match(session_name or ""):     # güvensiz ad (`../x`) dosya silmeye dönüşmesin
             try:
                 os.remove(token_file(session_name))
@@ -323,7 +353,7 @@ def reserve_child(parent: str, running: "set[str]", exists, fields: Dict[str, An
     `exists(name) -> bool`: ad başka yerde (instance kaydı vb.) kullanılıyorsa N atlanır. (ad, "") ya da (None, hata)."""
     if is_child_name(parent):
         return None, "an agent cannot start agents (depth limit 1)"
-    with _LOCK:
+    with _writing():
         data = _load()
         mine = {n: r for n, r in data["children"].items() if isinstance(r, dict) and r.get("parent") == parent}
         live = [n for n, r in mine.items() if is_live(r, running, n)]
@@ -353,7 +383,7 @@ def _prune(data: Dict[str, Any], parent: str) -> None:
 
 
 def update_child(name: str, **fields: Any) -> None:
-    with _LOCK:
+    with _writing():
         data = _load()
         rec = data["children"].get(name)
         if isinstance(rec, dict):

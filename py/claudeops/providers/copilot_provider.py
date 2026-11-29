@@ -101,7 +101,8 @@ import shlex
 import sqlite3
 from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg
+from ..sqlite_uri import ro_sqlite_uri
+from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _open_private_target
 from ..diaglog import diag_log
 from ..paths import shared_write_allowed
 from ..settings import byok_env_for, resolved_binary
@@ -118,6 +119,7 @@ SESSION_STORE_DB = os.path.expanduser("~/.copilot/session-store.db")
 # olduğu için dosya içeriği `export KEY=VALUE` satırları (shlex-quoted).
 from ..envnames import is_safe_env_name
 from ..atomic_json import atomic_write_text
+from .. import preview
 _BYOK_ENV_FILE = os.path.expanduser("~/.claude/claudeops/copilot_byok_env")
 _BYOK_ENV_MANAGED_MARKER = _BYOK_ENV_FILE + ".managed"  # bkz. ucli_provider.py'nin AYNI deseni
 
@@ -145,6 +147,8 @@ def _sync_byok_env_file() -> bool:
         if not same:
             diag_log("shared_key_readonly", file=os.path.basename(_BYOK_ENV_FILE))
         return same
+    if preview.active():      # gerçek koşunun döneceği cevap; dosyaya dokunulmaz
+        return bool(safe_env) or (not os.path.isfile(_BYOK_ENV_MANAGED_MARKER) and os.path.isfile(_BYOK_ENV_FILE))
     if not safe_env:
         if os.path.isfile(_BYOK_ENV_MANAGED_MARKER):
             for p in (_BYOK_ENV_FILE, _BYOK_ENV_MANAGED_MARKER):
@@ -154,11 +158,11 @@ def _sync_byok_env_file() -> bool:
                     pass
             return False
         return os.path.isfile(_BYOK_ENV_FILE)
-    fd = os.open(_BYOK_ENV_FILE, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600)
+    fd = _open_private_target(_BYOK_ENV_FILE)
     os.fchmod(fd, 0o600)  # retroactive: O_CREAT's mode arg only applies on FIRST creation
     with os.fdopen(fd, "w") as f:
         f.write(lines)
-    os.close(os.open(_BYOK_ENV_MANAGED_MARKER, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW, 0o600))
+    os.close(_open_private_target(_BYOK_ENV_MANAGED_MARKER))
     return True
 
 
@@ -215,9 +219,13 @@ _RESUME_SCAN_LIMIT = 500  # session-store.db tek dosya/hafif ama sınırsız tar
 # aksine tek bir "Plan" satırı var (hesap tek bir AI-Credit havuzu kullanıyor
 # gibi duruyor) — o yüzden claude'un çok-satır-tarama döngüsüne gerek yok,
 # tek geçişte iki regex yeterli.
-_USAGE_PLAN_RE = re.compile(r"Plan\s+\S*\s*(\d+)%\s*used")
-_USAGE_FRACTION_RE = re.compile(r"([\d,]+\s*/\s*[\d,]+\s*AIC)")
+_USAGE_PLAN_RE = re.compile(r"Plan\s+\S*?\s*([0-9]+)%\s*used")      # tembel çubuk: `■■50%` baş rakamları yutulmasın
+_USAGE_FRACTION_RE = re.compile(r"([0-9,]+\s*/\s*[0-9,]+\s*AIC)")
 _USAGE_RESET_RE = re.compile(r"resets\s+in\s+([^\n•]+?)\s*(?:\n|$)")
+
+
+# `trustedFolders` dizisini gezen sözcükler: dize (içindeki `]` dizi sonu DEĞİL), JSONC yorumu, dizi sonu.
+_TRUST_TOKEN_RE = re.compile(r'''"(?:\\.|[^"\\\n])*"|//[^\n]*|/\*.*?\*/|\]''', re.S)
 
 
 def trust_folder(cwd: str, config_path: Optional[str] = None) -> bool:
@@ -226,15 +234,24 @@ def trust_folder(cwd: str, config_path: Optional[str] = None) -> bool:
     metin üzerinde yalnız diziye bir giriş eklenir; anahtar yoksa dokunulmaz. True = yazıldı."""
     path = config_path or os.path.join(os.environ.get("COPILOT_HOME") or os.path.expanduser("~/.copilot"), "config.json")
     try:
-        if not cwd or not os.path.isabs(cwd):
+        if preview.active() or not cwd or not os.path.isabs(cwd):
             return False
         with open(path, encoding="utf-8") as f:
             text = f.read()
         m = re.search(r'"trustedFolders"\s*:\s*\[', text)
-        if not m or json.dumps(cwd) in text[m.end():text.find("]", m.end())]:
+        if not m:
             return False
-        rest = text[m.end():text.find("]", m.end())]
-        # yalnız yorum içeren dizi boş sayılır (sonda virgül kalmasın); dizgi içindeki `//` yorum değildir
+        entries, end = [], None
+        for token in _TRUST_TOKEN_RE.finditer(text, m.end()):
+            if token.group() == "]":
+                end = token.start()
+                break
+            if token.group().startswith('"'):
+                entries.append(token.group())
+        if end is None or any(json.loads(e) == cwd for e in entries):      # kapanmayan liste: dokunma
+            return False
+        rest = text[m.end():end]
+        # yalnız yorum içeren dizi boş sayılır (sonda virgül kalmasın); dizgi içindeki `//` yorum değildir (main `4e3b512a`)
         bare = re.sub(r'"(?:\\.|[^"\\])*"|//[^\n]*|/\*.*?\*/', lambda x: x.group(0) if x.group(0).startswith('"') else "", rest, flags=re.S)
         sep = "," if bare.strip() else ""
         new = text[:m.end()] + "\n    " + json.dumps(cwd) + sep + text[m.end():]
@@ -248,7 +265,17 @@ def _connect_ro() -> sqlite3.Connection:
     # mode=ro: SADECE okuma — copilot'un kendi canlı DB'sine (aktif yazılıyor
     # olabilir) yanlışlıkla dokunmak/var-olmayan bir dosya yaratmak İSTENMİYOR
     # (agy_provider.py'deki AYNI gerekçe/desen).
-    return sqlite3.connect(f"file:{SESSION_STORE_DB}?mode=ro", uri=True, timeout=2.0)
+    return sqlite3.connect(ro_sqlite_uri(SESSION_STORE_DB), uri=True, timeout=2.0)
+
+
+def _cell_value(value):
+    """`hücre or ""`; BLOB hücre geçerli UTF-8 ise metin, değilse boş (`bytes` panel yanıtını JSON'a yazılamaz kılıyordu)."""
+    if isinstance(value, bytes):
+        try:
+            return value.decode("utf-8")
+        except UnicodeDecodeError:
+            return ""
+    return value or ""
 
 
 class CopilotProvider(CliProvider):
@@ -277,6 +304,8 @@ class CopilotProvider(CliProvider):
         for sid, raw_cwd in rows:
             if not raw_cwd or os.path.normpath(os.path.abspath(str(raw_cwd))) != target:
                 continue
+            if not isinstance(sid, str) or not sid:
+                return None     # en yeni uyan satırda metin kimlik yok: taze konuşma, eskiye bakılmaz
             if sid in in_use:
                 continue
             return sid
@@ -388,7 +417,7 @@ class CopilotProvider(CliProvider):
         fm = _USAGE_FRACTION_RE.search(text, m.end())
         rm = _USAGE_RESET_RE.search(text, m.start(), m.end() + 120)      # "resets in 11 days" aynı satırda (yüzdenin hemen yanında)
         detail = fm.group(1) if fm else ""
-        if rm:
+        if rm and rm.group(1).strip():      # `resets in` sonrası yalnız boşluk: ayrıntıya girmez
             detail = (detail + " · " if detail else "") + "resets in " + rm.group(1).strip()
         return [{"label": "Plan (AI Credits)", "percent": m.group(1), "detail": detail}]
 
@@ -417,7 +446,7 @@ class CopilotProvider(CliProvider):
                 conn.close()
         except sqlite3.Error:
             return []
-        return [(u or "", a or "") for u, a in rows]
+        return [(_cell_value(u), _cell_value(a)) for u, a in rows]
 
     def live_context(self, cwd: str, sid: Optional[str]) -> Optional[int]:
         """`assistant_usage_events`te oturumun ANA ajanının (`agent_id IS NULL`; alt ajanlar sayılmaz) son isteğinin
@@ -435,7 +464,12 @@ class CopilotProvider(CliProvider):
                 conn.close()
         except sqlite3.Error:
             return None
-        return int(row[0]) if row and row[0] else None
+        if not row or not row[0]:
+            return None
+        try:
+            return int(row[0])
+        except (ValueError, OverflowError, TypeError):      # sayı olmayan metin/BLOB, sonsuz: bilinmiyor
+            return None
 
     def last_exchange(self, cwd: str, sid: Optional[str]) -> Optional[Dict[str, str]]:
         # claude/agy/codex'le AYNI "her zaman dict, None değil" sözleşmesi — None

@@ -26,6 +26,7 @@ def check_session(v: Any, proj: Any, state: Dict[str, Any], cfg: sw.Config, now:
     `ctx`: {open_q: {proje}, answer_pending: {proje}, review: {proje: neden}, jobs: {proje}}."""
     txt = getattr(v, "last_assistant", "") or ""
     proj_name = v.project
+    only_task = proj is not None and proj.only_task
     sn = sw.marker_next_work(txt)
     try:
         n_open = int(open_work(proj_name) or 0) if open_work is not None else 0
@@ -35,14 +36,17 @@ def check_session(v: Any, proj: Any, state: Dict[str, Any], cfg: sw.Config, now:
     none_stated = sw.next_none_stated(txt)
     # sahip 14 Kas (TBD#185): TODO'da sahipsiz açık madde varsa oturum 'yok' dese de kapatma, triage'a bırak
     no_work = (not sn) and n_open <= 0 and (not note_hint or none_stated)
+    if only_task:      # yalnız görev: TODO/not/STEWARD-NEXT'i kimse dürtmez; açık kalırsa sıradaki periyodik tur hiç açılmaz
+        no_work = True
     since = float(getattr(v, "last_activity", 0) or 0)
     idle_min = (now - since) / 60.0 if since > 0 else 0.0
     min_idle = float(getattr(cfg, "no_work_close_minutes", 30) or 30)
-    review_why = (ctx.get("review") or {}).get(proj_name, "")
+    review_why = "" if only_task else (ctx.get("review") or {}).get(proj_name, "")      # yalnız görev: bulgu/ders ona iletilmez
     session_asked = any(m in txt for m in SESSION_ASK_MARKERS)
     # 'sahipte' metni kayıtlı soru olmadan susturur (21 Kas): tek seferlik dürtme gittiyse ve oturum ondan SONRA yine boşta ise engel değil
     onudge = (state.get("owner_claim_nudge") or {}).get(proj_name) or {}
-    owner_claim_blocks = sw.owner_wait(txt) and not (onudge and onudge.get("session") == v.name and since > float(onudge.get("at") or 0))
+    owner_claim_blocks = (not only_task and sw.owner_wait(txt)      # yalnız görev: "kayıtlı soru yok" dürtmesi yok, engel de olmaz
+                          and not (onudge and onudge.get("session") == v.name and since > float(onudge.get("at") or 0)))
     # sahip 21 Kas: KAYITLI açık soru N sa'ten uzun açıksa (uzakgoz 415 dk, menzilui 291 dk boşta kaldı) kapatmayı süresiz engellemez;
     # soru açık kalır, cevap gelince answer_pending -> plan_no_work_reopen oturumu yeniden açar. answer_pending engel KALIR.
     open_q_hours = float(getattr(cfg, "no_work_open_q_hours", 2.0) or 0)
@@ -178,6 +182,8 @@ def plan_no_work_reopen(projects: Dict[str, Any], state: Dict[str, Any], now: fl
         qid = ""
         if name in (ctx.get("answer_pending") or {}):
             trig, qid = "answer", str((ctx.get("answer_pending") or {}).get(name) or "")
+        elif p.only_task:
+            pass                # yalnız görev: yalnız sahip cevabı yeniden açar (review/TODO tetiği yok)
         elif (ctx.get("review") or {}).get(name) and (ctx.get("review") or {}).get(name) != RUNNING_REVIEW:
             # Koşan review YALNIZ kapatmayı engeller; yeniden açma tetiği iletilecek bulgu/ders/ilerletme olur (14 Kas: koşu başladı diye 2 kez boşa açıldı)
             trig = "review:" + str(ctx["review"][name])

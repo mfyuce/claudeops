@@ -14,7 +14,7 @@ import threading
 import time
 from typing import Any, Optional
 
-from . import atomic_json
+from . import atomic_json, jsonbound
 
 MODES = ("files", "dual", "db")
 _CACHE = {"at": 0.0, "mode": "files"}
@@ -35,7 +35,7 @@ def backend() -> str:
             from .paths import CLAUDEOPS_DIR
             path = os.path.join(CLAUDEOPS_DIR, "settings.json")
             with open(path, encoding="utf-8") as f:
-                v = str((json.load(f) or {}).get("store_backend") or "").strip().lower()
+                v = str((jsonbound.load(f) or {}).get("store_backend") or "").strip().lower()      # derin belge: `ValueError`
             if v in MODES:
                 mode = v
             _CACHE["good"] = (path, mode)

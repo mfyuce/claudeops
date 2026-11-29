@@ -572,6 +572,9 @@ impl fmt::Display for UpsertError {
             UpsertError::BadType(n) if P_PROJECT_TEXT_FIELDS.contains(&n.as_str()) => {
                 write!(f, "bad field type: {n} (expected a string)")
             }
+            UpsertError::BadType(n) if n == "only_task" => {
+                write!(f, "bad field type: {n} (expected a boolean: on|off)")
+            }
             UpsertError::BadType(n) => write!(f, "bad field type: {n}"),
             UpsertError::Missing(n) => write!(f, "project {} no longer exists", pyc::repr_str(n)),
         }
@@ -631,6 +634,7 @@ fn apply_field(p: &mut Project, key: &str, v: &Value, ctx: &UpsertContext<'_>) -
                 p.local_path = path;
             }
         }
+        "only_task" => p.only_task = identity::coerce_bool(v).ok_or_else(bad)?,
         "goal" => p.goal = text()?,
         "model" => p.model = text()?,
         "effort" => p.effort = text()?,

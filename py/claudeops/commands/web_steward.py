@@ -3241,6 +3241,8 @@ def _enrich_item(it: Dict[str, Any], projects: Dict[str, sw.Project],
     out = dict(it)
     if proj is not None:
         out.update({"phase": proj.phase, "kindp": proj.kind, "goal": proj.goal, "last_directive": proj.last_directive})
+        if proj.only_task:
+            out["only_task"] = True      # beyin tur girdisi: bu projeye direktif gönderilemez (yalnız açık projede anahtar var)
     if remote:
         out["host"] = remote
     cwd = "" if remote else ((s.cwd if s is not None else "") or _project_cwd(name))
@@ -3276,7 +3278,7 @@ GENERIC_DOC_CHARS = 6000     # generic iş listesi için TODO.md/TOBEDECIDED.md 
 def _attach_backlog(it: Dict[str, Any], projects: Dict[str, sw.Project]) -> None:
     """generic tur maddesine `backlog` ({auto, decide}) ekle: kart + YEREL TODO.md/TOBEDECIDED.md başı. Uzak projede
     yerel dosya sistemi okunmaz (yalnız kart). Proje dışı madde (fikir, genel soru) dokunulmaz."""
-    if it.get("kind") in ("idea", "routine", "ask") or it.get("name") not in projects:
+    if it.get("kind") in ("idea", "routine", "ask") or it.get("name") not in projects or projects[it["name"]].only_task:
         return
     name = str(it["name"])
     todo = tbd = ""
@@ -3704,8 +3706,8 @@ def _remote_respawn(name: str, host: str, project: Optional[sw.Project], cfg: sw
         rt.refresh(host)
     if note:       # D24: devir süresi READY FOR HANDOVER'sız doldu, eski oturumun son metni ilk yönergeye eklenir
         sw.log_event("ho_expired_card_note", paths=paths, name=name, host=host, chars=len(note))
-    res = _give_directive(project, note, reason="respawn", session_name=str(res.get("name") or ""), cfg=cfg,
-                          start_if_stopped=False, host=host, rt=rt, actor="engine")
+    res = _give_directive(project, sw.respawn_note(project, note, cfg.lang), reason="respawn", session_name=str(res.get("name") or ""),
+                          cfg=cfg, start_if_stopped=False, host=host, rt=rt, actor="engine")
     if not res.get("ok"):
         return failed("directive", res)
     sw.log_event("remote_respawn", paths=paths, name=name, host=host, step="done", ok=True)
@@ -3810,7 +3812,7 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         note = str((action.payload or {}).get("card_note") or "")
         if note:
             sw.log_event("ho_expired_card_note", paths=cfg.sid, name=name, chars=len(note))
-        return _give_directive(p, note, reason="respawn", session_name=name, cfg=cfg, host="")
+        return _give_directive(p, sw.respawn_note(p, note, cfg.lang), reason="respawn", session_name=name, cfg=cfg, host="")
     if k == "start":
         p = projects.get(name)
         if p is None:
@@ -3834,7 +3836,7 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             # açılış tetikleyicileri var) paused yapar; cadence'lı VE `periodic` etiketli projede periyodik tur sürer (28 Kas, buweb: 12 saatlik tur
             # ölmüştü; sahip q20261128_213941_c6a7 = c: yalnız cadence yetmez, insanın atadığı etiket gerekir).
             periodic = (reason == snw.NO_WORK_REASON and cur is not None and cur.cadence_minutes > 0
-                        and "periodic" in labels.labels_of(str(pz["project"])))
+                        and (cur.only_task or "periodic" in labels.labels_of(str(pz["project"]))))      # yalnız görev = periyodik tur
             to_paused = reason == snw.NO_WORK_REASON and not periodic
             tag = "paused" if to_paused else "kapandı"
             note = ((cur.notes + "\n") if cur is not None and cur.notes else "") + f"[{tag} {time.strftime('%Y-%m-%d %H:%M')}] {reason}"
@@ -4033,10 +4035,15 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             sw.upsert_project(str(action.payload["project"]), paths=paths, phase="paused")   # iş yok: proje paused (devir/kapanıştan SONRA)
         if res.get("ok") and action.payload.get("marker") == "turn_failed" and action.payload.get("project"):
             # D1: ardışık başarısız turlar (örn. HTTP 404): kapatıldı; sahibe TEK soru (model/uç nokta/anahtar sorunu olabilir)
+            if action.payload.get("pause"):
+                what = ("dürtmeyi kestim, oturumu kapattım ve projeyi paused yaptım (aksi halde cadence aynı hatalı oturumu yeniden açardı). "
+                        "Model/uç nokta/anahtar ayarı mı bozuk? Öneri: ayarı düzelt, sonra `steward set <proje> --phase planned`.")
+            else:      # yalnız görev: faz değişmez
+                what = ("oturumu kapattım; proje 'yalnız görev' olduğu için fazı değiştirmedim, sıradaki periyodik tur yeniden açar. "
+                        "Model/uç nokta/anahtar ayarı mı bozuk? Öneri: ayarı düzelt.")
             sw.add_question(str(action.payload["project"]),
                             f"{name} oturumu ardışık {action.payload.get('n')} başarısız model turu verdi (HTTP hatası/'This turn failed'); "
-                            "dürtmeyi kestim, oturumu kapattım ve projeyi paused yaptım (aksi halde cadence aynı hatalı oturumu yeniden açardı). "
-                            "Model/uç nokta/anahtar ayarı mı bozuk? Öneri: ayarı düzelt, sonra `steward set <proje> --phase planned`.", source="engine", paths=paths)
+                            + what, source="engine", paths=paths)
         return res
     if k == "nudge":                  # API hatasında takılan oturuma tek satır "devam" (alt ajan/etkinlik denetimi plan_tick'te yapıldı)
         if host:
@@ -6479,7 +6486,7 @@ def http_project_upsert(data: Dict[str, Any], sid: str = "default") -> Dict[str,
         return {"ok": False, "error": "brain cannot create a new project with steward_set_project; "
                                       "use steward_register_project (or ask the owner)"}
     fields = {k: data.get(k) for k in ("phase", "kind", "goal", "priority", "cadence_minutes", "notes", "model", "effort",
-                                        "host") if k in data}
+                                        "host", "only_task") if k in data}
     old = sw.load_projects(sid).get(name)
     old_host = old.host if old is not None else ""
     if "model" in fields or "effort" in fields:
@@ -6494,6 +6501,10 @@ def http_project_upsert(data: Dict[str, Any], sid: str = "default") -> Dict[str,
             sw.log_event("project_denied", paths=sid, actor="brain", name=name, field="host")
             return {"ok": False, "error": "brain cannot change a project's host (ask the owner)"}
         fields["host"] = sw.normalize_host(fields["host"])
+    if "only_task" in fields and data.get("actor") == "brain":
+        # "Yalnız görev" sahibin kararı: beyin kapatıp projeye yeniden TODO işi veremesin.
+        sw.log_event("project_denied", paths=sid, actor="brain", name=name, field="only_task")
+        return {"ok": False, "error": "brain cannot change a project's only_task setting (ask the owner)"}
     if (data.get("actor") == "brain" and old is not None and old.phase in sw.ACTIVE_PHASES
             and fields.get("phase") in ("idea", "paused", "done")):
         # idea/done: sahibin ya da kanıtlı STEWARD-DONE'ın işi (27 Eki: 4 proje paused'a çekilip oturumları kapandı).
@@ -7495,14 +7506,22 @@ def _brain_directive_blocks(name: str, data: Dict[str, Any], sid: str, projects:
         return None
     if steward_config(sid).drain or quota_blocks_target(name, steward_config(sid)) or sw.panic_active():
         return {"ok": False, "error": "draining: the steward takes no new work (human turned 'drain' on)", "code": "draining"}
-    if not _name_host(name):
-        why = _brain_directive_defer(name, sid, str(data.get("text") or ""))
-        if why:
-            return why
     if projects is None:
         projects = sw.load_projects(sid)
     p = _project_for_session(name, projects, _world(sid))
     pname = p.name if p is not None else name
+    # Yalnız görev: beyin kendi inisiyatifiyle iş veremez (sahip cevabı motor yoluyla gider). Ad, sahibin elle açtığı oturuma
+    # çözülse bile (`p` None) projenin ad kuralı (`sw._project_key`) denetlenir.
+    own = p if p is not None else projects.get(sw._project_key(name, projects) or "")
+    if own is not None and own.only_task:
+        sw.log_event("directive_denied", paths=sid, name=name, project=own.name, reason="only_task")
+        return {"ok": False, "code": "only_task",
+                "error": f"only_task: project {own.name} runs only its periodic task; the brain cannot send it directives "
+                         "(the owner can; owner answers are delivered by the engine)"}
+    if not _name_host(name):
+        why = _brain_directive_defer(name, sid, str(data.get("text") or ""))
+        if why:
+            return why
     denied = sw.load_state(sw.paths_for(sid)).get("brain_denied") or {}
     q = sw.owner_pending_block({name, pname}, sw.load_questions(sw.paths_for(sid)), denied) if denied else None
     if q is not None:
@@ -8962,8 +8981,9 @@ def auto_review_verify(cfg: sw.Config, now: Optional[float] = None) -> Optional[
     waiting = {str(v.get("project")) for v in data.values()
                if isinstance(v, dict) and v.get("state") == "verify_sent"
                and t - float(v.get("verify_sent_at") or 0) < AUTO_VERIFY_STALE_SECONDS}
+    skip = {n for sid_ in steward_ids() for n, pr in sw.load_projects(sid_).items() if pr.only_task}   # yalnız görev: doğrulama = yeni iş
     projects = sorted({str(v.get("project")) for v in data.values()
-                       if isinstance(v, dict) and v.get("state") == "new" and v.get("project")} & enabled - waiting)
+                       if isinstance(v, dict) and v.get("state") == "new" and v.get("project")} & enabled - waiting - skip)
     for proj in projects[:AUTO_VERIFY_TRIES]:
         if web_review.self_verify_running(proj):
             continue

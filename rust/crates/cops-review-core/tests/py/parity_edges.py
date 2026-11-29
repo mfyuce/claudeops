@@ -488,6 +488,12 @@ class TestEdges(unittest.TestCase):
         with open(os.path.join(d, "q/evren/glm/ts/bad.usage.jsonl"), "wb") as f:
             f.write(("\n".join(odd) + "\n").encode() + b"\xff\n" + odd[4].encode() + b"\r\n")
         rv.usage_summary(d, "q")
+        # satır sınırları (rs-prov 28 Kas): 16 MiB'ı aşan ve 512 kattan derin satır atlanır, sonraki kayıt sayılır
+        with open(os.path.join(d, "q/evren/glm/ts/bad.usage.jsonl"), "wb") as f:
+            f.write(b"[" * 100000 + b"]" * 100000 + b"\n" + odd[4].encode() + b"\n")
+            f.write(b'{"event": "request", "seconds": 1, "pad": "' + b"x" * (17 << 20) + b'"}\n' + odd[4].encode() + b"\r")
+            f.write(b"[" * 600 + b"]" * 600 + b"\r" + odd[4].encode())
+        rv.usage_summary(d, "q")
         rv.usage_cost_usd(os.path.join(d, "q/evren/glm/ts/bad.usage.jsonl"), "m")
 
 
@@ -639,6 +645,25 @@ class TestNonFinite(unittest.TestCase):
             rv.next_review({"projects": {"p": {"enabled": True}}},
                            {"pairs": {rv.pair_key("p", T): {"status": "error", "attempts": b, "started_at": b,
                                                             "finished_at": b, "retry_at": b}}}, [T], 200.0)
+
+    def test_usage_counter_bounds(self):
+        """Geçersiz sayaç (`_usage_number`: bool, negatif, 1e15 üstü) toplanmaz; sınır değerleri ve FIFO iki tarafta aynı."""
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        vals = (True, False, -1, -0.0, 0, 1e15, 10 ** 15, 10 ** 15 + 1, 1e15 * 1.0000001, 2 ** 63, 12.5, None, [1], {"a": 1})
+        path = d + "/u.usage.jsonl"
+        with open(path, "w") as f:
+            for v in vals:
+                for k in ("input_tokens", "prompt_tokens", "output_tokens", "completion_tokens", "cache_read_input_tokens",
+                          "cached_tokens", "cache_creation_input_tokens", "cache_write_tokens"):
+                    f.write(json.dumps({"t": 9, "usage": {k: v, "output_tokens": 3}}) + "\n")
+                    f.write(json.dumps({"t": 9, "usage": {k: v, "prompt_tokens": 50, "cached_tokens": 10}}) + "\n")
+        for model in ("", "sonnet-5-5"):
+            rv.usage_cost_usd(path, model)
+        os.mkfifo(d + "/p.usage.jsonl")
+        rv.usage_cost_usd(d + "/p.usage.jsonl", "m")
+        os.mkdir(d + "/dir.usage.jsonl")
+        rv.usage_cost_usd(d + "/dir.usage.jsonl", "m")
 
 
 class TestRealData(unittest.TestCase):

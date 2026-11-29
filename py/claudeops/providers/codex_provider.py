@@ -35,9 +35,10 @@ import shlex
 import time
 from typing import Dict, FrozenSet, List, Optional, Sequence
 
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg
+from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _path_part_ok
 from ..effort import sort_levels
 from ..settings import resolved_binary
+from .. import jsonbound as _jsonbound
 
 CODEX_HOME =os.path.expanduser("~/.codex")
 SESSIONS_DIR = os.path.join(CODEX_HOME, "sessions")
@@ -112,14 +113,29 @@ def _session_meta(path: str) -> Optional[dict]:
     """Rollout dosyasının İLK satırı (session_meta) — cwd eşleşmesi için tek satır
     okumak yeterli, tüm dosyayı (görüşme geçmişi dahil) parse etmeye gerek yok."""
     try:
-        with open(path, encoding="utf-8") as f:
+        # `surrogateescape`: okuma tamponundaki SONRAKİ satırın bozuk baytı ilk satırı düşürmesin; ilk satırın kendisi
+        # bozuksa `encode` `UnicodeEncodeError` (ValueError) verir.
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
             first = f.readline()
-        d = json.loads(first)
-        if d.get("type") == "session_meta":
-            return d.get("payload") or {}
-    except (OSError, json.JSONDecodeError):
-        pass
+        first.encode("utf-8")
+        d = _jsonbound.loads(first)
+    except (OSError, ValueError, RecursionError):      # ValueError: bozuk JSON VE UTF-8 olmayan satır (tek bozuk dosya aramayı düşürmesin)
+        return None
+    if isinstance(d, dict) and d.get("type") == "session_meta":
+        payload = d.get("payload")
+        return payload if isinstance(payload, dict) and payload else None    # nesne olmayan payload aday değil
     return None
+
+
+def _rollout_sid_matches(path: str, sid: str) -> bool:
+    """Dosya adının sonundaki konuşma kimliği TAM `sid` mi (kimliksiz adda `{sid}.jsonl` ya da `-{sid}.jsonl`). Eskiden
+    `*{sid}.jsonl` glob'uydu: kısmi kimlik ya da joker başka konuşmanın dosyasını veriyordu."""
+    name = os.path.basename(path)
+    m = _ROLLOUT_UUID_RE.search(name)
+    if m:
+        return m.group(1) == sid
+    stem = name[:-len(".jsonl")]
+    return stem == sid or stem.endswith("-" + sid)
 
 
 def _codex_text(content) -> str:
@@ -133,7 +149,13 @@ def _codex_text(content) -> str:
         return ""
     parts = [b.get("text", "") for b in content
              if isinstance(b, dict) and b.get("type") in ("input_text", "output_text")]
-    return "\n\n".join(p for p in parts if p)
+    return "\n\n".join(p for p in parts if isinstance(p, str) and p)
+
+
+def _codex_item(row: dict) -> dict:
+    """`response_item` satırının `payload` nesnesi; başka satırda ya da nesne olmayan `payload`da boş sözlük."""
+    payload = row.get("payload") if row.get("type") == "response_item" else None
+    return payload if isinstance(payload, dict) else {}
 
 
 def _is_real_codex_user_text(text: str) -> bool:
@@ -148,8 +170,13 @@ def _is_real_codex_user_text(text: str) -> bool:
 class CodexProvider(CliProvider):
     name = "codex"
 
+    def wants_stuck_recovery(self) -> bool:
+        """TBD#441 (= a, 28 Kas): komut satırındaki konuşma kimliği CLI içinde `/new` ile bayatlayabilir ve canlı
+        konuşmayı gösteren yerel kanıt yok: otomatik takılma kurtarması kapalı, takılan oturumu sahip elle açar."""
+        return False
+
     def __init__(self) -> None:
-        self._cache_ts = 0.0
+        self._cache_ts: Optional[float] = None      # hiç okunmadı (0.0 açılıştan sonraki ilk TTL'de okumayı engelliyordu)
         self._cache_models: List[str] = []
 
     def resolve_resume_id(self, cwd: str, in_use: FrozenSet[str] = frozenset(),
@@ -170,7 +197,9 @@ class CodexProvider(CliProvider):
                 continue
             m = _ROLLOUT_UUID_RE.search(os.path.basename(path))
             sid = m.group(1) if m else (payload.get("id") or payload.get("session_id"))
-            if sid and sid in in_use:
+            if not isinstance(sid, str) or not sid:
+                return None     # en yeni uyan dosyada metin kimlik yok: taze konuşma, eskiye bakılmaz
+            if sid in in_use:
                 continue
             return sid
         return None
@@ -245,20 +274,20 @@ class CodexProvider(CliProvider):
 
     def model_choices(self) -> List[str]:
         now = time.monotonic()
-        if now - self._cache_ts > _MODELS_TTL:
+        if self._cache_ts is None or now - self._cache_ts > _MODELS_TTL:
             # Denemeyi başarısız/boş olsa BİLE damgala — agy_provider'daki aynı gerekçe:
             # yoksa TTL asla dolmaz, panel her 4s status poll'unda yeniden dosya okur.
             self._cache_ts = now
             try:
                 with open(MODELS_CACHE, encoding="utf-8") as f:
-                    data = json.load(f)
+                    data = _jsonbound.load(f)
                 listed = [m for m in data.get("models", [])
                           if m.get("visibility") == "list" and m.get("slug")]
                 listed.sort(key=lambda m: m.get("priority", 999))
                 slugs = [m["slug"] for m in listed]
                 if slugs:
                     self._cache_models = slugs
-            except (OSError, json.JSONDecodeError, TypeError, AttributeError):
+            except (OSError, ValueError, RecursionError, TypeError, AttributeError):    # ValueError: UTF-8 olmayan belge de
                 pass  # eski (belki boş) cache kalır — status endpoint'i asla patlamasın
         return self._cache_models or FALLBACK_MODELS
 
@@ -278,14 +307,14 @@ class CodexProvider(CliProvider):
             return None
         try:
             with open(MODELS_CACHE, encoding="utf-8") as f:
-                data = json.load(f)
+                data = _jsonbound.load(f)
             for m in data.get("models", []):
                 if m.get("slug") != model:
                     continue
                 raw = [x.get("effort") if isinstance(x, dict) else x
                        for x in (m.get("supported_reasoning_levels") or [])]
                 return sort_levels(lv for lv in raw if isinstance(lv, str)) or None
-        except (OSError, json.JSONDecodeError, TypeError, AttributeError):
+        except (OSError, ValueError, RecursionError, TypeError, AttributeError):    # ValueError: UTF-8 olmayan belge de
             return None
         return None
 
@@ -314,15 +343,22 @@ class CodexProvider(CliProvider):
             pass
         return n
 
+    def _exact_rollout(self, sid: Optional[str]) -> Optional[str]:
+        """Konuşma kimliği TAM `sid` olan rollout dosyası; yoksa None (cwd'ye ve mtime'a bakmaz)."""
+        if _path_part_ok(sid):
+            for path in glob.glob(os.path.join(SESSIONS_DIR, "*", "*", "*", "*.jsonl")):
+                if _rollout_sid_matches(path, sid):
+                    return path
+        return None
+
     def _rollout_path(self, cwd: str, sid: Optional[str]) -> Optional[str]:
         """`resolve_resume_id`'nin bulduğu sid'e karşılık gelen TAM dosyayı (ya da
         sid yoksa/hiç eşleşmezse aynı cwd-taramalı mtime-fallback'i) döndürür — o
         metod id'yi (dosya adının SONUNDAKİ uuid) döndürüyordu, bu ise dosyanın
         KENDİSİNİ (chat parse için gerçek yol gerekiyor)."""
-        if sid:
-            matches = glob.glob(os.path.join(SESSIONS_DIR, "*", "*", "*", f"*{sid}.jsonl"))
-            if matches:
-                return matches[0]
+        exact = self._exact_rollout(sid)
+        if exact is not None:
+            return exact
         target = os.path.normpath(os.path.abspath(cwd))
         files = glob.glob(os.path.join(SESSIONS_DIR, "*", "*", "*", "*.jsonl"))
         files.sort(key=_safe_mtime, reverse=True)
@@ -342,15 +378,22 @@ class CodexProvider(CliProvider):
             return []
         out: List[dict] = []
         try:
-            with open(path, encoding="utf-8") as f:
+            # claude_provider ile AYNI kural: bozuk bayt yalnız kendi satırını okunamaz kılar.
+            with open(path, encoding="utf-8", errors="surrogateescape") as f:
                 for raw in f:
                     raw = raw.strip()
                     if not raw:
                         continue
                     try:
-                        out.append(json.loads(raw))
-                    except json.JSONDecodeError:
+                        raw.encode("utf-8")
+                    except UnicodeEncodeError:
+                        out.append({})          # okunamayan satır: içeriği yok, yeri belli (bkz. `last_message_role`)
                         continue
+                    try:
+                        row = _jsonbound.loads(raw)
+                    except (ValueError, RecursionError):
+                        continue
+                    out.append(row if isinstance(row, dict) else {})
         except OSError:
             return []
         return out
@@ -372,15 +415,27 @@ class CodexProvider(CliProvider):
             if '"token_count"' not in raw:
                 continue
             try:
-                o = json.loads(raw)
-            except ValueError:
+                o = _jsonbound.loads(raw)
+            except (ValueError, RecursionError):
                 continue
             p = o.get("payload") if isinstance(o, dict) else None
             info = p.get("info") if isinstance(p, dict) and p.get("type") == "token_count" else None
             last = info.get("last_token_usage") if isinstance(info, dict) else None
-            if isinstance(last, dict) and isinstance(last.get("input_tokens"), int):
-                return last["input_tokens"] or None
+            tokens = last.get("input_tokens") if isinstance(last, dict) else None
+            # `true` ve negatif sayaç değildir: olay atlanır (ucli okuyucularıyla aynı kural)
+            if isinstance(tokens, int) and not isinstance(tokens, bool) and tokens >= 0:
+                return tokens or None
         return None
+
+    def last_message_role(self, cwd: str, sid: Optional[str]) -> Optional[str]:
+        # Takılma kararı (TBD#425): yalnız TAM eşleşen rollout; cwd'nin en yenisi kardeş oturumunki olabilir.
+        if self._exact_rollout(sid) is None:
+            return None
+        # Son satır okunamıyorsa rol BİLİNMİYOR (claude_provider ile aynı kural).
+        rows = self._transcript_lines(cwd, sid)
+        if rows and rows[-1] == {}:
+            return None
+        return super().last_message_role(cwd, sid)
 
     def last_exchange(self, cwd: str, sid: Optional[str]) -> Optional[Dict[str, str]]:
         # claude_provider.py'nin last_exchange'iyle AYNI "her zaman dict, None değil"
@@ -390,7 +445,7 @@ class CodexProvider(CliProvider):
         ai_text = ""
         ai_idx: Optional[int] = None
         for i in range(len(lines) - 1, -1, -1):
-            p = lines[i].get("payload", {}) if lines[i].get("type") == "response_item" else {}
+            p = _codex_item(lines[i])
             if p.get("type") == "message" and p.get("role") == "assistant":
                 ai_text = _codex_text(p.get("content"))
                 ai_idx = i
@@ -399,7 +454,7 @@ class CodexProvider(CliProvider):
             return empty
         user_text = ""
         for i in range(ai_idx - 1, -1, -1):
-            p = lines[i].get("payload", {}) if lines[i].get("type") == "response_item" else {}
+            p = _codex_item(lines[i])
             if p.get("type") == "message" and p.get("role") == "user":
                 text = _codex_text(p.get("content"))
                 if _is_real_codex_user_text(text):
@@ -412,9 +467,7 @@ class CodexProvider(CliProvider):
         # boş-metin hariç) — SADECE SONUNCUYU almak yerine sırayla HEPSİNİ biriktirir.
         out: List[Dict[str, str]] = []
         for d in self._transcript_lines(cwd, sid):
-            if d.get("type") != "response_item":
-                continue
-            p = d.get("payload", {})
+            p = _codex_item(d)
             if p.get("type") != "message":
                 continue
             role = p.get("role")

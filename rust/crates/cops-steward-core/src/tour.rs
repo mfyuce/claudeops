@@ -125,7 +125,12 @@ fn session_items(
         } else {
             item(json!({"kind": "review", "name": v.name}))
         };
-        let next = marker_next_work(&v.last_assistant);
+        // yalnız görev: "direktifle devam ettir" çelişkileri YOK (beyin bu projeye direktif gönderemez)
+        let only_task = projects.get(project).is_some_and(|p| p.only_task);
+        if only_task {
+            it.insert("only_task".into(), Value::Bool(true));
+        }
+        let next = if only_task { String::new() } else { marker_next_work(&v.last_assistant) };
         if !next.is_empty() {
             let warn = if input.cfg.lang == "en" {
                 format!(
@@ -141,7 +146,7 @@ fn session_items(
             it.insert("stated_next".into(), Value::from(next));
             it.insert("contradictions".into(), json!([warn]));
         }
-        if !ready.is_empty() {
+        if !ready.is_empty() && !only_task {
             let names = ready.join(", ");
             let warn = if input.cfg.lang == "en" {
                 format!(

@@ -10,16 +10,21 @@ TAMAMEN `providers/` paketinde — burada `cli` string'ine göre dallanma YOK, s
 `get_provider(cli)` ile arayüz üzerinden çağrı var.
 """
 from __future__ import annotations
+import errno
 import os
 import re
+import secrets
 import shlex
 import shutil
+import stat
 import subprocess
 import threading
 import time
 from pathlib import Path
+from time import time as _wall_time     # S4 artık temizliği: `time` modülü testte/koşucuda sahteyle değişir
 from typing import Optional
 
+from . import preview
 from .diaglog import diag_log
 from .discovery import find_sessions
 from .paths import CLAUDEOPS_DIR, REPO_DIR
@@ -63,9 +68,114 @@ _SECRET_ENV_RE = re.compile(r"KEY|TOKEN|SECRET|PASSW|CREDENTIAL|AUTH", re.IGNORE
 def _dry_run_preview(cwd: str, overrides: dict, cli_invocation: str) -> str:
     """Dry-run satırı: `cd` + ortam + CLI komutu. Öncelik öneki (renice/ionice) gösterilmez; sır adlı env değeri maskelenir
     (çıktı terminale/loga yazılır, çok kullanıcı kancası anahtar döndürebilir). Aşırı uzun komut (uzun prompt) sondan kesilir."""
-    env_part = "".join(f"{k}={'***' if _SECRET_ENV_RE.search(k) else shlex.quote(v)} " for k, v in overrides.items())
+    env_part = "".join(f"{k}={'***' if _SECRET_ENV_RE.search(k) or is_secret_env_name(k) else shlex.quote(v)} "
+                       for k, v in overrides.items())
     out = f"cd {shlex.quote(cwd)} && {env_part}{cli_invocation}"
     return out if len(out) <= DRY_RUN_PREVIEW_MAX else out[:DRY_RUN_PREVIEW_MAX] + "..."
+
+
+# S4 (sahip, 27 Kas): bu son eklerle biten açılış ortamı komut satırına (tmux/gnome-terminal argv'si, `/proc/*/cmdline`)
+# gömülmez; `CLAUDEOPS_DIR/spawn-env/<rastgele>.env` (dizin 0700, dosya 0600) dosyasına yazılır, kabuk onu ALT KABUKTA
+# yükleyip hemen siler. Yalnız makinedeki BAŞKA Unix hesaplarına karşı korur: çok kullanıcı kipinde oturumlar aynı Unix
+# kullanıcısında koştuğundan panel kullanıcıları arasında koruma DEĞİLDİR (enterprise docs/MULTI-USER.md S1, TBD#177).
+_SECRET_ENV_SUFFIXES = ("_KEY", "_TOKEN", "_SECRET", "_PASSWORD", "_PASSWD", "_CREDENTIALS", "_CREDENTIAL",
+                        # 28 Kas (TODO rs-prov S4 kalanı): erişim jetonu/parolalı adres/anahtar parolası adları da
+                        "_AUTH", "_PAT", "_DSN", "_PASSPHRASE", "_APIKEY")
+# Son ekin alt çizgisiz yalın hali de sırdır (`PASSWORD`, `TOKEN`); kayıt TBD#443: karar üç son eki kapsıyordu,
+# parola/kimlik bilgisi adları aynı korumaya alındı (yalnız komut satırını etkiler, CLI değeri yine alır).
+_SECRET_ENV_BARE = frozenset(s[1:] for s in _SECRET_ENV_SUFFIXES)
+
+
+def is_secret_env_name(name: str) -> bool:
+    """S4: adı sır son ekiyle biten (büyük/küçük harfe duyarlı) ya da yalın sır adı olan ortam değeri."""
+    return name.endswith(_SECRET_ENV_SUFFIXES) or name in _SECRET_ENV_BARE
+_SPAWN_ENV_DIRNAME = "spawn-env"
+_SPAWN_ENV_STALE_SECONDS = 3600     # yüklenmeden kalan (pencere hiç açılmadı) dosyalar sonraki yazımda silinir
+
+
+def _spawn_env_token() -> str:
+    """Dosya adındaki rastgele parça: eşzamanlı açılışlar birbirinin dosyasını ezmez (yazım ayrıca `O_EXCL`)."""
+    return secrets.token_hex(8)
+
+
+def _prune_spawn_env(dfd: int, now: float) -> None:
+    """Eski `.env`/`.tmp` artıklarını siler (bağlantı izlenmez, hata yutulur)."""
+    try:
+        names = os.listdir(dfd)
+    except OSError:
+        return
+    for ent in names:
+        if not ent.endswith((".env", ".tmp")):
+            continue
+        try:
+            st = os.stat(ent, dir_fd=dfd, follow_symlinks=False)
+            if now - st.st_mtime > _SPAWN_ENV_STALE_SECONDS:
+                os.unlink(ent, dir_fd=dfd)
+        except OSError:
+            pass
+
+
+def _write_spawn_env_file(dirpath: str, fname: str, content: str) -> None:
+    """Sır ortam dosyası. Dizin: yoksa 0700 kurulur; bağlantı (O_NOFOLLOW), dizin olmayan ya da başkasına ait ise
+    `OSError`; grup/diğer izni varsa 0700'e daraltılır. Dosya: geçici adla `O_EXCL|O_NOFOLLOW` 0600 yazılır, sonra
+    `link` ile (var olanı EZMEDEN) asıl adına bağlanır. Her hata `OSError` (metinde içerik yok)."""
+    os.makedirs(os.path.dirname(dirpath), 0o700, exist_ok=True)
+    try:
+        os.mkdir(dirpath, 0o700)
+    except FileExistsError:
+        pass
+    dfd = os.open(dirpath, os.O_RDONLY | os.O_DIRECTORY | os.O_NOFOLLOW | os.O_CLOEXEC)
+    try:
+        st = os.fstat(dfd)
+        if st.st_uid != os.geteuid():
+            raise PermissionError(errno.EPERM, "başka kullanıcıya ait dizin", dirpath)
+        if stat.S_IMODE(st.st_mode) & 0o077:
+            os.fchmod(dfd, 0o700)
+        _prune_spawn_env(dfd, _wall_time())
+        tmp = f".{fname}.tmp"
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW | os.O_CLOEXEC, 0o600, dir_fd=dfd)
+        try:
+            try:
+                data = memoryview(content.encode("utf-8", "surrogateescape"))
+                while data:
+                    data = data[os.write(fd, data):]
+            finally:
+                os.close(fd)
+            os.link(tmp, fname, src_dir_fd=dfd, dst_dir_fd=dfd, follow_symlinks=False)
+        finally:
+            try:
+                os.unlink(tmp, dir_fd=dfd)
+            except OSError:
+                pass
+    finally:
+        os.close(dfd)
+
+
+class _SpawnEnvFile:
+    """Bekçinin yeniden açılışta geri yazacağı sır ortam dosyası (TODO 248, S4 kalanı). `repr` içerik göstermez: iş
+    parçacığı argümanları ve iz kayıtları sır taşımasın."""
+    __slots__ = ("dirpath", "fname", "content")
+
+    def __init__(self, dirpath: str, fname: str, content: str):
+        self.dirpath, self.fname, self.content = dirpath, fname, content
+
+    def __repr__(self) -> str:
+        return f"_SpawnEnvFile({self.dirpath}/{self.fname}, <redacted>)"
+
+
+def _restore_spawn_env(env_file: "Optional[_SpawnEnvFile]", name: str, cwd: str, attempt: int) -> bool:
+    """Bekçi yeniden açmadan hemen önce: ilk kabuk dosyayı yükleyip sildiyse (oturum sonra düştü) aynı içerikle geri
+    yazar; dosya hâlâ duruyorsa dokunmaz (`link` ezmez). Yazılamazsa False: yeniden açılış yapılmaz (kapalı yön)."""
+    if env_file is None:
+        return True
+    try:
+        _write_spawn_env_file(env_file.dirpath, env_file.fname, env_file.content)
+    except FileExistsError:
+        return True
+    except OSError as e:
+        diag_log("spawn_env_file_refused", name=name, cwd=cwd, attempt=attempt, error=type(e).__name__)
+        return False
+    return True
 
 
 def detect_display() -> str:
@@ -80,6 +190,12 @@ def detect_display() -> str:
     return ":1"
 
 
+class _HeldUnknown(frozenset):
+    """`_ids_held_by_others` keşif patlayınca döner: spawn yolu için boş küme gibi davranır (eski davranış), ama
+    "başkası tutuyor mu" sorusunun cevabı BİLİNMEZ; kapalı yöne düşmesi gereken çağıran (takılma kurtarma)
+    `isinstance` ile ayırt eder."""
+
+
 def _ids_held_by_others(name: str) -> frozenset:
     """ŞU AN çalışan BAŞKA session'ların `--resume` ettiği id'ler. Kendi adımız
     bilerek DIŞARIDA: bir handover/respawn sırasında eski process daha ölürken
@@ -92,11 +208,12 @@ def _ids_held_by_others(name: str) -> frozenset:
     konuşmasını almamaları gerekir — base'e indirgemek tam da bunu kaçırırdı.
 
     Discovery herhangi bir sebeple patlarsa boş küme: guard/spawn yolu bir
-    iyileştirme yüzünden ASLA çalışmaz hale gelmemeli (eski davranışa düşer)."""
+    iyileştirme yüzünden ASLA çalışmaz hale gelmemeli (eski davranışa düşer). Dönen küme `_HeldUnknown`
+    (boş) olur; takılma kurtarması bunu "bilinmiyor" sayıp öldürmez."""
     try:
         live = [s for s in find_sessions(measure_cpu=False) if s.name != name]
     except Exception:
-        return frozenset()
+        return _HeldUnknown()
     ids = {s.sid for s in live if s.sid}
     # Adlar da kümenin İÇİNDE: `--new` ile açılmış bir session'ın sid'i komut
     # satırında hiç yok, ama provider transcript'i (claude jsonl'ının
@@ -174,12 +291,15 @@ def spawn_session(
     mcp_server: Optional[McpServerSpec] = None,
     hidden: bool = False,
     cli_opts: Optional[dict] = None,
+    resume_id: Optional[str] = None,
 ) -> str:
     """Session'ı gnome-terminal ile aç (hangi CLI: `cli` — provider registry'den çözülür).
 
     force_new=True → fresh/new (konuşma sıfırdan).
     force_new=False → provider'ın kendi resume-lookup'ı (claude: jsonl, agy:
     conversations-cache), yoksa fresh.
+    resume_id → verilirse arama YAPILMAZ, o konuşma sürdürülür (çağıran hangi konuşma olduğunu ve başkasının
+    tutmadığını kendisi doğrular; ör. takılan oturumu kurtarma). `force_new` bunu da ezer.
     prompt → fresh açılışta opsiyonel ilk mesaj (verilmezse boş/idle başlar).
     mcp_server (Phase 3, TOBEDECIDED#15) → verilirse `provider.mcp_launch_args()`
     üzerinden bu CLI'ya bağlanır (claude/codex: çağrı-başına; agy: hiçbir etkisi
@@ -192,15 +312,25 @@ def spawn_session(
     başlat). Sonradan `open_window()` ile normal şekilde pencere bağlanabilir.
     VARSAYILAN False = bugünkü davranış birebir, hiçbir mevcut çağıran etkilenmez.
 
+    dry_run=True → yan etkisiz (`preview.preview_only`): hiçbir dosya yazılmaz/silinmez, komut koşturulmaz.
+
     Returns: "resume:<id[:8]>", "new", veya "[dry-run] ..." dry_run modunda.
     """
+    if dry_run and not preview.active():
+        # Bütün argümanlar ADIYLA iletilir (`locals()` burada yalnız parametreleri tutar): yeni parametre eklenip bu satır
+        # unutulursa kuru koşuda sessizce varsayılana düşmesin (imza testi `test_spawn_dry_run_forwards_every_argument`).
+        args = dict(locals())
+        with preview.preview_only():
+            return spawn_session(**args)
     provider = get_provider(cli)
 
     if display is None:
         display = detect_display()
 
-    resume_id = None if force_new else provider.resolve_resume_id(
-        cwd, in_use=_ids_held_by_others(name), session_name=name)
+    if force_new:
+        resume_id = None
+    elif not resume_id:
+        resume_id = provider.resolve_resume_id(cwd, in_use=_ids_held_by_others(name), session_name=name)
     kind = "new" if resume_id is None else f"resume:{resume_id[:8]}"
 
     # Tek geçit: TÜM spawn yolları (panel, rc, handover, snapshot, guard) buradan geçer.
@@ -253,13 +383,34 @@ def spawn_session(
     # kritik bulgu). Geçersiz bir isim sessizce ATLANIR (fırlatmaz) — COPS_NAME
     # gibi zaten-güvenli, kod-içi sabit isimler asla bu filtreye takılmaz.
     overrides = _filter_env_overrides(overrides)
-    env_prefix = "".join(f"{k}={shlex.quote(v)} " for k, v in overrides.items())
-    inner = f"cd {shlex.quote(cwd)} && {spawn_priority_prefix(name)}{env_prefix}{cli_invocation}"
+    # S4: sır adlı değerler komut satırına girmez (bkz. `_SECRET_ENV_SUFFIXES`); dosya alt kabukta yüklenip silinir,
+    # kalan `exec bash` kabuğuna sızmaz. Sır yoksa komut eskisiyle birebir aynı.
+    secret_env = {k: v for k, v in overrides.items() if is_secret_env_name(k)}
+    env_prefix = "".join(f"{k}={shlex.quote(v)} " for k, v in overrides.items() if k not in secret_env)
+    launch = f"{env_prefix}{cli_invocation}"
+    env_dir = env_file = ""
+    env_record = None
+    if secret_env:
+        env_dir = os.path.join(CLAUDEOPS_DIR, _SPAWN_ENV_DIRNAME)
+        env_file = os.path.join(env_dir, f"{_spawn_env_token()}.env")
+        q = shlex.quote(env_file)
+        launch = f"( . {q} && rm -f {q} && {launch} )"
+    inner = f"cd {shlex.quote(cwd)} && {spawn_priority_prefix(name)}{launch}"
 
     if dry_run:
         return f"[dry-run] {kind}  cmd: {_dry_run_preview(cwd, overrides, cli_invocation)}"
 
-    _reclaim_ghost_session(name, cli)
+    if secret_env:     # kapalı yön: dosya güvenle yazılamazsa sır komut satırına düşmez, oturum açılmaz
+        env_record = _SpawnEnvFile(env_dir, os.path.basename(env_file),
+                                   "".join(f"export {k}={shlex.quote(v)}\n" for k, v in secret_env.items()))
+        try:
+            _write_spawn_env_file(env_record.dirpath, env_record.fname, env_record.content)
+        except OSError as e:
+            diag_log("spawn_env_file_refused", name=name, cli=cli, error=type(e).__name__)
+            raise _authz.SpawnRefused("secret_env_file", type(e).__name__) from None
+
+    if not any("\0" in s for s in (name, cwd, inner, display)):     # NUL'lu açılış başlayamaz: eski oturuma dokunulmaz
+        _reclaim_ghost_session(name, cli)
 
     # CLAUDE*/GEMINI*/ANTIGRAVITY*-prefixed env (CLAUDECODE, CLAUDE_CODE_SESSION_ID,
     # CLAUDE_CODE_CHILD_SESSION, messaging socket/token, pinned EXECPATH,
@@ -290,6 +441,8 @@ def spawn_session(
             ok = tmux_spawn_direct(name, cwd, inner, env)
             diag_log("spawn_hidden" if hidden and not no_gt else "spawn_direct_headless",
                       name=name, cwd=cwd, ok=ok)
+        elif not no_gt:     # gizli başlatma + tmux yok: hiçbir şey açılmadı (gtsiz dalda iz zaten yukarıda)
+            diag_log("spawn_hidden_no_tmux", name=name, cwd=cwd)
         return kind
 
     # tmux-backed going forward (spawn is the ONLY launch path, so the tmux server —
@@ -322,7 +475,7 @@ def spawn_session(
         # process'i canlı tutar — worst-case ek gecikim ~(FALLBACK_RETRY_COUNT+1)×
         # FALLBACK_ATTEMPT_WAIT_SECONDS + tmux timeout'u (sınırlı, asla hang etmez),
         # py/cops web gibi zaten uzun-yaşayan çağıranlarda hiç fark edilmez.
-        threading.Thread(target=_fallback_watchdog, args=(name, cwd, inner, env, window_cmd),
+        threading.Thread(target=_fallback_watchdog, args=(name, cwd, inner, env, window_cmd, env_record),
                           daemon=False).start()
     return kind
 
@@ -375,18 +528,20 @@ def _launch_gnome_terminal(name: str, cwd: str, window_cmd: str, env: dict) -> b
 
 def _reclaim_ghost_session(name: str, cli: str) -> None:
     """PROC-03: CLI'si çıkmış, `exec bash`le canlı kalan tmux oturumu (`tmux_ghost_session`) adı rehin tutar: `-A`
-    ona bağlanır, CLI başlamaz, panelden ne start ne stop çalışır. Spawn'dan ÖNCE kapatılır; son ekran (çıkış nedeni:
-    "Out of credits" vb.) diag.log'a yazılır. `shell` sağlayıcısı HARİÇ (orada CLI'nin kendisi bash). Fırlatmaz."""
+    ona bağlanır, CLI başlamaz, panelden ne start ne stop çalışır. Spawn'dan ÖNCE kapatılır. Ekran metni sır taşıyabilir:
+    diag.log'a HİÇ girmez, yalnız boş olmayan satır ve karakter sayısı yazılır. `shell` sağlayıcısı HARİÇ (orada CLI'nin
+    kendisi bash). Fırlatmaz."""
     if cli == "shell":
         return
     try:
         from .tmux_backend import strip_ansi, tmux_capture, tmux_ghost_session, tmux_kill_session
         if not tmux_available() or not tmux_ghost_session(name):
             return
-        tail = strip_ansi(tmux_capture(name, lines=40) or "")
-        tail = "\n".join(ln for ln in tail.splitlines() if ln.strip())[-1500:]
+        screen = strip_ansi(tmux_capture(name, lines=40) or "")
+        kept = [ln for ln in screen.splitlines() if ln.strip()]
         tmux_kill_session(name)
-        diag_log("spawn_ghost_reclaimed", name=name, cli=cli, tail=tail)
+        diag_log("spawn_ghost_reclaimed", name=name, cli=cli, screen_lines=len(kept),
+                 screen_chars=len("\n".join(kept)))
     except Exception as e:     # hayalet temizliği spawn'ı ASLA engellemesin
         diag_log("spawn_ghost_reclaim_error", name=name, error=str(e)[:200])
 
@@ -397,8 +552,8 @@ def _window_titled(name: str, display: str) -> bool:
         return False
     try:
         r = subprocess.run(["wmctrl", "-l"], env=dict(os.environ, DISPLAY=display), capture_output=True,
-                           text=True, timeout=3)
-    except (OSError, subprocess.SubprocessError):
+                           text=True, encoding="utf-8", errors="replace", timeout=3)
+    except (OSError, ValueError, subprocess.SubprocessError):
         return False
     if r.returncode != 0:
         return False
@@ -409,13 +564,17 @@ def _window_titled(name: str, display: str) -> bool:
     return False
 
 
-def _fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: str) -> None:
+def _fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: str,
+                       env_file: "Optional[_SpawnEnvFile]" = None) -> None:
     """İlk gnome-terminal denemesi (spawn_session'da zaten atıldı) tmux session'ı
     getirmezse, aynı komutu FALLBACK_RETRY_COUNT kez daha dener (ara sıra tek
     seferlik D-Bus flake'i çoğunlukla bir sonraki denemede geçer — 2026-08-28
     canlı doğrulandı, reboot sonrası taze bir gnome-terminal-server'da bile
     tekrarladı). Hepsi de başarısız olursa ANCAK O ZAMAN gnome-terminal'siz
-    doğrudan headless tmux'a düşer."""
+    doğrudan headless tmux'a düşer.
+
+    S4 (TODO 248): `env_file` varsa her yeniden açılıştan hemen önce sır ortam dosyası geri yazılır (ilk kabuk onu
+    yükleyip silmiş olabilir); yazılamazsa bekçi açmadan biter, sır komut satırına düşmez."""
     for attempt in range(FALLBACK_RETRY_COUNT + 1):
         deadline = time.monotonic() + FALLBACK_ATTEMPT_WAIT_SECONDS
         while time.monotonic() < deadline:
@@ -431,9 +590,18 @@ def _fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: s
                 diag_log("spawn_retry_window_exists", name=name, cwd=cwd, attempt=attempt + 1)
                 continue
             diag_log("spawn_retry", name=name, cwd=cwd, attempt=attempt + 1)
-            if not _launch_gnome_terminal(name, cwd, window_cmd, env):
+            if not _restore_spawn_env(env_file, name, cwd, attempt + 1):
+                return
+            try:
+                launched = _launch_gnome_terminal(name, cwd, window_cmd, env)
+            except ValueError as e:     # argv/ortam reddi: bekçi biter (yedek de aynı girdiyi taşır). Metin değer içerebilir: yalnız sınıf adı
+                diag_log("spawn_retry_launch_error", name=name, cwd=cwd, attempt=attempt + 1, error=type(e).__name__)
+                return
+            if not launched:
                 diag_log("spawn_retry_launch_failed", name=name, cwd=cwd, attempt=attempt + 1)
     if tmux_has_session(name):
+        return
+    if not _restore_spawn_env(env_file, name, cwd, FALLBACK_RETRY_COUNT + 1):
         return
     ok = tmux_spawn_direct(name, cwd, inner, env)
     diag_log("spawn_fallback_used", name=name, cwd=cwd, ok=ok)

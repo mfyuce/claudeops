@@ -12,12 +12,14 @@ from claudeops import stuck  # noqa: E402
 class RecoverStuckTest(unittest.TestCase):
     def test_uses_parent_aware_kill(self):
         s = SimpleNamespace(name="vc1", pid=4242, cwd="/tmp", model="m", permission_mode="auto",
-                            effort="high", cli="claude", sid=None)
-        info = SimpleNamespace(session=s)
+                            effort="high", cli="claude", sid="abc")
+        info = SimpleNamespace(session=s, sid="abc")     # claude'da kimlik kararın kendisinden (TBD#427)
         with mock.patch.object(stuck, "kill_session_and_parent", return_value="killed") as kp, \
+                mock.patch.object(stuck, "_ids_held_by_others", return_value=frozenset()), \
                 mock.patch.object(stuck, "kill_session") as ks, \
                 mock.patch.object(stuck, "spawn_session", return_value="tmux"), \
-                mock.patch.object(stuck, "get_provider", return_value=object()):
+                mock.patch.object(stuck, "get_provider", return_value=SimpleNamespace(
+                    wants_stuck_recovery=lambda: True, permission_modes=lambda: ["auto"])):
             out = stuck.recover_stuck(info, display=":0")
         kp.assert_called_once()
         self.assertEqual(kp.call_args.args[0], 4242)
@@ -28,17 +30,18 @@ class RecoverStuckTest(unittest.TestCase):
     def test_unknown_permission_uses_provider_default(self):
         # PROC-04 artığı: kip okunamadıysa sabit "auto" DEĞİL, sağlayıcının ilk kipi (ucli: salt okunur)
         from claudeops.providers import get_provider
-        for cli in ("claude", "ucli", "agy"):
+        for cli in ("claude", "ucli", "copilot"):     # agy/codex: kurtarma kapalı (TBD#441)
             s = SimpleNamespace(name="vc1", pid=4242, cwd="/tmp", model="m", permission_mode=None,
-                                effort="high", cli=cli, sid=None)
+                                effort="high", cli=cli, sid="abc")
             with mock.patch.object(stuck, "kill_session_and_parent", return_value="killed"), \
+                    mock.patch.object(stuck, "_ids_held_by_others", return_value=frozenset()), \
                     mock.patch.object(stuck, "spawn_session", return_value="tmux") as sp:
-                stuck.recover_stuck(SimpleNamespace(session=s), display=":0")
+                stuck.recover_stuck(SimpleNamespace(session=s, sid="abc"), display=":0")
             self.assertEqual(sp.call_args.kwargs["permission_mode"], get_provider(cli).permission_modes()[0], cli)
         self.assertNotEqual(get_provider("ucli").permission_modes()[0], "auto")
 
     def test_dry_run_kills_nothing(self):
-        s = SimpleNamespace(name="vc1", pid=1)
+        s = SimpleNamespace(name="vc1", pid=1, cli="claude")
         with mock.patch.object(stuck, "kill_session_and_parent") as kp:
             self.assertEqual(stuck.recover_stuck(SimpleNamespace(session=s), display=":0", dry_run=True), "dry-run")
         kp.assert_not_called()
@@ -47,10 +50,11 @@ class RecoverStuckTest(unittest.TestCase):
         s = SimpleNamespace(name="vc1", pid=4242, cwd="/tmp", model="sonnet-spawn", permission_mode="auto",
                             effort="low", cli="claude", sid="abc")
         with mock.patch.object(stuck, "kill_session_and_parent", return_value="killed"), \
+                mock.patch.object(stuck, "_ids_held_by_others", return_value=frozenset()), \
                 mock.patch.object(stuck, "spawn_session", return_value="tmux") as sp, \
                 mock.patch.object(stuck, "live_or_spawn_model", return_value="fable-live") as lm, \
                 mock.patch.object(stuck, "live_or_spawn_effort", return_value="high-live") as le:
-            stuck.recover_stuck(SimpleNamespace(session=s), display=":0")
+            stuck.recover_stuck(SimpleNamespace(session=s, sid="abc"), display=":0")
         self.assertEqual(sp.call_args.kwargs["model"], "fable-live")
         self.assertEqual(sp.call_args.kwargs["effort"], "high-live")
         self.assertEqual(lm.call_args.args[:4], ("claude", "/tmp", "abc", "sonnet-spawn"))

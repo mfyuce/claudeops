@@ -10,10 +10,14 @@ from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg
-from ..paths import CLAUDE_MODELS_JSON, CLAUDEOPS_DIR, PROJECTS_DIR, SESSIONS_DIR, proc_stat_fields
+from .base import CliProvider, McpServerSpec, _Switch, cmd_arg as _arg, _path_part_ok
+from ..paths import CLAUDE_MODELS_JSON, CLAUDEOPS_DIR, PROJECTS_DIR, SESSIONS_DIR, _read_session_record, proc_stat_fields
+from .. import preview
+from ..childgroup import _run_grouped
+from ..diaglog import diag_log
 from ..routing import claude_guidance_path
 from ..settings import resolved_binary
+from .. import jsonbound as _jsonbound
 
 MODEL_CHOICES = [
     "claude-sonnet-5-5",
@@ -37,16 +41,16 @@ def _sonnet_version(model_id: str) -> Tuple[int, ...]:
 # `/usage`'ın çıktısını `parse_usage_text()`'in ayrıştırdığı desen — o metodun
 # kendi docstring'ine bkz. gerçek örnek metin için.
 _USAGE_HEADER_RE = re.compile(r"^(Current (?:session|week(?:\s*\([^)]+\))?))$")
-_USAGE_PERCENT_RE = re.compile(r"(\d+)%\s*used")
+_USAGE_PERCENT_RE = re.compile(r"([0-9]+)%\s*used")       # yalnız ASCII rakam (`\d` Unicode ondalık rakamı da sayıyordu)
 _USAGE_RESETS_RE = re.compile(r"^(Resets\s.+)$")
 # `claude -p /usage` (oturumsuz) tek satır biçimi: "Current week (all models): 48% used · resets Nov 16, 6pm (Europe/Istanbul)"
-_USAGE_FRESH_RE = re.compile(r"^(Current (?:session|week(?:\s*\([^)]+\))?)):\s*(\d+)%\s*used(?:\s*[·•]\s*(?:[Rr]esets?\s+)?(.+))?$")
+_USAGE_FRESH_RE = re.compile(r"^(Current (?:session|week(?:\s*\([^)]+\))?)):\s*([0-9]+)%\s*used(?:\s*[·•]\s*(?:[Rr]esets?\s+)?(.+))?$")
 # `/context`'in çıktısını `parse_context_text()`'in ayrıştırdığı desen — o
 # metodun docstring'inde gerçek örnek metin var. `re.search` ile satır
 # İÇİNDE aranır (`match` DEĞİL): soldaki blok-glif bar-chart pane genişliğine
 # göre farklı yerde sarabilir, sabit bir kolon pozisyonuna güvenilemez.
-_CONTEXT_TOTAL_RE = re.compile(r"([\d.]+[kKmM]?)\s*/\s*([\d.]+[kKmM]?)\s*tokens\s*\((\d+(?:\.\d+)?)%\)")
-_CONTEXT_CATEGORY_RE = re.compile(r"([A-Za-z][A-Za-z ]*?):\s*([\d.]+[kKmM]?)\s*(?:tokens?)?\s*\((\d+(?:\.\d+)?)%\)")
+_CONTEXT_TOTAL_RE = re.compile(r"([0-9.]+[kKmM]?)\s*/\s*([0-9.]+[kKmM]?)\s*tokens\s*\(([0-9]+(?:\.[0-9]+)?)%\)")
+_CONTEXT_CATEGORY_RE = re.compile(r"([A-Za-z][A-Za-z ]*?):\s*([0-9.]+[kKmM]?)\s*(?:tokens?)?\s*\(([0-9]+(?:\.[0-9]+)?)%\)")
 # Claude Code'un durum çubuğunda gösterdiği metinler (claude-code-guide ajanının
 # resmi dokümantasyondan doğruladığı 3 mod, 2026-09-07) — SADECE bunlar Shift+Tab
 # döngüsüyle GÜVENİLİR şekilde hedeflenebilir. `bypassPermissions` sadece session
@@ -78,6 +82,140 @@ CYCLABLE_MODES = ["manual", "acceptEdits", "plan", "auto"]
 # idle'a dönünce kayboluyor). `web.py`'nin `_is_busy_cached`'i bunu `strip_ansi`
 # uygulanmış tail'de arar (mod tespitiyle AYNI 2026-09-08 ANSI dersi).
 BUSY_STATUS_PATTERN = r"esc to interrupt"
+
+
+# ── canlı model/effort geçişi: ekran tanıma (TBD#399). Kural: EMİN OLUNAMAYAN EKRANDA TUŞ GÖNDERİLMEZ. ──────────────
+# Diyalog metinleri 2.1.332 ikilisindeki bileşenden: başlık "Switch model?" / "Change effort level?", seçenekler
+# "Yes, switch to <ad>" ve "No, go back" (kutuda taslak varken açılırsa numarasız: tanınmaz, tuş gitmez).
+_SWITCH_CAPTURE_LINES = 200        # geçmiş dahil: komuttan ÖNCEKİ sonuç satırları sayılıp yeni sayılmasın
+_SWITCH_TITLES = ("Switch model?", "Change effort level?")
+_SWITCH_YES_RE = re.compile(r"^(?P<ptr>\u276f\s*)?1\.\s*Yes, switch to (?P<label>\S.*)$")
+_SWITCH_NO_RE = re.compile(r"^(?P<ptr>\u276f\s*)?2\.\s*No, go back$")
+_SWITCH_GUIDE_RE = re.compile(r"enter to confirm|esc to cancel", re.IGNORECASE)
+_SWITCH_GUIDE_MAX = 2              # seçeneklerin altında en çok bu kadar yardım satırı
+_SWITCH_TITLE_WINDOW = 15          # başlık seçeneklerin en çok bu kadar dolu satır üstünde
+_SCREEN_FRAME = "\u2502\u256d\u256e\u2570\u256f\u2500"       # │╭╮╰╯─
+_BOX_FOOTER_MAX = 12               # giriş kutusunun altındaki en çok dolu satır
+_FOOTER_MENU_RE = re.compile(r"^(?:\u276f|[>\u203a]?\s*\d\.\s)")
+_BUSY_TAIL_LINES = 12
+_FOOTER_CUT = "\u2026"          # dar sütunda kesilen alt satırın sonu
+
+
+def _screen_rows(text: str) -> List[str]:
+    """ANSI'siz ekranın dolu satırları: kenar çizgisi atılmış; yalnız çerçeveden oluşan satır sayılmaz."""
+    rows = (line.strip().strip("\u2502").strip() for line in text.split("\n"))
+    return [r for r in rows if r.strip(_SCREEN_FRAME + " ")]
+
+
+def _open_switch_dialog(text: str) -> Optional[Tuple[str, str, bool]]:
+    """ANSI'siz ekranın SONUNDA açık duran geçiş diyaloğu: `(başlık, hedef adı, imleç "No"da mı)`, yoksa None. İki
+    seçenek ardışık, tam olarak birinde imleç, altlarında yalnız yardım satırı; konuşmada geçen aynı yazı diyalog değil."""
+    rows = _screen_rows(text)
+    guides = 0
+    while rows and guides < _SWITCH_GUIDE_MAX and _SWITCH_GUIDE_RE.search(rows[-1]) \
+            and not _FOOTER_MENU_RE.match(rows[-1]):
+        rows.pop()
+        guides += 1
+    if len(rows) < 3:
+        return None
+    yes, no = _SWITCH_YES_RE.match(rows[-2]), _SWITCH_NO_RE.match(rows[-1])
+    if not yes or not no or bool(yes.group("ptr")) == bool(no.group("ptr")):
+        return None
+    for row in reversed(rows[:-2][-_SWITCH_TITLE_WINDOW:]):
+        if row in _SWITCH_TITLES:
+            return row, yes.group("label"), bool(no.group("ptr"))
+        if row.startswith("\u276f"):
+            break
+    return None
+
+
+def _switch_label_matches(label: str, target: str) -> bool:
+    """Diyaloğun adı istenen hedef mi ("Sonnet 5.5" ~ `sonnet`, "high" ~ `high`; "xhigh" `high` DEĞİL)."""
+    a, b = (re.sub(r"[^a-z0-9]", "", x.lower()) for x in (label, target))
+    a, b = (x[len("claude"):] if x.startswith("claude") else x for x in (a, b))
+    return bool(a and b) and (a.startswith(b) or b.endswith(a))
+
+
+def _switch_pane_state(raw: Optional[str]) -> str:
+    """`capture-pane -e` ekranı: "ready" (boş giriş kutusu en altta, alt satır tam), "busy" (alt satır yok/kesikse de),
+    "draft", "dialog" ya da "unreadable".
+    Soluk/gri öneri yazılı metin sayılmaz (`input_box`)."""
+    from ..tmux_backend import input_box, strip_ansi
+    if not raw:
+        return "unreadable"
+    text = strip_ansi(raw)
+    if _open_switch_dialog(text):
+        return "dialog"
+    box = input_box(raw)
+    if box is None:
+        return "unreadable"
+    lines = text.split("\n")
+    last_rule = max((i for i, line in enumerate(lines) if "\u2500" * 4 in line), default=None)
+    if last_rule is None:
+        return "unreadable"
+    footer = _screen_rows("\n".join(lines[last_rule + 1:]))
+    if len(footer) > _BOX_FOOTER_MAX or any(_FOOTER_MENU_RE.match(r) or _SWITCH_GUIDE_RE.search(r) for r in footer):
+        return "unreadable"        # kutu eski bir kare: altında başka bir menü/diyalog var
+    if box[1].replace("\u276f", "").replace("\u2502", "").strip():
+        return "draft"
+    if re.search(BUSY_STATUS_PATTERN, "\n".join(_screen_rows(text)[-_BUSY_TAIL_LINES:])):
+        return "busy"
+    if not footer or any(_FOOTER_CUT in r for r in footer):
+        return "busy"      # alt satır yok ya da kesik: "esc to interrupt" okunamıyor, tur sürüyor olabilir
+    return "ready"
+
+
+def _live_switch(tmux_name: str, command: str, title: str, target: str, markers: Tuple[str, ...],
+                 timeout: float, poll: float) -> _Switch:
+    """`command`i yalnız boş ve boşta bir giriş kutusuna yazar; yalnız BEKLENEN diyalog (başlık + hedef + imleç "Yes"te)
+    görülünce BİR kez Enter basar. `DONE`: komuttan SONRA yeni bir sonuç satırı ve hazır giriş kutusu."""
+    from ..tmux_backend import tmux_capture, tmux_send_keys, tmux_send_special_key, strip_ansi
+
+    def _count(raw: str) -> int:
+        text = strip_ansi(raw)
+        return sum(text.count(m) for m in markers)
+
+    def _give_up(result: _Switch, stage: str) -> _Switch:
+        diag_log("live_switch_not_done", name=tmux_name, command=command, result=result.value, stage=stage)
+        return result
+
+    before = tmux_capture(tmux_name, lines=_SWITCH_CAPTURE_LINES)
+    state = _switch_pane_state(before)
+    if state != "ready":
+        return _give_up(_Switch(state), "precheck")
+    seen = _count(before or "")
+    if not tmux_send_keys(tmux_name, command):
+        return _give_up(_Switch.SEND_FAILED, "command")
+    confirmed = False
+
+    def _look() -> Optional[_Switch]:
+        nonlocal confirmed
+        raw = tmux_capture(tmux_name, lines=_SWITCH_CAPTURE_LINES)
+        if raw is None:
+            return None
+        dialog = _open_switch_dialog(strip_ansi(raw))
+        if dialog:
+            if not confirmed and dialog[0] == title and not dialog[2] and _switch_label_matches(dialog[1], target):
+                confirmed = True
+                if not tmux_send_special_key(tmux_name, "Enter"):
+                    return _give_up(_Switch.UNCONFIRMED, "confirm_key")
+            return None
+        if _count(raw) > seen and _switch_pane_state(raw) in ("ready", "busy"):
+            return _Switch.DONE
+        return None
+
+    deadline = time.monotonic() + timeout
+    while time.monotonic() < deadline:
+        time.sleep(poll)
+        result = _look()
+        if result:
+            return result
+    was_confirmed = confirmed
+    result = _look()      # son bakış: diyalog tam şimdi açıldıysa onayla ve sonucunu bir kez daha oku
+    if result is None and confirmed and not was_confirmed:
+        time.sleep(poll)
+        result = _look()
+    return result or _give_up(_Switch.UNCONFIRMED, "timeout")
 
 
 def _encode_cwd(cwd: str) -> str:
@@ -124,7 +262,10 @@ def jsonl_path_for(cwd: str, sid: Optional[str]) -> Optional[Path]:
         if "/" in s or "\0" in s:       # tek yol parçası olmalı: `../x` dizinin dışına çıkarır, NUL is_file'ı düşürür
             return None
         candidate = Path(PROJECTS_DIR) / _encode_cwd(cwd) / f"{s}.jsonl"
-        return candidate if candidate.is_file() else None
+        try:
+            return candidate if candidate.is_file() else None
+        except OSError:                 # dosya adı sınırını aşan sid (`ENAMETOOLONG`): transkript yok
+            return None
     return find_latest_jsonl(cwd)
 
 
@@ -132,9 +273,10 @@ def find_latest_jsonl(cwd: str) -> Optional[Path]:
     """CWD için en son değiştirilen jsonl dosyasını döndür (resume sid için)."""
     encoded = _encode_cwd(cwd)
     proj_dir = Path(PROJECTS_DIR) / encoded
-    if not proj_dir.exists():
+    try:
+        jsonls = [p for p in proj_dir.iterdir() if p.suffix == ".jsonl" and p.is_file()]
+    except OSError:                     # yok, dizin yerinde dosya, okunamıyor: transkript yok
         return None
-    jsonls = [p for p in proj_dir.iterdir() if p.suffix == ".jsonl" and p.is_file()]
     return max(jsonls, key=_safe_mtime) if jsonls else None
 
 
@@ -192,10 +334,11 @@ def _last_assistant_value(jsonl_path: Path, extract, since: Optional[float] = No
                     if not line:
                         continue
                     try:
-                        obj = json.loads(line)
+                        obj = _jsonbound.loads(line)
                     except Exception:
                         continue
-                    if obj.get("type") != "assistant":
+                    # Geçerli JSON ama nesne olmayan satır yalnız atlanır (`obj.get` istisnası okumayı düşürmesin).
+                    if not isinstance(obj, dict) or obj.get("type") != "assistant":
                         continue
                     if since is not None:
                         ts = _row_epoch(obj.get("timestamp"))
@@ -212,9 +355,28 @@ def _last_assistant_value(jsonl_path: Path, extract, since: Optional[float] = No
 
 
 def last_assistant_model(jsonl_path: Path, since: Optional[float] = None) -> Optional[str]:
-    """En son `type:"assistant"` satırının `message.model`'i, yoksa None.
+    """En son gerçek model taşıyan `type:"assistant"` satırının `message.model`'i, yoksa None.
     `since`: bkz. `_last_assistant_value`."""
-    return _last_assistant_value(jsonl_path, lambda obj: obj.get("message", {}).get("model"), since)
+    return _last_assistant_value(jsonl_path, _row_model, since)
+
+
+def _row_model(obj: Dict[str, Any]) -> Optional[str]:
+    """Satırın `message.model`'i; alt ajan satırı (`isSidechain`), nesne olmayan `message`, metin olmayan model ya da
+    `<synthetic>` yer tutucusu (hata/iptal satırı) None: hiçbiri yeniden açılışa `--model` diye taşınmasın."""
+    if obj.get("isSidechain"):
+        return None
+    msg = obj.get("message")
+    model = msg.get("model") if isinstance(msg, dict) else None
+    return model if isinstance(model, str) and model != "<synthetic>" else None
+
+
+def _row_effort(obj: Dict[str, Any]) -> Optional[str]:
+    """Satırın üst düzey `effort`u; alt ajan satırı ya da metin olmayan değer None."""
+    effort = obj.get("effort")
+    return effort if isinstance(effort, str) and not obj.get("isSidechain") else None
+
+
+_OTHER_MODEL = object()     # `last_assistant_effort`: daha geride başka modelin satırı, tarama biter
 
 
 def last_assistant_effort(jsonl_path: Path, since: Optional[float] = None) -> Optional[str]:
@@ -222,9 +384,26 @@ def last_assistant_effort(jsonl_path: Path, since: Optional[float] = None) -> Op
     satırı o API çağrısının effort seviyesini taşıyor — 2.1.293'te canlı
     doğrulandı, ör. `"effort":"max"`), yoksa None. Sadece string kabul edilir:
     CLI sayısal/özel effort da tanıyor, onlar "bilinmiyor" sayılıp çağırana
-    düşer."""
-    return _last_assistant_value(
-        jsonl_path, lambda obj: obj.get("effort") if isinstance(obj.get("effort"), str) else None, since)
+    düşer.
+
+    Yalnız son yanıt satırıyla (`last_assistant_model`) AYNI modele ait satırlar
+    sayılır (rs/prov S2, sahip onayı 27 Kas): geriye okurken başka model görülünce
+    tarama biter, model değiştiyse eski effort taşınmaz. Gerçek modeli olmayan
+    satır (`<synthetic>`, alt ajan) ne effort verir ne taramayı bitirir."""
+    answering: List[str] = []
+
+    def _effort_of_answering_model(obj: Dict[str, Any]):
+        model = _row_model(obj)
+        if not model:
+            return None
+        if not answering:
+            answering.append(model)
+        elif model != answering[0]:
+            return _OTHER_MODEL
+        return _row_effort(obj)
+
+    value = _last_assistant_value(jsonl_path, _effort_of_answering_model, since)
+    return None if value is _OTHER_MODEL else value
 
 
 # TBD#87 (2026-10-16): Claude Code istem önbelleğini 1 saatlik sınıfta yazıyor
@@ -269,12 +448,17 @@ def session_file_sid(pid: Optional[int]) -> Optional[str]:
     dosyadaki `pid` alanı eşleşmeli ve `procStart` /proc/<pid>/stat'ın starttime alanıyla
     (rest[19]) tutmalı. `discovery`den FARKLI olarak doğrulanamayan (okunamayan) kayıt
     kullanılmaz: yanlış oturumun sid'ini sıcaklık kararına sokmaktansa None."""
+    record = _session_record(pid)
+    return record[0] if record else None
+
+
+def _session_record(pid: Optional[int]) -> Optional[Tuple[str, Optional[str]]]:
+    """`session_file_sid`in doğruladığı kayıt: (sid, kaydın bildirdiği cwd ya da None)."""
     if not pid:
         return None
     try:
         pid = int(pid)
-        with open(os.path.join(SESSIONS_DIR, f"{pid}.json"), encoding="utf-8") as f:
-            data = json.load(f)
+        data = _jsonbound.loads(_read_session_record(os.path.join(SESSIONS_DIR, f"{pid}.json")))
         if not isinstance(data, dict) or int(data.get("pid") or 0) != pid:
             return None
         sid = data.get("sessionId")
@@ -285,8 +469,9 @@ def session_file_sid(pid: Optional[int]) -> Optional[str]:
             return None
         if proc_stat_fields(pid)[19] != want:
             return None
-        return sid.strip()
-    except (OSError, ValueError, TypeError, IndexError):
+        cwd = data.get("cwd")
+        return sid.strip(), cwd if isinstance(cwd, str) and cwd else None
+    except (OSError, ValueError, TypeError, IndexError, OverflowError, RecursionError):     # OverflowError: `pid: Infinity`
         return None
 
 
@@ -299,7 +484,30 @@ def session_file_sid(pid: Optional[int]) -> Optional[str]:
 _EFFORT_BUSTS_CACHE_RE = re.compile(r"claude-(?:(?:sonnet|fable|mythos)-5(?!-\d(?!\d))|(?:opus|sonnet|haiku)-4|3)")
 
 
-def live_or_spawn_model(cli: str, cwd: str, sid: Optional[str], fallback: str) -> str:
+def _live_transcript(cwd: str, sid: Optional[str], pid: Optional[int]) -> Optional[Path]:
+    """`live_or_spawn_*`ın okuyacağı transkript. `sid` biliniyorsa tam `<sid>.jsonl`. Bilinmiyorsa YALNIZ sürecin kendi
+    `sessions/<pid>.json` kaydındaki kimlik (`session_file_sid` doğrulaması); kaydın ya da transkriptin bildirdiği cwd
+    hedeften farklıysa kabul edilmez (`resolve_resume_id`'nin kuralı). cwd'deki en yeni dosya HİÇ okunmaz: ortak
+    dizinde kardeş oturumunkidir (rs/prov S1, sahip onayı 27 Kas)."""
+    if sid:
+        return jsonl_path_for(cwd, sid)
+    record = _session_record(pid)
+    if record is None:
+        return None
+    own, record_cwd = record
+    if record_cwd and not _same_path(record_cwd, cwd):
+        return None
+    path = jsonl_path_for(cwd, own)
+    if path is None:
+        return None
+    file_cwd = _jsonl_meta(path)["cwd"]
+    if file_cwd and not _same_path(file_cwd, cwd):
+        return None
+    return path
+
+
+def live_or_spawn_model(cli: str, cwd: str, sid: Optional[str], fallback: str,
+                        pid: Optional[int] = None) -> str:
     """TODO.md 2026-09-17/2026-10-06: handover's model-downgrade decision
     (`handover_model_downgrade`) used `session.model` — the spawn-time
     `--model` cmdline argument — which goes stale the moment someone types
@@ -309,23 +517,27 @@ def live_or_spawn_model(cli: str, cwd: str, sid: Optional[str], fallback: str) -
     Prefers the jsonl-verified live model (`last_assistant_model`, same
     source `_live_model()`/the Terminal view's "Bilgi" tab already trust);
     falls back to the spawn-time value whenever live can't be determined
-    (non-claude provider, no jsonl yet, no assistant turn written)."""
+    (non-claude provider, no jsonl yet, no assistant turn written, or neither
+    `sid` nor `pid`'s own session record identifies the conversation:
+    `_live_transcript`)."""
     if cli != "claude":
         return fallback
-    jsonl = jsonl_path_for(cwd, sid)
+    jsonl = _live_transcript(cwd, sid, pid)
     if jsonl is None:
         return fallback
     return last_assistant_model(jsonl) or fallback
 
 
-def live_or_spawn_effort(cli: str, cwd: str, sid: Optional[str], fallback: str) -> str:
+def live_or_spawn_effort(cli: str, cwd: str, sid: Optional[str], fallback: str,
+                         pid: Optional[int] = None) -> str:
     """`live_or_spawn_model`'in effort karşılığı: cmdline'daki `--effort` spawn
     anında donuyor, terminale yazılan bir `/effort` onu hiç yansıtmıyor — jsonl'ın
     son assistant satırındaki `effort` canlı kaynak. Canlı değer belirlenemezse
-    (claude değil, jsonl yok, assistant turu yok) spawn-time değere düşer."""
+    (claude değil, jsonl yok, assistant turu yok, konuşma kimliği çözülemiyor:
+    `_live_transcript`) spawn-time değere düşer."""
     if cli != "claude":
         return fallback
-    jsonl = jsonl_path_for(cwd, sid)
+    jsonl = _live_transcript(cwd, sid, pid)
     if jsonl is None:
         return fallback
     return last_assistant_effort(jsonl) or fallback
@@ -351,7 +563,7 @@ def _jsonl_meta(path: Path) -> Dict[str, Optional[str]]:
                 if i >= _META_HEAD_LINES:
                     break
                 try:
-                    row = json.loads(line)
+                    row = _jsonbound.loads(line)
                 except (json.JSONDecodeError, ValueError):
                     continue
                 if not isinstance(row, dict):
@@ -403,7 +615,7 @@ def _has_chat_rows(path: Path) -> bool:
         with open(path, encoding="utf-8", errors="replace") as f:
             for raw in f:
                 try:
-                    row = json.loads(raw)
+                    row = _jsonbound.loads(raw)
                 except (json.JSONDecodeError, ValueError):
                     continue
                 if isinstance(row, dict) and row.get("type") in ("user", "assistant"):
@@ -436,6 +648,8 @@ def _mcp_config_path(spec: McpServerSpec) -> str:
 
 def _write_mcp_config_file(spec: McpServerSpec) -> str:
     path = _mcp_config_path(spec)
+    if preview.active():
+        return path
     os.makedirs(os.path.dirname(path), exist_ok=True)
     payload = {"mcpServers": {spec.name: {"command": spec.command, "args": list(spec.args)}}}
     from claudeops.atomic_json import atomic_write_json     # benzersiz tmp adı: eşzamanlı spawn'lar aynı .tmp'yi ezmesin
@@ -451,8 +665,14 @@ def _extract_text(content) -> str:
         return content
     if isinstance(content, list):
         parts = [b.get("text", "") for b in content if isinstance(b, dict) and b.get("type") == "text"]
-        return "\n\n".join(p for p in parts if p)
+        return "\n\n".join(p for p in parts if isinstance(p, str) and p)
     return ""
+
+
+def _row_content(row: Dict[str, Any]):
+    """Satırın `message.content`i; `message` nesne değilse None."""
+    msg = row.get("message")
+    return msg.get("content") if isinstance(msg, dict) else None
 
 
 def _is_real_user_text(content) -> bool:
@@ -470,6 +690,7 @@ def _is_real_user_text(content) -> bool:
 # yoklaması her çağrıda alt süreç açmasın, ama güncellenen ikili (mtime/boyut değişir) yoklamayı kendiliğinden
 # tazelesin. Çalıştırılamayan/çıktısız ikili ÖNBELLEĞE ALINMAZ ("" döner, bayrak yok sayılır: güvenli taraf).
 _HELP_CACHE: Dict[Tuple[str, int, int], str] = {}
+_HELP_UNREADABLE: set = set()       # UTF-8 olmayan çıktısı günlüğe girmiş (yol, mtime_ns, boyut): yoklama başına tekrar yazılmaz
 _HELP_TIMEOUT_SECONDS = 10.0
 
 
@@ -484,9 +705,14 @@ def claude_help_text(binary: Optional[str] = None) -> str:
     if hit is not None:
         return hit
     try:
-        res = subprocess.run([binary, "--help"], capture_output=True, text=True, timeout=_HELP_TIMEOUT_SECONDS,
+        res = _run_grouped([binary, "--help"], capture_output=True, text=True, timeout=_HELP_TIMEOUT_SECONDS,
                              stdin=subprocess.DEVNULL)
     except (OSError, subprocess.SubprocessError):
+        return ""
+    except UnicodeDecodeError:      # okunamayan yardım = hiçbir bayrak tanınmaz (güvenli yön)
+        if key not in _HELP_UNREADABLE and not preview.active():      # kuru kipte günlük yok: işaret de tüketilmez
+            _HELP_UNREADABLE.add(key)
+            diag_log("help_output_not_utf8", binary=binary)
         return ""
     text = (res.stdout or "") + (res.stderr or "")
     if not text.strip():
@@ -521,12 +747,13 @@ class ClaudeProvider(CliProvider):
            olması önemli: yeniden adlandırılmış bir session eski adlı konuşmasını
            yine de sürdürebilsin."""
         proj_dir = Path(PROJECTS_DIR) / _encode_cwd(cwd)
-        if not proj_dir.exists():
+        try:
+            candidates = sorted(
+                (p for p in proj_dir.iterdir() if p.suffix == ".jsonl" and p.is_file()),
+                key=_safe_mtime, reverse=True,
+            )[:_RESUME_SCAN_LIMIT]
+        except OSError:                 # yok, dizin yerinde dosya, okunamıyor: devam edilecek konuşma yok
             return None
-        candidates = sorted(
-            (p for p in proj_dir.iterdir() if p.suffix == ".jsonl" and p.is_file()),
-            key=_safe_mtime, reverse=True,
-        )[:_RESUME_SCAN_LIMIT]
         fallback = None
         for path in candidates:
             if path.stem in in_use:
@@ -678,6 +905,8 @@ class ClaudeProvider(CliProvider):
             m = _USAGE_FRESH_RE.match(ln.strip())
             if m:
                 rs = (m.group(3) or "").strip()
+                if rs in ("resets", "Resets", "reset", "Reset"):     # `· resets` sonrası metin yok: `Resets resets` olmasın
+                    rs = ""
                 entries.append({"label": m.group(1), "percent": m.group(2), "detail": ("Resets " + rs) if rs else ""})
         return entries or self.parse_usage_text(text)
 
@@ -740,6 +969,8 @@ class ClaudeProvider(CliProvider):
                 entries = [{"label": "Context", "percent": percent, "detail": f"{used}/{limit} tokens"}]
                 continue
             cm = _CONTEXT_CATEGORY_RE.search(line)
+            if cm and cm.start(1) > 0 and line[cm.start(1) - 1].isalpha():
+                continue        # ad bir harfin ortasından başlıyor (`Şey` -> `ey`): kırpılmış ad yazılmaz, satır atlanır
             if cm:
                 label, amount, percent = cm.groups()
                 label = label.strip()
@@ -767,65 +998,18 @@ class ClaudeProvider(CliProvider):
     _MODEL_SWITCH_TIMEOUT_SECONDS = 20.0
     _MODEL_SWITCH_POLL_SECONDS = 0.3
 
-    def apply_live_model_switch(self, tmux_name: str, target_model: str) -> None:
-        """`/model <target_model>` CANLI session'a gönderilir; bazen (ne zaman
-        olduğu ÖNCEDEN KESTİRİLEMEZ, canlı test edildi — aynı 'meşgul' durumda
-        bile TUTARSIZ) bir "Switch model?" onay diyaloğu açılıyor (konuşma
-        cache'i kaybolacağı için). NAİF yaklaşım (gönder + SABİT bir süre
-        bekle + kayıtsız-şartsız Enter) canlı testte GERÇEK bir mesaj kaybına
-        yol açtı: dialog TAM o sabit bekleme penceresinin dışında açılınca,
-        hemen ardından gönderilen bir SONRAKİ mesaj (bu durumda wrap-up mesajı)
-        dialog'un kendisine yazılıp SESSİZCE kayboldu. Bunun yerine pane'i
-        POLL'layıp dialog'un GERÇEKTEN açıldığını (veya hiç açılmadan direkt
-        uygulandığını) DOĞRULUYOR — sadece dialog GÖRÜLÜNCE Enter gönderiyor.
+    def apply_live_model_switch(self, tmux_name: str, target_model: str) -> _Switch:
+        """`/model <target_model>` CANLI session'a gönderilir; bazen (önceden kestirilemez) bir "Switch model?" onay
+        diyaloğu açılır (konuşma önbelleği kaybolacağı için). Sabit bekleme + kör Enter canlı testte mesaj kaybettirdi:
+        diyalog pencerenin dışında açılınca sonraki mesaj diyaloğa yazıldı. Bu yüzden ekran yoklanır (`_live_switch`;
+        yakalama ANSI'li olduğundan eşleştirmeden önce temizlenir: claude başlığı kelime kelime renklendirir).
 
-        Bilinen KALAN sınır (canlı doğrulandı, kabul edilebilir bulundu):
-        dialog'un açılması, session'ın O ANKİ turu bitirmesine bağlı — bir
-        wrap-up turu bu timeout'tan (20s) UZUN sürerse (canlı testte 1m42s'e
-        kadar görüldü), dialog bu fonksiyon döndükten SONRA açılabilir ve
-        ONAYSIZ kalır. Bu ZARARSIZ bir kalıntı: dialog SONSUZA kadar geçerli
-        kalıyor (canlı doğrulandı — dakikalar sonra gönderilen tek bir Enter
-        bile temiz şekilde onaylıyor), session'ı BOZMUYOR, sadece o session
-        bir sonraki etkileşime kadar model-değişikliği bekleyen bir dialog
-        gösteriyor olabilir. Ana wrap-up mesajının kendisi bu riski TAŞIMAZ
-        (`handover.py`/`web.py`'nin çağıran kodu ayrı bir yerleşme süresiyle
-        bunu bilerek ayırıyor).
-
-        **2026-09-09'da canlı bulundu+düzeltildi:** yukarıdaki "POLL'layıp
-        GERÇEKTEN doğruluyor" iddiası YANLIŞTI — `tmux_capture(..., "-e")` ANSI
-        kodlarını KORUYOR ve claude "Switch model?" metnini "Switch" ile
-        "model?"yi AYRI renk span'ları olarak basıyor, yani ham metinde
-        `"Switch model?" in text` HİÇBİR ZAMAN eşleşmiyordu (mode-cycling'in
-        2026-09-08'de bulunan AYNI sınıf bug'ı, bkz. `tmux_backend.strip_ansi`).
-        Sonuç: dialog her açıldığında bu döngü onu asla YAKALAMIYOR, sessizce
-        `_MODEL_SWITCH_TIMEOUT_SECONDS` (20s) boyunca bekleyip en sondaki kör
-        Enter'a güveniyordu — session busy'yse (dialog bu fonksiyon `saseimplppr`
-        canlı vakasında olduğu gibi 20s'den SONRA açılırsa) bu kör Enter'ın da
-        hedefi olmuyor, switch tamamen ONAYSIZ kalıyordu. `strip_ansi` eklenince
-        dialog artık ~`_MODEL_SWITCH_POLL_SECONDS` (0.3s) içinde doğru
-        yakalanıyor — izole scratch session'da (gerçek konuşma cache'i
-        oluşturulup) canlı doğrulandı."""
-        from ..tmux_backend import tmux_capture, tmux_send_keys, tmux_send_special_key, strip_ansi
-
-        if not tmux_send_keys(tmux_name, f"/model {target_model}"):
-            return
-        deadline = time.monotonic() + self._MODEL_SWITCH_TIMEOUT_SECONDS
-        dialog_confirmed = False
-        while time.monotonic() < deadline:
-            time.sleep(self._MODEL_SWITCH_POLL_SECONDS)
-            text = strip_ansi(tmux_capture(tmux_name, lines=20) or "")
-            if not dialog_confirmed and "Switch model?" in text:
-                tmux_send_special_key(tmux_name, "Enter")
-                dialog_confirmed = True
-                continue
-            if "Set model to" in text or "Kept model as" in text:
-                return
-        if not dialog_confirmed:
-            # Son bir şans: dialog belki tam bu son anda açıldı. PROC-08: Enter YALNIZ diyalog ekrandaysa; eskiden kör
-            # Enter gidiyordu ve pane başka bir diyalogda (izin sorusu: ilk seçenek "Yes") bekliyorsa onu ONAYLARDI.
-            # Onaysız kalan model diyaloğu zararsız (yukarıda: sonraki tek Enter temiz onaylar).
-            if "Switch model?" in strip_ansi(tmux_capture(tmux_name, lines=20) or ""):
-                tmux_send_special_key(tmux_name, "Enter")
+        TBD#399 (27 Kas): kutuda taslak, açık diyalog, süren tur ya da okunamayan ekranda komut HİÇ gönderilmez;
+        yalnız komuttan sonra beliren sonuç satırı "bitti" sayılır; 20 sn'de doğrulanamayan geçiş `UNCONFIRMED`
+        döner ve çağıran pane'e başka metin yazmaz."""
+        return _live_switch(tmux_name, f"/model {target_model}", "Switch model?", target_model,
+                            ("Set model to", "Kept model as"),
+                            self._MODEL_SWITCH_TIMEOUT_SECONDS, self._MODEL_SWITCH_POLL_SECONDS)
 
     def handover_effort_downgrade(self, current_effort: str, target_effort: str) -> Optional[str]:
         """Handover wrap-up turu için `current_effort`, `target_effort`'un
@@ -855,8 +1039,14 @@ class ClaudeProvider(CliProvider):
         geçmiş olabilir). Eşleşme yoksa None: çağıran eski davranışa düşer."""
         epochs = []
         for cand in dict.fromkeys(s for s in (sid, session_file_sid(pid)) if s):
+            if not _path_part_ok(cand):     # `/` ya da NUL: mutlak/`../` aday proje dizininin dışını açmaz
+                continue
             path = Path(PROJECTS_DIR) / _encode_cwd(cwd) / f"{cand}.jsonl"
-            if path.is_file():
+            try:
+                is_file = path.is_file()
+            except OSError:             # dosya adı sınırını aşan aday
+                continue
+            if is_file:
                 epoch = last_real_request_epoch(path)
                 if epoch is not None:
                     epochs.append(epoch)
@@ -870,108 +1060,57 @@ class ClaudeProvider(CliProvider):
     _EFFORT_SWITCH_DONE_MARKERS = ("Set effort level to", "Not applied:", "exceeds the cap",
                                    "Failed to set effort level")
 
-    def apply_live_effort_switch(self, tmux_name: str, target_effort: str) -> None:
-        """`/effort <target_effort>` CANLI session'a gönderilir.
+    def apply_live_effort_switch(self, tmux_name: str, target_effort: str) -> _Switch:
+        """`/effort <target_effort>` CANLI session'a gönderilir. `/effort` de `/model` gibi onay diyaloğu açabilir
+        ("Change effort level?", 2026-10-08: `claude` ikilisinin string tablosu; kullanıcı canlıda soru gördü).
+        Akış ve güvenlik kuralları `/model` ile aynı (`_live_switch`, TBD#399). Bu switch bilerek istendiği için
+        diyalog onaylanır; reddetmek `dismiss_stray_dialog()`ın işi.
 
-        **2026-10-08 düzeltme (TODO.md, kullanıcının canlı gözlemi: "model ve
-        effort degisimlerinde bazan yes no sorulari gelebiliyor. onu gorup
-        gerekirse enter yapmak gerekbiliyor"):** bu docstring ESKİDEN "`/model`'in
-        aksine immediate bir komut, onay diyaloğu açmıyor" diyordu — bu iddia
-        YANLIŞ çıktı. Doğrulama yöntemi: `strings <claude-binary> | grep` (bu
-        codebase'de `effortLevel`'in settings.json'a yazıldığını kanıtlamak için
-        de kullanılan AYNI teknik, 2.1.294 binary'sinde tekrarlandı) —
-        `apply_live_model_switch()`'in "Switch model?" metniyle AYNI string
-        bloğunda bir "Change effort level?" dialog başlığı + aynı "Yes, switch
-        to " / "No, go back" düğme metinleri bulundu. Yani `/effort` de
-        `/model` gibi gerçek bir onay diyaloğu açabiliyor; eski done-marker
-        listesi (`_EFFORT_SWITCH_DONE_MARKERS`) bu dialog'u hiç TANIMIYORDU —
-        dialog açıldığında ekranda bu 4 metinden hiçbiri yok, döngü sessizce
-        `_EFFORT_SWITCH_TIMEOUT_SECONDS` (8s) boyunca bekleyip dialog'u ONAYSIZ
-        bırakıyordu (tam kullanıcının gözlemi). Fix, `apply_live_model_switch()`'in
-        kanıtlanmış poll+confirm desenini BİREBİR tekrarlıyor: bu switch de
-        BİLEREK istenen bir değişiklik olduğu için (çağıran zaten
-        `handover_effort_downgrade()`'in kararını uyguluyor), varsayılan seçili
-        düğme "Yes, switch to ..." kabul edilerek Enter gönderiliyor — tersi
-        (reddet), kaynağı belirsiz bir dialog'u KAPATMAK isteyen
-        `dismiss_stray_dialog()`'un işi, burada değil.
-
-        ⚠ Hangi effort geçişinin (herhangi bir yükseliş? sadece `max`?) bu
-        dialog'u tetiklediği canlı doğrulanmadı — kanıt sadece binary'nin string
-        tablosu, gerçek bir tetikleme bu oturumda gözlenmedi (`/model`'in
-        `PreModelSwitch` hook'u gibi adlandırılmış bir `PreEffortSwitch` hook'u
-        binary'de YOK, yani hook-bağımlı değil — muhtemelen `/model`'in diğer
-        iki tetikleyicisinden biriyle, "yavaş+pahalı" veya cache-invalidation
-        uyarısıyla, aynı aile). Bu yüzden KOŞULSUZ her çağrıda poll ediliyor,
-        tıpkı eskisi gibi — ek maliyet yok, sadece artık bu beşinci deseni de
-        tanıyor. Son blind-Enter fallback'i `apply_live_model_switch()`'ten
-        ödünç alındı ama BU fonksiyon için canlı doğrulanmadı (mantık aynı:
-        boş input kutusuna Enter no-op olmalı, ama bu varsayım burada henüz
-        test edilmedi)."""
-        from ..tmux_backend import tmux_capture, tmux_send_keys, tmux_send_special_key, strip_ansi
-
-        if not tmux_send_keys(tmux_name, f"/effort {target_effort}"):
-            return
-        deadline = time.monotonic() + self._EFFORT_SWITCH_TIMEOUT_SECONDS
-        dialog_confirmed = False
-        while time.monotonic() < deadline:
-            time.sleep(self._EFFORT_SWITCH_POLL_SECONDS)
-            text = strip_ansi(tmux_capture(tmux_name, lines=20) or "")
-            if not dialog_confirmed and "Change effort level?" in text:
-                tmux_send_special_key(tmux_name, "Enter")
-                dialog_confirmed = True
-                continue
-            if any(m in text for m in self._EFFORT_SWITCH_DONE_MARKERS):
-                return
-        if not dialog_confirmed:
-            # Son şans: dialog belki tam bu son anda açıldı. Körlemesine Enter YOK (review R-2): kullanıcı o sırada
-            # bir şey yazıyorsa Enter onu gönderirdi; yalnız dialog ekranda GÖRÜNÜYORSA onayla.
-            text = strip_ansi(tmux_capture(tmux_name, lines=20) or "")
-            if "Change effort level?" in text:
-                tmux_send_special_key(tmux_name, "Enter")
+        ⚠ Hangi effort geçişinin diyaloğu açtığı canlı doğrulanmadı."""
+        return _live_switch(tmux_name, f"/effort {target_effort}", "Change effort level?", target_effort,
+                            self._EFFORT_SWITCH_DONE_MARKERS,
+                            self._EFFORT_SWITCH_TIMEOUT_SECONDS, self._EFFORT_SWITCH_POLL_SECONDS)
 
     _STRAY_DIALOG_TIMEOUT_SECONDS = 6.0
     _STRAY_DIALOG_POLL_SECONDS = 0.5
 
-    def dismiss_stray_dialog(self, tmux_name: str) -> None:
-        """`base.py`'nin dismiss_stray_dialog docstring'ine bkz. — canlı
-        bulgunun tam bağlamı orada. `apply_live_model_switch()`'le AYNI
-        strip_ansi disiplinini kullanır (o metodun 2026-09-09'da bulduğu
-        AYNI ders — ANSI renk kodları "Switch model?" metnini "Switch"/
-        "model?" diye ayrı span'lara bölüyor, ham substring arama HİÇBİR
-        ZAMAN eşleşmiyor).
+    def dismiss_stray_dialog(self, tmux_name: str) -> Optional[_Switch]:
+        """`base.py`nin docstring'ine bkz. Açık duran geçiş diyaloğunu ("Switch model?" ya da geç açılan "Change effort
+        level?") REDDEDER: imleç `Down` ile "No, go back"e indirilir, ekran YENİDEN okunur ve imleç orada ise Enter
+        basılır; sonra diyaloğun kapandığı doğrulanır. Herhangi bir adım doğrulanamazsa başka tuş yok.
 
-        `apply_live_model_switch()`'ten (Enter = ONAYLA, "Yes, switch")
-        KASITLI TERSİ: burada cursor'ı `Down`'la 2. seçeneğe ("No, go
-        back") indirip Enter — bu fonksiyonun GÖREVİ deliberate bir
-        switch'i tamamlamak değil, İSTENMEYEN/kaynağı belirsiz bir
-        dialog'u zararsızca kapatmak. Sabit `Down` (her zaman TEK bir
-        adım) ekran görüntüsünde doğrulanan 2-seçenekli düzene dayanıyor
-        ("1. Yes, switch..." / "2. No, go back") — canlı bir üçüncü
-        seçenekle karşılaşılırsa bu varsayım YANLIŞ olur, henüz o durum
-        gözlenmedi.
+        Dönen: None (diyalog görülmedi), `DONE` (kapandı), `UNCONFIRMED` (açık kalmış olabilir; günlüğe yazılır).
+        6 sn'lik kısa bekleme bilerek: toplu devirde her oturuma eklenir.
 
-        6sn'lik kısa/sınırlı bekleme BİLEREK `apply_live_model_switch()`'in
-        20sn'sinden KISA — bu, handover_faz1()'in TÜM bir batch'i işlerken
-        her session için ek bir gecikme, çok sayıda session'da toplamda
-        anlamlı bir yavaşlama olur; dialog'un GEÇ (20s+) açılması zaten
-        `apply_live_model_switch()`'in kendi "kabul edilebilir kalıntı"
-        sınırı, burası SADECE hızlı/yakın-zamanlı bir dialog'u yakalamayı
-        hedefliyor. ⚠ Canlı UÇTAN UCA doğrulanmadı (bu oturumda gerçek bir
-        stuck dialog'u yeniden üretecek bir izole test yapılmadı) — sadece
-        `apply_live_model_switch()`'ten ödünç alınan strip_ansi+poll
-        deseni kanıtlanmış, "Down+Enter'ın 2. seçeneği doğru seçtiği"
-        varsayımı ekran görüntüsünden çıkarıldı, ayrıca test edilmedi."""
+        ⚠ Gerçek claude diyaloğuyla uçtan uca doğrulanmadı."""
         from ..tmux_backend import tmux_capture, tmux_send_special_key, strip_ansi
+
+        def _read() -> Tuple[bool, Optional[Tuple[str, str, bool]]]:
+            raw = tmux_capture(tmux_name, lines=20)
+            return raw is not None, _open_switch_dialog(strip_ansi(raw or ""))
+
+        def _stuck(stage: str) -> _Switch:
+            diag_log("stray_dialog_left_open", name=tmux_name, stage=stage)
+            return _Switch.UNCONFIRMED
 
         deadline = time.monotonic() + self._STRAY_DIALOG_TIMEOUT_SECONDS
         while time.monotonic() < deadline:
-            text = strip_ansi(tmux_capture(tmux_name, lines=20) or "")
-            if "Switch model?" in text:
-                tmux_send_special_key(tmux_name, "Down")
-                time.sleep(0.2)
-                tmux_send_special_key(tmux_name, "Enter")
-                return
+            _, dialog = _read()
+            if dialog:
+                if not dialog[2]:
+                    if not tmux_send_special_key(tmux_name, "Down"):
+                        return _stuck("down_key")
+                    time.sleep(0.2)
+                    _, moved = _read()
+                    if not moved or moved[0] != dialog[0] or not moved[2]:
+                        return _stuck("cursor")
+                if not tmux_send_special_key(tmux_name, "Enter"):
+                    return _stuck("enter_key")
+                time.sleep(self._STRAY_DIALOG_POLL_SECONDS)
+                readable, left = _read()
+                return _Switch.DONE if readable and not left else _stuck("still_open")
             time.sleep(self._STRAY_DIALOG_POLL_SECONDS)
+        return None
 
     def matches_proc(self, cmd: List[str]) -> bool:
         """Bash `^claude` anchor'ının karşılığı: argv[0]'ın basename'i 'claude'.
@@ -1074,18 +1213,32 @@ class ClaudeProvider(CliProvider):
             return []
         try:
             lines = []
-            with path.open(encoding="utf-8") as f:
+            # Bozuk bayt (ör. yazım sürerken yarım kalan çok baytlı karakter) yalnız KENDİ satırını okunamaz kılar.
+            with path.open(encoding="utf-8", errors="surrogateescape") as f:
                 for raw in f:
                     raw = raw.strip()
                     if not raw:
                         continue
                     try:
-                        lines.append(json.loads(raw))
-                    except json.JSONDecodeError:
+                        raw.encode("utf-8")
+                    except UnicodeEncodeError:
+                        lines.append({})        # okunamayan satır: içeriği yok, yeri belli (bkz. `last_message_role`)
                         continue
+                    try:
+                        row = _jsonbound.loads(raw)
+                    except (ValueError, RecursionError):     # bozuk, aşırı derin ya da dev sayılı satır
+                        continue
+                    lines.append(row if isinstance(row, dict) else {})
             return lines
         except OSError:
             return []
+
+    def last_message_role(self, cwd: str, sid: Optional[str]) -> Optional[str]:
+        # Son satır okunamıyorsa rol BİLİNMİYOR: takılma tespiti öncekine bakıp oturumu öldürüp yeniden açmasın.
+        rows = self._transcript_lines(cwd, sid)
+        if rows and rows[-1] == {}:
+            return None
+        return super().last_message_role(cwd, sid)
 
     def last_exchange(self, cwd: str, sid: Optional[str]) -> Optional[Dict[str, str]]:
         # NOT: aşağıdaki "bulamadım" dallarının hepsi None DEĞİL boş dict döner —
@@ -1105,13 +1258,14 @@ class ClaudeProvider(CliProvider):
                 break
         if ai is None:
             return empty
-        assistant_text = _extract_text(lines[ai].get("message", {}).get("content"))
+        assistant_text = _extract_text(_row_content(lines[ai]))
         user_text = ""
         for i in range(ai - 1, -1, -1):
             d = lines[i]
-            if d.get("type") != "user" or d.get("isSidechain") or d.get("isMeta"):
+            # Sıkıştırma özeti kullanıcının mesajı değildir (`full_history`de `summary`).
+            if d.get("type") != "user" or d.get("isSidechain") or d.get("isMeta") or d.get("isCompactSummary"):
                 continue
-            content = d.get("message", {}).get("content")
+            content = _row_content(d)
             if _is_real_user_text(content):
                 user_text = _extract_text(content)
                 break
@@ -1132,19 +1286,21 @@ class ClaudeProvider(CliProvider):
             if t == "system" and d.get("subtype") == "compact_boundary":
                 # Compaction öncesi mesajlar dosyada durur (arşiv yok, TBD#89): sınır yalnız
                 # bir işaret; "text" = "tetikleyen, öncesi token" (arayüz etiketi kendi diliyle).
-                meta = d.get("compactMetadata") or {}
+                meta = d.get("compactMetadata")
+                if not isinstance(meta, dict):
+                    meta = {}
                 out.append({"role": "boundary",
                             "text": f"{meta.get('trigger', '')}, {meta.get('preTokens', '')}"})
             elif t == "user" and d.get("isCompactSummary") and not d.get("isSidechain"):
-                text = _extract_text(d.get("message", {}).get("content"))
+                text = _extract_text(_row_content(d))
                 if text:
                     out.append({"role": "summary", "text": text})
             elif t == "assistant" and not d.get("isSidechain"):
-                text = _extract_text(d.get("message", {}).get("content"))
+                text = _extract_text(_row_content(d))
                 if text:
                     out.append({"role": "assistant", "text": text})
             elif t == "user" and not d.get("isSidechain") and not d.get("isMeta"):
-                content = d.get("message", {}).get("content")
+                content = _row_content(d)
                 if _is_real_user_text(content):
                     text = _extract_text(content)
                     if text:

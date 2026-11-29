@@ -337,7 +337,8 @@ class ApplyLayer(_App):
     def test_stuck_recovery_skips_waiting_sessions(self):
         provider = mock.Mock(wants_stuck_recovery=lambda: True, last_message_role=lambda *a: "user",
                              live_busy=lambda *a: False)
-        with mock.patch.object(stuck, "get_provider", lambda cli: provider):
+        with mock.patch.object(stuck, "get_provider", lambda cli: provider), \
+                mock.patch.object(stuck, "_own_conversation", lambda s: "s1"):   # konuşma kimliği kesin: tek engel kutu
             self.assertEqual(stuck.find_stuck(self.live), [])
             self.record("")
             self.assertEqual([i.session.name for i in stuck.find_stuck(self.live)], ["p"])

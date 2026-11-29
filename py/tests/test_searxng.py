@@ -903,5 +903,28 @@ class RealDockerWrapperTests(unittest.TestCase):
                 self.assertIn("bytes", sx._docker("version").stdout)
 
 
+class DeepJsonReadersTests(unittest.TestCase):
+    """Aşırı derin JSON `RecursionError` kaçırmasın: üç okuyucu da kendi "ayrıştırılamadı" yoluna düşer (Rust `pyjson`)."""
+
+    DEEP = "[" * 100000 + "]" * 100000
+
+    def test_state_file(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch.object(sx, "STATE_DIR", d):
+            with open(sx._state_path(), "w", encoding="utf-8") as f:
+                f.write('{"port": ' + self.DEEP + "}")
+            self.assertEqual(sx._read_state(), {})
+
+    def test_search_probe_body(self):
+        body = ('{"results": [], "x": ' + self.DEEP + "}").encode()
+        with mock.patch.object(sx, "_http_get", lambda url, timeout: (200, body)):
+            self.assertEqual(sx.json_search_works(1), (False, "bad_json"))
+
+    def test_inspect_output(self):
+        res = mock.Mock(returncode=0, stdout=self.DEEP, stderr="")
+        with mock.patch.object(sx, "_docker", lambda *a, **k: res):
+            with self.assertRaises(sx.DockerUnavailable):
+                sx.inspect_box()
+
+
 if __name__ == "__main__":
     unittest.main()

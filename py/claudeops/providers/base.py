@@ -5,16 +5,32 @@ Manager kod (spawn.py/discovery.py/commands/web.py) YALNIZCA bu arayüz
 yeni bir CLI eklemek yeni bir provider dosyası + registry'ye bir satır demek.
 """
 from __future__ import annotations
+import errno
 import os
+import stat
 import subprocess
 from abc import ABC, abstractmethod
 from dataclasses import dataclass, field
+from enum import Enum
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 import psutil
 
+from ..childgroup import _run_grouped
 from ..effort import nearest_effort
 
+
+
+class _Switch(str, Enum):
+    """Canlı model/effort geçişinin ve başıboş diyalog kapatmanın sonucu (TBD#399). `DRAFT`, `DIALOG`, `UNREADABLE`,
+    `SEND_FAILED`, `UNCONFIRMED` sonrasında pane'e BAŞKA metin yazılmaz (`handover._SWITCH_SAFE`)."""
+    DONE = "done"                  # claude sonucu yazdı (uyguladı ya da reddetti) ve ekran hazır; diyalog kapandı
+    BUSY = "busy"                  # tur sürüyor: komut GÖNDERİLMEDİ (kuyruktaki komutun sonucu doğrulanamaz)
+    DRAFT = "draft"                # giriş kutusunda yazılı metin: komut gönderilmedi
+    DIALOG = "dialog"              # geçiş diyaloğu zaten açık: komut gönderilmedi
+    UNREADABLE = "unreadable"      # ekran okunamadı ya da boş giriş kutusu görülmedi (başka diyalog): gönderilmedi
+    SEND_FAILED = "send_failed"    # komut gönderilemedi (metin kutuda kalmış olabilir)
+    UNCONFIRMED = "unconfirmed"    # gönderildi ama sonuç doğrulanamadı ya da diyalog açık kaldı
 
 
 def cmd_arg(cmd: List[str], flag: str) -> Optional[str]:
@@ -25,8 +41,25 @@ def cmd_arg(cmd: List[str], flag: str) -> Optional[str]:
         return None
     return cmd[i + 1] if i + 1 < len(cmd) else None
 
+def _path_part_ok(s: Any) -> bool:
+    """Ek alacak (`{ad}.jsonl`, `{kimlik}.db`) dosya adının başı olarak yola eklenebilir mi (oturum adı, konuşma
+    kimliği): boş olmayan metin, `/` ve NUL yok. Mutlak ya da `../` taşıyan değer dizinin dışını açmasın; bugünkü geçerli
+    adların (harf, rakam, `.`, `-`, `_`) hiçbiri reddedilmez. Rust `pyfmt::is_path_part`."""
+    return isinstance(s, str) and bool(s) and "/" not in s and "\0" not in s
+
+
 class OneshotError(RuntimeError):
     """`CliProvider.oneshot` çalıştırılamadı/başarısız (ikili yok, zaman aşımı, sıfır olmayan çıkış, boş yanıt)."""
+
+
+def _open_private_target(path: str) -> int:
+    """Sır/damga dosyasını kırpıp yazmak için açar (0600, bağlantı izlenmez). Normal dosya değilse (FIFO/aygıt) açılışta
+    BLOKLAMADAN `OSError`: spawn asılmasın, sır bir boru okuyucusuna gitmesin."""
+    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC | os.O_NOFOLLOW | os.O_NONBLOCK, 0o600)
+    if not stat.S_ISREG(os.fstat(fd).st_mode):
+        os.close(fd)
+        raise OSError(errno.EINVAL, "normal dosya değil", path)
+    return fd
 
 
 @dataclass
@@ -182,7 +215,7 @@ class CliProvider(ABC):
         eder (2026-09-04, sadece claude)."""
         return None
 
-    def apply_live_model_switch(self, tmux_name: str, target_model: str) -> None:
+    def apply_live_model_switch(self, tmux_name: str, target_model: str) -> Optional[_Switch]:
         """`tmux_name` CANLI session'ına model'i `target_model`'e değiştiren
         komutu (varsa) güvenli şekilde uygular — bir onay diyaloğu açılırsa
         onu da halleder. Varsayılan no-op (bu CLI canlı model değişimini
@@ -197,7 +230,7 @@ class CliProvider(ABC):
         canlı effort değiştirmeyi destekleyen provider override eder."""
         return None
 
-    def apply_live_effort_switch(self, tmux_name: str, target_effort: str) -> None:
+    def apply_live_effort_switch(self, tmux_name: str, target_effort: str) -> Optional[_Switch]:
         """`tmux_name` CANLI session'ının effort'unu `target_effort`'a değiştirir.
         Varsayılan no-op (`handover_effort_downgrade()` None döndüğü için
         pratikte hiç çağrılmaz)."""
@@ -230,7 +263,7 @@ class CliProvider(ABC):
         takılmaz, yani eski davranış."""
         return True
 
-    def dismiss_stray_dialog(self, tmux_name: str) -> None:
+    def dismiss_stray_dialog(self, tmux_name: str) -> Optional[_Switch]:
         """2026-09-14 canlı bulgu: `apply_live_model_switch()`'in kendi
         docstring'i "dialog bu fonksiyon döndükten SONRA açılabilir, bu
         ZARARSIZ bir kalıntı" diyordu — canlı ekran görüntüsü bunun pratikte
@@ -444,13 +477,19 @@ class CliProvider(ABC):
         argv = self.oneshot_argv(prompt, model)
         if argv is None:
             return None
+        if prompt.startswith("-") and prompt != "-":      # konumsal prompt CLI'da bayrak sayılır
+            raise OneshotError(f"{self.name}: prompt '-' ile başlayamaz")
         try:
             os.makedirs(cwd, exist_ok=True)
-            res = subprocess.run(argv, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
+            res = _run_grouped(argv, cwd=cwd, stdin=subprocess.DEVNULL, capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired as e:
             raise OneshotError(f"{self.name}: {timeout:.0f}s içinde yanıt vermedi") from e
         except OSError as e:
             raise OneshotError(f"{self.name}: çalıştırılamadı: {e}") from e
+        except UnicodeDecodeError:
+            raise OneshotError(f"{self.name}: çıktı UTF-8 değil") from None
+        except ValueError:          # argv/cwd içinde NUL ya da kodlanamayan karakter
+            raise OneshotError(f"{self.name}: çalıştırılamadı: geçersiz argüman") from None
         text = (res.stdout or "").strip()
         if res.returncode != 0:
             raise OneshotError(f"{self.name}: exit={res.returncode}: {(res.stderr or text)[:300].strip()}")

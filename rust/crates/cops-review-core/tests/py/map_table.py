@@ -91,6 +91,20 @@ MAP = {
     **_same("badrec", "_BAD_SEEN _BAD_SEEN_MAX _field"),
     "_log_bad": _m("badrec", "log_bad"),
     "_finite": _m("report", "usage_cost_usd"),
+    "_MAX_USAGE_TOKENS": _m("usage", "MAX_USAGE_TOKENS"),
+    "_MAX_LINE_DEPTH": _m("usage", "MAX_LINE_DEPTH"),
+    "_DEPTH_TOKEN_RE": _m("usage", "too_deep"),
+    "_UNCOUNTABLE_SPENT_USD": _m("report", "UNCOUNTABLE_SPENT_USD"),
+    "_too_deep": _m("usage", "too_deep"),
+    "_MAX_LINE_BYTES": _m("usage", "MAX_LINE_BYTES"),
+    "_usage_lines": _m("usage", "next_line"),
+    "_usage_json_lines": _m("report", "usage_summary"),
+    "_open_regular_rb": _m("report", "open_regular_nonblocking"),
+    "_USAGE_COUNT_KEYS": _m("usage", "Record::charge"),
+    "_usage_number": _m("usage", "Record::charge"),
+    "_scan_usage": _m("report", "usage_cost_usd"),
+    "_scan_usage_windows": _m("report", "usage_cost_usd"),
+    "_anthropic_spend": _m("report", "anthropic_spend"),
     "StoreCorrupt": _m("error", "Error"),
     "_refuse_corrupt": _m("store", "ReviewStore::refuse_corrupt"),
     "_keep_verdict_state": _m("flow", "keep_verdict_state"),
@@ -108,6 +122,25 @@ NOTES = {
     "StoreCorrupt": "`Error::StoreCorrupt` varyantı",
     "_log_bad": "günlük hedefi: koşucu `badrec::set_sink` ile bağlar (yoksa stderr); Python `diag.log`",
     "_finite": "Rust'ta ayrı yardımcı yok: `f64::is_finite` satır içinde",
+    "_USAGE_COUNT_KEYS": "yalnız sorun bayrağı (geçersiz sayaç) için: `usage.rs::Record::charge` üretir; tüketenler `report::scan_report` "
+                         "(inceleme bütçe kapısı) ve `cops-providers` `cost.rs::UsageScan` (günlük tavan)",
+    "_usage_lines": "dolaylı parite: bütün `usage_cost_usd`/`anthropic_spent_usd` çağrıları bu okuyucudan geçer; satır sınırı "
+                    "ve akış `cops-providers` `tests/usage_two_copies.rs`",
+    "_anthropic_spend": "`report::anthropic_spend`; toplam `anthropic_spent_usd` paritesinden, neden metni `cops-providers` "
+                        "`tests/usage_two_copies.rs` + Python `test_rsprov_budget_gate`; `long_integer` Python'da "
+                        "yorumlayıcının `ValueError`ıdır",
+    "_usage_json_lines": "`usage_summary` döngüsünde `usage::next_line` + `text_lines` + `usage::too_deep`; uzun/derin satır payı "
+                         "`parity_edges.py` `usage_summary` vakası (rs-prov 28 Kas)",
+    "_open_regular_rb": "FIFO açılışta bloklamaz; Rust `report::tests::usage_summary_skips_a_fifo_without_blocking`",
+    "_DEPTH_TOKEN_RE": "Rust'ta regex yok: `too_deep` aynı taramayı bayt döngüsüyle yapar",
+    "_too_deep": "dolaylı parite: derin satırlı `anthropic_spent_usd`/`usage_cost_usd` çağrıları; sınır `cops-providers` "
+                 "`tests/usage_two_copies.rs`",
+    "_usage_number": "`usage.rs` içindeki özel `usage_number` (bool değil, 0..=1e15); `charge` çağırır",
+    "_scan_usage": "satır kuralları `usage.rs::read_line` (iki crate'in tek kaynağı); maliyet payı `usage_cost_usd`; `sorun` dönüşü inceleme bütçe kapısında "
+                   "`report::scan_report`, günlük tavanda `cops-providers` `cost.rs::UsageScan` (rs/prov, `parity_ledger`). "
+                   "FIFO/normal olmayan dosya Rust'ta da bloklamaz",
+    "_scan_usage_windows": "tek geçişte çok pencereli tarama: maliyet payı `usage_cost_usd`; çok pencereli karşılığı "
+                           "`cops-providers` `cost.rs::UsageScan::feed_all` + `real/ledger.rs::read_windows` (rs/prov)",
     "claude_catalog": "çekirdek payı; `claude_models` belgesini okumak çağıranda (T8)",
     "_LENS_FORMAT_EXTRA": "modül genel sözlüğü yerine kayıt nesnesinin alanı",
     "finding_key": "`casefold` sapması: \"Bilinen küçük sapmalar\"; `file://` öneki silinmiyor: bilinen Python davranışı, "
@@ -162,6 +195,12 @@ _store = out(RS, "git deposu görünürlüğü, sır taraması ve commit kapıs�
 
 TESTS = {}
 
+# Bu koşucunun sarmadığı özel adlar, yalnız adı verilen test modülünde: karşılaştırmaları o testte (dondurulmuş eski
+# Python'a karşı) ve `cops-providers`ta.
+ELSEWHERE = {"test_rsprov_cost_one_pass": {"_finite", "_log_bad", "_usage_number", "_scan_usage", "_scan_usage_windows"},
+             "test_rsprov_cost_depth": {"_scan_usage"},
+             "test_rsprov_cost_line_length": {"_scan_usage"}}
+
 
 def classes(module, value, names):
     for n in names.split():
@@ -172,6 +211,9 @@ def tests(prefix, value, names):
     for n in names.split():
         TESTS[f"{prefix}.test_{n}"] = value
 
+
+classes("test_rsprov_budget_gate", CORE, "Untrusted Trusted")
+classes("test_rsprov_budget_gate", out(WR, "bütçe kapısının koşucudaki kararı (`anthropic_filter`)"), "GateOffAndDisplay")
 
 classes("test_body_sensitive_c", out(ADV + " + " + WR, "gövdeye göre hassas bulgu elemesi (iletim/otomatik onay)"),
         "BodySensitive AutoApprove")
@@ -197,7 +239,31 @@ tests("test_review.TestDsnRedact", out(WR, "`IoLog` olaylar arası parola öğre
 classes("test_review", out("rs/state + " + ST, "`settings.steward_config` okuma ve varsayılanlar"), "TestConfigRole")
 classes("test_review", _runner, "TestClaudeArgv TestCodexArgv TerminateReapsTest")
 classes("test_review_anthropic", CORE, "TestAnthropicCost")
+classes("test_rsprov_cost_ledger", CORE, "UnreadableLinesDoNotRaise InvalidCountsNeverLowerTheSpend")
+tests("test_rsprov_cost_ledger.InvalidCountsNeverLowerTheSpend",
+      out("rs/prov + T7 `ucli_cost.py`", "günlük tavan kapısı (`_scan_usage` sorun bayrağı)"),
+      "open_cap_refuses_a_ledger_with_an_invalid_value torn_lines_null_counts_and_old_files_do_not_block")
+classes("test_rsprov_cost_ledger", out("rs/prov + T7 `ucli_cost.py`", "günlük tavan kapısı: okunamayan defter ve "
+                                       "geçersiz kılma yarışı"), "UnreadableLedgerClosesTheGate InvalidateRace")
+classes("test_rsprov_cost_one_pass", out("rs/prov + T7 `ucli_cost.py`", "günlük tavan açılış denetimi (tek okuma, eski "
+                                         "davranışla eşlik)"), "EveryLogIsReadOnce SameDecisionAsBefore")
 classes("test_review_anthropic", _runner, "TestTrialComplete")
+classes("test_rsprov_cost_depth", out("rs/prov + T7 `ucli_cost.py`", "derin satırın tavan kapısındaki sonucu (`sorun` "
+                                      "dönüşü); toplam payı `cops-providers` `usage_two_copies`"), "DepthLimit LongIntegers")
+classes("test_rsprov_cost_depth", CORE, "ReviewBudgetGate")
+classes("test_rsprov_budget_all_paths", out(WR, "bütçe kapısının tek yuvalı turda ve elle koşuda uygulanması (TBD#429)"),
+        "SingleSlotTickTest ManualRunTest")
+classes("test_rsprov_usage_line_bounds", out("parite koşucusu", "test `_MAX_LINE_BYTES`i küçültür (Rust'ta derleme sabiti); "
+                                            "aynı kural gerçek sınırla `parity_edges.py` `usage_summary` vakasında"),
+        "UsageSummaryTest")
+classes("test_rsprov_usage_line_bounds", out("T7 `ucli_compare.py`", "ucli maliyet tablosu taraması (Rust karşılığı yok)"),
+        "CompareScanTest")
+classes("test_rsprov_usage_fifo", CORE, "UsageSummaryFifoTest")
+classes("test_rsprov_usage_fifo", out("T7 `ucli_compare.py`", "ucli maliyet tablosu taraması (Rust karşılığı yok)"),
+        "CompareScanFifoTest")
+classes("test_rsprov_cost_line_length", out("rs/prov + T7 `ucli_cost.py`", "uzun satırın tavan kapısındaki sonucu ve akış "
+                                            "(`sorun` dönüşü); toplam payı `cops-providers` `usage_two_copies`"),
+        "LineLimit Streaming")
 classes("test_review_bad_records", CORE, "BadRecordTest CorruptStoreTest")
 classes("test_review_redact_credentials", CORE, "ReviewRedactCredentialsTests")
 tests("test_review_bad_records.CorruptStoreTest", out(ST, "`steward._corrupt_backup`; review payı `store.rs::backed_up`"),
@@ -644,6 +710,11 @@ def build(report):
             if got:
                 text += "; bu testte yan çağrı olarak parite altında: " + ", ".join(f"`{g}`" for g in got)
             skipped = [d for d in direct if d not in got and any(n == d and k == "işlev" for n, _, k, _ in items)]
+            elsewhere = [s for s in skipped if s in ELSEWHERE.get(mod, ()) and not calls.get(s)]
+            skipped = [s for s in skipped if s not in elsewhere]
+            if elsewhere:
+                text += "; bu koşucunun sarmadığı özel adlar (karşılaştırma testin kendisinde ve `cops-providers`ta): " + \
+                        ", ".join(f"`{s}`" for s in elsewhere)
             for s in skipped:
                 if not calls.get(s):
                     errors.append(f"{tid}: `{s}` hiçbir testte karşılaştırılmadı")

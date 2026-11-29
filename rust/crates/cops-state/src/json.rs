@@ -8,8 +8,9 @@ use serde::ser::{Serialize, SerializeMap, SerializeSeq, Serializer};
 
 pub type Map = indexmap::IndexMap<String, Json>;
 
-/// Python'un özyineleme sınırına yakın derinlik; aşan belge hata.
-const MAX_DEPTH: usize = 512;
+/// Aynı anda en çok bu kadar açık dizi/nesne (Python `settings._too_deep`, `jsonbound.MAX_DEPTH`); aşan belge hata.
+/// Sağlayıcı ayrıştırıcısı (`cops-providers::pyjson`) da bu sabiti kullanır.
+pub const MAX_DEPTH: usize = 512;
 
 #[derive(Debug, Clone, PartialEq, Default)]
 pub enum Json {
@@ -384,7 +385,7 @@ impl Parser<'_> {
     }
 
     fn value(&mut self, depth: usize) -> Result<Json, ParseError> {
-        if depth > MAX_DEPTH {
+        if depth >= MAX_DEPTH && matches!(self.peek(), Some(b'{' | b'[')) {
             return Err(self.err("çok derin"));
         }
         match self.peek() {

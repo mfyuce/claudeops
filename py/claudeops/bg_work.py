@@ -8,11 +8,13 @@ Bağımsız kanıtlar (23 Kas, derbent kanıtı: alt ajan KENDİ arka plan işin
 Ayrıştırma işlevleri saftır; dosya erişimi `*_path`, `tail_lines` ve `session_record_status`tadır."""
 from __future__ import annotations
 
-import json
 import os
 import re
 import time
 from typing import Iterable, Optional, Set
+
+from .paths import _read_session_record
+from . import jsonbound as _jsonbound
 
 # Alt durum satırı: sayı + (background task|shell|agent) ve yönetim/kesme ipucu AYNI satırda (düzyazıdaki "2 agents" sayılmasın).
 _COUNT_RE = re.compile(r"(?<![\w.])([1-9]\d*) (?:background tasks?|shells?|agents?|monitors?)\b", re.I)
@@ -83,8 +85,12 @@ def transcript_pending(lines: Iterable[str], now: Optional[float] = None) -> boo
         if not any(m in ln for m in _LINE_MARKS):
             continue
         try:
-            o = json.loads(ln)
-        except ValueError:
+            o = _jsonbound.loads(ln)
+        except (ValueError, RecursionError):
+            continue
+        # Beklenmedik yapıdaki satır/blok yalnız atlanır: istisna bütün taramayı düşürüyordu.
+        msg = (o.get("message") or {}) if isinstance(o, dict) else None
+        if not isinstance(msg, dict):
             continue
         ts = _epoch(o.get("timestamp"))
         note = _notification_text(o)
@@ -98,34 +104,59 @@ def transcript_pending(lines: Iterable[str], now: Optional[float] = None) -> boo
             continue
         if o.get("type") not in _RECORD_TYPES:
             continue
-        c = (o.get("message") or {}).get("content")
+        c = msg.get("content")
         if not isinstance(c, list):
             continue
         for b in c:
             if not isinstance(b, dict):
                 continue
-            if b.get("type") == "tool_use" and b.get("name") in _STOP_TOOLS and b.get("id"):
-                inp = b.get("input") or {}
-                stops[b["id"]] = str(inp.get("task_id") or inp.get("shell_id") or "")
-            elif b.get("type") == "tool_use" and (b.get("input") or {}).get("run_in_background") is True and b.get("id"):
-                pending[b["id"]] = [ts or now, None]
-            elif b.get("type") == "tool_result" and b.get("tool_use_id") in stops:
+            if b.get("type") == "tool_use":
+                inp = b.get("input")
+                inp = inp if isinstance(inp, dict) else {}
+                use_id, name = b.get("id"), b.get("name")
+                if not use_id or not _hashable(use_id):
+                    continue
+                if isinstance(name, str) and name in _STOP_TOOLS:
+                    stops[use_id] = str(inp.get("task_id") or inp.get("shell_id") or "")
+                elif inp.get("run_in_background") is True:
+                    pending[use_id] = [ts or now, None]
+            elif b.get("type") == "tool_result" and _hashable(b.get("tool_use_id")) and b.get("tool_use_id") in stops:
                 target = stops.pop(b["tool_use_id"])
                 if target and b.get("is_error") is not True:
                     done_task.add(target)
-            elif b.get("type") == "tool_result" and b.get("tool_use_id") in pending:
+            elif b.get("type") == "tool_result" and _hashable(b.get("tool_use_id")) and b.get("tool_use_id") in pending:
                 if b.get("is_error") is True:      # çağrı reddedildi/düştü: iş hiç başlamadı, bildirim de gelmeyecek
                     del pending[b["tool_use_id"]]
                     continue
-                m = _RUNNING_ID_RE.search(str(b.get("content"))[:400])
+                m = _RUNNING_ID_RE.search(_result_text(b.get("content"))[:400])
                 if m:
                     pending[b["tool_use_id"]][1] = m.group(1)
     for tid, (t, task) in pending.items():
         if tid in done_use or (task and task in done_task):
             continue
-        if now - t < PENDING_MAX_AGE_SECONDS:
+        if _fresh(now, t):
             return True
     return False
+
+
+def _fresh(now: float, t: float) -> bool:
+    """Başlangıç `PENDING_MAX_AGE_SECONDS` içinde mi; iki YÖNDE: gelecek tarihli damga (saatin geri sıçraması, bozuk damga)
+    da sınırı aşınca sayılmaz, yoksa bildirimi gelmeyen iş saat o ana yetişene dek "meşgul" kalıyordu."""
+    return abs(now - t) < PENDING_MAX_AGE_SECONDS
+
+
+def _result_text(content) -> str:
+    """Araç sonucunun metni. Liste biçiminde yalnız metin blokları, gerçek satır sonlarıyla (`str(liste)` satır sonunu
+    `\\n` yazdığı için satır başındaki `ID:` yakalanmıyordu); diğer biçimlerde `str`."""
+    if isinstance(content, list):
+        return "\n".join(b["text"] for b in content
+                         if isinstance(b, dict) and b.get("type") == "text" and isinstance(b.get("text"), str))
+    return str(content)
+
+
+def _hashable(v) -> bool:
+    """JSON değeri küme/sözlük anahtarı olabilir mi (liste ve nesne olamaz)."""
+    return not isinstance(v, (list, dict))
 
 
 def _epoch(v) -> Optional[float]:
@@ -153,6 +184,25 @@ def transcript_pending_path(path: Optional[str], now: Optional[float] = None) ->
     return transcript_pending(data.split("\n"), now)
 
 
+def _live_records(sessions_dir: str, names: Iterable[str], sid: str) -> Iterable[dict]:
+    """`sid` konuşmasının CANLI süreç kayıtları: yalnız normal dosya (`_read_session_record`, FIFO bloklamaz), pid'in
+    `/proc` başlangıcı `procStart` ile eşleşen (ölü/yeniden kullanılmış pid'in kaydı sayılmaz). Okunamayan kayıt atlanır."""
+    for n in names:
+        if not n.endswith(".json"):
+            continue
+        path = os.path.join(sessions_dir, n)
+        try:
+            d = _jsonbound.loads(_read_session_record(path))
+            if d.get("sessionId") != sid:
+                continue
+            with open(f"/proc/{int(d['pid'])}/stat", encoding="utf-8", errors="replace") as f:
+                started = f.read().rsplit(")", 1)[1].split()[19]
+        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, OverflowError, RecursionError):
+            continue
+        if str(d.get("procStart")) == started:
+            yield d
+
+
 def session_record_status(sessions_dir: str, sid: Optional[str]) -> Optional[str]:
     """claude'un süreç kaydının (`<pid>.json`) bu konuşma için bildirdiği durum: `busy` (tur ya da devredilen ajan), `shell`
     (tur bitti, kabuk/Monitor açık), `idle` (açık iş yok). Aynı konuşmanın birden çok canlı kaydında `busy`/`shell` kazanır,
@@ -164,20 +214,8 @@ def session_record_status(sessions_dir: str, sid: Optional[str]) -> Optional[str
     except OSError:
         return None
     found: Set[str] = set()
-    for n in names:
-        if not n.endswith(".json"):
-            continue
-        try:
-            with open(os.path.join(sessions_dir, n), encoding="utf-8") as f:
-                d = json.load(f)
-            if d.get("sessionId") != sid:
-                continue
-            with open(f"/proc/{int(d['pid'])}/stat", encoding="utf-8", errors="replace") as f:
-                started = f.read().rsplit(")", 1)[1].split()[19]
-        except (OSError, ValueError, TypeError, KeyError, IndexError, AttributeError, RecursionError):
-            continue
-        if str(d.get("procStart")) == started:
-            found.add(str(d.get("status") or ""))
+    for d in _live_records(sessions_dir, names, sid):
+        found.add(str(d.get("status") or ""))
     for st in ("busy", "shell"):
         if st in found:
             return st
@@ -200,16 +238,12 @@ def session_record_shell_since(sessions_dir: str, sid: Optional[str]) -> Optiona
     except OSError:
         return None
     best: Optional[float] = None
-    for n in names:
-        if not n.endswith(".json"):
+    for d in _live_records(sessions_dir, names, sid):     # FIFO bloklamaz; ölü sürecin kaydı yaşı sıfırlamaz
+        if d.get("status") != "shell":
             continue
         try:
-            with open(os.path.join(sessions_dir, n), encoding="utf-8") as f:
-                d = json.load(f)
-            if d.get("sessionId") != sid or d.get("status") != "shell":
-                continue
             t = float(d["statusUpdatedAt"]) / 1000.0
-        except (OSError, ValueError, TypeError, KeyError, AttributeError, RecursionError, OverflowError):
+        except (ValueError, TypeError, KeyError, OverflowError):
             continue
         if t == t and t > 0 and (best is None or t > best):
             best = t
@@ -243,10 +277,13 @@ def codex_subagents_pending(lines: Iterable[str], now: Optional[float] = None) -
         if "SubAgentActivity" not in ln:
             continue
         try:
-            o = json.loads(ln)
-        except ValueError:
+            o = _jsonbound.loads(ln)
+        except (ValueError, RecursionError):
             continue
-        it = (o.get("payload") or {}).get("item") or {}
+        payload = (o.get("payload") or {}) if isinstance(o, dict) else None
+        it = (payload.get("item") or {}) if isinstance(payload, dict) else None
+        if not isinstance(it, dict):
+            continue
         if it.get("type") != "SubAgentActivity" or not it.get("agent_thread_id"):
             continue
         aid = str(it["agent_thread_id"])
@@ -254,7 +291,7 @@ def codex_subagents_pending(lines: Iterable[str], now: Optional[float] = None) -
             started[aid] = _epoch(o.get("timestamp")) or now
         elif it.get("kind") in ("completed", "failed", "cancelled", "canceled", "closed"):
             done.add(aid)
-    return sum(1 for a, t in started.items() if a not in done and now - t < PENDING_MAX_AGE_SECONDS)
+    return sum(1 for a, t in started.items() if a not in done and _fresh(now, t))
 
 
 def tail_lines(path: Optional[str]) -> list:
