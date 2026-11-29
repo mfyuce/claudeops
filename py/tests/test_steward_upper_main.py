@@ -1,6 +1,6 @@
 """TODO 1233 (5): değnekçi denetimi "proje ANA oturumu fiilen Sonnet medium dışına çıktı mı" (canlı model/effort).
 
-Kural (sahip): ana oturum HEP claude-sonnet-5-5 + medium; bilinçli ağır adımda geçici yükselme olabilir. Bu yüzden
+Kural (sahip): ana oturum claude-sonnet-5-5 (ya da Ayarlar'da seçtiği claude varsayılanı) + medium; bilinçli ağır adımda geçici yükselme olabilir. Bu yüzden
 denetim ZORLAMAZ ve oturuma YAZMAZ: yalnız `upper_main` olayı loglanır (sahibe/panele görünür), kalıcı kayıtla
 aynı oturum + aynı model/effort için tekrar etmez. Ayar `upper_main_warn` (varsayılan AÇIK, `off` ile kapanır).
 
@@ -42,6 +42,16 @@ class TestPure(unittest.TestCase):
         cfg = sw.Config(planned_effort="high")      # kimliğin faz ayarı bilerek üst kademe
         views = [_view("a", live_model="claude-sonnet-5-5", live_effort="high")]
         self.assertEqual(sw.upper_main_views(views, self.projects, cfg), [])
+
+    def test_settings_default_model_is_the_owners_choice(self):
+        """Ayarlar'daki claude varsayılanı Opus/Fable ise ana oturum onunla açılır: aynı model + üst olmayan effort işaretlenmez."""
+        views = [_view("a", live_model="claude-opus-5-5", live_effort="medium"),
+                 _view("b", live_model="claude-opus-5-5[1m]", live_effort="medium")]
+        self.assertEqual(sw.upper_main_views(views, self.projects, self.cfg, main_default="claude-opus-5-5"), [])
+        other = [_view("a", live_model="claude-fable-5-1", live_effort="medium"),
+                 _view("b", live_model="claude-opus-5-5", live_effort="high")]
+        got = [v.name for v in sw.upper_main_views(other, self.projects, self.cfg, main_default="claude-opus-5-5")]
+        self.assertEqual(got, ["a", "b"])
 
     def test_only_claude_family_models_are_audited(self):
         """Claude dışı model (ucli/evren deepseek vb.) effort high olsa da uyarılmaz; boş model de uyarılmaz."""
@@ -130,6 +140,12 @@ class TestTick(_Tick):
         self.assertEqual(self.directives, [])                         # oturuma HİÇ direktif gitmez
         self.assertFalse([c for c in self.calls if c[0] in ("stop", "handover")])
         self.assertEqual(self.seen()["a"]["model"], "claude-opus-5-5")  # kalıcı (servis yeniden başlasa da yinelemez)
+
+    def test_settings_default_model_is_not_logged(self):
+        self.views = [_view("a", live_model="claude-opus-5-5", live_effort="medium")]
+        with mock.patch.object(ws, "_main_default_model", lambda: "claude-opus-5-5"):
+            ws.tick_once("timer")
+        self.assertEqual(self.events(), [])
 
     def test_flapping_unknown_live_reading_is_not_a_change(self):
         # line vakası: canlı okuma sonnet/high <-> bilinmiyor arasında gidip geldi; her dönüşte yeniden uyarıldı

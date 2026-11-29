@@ -1523,6 +1523,13 @@ for _ in range(300):
     else:
         add_ready("plan_tick", {"views": views + [V("degnekci", True, busy=False)], "projects": projects, "state": {"skip_seen": skip_seen}, "cfg": cfg, "now": NOW, "questions": [], "ideas": [], "world": None}, table)
 
+rmd = random.Random(2912)
+for _ in range(200):
+    views = [V(n, True, live_model=rmd.choice(["claude-opus-5-5", "claude-opus-5-5[1m]", " claude-opus-5-5 ", "claude-fable-5-1", "claude-sonnet-5-5", ""]),
+               live_effort=rmd.choice(["", "medium", "high", " Max "])) for n in rmd.sample(["a", "b", "c"], rmd.randint(1, 3))]
+    add("upper_main_views", {"views": views, "projects": {v.name: P(v.name, phase="planned") for v in views}, "cfg": C(), "world": None,
+                             "main_default": rmd.choice(["", "claude-opus-5-5", "claude-opus-5-5[1m]", "claude-fable-5-1", "claude-sonnet-5-5"])})
+
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
 for old in glob.glob(os.path.join(dst, "*.jsonl.gz")):

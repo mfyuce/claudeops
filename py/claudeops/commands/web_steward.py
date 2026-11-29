@@ -4806,7 +4806,7 @@ def _audit_upper_main(cfg: sw.Config, views: List[sw.SessionView], projects: Dic
     gönderilmez, model değiştirilmez). Aynı oturum + aynı model/effort + aynı süreç için KALICI olarak bir kez."""
     if not cfg.upper_main_warn:
         return
-    flagged = {v.name: v for v in sw.upper_main_views(views, projects, cfg, world)}
+    flagged = {v.name: v for v in sw.upper_main_views(views, projects, cfg, world, main_default=_main_default_model())}
     known_ok = {v.name for v in views if v.running and v.live_model and v.live_effort} - set(flagged)
     try:
         seen: Dict[str, Any] = dict(sw.load_state(paths).get("upper_main_seen") or {})

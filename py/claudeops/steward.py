@@ -4025,12 +4025,14 @@ def is_claude_model(model: str) -> bool:
 
 
 def upper_main_views(views: List[SessionView], projects: Dict[str, "Project"], cfg: "Config",
-                     world: Optional["World"] = None) -> List[SessionView]:
+                     world: Optional["World"] = None, main_default: str = "") -> List[SessionView]:
     """Denetim (TODO 1233/5): proje ANA oturumu fiilen üst kademede mi (canlı model/effort `is_upper_tier`). SAF.
     Yalnız çalışan, instance OLMAYAN (blueprint yok), bu kimliğin kayıtlı projesine ait görünümler. Sahibin bilinçli seçimi
     (proje override'ı ya da kimliğin faz ayarı, `phase_model_effort`) zaten üst kademeyse işaretlenmez; reviewer rolü
     proje oturumu yönetmez, denetlenmez. Yalnız claude ailesi canlı modeller (`is_claude_model`) değerlendirilir; boş
-    ya da claude dışı model (ör. ucli/evren deepseek-v4-flash + high) atlanır."""
+    ya da claude dışı model (ör. ucli/evren deepseek-v4-flash + high) atlanır. `main_default`: değnekçinin ana oturumu
+    açtığı model (Ayarlar'daki claude varsayılanı); canlı model buysa (`[1m]` gibi ek sayılmaz) ve effort üst değilse bu da
+    sahibin seçimidir."""
     if getattr(cfg, "role", "") == "reviewer":
         return []
     if world is not None:
@@ -4044,6 +4046,9 @@ def upper_main_views(views: List[SessionView], projects: Dict[str, "Project"], c
         if not is_upper_tier(v.live_model, v.live_effort):
             continue
         if is_upper_tier(*phase_model_effort(projects[v.name], cfg)):
+            continue
+        if (main_default and v.live_model.split("[", 1)[0].strip() == main_default.split("[", 1)[0].strip()
+                and not is_upper_tier("", v.live_effort)):
             continue
         out.append(v)
     return out
