@@ -263,6 +263,8 @@ class SessionView:
     shell_only_stale: bool = False      # claude: tur bitmiş, yalnız kabuk/Monitor 30 dk'dan uzun açık (TBD#442 a): yönerge/dürtü/teslim gider, devir/kapatma bekler
     question_open: bool = False         # claude: sahibe sorulan diyalog (AskUserQuestion/plan onayı) cevap bekliyor: tuş basılmaz, kapatılmaz
     owner_input_at: float = 0.0         # claude: son diyalog cevabı ya da kullanıcı yazısı (epoch, 0 = bilinmiyor)
+    waiting_for: str = ""               # claude süreç kaydının `waitingFor`u (izin kutusu, diyalog...): boş değilse oturum kapatılmaz/yeniden açılmaz
+    waiting_since: float = 0.0          # o bekleyişin başlangıcı (kaydın `statusUpdatedAt`i, epoch sn; 0 = bilinmiyor)
 
     @property
     def project(self) -> str:
@@ -273,6 +275,7 @@ class SessionView:
 class Action:
     kind: str       # handover | respawn | start | stop | directive | deliver_answer | deliver_job | deliver_lesson | deliver_findings | ask_user | idea
                     # | set_phase | tour | handover_deferred (yalnız kayıt: eşik devri ertelendi, oturuma dokunmaz)
+                    # | wait_notice (oturum `WAIT_NOTICE_SECONDS`tir onay/girdi kutusunda: sahibe bildirim + kayıt, oturuma dokunmaz)
                     # | ho_halted (yalnız kayıt: devir gönderilmiş proje paused/done oldu, yeniden AÇILMADI, oturum devir notuyla kalır)
     name: str = ""  # oturum/proje adı ("" = genel)
     reason: str = ""
@@ -3698,10 +3701,13 @@ def handover_defer_decision(v: "SessionView", cfg: "Config", now: float, since: 
     Oturum meşgulse (`busy` kesin True), alt ajanı çalışıyorsa ya da alt ajan durumu bilinmiyorsa devir ertelenir
     (devir yeni konuşma açar; arkadaki ajanın sonucu kaybolurdu). Sert tavan: bağlam eşiğin `handover_force_ratio`
     katını aştıysa (yalnız token biliniyorsa) ya da erteleme `since`ten beri `handover_defer_max_minutes` dakikayı
-    aştıysa "force". `handover_defer_max_minutes` 0 = erteleme kapalı (her zaman "go"). Kullanıcı diyaloğu açıksa her zaman
-    "defer" (devir mesajı diyaloğa yazılırdı; tavan/zorlama da uygulanmaz)."""
+    aştıysa "force". `handover_defer_max_minutes` 0 = erteleme kapalı (her zaman "go"). Kullanıcı diyaloğu açıksa ya da
+    süreç bir kutuda bekliyorsa (`waiting_for`) her zaman "defer" (devir mesajı diyaloğa yazılırdı; tavan/zorlama da
+    uygulanmaz)."""
     if v.question_open:
         return "defer", "question_open"
+    if v.waiting_for:
+        return "defer", "waiting_for"
     why = ",".join(n for n, on in (("busy", v.busy is True), ("subagent_active", bool(v.subagent_active)),
                                    ("subagent_unknown", bool(v.subagent_unknown))) if on)
     if not why or cfg.handover_defer_max_minutes <= 0:
@@ -3720,6 +3726,7 @@ SHUTDOWN_QUIET_SECONDS = 60.0          # ana transkript + alt ajanlar bu kadar s
 SHUTDOWN_WAIT_MAX_SECONDS = 45 * 60    # iş bitmezse bu süreden sonra oturum AÇIK bırakılır (zorlanmaz)
 SHUTDOWN_HO_MAX_SECONDS = 10 * 60      # devir cevabı gelmezse oturum AÇIK bırakılır
 SHUTDOWN_ACTION_FAIL_MAX = 5            # art arda bu kadar başarısız devir/durdurma eylemi: oturum AÇIK bırakılır (`ho_failed`)
+WAIT_NOTICE_SECONDS = 600               # onay/girdi kutusunda bu kadar bekleyen yönetilen oturum sahibe bölüm başına BİR kez bildirilir
 _SD_TERMINAL = ("closed", "kept", "gone", "busy_left", "ho_timeout", "ho_failed")
 
 
@@ -3730,8 +3737,9 @@ def shutdown_note_result(it: Dict[str, Any], kind: str, res: Dict[str, Any], now
     if res.get("ok"):
         it.pop("fails", None)
         return False
-    if res.get("code") == "destructive_budget":
-        # Host'un tick başına yıkıcı hakkı doldu: hata DEĞİL erteleme; adım geri alınır, başarısızlık sayacı artmaz (A4/361).
+    if res.get("code") in ("destructive_budget", "waiting_for"):
+        # Host'un tick başına yıkıcı hakkı doldu ya da oturum plandan sonra bir kutuda beklemeye başladı: hata DEĞİL
+        # erteleme; adım geri alınır, başarısızlık sayacı artmaz (A4/361).
         it["stage"] = "wait" if kind == "handover" else "ho"
         return True
     it["fails"] = int(it.get("fails") or 0) + 1
@@ -3794,7 +3802,7 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
             else:
                 it.pop("blocked", None)
             if (v.busy is not True and not v.subagent_active and not v.subagent_unknown and quiet and name not in blockers
-                    and not v.question_open):
+                    and not v.question_open and not v.waiting_for):
                 actions.append(Action("handover", name, "shutdown"))
                 it["stage"], it["at"] = "ho", now
                 it.pop("ho_at", None)
@@ -3804,7 +3812,7 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
             # `ho_at`: devir mesajının gittiği an; başarısız `stop` sonrası `at` yenilense de hazırlık bununla ölçülür (aksi hâlde
             # yeniden denenen stop hiç tetiklenmez, oturum 10 dk sonra `ho_timeout` ile açık kalırdı)
             ready = rfh_marker_in(v.last_assistant or "") and v.last_activity >= float(it.get("ho_at", it["at"]))
-            if ready and v.busy is not True:
+            if ready and v.busy is not True and not v.waiting_for:      # kutuda bekleyen durdurulmaz: süre dolarsa `ho_timeout`
                 if modes.get(name) == "keep":      # devir alındı, oturum AÇIK kalır (yalnız dur)
                     it["stage"], it["at"] = "kept", now
                 else:
@@ -4613,9 +4621,12 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             ho_pause.pop(name, None)     # devir bitmeden oturum gitti: pause YAZILMAZ
             busy_names.add(name)
             continue
-        if v.question_open:     # kullanıcı soru diyaloğunda: kapatma/yeniden açma bekler, bir kez kaydedilir
+        if v.question_open or v.waiting_for:     # soru diyaloğunda/onay kutusunda: kapatma/yeniden açma bekler, bir kez kaydedilir
+            if v.waiting_for:
+                ho_pending[name] = now      # kutu kapanınca devir süresi baştan işler (izin cevabı transkriptte iz bırakmaz)
             if name not in ho_dialog:
-                actions.append(Action("handover_deferred", name, "question_open", {"handover_reason": "handover pending"}))
+                why = "question_open" if v.question_open else "waiting_for"
+                actions.append(Action("handover_deferred", name, why, {"handover_reason": "handover pending"}))
                 ho_dialog[name] = now
             busy_names.add(name)
             continue
@@ -4656,7 +4667,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         Atlama: `done_handover` kapalı, devir zaten sürüyor, oturum tmux'suz/yönetilmeyen ya da bağlam bilinir ve
         eşiğin `done_handover_min_ratio` oranından küçük (küçük bağlamda devir israf)."""
         busy_names.add(v.name)
-        if v.question_open:      # devir de kapatma da diyalog kapandıktan sonra: istek durumda kalır (2b), işaret yeniden okunmaz
+        if v.question_open or v.waiting_for:      # devir de kapatma da diyalog kapandıktan sonra: istek durumda kalır (2b), işaret yeniden okunmaz
             request_pause_close(st, proj, now)
             return
         warn = context_threshold(cfg, v.model)
@@ -4684,7 +4695,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         mine = [v for v in views if v.running and v.name != cfg.brain_name
                 and (world.project_key(v.name) if world is not None else _project_key(v.name, projects)) == proj
                 and (p is None or p.phase != "done" or world is None or world.session_class(v.name, v.blueprint) != "manual")]
-        asking = any(v.question_open for v in mine)
+        asking = any(v.question_open or v.waiting_for for v in mine)
         if p is None or p.phase not in ("paused", "done") or not mine \
                 or (not asking and (now - float(req_at)) >= PAUSE_CLOSE_EXPIRE_SECONDS):
             pc.pop(proj, None)
@@ -4698,7 +4709,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             if v.name in busy_names or v.name in ho_pending:
                 continue
             answering = bool(v.owner_input_at) and (now - v.owner_input_at) < cfg.ho_grace_minutes * 60
-            if v.busy is True or v.question_open or v.subagent_active or answering:
+            if v.busy is True or v.question_open or v.waiting_for or v.subagent_active or answering:
                 left = True
                 continue
             _close_done(v, proj, "sahip paused yaptı: boşta oturum devir + kapat" if p.phase == "paused"
@@ -5017,7 +5028,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             if not v.running or not _mine(v) or v.name in busy_names or v.name in ho_pending:
                 continue
             idle_since = max(v.last_activity, last_directive_at.get(v.name, 0.0), v.started_at)
-            if v.busy is False and not v.question_open and idle_since and (now - idle_since) >= cfg.stop_idle_minutes * 60:
+            if (v.busy is False and not v.question_open and not v.waiting_for and idle_since
+                    and (now - idle_since) >= cfg.stop_idle_minutes * 60):
                 actions.append(Action("stop", v.name, f"idle ≥ {cfg.stop_idle_minutes} dk, slot bekleyen var"))
                 busy_names.add(v.name)
 
@@ -5035,6 +5047,26 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         limit = BLOCKED_ESCALATE_SECONDS if (q.text or "").startswith(BLOCKED_TEXT_PREFIX) else ROUTINE_ESCALATE_SECONDS
         if q.status == "open" and q.routine and (now - q.created_at) >= limit:
             actions.append(Action("escalate_routine", q.project or "-", "rutin soru cevapsız", {"question_id": q.id}))
+
+    # 6c) Onay/girdi kutusunda uzun bekleyen YÖNETİLEN oturum: sahibe bekleyiş bölümü başına BİR bildirim (oturuma dokunmaz;
+    #     observe kipinde de gider). Bölüm, `waiting_for` boşalınca ya da bildirimden SONRA başlayan yeni bekleyişle biter.
+    waits_prev: Dict[str, Dict[str, float]] = dict(st.get("wait_notice") or {})
+    waits: Dict[str, Dict[str, float]] = {}
+    for v in views:
+        if not v.running or not v.waiting_for or not _managed(v.name):
+            continue
+        rec = waits_prev.get(v.name) or {}
+        sent = float(rec.get("sent") or 0.0)
+        if sent and v.waiting_since > sent:
+            rec, sent = {}, 0.0
+        since = v.waiting_since or float(rec.get("since") or now)
+        if not sent and now - since >= WAIT_NOTICE_SECONDS:
+            actions.append(Action("wait_notice", v.name, v.waiting_for, {"minutes": int((now - since) // 60)}))
+            sent = now
+        waits[v.name] = {"since": since, "sent": sent}
+    for name, rec in waits_prev.items():      # host kapalı: görünümü yok diye bölüm unutulmaz (dönünce yeniden bildirilmez)
+        if name not in by_name and _unavail(name):
+            waits[name] = rec
 
     # 7) Beyin turu maddeleri
     skip_seen = {k: r for k, r in dict(st.get("skip_seen") or {}).items()
@@ -5124,6 +5156,10 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         st["ho_deferred"] = ho_deferred
     else:
         st.pop("ho_deferred", None)
+    if waits:
+        st["wait_notice"] = waits
+    else:
+        st.pop("wait_notice", None)
     st["last_directive_at"] = last_directive_at
     st["reviewed_at"] = reviewed_at
     for key, val in (("api_err", api_err), ("api_outage", api_out)):
@@ -6028,7 +6064,7 @@ def plan_claude_idle(views: List[SessionView], projects: Dict[str, Project], sta
             continue
         if v.name == cfg.brain_name or _AJ_CHILD_RE.search(v.name) or v.name in touched or v.name in ho_pending:
             continue
-        if v.busy is not False or bg_blocks_message(v) or v.question_open:
+        if v.busy is not False or bg_blocks_message(v) or v.question_open or v.waiting_for:
             continue
         proj = projects.get(v.project)
         if proj is None or proj.phase in ("done", "paused"):

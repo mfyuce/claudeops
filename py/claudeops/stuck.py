@@ -14,6 +14,7 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional
 
+from . import owner_dialog, paths
 from .discovery import find_sessions
 from .kill import kill_session, kill_session_and_parent, KILL_GRACE_SECONDS
 from .providers import get_provider
@@ -36,7 +37,7 @@ class StuckInfo:
 
 
 def find_stuck(sessions: Optional[List[Session]] = None) -> List[StuckInfo]:
-    """Stuck session'ları döndür (CPU düşük + son rol = user + gerçekten busy değil)."""
+    """Stuck session'ları döndür (CPU düşük + son rol = user + gerçekten busy değil + onay/girdi kutusunda beklemiyor)."""
     if sessions is None:
         sessions = find_sessions(measure_cpu=True)
 
@@ -47,6 +48,8 @@ def find_stuck(sessions: Optional[List[Session]] = None) -> List[StuckInfo]:
         provider = get_provider(s.cli)
         if not provider.wants_stuck_recovery():
             continue  # ör. düz shell: idle CPU normal, "stuck" kavramı yok — kill+resume ETME
+        if s.cli == "claude" and owner_dialog.session_waiting_for(paths.SESSIONS_DIR, s.pid):
+            continue  # onay/girdi kutusunda bekliyor: kill+resume kutuyu sahibin cevabı olmadan yok ederdi
         if _is_busy(provider, s):
             continue  # API yanıtı bekliyor (network-bound, CPU düşük) — SAĞLIKLI, stuck değil
         role = provider.last_message_role(s.cwd, s.sid)

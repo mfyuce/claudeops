@@ -3158,7 +3158,16 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
     finally:
         if opened:           # yalnız KENDİ açtığımızı kapatırız; projenin çalışan oturumu (değnekçinin/sahibin) kalır
             try:
-                io.stop(host, name)
+                waiting = [str(r.get("waiting_for")) for r in _remote_project_sessions(io.sessions(host), project, host)
+                           if r.get("waiting_for")]
+            except Exception:
+                waiting = []
+            try:
+                if waiting:      # onay/girdi kutusunda bekliyor: kapatılmaz (sahibe bırakılır)
+                    sw.log_event("review_remote_verify_left_waiting", paths=p, project=project, host=host, session=name,
+                                 reason=waiting[0])
+                else:
+                    io.stop(host, name)
             except Exception as e:
                 sw.log_event("review_remote_verify_stop_failed", paths=p, project=project, host=host, error=_tail(repr(e)))
     return done

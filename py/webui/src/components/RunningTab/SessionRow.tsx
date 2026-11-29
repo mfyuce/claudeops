@@ -82,6 +82,7 @@ export function SessionRow({
   // vc20261008 canlıda sonnet-5-5'e geçirilmişti, tablo kayıttaki haiku'yu basıyordu).
   const shownModel = effectiveModel(session);
   const modelDiffers = session.running && !!session.live_model && !!session.model && session.live_model !== session.model;
+  const waitingMinutes = session.waiting_since ? Math.max(0, Math.floor((Date.now() / 1000 - session.waiting_since) / 60)) : null;
 
   async function handleOpenWindow() {
     setOpeningWindow(true);
@@ -169,6 +170,11 @@ export function SessionRow({
           {session.idle_spin && (
             <span className="unreg-badge" title={t.idleSpinHint}>
               {t.idleSpinBadge}
+            </span>
+          )}
+          {session.waiting_for && (
+            <span className="unreg-badge" title={t.waitingHint(session.waiting_for, waitingMinutes)}>
+              {t.waitingBadge}
             </span>
           )}
           {session.usage && <UsageBadge usage={session.usage} />}
