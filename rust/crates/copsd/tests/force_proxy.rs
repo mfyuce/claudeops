@@ -1,20 +1,14 @@
 //! İkili düzeyinde `front_force_proxy` + SIGHUP + `/api/front/stats`: yerel uç (statik dosya) Python'a geri verilir ve geri
 //! alınır; süreç SIGHUP'ta ölmez. Her şey geçici dizinde, boş portlarda; canlı durum dizinine dokunulmaz.
 use std::io::{Read, Write};
-use std::net::{TcpListener, TcpStream};
+use std::net::TcpStream;
 use std::os::unix::fs::PermissionsExt;
 use std::path::PathBuf;
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-struct Proc(Child);
-
-impl Drop for Proc {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+mod common;
+use common::{spawn_listening, CLOSED_PORT};
 
 struct TmpDir(PathBuf);
 
@@ -22,14 +16,6 @@ impl Drop for TmpDir {
     fn drop(&mut self) {
         let _ = std::fs::remove_dir_all(&self.0);
     }
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
 }
 
 fn get(port: u16, path: &str, extra: &str) -> String {
@@ -64,14 +50,13 @@ fn sighup_reloads_force_proxy_and_stats_count_it() {
     std::fs::write(&tok, "tok-NOT-REAL\n").unwrap();
     std::fs::set_permissions(&tok, std::fs::Permissions::from_mode(0o600)).unwrap();
 
-    let port = free_port();
-    let up = free_port(); // kapalı: aktarılan istek 502
-    let child = Command::new(env!("CARGO_BIN_EXE_copsd"))
-        .args([
+    let (mut p, port) = spawn_listening(|port| {
+        let mut c = Command::new(env!("CARGO_BIN_EXE_copsd"));
+        c.args([
             "--listen",
             &format!("127.0.0.1:{port}"),
             "--upstream",
-            &format!("127.0.0.1:{up}"),
+            &format!("127.0.0.1:{CLOSED_PORT}"), // kapalı: aktarılan istek 502
         ])
         .arg("--state-dir")
         .arg(&dir.0)
@@ -80,13 +65,8 @@ fn sighup_reloads_force_proxy_and_stats_count_it() {
         .env("HOME", &dir.0)
         .env_remove("CLAUDEOPS_DIR")
         .env_remove("CLAUDEOPS_FRONT_SECRET")
-        .stdout(Stdio::null())
-        .stderr(Stdio::null())
-        .spawn()
-        .unwrap();
-    let mut p = Proc(child);
-    until("copsd açılmadı", || {
-        TcpStream::connect(("127.0.0.1", port)).is_ok()
+        .stderr(Stdio::piped());
+        c
     });
     // Panel kimliği: aktarılan istek de sayaç anahtarı açabilsin.
     let asset = || {

@@ -5,17 +5,11 @@ use std::io::{Read, Write};
 use std::net::{TcpListener, TcpStream};
 use std::os::unix::fs::PermissionsExt;
 use std::path::{Path, PathBuf};
-use std::process::{Child, Command, Stdio};
+use std::process::{Command, Stdio};
 use std::time::{Duration, Instant};
 
-struct Proc(Child);
-
-impl Drop for Proc {
-    fn drop(&mut self) {
-        let _ = self.0.kill();
-        let _ = self.0.wait();
-    }
-}
+mod common;
+use common::{spawn_listening, Proc};
 
 struct TmpDir(PathBuf);
 
@@ -30,14 +24,6 @@ fn tmp(tag: &str) -> TmpDir {
     let _ = std::fs::remove_dir_all(&p);
     std::fs::create_dir_all(&p).unwrap();
     TmpDir(p)
-}
-
-fn free_port() -> u16 {
-    TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port()
 }
 
 fn put(p: &Path, b: &[u8], mode: u32) {
@@ -98,59 +84,48 @@ fn get(port: u16, path: &str, extra: &str) -> String {
     buf
 }
 
-fn wait_listen(c: &mut Child, port: u16) {
-    let t = Instant::now();
-    while TcpStream::connect(("127.0.0.1", port)).is_err() {
-        assert!(c.try_wait().unwrap().is_none(), "copsd erken çıktı");
-        assert!(t.elapsed() < Duration::from_secs(10), "copsd açılmadı");
-        std::thread::sleep(Duration::from_millis(20));
-    }
-}
-
 /// Varsayılan gizli yoluyla (durum dizini), stderr dosyaya.
 fn spawn_logged(home: &Path, state: &Path, up: u16, log: &Path) -> (Proc, u16) {
-    let port = free_port();
-    let mut c = copsd(home);
-    c.args([
-        "--listen",
-        &format!("127.0.0.1:{port}"),
-        "--upstream",
-        &format!("127.0.0.1:{up}"),
-    ])
-    .arg("--state-dir")
-    .arg(state)
-    .stdout(Stdio::null())
-    .stderr(std::fs::File::create(log).unwrap());
-    let mut p = Proc(c.spawn().unwrap());
-    wait_listen(&mut p.0, port);
-    (p, port)
+    spawn_listening(|port| {
+        let mut c = copsd(home);
+        c.args([
+            "--listen",
+            &format!("127.0.0.1:{port}"),
+            "--upstream",
+            &format!("127.0.0.1:{up}"),
+        ])
+        .arg("--state-dir")
+        .arg(state)
+        .stderr(std::fs::File::create(log).unwrap());
+        c
+    })
 }
 
 fn spawn(home: &Path, state: &Path, secret: &Path, up: u16) -> (Proc, u16) {
-    let port = free_port();
-    let mut c = copsd(home);
-    c.args([
-        "--listen",
-        &format!("127.0.0.1:{port}"),
-        "--upstream",
-        &format!("127.0.0.1:{up}"),
-        "--state-dir",
-        state.to_str().unwrap(),
-        "--secret-file",
-        secret.to_str().unwrap(),
-    ])
-    .stdout(Stdio::null())
-    .stderr(Stdio::null());
-    let mut p = Proc(c.spawn().unwrap());
-    wait_listen(&mut p.0, port);
-    (p, port)
+    spawn_listening(|port| {
+        let mut c = copsd(home);
+        c.args([
+            "--listen",
+            &format!("127.0.0.1:{port}"),
+            "--upstream",
+            &format!("127.0.0.1:{up}"),
+            "--state-dir",
+            state.to_str().unwrap(),
+            "--secret-file",
+            secret.to_str().unwrap(),
+        ])
+        .stderr(Stdio::null());
+        c
+    })
 }
 
 /// Ders 2.3 (`812942e`): `--help` ve `--version` hiçbir dosya yaratmaz/okumaz, port açmaz, hemen çıkar.
 #[test]
 fn help_and_version_have_no_side_effects() {
     let home = tmp("help");
-    let port = free_port();
+    // portu sınama tutar: ikili dinlemeye kalkarsa başarısız çıkar (boş porta bağlanıp bakmak başka sınamayla yarışırdı)
+    let hold = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let port = hold.local_addr().unwrap().port();
     for flag in ["--help", "-h", "--version", "-V"] {
         let out = copsd(&home.0)
             .args([flag, "--listen", &format!("127.0.0.1:{port}")])
@@ -164,10 +139,6 @@ fn help_and_version_have_no_side_effects() {
         } else {
             assert_eq!(s.trim(), format!("copsd {}", copsd::GIT_SHA));
         }
-        assert!(
-            TcpStream::connect(("127.0.0.1", port)).is_err(),
-            "{flag}: port açıldı"
-        );
     }
     assert_eq!(
         std::fs::read_dir(&home.0).unwrap().count(),
@@ -236,24 +207,23 @@ fn default_secret_path_follows_state_dir() {
     put(&hd.join("front.secret"), b"ev\n", 0o600);
     let up = echo_upstream();
     for by_env in [false, true] {
-        let port = free_port();
-        let mut c = copsd(&home.0);
-        c.args([
-            "--listen",
-            &format!("127.0.0.1:{port}"),
-            "--upstream",
-            &format!("127.0.0.1:{up}"),
-        ])
-        .stdout(Stdio::null())
-        .stderr(Stdio::null());
-        if by_env {
-            c.env("CLAUDEOPS_DIR", &state.0);
-        } else {
-            c.arg("--state-dir").arg(&state.0);
-        }
         let _ = std::fs::remove_file(state.0.join("front.secret"));
-        let mut p = Proc(c.spawn().unwrap());
-        wait_listen(&mut p.0, port);
+        let (_p, port) = spawn_listening(|port| {
+            let mut c = copsd(&home.0);
+            c.args([
+                "--listen",
+                &format!("127.0.0.1:{port}"),
+                "--upstream",
+                &format!("127.0.0.1:{up}"),
+            ])
+            .stderr(Stdio::null());
+            if by_env {
+                c.env("CLAUDEOPS_DIR", &state.0);
+            } else {
+                c.arg("--state-dir").arg(&state.0);
+            }
+            c
+        });
         let fwd = || get(port, "/api/x", "").to_ascii_lowercase();
         assert!(!fwd().contains("x-cops-front"), "$HOME gizlisi okunmamalı");
         put(&state.0.join("front.secret"), b"durum\n", 0o600);
@@ -267,27 +237,26 @@ fn accept_errors_do_not_stop_the_server() {
     let home = tmp("emfile");
     let state = tmp("emfile-state");
     let up = echo_upstream();
-    let port = free_port();
     let log = state.0.join("err.log");
-    let base = copsd(&home.0);
-    let mut c = Command::new("sh");
-    c.args(["-c", "ulimit -n 40 && exec \"$0\" \"$@\""])
-        .arg(base.get_program())
-        .args([
-            "--listen",
-            &format!("127.0.0.1:{port}"),
-            "--upstream",
-            &format!("127.0.0.1:{up}"),
-        ])
-        .arg("--state-dir")
-        .arg(&state.0)
-        .env("HOME", &home.0)
-        .env_remove("CLAUDEOPS_DIR")
-        .env_remove("CLAUDEOPS_FRONT_SECRET")
-        .stdout(Stdio::null())
-        .stderr(std::fs::File::create(&log).unwrap());
-    let mut p = Proc(c.spawn().unwrap());
-    wait_listen(&mut p.0, port);
+    let (mut p, port) = spawn_listening(|port| {
+        let base = copsd(&home.0);
+        let mut c = Command::new("sh");
+        c.args(["-c", "ulimit -n 40 && exec \"$0\" \"$@\""])
+            .arg(base.get_program())
+            .args([
+                "--listen",
+                &format!("127.0.0.1:{port}"),
+                "--upstream",
+                &format!("127.0.0.1:{up}"),
+            ])
+            .arg("--state-dir")
+            .arg(&state.0)
+            .env("HOME", &home.0)
+            .env_remove("CLAUDEOPS_DIR")
+            .env_remove("CLAUDEOPS_FRONT_SECRET")
+            .stderr(std::fs::File::create(&log).unwrap());
+        c
+    });
     let held: Vec<TcpStream> = (0..80)
         .filter_map(|_| TcpStream::connect(("127.0.0.1", port)).ok())
         .collect();
@@ -300,7 +269,14 @@ fn accept_errors_do_not_stop_the_server() {
             p.0.try_wait().unwrap().is_none(),
             "copsd kabul hatasında çıktı"
         );
-        assert!(t.elapsed() < Duration::from_secs(10), "EMFILE oluşmadı");
+        // 28 Kas'ta bir kez düştü, neden bulunamadı: yeniden görülürse kanıt iletide olsun
+        assert!(
+            t.elapsed() < Duration::from_secs(10),
+            "EMFILE oluşmadı: bağlanan={} copsd fd={} günlük={:?}",
+            held.len(),
+            std::fs::read_dir(format!("/proc/{}/fd", p.0.id())).map_or(0, |d| d.count()),
+            std::fs::read_to_string(&log).unwrap()
+        );
         std::thread::sleep(Duration::from_millis(20));
     }
     std::thread::sleep(Duration::from_millis(300));
