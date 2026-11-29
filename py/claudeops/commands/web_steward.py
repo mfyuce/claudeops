@@ -287,6 +287,7 @@ REMOTE_STALE_SECONDS = 60.0          # son başarılı poll bundan eskiyse host 
 REMOTE_READ_BUDGET_SECONDS = 10.0    # tick başına uzak okumaların (term/chat) TOPLAM süresi
 MAX_REMOTE_CARDS_PER_TICK = 1            # tick başına (kart işi çağrısı başına) en çok bu kadar uzak proje kartı denetlenir/yenilenir (A6)
 REMOTE_CARD_BUDGET_SECONDS = 10.0        # bir kart işi çağrısında uzak belge okumalarının TOPLAM süresi (A6)
+READY_REMOTE_TIMEOUT_SECONDS = 3.0       # uzak tamamlanma işareti varlık denetimi: istek başına süre
 REMOTE_DESTRUCTIVE_KINDS = ("stop", "respawn", "restart")   # uzakta YALNIZ exact_target + tam ad ön denetimiyle (A4)
 MAX_DESTRUCTIVE_PER_HOST = 1             # tick başına bir host'a en çok bu kadar yıkıcı eylem (fazlası ertelenir)
 REMOTE_STOP_TIMEOUT_SECONDS = 60.0       # `/api/stop` (uzak tarafta guard_lock + kill_session_and_parent)
@@ -3301,7 +3302,8 @@ def run_tour(items: Optional[List[Dict[str, Any]]] = None, force: bool = False,
         items = sw.review_items(views, projects, cfg, time.time(), sw.load_questions(paths), sw.load_ideas(paths),
                                 skip=set(state.get("ho_pending") or {}),
                                 last_directive_at=state.get("last_directive_at") or {},
-                                reviewed_at=state.get("reviewed_at") or {}, world=world, state=state)
+                                reviewed_at=state.get("reviewed_at") or {}, world=world, state=state,
+                                ready_check=_ready_check_of(projects, cfg.sid))
         items = sw.cut_tour_items(items, cfg.ask_gate) if cfg.ask_gate != "off" else items
         if not items and not force:
             return {"ok": False, "error": "no review items right now"}
@@ -4549,6 +4551,53 @@ def _claim_check_of(projects: Dict[str, sw.Project]) -> Callable[[str], List[str
     return check
 
 
+def _ready_check_of(projects: Dict[str, sw.Project], sid: str = "default") -> Callable[[sw.SessionView, List[str]], List[str]]:
+    """`plan_tick` için: oturumun beklediği tamamlanma işaretlerinden (`sw.awaited_markers`: göreli yollar) VAR olanlar.
+    Yalnız varlık; içerik kullanılmaz. Yerel: oturumun (yoksa projenin) klasöründe, symlink çözülünce de içeride kalan
+    normal dosya. Uzak: host-routed `files/read`, tüm çağrılar için toplam bütçeli (tick state kilidi altında koşar);
+    yerel dosya sistemine bakılmaz. Hata/bilinmiyor = hazır değil."""
+    left = [REMOTE_READ_BUDGET_SECONDS]      # bu nesnenin (bir tick) kalan uzak okuma süresi
+
+    def remote(host: str, name: str, paths: List[str]) -> List[str]:
+        if not _remote_files_gate(host, sid):
+            return []
+        real, cwd = _remote_ref(host, name, sid)
+        if not cwd:
+            return []
+        out: List[str] = []
+        for rel in paths:
+            budget = min(READY_REMOTE_TIMEOUT_SECONDS, left[0])
+            if budget <= 0.2:
+                break
+            t0 = time.monotonic()
+            _text, _cut, ok = _remote_file_head(host, real or name, cwd.rstrip("/") + "/" + rel, 0, budget)
+            left[0] -= time.monotonic() - t0
+            if ok:
+                out.append(rel)
+        return out
+
+    def check(view: sw.SessionView, paths: List[str]) -> List[str]:
+        try:
+            p = projects.get(view.project)
+            host = sw.normalize_host(view.host) or (p.host if p is not None else "")
+            if host:
+                return remote(host, view.name, paths)
+            cwd = view.cwd or _cwd_resolver()(view.project)
+            if not os.path.isabs(cwd):
+                return []
+            root = os.path.realpath(cwd)
+            out: List[str] = []
+            for rel in paths:
+                real = os.path.realpath(os.path.join(root, rel))
+                if real.startswith(root + os.sep) and os.path.isfile(real):
+                    out.append(rel)
+            return out
+        except Exception as e:      # denetim beyin turunu hiçbir zaman engellemez
+            diag_log("ready_check_failed", project=view.project, error=repr(e))
+            return []
+    return check
+
+
 def _open_tbd_of(projects: Dict[str, sw.Project]) -> Callable[[str], Optional[int]]:
     """`plan_tick` için: projenin YEREL TOBEDECIDED.md'sindeki açık karar sayısı (`sw.count_open_tbd`). Uzak/okunamayan = None."""
     def count(proj: str) -> Optional[int]:
@@ -4901,7 +4950,8 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                                                   sw.load_questions(paths), sw.load_ideas(paths), world=world,
                                                   open_work=_open_work_of(projects), open_tbd=_open_tbd_of(projects),
                                                   claim_check=_claim_check_of(projects), todo_sha=_todo_sha_of(projects),
-                                                  open_work_real=_open_work_of(projects, skip_cila=True))
+                                                  open_work_real=_open_work_of(projects, skip_cila=True),
+                                                  ready_check=_ready_check_of(projects, sid))
                 if new_state.get("start_blocked") != (prev_state.get("start_blocked") if "start_blocked" in new_state else None):
                     sw.log_event("start_blocked", paths=paths, **new_state["start_blocked"])   # değişince bir kez
                 _sd = sw.start_decision_event(actions, new_state)     # D21: tek `start_decision` olayı (neden + izinli/engelli projeler); aynı içerik 15 dk tekrar yazılmaz

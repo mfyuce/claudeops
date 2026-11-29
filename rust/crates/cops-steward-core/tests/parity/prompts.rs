@@ -94,7 +94,8 @@ parity!("main_session_model_effort", main_session_model_effort_vectors, |c| main
 parity!("item_signature", item_signature_vectors, |c| item_signature(
     &c.arg("v"),
     &c.arg::<IndexMap<String, Project>>("projects"),
-    &c.arg::<Vec<Question>>("questions")
+    &c.arg::<Vec<Question>>("questions"),
+    &c.opt::<Vec<String>>("ready").unwrap_or_default()
 ));
 parity!("stale_answers", stale_answers_vectors, |c| {
     let questions: Vec<Question> = c.arg("questions");

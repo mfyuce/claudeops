@@ -1473,6 +1473,56 @@ TB = ["## 1. A", "## ~~B~~", "## C KAPANDI", "## Açık", "## Kapalı", "## 2026
 for _ in range(500):
     add("count_open_tbd", {"text": rtb.choice(["\n", "\r\n"]).join(rtb.choice(TB) for _ in range(rtb.randint(0, 10)))})
 
+# beklenen tamamlanma işareti (`awaited_markers`, `ready_check`); ayrı üreteç
+rrd = random.Random(2911)
+RDW = ["bitince", "BİTİNCE", "bıtınce", "tamamlanınca", "oluşunca", "when it finishes", "WHEN the run completes", "when (x.done) appears", "when done", "whenever finish", "bitti", "olursa", ""]
+RDP = ["logs/pld_gen_seeds.done", "a.done", "A.DONE", ".done", "out/FINISHED", "finished", "DONE", "x/_SUCCESS", "_success", "`b.done`", " c.done ", "` d.done `", "``e.done``", "/etc/x.done", "~/x.done", "~x.done",
+       "../x.done", "a/../x.done", "a/..", "..a.done", "./x.done", "x.done/", "a b.done", "a\u00a0b.done", "a\u001cb.done", "a\x01.done", "a\x7f.done", "a\x9f.done", "a\u200b.done", "x.txt", "ç/ğİ.done", "İ.DONE", "x.DONE.txt",
+       "x" * 195 + ".done", "x" * 196 + ".done", "ç" * 195 + ".done", "yok", ""]
+for p in RDP:
+    add("_is_marker_path", {"path": p})
+for w, p in itertools.product(RDW, RDP):
+    add("awaited_markers", {"text": f"STEWARD-NEXT: koşu {w} ({p}) devam"})
+for _ in range(500):
+    bits = " ".join(rrd.choice([f"({rrd.choice(RDP)})", rrd.choice(RDW), rrd.choice(RDP), "(", ")", "yok", "((a.done))", "`"]) for _ in range(rrd.randint(0, 8)))
+    add("awaited_markers", {"text": rrd.choice(["STEWARD-NEXT: ", "STEWARD-NEXT: yok ", "`STEWARD-NEXT: ", "x STEWARD-NEXT: ", "rapor "]) + bits + rrd.choice(["", "\nSTEWARD-NEXT: raporu yaz", "\nSTEWARD-NEXT: bitince (z.done)"])})
+for ready in [[], ["a.done"], ["b.done", "a.done"], ["ç/ğ.done", "a\"b.done", "A.done"]]:
+    for text in ["", "ok", "STEWARD-NEXT: bitince (a.done)"]:
+        v = V("p", True, last_assistant=text)
+        add("item_signature", {"v": v, "projects": {"p": P("p")}, "questions": [Q("q", "p", "t")], "ready": ready})
+
+
+def add_ready(name, args, table):
+    """`ready_check` geri çağrısı: tablo {oturum adı: VAR olan yollar}; satır `[[görünüm, yollar], sonuç]`."""
+    before = json.loads(json.dumps(enc(args)))
+    log = []
+
+    def ready(view, paths):
+        got = table.get(view.name, [])
+        log.append([[enc(view), list(paths)], got])
+        return got
+    ret = getattr(sw, name)(**args, ready_check=ready)
+    rec = {"args": before, "ret": enc(ret), "now": NOW, "callbacks": {"ready_check": log}}
+    after = {k: enc(v) for k, v in args.items() if enc(v) != before[k]}
+    if after:
+        rec["after"] = after
+    OUT.setdefault(name, []).append(json.dumps(rec, ensure_ascii=False, separators=(",", ":")))
+
+
+for _ in range(300):
+    names = rrd.sample(["a", "b", "c"], rrd.randint(1, 3))
+    views = [V(n, True, tmux=True, busy=rrd.choice([False, False, True]), last_activity=NOW - rrd.choice([60, 7200]), started_at=NOW - 90000,
+               last_assistant=f"STEWARD-NEXT: {rrd.choice(['bitince', 'oluşunca', 'raporu yaz'])} " + " ".join(f"({rrd.choice(['x.done', 'logs/y.done', 'DONE', '/z.done'])})" for _ in range(rrd.randint(0, 4)))) for n in names]
+    projects = {n: P(n, phase="planned") for n in names}
+    table = {n: rrd.choice([[], ["x.done"], ["DONE", "x.done", "logs/y.done"], ["baska.done"]]) for n in names}
+    skip_seen = {v.name: {"at": NOW - 10, "sig": sw.item_signature(v, projects, [], rrd.choice([[], [], ["x.done"]]))} for v in views if rrd.random() < 0.6}
+    cfg = C(lang=rrd.choice(["tr", "en"]), enabled=True, tour_minutes=1, brain_name="degnekci")
+    if rrd.random() < 0.6:
+        add_ready("review_items", {"views": views, "projects": projects, "cfg": cfg, "now": NOW, "questions": [], "ideas": [], "skip": set(), "last_directive_at": {}, "reviewed_at": {},
+                                   "world": None, "skip_seen": skip_seen, "sigs_out": {}, "state": {}}, table)
+    else:
+        add_ready("plan_tick", {"views": views + [V("degnekci", True, busy=False)], "projects": projects, "state": {"skip_seen": skip_seen}, "cfg": cfg, "now": NOW, "questions": [], "ideas": [], "world": None}, table)
+
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
 for old in glob.glob(os.path.join(dst, "*.jsonl.gz")):

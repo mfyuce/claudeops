@@ -1,4 +1,5 @@
 #![allow(dead_code)] // yardımcıların tümü her grupta kullanılmaz
+use cops_steward_core::types::SessionView;
 use flate2::read::GzDecoder;
 use serde::de::DeserializeOwned;
 use serde_json::{Map, Value};
@@ -65,6 +66,21 @@ pub fn by_name(c: &Case, name: &str) -> Option<Lookup> {
     Some(Box::new(move |arg: &str| {
         let key = serde_json::json!([arg]).to_string();
         table.get(&key).unwrap_or_else(|| panic!("kayıtsız çağrı: {name}({arg})")).clone()
+    }))
+}
+
+pub type ReadyLookup = Box<dyn Fn(&SessionView, &[String]) -> Vec<String>>;
+
+/// `ready_check(view, paths)` geri çağrısı: satır `[[görünüm, yollar], sonuç]`; görünüm adı ve yollarla aranır.
+pub fn ready_lookup(c: &Case) -> Option<ReadyLookup> {
+    let table = c.callback("ready_check")?;
+    let rows: Vec<(Value, Value)> =
+        table.into_iter().map(|(k, v)| (serde_json::from_str(&k).expect("anahtar"), v)).collect();
+    Some(Box::new(move |view: &SessionView, paths: &[String]| {
+        let want = serde_json::json!(paths);
+        let row = rows.iter().find(|(k, _)| k[0]["name"] == view.name.as_str() && k[1] == want);
+        let (_, got) = row.unwrap_or_else(|| panic!("kayıtsız çağrı: ready_check({}, {want})", view.name));
+        serde_json::from_value(got.clone()).expect("liste")
     }))
 }
 

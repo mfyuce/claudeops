@@ -216,6 +216,11 @@ pub const P_NO_WORK_VALUES: &[&str] = &["-", "bitti", "done", "n/a", "none", "yo
 pub static P_NEXT_DONE_VALUE_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?i)^[`*_\\s]*(?:[-—–][`*_\\s.,;:!]*$|(?:yok|none|n/a|bitti|done)[`*_]*(?:\\s*$|[.,;:!](?=[`*_\\s]|$)|\\s*\\(|\\s+[-—–]\\s))").expect("_NEXT_DONE_VALUE_RE"));
 pub static P_NEXT_DONE_THEN_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?is)^[`*_\\s]*(?:yok|none|bitti|done)[`*_]*(?:\\s*[.,;:!]|\\s+[-—–])[`*_\\s]*(?:şimdi|s[ıi]rada(?:ki)?|next|now|then)(?![^\\W\\d_])(?:\\s+(?:iş|is|adım|adim|step|task)(?![^\\W\\d_]))?[`*_\\s]*(?:[:：][`*_\\s]*)?(?P<rest>(?=.*[^\\W_])\\S.*)$").expect("_NEXT_DONE_THEN_RE"));
 pub static P_NEXT_IDLE_REST_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)^(?:yok|none|nothing|iş yok|no work|bekliyor|bekleniyor|beklemede|waiting|wait|idle)").expect("_NEXT_IDLE_REST_RE"));
+pub static P_AWAIT_DONE_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)bitince|tamamlanınca|oluşunca|\\bwhen\\b.{0,160}?\\b(?:finish|complet|appear)\\w*").expect("_AWAIT_DONE_RE"));
+pub static P_PAREN_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("\\(([^()]*)\\)").expect("_PAREN_RE"));
+pub const AWAITED_MARKER_NAMES: &[&str] = &["FINISHED", "DONE", "_SUCCESS"];
+pub const AWAITED_MARKER_MAX_PATHS: i64 = 3;
+pub const AWAITED_MARKER_MAX_CHARS: i64 = 200;
 pub static P_DONE_TEXT_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?<![-\\w])STEWARD-DONE(?![-\\w])").expect("_DONE_TEXT_RE"));
 pub static P_NEGATED_TAIL_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?i)[\\s,;:.]*(?:demiyorum|demedim|değil|degil|diyemem|diyemiyorum|not true|isn't|is not)").expect("_NEGATED_TAIL_RE"));
 pub static P_NEXT_NONE_LINE_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new("(?im)(?:^|[\\s`*-])(?:sıradaki|siradaki|next)\\s*(?:iş|is|adım|adim|step|task)?\\s*[:：]\\s*(?:yok|none|n/a)\\b").expect("_NEXT_NONE_LINE_RE"));

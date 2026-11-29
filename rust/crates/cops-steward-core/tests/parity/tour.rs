@@ -1,6 +1,8 @@
 //! Grup 2 paritesi: tur maddeleri ve işaretlerin kayıt eylemleri.
-use crate::harness::{parity, same, Case};
-use cops_steward_core::markers::{clip_words, is_conditional_note, marker_next_work, Markers};
+use crate::harness::{parity, ready_lookup, same, Case};
+use cops_steward_core::markers::{
+    awaited_markers, clip_words, is_conditional_note, is_marker_path, marker_next_work, Markers,
+};
 use cops_steward_core::tour::*;
 use cops_steward_core::types::{Action, Config, Idea, Project, Question, SessionView, World};
 use indexmap::IndexMap;
@@ -17,6 +19,9 @@ fn text(c: &Case, name: &str) -> String {
 parity!("clip_words", clip_words_vectors, |c| clip_words(&text(c, "text"), c.arg("limit")));
 parity!("is_conditional_note", is_conditional_note_vectors, |c| is_conditional_note(&text(c, "text")));
 parity!("marker_next_work", marker_next_work_vectors, |c| marker_next_work(&text(c, "text")));
+
+parity!("awaited_markers", awaited_markers_vectors, |c| awaited_markers(&text(c, "text")));
+parity!("_is_marker_path", p_is_marker_path, |c| is_marker_path(&text(c, "path")));
 
 parity!("review_items", review_items_vectors, |c| {
     let views: Vec<SessionView> = c.arg("views");
@@ -39,6 +44,7 @@ parity!("review_items", review_items_vectors, |c| {
     let (work, claims) = (c.callback("open_work"), c.callback("claim_check"));
     let open_work = |p: &str| lookup(&work, p).as_i64();
     let claim_check = |p: &str| serde_json::from_value::<Vec<String>>(lookup(&claims, p)).expect("liste");
+    let ready = ready_lookup(c);
     let got = review_items(TourInput {
         views: &views,
         projects: &projects,
@@ -55,6 +61,7 @@ parity!("review_items", review_items_vectors, |c| {
         open_work: if work.is_some() { Some(&open_work) } else { None },
         claim_check: if claims.is_some() { Some(&claim_check) } else { None },
         state: &state,
+        ready_check: ready.as_deref(),
     })
     .expect("maddeler");
     let want = c.after.get("sigs_out").or_else(|| c.args.get("sigs_out")).cloned().unwrap_or(Value::Null);

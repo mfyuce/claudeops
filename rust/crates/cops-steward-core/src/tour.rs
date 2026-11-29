@@ -5,7 +5,7 @@ use crate::ask::tour_eligible;
 use crate::cards::BadValue;
 use crate::consts_gen::*;
 use crate::gates::ask_is_status_line;
-use crate::markers::{self, clip_words, marker_next_work, scan_markers, Markers};
+use crate::markers::{self, awaited_markers, clip_words, marker_next_work, scan_markers, Markers};
 use crate::prompts::{bad, clip, is_project_session, item_signature, items_of, object_of, stale_answers};
 use crate::pyc;
 use crate::questions::undelivered_answers;
@@ -18,10 +18,12 @@ use std::collections::BTreeSet;
 pub type OpenWork<'a> = &'a dyn Fn(&str) -> Option<i64>;
 /// `proje -> not çelişkileri`.
 pub type ClaimCheck<'a> = &'a dyn Fn(&str) -> Vec<String>;
+/// `(oturum görünümü, beklenen işaret yolları) -> VAR olanlar`.
+pub type ReadyCheck<'a> = &'a dyn Fn(&SessionView, &[String]) -> Vec<String>;
 
 /// `review_items` girdileri. `skip`: atlanacak oturum adları; `skip_seen`: {oturum: {at, sig}}; `sigs_out`: eklenen
 /// oturum maddelerinin imzaları yazılır; `open_work(proje)`: yerel TODO'daki açık iş sayısı; `claim_check(proje)`:
-/// proje notu çelişkileri; `state`: ASK kapısı sayaçları.
+/// proje notu çelişkileri; `state`: ASK kapısı sayaçları; `ready_check`: beklenen tamamlanma işaretlerinden VAR olanlar.
 pub struct TourInput<'a> {
     pub views: &'a [SessionView],
     pub projects: &'a IndexMap<String, Project>,
@@ -38,6 +40,7 @@ pub struct TourInput<'a> {
     pub open_work: Option<OpenWork<'a>>,
     pub claim_check: Option<ClaimCheck<'a>>,
     pub state: &'a Map<String, Value>,
+    pub ready_check: Option<ReadyCheck<'a>>,
 }
 
 fn item(value: Value) -> Map<String, Value> {
@@ -50,6 +53,17 @@ fn item(value: Value) -> Map<String, Value> {
 /// Python `max(a, b, ...)`: eşitlikte ilk.
 fn max_of(values: &[f64]) -> f64 {
     values.iter().copied().reduce(|a, b| if b > a { b } else { a }).unwrap_or(0.0)
+}
+
+/// Oturumun beklediği tamamlanma işaretlerinden VAR olanlar (istek sırasıyla).
+fn ready_markers(check: Option<ReadyCheck<'_>>, v: &SessionView) -> Vec<String> {
+    let Some(check) = check else { return Vec::new() };
+    let awaited = awaited_markers(&v.last_assistant);
+    if awaited.is_empty() {
+        return awaited;
+    }
+    let found = check(v, &awaited);
+    awaited.into_iter().filter(|p| found.contains(p)).collect()
 }
 
 /// Oturum maddeleri (`idle` / `review`).
@@ -90,7 +104,8 @@ fn session_items(
         if due_idle && input.open_work.is_some_and(|f| f(project) == Some(0)) {
             continue; // yerel TODO.md'de açık iş yok
         }
-        let sig = item_signature(v, projects, input.questions);
+        let ready = ready_markers(input.ready_check, v);
+        let sig = item_signature(v, projects, input.questions, &ready);
         if let Some(rec) = input.skip_seen.get(&v.name).and_then(Value::as_object) {
             if rec.get("sig").and_then(Value::as_str) == Some(sig.as_str()) {
                 let at = match rec.get("at").filter(|x| pyc::truthy(x)) {
@@ -125,6 +140,24 @@ fn session_items(
             };
             it.insert("stated_next".into(), Value::from(next));
             it.insert("contradictions".into(), json!([warn]));
+        }
+        if !ready.is_empty() {
+            let names = ready.join(", ");
+            let warn = if input.cfg.lang == "en" {
+                format!(
+                    "the completion marker the session was waiting for now EXISTS: {names}. The awaited condition is \
+                     met: do not skip it, continue the session with steward_directive (if no pending owner answer \
+                     blocks it)."
+                )
+            } else {
+                format!(
+                    "oturumun beklediği tamamlanma işareti artık VAR: {names}. Beklenen koşul gerçekleşti: skip etme, \
+                     steward_directive ile oturumu devam ettir (sahip cevabı bekleyen soru bunu engellemiyorsa)."
+                )
+            };
+            let mut all = items_of(it.get("contradictions"))?;
+            all.push(Value::from(warn));
+            it.insert("contradictions".into(), Value::Array(all));
         }
         if let Some(check) = input.claim_check {
             let found = check(project);

@@ -100,6 +100,7 @@ impl<'a> Tick<'a> {
             open_work: self.inp.open_work,
             claim_check: self.inp.claim_check,
             state: &self.st,
+            ready_check: self.inp.ready_check,
         })?;
         // bayat blokaj kaydı: kapat (her tick beyne düşmesin)
         let live: BTreeSet<String> = self.inp.views.iter().filter(|v| v.running).map(|v| v.name.clone()).collect();

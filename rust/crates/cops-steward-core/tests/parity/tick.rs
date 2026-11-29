@@ -1,5 +1,5 @@
 //! Grup 5 paritesi: `plan_tick` (kayıtlı vektörler + `fixtures/hand`) ve altın tick (`py/tests/steward_golden_tick.json`).
-use crate::harness::{by_name, parity, same, Case};
+use crate::harness::{by_name, parity, ready_lookup, same, Case};
 use cops_steward_core::cards::BadValue;
 use cops_steward_core::identity::build_ownership_index;
 use cops_steward_core::tick::{plan_tick, TickInput, TickPlan};
@@ -47,6 +47,7 @@ parity!("plan_tick", plan_tick_vectors, |c| {
         claims.as_ref().map(|t| serde_json::from_value::<Vec<String>>(t(p)).expect("liste")).unwrap_or_default()
     };
     let todo_sha = |p: &str| sha_of(&sha, p);
+    let ready = ready_lookup(c);
     let got = plan_tick(TickInput {
         views: &views,
         projects: &projects,
@@ -61,6 +62,7 @@ parity!("plan_tick", plan_tick_vectors, |c| {
         claim_check: if claims.is_some() { Some(&claim_check) } else { None },
         todo_sha: if sha.is_some() || c.args.contains_key("todo_sha") { Some(&todo_sha) } else { None },
         open_work_real: if real.is_some() { Some(&open_work_real) } else { None },
+        ready_check: ready.as_deref(),
     });
     // girdi `state` değişmez (Python kopya üzerinde çalışır)
     assert!(c.after.get("state").is_none(), "Python state'i yerinde değiştirdi?");
@@ -132,6 +134,7 @@ fn run_golden(mode: WorldMode) -> Vec<Value> {
                 claim_check: None,
                 todo_sha: None,
                 open_work_real: None,
+                ready_check: None,
             })
             .expect("tick");
             out.push(ser(&plan));
@@ -213,6 +216,7 @@ fn bad_state_types_are_errors() {
             claim_check: None,
             todo_sha: None,
             open_work_real: None,
+            ready_check: None,
         });
         assert!(got.is_err(), "{key}={val} hata vermeliydi");
         assert_eq!(st, before);

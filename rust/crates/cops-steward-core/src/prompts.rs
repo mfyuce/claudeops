@@ -634,10 +634,16 @@ pub fn main_session_model_effort(model: &str, effort: &str, cli: &str, sonnet: &
     (sonnet.to_string(), "medium".to_string())
 }
 
-/// Oturum maddesinin DURUM imzası: son asistan metni, projenin fazı, ilgili soruların (kimlik, durum) listesi.
+/// Oturum maddesinin DURUM imzası: son asistan metni, projenin fazı, ilgili soruların (kimlik, durum) listesi ve
+/// (doluysa) VAR olan tamamlanma işaretleri `ready`.
 ///
 /// py: item_signature
-pub fn item_signature(v: &SessionView, projects: &IndexMap<String, Project>, questions: &[Question]) -> String {
+pub fn item_signature(
+    v: &SessionView,
+    projects: &IndexMap<String, Project>,
+    questions: &[Question],
+    ready: &[String],
+) -> String {
     let project = v.project();
     let mut rel: Vec<(&str, &str)> = questions
         .iter()
@@ -655,8 +661,12 @@ pub fn item_signature(v: &SessionView, projects: &IndexMap<String, Project>, que
         .iter()
         .map(|(id, status)| format!("[{}, {}]", pyc::json_str_ascii(id), pyc::json_str_ascii(status)))
         .collect();
+    let mut found: Vec<&String> = ready.iter().collect();
+    found.sort_unstable();
+    let found: Vec<String> = found.into_iter().map(|p| pyc::json_str_ascii(p)).collect();
+    let tail = if found.is_empty() { String::new() } else { format!(", [{}]", found.join(", ")) };
     let raw = format!(
-        "[{}, {}, [{}]]",
+        "[{}, {}, [{}]{tail}]",
         pyc::json_str_ascii(pyc::head(&digest, 12)),
         pyc::json_str_ascii(phase),
         pairs.join(", ")
