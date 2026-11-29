@@ -98,6 +98,7 @@ _SCREEN_FRAME = "\u2502\u256d\u256e\u2570\u256f\u2500"       # │╭╮╰╯�
 _BOX_FOOTER_MAX = 12               # giriş kutusunun altındaki en çok dolu satır
 _FOOTER_MENU_RE = re.compile(r"^(?:\u276f|[>\u203a]?\s*\d\.\s)")
 _BUSY_TAIL_LINES = 12
+_FOOTER_CUT = "\u2026"          # dar sütunda kesilen alt satırın sonu
 
 
 def _screen_rows(text: str) -> List[str]:
@@ -136,7 +137,8 @@ def _switch_label_matches(label: str, target: str) -> bool:
 
 
 def _switch_pane_state(raw: Optional[str]) -> str:
-    """`capture-pane -e` ekranı: "ready" (boş giriş kutusu en altta), "busy", "draft", "dialog" ya da "unreadable".
+    """`capture-pane -e` ekranı: "ready" (boş giriş kutusu en altta, alt satır tam), "busy" (alt satır yok/kesikse de),
+    "draft", "dialog" ya da "unreadable".
     Soluk/gri öneri yazılı metin sayılmaz (`input_box`)."""
     from ..tmux_backend import input_box, strip_ansi
     if not raw:
@@ -158,6 +160,8 @@ def _switch_pane_state(raw: Optional[str]) -> str:
         return "draft"
     if re.search(BUSY_STATUS_PATTERN, "\n".join(_screen_rows(text)[-_BUSY_TAIL_LINES:])):
         return "busy"
+    if not footer or any(_FOOTER_CUT in r for r in footer):
+        return "busy"      # alt satır yok ya da kesik: "esc to interrupt" okunamıyor, tur sürüyor olabilir
     return "ready"
 
 

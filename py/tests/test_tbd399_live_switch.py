@@ -143,6 +143,38 @@ class OnlyTheOpenExpectedDialog(unittest.TestCase):
             self.assertEqual((p.texts, p.keys), ([], []))
 
 
+class TruncatedFooter(unittest.TestCase):
+    """Dar sütun (29 Kas gerçek claude 2.1.332 denemesi): alt satır kesilince "esc to interrupt" okunamaz; tur sürerken
+    `/effort` gönderilmişti. Kesik ya da hiç olmayan alt satır "busy": komut gitmez."""
+
+    CUT = ("\u23f5\u23f5 accept edits on \u00b7 esc to interru\u2026",     # 40 sütun, meşgul
+           "\u23f8 manual mode on \u00b7 esc \u2026",                      # 28 sütun, meşgul
+           "\u23f5\u23f5 accept edits on (shift+tab to cycl\u2026",         # boşta olsa da okunamaz
+           "\u23f8 manual mode on \u2026", "")
+
+    def test_cut_or_missing_footer_sends_nothing(self):
+        for footer in self.CUT:
+            for fn in (model, effort):
+                p = Pane(box(footer=footer))
+                self.assertEqual(val(fn(p)), "busy", repr(footer))
+                self.assertEqual((p.texts, p.keys), ([], []), repr(footer))
+
+    def test_readable_idle_footers_still_send(self):
+        for footer in ("\u23f8 manual mode on \u00b7 ? for shortcuts", "\u23f5\u23f5 accept edits on (shift+tab to cycle)"):
+            p = Pane(box(footer=footer), after=[box(history=result("Set effort level to high"), footer=footer)])
+            self.assertEqual(val(effort(p)), "done", footer)
+
+    def test_ellipsis_in_conversation_is_not_a_cut_footer(self):
+        screen = box(history=result("Crunching\u2026"))
+        p = Pane(screen, after=[box(history=result("Set effort level to high"))])
+        self.assertEqual(val(effort(p)), "done")
+
+    def test_draft_wins_over_cut_footer(self):
+        p = Pane(box("yar\u0131m", footer=self.CUT[0]))
+        self.assertEqual(val(effort(p)), "draft")
+        self.assertEqual((p.texts, p.keys), ([], []))
+
+
 class Draft(unittest.TestCase):
     """(3)"""
 

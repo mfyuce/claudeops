@@ -365,7 +365,7 @@ DEFS["providers/claude_provider.py"] = [
                    "usage_command parse_usage_text usage_fresh_argv parse_fresh_usage context_command "
                    "parse_context_text".split()), "kota/bağlam okuma ve ayrıştırma", T7),
     oos("_SWITCH_CAPTURE_LINES _SWITCH_TITLES _SWITCH_YES_RE _SWITCH_NO_RE _SWITCH_GUIDE_RE _SWITCH_GUIDE_MAX "
-        "_SWITCH_TITLE_WINDOW _SCREEN_FRAME _BOX_FOOTER_MAX _FOOTER_MENU_RE _BUSY_TAIL_LINES _screen_rows "
+        "_SWITCH_TITLE_WINDOW _SCREEN_FRAME _BOX_FOOTER_MAX _FOOTER_MENU_RE _BUSY_TAIL_LINES _FOOTER_CUT _screen_rows "
         "_open_switch_dialog _switch_label_matches _switch_label_matches::re1 _switch_pane_state _live_switch "
         "_live_switch._count _live_switch._give_up _live_switch._look " + C + "dismiss_stray_dialog._read " + C
         + "dismiss_stray_dialog._stuck", "canlı model/effort geçişinde ekran tanıma ve tuş gönderme",
@@ -1481,7 +1481,7 @@ proc08_model_switch_no_blind_enter:3:7cba6c87a9
 provider_live_context:7:8fdef1d7cc
 provider_wants_split:3:2d8ab8759a
 tbd399_control_chars:5:bfcb26369c
-tbd399_live_switch:25:2807ab8040
+tbd399_live_switch:29:4f59d76271
 rsprov_cap_settings:10:ec39da701f
 rsprov_cost_one_pass:12:5220e6a9d5
 rsprov_child_group:15:a4b4a1b45c

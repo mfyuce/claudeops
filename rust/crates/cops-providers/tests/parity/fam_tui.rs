@@ -691,6 +691,29 @@ fn screen_cases() -> Vec<Case> {
             );
         }
     }
+    // Dar sütun (gerçek 2.1.332 alt satırları): kesik ya da hiç olmayan alt satır "busy"; tam olanlar "ready".
+    for (i, footer) in [
+        "⏵⏵ accept edits on · esc to interru…",
+        "⏸ manual mode on · esc …",
+        "⏵⏵ accept edits on (shift+tab to cycl…",
+        "⏸ manual mode on …",
+        "",
+        "⏸ manual mode on · ? for shortcuts",
+        "⏵⏵ accept edits on (shift+tab to cycle)",
+    ]
+    .into_iter()
+    .enumerate()
+    {
+        for which in ["model", "effort"] {
+            let after = boxed("", &result("Set effort level to high"), footer);
+            let screens = vec![Some(boxed("", "", footer)), Some(after)];
+            push(format!("g4-dar-{i}-{which}"), which, screens, json!({}));
+        }
+        let draft = vec![Some(boxed("yarım", "", footer))];
+        push(format!("g4-dar-taslak-{i}"), "effort", draft, json!({}));
+    }
+    let crunch = vec![Some(boxed("", &result("Crunching…"), FOOT))];
+    push("g4-dar-konusma".into(), "effort", crunch, json!({}));
     let mut r = Rng(44);
     for i in 0..1500 {
         let which = ["model", "effort", "dismiss"][r.below(3)];

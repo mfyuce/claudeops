@@ -81,6 +81,8 @@ const SWITCH_GUIDE_MAX: usize = 2;
 const SWITCH_TITLE_WINDOW: usize = 15;
 const BOX_FOOTER_MAX: usize = 12;
 const BUSY_TAIL_LINES: usize = 12;
+/// Dar sütunda kesilen alt satırın sonu.
+const FOOTER_CUT: char = '…';
 const BOX_RULE: &str = "────";
 
 /// Sabit desen. `\s` yerine `[\s\x1c-\x1f]`: Python `\s` U+001C..U+001F'i de boşluk sayar.
@@ -288,6 +290,10 @@ fn pane_state(raw: Option<&str>) -> PaneState {
     let rows = screen_rows(&text);
     let tail = &rows[rows.len().saturating_sub(BUSY_TAIL_LINES)..];
     if tail.iter().any(|r| r.contains(claude::BUSY_STATUS_PATTERN)) {
+        return PaneState::Busy;
+    }
+    // alt satır yok ya da kesik: "esc to interrupt" okunamıyor, tur sürüyor olabilir
+    if footer.is_empty() || footer.iter().any(|r| r.contains(FOOTER_CUT)) {
         return PaneState::Busy;
     }
     PaneState::Ready

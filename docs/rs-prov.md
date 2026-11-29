@@ -3924,3 +3924,16 @@ SearXNG'nin üç okuyucusu da `jsonbound` kullanır (29 Kas); derin JSON'da `Rec
 | `ChildArgvTests` (py/tests/test_ucli_agents_caps.py) | `parity.rs::parity_ucli` `yetki-` | TAŞINDI |
 | `read_cmdline`, `parent_caps`, `ParentCapsTests` | yazan uç (`/api/agents/start`) Rust'ta yok | kapsam dışı |
 
+## Dar sütunda kesik alt satır (29 Kas, gerçek claude 2.1.332 denemesi)
+40 sütunda acceptEdits kipinde meşgul oturum (`accept edits on · esc to interru…`) "ready" okunmuş, `/effort` gitmişti
+(28 sütunda manuel kip de). Artık giriş kutusunun altında satır yoksa ya da `…` ile kesikse ekran "busy": komut
+gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort düşürmesi atlanır (bilerek, güvenli yön).
+
+| Python öğesi / testi | Rust testi / neden gereksiz | durum |
+|---|---|---|
+| `_FOOTER_CUT` (py/claudeops/providers/claude_provider.py) | `tui.rs::FOOTER_CUT`; `parity.rs::parity_tui` `g4-dar-` | TAŞINDI |
+| `TruncatedFooter.test_cut_or_missing_footer_sends_nothing` (py/tests/test_tbd399_live_switch.py) | `parity_tui` `g4-dar-` | TAŞINDI |
+| `TruncatedFooter.test_readable_idle_footers_still_send` (py/tests/test_tbd399_live_switch.py) | `parity_tui` `g4-dar-5-`, `g4-dar-6-` | TAŞINDI |
+| `TruncatedFooter.test_ellipsis_in_conversation_is_not_a_cut_footer` (py/tests/test_tbd399_live_switch.py) | `parity_tui` `g4-dar-konusma` | TAŞINDI |
+| `TruncatedFooter.test_draft_wins_over_cut_footer` (py/tests/test_tbd399_live_switch.py) | `parity_tui` `g4-dar-taslak-` | TAŞINDI |
+
