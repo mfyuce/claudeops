@@ -2431,12 +2431,13 @@ _PLACEHOLDER_BODY_RE = re.compile(r"^<[^<>\n]{1,80}>[\s`.…]*$")   # '<soru>' g
 
 # Başlıksız biçim (qve 28 Kas): bölüm gövdesinde `**Durum:** AÇIK ...` satırı o bölümü açık karar yapar (ardından "değil" gelmiyorsa)
 _TBD_STATUS_OPEN_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*\s*Durum\s*(?::\s*\*\*|\*\*\s*:)[\s*]*AÇIK\b(?P<rest>.*)$")
+_TBD_HEAD_OPEN_RE = re.compile(r"^###?\s.*[—–]\s*AÇIK(?:\s*\([^()]*\))?\s*$")
 
 
 def count_open_tbd(text: str) -> int:
     """TOBEDECIDED.md'deki AÇIK karar sayısı: `## Açık` altındaki `### N)` başlıkları; üstü çizili (`~~`), KAPANDI/KARAR
     (kullanıcı kararı yazılmış) olanlar sayılmaz. Başlığıyla sayılmayan, kapalı işaretsiz `##`/`###` bölümü gövdesinde
-    `**Durum:** AÇIK` satırı varsa bir kez sayılır. Kaba ve SAF; `## Açık` yoksa tüm başlıklar taranır."""
+    `**Durum:** AÇIK` satırı varsa bir kez sayılır; tireyle biten `… — AÇIK (tarih)` başlığı da açıktır. Kaba ve SAF; `## Açık` yoksa tüm başlıklar taranır."""
     n, in_open, has_open_hdr = 0, False, bool(re.search(r"^##\s+Açık", text or "", re.M))
     top_closed = closed = counted = False      # geçerli bölüm: üst `##` kapalı mı, bölüm kapalı mı, zaten sayıldı mı
     for ln in (text or "").splitlines():
@@ -2446,7 +2447,8 @@ def count_open_tbd(text: str) -> int:
             counted = False
             # -prv'nin yeni biçimi (`## <tarih> TBD#N: ...`, `###` başlığı yok): güvenilir açık/kapalı işareti olmadığı için YALNIZ
             # başlıkta `AÇIK` sözcüğü varsa açık sayılır (kapalı kararı yanlışlıkla açık sayıp DONE'ı tutmasın)
-            if re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln):
+            if (_TBD_HEAD_OPEN_RE.match(ln) and not closed and (in_open or not has_open_hdr)) or (
+                    re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)):
                 n += 1
                 counted = True
             continue
@@ -2455,7 +2457,8 @@ def count_open_tbd(text: str) -> int:
         if ln.startswith("### "):
             closed = top_closed or bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
             counted = False
-        if re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln):
+        if (re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)) or (
+                _TBD_HEAD_OPEN_RE.match(ln) and not closed):
             n += 1
             counted = True
             continue

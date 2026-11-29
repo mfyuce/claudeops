@@ -1470,6 +1470,7 @@ rtb = random.Random(2811)
 TB = ["## 1. A", "## ~~B~~", "## C KAPANDI", "## Açık", "## Kapalı", "## 2026 TBD#4: x AÇIK", "### 1) Soru?", "### 2. S ✅", "### alt", "**Durum:** AÇIK",
       "- **Durum**: AÇIK (ek)", "**Durum:** **AÇIK**", "** Durum :** AÇIK değil", "**Durum:** AÇIK** değil", "**Durum:** AÇIKLAMA", "**Durum:** AÇIK_x", "**Durum:** AÇIK2",
       "**Durum:** ESKİ/KAPANDI", "Durum: AÇIK", "  *  **Durum:**\tAÇIK.", "**Durum:**\u001cAÇIK", "**Durum:** AÇIK\u00a0değil", "**Durum:** açık", "gövde", ""]
+TB += ["### 10o. İzin — AÇIK (28 Kas)", "## Ek – AÇIK", "### x — AÇIK", "### x —AÇIK ()", "### x — AÇIK değil", "### x — AÇIKLAMA", "### x — AÇIK (a) (b)", "### ~~x~~ — AÇIK", "#### x — AÇIK", "x — AÇIK", "###\u001cx —\u001cAÇIK\u00a0(1)"]
 for _ in range(500):
     add("count_open_tbd", {"text": rtb.choice(["\n", "\r\n"]).join(rtb.choice(TB) for _ in range(rtb.randint(0, 10)))})
 

@@ -18,6 +18,7 @@ static CONFIRM_DENIAL_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_CONFIRM_DENIA
 static NEXT_IDLE_REST_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_IDLE_REST_RE.as_str()));
 static AWAIT_DONE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_AWAIT_DONE_RE.as_str()));
 static TBD_STATUS_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_STATUS_OPEN_RE.as_str()));
+static TBD_HEAD_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_HEAD_OPEN_RE.as_str()));
 
 /// `needs_ho._RFH`
 const RFH: &str = "READY FOR HANDOVER";
@@ -80,6 +81,11 @@ fn status_open(line: &str) -> bool {
     !rest.as_str().trim_start_matches([' ', '*']).starts_with("değil")
 }
 
+/// Tireyle biten `… — AÇIK (tarih)` başlığı.
+fn head_open(line: &str) -> bool {
+    TBD_HEAD_RE.as_ref().is_some_and(|re| re.is_match(line).unwrap_or(false))
+}
+
 /// TOBEDECIDED.md'deki AÇIK karar sayısı.
 ///
 /// py: count_open_tbd
@@ -94,7 +100,9 @@ pub fn count_open_tbd(text: &str) -> usize {
             top_closed = closed_mark(ln);
             closed = top_closed;
             counted = false;
-            if hit(&NEW_TBD_RE, ln) && pyc::contains_word(ln, "AÇIK") && !closed_mark(ln) {
+            if (head_open(ln) && !closed && (in_open || !has_open_hdr))
+                || (hit(&NEW_TBD_RE, ln) && pyc::contains_word(ln, "AÇIK") && !closed_mark(ln))
+            {
                 n += 1;
                 counted = true;
             }
@@ -107,7 +115,7 @@ pub fn count_open_tbd(text: &str) -> usize {
             closed = top_closed || closed_mark(ln);
             counted = false;
         }
-        if (hit(&ITEM_RE, ln) && !closed_mark(ln)) || (!closed && !counted && status_open(ln)) {
+        if (hit(&ITEM_RE, ln) && !closed_mark(ln)) || (!closed && (head_open(ln) || (!counted && status_open(ln)))) {
             n += 1;
             counted = true;
         }
