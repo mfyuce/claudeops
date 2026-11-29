@@ -28,6 +28,7 @@ export function UcliChecksSection() {
   const [templates, setTemplates] = useState<Record<string, Check>>({});
   const [raw, setRaw] = useState("");
   const [err, setErr] = useState("");
+  const [warn, setWarn] = useState("");     // son kayıt ucli doğrulaması koşmadan yazıldıysa
   const [busy, setBusy] = useState(false);
   const { data } = useStatusContext();
   const [host, setHost] = useState("local");      // kayıt ilgili hostun KENDİ diskinde (TBD#264)
@@ -45,13 +46,14 @@ export function UcliChecksSection() {
       setErr(describeApiError(e, t));
     }
   }
-  useEffect(() => { void load(); }, [host]);   // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { setWarn(""); void load(); }, [host]);   // eslint-disable-line react-hooks/exhaustive-deps
 
   async function post(body: object) {
     setBusy(true);
     try {
-      const r = await apiPost<{ ok: boolean; error?: string }>("/api/ucli/checks", { ...body, host });
+      const r = await apiPost<{ ok: boolean; error?: string; warning?: string }>("/api/ucli/checks", { ...body, host });
       if (!r.ok) showToast(r.error || "error");
+      setWarn(r.ok ? r.warning ?? "" : "");
     } catch (e) {
       showToast(describeApiError(e, t));
     } finally {
@@ -93,6 +95,7 @@ export function UcliChecksSection() {
         </label>
       )}
       {err && <span className="opts-hint" style={{ color: "var(--red)", flexBasis: "100%" }}>{err}</span>}
+      {warn && <span id="ucliChecksWarn" className="opts-hint" style={{ color: "var(--red)", flexBasis: "100%" }}>{warn}</span>}
       {checks.map((c) => (
         <div key={c.name} style={{ display: "flex", alignItems: "center", gap: ".5rem", flexBasis: "100%", flexWrap: "wrap" }}>
           <b style={{ minWidth: "7rem" }}>{c.name}</b>

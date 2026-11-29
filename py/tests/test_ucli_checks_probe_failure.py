@@ -35,6 +35,38 @@ class Base(unittest.TestCase):
         self.assertFalse(os.path.exists(uck.registry_path()))
 
 
+class UnverifiedWriteIsReported(Base):
+    """ucli doğrulaması koşmadan yazılan kayıt bunu `warn` ile söyler; doğrulanan kayıtta uyarı yok."""
+    def warned(self, binary):
+        warn = []
+        self.assertEqual(uck.save_registry(self.data, binary=binary, warn=warn), (True, ""))
+        return warn
+
+    def test_no_binary(self):
+        self.assertIn("bulunamadı", " ".join(self.warned("")))
+
+    def test_old_binary_without_validate(self):
+        self.assertIn("eski ikili", " ".join(self.warned(self.binary("exit 2"))))
+
+    def test_validated_write_has_no_warning(self):
+        self.assertEqual(self.warned(self.binary("""[ "$3" = --help ] && exit 0\necho '{"ok": true}'""")), [])
+
+    def test_delete_with_unprobeable_binary_names_the_probe_error(self):
+        self.assertEqual(uck.save_registry({"check": [uck.TEMPLATES["git log"], uck.TEMPLATES["git diff"]]})[0], True)
+        warn = []
+        self.assertEqual(uck.delete_check("git-diff", binary=os.path.join(self.dir, "yok"), warn=warn), (True, ""))
+        self.assertEqual(len(warn), 1)
+        self.assertIn("FileNotFoundError", warn[0])
+
+    def test_replace_passes_warning_and_rejected_write_has_none(self):
+        warn = []
+        self.assertEqual(uck.replace_checks(self.data["check"], warn=warn), (True, ""))
+        self.assertEqual(len(warn), 1)
+        warn = []
+        self.assertFalse(uck.replace_checks([{"name": "X"}], warn=warn)[0])
+        self.assertEqual(warn, [])
+
+
 class ProbeFailure(Base):
     def test_missing_binary_rejects_and_writes_nothing(self):
         self.assertRejected(os.path.join(self.dir, "yok"), "FileNotFoundError")

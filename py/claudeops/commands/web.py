@@ -6697,11 +6697,15 @@ class _Handler(BaseHTTPRequestHandler):
                 _bin = _rb()
             except Exception:
                 _bin = ""
+            _warn: List[str] = []       # kayıt ucli doğrulaması koşmadan yazıldıysa neden
             if data.get("delete"):
-                ok, err = _ck.delete_check(str(data["delete"]), binary=_bin)
+                ok, err = _ck.delete_check(str(data["delete"]), binary=_bin, warn=_warn)
             else:
-                ok, err = _ck.replace_checks(data.get("check"), binary=_bin)
-            self._json({"ok": ok, "error": err}, status=200 if ok else 400)
+                ok, err = _ck.replace_checks(data.get("check"), binary=_bin, warn=_warn)
+            res = {"ok": ok, "error": err}
+            if ok:
+                res.update(validated=not _warn, warning="; ".join(_warn))
+            self._json(res, status=200 if ok else 400)
             return
 
         if path == "/api/ucli/checks-mode":
