@@ -29,6 +29,24 @@ const RECENT_ANSWERS_LIMIT: i64 = 5;
 
 // ── faz direktifi ─────────────────────────────────────────────────────────────
 
+/// "Yalnız görev" projesinin faz metni (`planned` faz talimatının yerine).
+///
+/// py: only_task_text
+pub fn only_task_text(lang: &str) -> &'static str {
+    tr_en(lang != "en", ONLY_TASK_TEXT_TR, ONLY_TASK_TEXT_EN)
+}
+
+/// Devir süresi dolunca giden kart notu `extra` olduğu için faz metnini ezer: yalnız görev projesinde kısıt notun
+/// önüne eklenir. Not yoksa boş (faz metni zaten kısıtı taşır).
+///
+/// py: respawn_note
+pub fn respawn_note(project: Option<&Project>, note: &str, lang: &str) -> String {
+    if !note.is_empty() && project.is_some_and(|p| p.only_task) {
+        return format!("{}\n\n{note}", only_task_text(lang));
+    }
+    note.to_string()
+}
+
 /// Bir proje oturumuna gönderilecek faz direktifi. `questions` = kimliğin soru deposu ("Önceki cevaplarım" buradan;
 /// Python'da `paths` ile okunur).
 ///
@@ -122,6 +140,8 @@ pub fn build_directive(
                 MARK_PLAN_READY
             )
         });
+    } else if project.phase == "planned" && project.only_task {
+        parts.push(only_task_text(lang).to_string());
     } else if project.phase == "planned" {
         parts.push(if tr {
             format!(
@@ -391,6 +411,16 @@ fn tour_item(lines: &mut Vec<String>, n: usize, it: &Map<String, Value>, tr: boo
             .map(|k| format!("{}{}", tr_en(tr, "  tür: ", "  kind: "), pyc::str_of(k)))
             .unwrap_or_default();
         lines.push(format!("{}{}{tail}", tr_en(tr, "faz: ", "phase: "), pyc::str_of(phase)));
+    }
+    if truthy("only_task").is_some() {
+        lines.push(
+            tr_en(
+                tr,
+                "yalnız görev: bu projeye direktif gönderemezsin (motor reddeder); TODO işi verme",
+                "task only: you cannot send this project a directive (the engine rejects it); give it no TODO work",
+            )
+            .to_string(),
+        );
     }
     let labelled = |lines: &mut Vec<String>, v: Option<&Value>, t, e, max| -> Result<(), BadValue> {
         if let Some(v) = v.filter(|v| pyc::truthy(v)) {

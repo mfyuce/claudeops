@@ -106,7 +106,7 @@ def plan_lesson_deliveries(views: List[Any], projects: Dict[str, Any], lessons: 
         return [], state
     if world is not None:
         projects = world.own_projects(projects)
-    if project not in projects:
+    if project not in projects or projects[project].only_task:      # yalnız görev: ders = yeni iş, itilmez
         return [], state
     mine = [v for v in views if sw._is_project_session(v, projects)
             and (world is None or world.session_class(v.name, v.blueprint) == "own")]

@@ -27,6 +27,7 @@ parity!("services_path", services_path_vectors, |c| services_path(
     c.ret.as_str().and_then(|s| s.strip_suffix("/services.json")).expect("yol")
 ));
 
+parity!("coerce_bool", coerce_bool_vectors, |c| coerce_bool(&c.arg::<Value>("value")));
 parity!("normalize_host", normalize_host_vectors, |c| normalize_host(&c.arg::<Value>("host")));
 parity!("valid_custom_id", valid_custom_id_vectors, |c| c.arg::<Value>("sid").as_str().is_some_and(valid_custom_id));
 parity!("valid_steward_id", valid_steward_id_vectors, |c| c.arg::<Value>("sid").as_str().is_some_and(valid_steward_id));

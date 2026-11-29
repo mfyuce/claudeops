@@ -792,7 +792,7 @@ export const apiStewardProjectAction = (
   sid?: string,
 ): Promise<SimpleResult> =>
   apiPost<SimpleResult>(`/api/steward/${action}`, { name, text, reason: "panel", ...stewardBody(sid) });
-export const apiStewardProjectSet = (name: string, fields: Record<string, string | number>, sid?: string): Promise<SimpleResult> =>
+export const apiStewardProjectSet = (name: string, fields: Record<string, string | number | boolean>, sid?: string): Promise<SimpleResult> =>
   apiPost<SimpleResult>("/api/steward/project", { name, ...fields, ...stewardBody(sid) });
 export const apiStewardProjectRemove = (name: string, sid?: string): Promise<SimpleResult> =>
   apiPost<SimpleResult>("/api/steward/project/remove", { name, ...stewardBody(sid) });

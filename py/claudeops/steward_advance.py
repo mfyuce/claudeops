@@ -122,7 +122,8 @@ def plan_advance_deliveries(views: List[Any], projects: Dict[str, Any], cands: L
     taken = {a.name for a in planned}
     by_proj: Dict[str, List[Dict[str, Any]]] = {}
     for c in cands:
-        if c["project"] not in projects or c["todo"] != "open" or projects[c["project"]].phase == "paused":
+        if (c["project"] not in projects or c["todo"] != "open" or projects[c["project"]].phase == "paused"
+                or projects[c["project"]].only_task):      # yalnız görev: bulgu = yeni iş, itilmez
             continue
         rec = sent.get(c["id"]) or {}
         if c.get("remote_state") == "tracked":
