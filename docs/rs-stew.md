@@ -1012,9 +1012,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2061 satır)
+### Python testleri (2062 satır)
 
-Test satırı özeti: 2061 satır; doğrudan açık (aşağıda `AÇIK`) 204; parite ile bağlı olup crate dışı çağrısı da olan 872, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 99. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2062 satır; doğrudan açık (aşağıda `AÇIK`) 204; parite ile bağlı olup crate dışı çağrısı da olan 872, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 99. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2527,6 +2527,7 @@ Test satırı özeti: 2061 satır; doğrudan açık (aşağıda `AÇIK`) 204; pa
 | `test_steward_ready_marker.ReadyCheckTest.test_remote_failures_not_ready` | identity::normalize_host_edges, identity::normalize_host_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._ready_check_of |
 | `test_steward_ready_marker.ReadyCheckTest.test_error_is_logged_and_not_ready` | identity::normalize_host_edges, identity::normalize_host_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._ready_check_of |
 | `test_steward_ready_marker.ReadyCheckTest.test_forced_tour_and_tick_are_wired` | gates::panic_path_is_under_default_root, identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors (+46); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward.run_tour, web_steward.tick_once |
+| `test_steward_ready_marker_protocol.ProtocolMarkerExampleTest.test_protocol_examples_are_recognised` | markers::done_then_work_is_work, markers::p_is_no_work_value, markers::p_unwrap_ticks, markers::scan_markers_corpus (+3) |
 | `test_steward_remote.TestSelectRows.test_remote_rows_only_for_their_projects_on_fresh_hosts` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::name_rules_edges (+9) |
 | `test_steward_remote.TestSelectRows.test_stale_host_rows_drop` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::derived_of_vectors, identity::name_rules_edges (+9) |
 | `test_steward_remote.TestSelectRows.test_index_hosts_skip_local_and_conflicts` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::normalize_host_edges, identity::normalize_host_vectors (+3) |

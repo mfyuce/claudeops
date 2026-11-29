@@ -39198,6 +39198,13 @@
 "stale_answers",
 "undelivered_answers"
 ],
+"test_steward_ready_marker_protocol.ProtocolMarkerExampleTest.test_protocol_examples_are_recognised": [
+"_is_marker_path",
+"_is_no_work_value",
+"_unwrap_ticks",
+"awaited_markers",
+"scan_markers"
+],
 "test_steward_remote.TestEngineRemote.test_act_mode_denies_remote_while_remote_actions_off": [
 "World._class",
 "World.host_of",
