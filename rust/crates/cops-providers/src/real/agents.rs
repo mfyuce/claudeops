@@ -156,6 +156,12 @@ impl AgentRegistry {
         data
     }
 
+    /// `get_child(name)["parent_caps"]`: çocuk kaydı nesne değilse ya da alan yoksa None (kilitsiz okuma).
+    pub fn child_parent_caps(&self, name: &str) -> Option<Py> {
+        let data = Py::Object(self.load());
+        data.get("children")?.get(name)?.get("parent_caps").cloned()
+    }
+
     /// `_keep_corrupt_copy`: defter bozuksa üzerine yazmadan ÖNCE 0600 kopya. Okunamayan (ya da sınırı aşan) defter
     /// ya da yazılamayan kopya hata: üzerine yazılmaz.
     fn keep_corrupt_copy(&self) -> io::Result<()> {

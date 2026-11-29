@@ -2,6 +2,7 @@
 
 use crate::cost::CostRefusal;
 use crate::pyfmt::{abspath, join_path, relpath};
+use crate::pyjson::Py;
 use crate::real::effects::EffectError;
 use crate::ucli_opts::Toolchain;
 use serde_json::Value;
@@ -212,6 +213,8 @@ pub trait Probe {
     fn claude_cost_gate(&self, session: &str) -> Result<(), CostRefusal>;
     /// Alt ajan token'ı üret (0600 dosya); dönen DOSYA YOLU. Token'ın kendisi hiçbir zaman dönmez.
     fn issue_agent_token(&self, session: &str) -> Result<String, String>;
+    /// Alt ajan kaydındaki `parent_caps` (`ucli_agents.get_child`); kayıt ya da alan yoksa None.
+    fn ucli_child_caps(&self, session: &str) -> Option<Py>;
     /// Panelin loopback portu (bilinmiyorsa None).
     fn panel_port(&self) -> Option<u16>;
     /// ucli MCP kaydı: `config_path` (`os.path.lexists` ise) silinir, `argv` `cwd`de çalıştırılır (20 sn). Günlük olaylarını

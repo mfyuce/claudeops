@@ -371,6 +371,60 @@ fn build_cases(e: &Env) -> Vec<Case> {
         ucase(e, "ajan-adsiz", json!({"name": ""}))
             .facts(json!({"panel_port": 8765, "agent_token": {"path": "/t"}})),
     );
+    // Alt ajan yetki sınırı: çocuğun web/betik bayrakları kayıttaki `parent_caps` ile kesişir (`6d8980d9`).
+    let web = json!({"ucli_web": {"search_url": "https://s.example/x", "search_token_env": "S_TOK",
+        "allow_fetch_domains": ["a.com", "b.org"]}, "ucli_script": {"mode": "full"}});
+    let capped = |id: &str, name: &str, record: Option<&str>| {
+        let c = ucase(e, format!("yetki-{id}"), json!({"name": name})).settings_json(web.clone());
+        match record {
+            Some(body) => c.file(file("home/.claude/claudeops/ucli_agents.json", body, 0o600)),
+            None => c,
+        }
+    };
+    v.push(capped("kayit-yok", "ust_aj1", None));
+    for (id, body) in [
+        ("bozuk-dosya", "{yarim"),
+        ("cocuk-listesi", r#"{"children": []}"#),
+        (
+            "cocuk-yok",
+            r#"{"children": {"baska_aj1": {"parent_caps": {"search": true}}}}"#,
+        ),
+        ("kayit-nesne-degil", r#"{"children": {"ust_aj1": "x"}}"#),
+    ] {
+        v.push(capped(id, "ust_aj1", Some(body)));
+    }
+    for (id, caps) in [
+        ("hepsi-metin", r#""all""#),
+        ("bos", "{}"),
+        (
+            "tam",
+            r#"{"search": true, "fetch_domains": ["a.com", "b.org"], "script": "full"}"#,
+        ),
+        (
+            "kesisim",
+            r#"{"search": true, "fetch_domains": ["b.org", "c.org"], "script": "read"}"#,
+        ),
+        (
+            "ortak-yok",
+            r#"{"search": false, "fetch_domains": ["c.org"], "script": "full"}"#,
+        ),
+        (
+            "tur-yanlis",
+            r#"{"search": 1, "fetch_domains": "a.com", "script": "hepsi"}"#,
+        ),
+        (
+            "karisik-alan",
+            r#"{"search": "true", "fetch_domains": [1, null, "a.com"], "script": 2}"#,
+        ),
+    ] {
+        let body = format!(r#"{{"children": {{"ust_aj1": {{"parent_caps": {caps}}}}}}}"#);
+        v.push(capped(id, "ust_aj1", Some(&body)));
+    }
+    v.push(capped(
+        "cocuk-degil",
+        "ust",
+        Some(r#"{"children": {"ust": {"parent_caps": {}}}}"#),
+    ));
     // --with-mcp yalnız extra_args'tan.
     v.push(ucase(
         e,

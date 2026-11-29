@@ -194,6 +194,9 @@ impl Probe for RealProbe {
     fn issue_agent_token(&self, session: &str) -> Result<String, String> {
         self.agents.issue_token(session)
     }
+    fn ucli_child_caps(&self, session: &str) -> Option<Py> {
+        self.agents.child_parent_caps(session)
+    }
     fn panel_port(&self) -> Option<u16> {
         self.deps.panel_port
     }

@@ -170,6 +170,9 @@ impl Probe for Which {
     fn claude_cost_gate(&self, _: &str) -> Result<(), cops_providers::cost::CostRefusal> {
         Ok(())
     }
+    fn ucli_child_caps(&self, _: &str) -> Option<cops_providers::pyjson::Py> {
+        None
+    }
     fn issue_agent_token(&self, _: &str) -> Result<String, String> {
         Err(String::new())
     }

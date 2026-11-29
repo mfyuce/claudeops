@@ -3912,3 +3912,15 @@ SearXNG'nin üç okuyucusu da `jsonbound` kullanır (29 Kas); derin JSON'da `Rec
 | `DeepJsonReadersTests.test_search_probe_body` (py/tests/test_searxng.py) | aynı | karşılandı (dolaylı) |
 | `DeepJsonReadersTests.test_inspect_output` (py/tests/test_searxng.py) | aynı | karşılandı (dolaylı) |
 
+## Alt ajan yetki sınırı (29 Kas, `6d8980d9` eşi)
+`ucli.rs::limit_to_caps` çocuk (`<üst>_aj<N>`) argv'sini kurucuda `parent_caps` ile keser; kayıt
+`AgentRegistry::child_parent_caps` ile okunur (`Probe::ucli_child_caps`). Kayıt yoksa web/betik bayrağı kalmaz.
+**`/api/agents/start` Rust'a alınırken:** üstün argv'sinden `parent_caps` yazımı (`read_cmdline`, `parent_caps`,
+`reserve_child` alanı) da taşınır; taşınmazsa Rust'ın açtığı her çocuk web/betik yetkisiz açılır (kapalı yöne).
+
+| Python öğesi / testi | Rust testi / neden gereksiz | durum |
+|---|---|---|
+| `limit_to_caps`, `get_child(..)["parent_caps"]` (py/claudeops/ucli_agents.py) | `parity.rs::parity_ucli` `yetki-` | TAŞINDI |
+| `ChildArgvTests` (py/tests/test_ucli_agents_caps.py) | `parity.rs::parity_ucli` `yetki-` | TAŞINDI |
+| `read_cmdline`, `parent_caps`, `ParentCapsTests` | yazan uç (`/api/agents/start`) Rust'ta yok | kapsam dışı |
+

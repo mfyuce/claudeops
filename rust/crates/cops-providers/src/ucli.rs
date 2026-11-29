@@ -391,6 +391,59 @@ pub fn is_child_name(name: &str) -> bool {
     })
 }
 
+/// Çocuk ajan argv'sinden `caps`i (üst oturumun kayıtlı yetkileri) aşan web/betik bayraklarını çıkarır
+/// (`ucli_agents.limit_to_caps`). `caps` yoksa ya da bozuksa hiçbiri kalmaz.
+fn limit_to_caps(argv: Vec<String>, caps: Option<&Py>) -> Vec<String> {
+    let field = |key: &str| caps.and_then(|c| c.get(key));
+    let search = matches!(field("search"), Some(Py::Bool(true)));
+    let allowed: Vec<&str> = match field("fetch_domains") {
+        Some(Py::Array(items)) => items.iter().filter_map(Py::as_str).collect(),
+        _ => Vec::new(),
+    };
+    let rank = |mode: &str| match mode {
+        "read" => 1,
+        "full" => 2,
+        _ => 0,
+    };
+    let script = field("script")
+        .and_then(Py::as_str)
+        .filter(|s| rank(s) > 0)
+        .unwrap_or("");
+    let keep_fetch = argv
+        .windows(2)
+        .any(|w| w[0] == "--allow-fetch-domain" && allowed.contains(&w[1].as_str()));
+    let mut out = Vec::new();
+    let mut rest = argv.into_iter();
+    while let Some(tok) = rest.next() {
+        match tok.as_str() {
+            "--search-url" | "--search-flavor" | "--search-token-env" if !search => {
+                rest.next();
+            }
+            "--allow-fetch-domain" => {
+                if let Some(domain) = rest.next().filter(|d| allowed.contains(&d.as_str())) {
+                    out.extend([tok, domain]);
+                }
+            }
+            "--allow-fetch" if !keep_fetch => {}
+            _ => match tok.strip_prefix("--allow-script=") {
+                Some(asked) => {
+                    // eşitlikte istenen kip kalır (Python `min`)
+                    let mode = if rank(script) < rank(asked) {
+                        script
+                    } else {
+                        asked
+                    };
+                    if rank(mode) > 0 {
+                        out.push(format!("--allow-script={mode}"));
+                    }
+                }
+                None => out.push(tok),
+            },
+        }
+    }
+    out
+}
+
 /// `flag VALUE` çiftini değiştir, yoksa ekle.
 fn set_flag_value(argv: &mut Vec<String>, flag: &str, value: &str) {
     if let Some(i) = argv.iter().position(|a| a == flag) {
@@ -1204,6 +1257,11 @@ pub(crate) fn build_inner_command(
     let mut service_env = String::new();
     if let Some(opts) = opts {
         service_env = cx.apply_cli_opts(&mut argv, opts, a)?;
+    }
+    if is_child_name(a.session_name) {
+        // alt ajan üstün web/betik yetkisini aşamaz (kayıt yoksa: hiçbiri)
+        let caps = p.probe.ucli_child_caps(a.session_name);
+        argv = limit_to_caps(argv, caps.as_ref());
     }
     let (agent_args, agent_env) = cx.agent_setup()?;
     argv.extend(agent_args);

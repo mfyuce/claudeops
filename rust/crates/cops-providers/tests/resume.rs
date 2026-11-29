@@ -94,6 +94,9 @@ impl Probe for Mem {
     fn claude_cost_gate(&self, _: &str) -> Result<(), cops_providers::cost::CostRefusal> {
         unreachable!()
     }
+    fn ucli_child_caps(&self, _: &str) -> Option<cops_providers::pyjson::Py> {
+        None
+    }
     fn issue_agent_token(&self, _: &str) -> Result<String, String> {
         unreachable!()
     }

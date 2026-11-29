@@ -639,6 +639,9 @@ impl Probe for FsProbe<'_> {
             Ok(())
         }
     }
+    fn ucli_child_caps(&self, session: &str) -> Option<cops_providers::pyjson::Py> {
+        self.real.ucli_child_caps(session)
+    }
     fn issue_agent_token(&self, _session: &str) -> Result<String, String> {
         let t = self.case.fact("agent_token");
         if t.and_then(|t| t.get("error")).is_some() {
