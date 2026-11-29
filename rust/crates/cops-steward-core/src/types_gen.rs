@@ -25,6 +25,7 @@ pub struct Project {
     pub host: String,
     pub review_where: String,
     pub local_path: String,
+    pub only_task: bool,
 }
 
 impl Default for Project {
@@ -47,6 +48,7 @@ impl Default for Project {
             host: String::new(),
             review_where: String::new(),
             local_path: String::new(),
+            only_task: false,
         }
     }
 }

@@ -52,6 +52,12 @@ parity!("build_directive", build_directive_vectors, |c| {
         &store(c, &project),
     )
 });
+parity!("only_task_text", only_task_text_vectors, |c| only_task_text(&c.str("lang")));
+parity!("respawn_note", respawn_note_vectors, |c| respawn_note(
+    c.opt::<Project>("project").as_ref(),
+    &c.str("note"),
+    &c.str("lang")
+));
 // Python negatif `n`de de boş döner; Rust `usize` alır, 0 aynı sonucu verir.
 parity!("_clip", p_clip, |c| {
     clip(&c.opt::<String>("text").unwrap_or_default(), usize::try_from(c.arg::<i64>("n")).unwrap_or(0))

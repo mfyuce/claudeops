@@ -28,6 +28,8 @@ def _skip_reason(v: Any, projects: Dict[str, Any], cfg: sw.Config, now: float) -
         return "not_project"
     if projects[v.project].phase in SKIP_PHASES:
         return "phase"
+    if projects[v.project].only_task:
+        return "only_task"      # yalnız görev: önbellek dürtmesi `devam:` ile TODO işi verirdi (zincir kapatması da yok)
     tok = v.context_tokens
     if tok is None or tok < cfg.keepwarm_min_tokens:
         return "small_context"

@@ -162,7 +162,7 @@ pub fn plan_ucli_idle(input: IdleInput<'_>, open_work: Option<OpenWork<'_>>) -> 
             if failed && !truthy_at(&rec, "failed_closed") {
                 // ardışık başarısız turlar: dürtmeyi kes, oturumu kapat
                 let payload = doc(json!({"project": proj.name, "idle_secs": idle_secs, "threshold": thr, "n": chain,
-                    "mode": "stop", "pause": true, "marker": "turn_failed", "next": ""}));
+                    "mode": "stop", "pause": !proj.only_task, "marker": "turn_failed", "next": ""}));
                 let why = format!("ucli ardışık {chain} başarısız tur, dürtme kesildi");
                 out.push(Action::new("idle_close", &v.name, why, payload));
                 let closed = json!({"at": now, "n": chain, "mode": mode, "failed_closed": true});
@@ -174,17 +174,18 @@ pub fn plan_ucli_idle(input: IdleInput<'_>, open_work: Option<OpenWork<'_>>) -> 
         if waiting_for_gate(&v.last_assistant) {
             continue;
         }
-        let hint = next_work_hint(proj, open_work, false);
+        let hint = if proj.only_task { String::new() } else { next_work_hint(proj, open_work, false) };
         let (marker, ready) = idle_finish_marker(&v.last_assistant);
         let step = chain.saturating_add(1);
         let mut info = doc(json!({"project": proj.name, "idle_secs": idle_secs, "threshold": thr, "n": step}));
         let mut nudged = None;
         if !marker.is_empty() {
-            let pause = hint.is_empty();
-            let action_mode = match (ready, pause) {
-                (true, false) => "respawn",
-                (true, true) => "stop",
-                (false, _) => "handover",
+            let pause = hint.is_empty() && !proj.only_task;
+            // yalnız görev: tur bitti, kapat; faz değişmez, sıradaki periyodik tur yeni oturum açar
+            let action_mode = match (proj.only_task, ready, pause) {
+                (true, ..) | (false, true, true) => "stop",
+                (false, true, false) => "respawn",
+                (false, false, _) => "handover",
             };
             info.extend(doc(json!({"mode": action_mode, "pause": pause, "marker": marker, "next": hint})));
             let why = format!("ucli boşta {idle_secs} sn, cevap: {marker}");
@@ -196,7 +197,7 @@ pub fn plan_ucli_idle(input: IdleInput<'_>, open_work: Option<OpenWork<'_>>) -> 
                 }
             }
         } else {
-            let hint = next_work_hint(proj, open_work, true);
+            let hint = if proj.only_task { String::new() } else { next_work_hint(proj, open_work, true) };
             if hint.is_empty() {
                 continue;
             }
@@ -288,7 +289,8 @@ pub fn plan_claude_idle(input: IdleInput<'_>, calls: IdleCallbacks<'_>) -> Resul
     let mut out: Vec<Action> = Vec::new();
     for v in views {
         let Some(proj) = idle_candidate(v, "claude", &input, projects, &touched, &ho_pending) else { continue };
-        if not_own(world, v) {
+        // yalnız görev: HİÇBİR boşta dürtmesi yok
+        if proj.only_task || not_own(world, v) {
             continue;
         }
         let name = proj.name.as_str();

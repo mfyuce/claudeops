@@ -103,7 +103,14 @@ fn without_session(proj: &Project, input: &ExplainInput<'_>) -> Result<Doc, BadV
     let cadence = proj.cadence_minutes.saturating_mul(60) as f64;
     if last != 0.0 && now - last < cadence {
         let left = pyc::floor_div(cadence - (now - last), 60.0) as i64;
-        let detail = if lang != "en" { format!("{left} dk sonra") } else { format!("in {left} min") };
+        let mut detail = if lang != "en" { format!("{left} dk sonra") } else { format!("in {left} min") };
+        if proj.only_task {
+            detail.push_str(if lang != "en" {
+                "; yalnız görev: TODO değişimi erken açmaz"
+            } else {
+                "; task only: a TODO change does not open it early"
+            });
+        }
         return Ok(why("cadence_wait", lang, &detail, doc(json!({"minutes_left": left}))));
     }
     let blocked = object_of(state.get("start_blocked"))?;
@@ -200,6 +207,9 @@ fn with_session(proj: &Project, v: &SessionView, input: &ExplainInput<'_>) -> Re
         // alt ajan/arka plan işi çalışıyor ya da bilinmiyor: yönerge/dürtü/teslim gitmez
         let detail = if v.subagent_unknown { "?" } else { "" };
         return Ok(why("bg_running", lang, detail, Map::new()));
+    }
+    if proj.only_task {
+        return Ok(plain("only_task", lang));
     }
     if let Some(a) = actions.iter().find(|a| a.kind == "idle_nudge" && a.name == v.name) {
         let next = str_or_empty(a.payload.get("next"));

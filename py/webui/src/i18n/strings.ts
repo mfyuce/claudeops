@@ -779,6 +779,8 @@ export interface Strings {
   stewardSubJobs: string;
   stewardNoPending: string;
   stewardColCadence: string;
+  stewardOnlyTask: string;
+  stewardOnlyTaskTitle: string;
   stewardOpenTerminal: string;
   stewardSaved: string;
   stewardStatQuestions: string;
@@ -1827,6 +1829,8 @@ export const STRINGS: Record<Lang, Strings> = {
     stewardSubJobs: "İş kuyruğu",
     stewardNoPending: "Bekleyen madde yok.",
     stewardColCadence: "cadence (dk)",
+    stewardOnlyTask: "yalnız görev",
+    stewardOnlyTaskTitle: "Yalnız periyodik görev: değnekçi TODO.md maddesini iş diye vermez (boşta dürtme, erken açma ve beyin direktifi yok)",
     stewardOpenTerminal: "Terminali aç",
     stewardSaved: "Kaydedildi",
     stewardStatQuestions: "açık soru",
@@ -2876,6 +2880,8 @@ export const STRINGS: Record<Lang, Strings> = {
     stewardSubJobs: "Job queue",
     stewardNoPending: "No pending items.",
     stewardColCadence: "cadence (min)",
+    stewardOnlyTask: "task only",
+    stewardOnlyTaskTitle: "Periodic task only: the steward hands out no TODO.md work (no idle nudges, no early opening, no brain directives)",
     stewardOpenTerminal: "Open terminal",
     stewardSaved: "Saved",
     stewardStatQuestions: "open questions",

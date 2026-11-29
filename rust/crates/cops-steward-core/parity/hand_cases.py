@@ -922,7 +922,8 @@ for _ in range(4000):
               "has_question": {p: rnd.choice([True, False, False, "raise"]) for p in PKEYS}}
     tables = {k: v for k, v in tables.items() if rnd.random() < 0.85}
     add_cb("plan_claude_idle", args, lambda c: sw.plan_claude_idle(views, projects, state, cfg, NOW, planned, world, c.get("open_work"), c.get("owner_todo"), c.get("todo_sha"), c.get("oldest_open"), c.get("has_question")), tables)
-for code, lang in itertools.product([*sw._WHY_TR, "bilinmeyen"], ["tr", "en", "de"]):
+# "only_task" kodu bu listeden dışarıda (aşağıda ayrı üreteçle): eklenirse sonraki rastgele girdilerin dizisi kayar
+for code, lang in itertools.product([*(k for k in sw._WHY_TR if k != "only_task"), "bilinmeyen"], ["tr", "en", "de"]):
     detail, extra = rnd.choice(["", "d"]), rnd.choice([{}, {"until": 1.5, "kind": "x"}])
     add("_why", {"code": code, "lang": lang, "detail": detail, "extra": extra}, call=lambda: sw._why(code, lang, detail, **extra))
 for i in range(5000):
@@ -1535,6 +1536,91 @@ for _ in range(200):
                live_effort=rmd.choice(["", "medium", "high", " Max "])) for n in rmd.sample(["a", "b", "c"], rmd.randint(1, 3))]
     add("upper_main_views", {"views": views, "projects": {v.name: P(v.name, phase="planned") for v in views}, "cfg": C(), "world": None,
                              "main_default": rmd.choice(["", "claude-opus-5-5", "claude-opus-5-5[1m]", "claude-fable-5-1", "claude-sonnet-5-5"])})
+
+# "yalnız görev" (`Project.only_task`, sahip 29 Kas); ayrı üreteç (diğer girdiler kaymasın)
+rot = random.Random(2913)
+sw._now = lambda: NOW
+OT_VALUES = [True, False, 0, 1, 2, -1, 1.0, 0.0, "on", "off", " ON ", "Off", "true", "FALSE", "1", "0", "evet", "", " ", "onn", "\u00a0on\u00a0", "o\u0130", [], [1], {}, None]
+for value in OT_VALUES:
+    add("coerce_bool", {"value": value})
+for lang in ("tr", "en", "de", ""):
+    add("only_task_text", {"lang": lang})
+    for note in ("", "son mesaj", "  \n ", LONG):
+        for project in (None, P("p"), P("p", only_task=True)):
+            add("respawn_note", {"project": project, "note": note, "lang": lang})
+    for phase in sw.PHASES:
+        for compact in (False, True):
+            for extra in ("", "  ", "şunu yap"):
+                for only in (False, True):
+                    for answer in (None, Q("q1", "p", "soru?", status="answered", answer="evet")):
+                        proj = P("p", phase=phase, only_task=only, goal=rot.choice(["", "ödev oku"]), notes=rot.choice(["", "not\nsıradaki: iş"]))
+                        add("build_directive", {"project": proj, "lang": lang, "extra": extra, "answer": answer, "more": None, "compact": compact},
+                            extra={"questions": []})
+for value in OT_VALUES:
+    for existing in (P("pr", created_at=1.0), P("pr", created_at=1.0, only_task=True)):
+        sw.save_projects({"pr": existing})
+        before = enc(sw.load_projects())
+        fields = {"only_task": value, "goal": "g"}
+        try:
+            ret = enc(sw.upsert_project("pr", **fields))
+        except (TypeError, ValueError) as e:
+            ret = {"__error__": type(e).__name__, "msg": str(e)}
+        args = {"name": "pr", "force": False, "fields": fields, "projects": before, "sid": "default", "reviewer": False, "host_known": True,
+                "owner_elsewhere": None, "index": None, "running_given": False, "running": None}
+        OUT.setdefault("upsert_project", []).append(json.dumps({"args": args, "ret": ret, "now": NOW,
+            "after": {"projects": enc(sw.load_projects()), "cleared": False, "auto_label_via": None}}, ensure_ascii=False, separators=(",", ":")))
+for only, lang in itertools.product((False, True), ("tr", "en")):
+    proj = P("p", only_task=only, notes="baş\nsıradaki: haftalık kültür raporunu derleyip yayınla\nson")
+    todo = "- [x] haftalık kültür raporunu derleyip yayınla\n"
+    add("without_stale_note", {"proj": proj, "todo_text": todo, "lang": lang, "done_text": ""})
+    items = [{"kind": "idle", "name": "p", "idle_minutes": 12.5, **({"only_task": True} if only else {})},
+             {"kind": "routine", "name": "p", "phase": "planned", "text": "t", "only_task": only}]
+    add("build_tour_prompt", {"items": items, "lang": lang, "open_qs": [], "now": NOW})
+for _ in range(120):
+    lang = rot.choice(["tr", "en"])
+    names = rot.sample(["a", "b", "c"], rot.randint(1, 3))
+    views = [V(n, True, tmux=True, busy=rot.choice([False, False, True]), last_activity=NOW - rot.choice([60, 7200]), started_at=NOW - 90000,
+               last_assistant=rot.choice(["", "STEWARD-NEXT: raporu yaz", "STEWARD-NEXT: bitince (x.done) bak", "STEWARD-NEXT: yok"])) for n in names]
+    projects = {n: P(n, phase="planned", only_task=rot.random() < 0.6) for n in names}
+    table = {n: rot.choice([[], ["x.done"]]) for n in names}
+    add_ready("review_items", {"views": views, "projects": projects, "cfg": C(lang=lang, enabled=True), "now": NOW, "questions": [], "ideas": [], "skip": set(),
+                               "last_directive_at": {}, "reviewed_at": {}, "world": None, "skip_seen": {}, "sigs_out": {}, "state": {}}, table)
+for lang in ("tr", "en", "de"):
+    add("_why", {"code": "only_task", "lang": lang, "detail": "", "extra": {}}, call=lambda: sw._why("only_task", lang))
+OT_TEXTS = ["", "iş sürüyor", "READY FOR HANDOVER", "bitti\nSTEWARD-DONE", "yapacak iş yok", "This turn failed", "STEWARD-NEXT: raporu yaz",
+            "STEWARD-NEXT: yok", "sıradaki: yok\niş sahipte", "iş sahipte", "STEWARD-ASK: hangisi?"]
+for i in range(500):
+    cli = rot.choice(["claude", "ucli"])
+    since = NOW - rot.choice([60, 700, 3601, 90000])
+    v = V("a", True, cli=cli, tmux=True, busy=rot.choice([False, False, False, True]), idle_since=since, last_activity=since,
+          last_assistant=rot.choice(OT_TEXTS), cache_ttl=rot.choice(["", "1h"]), subagent_active=rot.random() < 0.05)
+    views = [v] if rot.random() < 0.9 else []
+    projects = {"a": P("a", phase=rot.choice(["planned", "planned", "planned", "planning", "paused", "done"]), only_task=rot.random() < 0.7,
+                       notes=rot.choice(["", "sıradaki: veri temizliği"]), cadence_minutes=rot.choice([0, 60, 240]),
+                       last_visit=rot.choice([0.0, NOW - 100, NOW - 90000]))}
+    mode = rot.choice(["dry", "act"])
+    rec = {"at": rot.choice([since - 1, since, since + 1]), "n": rot.choice([0, 1, 2, 3]), "mode": mode, "failed_closed": rot.random() < 0.2}
+    state = rot.choice([{}, {"claude_idle": {"a": rec}, "ucli_idle": {"a": rec}}, {"ucli_idle": {"a": rec}, "ho_pending": {}, "ho_close": {}}])
+    cfg = C(claude_idle=mode, claude_idle_nudge_secs=600, ucli_idle=mode, ucli_idle_nudge_secs=600, ucli_idle_nudge_secs_1h=600,
+            ucli_idle_max_consecutive=rot.choice([1, 3]), mode=rot.choice(["act", "observe"]), brain_name="degnekci", lang=rot.choice(["tr", "en"]))
+    args = {"views": views, "projects": projects, "state": state, "cfg": cfg, "now": NOW, "planned": [], "world": None}
+    tables = {"open_work": {"a": rot.choice([0, 2])}}
+    if cli == "claude":
+        tables.update({"owner_todo": {"a": rot.choice([0, 3])}, "todo_sha": {"a": "abc"}, "oldest_open": {"a": "ilk açık madde"}, "has_question": {"a": False}})
+        add_cb("plan_claude_idle", args, lambda c: sw.plan_claude_idle(views, projects, state, cfg, NOW, [], None, c.get("open_work"), c.get("owner_todo"), c.get("todo_sha"), c.get("oldest_open"), c.get("has_question")), tables)
+    else:
+        add_cb("plan_ucli_idle", args, lambda c: sw.plan_ucli_idle(views, projects, state, cfg, NOW, [], None, c["open_work"]), tables)
+    eargs = {"proj": projects["a"], "views": views, "projects": projects, "state": state, "cfg": cfg, "now": NOW, "questions": [], "actions": [], "world": None}
+    add_cb("explain_idle", eargs, lambda c: sw.explain_idle(projects["a"], views, projects, state, cfg, NOW, [], [], None, c["open_work"]), {"open_work": {"a": 2}})
+for i in range(300):
+    names = rot.sample(["alfa", "beta"], rot.randint(1, 2))
+    projects = {n: P(n, phase=rot.choice(["planned", "planned", "planning", "done", "paused"]), only_task=rot.random() < 0.7,
+                     cadence_minutes=rot.choice([0, 60, 60]), last_visit=rot.choice([0.0, NOW - 600, NOW - 90000])) for n in names}
+    state = rot.choice([{}, {"todo_seen": {n: rot.choice(["s1", "s2"]) for n in names}}, {"tbd_asked": {n: NOW - 30000 for n in names}}])
+    questions = [Q("q1", names[0], "hangisi?", status="answered", answer=rot.choice(["Aç", "hayır"]), answered_at=NOW - 30, created_at=NOW - 90)] if rot.random() < 0.25 else []
+    cbs = {"open_work": {n: rot.choice([0, 2]) for n in names}, "open_tbd": {n: rot.choice([0, 3]) for n in names},
+           "open_work_real": {n: rot.choice([0, 2]) for n in names}, "todo_sha": {n: "s2" for n in names}}
+    t_tick([], projects, state, C(enabled=True, max_active=2, max_starts_per_tick=2), questions, [], None, cbs)
 
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
