@@ -10,7 +10,7 @@ import re
 import stat
 import subprocess
 import tempfile
-from typing import Any, Dict, Optional, Tuple
+from typing import Any, Dict, List, Optional, Tuple
 
 from .atomic_json import atomic_write_text, file_lock
 from .paths import CLAUDEOPS_DIR
@@ -146,18 +146,20 @@ def ucli_validate(data: Dict[str, Any], binary: str) -> Tuple[bool, str]:
             pass
 
 
-def save_registry(data: Any, owner: str = "", binary: str = "") -> Tuple[bool, str]:
+def save_registry(data: Any, owner: str = "", binary: str = "", warn: Optional[List[str]] = None) -> Tuple[bool, str]:
     """Biçim denetiminden geçen kaydı atomik yazar (0600, dizin 0700, O_NOFOLLOW). `binary` verilirse (ve `checks` alt komutunu
     tanıyorsa) ucli'nin kendi doğrulaması YAZMADAN ÖNCE koşar; yoklanamayan ikilide hiçbir şey yazılmaz. `version: 1` yoksa
-    eklenir (ucli kaydı ister)."""
+    eklenir (ucli kaydı ister). Kayıt ucli doğrulaması KOŞMADAN yazıldıysa nedeni `warn` listesine eklenir."""
     ok, why = check_shape(data)
     if not ok:
         return False, why
     data = {"version": 1, **data}
+    unverified = "ucli ikilisi bulunamadı"
     if binary:
         supported, why = probe_checks(binary)
         if supported is None:
             return False, f"ucli yoklanamadı ({why}): kayıt doğrulanamadığı için yazılmadı"
+        unverified = "" if supported else "ucli `checks validate` tanımıyor (eski ikili)"
         if supported:
             ok, why = ucli_validate(data, binary)
             if not ok:
@@ -172,6 +174,8 @@ def save_registry(data: Any, owner: str = "", binary: str = "") -> Tuple[bool, s
     os.makedirs(ROOT, mode=0o700, exist_ok=True)
     os.chmod(ROOT, 0o700)
     atomic_write_text(path, raw.decode("utf-8"), mode=0o600)    # benzersiz tmp (pid+iş parçacığı), O_EXCL|O_NOFOLLOW, fsync (review R-2/R-3: sabit .tmp<pid> yarışı)
+    if unverified and warn is not None:
+        warn.append(f"kayıt ucli ile doğrulanmadı ({unverified}): yalnız biçim denetiminden geçti")
     return True, ""
 
 
@@ -182,7 +186,7 @@ def _registry_lock(owner: str):
     return file_lock(path)
 
 
-def replace_checks(checks: Any, owner: str = "", binary: str = "") -> Tuple[bool, str]:
+def replace_checks(checks: Any, owner: str = "", binary: str = "", warn: Optional[List[str]] = None) -> Tuple[bool, str]:
     """`check` listesini değiştirir; kaydın diğer üst düzey anahtarları ([full] bölümü vb.) korunur (kayıt bütün belge)."""
     try:
         lock = _registry_lock(owner)
@@ -191,10 +195,10 @@ def replace_checks(checks: Any, owner: str = "", binary: str = "") -> Tuple[bool
     with lock:
         cur, err = load_registry(owner)
         base = dict(cur) if (not err and isinstance(cur, dict)) else {}
-        return save_registry({**base, "check": checks}, owner, binary=binary)
+        return save_registry({**base, "check": checks}, owner, binary=binary, warn=warn)
 
 
-def delete_check(name: str, owner: str = "", binary: str = "") -> Tuple[bool, str]:
+def delete_check(name: str, owner: str = "", binary: str = "", warn: Optional[List[str]] = None) -> Tuple[bool, str]:
     try:
         lock = _registry_lock(owner)
     except ValueError as e:
@@ -206,9 +210,15 @@ def delete_check(name: str, owner: str = "", binary: str = "") -> Tuple[bool, st
         items = [c for c in data["check"] if c.get("name") != name]
         if len(items) == len(data["check"]):
             return False, "kontrol bulunamadı"
-        if binary and probe_checks(binary)[0] is None:
-            binary = ""     # silme daraltmadır: bozuk ucli bir kontrolü kayıtta tutmasın
-        return save_registry({**data, "check": items}, owner, binary=binary)
+        broken = ""
+        if binary:
+            supported, why = probe_checks(binary)
+            if supported is None:
+                binary, broken = "", why     # silme daraltmadır: bozuk ucli bir kontrolü kayıtta tutmasın
+        ok, err = save_registry({**data, "check": items}, owner, binary=binary, warn=None if broken else warn)
+        if ok and broken and warn is not None:
+            warn.append(f"kayıt ucli ile doğrulanmadı (ucli yoklanamadı: {broken}): yalnız biçim denetiminden geçti")
+        return ok, err
 
 
 def mode_file(state_dir: str, session: str) -> str:
