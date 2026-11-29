@@ -350,8 +350,10 @@ DEFS["providers/claude_provider.py"] = [
         "_OTHER_MODEL last_assistant_effort last_assistant_effort._effort_of_answering_model PROMPT_CACHE_TTL_SECONDS _real_request_epoch last_real_request_epoch "
         "_live_transcript live_or_spawn_model live_or_spawn_effort " + C + "prompt_cache_ttl_seconds " + C + "last_request_epoch",
         "transkriptten canlı model/effort ve önbellek yaşı", LIVE),
-    oos("_extract_text _is_real_user_text _row_content "
-        + " ".join(C + n for n in "_transcript_lines last_exchange full_history sid_for_stopped_session "
+    oos("_extract_text _is_real_user_text _row_content _history_entry _BACK_CHUNK_BYTES _ANCHOR_BYTES _HISTORY_CACHE_MAX "
+        "_parse_row _lines_newest_first _History _History.__init__ _History.reset _HISTORY_CACHE _HISTORY_GUARD _history_of "
+        "_entries_of "
+        + " ".join(C + n for n in "_rows_newest_first last_exchange full_history sid_for_stopped_session "
                    "last_message_role".split()),
         "sohbet geçmişi okuma", CHAT),
     oos("MODE_STATUS_PATTERNS CYCLABLE_MODES BUSY_STATUS_PATTERN "
@@ -979,6 +981,7 @@ FILES = {
                                       f"{SAG}; {T4}"),
     "rsprov_stuck_other_providers": ("copilot takılma kararı yalnız kesin bilinen konuşmadan; codex/agy kapalı (TBD#441)",
                                      f"{SAG}; {T4}"),
+    "transcript_tail_read": ("büyük transkript: sondan okuma ve artımlı geçmiş (yalnız Python; Rust okuyucusu dosyayı baştan okur)", CHAT),
     "rsprov_session_record_regular": ("süreç kaydı okuyucuları FIFO ve büyük dosyada bloklanmaz", SAG),
     "rsprov_s1_own_session": ("sid'siz oturumda model/effort yalnız sürecin kendi kaydından (devir, yeniden açma)",
                               f"{LIVE}; {T4}"),
@@ -1587,6 +1590,7 @@ usage_category:3:b1ec7bddf6
 usage_fresh:16:fce08fa8ed
 usage_fresh_tui:11:2314d470a9
 usage_state:7:3bd573887b
+transcript_tail_read:9:dd5422f2cd
 web_review_runner:55:f8e1922a1d
 """
 
