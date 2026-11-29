@@ -1,10 +1,15 @@
 """Sohbet geçmişi: compaction sınırı + özet işareti (TBD#89, yalnız görünüm)."""
+import json
 import os
 import sys
+import tempfile
 import unittest
+from pathlib import Path
+from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
+from claudeops.providers import claude_provider  # noqa: E402
 from claudeops.providers.claude_provider import ClaudeProvider  # noqa: E402
 
 
@@ -14,9 +19,11 @@ def _msg(t, text, **kw):
 
 class CompactionViewTests(unittest.TestCase):
     def _history(self, lines):
-        p = ClaudeProvider()
-        p._transcript_lines = lambda cwd, sid: lines
-        return p.full_history("x", None)
+        with tempfile.TemporaryDirectory() as d:
+            path = Path(d) / "s.jsonl"
+            path.write_text("".join(json.dumps(x) + "\n" for x in lines), encoding="utf-8")
+            with mock.patch.object(claude_provider, "jsonl_path_for", return_value=path):
+                return ClaudeProvider().full_history("x", None)
 
     def test_boundary_and_summary_roles_keep_pre_compaction_messages(self):
         h = self._history([

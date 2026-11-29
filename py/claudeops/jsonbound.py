@@ -16,6 +16,7 @@ from typing import Any
 MAX_DEPTH = 512      # Rust `pyjson::MAX_DEPTH`
 _TOKEN_RE = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"?|[\[\]{}]', re.S)      # dize (yarım da olur) içindeki ayraç sayılmaz
 _LONE_RE = re.compile("[\ud800-\udfff]")
+_SURROGATE_ESCAPE_RE = re.compile(r"\\u[dD][89a-fA-F]")
 
 
 def too_deep(text: str) -> bool:
@@ -74,6 +75,10 @@ def loads(s: Any, **kw: Any) -> Any:
         val = json.loads(text, **kw)
     except RecursionError:
         raise json.JSONDecodeError("çok derin", text if isinstance(text, str) else "", 0) from None
+    # Vekil ancak `\\uD8xx`-`\\uDFxx` kaçışından ya da metindeki ham vekilden doğar: ikisi de yoksa değer ağacı gezilmez
+    # (gezinti büyük transkriptte ayrıştırmadan pahalıydı: 254 MB'de çağrı 4,5 sn yerine 18,5 sn, 29 Kas yuhem askısı).
+    if isinstance(text, str) and not _SURROGATE_ESCAPE_RE.search(text) and (text.isascii() or not _LONE_RE.search(text)):
+        return val
     return _replace_lone_surrogates(val)
 
 
