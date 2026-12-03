@@ -108,7 +108,8 @@ class ResolveTests(unittest.TestCase):
                 mock.patch.object(rd, "_proc", None), mock.patch.object(rd, "_adopted_pid", None):
             res = rd.start()
         self.assertEqual(res, {"ok": True, "port": 9123})
-        run.assert_not_called()                                   # derleme yok
+        # derleme yok (cargo çağrılmadı); DISPLAY tamamlama için `systemctl --user show-environment` çağrılabilir
+        self.assertFalse([c for c in run.call_args_list if c.args and c.args[0] and c.args[0][0] == "cargo"])
         self.assertEqual(popen.call_args[0][0], ["/bin/true", "9123", "--input"])
 
 
