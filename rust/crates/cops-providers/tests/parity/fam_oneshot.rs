@@ -444,6 +444,28 @@ fn chat_cases(r: &str) -> Vec<Case> {
         &breaks,
         vec![appr("r1")],
     ));
+    // askıya alınan ucli kartını ve görev durumunu yazıp çıkar: kayıt bunları silmez; önceki koşunun artıkları ucli'den
+    // ÖNCE silinir (Python `695fa079`)
+    let carded = format!(
+        "d='{r}/state/ucli_approval/r1'; echo '{{\"id\":\"onay-1\",\"status\":\"pending\"}}' > \"$d/pending/onay-1.json\"; \
+         echo '{{}}' > \"$d/suspended/onay-1.json\"; {ok}"
+    );
+    v.push(case("onay-kart-kalir".into(), &carded, vec![appr("r1")]));
+    v.push(
+        case("onay-eski-artik".into(), &carded, vec![appr("r1")])
+            .file(file(index, r#"{"r1": {"state": "done"}}"#, 0o600))
+            .file(file("state/ucli_approval/r1/consumed", "", 0o600))
+            .file(file(
+                "state/ucli_approval/r1/pending/eski.json",
+                r#"{"id": "eski", "status": "pending"}"#,
+                0o600,
+            ))
+            .file(file(
+                "state/ucli_approval/r1/answers/eski.json",
+                "{}",
+                0o600,
+            )),
+    );
     let races = format!("echo '{{\"r1\":{{\"state\":\"suspended\"}}}}' > '{r}/state/ucli_approval/index.json'; {ok}");
     v.push(case("onay-yaris".into(), &races, vec![appr("r1")]));
     v

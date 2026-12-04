@@ -183,8 +183,8 @@ impl ModelSources {
         self.services.get(self.io.as_ref(), settings, service, key)
     }
 
-    /// `cli` için [`ModelCatalog`]; yalnız o CLI'ın kaynağına dokunur. Python'dan farkı: agy'de effort'u kimliğinde
-    /// taşıyan model ya da ucli'de `reasoning_effort=off` için de liste istenir (Python o yollarda çekmez).
+    /// `cli` için tam [`ModelCatalog`] (panel listesi gibi her alanı isteyen çağıran); yalnız o CLI'ın kaynağına dokunur.
+    /// Açılış için [`ModelSources::catalog_for`] + [`CatalogNeed::Launch`]: Python'un listeyi istemediği yollarda istemez.
     pub fn catalog(
         &self,
         cli: Cli,
@@ -192,7 +192,28 @@ impl ModelSources {
         paths: &Paths,
         probe: &dyn Probe,
     ) -> ModelCatalog {
+        self.catalog_for(cli, settings, paths, probe, CatalogNeed::All)
+    }
+
+    /// [`ModelSources::catalog`], amaçla. `Launch { model }`ta liste Python'un açılışta ona baktığı yerde istenir:
+    /// - agy: kimlik kademeyle bitiyorsa (`gemini-3.8-flash-high`) effort kimlikten gelir (`model_effort_levels`
+    ///   listeye bakmaz), liste istenmez. Boş model (varsayılan seçimi) ve kademesiz kimlik (kardeş kademeler) ister.
+    /// - ucli: `ucli_limits.reasoning_effort=off` ve model doluysa `--effort` hiç kurulmaz (`_effort_args`), canlı
+    ///   liste istenmez. Boş model varsayılan seçimi için listeyi ister.
+    ///
+    /// İstenmeyen alan boş kalır; o alanı okuyan karar Python'da da o yolda listeye bakmaz (sonuç aynı).
+    pub fn catalog_for(
+        &self,
+        cli: Cli,
+        settings: &Settings,
+        paths: &Paths,
+        probe: &dyn Probe,
+        need: CatalogNeed<'_>,
+    ) -> ModelCatalog {
         let mut c = ModelCatalog::default();
+        if !need.wants_list(cli, settings) {
+            return c;
+        }
         match cli {
             Cli::Claude => c.claude_state = self.io.claude_models_doc(),
             Cli::Agy => {
@@ -214,5 +235,30 @@ impl ModelSources {
             Cli::Copilot | Cli::Shell => {}
         }
         c
+    }
+}
+
+/// [`ModelSources::catalog_for`]un amacı.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum CatalogNeed<'a> {
+    /// Her alan (panel listesi, varsayılan model seçimi).
+    All,
+    /// Bu modelle oturum açılışı (model boşsa varsayılan seçilecek).
+    Launch { model: &'a str },
+}
+
+impl CatalogNeed<'_> {
+    fn wants_list(self, cli: Cli, settings: &Settings) -> bool {
+        let CatalogNeed::Launch { model } = self else {
+            return true;
+        };
+        if crate::pyfmt::strip(model).is_empty() {
+            return true;
+        }
+        match cli {
+            Cli::Agy => crate::effort::split_tier(model).1.is_none(),
+            Cli::Ucli => settings.ucli_reasoning_mode() != "off",
+            _ => true,
+        }
     }
 }

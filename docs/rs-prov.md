@@ -1,5 +1,7 @@
 # İz rs/prov: `cops-providers` (W1-pre sağlayıcılar)
 
+5 Ara 2026 kapı (`3ca83863` ağacı + bu belge; `main` `96c7cfdc` birleşimi `848ddb3a`; A-D işi, G10 "5 Ara: A-D" bölümü): `cargo test --workspace --no-fail-fast` (`nice -n 19`) 1499 geçti, 0 kaldı, 3 atlandı (koşu `14f52f93`te; sonraki tek değişiklik testteki kullanılmayan içe aktarım, `model_sources` 18/0 yeniden koşuldu); clippy (`--workspace --all-targets -D warnings`) ve `fmt --check` temiz; Python tam paket 7065 OK (23 atlanan); eşleme denetimleri çıkış 0 (hosts 1335 satır AÇIK 0, rs-proc `--check --strict` 2715 satır EKSİK 0, steward `map.py --check` EKSİK 0, rev `map_table.py <rapor> --check`).
+
 5 Ara 2026 kapı (`main` `0cb18cb9` birleşimi): Python tam paket 7060 OK (23 atlanan); `cargo test --workspace --no-fail-fast` 1490 geçti, 1 kaldı, 3 atlandı (kalan: `start::an_over_cap_start_answers_with_the_cap_code_and_settings_save_invalidates`, koşu yerel gece yarısına denk geldi ve test harcamayı 60 sn geriye yazıyordu (neden: kod ve saat okuması); tek başına 3/3 geçti, kayıt artık "şimdi" yazılır, `start` 15/0). Clippy ilk koşuda `tests/start.rs`te `main`den gelen `Child::kill` yasağıyla düştü; gerekçeli `allow` sonrası clippy ve fmt temiz; dört eşleme denetimi çıkış 0. Aşağıdaki "BİRLEŞTİRMEYE HAZIR DEĞİL" notu güncel değil: §3.1 (c) crate tarafında kapandı, §3.8 gerçek claude ekran denemesi cops'undu ve cops `rs/prov`u 29 Kas'ta `main`e aldı. Bu, bağlayan ucun ve sonraki izlerin bittiği anlamına gelmez (TODO `(rs-prov` maddeleri).
 
 Durum (27 Kas 2026, `rs/prov` `c8a86a87`, `main` `f7071898` içinde):
@@ -658,9 +660,9 @@ Crate geneli tek tabloya taşındı ve yeniden doğrulandı: "Ders listesi: crat
 - ucli: UTF-16 gövde (Rust yalnız UTF-8, BOM kabul; Rust'ta başarısız çekim + `models_fetch_failed`).
 - hizmet: eşlenmemiş vekil ve 512'den derin gövde: 28 Kas `jsonbound` (TODO 279) ile Python da 512 sınırında ve vekili U+FFFD yapıyor: bu ayrışmalar kalktı, vakalar eşit (`agrees(`/`agree(`/`fixed(`).
 - Testsiz ya da yalnız birim testli farklar: okuma üst sınırları (Python sınırsız); süre toplam (Python soket işlemi başına);
-  `catalog` effort'u kimliğinde taşıyan agy modeli ve ucli `reasoning_effort=off` için de listeyi ister
-  (`model_sources::catalog_fetches_even_where_the_launch_does_not_need_the_list`; açılış sonucu listeye bağlı değil;
-  gidermek bağlayan ucun `catalog`a amaç vermesini ister); katlanmış başlık
+  tam `catalog` effort'u kimliğinde taşıyan agy modeli ve ucli `reasoning_effort=off` için de listeyi ister; açılış
+  `catalog_for(.., CatalogNeed::Launch { model })` kullanır ve o iki yolda istemez (5 Ara,
+  `model_sources::launch_catalog_skips_the_list_where_python_does_not_look_at_it`); katlanmış başlık
   (`\r\n `) reddedilir; agy stderr'i UTF-8 değilse Python listeyi atar, Rust stderr'e bakmaz; arka plan işi başlatılamazsa Python
   `RuntimeError`, Rust eski liste; arka plan yenilemesi çok hızlı biterse Python aynı çağrıda yeni listeyi döndürebilir, Rust hep
   eskiyi; `/models` ve codex belgesinde `NaN`/`Infinity` değer `null` olur (NaN `priority` codex belgesini kullanılmaz kılabilir,
@@ -1105,10 +1107,56 @@ Taşınan: `OneshotError`, `CliProvider.oneshot`, `UcliProvider.oneshot`, `ucli_
 |---|---|---|
 | 1 | `api_key_env` yalnız `api_key` verilince denetleniyordu: `/api/io/ask` alanları `api_key_env` + `endpoint` serbest, ortamdaki herhangi bir değişken seçilen adrese "API anahtarı" olarak gönderilebiliyordu | DÜZELDİ (TBD#401 (a), sahip onayı; `99cd8ff4` + `f82c9b7b`): yalnız `UCLI_API_KEY` ve ayarlardaki ucli hizmetlerinin `env`i; ret alt süreç ve ortam okumasından ÖNCE, ad yankılanmaz; `settings.json` okunamıyor/bozuksa ya da `ucli_services` liste değilse yalnız `UCLI_API_KEY`. AÇIK KALAN (karar dışı): `endpoint` serbest, izinli bir anahtar adı seçilen adrese gönderilebilir |
 | 2 | `done` anahtar yeniden kullanılınca eski `consumed` işareti ve `pending/`, `answers/` dosyaları kalır: yeni koşu sürdürülemez ya da eski onay kimliği yeni koşuda görünür | DÜZELDİ (28 Kas, iki tarafta): `register` yuva boşsa `consumed` ve `pending/`, `suspended/`, `answers/` içeriğini siler (bağlantı izlenmez), silemezse kaydı reddeder |
-| 3 | `register` ile `set_state` arasında çökme `running` kaydı bırakır; 8 numaralı ret yüzünden o anahtar elle temizlenene dek kullanılamaz | kapalı yön. DİKKAT (4 Ara): `recover_resuming` `running`e iki tarafta da DOKUNMAZ; kapatma T7 kararı (açılışta `running` = canlı `chat_once` de olabilir, aynı canlılık sorunu; "Bağlayan uç: açılış kurtarması" bölümü) |
+| 3 | `register` ile `set_state` arasında çökme `running` kaydı bırakır; 8 numaralı ret yüzünden o anahtar elle temizlenene dek kullanılamaz | 5 Ara: Rust yazarı aralığı AÇMAZ (`register_suspended`, tek kilit + tek yazım); Python'un yazdığı `running` kaydı açılışta da KAPANMAZ (kayıtta yazanın öldüğünü gösteren alan yok; "5 Ara: A-D" bölümü). Önceki not: kapalı yön. DİKKAT (4 Ara): `recover_resuming` `running`e iki tarafta da DOKUNMAZ; kapatma T7 kararı (açılışta `running` = canlı `chat_once` de olabilir, aynı canlılık sorunu; "Bağlayan uç: açılış kurtarması" bölümü) |
 | 4 | zaman aşımında torun süreç yetim (G8 adayı 8 ile aynı) | DÜZELDİ (TBD#397) |
 | 5 | DÜZELDİ (27 Kas): açılamayan (izin) anahtar dosyası "yok" sayılmaz, `ucli: anahtar dosyası okunamadı (açılamadı)` (ikili başlatılmaz); yok, `ENOTDIR` ve dizin hâlâ anahtarsız | `test_rsprov_paths_keyfile.py`, `real_oneshot::an_unreadable_key_file_is_refused_not_treated_as_missing` |
 | 6 | `claude -p <prompt>`: `-` ile başlayan prompt denetlenmiyor (bugün prompt yalnız iç kart metni) | DÜZELDİ (28 Kas, iki tarafta): tek `-` dışında `-` ile başlayan prompt ikili başlatılmadan `OneshotError` |
+
+### 5 Ara: A-D (açılışta `running`, katalog amacı, `UcliReplSession`, yan etki uygulayıcısı)
+- **Bulunan Python hatası (`695fa079`, Rust eşi `93337087`)**: 28 Kas aday 2 düzeltmesi artık silmeyi `register`a koymuştu;
+  `ucli_chat_once` `register`ı ucli 75 ile ÇIKTIKTAN sonra çağırır, yani ucli'nin az önce yazdığı `pending/<id>.json` kartı
+  ve `suspended/<id>.json` görev durumu da siliniyordu: onay cevaplanamaz, sürdürülemezdi (sahte `_run_grouped` kart
+  yazmadığı için testler görmedi). Silme `prepare_run`a taşındı: yuva denetimiyle aynı defter kilidi altında, ucli
+  BAŞLAMADAN; `register` koşu dizinine dokunmaz. Yan sonuç: okunamayan defter ya da silinemeyen artık artık ucli
+  başlamadan hata verir (eskiden ucli koşup sonra `ucli_approval_record_failed`). Testler: Python
+  `test_ucli_approval_card_kept` (düzeltmeden önce 2/2 kırmızı), parite `sohbet-onay-kart-kalir`/`-eski-artik` (Rust'ta
+  silme kaldırılınca kırmızı), `real_approval::registering_keeps_the_card_the_suspending_run_just_wrote`.
+  Kalan (önceden de vardı): aynı anahtarla EŞZAMANLI iki `chat_once` aynı dizine yazar; kayıt birini reddeder ama
+  dizindeki kart diğerinin olabilir.
+- **A, `running` kaydı**: kayıt `{cwd, session, argv_resume, owner, created_at, state}` taşır; yazanın kimliği (pid, süreç
+  başlangıcı, açılış kimliği) YOK. `running` yalnız `register` -> `set_state("suspended")` arasında, ucli çıktıktan sonra,
+  yazan süreçte vardır; canlı bir süreç tam o aradaysa açılışın kaydı `suspended` yapması, cevap + `begin_resume`
+  (`resuming`) sonrası o sürecin geciken `set_state("suspended")`ıyla ezilip İKİNCİ sürdürmeye yol açabilir. `created_at`
+  duvar saatidir: açılış zamanıyla (`btime`) karşılaştırmak saat geri alınınca yanlış "öncesi" der, kanıt değil. Sonuç:
+  sağlam kanıt yok, `recover_at_boot` `running`e DOKUNMAZ (iki tarafta aynı). Yerine en küçük sağlam önlem: Rust
+  `chat_once` kaydı `register_suspended` ile tek kilit ve tek yazımla yapar, `running` hiç yazılmaz
+  (`real_approval::register_suspended_never_leaves_a_running_record`). Python iki adımda yazmayı sürdürür (bilinçli
+  ayrışma: ara durum yalnız Rust'ta yok, son belge aynı; Python'da üretimde `approval_run_key` veren çağıran yok, kalan
+  `running` kapalı yöndedir, elle temizlenir). Python'da da kapatmak istenirse: yazan kimliği (pid + `/proc/<pid>/stat`
+  başlangıç + `boot_id`) kayda yazılmalı; sahip kararı.
+- **B, katalog amacı (`14f52f93`)**: `ModelSources::catalog_for(cli, .., CatalogNeed::Launch { model })`: agy kademeli
+  kimlik (`split_tier` kademe verir) ve ucli `reasoning_effort=off` + dolu model listeyi istemez (Python
+  `model_effort_levels`/`_effort_args` o yollarda listeye bakmaz). Boş model (varsayılan seçimi), kademesiz kimlik, `off`
+  olmayan ucli ve `CatalogNeed::All` (`catalog`) ister. Bugün `catalog`ı çağıran üretim kodu yok; bağlayan uç açılışta
+  `catalog_for` kullanmalı.
+- **C, `UcliReplSession`**: Rust'ta yok (KAPSAM DIŞI, tabloda); Python'da üretim çağıranı yok (yalnız
+  `test_ucli_repl_stderr_drain`). Python sınıfı `Popen`i yeni oturumsuz açar ve zaman aşımında/kapanışta yalnız doğrudan
+  çocuğu öldürür (`kill`/`terminate`): ucli'nin açtığı araç/MCP torunları yetim kalabilir (TBD#397'deki `_run_grouped`
+  sorununun aynısı). Kullanılmadığı için Python'a dokunulmadı. Taşıyan iz `real/process.rs` kalıbını izlemeli:
+  `process_group(0)` ile kendi grubunu açan çocuk, yalnız o grubun `killpg`i ve `wait`. Bu proje kuralıyla (yalnız
+  `kill.py` oturum öldürür, pid ağacı öldürülmez) çelişmez: hedef tmux/CLI oturumu değil, bu sürecin açtığı ve
+  beklemediği çocuğun kendi grubudur (`real_process::a_timeout_kills_the_whole_process_group_and_waits` ile aynı sınır).
+- **D, `Effect` uygulayıcısı**: gerçek uygulayıcı `real/effects.rs` (`apply`/`apply_all`) yazılı ve paritede GERÇEK olarak
+  koşar (`tests/parity/common.rs`: Rust yan etkileri `effects::apply_all` ile uygulanır, dosya ağacı izin ve bağlantı
+  hedefleriyle Python'unkiyle karşılaştırılır). Kanıtlar: 0600 + `O_NOFOLLOW` + izin daraltma
+  `real_fs::secret_files_are_private_from_creation_and_links_are_not_followed`; atomik yazım, bağlantı, artık yok
+  `real_fs::atomic_write_keeps_the_private_mode_replaces_links_and_leaves_no_tmp`,
+  `concurrent_atomic_writes_never_expose_a_partial_file`; ilk hatada durma `apply_all_stops_at_the_first_failure_and_reports_where`;
+  `Touch` `touch_keeps_an_existing_mode_and_remove_never_fails`; `ChmodPrivate` parite `opts-askdir-var` (0755 dizin 0700
+  olur). Yönerge dosyası yazılamazsa: Rust `routing::claude_guidance_path` artık yazımı `apply_now` ile HEMEN yapar ve
+  hata olursa bayrağı EKLEMEZ (Python ile aynı; TODO'daki "Rust bayrağı koyar" eski sözleşmeydi). Kanıt: parite
+  `claude-routing-override-dizin` (yol dizin, yazım düşer), `-override-symlink`, `-override-bozuk-utf8`;
+  `py_rows::guidance_failure_never_breaks_spawn`. Değişiklik gerekmedi.
 
 ### Test edilemeyenler
 Gerçek `ucli`/`claude` ikilisi, gerçek API çağrısı ve ucli'nin kendi onay akışı (yasak: harcama); `-` kuralı ucli
@@ -1297,10 +1345,9 @@ süreci açılış kurtarmasını (ve haftalık `expired` dönüşümünü) o s�
 - `ApprovalStore`/`DocAgySidStore::with_diag`: ikisi de kökte günlüğe bağlı: `tests/boot.rs::
   a_refused_index_lock_goes_to_the_runtime_log`, `a_refused_agy_sid_lock_goes_to_the_runtime_log`.
 - `Clock.zone = Zone::Local`: `SpawnRuntime::clock`, `tests/start.rs` aynı test.
-- AÇIK: `register` sonrası çökmede kalan `running` kaydı. Python `recover_resuming` `running`e dokunmaz; yalnız Rust'ta
-  kapatmak parite dışı olur ve açılışta canlı bir `chat_once`u (başka süreçte) ölü sayma riski aynıdır. T7 kararı.
-- AÇIK: `UcliReplSession` taşınmadı (grup sonlandırma onunla gelir). `context_tokens_for` (T10) ve `ModelSources::catalog`
-  amaç parametresi bu işe girmedi.
+- `register` sonrası çökmede kalan `running` kaydı: 5 Ara "A-D" bölümü (Rust yazarı bırakmaz; Python'unki bilerek açık).
+- `UcliReplSession`: 5 Ara "A-D" bölümü (Rust'ta yok, taşınırken grup sonlandırma şartı). `ModelSources::catalog_for`
+  amaç parametresi 5 Ara'da eklendi. `context_tokens_for` (T10) bu işe girmedi.
 
 ### Bilinen ayrışmalar (`parity_g9`ta kayıtlı ayrışma yok: bunlar ya yalnız Rust testinde ya da testsiz)
 - `release` yalnız Rust'ta (Python web çağıranları yapar).
@@ -2134,7 +2181,8 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `begin_resume` (py/claudeops/ucli_approval.py:198) | T7: onay cevabı, sürdürme ve listeleme (`/api/ucli/approvals`; çağıran yalnız `web.py`/`authz.py`/`_resume_approval`) | - | KAPSAM DIŞI |
 | `recover_resuming` (py/claudeops/ucli_approval.py:210) | `real/approval.rs::ApprovalStore::recover_resuming` (+ `RECOVER_MAX_AGE`), `approval.rs::recover`; açılış çağıranı `real/boot.rs::recover_at_boot` / `SpawnRuntime::recover_approvals_at_boot` (yalnız `ResumeOwner` ile) | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_run_with_only_a_resumed_card_is_closed`; `tests/boot.rs` (açılış kapısı) | TAŞINDI |
 | `pending` (py/claudeops/ucli_approval.py:275) | `real/approval.rs::ApprovalStore::pending`, `approval.rs::pending_view` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_resumed_card_is_not_pending` | TAŞINDI |
-| `_clear_run_artifacts` (py/claudeops/ucli_approval.py:119) | `real/approval.rs::clear_run_artifacts` | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
+| `_clear_run_artifacts` (py/claudeops/ucli_approval.py:119) | `real/approval.rs::clear_run_artifacts` (yalnız `prepare_run`dan) | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
+| `prepare_run` (py/claudeops/ucli_approval.py:137) | `real/approval.rs::ApprovalStore::prepare_run` | `parity.rs::parity_oneshot` `sohbet-onay-kart-kalir` `sohbet-onay-eski-artik`; `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links`, `a_refused_live_key_keeps_its_files` | TAŞINDI |
 | `_pending_files` (py/claudeops/ucli_approval.py:249) | `real/approval.rs::ApprovalStore::pending_files`, `approval.rs::is_card` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::fifo_and_deeply_nested_cards_are_skipped_without_blocking` | TAŞINDI |
 | `_resume_started` (py/claudeops/ucli_approval.py:269) | `approval.rs::resume_started` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_chained_suspension_keeps_only_the_new_card` | TAŞINDI |
 | `_read_regular` (py/claudeops/ucli_approval.py:53) | `real/approval.rs::read_regular` | `parity.rs::parity_oneshot` `kayit-okunamaz` `kart-dizin-kart`; `tests/real_approval.rs::fifo_and_deeply_nested_cards_are_skipped_without_blocking` | TAŞINDI |
@@ -3777,10 +3825,12 @@ Güncel sayım (27 Kas): 1554 satır: TAŞINDI 753, TAŞINDI-TESTSİZ 0, KAPSAM 
 | `ProcessErrors.test_child_does_not_inherit_stdin` (py/tests/test_rsprov_g10_chat.py:60) | `parity.rs::parity_oneshot` `sohbet-stdin` | TAŞINDI |
 | `ProcessErrors.test_unopenable_approval_dir_is_ucli_error` (py/tests/test_rsprov_g10_chat.py:74) | `parity.rs::parity_oneshot` `onay-kok-dosya` | TAŞINDI |
 | `PromptFlagInjection.test_hyphen_prompt_is_refused_before_spawn` (py/tests/test_rsprov_g10_chat.py:81) | `parity.rs::parity_oneshot` `prompt`; `tests/real_oneshot.rs::a_live_run_key_is_refused_before_the_binary_starts` | TAŞINDI |
+| `CardKeptTest.test_card_written_by_the_suspending_run_survives_registration` (py/tests/test_ucli_approval_card_kept.py:40) | `parity.rs::parity_oneshot` `sohbet-onay-kart-kalir`; `tests/real_approval.rs::registering_keeps_the_card_the_suspending_run_just_wrote` | TAŞINDI |
+| `CardKeptTest.test_previous_runs_artifacts_are_still_cleared_before_the_new_run` (py/tests/test_ucli_approval_card_kept.py:47) | `parity.rs::parity_oneshot` `sohbet-onay-eski-artik` | TAŞINDI |
 | `Reuse.test_finished_key_reuse_starts_clean` (py/tests/test_rsprov_g10_reuse.py:27) | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
 | `Reuse.test_symlink_inside_is_removed_not_followed` (py/tests/test_rsprov_g10_reuse.py:35) | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
 | `Reuse.test_live_run_files_are_kept` (py/tests/test_rsprov_g10_reuse.py:45) | `tests/real_approval.rs::a_refused_live_key_keeps_its_files` | TAŞINDI |
-| `Reuse.test_unremovable_artifact_refuses_registration` (py/tests/test_rsprov_g10_reuse.py:52) | `real/approval.rs::clear_run_artifacts` hatası `register`ı keser (`?`); Python tarafı sahte `unlink` ile | TAŞINDI |
+| `Reuse.test_unremovable_artifact_refuses_registration` (py/tests/test_rsprov_g10_reuse.py:52) | `real/approval.rs::clear_run_artifacts` hatası `prepare_run`ı keser (`?`, ucli başlamaz); Python tarafı sahte `unlink` ile | TAŞINDI |
 | `HyphenPrompt.test_hyphen_prompt_is_refused_before_spawn` (py/tests/test_rsprov_g10_reuse.py:61) | `tests/real_oneshot.rs::a_hyphen_prompt_never_reaches_the_claude_binary` | TAŞINDI |
 | `PromptFlagInjection.test_lone_hyphen_and_inner_hyphen_still_pass` (py/tests/test_rsprov_g10_chat.py:87) | `parity.rs::parity_oneshot` `prompt0` `prompt4` | TAŞINDI |
 | `SecretRedaction.test_explicit_key_never_reaches_error_text` (py/tests/test_rsprov_g10_chat.py:93) | `parity.rs::parity_oneshot` `sir-acik` | TAŞINDI |

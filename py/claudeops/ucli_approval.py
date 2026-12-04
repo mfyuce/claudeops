@@ -134,14 +134,25 @@ def _clear_run_artifacts(d: str) -> None:
                 os.unlink(e.path)
 
 
+def prepare_run(run_key: str) -> str:
+    """Yeni koşu ucli BAŞLAMADAN: yuva boşsa (kayıt yok ya da bitmiş) önceki koşunun artıklarını siler, dizini açar ve
+    döner. Yuva doluysa `FileExistsError` (dosyalara dokunulmaz). Silme `register`da olsaydı askıya alınan ucli'nin az önce
+    yazdığı kart ve görev durumu da silinirdi (onay cevaplanamaz, sürdürülemezdi)."""
+    d = dir_for(run_key, create=True)
+    with file_lock(_index_path()):
+        if not _slot_free(_load_index_for_overwrite(), run_key):
+            raise FileExistsError(errno.EEXIST, "run_key kullanımda", run_key)
+        _clear_run_artifacts(d)
+    return d
+
+
 def register(run_key: str, cwd: str, session: str, argv_resume: List[str], owner: str = "") -> str:
-    """Koşuyu kayda alır (`running`) ve dizinini açar. Döner: dizin."""
+    """Koşuyu kayda alır (`running`) ve dizinini açar. Döner: dizin. Koşu dizinindeki dosyalara DOKUNMAZ (`prepare_run`)."""
     d = dir_for(run_key, create=True)
     with file_lock(_index_path()):
         idx = _load_index_for_overwrite()
         if not _slot_free(idx, run_key):
             raise FileExistsError(errno.EEXIST, "run_key kullanımda", run_key)
-        _clear_run_artifacts(d)
         idx[run_key] = {"cwd": cwd, "session": session, "argv_resume": [str(a) for a in argv_resume],
                         "owner": owner, "created_at": time.time(), "state": "running"}
         atomic_write_json(_index_path(), idx, mode=0o600)
