@@ -212,6 +212,25 @@ class AnUnusableStoreRefusesWhileTheCapIsOpen(_Store):
                 mock.patch.object(ucli_cost.sqlite3, "connect", connect(10 ** 6)):
             self.refused_store()        # kalıcı kilit: süre dolunca ret
 
+    def test_a_finished_setup_is_not_rewritten(self):
+        # yeni depoyu aynı anda açan süreçler sürümü 0 görüp kurulum kilidi için sıraya girer; kilidi alan sonraki kurucu
+        # kurulmuş depoya yeniden yazarsa her biri fsync'li bir COMMIT yapar ve sondakiler bekleme süresini aşar
+        # (Rust `a_finished_setup_is_not_rewritten`)
+        observer = ucli_cost._connect_shares(self.db, create=True)
+        late = ucli_cost._connect_shares(self.db, create=False)
+        try:
+            before = observer.execute("PRAGMA data_version").fetchone()[0]
+            ucli_cost._install_schema(late)
+            self.assertEqual(observer.execute("PRAGMA data_version").fetchone()[0], before)
+            self.assertFalse(late.in_transaction)
+            late.execute("PRAGMA user_version = 7")
+            with self.assertRaisesRegex(ucli_cost._ShareStoreError, "bilinmeyen şema sürümü 7"):
+                ucli_cost._install_schema(late)
+            self.assertFalse(late.in_transaction)
+        finally:
+            observer.close()
+            late.close()
+
     def test_cap_off_ignores_a_broken_store(self):
         os.mkdir(self.db)
         with self.cap(0.0):

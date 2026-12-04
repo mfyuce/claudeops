@@ -336,6 +336,29 @@ def reserve_db_path(base: str = USAGE_DIR) -> str:
     return os.path.join(write_dir(base), RESERVE_DB)
 
 
+def _install_schema(con: sqlite3.Connection) -> None:
+    """İlk kurulum, tek yazım işleminde (iki süreç aynı anda kurmasın). Kilit alınınca sürüm yeniden okunur: bu arada
+    başkası kurduysa hiçbir şey YAZILMAZ, işlem geri alınır. Gerekçe: yeni depoyu aynı anda açan N süreç sürümü 0 görüp
+    sıraya girer; her biri kurulumu yeniden yazsaydı her biri `fsync`li bir COMMIT yapar, en sondaki N COMMIT boyunca
+    bekler ve disk yükünde `RESERVE_BUSY_S`i aşıp reddedilirdi (16 süreçte 11-16 kurulum yazımı ölçüldü; Rust eşinde 16
+    açılışın 15'i reddedildi)."""
+    con.execute("BEGIN IMMEDIATE")
+    try:
+        version = con.execute("PRAGMA user_version").fetchone()[0]
+        if version == RESERVE_DB_VERSION:
+            con.execute("ROLLBACK")      # başkası kurdu
+            return
+        if version != 0:
+            raise _ShareStoreError(f"bilinmeyen şema sürümü {version}")
+        con.execute(SHARES_SCHEMA)
+        con.execute(f"PRAGMA user_version = {RESERVE_DB_VERSION}")
+        con.execute("COMMIT")
+    except BaseException:
+        if con.in_transaction:
+            con.execute("ROLLBACK")
+        raise
+
+
 def _connect_shares(path: str, create: bool) -> Optional[sqlite3.Connection]:
     """Depoya bağlanır (yoksa `create` ile 0600 kurulur, aksi None). Bağlantı (sembolik bağ), başkasına ait ya da normal
     olmayan dosya, bilinmeyen şema sürümü `_ShareStoreError`."""
@@ -364,17 +387,7 @@ def _connect_shares(path: str, create: bool) -> Optional[sqlite3.Connection]:
         if str(_retry_locked(lambda: con.execute("PRAGMA journal_mode=WAL").fetchone()[0])).lower() != "wal":
             raise _ShareStoreError("WAL açılamadı")
         if con.execute("PRAGMA user_version").fetchone()[0] != RESERVE_DB_VERSION:
-            con.execute("BEGIN IMMEDIATE")      # ilk kurulum: iki süreç aynı anda kurmasın
-            try:
-                version = con.execute("PRAGMA user_version").fetchone()[0]
-                if version not in (0, RESERVE_DB_VERSION):
-                    raise _ShareStoreError(f"bilinmeyen şema sürümü {version}")
-                con.execute(SHARES_SCHEMA)
-                con.execute(f"PRAGMA user_version = {RESERVE_DB_VERSION}")
-                con.execute("COMMIT")
-            except BaseException:
-                con.execute("ROLLBACK")
-                raise
+            _install_schema(con)
         return con
     except BaseException as e:
         con.close()
