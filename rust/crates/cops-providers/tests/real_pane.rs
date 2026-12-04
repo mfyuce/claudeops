@@ -9,7 +9,7 @@
 //! oturumlarda koşar; TUI'nin aldığı baytlar karşılaştırılır.
 
 use cops_providers::real::pane::TmuxPane;
-use cops_providers::tui::{strip_ansi, DismissOutcome, Key, Pane, SwitchOutcome};
+use cops_providers::tui::{strip_ansi, DismissOutcome, Key, Pane, PaneSendError, SwitchOutcome};
 use cops_providers::Cli;
 use cops_tmux::Tmux;
 use std::fs;
@@ -376,16 +376,51 @@ fn masked_pane_gets_no_command_and_no_enter() {
         Cli::Claude.apply_live_model_switch(&p, "rs", "sonnet"),
         SwitchOutcome::DialogOpen
     );
-    assert!(!p.send_text("rs", "gizli", 0.0));
-    assert!(!p.send_key("rs", Key::Enter));
+    assert_eq!(p.send_text("rs", "gizli", 0.0), Err(PaneSendError::Masked));
+    assert_eq!(p.send_key("rs", Key::Enter), Err(PaneSendError::Masked));
     assert_eq!(
         Cli::Claude.dismiss_stray_dialog(&p, "rs"),
-        DismissOutcome::LeftOpen
+        DismissOutcome::LeftOpen {
+            key_error: Some(PaneSendError::Masked)
+        }
     );
     s.python("dismiss", "py", "-");
     std::thread::sleep(Duration::from_millis(300));
     assert_eq!(fs::read(py_log).unwrap(), b"");
     assert_eq!(fs::read(rs_log).unwrap(), b"");
+}
+
+/// Gerçek sunucu, gerçek pane; yalnız maske yoklaması (`display-message`) düşer (maske `None`): komut ve tuş
+/// `mask_unknown` ile reddedilir, TUI'ye hiçbir bayt ulaşmaz.
+#[test]
+fn unknown_mask_state_is_reported_as_such_and_sends_nothing() {
+    let s = Server::new();
+    let idle_log = s.tui("idle", "silent");
+    let stray_log = s.tui("stray", "stray");
+    let wrapper = s.path().join("bin/tmux-nomask");
+    write_exe(
+        &wrapper,
+        "#!/bin/sh\ncase \"$*\" in *display-message*) exit 1;; esac\nexec tmux \"$@\"\n",
+    );
+    let p = TmuxPane::new(
+        Tmux::with_socket(s.socket.clone())
+            .tmpdir(s.path())
+            .program(&wrapper),
+    );
+    assert_eq!(p.tmux().pane_is_masked_input("idle"), None);
+    assert_eq!(
+        Cli::Claude.apply_live_model_switch(&p, "idle", "sonnet"),
+        SwitchOutcome::SendFailed(PaneSendError::MaskUnknown)
+    );
+    assert_eq!(
+        Cli::Claude.dismiss_stray_dialog(&p, "stray"),
+        DismissOutcome::LeftOpen {
+            key_error: Some(PaneSendError::MaskUnknown)
+        }
+    );
+    std::thread::sleep(Duration::from_millis(300));
+    assert_eq!(fs::read(idle_log).unwrap(), b"");
+    assert_eq!(fs::read(stray_log).unwrap(), b"");
 }
 
 /// Kutuda yazılı taslak: iki taraf da komut göndermez.
@@ -410,15 +445,24 @@ fn prefix_name_never_reaches_another_session() {
     let s = Server::new();
     let log = s.tui("k_1", "silent");
     let p = s.pane();
-    assert!(!p.send_text("k", "yanlis", 0.0));
-    assert!(!p.send_key("k", Key::Enter));
-    assert!(!p.send_key("k", Key::Down));
+    // Oturum yok: maske durumu bilinmiyor.
+    let unknown = Err(PaneSendError::MaskUnknown);
+    assert_eq!(p.send_text("k", "yanlis", 0.0), unknown);
+    assert_eq!(p.send_key("k", Key::Enter), unknown);
+    assert_eq!(p.send_key("k", Key::Down), unknown);
     assert_eq!(p.capture("k", 20), None);
-    for bad in ["", "a:b", "k_1;", "$0", "#{pane_pid}"] {
-        assert!(!p.send_text(bad, "yanlis", 0.0), "{bad:?}");
+    // `k_1;` hedeflenebilir ama böyle oturum yok (maske bilinmiyor); diğerleri hedeflenemez ad.
+    for (bad, why) in [
+        ("", PaneSendError::Failed),
+        ("a:b", PaneSendError::Failed),
+        ("k_1;", PaneSendError::MaskUnknown),
+        ("$0", PaneSendError::Failed),
+        ("#{pane_pid}", PaneSendError::Failed),
+    ] {
+        assert_eq!(p.send_text(bad, "yanlis", 0.0), Err(why), "{bad:?}");
         assert_eq!(p.capture(bad, 20), None, "{bad:?}");
     }
-    assert!(p.send_text("k_1", "dogru", 0.0));
+    assert_eq!(p.send_text("k_1", "dogru", 0.0), Ok(()));
     assert_eq!(read_log(&log, 6), b"dogru\r");
 }
 
@@ -442,8 +486,8 @@ fn text_never_appears_in_tmux_argv() {
             .program(&wrapper),
     );
     let secret = "GIZLI-ARGV-7f3a satır;\niki";
-    assert!(p.send_text("a", secret, 0.0));
-    assert!(p.send_key("a", Key::Enter));
+    assert_eq!(p.send_text("a", secret, 0.0), Ok(()));
+    assert_eq!(p.send_key("a", Key::Enter), Ok(()));
     assert!(p.capture("a", 20).is_some());
     // Yapıştırma satır sonunu `\r` yapar (tmux `paste-buffer`), sonra metnin Enter'ı ve ayrı tuş.
     let want = "GIZLI-ARGV-7f3a satır;\riki\r\r".as_bytes();
@@ -525,7 +569,9 @@ fn hung_tmux_times_out_to_false_and_none() {
         (a.join().unwrap(), b.join().unwrap(), c)
     });
     let took = t0.elapsed();
-    assert_eq!((a, b, c), (None, false, false));
+    // Maske yoklaması (`display-message`) zaman aşımına uğrar: durum bilinmiyor.
+    let unknown = Err(PaneSendError::MaskUnknown);
+    assert_eq!((a, b, c), (None, unknown, unknown));
     assert!(
         took >= Duration::from_millis(4900) && took < Duration::from_secs(9),
         "{took:?}"

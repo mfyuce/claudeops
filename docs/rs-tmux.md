@@ -151,7 +151,7 @@ Etkilenen çağıranlar (grep, 26 Kas):
 
 Python'un diğer otomatik göndericileri maske denetimi YAPMAZ, bu değişiklikten ETKİLENMEZ (bugün durum ne olursa olsun gönderirler): `web_steward.py:1462` `_send` (değnekçi yönergesi/rutin), `web_steward.py:1530` ve `web.py:2152` (güven diyaloğu), `web_steward.py:1655`, `:7167`, `:7169` (ham Enter/boşluk), `web.py:3314` `_handover`, `web.py:3414` `_compact`, `web.py:4579` `_v1_chat_completion`, `web.py:2934` (BTab), `handover.py:453` `handover_faz1`, `web_orch.py:285` `_send_prompt`, `providers/claude_provider.py:804`, `:906`, `:964` (model/effort geçişi). Kullanıcının yazdığı: `web.py:2791` `_term_input`, `:2824` `_term_key`, `:2856` `_term_raw` (Rust `UserTyped`).
 
-Canlıya alınırken: Python tarafında yalnız `/api/context` etkilenir (ölçüme göre normal pane'de görünmez). Bu çağıranlar Rust'a taşınırken `RefuseMasked` seçerse durum bilinmediğinde `MaskUnknown` alır: değnekçi `_send` bunu `False` ("send failed", `_note_send_result`) gibi görür ve kendi yeniden deneme yoluna girer; mesaj kaybolmaz ama teslim gecikir. Çağıran `MaskUnknown`u `send failed`ten ayrı göstermeli (T10 değnekçi izi).
+Canlıya alınırken: Python tarafında yalnız `/api/context` etkilenir (ölçüme göre normal pane'de görünmez). Bu çağıranlar Rust'a taşınırken `RefuseMasked` seçerse durum bilinmediğinde `MaskUnknown` alır: değnekçi `_send` bunu `False` ("send failed", `_note_send_result`) gibi görür ve kendi yeniden deneme yoluna girer; mesaj kaybolmaz ama teslim gecikir. Çağıran `MaskUnknown`u `send failed`ten ayrı göstermeli (T10 değnekçi izi). `cops-providers` `Pane` yolu bunu yapar (`PaneSendError`, `docs/rs-prov.md` "`Pane` sözleşmesi"). T10 notu: değnekçi `_send` henüz taşınmadı; taşınırken `TmuxError::MaskUnknown`u `_note_send_result`a genel "send failed" olarak değil `mask_unknown` nedeniyle vermeli (yeniden deneme davranışı değişmez).
 
 ## Ders listesi (`docs/rust-lessons-from-python.md`)
 "Karşılandı" yalnız testi olan madde için yazıldı. Test adları `rust/crates/cops-tmux` altında (`src/*` birim, `tests/*` entegrasyon).
@@ -911,5 +911,5 @@ Denenmeyen: Rust yolu canlı CLI ekranında; Ctrl+Space; panelden uçtan uca (`/
 
 ## Açık işler
 1. Birleştirme SONRASI (copsd bu crate'i kullanınca, bu dalda yapılamaz): `set_swallow_hook` copsd günlüğüne bağlanmalı (yoksa yutulan hatalar stderr'e, yani servis günlüğüne gider).
-2. Rust'a taşınan otomatik göndericiler (değnekçi `_send`, devir, compact, orkestrasyon) `MaskUnknown`u "send failed"ten ayrı göstermeli (T10/T4).
+2. Rust'a taşınan otomatik göndericiler (değnekçi `_send`, devir, compact, orkestrasyon) `MaskUnknown`u "send failed"ten ayrı göstermeli (T10/T4). `cops-providers` `Pane` (canlı model/effort geçişi, başıboş diyalog) YAPILDI; henüz taşınmayan göndericiler için açık.
 3. Canlıya alırken: web restart + uzak deploy (eski sürümdeki uzak panel `auto` alanını yok sayar). yuhem tmux 3.0a'da ham tuş yolu canlı denenmedi (yalnız kaynak okundu): deploy sonrası panelden o host'ta bir oturuma yazıp Backspace/Esc/ok/Ctrl-C bak.

@@ -4,7 +4,7 @@
 #[path = "parity/fake_pane.rs"]
 mod fake_pane;
 
-use cops_providers::{Cli, DismissOutcome, SwitchOutcome};
+use cops_providers::{Cli, DismissOutcome, PaneSendError, SwitchOutcome};
 use fake_pane::{FakePane, Script};
 
 const PERMISSION: &str = " Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel";
@@ -53,7 +53,18 @@ fn effort(pane: &FakePane) -> SwitchOutcome {
     Cli::Claude.apply_live_effort_switch(pane, "s", "high")
 }
 
-const UNCONFIRMED: SwitchOutcome = SwitchOutcome::Unconfirmed { confirmed: false };
+const UNCONFIRMED: SwitchOutcome = SwitchOutcome::Unconfirmed {
+    confirmed: false,
+    key_error: None,
+};
+
+const LEFT_OPEN: DismissOutcome = DismissOutcome::LeftOpen { key_error: None };
+
+const SEND_ERRORS: [PaneSendError; 3] = [
+    PaneSendError::MaskUnknown,
+    PaneSendError::Masked,
+    PaneSendError::Failed,
+];
 
 // test_proc08_model_switch_no_blind_enter.py, test_tbd399_live_switch.py
 
@@ -152,14 +163,26 @@ fn a_dim_suggestion_is_not_a_draft() {
 fn a_failed_or_ignored_confirm_enter_is_reported_and_never_repeated() {
     let p = FakePane::new(Script {
         screens: vec![Some(idle()), Some(model_dialog())],
-        keys: vec![false],
+        keys: vec![Err(PaneSendError::Failed)],
         ..Script::default()
     });
-    assert_eq!(model(&p), SwitchOutcome::Unconfirmed { confirmed: true });
+    assert_eq!(
+        model(&p),
+        SwitchOutcome::Unconfirmed {
+            confirmed: true,
+            key_error: Some(PaneSendError::Failed)
+        }
+    );
     assert!(p.elapsed() < 1.0);
     assert_eq!(p.keys(), ["Enter"]);
     let p = pane(&[&idle(), &model_dialog()]);
-    assert_eq!(model(&p), SwitchOutcome::Unconfirmed { confirmed: true });
+    assert_eq!(
+        model(&p),
+        SwitchOutcome::Unconfirmed {
+            confirmed: true,
+            key_error: None
+        }
+    );
     assert_eq!(p.keys(), ["Enter"]);
 }
 
@@ -204,10 +227,10 @@ fn a_failed_send_returns_without_waiting() {
     for run in [model, effort] {
         let p = FakePane::new(Script {
             screens: vec![Some(idle())],
-            send_ok: false,
+            send: Err(PaneSendError::Failed),
             ..Script::default()
         });
-        assert_eq!(run(&p), SwitchOutcome::SendFailed);
+        assert_eq!(run(&p), SwitchOutcome::SendFailed(PaneSendError::Failed));
         assert_eq!((p.calls("sleep"), p.calls("key")), (0, 0));
     }
 }
@@ -239,29 +262,25 @@ fn no_enter_unless_the_cursor_is_seen_on_no() {
         idle(),
     ] {
         let p = pane(&[&model_dialog(), &after_down]);
-        assert_eq!(
-            Cli::Claude.dismiss_stray_dialog(&p, "s"),
-            DismissOutcome::LeftOpen
-        );
+        assert_eq!(Cli::Claude.dismiss_stray_dialog(&p, "s"), LEFT_OPEN);
         assert_eq!(p.keys(), ["Down"], "{after_down}");
         assert_eq!(p.diags.borrow()[0].event, "stray_dialog_left_open");
     }
     let p = FakePane::new(Script {
         screens: vec![Some(model_dialog())],
-        keys: vec![false],
+        keys: vec![Err(PaneSendError::Failed)],
         ..Script::default()
     });
     assert_eq!(
         Cli::Claude.dismiss_stray_dialog(&p, "s"),
-        DismissOutcome::LeftOpen
+        DismissOutcome::LeftOpen {
+            key_error: Some(PaneSendError::Failed)
+        }
     );
     assert_eq!(p.keys(), ["Down"]);
     // reddetme Enter'ından sonra hâlâ açık
     let p = pane(&[&dialog(MODEL, "Sonnet 5.5", true)]);
-    assert_eq!(
-        Cli::Claude.dismiss_stray_dialog(&p, "s"),
-        DismissOutcome::LeftOpen
-    );
+    assert_eq!(Cli::Claude.dismiss_stray_dialog(&p, "s"), LEFT_OPEN);
     assert_eq!(p.keys(), ["Enter"]);
 }
 
@@ -388,4 +407,118 @@ fn downgrades_only_go_down() {
     assert_eq!(Cli::Claude.handover_effort_downgrade("low", "high"), None);
     assert_eq!(Cli::Claude.handover_effort_downgrade("?", "high"), None);
     assert_eq!(Cli::Codex.handover_effort_downgrade("max", "high"), None);
+}
+
+/// Her gönderim noktasında her hata türü: sonuç ve günlük nedeni taşır, `mask_unknown` "send_failed" görünmez,
+/// sonrasında hiçbir gönderim yok. `Failed`de günlük Python'daki biçimde kalır (`reason` alanı yok).
+fn reason_of(p: &FakePane) -> (Option<String>, Option<String>) {
+    let diags = p.diags.borrow();
+    assert_eq!(diags.len(), 1, "{diags:?}");
+    let field = |key: &str| {
+        diags[0]
+            .fields
+            .iter()
+            .find(|(k, _)| *k == key)
+            .map(|(_, v)| v.as_str().unwrap().to_string())
+    };
+    (field("result"), field("reason"))
+}
+
+fn want_reason(e: PaneSendError) -> Option<String> {
+    (e != PaneSendError::Failed).then(|| e.as_str().to_string())
+}
+
+#[test]
+fn error_names_follow_python_reasons() {
+    assert_eq!(
+        SEND_ERRORS.map(PaneSendError::as_str),
+        ["mask_unknown", "masked", "send_failed"]
+    );
+}
+
+#[test]
+fn a_refused_command_reports_why_at_both_switches() {
+    for run in [model, effort] {
+        for e in SEND_ERRORS {
+            let p = FakePane::new(Script {
+                screens: vec![Some(idle())],
+                send: Err(e),
+                ..Script::default()
+            });
+            let out = run(&p);
+            assert_eq!(out, SwitchOutcome::SendFailed(e));
+            assert_eq!(
+                (out.send_error(), out.as_str()),
+                (Some(e), Some(e.as_str()))
+            );
+            assert!(!out.safe_to_type());
+            assert_eq!(reason_of(&p), (Some(e.as_str().into()), want_reason(e)));
+            assert_eq!(
+                (p.texts().len(), p.calls("key"), p.calls("sleep")),
+                (1, 0, 0)
+            );
+        }
+    }
+}
+
+#[test]
+fn a_refused_confirm_enter_reports_why_and_is_not_repeated() {
+    for (run, title, label) in [
+        (model as fn(&FakePane) -> SwitchOutcome, MODEL, "Sonnet 5.5"),
+        (effort, EFFORT, "high"),
+    ] {
+        for e in SEND_ERRORS {
+            let p = FakePane::new(Script {
+                screens: vec![Some(idle()), Some(dialog(title, label, false))],
+                keys: vec![Err(e)],
+                ..Script::default()
+            });
+            let out = run(&p);
+            assert_eq!(
+                out,
+                SwitchOutcome::Unconfirmed {
+                    confirmed: true,
+                    key_error: Some(e)
+                }
+            );
+            assert_eq!(
+                (out.send_error(), out.as_str()),
+                (Some(e), Some("unconfirmed"))
+            );
+            assert!(!out.safe_to_type());
+            assert_eq!(reason_of(&p), (Some("unconfirmed".into()), want_reason(e)));
+            assert_eq!(p.keys(), ["Enter"]);
+        }
+    }
+}
+
+#[test]
+fn a_refused_dialog_key_reports_why_and_stops() {
+    for e in SEND_ERRORS {
+        // (ekran, tuş sonuçları, basılmaya çalışılan tuşlar): `Down`, `Down` sonrası Enter, imleç zaten "No"da Enter.
+        let cases = [
+            (vec![false], vec![Err(e)], vec!["Down"]),
+            (
+                vec![false, true],
+                vec![Ok(()), Err(e)],
+                vec!["Down", "Enter"],
+            ),
+            (vec![true], vec![Err(e)], vec!["Enter"]),
+        ];
+        for (on_no, keys, pressed) in cases {
+            let p = FakePane::new(Script {
+                screens: on_no
+                    .iter()
+                    .map(|n| Some(dialog(MODEL, "Sonnet 5.5", *n)))
+                    .collect(),
+                keys,
+                ..Script::default()
+            });
+            let out = Cli::Claude.dismiss_stray_dialog(&p, "s");
+            assert_eq!(out, DismissOutcome::LeftOpen { key_error: Some(e) });
+            assert_eq!(p.keys(), pressed);
+            assert_eq!(p.diags.borrow()[0].event, "stray_dialog_left_open");
+            assert_eq!(reason_of(&p).1, want_reason(e));
+        }
+    }
 }
