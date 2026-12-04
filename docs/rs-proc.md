@@ -26,6 +26,7 @@ Durum (26 Kas 2026 gece, birleştirme kapısı turu sonrası): kod, testler, alt
 - Altın vektörler (`parity/gen_golden.py` -> `tests/golden/`, Python 3.10.12): RFH 39, taban/yedek ad + cwd kodlama + `fmt_tokens` 54, `committed_after` 1155 çift, sağlayıcı tanıma + `extract_info` 50 argv, watch hedefi 20, transkript fikstürü 28 (iki işlev), kullanım fikstürü 23 (iki ardışık çağrı). Tek bilinen fark: `nan_line` (sapma 4), testte adıyla listeli.
 - Canlı parite (`parity/run.py`, 26 Kas akşam, bu makine): sayılar "Parite koşucusu" bölümünde.
 - Tarama maliyeti: 636 süreç, release `list --no-cpu` 0,06-0,11 sn (3 koşu, 26 Kas öğle). Parite koşusunun tamamı 3-6 dk (çoğu Python içe aktarma + 120 transkriptin iki dilde okunması).
+- Tick maliyeti ön ölçümü (4 Ara 2026, bu makine, 518 süreç, 13 oturum, release): `list --no-cpu` 0,02 sn (CLI, 3 koşu); Python `find_sessions(measure_cpu=False)` süreç içinde 0,025-0,028 sn; CPU kipi Python'da 0,33 sn (0,3 sn bekleme). `scan --no-cpu` (soğuk süreç; keşfe ek tmux/terminal yoklaması ve transkriptlerin ilk kez tümden okunduğu `usage_total`) 0,09-0,15 sn, `scan` CPU kipiyle 0,42-0,45 sn, tepe RSS ~7 MB. `scan`deki ek payın kalem kalem dökümü ölçülmedi. Sonuç: keşifte iyileştirme gerektiren maliyet görülmedi; `/api/status` bağlanınca uçtan uca tick ayrıca ölçülür.
 
 ## Kararlar
 - Başka kullanıcının sürecinden yalnız `status` okunur (tip kapısı `OwnProc`); FIFO testi içerik okunmadığını sınar.
