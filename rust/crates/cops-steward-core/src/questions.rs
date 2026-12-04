@@ -272,7 +272,11 @@ pub fn find_answered_duplicate<'a>(
         if q.status != "answered" || q.project != project || q.answered_at == 0.0 {
             return None;
         }
-        if now - q.answered_at > REASK_WINDOW_SECONDS as f64 || asks_for_detail(&q.answer) {
+        // motorun kapattığı izleme sorusu sahip cevabı değil: yeni oturum için soru yutulmasın
+        if now - q.answered_at > REASK_WINDOW_SECONDS as f64
+            || q.answer == OWNED_AUTO_ADOPT_ANSWER
+            || asks_for_detail(&q.answer)
+        {
             return None;
         }
         let theirs = words(&q.text);

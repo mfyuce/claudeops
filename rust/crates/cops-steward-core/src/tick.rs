@@ -5,7 +5,8 @@
 //!   paused kapatması;
 //! - `marks`: (3) işaret taraması ve STEWARD-DONE(-CONFIRMED), ertelenmiş DONE;
 //! - `slots`: (4) cevap iletimi, (5) uğrama/başlatma, (6) slot baskısı;
-//! - `tour`: (6a) API kurtarma, (6b) rutin soru yükseltme, (7) beyin turu ve durum kaydı.
+//! - `tour`: (6a) API kurtarma, (6b) rutin soru yükseltme, (6c) onay/girdi kutusunda uzun bekleyen oturum bildirimi,
+//!   (7) beyin turu ve durum kaydı.
 //!
 //! Python'un iç işlevleri (`_mine`, `_unavail`, `_managed`, `_threshold_handover`, `_halted_phase`, `_close_done`,
 //! `_quiet_idle`, `_active_busy`, `_slots`) `Tick` yöntemleridir (yanlarında `// py: plan_tick.<ad>`).
@@ -72,6 +73,7 @@ pub fn plan_tick(input: TickInput<'_>) -> Result<TickPlan, BadValue> {
     t.slot_pressure(waiting, free)?;
     t.api_recovery()?;
     t.escalate_routine();
+    t.wait_notices()?;
     t.tour()?;
     Ok(t.finish())
 }
@@ -89,6 +91,8 @@ pub(crate) struct Tick<'a> {
     ho_pending: Map<String, Value>,
     ho_pause: Map<String, Value>,
     ho_close: Map<String, Value>,
+    /// {oturum: ilk bekleme anı}: devir sürerken diyalog açık / kutuda bekliyor
+    ho_dialog: Map<String, Value>,
     seen: Map<String, Value>,
     done_pending: Map<String, Value>,
     done_confirm: Map<String, Value>,
@@ -109,6 +113,8 @@ pub(crate) struct Tick<'a> {
     /// 6a'nın yeni `api_err` / `api_outage` durumu (en sonda yazılır)
     api_err: Value,
     api_out: Value,
+    /// 6c'nin yeni `wait_notice` durumu (en sonda yazılır)
+    waits: Map<String, Value>,
 }
 
 /// `dict(x or {})` (sözlük olmayan dolu değer Python'da hata).
@@ -193,6 +199,7 @@ impl<'a> Tick<'a> {
             ho_pending: dict_of(st.get("ho_pending"))?,
             ho_pause: dict_of(st.get("ho_pause"))?,
             ho_close: dict_of(st.get("ho_close"))?,
+            ho_dialog: dict_of(st.get("ho_dialog"))?,
             seen: dict_of(st.get("seen_assistant"))?,
             done_pending: dict_of(st.get("done_pending"))?,
             done_confirm,
@@ -211,6 +218,7 @@ impl<'a> Tick<'a> {
             manual_projects: BTreeSet::new(),
             api_err: Value::Null,
             api_out: Value::Null,
+            waits: Map::new(),
         })
     }
 
@@ -287,7 +295,10 @@ impl<'a> Tick<'a> {
 
     /// Güncellenmiş durum kopyasını yazar ve eylemleri döner.
     fn finish(mut self) -> TickPlan {
+        let mut ho_dialog = std::mem::take(&mut self.ho_dialog);
+        ho_dialog.retain(|name, _| self.ho_pending.contains_key(name));
         self.st.insert("ho_pending".into(), Value::Object(std::mem::take(&mut self.ho_pending)));
+        self.put_or_pop("ho_dialog", Value::Object(ho_dialog));
         let ho_close = Value::Object(std::mem::take(&mut self.ho_close));
         self.put_or_pop("ho_close", ho_close);
         let ho_pause = Value::Object(std::mem::take(&mut self.ho_pause));
@@ -299,6 +310,8 @@ impl<'a> Tick<'a> {
         self.put_or_pop("done_pending", done_pending);
         let ho_deferred = Value::Object(std::mem::take(&mut self.ho_deferred));
         self.put_or_pop("ho_deferred", ho_deferred);
+        let waits = Value::Object(std::mem::take(&mut self.waits));
+        self.put_or_pop("wait_notice", waits);
         self.st.insert("last_directive_at".into(), Value::Object(std::mem::take(&mut self.last_directive_at)));
         self.st.insert("reviewed_at".into(), Value::Object(std::mem::take(&mut self.reviewed_at)));
         let (api_err, api_out) = (std::mem::take(&mut self.api_err), std::mem::take(&mut self.api_out));

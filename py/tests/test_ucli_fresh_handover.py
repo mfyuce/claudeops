@@ -59,6 +59,7 @@ class StartFreshTest(unittest.TestCase):
         info = {"state": "active", "cwd": "/w", "cli": cli, "model": "m", "name": "cops"}
         with mock.patch.object(web, "_fleet_status", lambda: {"cops": info}), \
                 mock.patch.object(web, "_find_running_for_action", lambda n: (running_kind, [])), \
+                mock.patch.object(web, "find_sessions", lambda **k: []), \
                 mock.patch.object(web, "diag_log", lambda *a, **k: None), \
                 mock.patch.object(web, "guard_lock", mock.MagicMock()), \
                 mock.patch.object(web, "spawn_session", side_effect=RuntimeError("stop")), \

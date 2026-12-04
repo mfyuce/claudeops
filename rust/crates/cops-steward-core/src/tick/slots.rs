@@ -408,6 +408,8 @@ impl<'a> Tick<'a> {
             let idle_since =
                 [directed, v.started_at].into_iter().fold(v.last_activity, |a, b| if b > a { b } else { a });
             if v.busy == Some(false)
+                && !v.question_open
+                && v.waiting_for.is_empty()
                 && idle_since != 0.0
                 && (now - idle_since) >= cfg.stop_idle_minutes.saturating_mul(60) as f64
             {

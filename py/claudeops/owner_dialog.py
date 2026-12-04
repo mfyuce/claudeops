@@ -5,6 +5,7 @@ Açık diyalog = cevabı (`tool_result`) gelmemiş `AskUserQuestion` / `ExitPlan
 diyaloğa yazılır; oturum kapatılırsa kullanıcı konuşmanın ortasında kalır. İzin diyalogları transkriptten görünmez."""
 from __future__ import annotations
 import json
+import math
 import os
 from datetime import datetime
 from typing import Dict, Iterable, Tuple
@@ -21,17 +22,28 @@ def _epoch(v: object) -> float:
         return 0.0
 
 
-def session_waiting_for(sessions_dir: str, pid: object) -> str:
-    """claude'un süreç kaydı (`<pid>.json`): pencere kullanıcıdan girdi bekliyorsa `waitingFor` (boşsa "waiting"), değilse
-    ya da okunamıyorsa "". Transkriptten ve oturum kimliğinden bağımsız: soru diyaloğunda "input needed", başka
-    diyaloglarda "dialog open" vb. (claude 2.1.332)."""
+def session_waiting(sessions_dir: str, pid: object) -> Tuple[str, float]:
+    """claude'un süreç kaydı (`<pid>.json`): (pencere kullanıcıdan girdi bekliyorsa `waitingFor` (boşsa "waiting"), değilse
+    ya da okunamıyorsa ""; bekleyişin başlangıcı = `statusUpdatedAt` (kayıtta ms, dönen epoch sn; 0 = bilinmiyor)).
+    Transkriptten ve oturum kimliğinden bağımsız: soru diyaloğunda "input needed", izin kutusunda "permission prompt",
+    başka diyaloglarda "dialog open" vb. (claude 2.1.332)."""
     try:
         d = json.loads(_read_session_record(os.path.join(sessions_dir, f"{int(pid)}.json")))
         if d.get("pid") != int(pid) or d.get("status") != "waiting":
-            return ""
-        return str(d.get("waitingFor") or "waiting")
+            return "", 0.0
+        what = str(d.get("waitingFor") or "waiting")
     except (OSError, ValueError, TypeError, AttributeError, RecursionError):
-        return ""
+        return "", 0.0
+    try:
+        since = float(d["statusUpdatedAt"]) / 1000.0
+    except (KeyError, ValueError, TypeError, OverflowError):
+        return what, 0.0
+    return what, since if math.isfinite(since) and since > 0 else 0.0
+
+
+def session_waiting_for(sessions_dir: str, pid: object) -> str:
+    """`session_waiting`in yalnız `waitingFor` kısmı."""
+    return session_waiting(sessions_dir, pid)[0]
 
 
 def owner_dialog_state(lines: Iterable[str]) -> Tuple[bool, float]:

@@ -345,6 +345,8 @@ export interface Strings {
   noTerminalHint: string;
   idleSpinBadge: string;
   idleSpinHint: string;
+  waitingBadge: string;
+  waitingHint: (what: string, minutes: number | null) => string;
   windowlessHint: string;
   usageBadge: (tokens: string, requests: number, floor: boolean, quota?: string) => string;
   usageHint: (u: {
@@ -1288,6 +1290,9 @@ export const STRINGS: Record<Lang, Strings> = {
     noTerminalHint: "Terminali yok (pty silinmiş, tmux yok): süreç sahipsiz kalmış. Panelden Durdur ile kapatabilirsin (takılırsa 10 sn sonra zorla).",
     idleSpinBadge: "boşa dönüyor?",
     idleSpinHint: "Terminalsiz ve CPU yüksek: takılı döngüde olabilir. Durdur zorlamalı kapatır.",
+    waitingBadge: "cevap bekliyor",
+    waitingHint: (what, minutes) =>
+      `Oturum onay/girdi kutusunda bekliyor (${what})${minutes != null ? `, ${minutes} dk'dır` : ""}. Değnekçi bu sırada kapatmaz ve yeniden açmaz; terminali açıp cevaplayın.`,
     windowlessHint: "gnome-terminal penceresi yok (tmux-only fallback) — CLI çalışıyor, sadece görünür pencere yok. \"pencere aç\" ile CLI yeniden başlamadan bir pencere bağlayabilirsin.",
     usageBadge: (tokens, requests, floor, quota) =>
       `${floor ? "≥" : ""}${tokens} token · ${requests} istek${quota ? ` · kota ≈${quota}` : ""}`,
@@ -2339,6 +2344,9 @@ export const STRINGS: Record<Lang, Strings> = {
     noTerminalHint: "No terminal (pty deleted, no tmux): the process is orphaned. Stop closes it (force-kills after 10 s if it hangs).",
     idleSpinBadge: "spinning?",
     idleSpinHint: "No terminal and high CPU: may be stuck in a loop. Stop force-kills it.",
+    waitingBadge: "needs answer",
+    waitingHint: (what, minutes) =>
+      `The session is waiting on a dialog (${what})${minutes != null ? ` for ${minutes} min` : ""}. The steward will not close or restart it meanwhile; open the terminal and answer.`,
     windowlessHint: "no gnome-terminal window (tmux-only fallback) — the CLI is running, it just has no visible window. \"open window\" attaches one without restarting the CLI.",
     usageBadge: (tokens, requests, floor, quota) =>
       `${floor ? "≥" : ""}${tokens} tokens · ${requests} req${quota ? ` · quota ≈${quota}` : ""}`,

@@ -1622,6 +1622,210 @@ for i in range(300):
            "open_work_real": {n: rot.choice([0, 2]) for n in names}, "todo_sha": {n: "s2" for n in names}}
     t_tick([], projects, state, C(enabled=True, max_active=2, max_starts_per_tick=2), questions, [], None, cbs)
 
+# onay/girdi kutusunda bekleyen oturum (`SessionView.waiting_for/waiting_since`, sahip 29 Kas); ayrı üreteç (diğer girdiler kaymasın)
+rwt = random.Random(2929)
+sw._now = lambda: NOW
+WAITS = ["", "", "permission prompt", "input needed", "dialog open"]
+for waiting, asking, busy, sub, mx, since, tokens in itertools.product(["", "permission prompt"], [False, True], [None, True], [False, True],
+                                                                       [0, 30], [None, NOW - 3600], [None, 900000]):
+    add("handover_defer_decision", {"v": V("a", True, busy=busy, subagent_active=sub, question_open=asking, waiting_for=waiting),
+                                    "cfg": C(handover_defer_max_minutes=mx, handover_force_ratio=1.3), "now": NOW, "since": since,
+                                    "tokens": tokens, "warn": 300000})
+for kind, code, fails in itertools.product(["handover", "stop"], ["waiting_for", "destructive_budget", "question_open", "Waiting_for", ""],
+                                           [None, 3, 4]):
+    add("shutdown_note_result", {"it": {"stage": "closed", "fails": fails, "at": 1.0, "ho_at": 2.0}, "kind": kind,
+                                 "res": {"ok": False, "code": code, "error": "x"}, "now": NOW})
+for stage, waiting, asking, ready, busy, at, mode in itertools.product(
+        ["wait", "ho"], ["", "permission prompt"], [False, True], [False, True], [None, False, True], [NOW - 60, NOW - 6000], ["stop", "keep"]):
+    view = V("a", True, tmux=True, busy=busy, question_open=asking, waiting_for=waiting, last_activity=NOW - 120,
+             last_assistant="devir notu\nREADY FOR HANDOVER" if ready else "çalışıyorum")
+    sd = {"started": at, "init": True, "items": {"a": {"stage": stage, "at": at, "ho_at": NOW - 9000}}, "modes": {"a": mode}}
+    add("plan_shutdown", {"views": [view], "projects": {"a": P("a")}, "sd": sd, "cfg": C(), "now": NOW, "world": None, "blockers": None})
+W_WAIT = sw.World(sid="default", owners={"alfa": "default", "beta": "default", "gama": "default"}, brains={"degnekci": "default"},
+                  unavailable=frozenset({"gama"}))
+
+
+def wait_view(name):
+    return V(name, rwt.random() < 0.92, tmux=rwt.random() < 0.9, busy=rwt.choice([False, False, False, True, None]),
+             waiting_for=rwt.choice(WAITS), waiting_since=rwt.choice([0.0, NOW - 30, NOW - 599.5, NOW - 600, NOW - 660.25, NOW - 90000, NOW + 50]),
+             question_open=rwt.random() < 0.2, owner_input_at=rwt.choice([0.0, 0.0, NOW - 30, NOW - 90000]),
+             context_tokens=rwt.choice([None, 1000, 290000, 900000]), subagent_active=rwt.random() < 0.1,
+             started_at=NOW - 90000, last_activity=rwt.choice([NOW - 60, NOW - 90000]),
+             last_assistant=rwt.choice(["", "çalışıyorum", "devir notu\nREADY FOR HANDOVER", _DONE, "STEWARD-DONE"]))
+
+
+def wait_rec():
+    return rwt.choice([{"since": NOW - 700, "sent": 0.0}, {"since": NOW - 700, "sent": NOW - 100}, {"since": NOW - 30},
+                       {"sent": NOW - 5000}, {"since": 0, "sent": 0}, {"since": str(NOW - 800), "sent": ""}, {}, None, 0, ""])
+
+
+for i in range(900):
+    names = rwt.sample(["alfa", "beta", "gama", "degnekci", "elde"], rwt.randint(0, 4))
+    views = [wait_view(n) for n in names]
+    projects = {n: P(n, phase=rwt.choice(["planned", "planned", "planned", "planning", "paused", "done"]),
+                     cadence_minutes=rwt.choice([0, 60]), last_visit=rwt.choice([0.0, NOW - 90000])) for n in ["alfa", "beta", "gama", "delta"]}
+    state = {}
+    if rwt.random() < 0.6:
+        state["ho_pending"] = {n: rwt.choice([NOW - 30, NOW - 900, NOW - 90000]) for n in rwt.sample(names, rwt.randint(0, len(names)))}
+        if rwt.random() < 0.5:
+            state["ho_dialog"] = {n: NOW - 500 for n in rwt.sample(["alfa", "beta", "gama", "yok"], rwt.randint(1, 3))}
+        if rwt.random() < 0.4:
+            state["ho_close"] = {n: n for n in rwt.sample(["alfa", "beta"], rwt.randint(1, 2))}
+        if rwt.random() < 0.3:
+            state["ho_pause"] = {n: "keepwarm" for n in rwt.sample(["alfa", "beta"], rwt.randint(1, 2))}
+    if rwt.random() < 0.35:
+        state["pause_close"] = {n: rwt.choice([NOW - 60, NOW - 30000]) for n in rwt.sample(["alfa", "beta", "gama"], rwt.randint(1, 2))}
+    if rwt.random() < 0.6:
+        state["wait_notice"] = {n: wait_rec() for n in rwt.sample(["alfa", "beta", "gama", "degnekci", "elde"], rwt.randint(1, 3))}
+    cfg = C(enabled=True, mode=rwt.choice(["act", "observe"]), brain_name="degnekci", lang=rwt.choice(["tr", "en"]),
+            max_active=rwt.choice([1, 2, 6]), max_starts_per_tick=2, stop_idle_minutes=rwt.choice([30, 45]),
+            context_warn_tokens=rwt.choice([0, 300000]), ho_grace_minutes=rwt.choice([10, 30]), done_handover=rwt.random() < 0.8)
+    world = W_WAIT if rwt.random() < 0.4 else None
+    next_state = t_tick(views, projects, state, cfg, [], [], world, {})
+    for v in views:      # ikinci tick: bazı kutular kapandı
+        if rwt.random() < 0.5:
+            v.waiting_for, v.question_open = "", False
+    t_tick(views, projects, next_state, cfg, [], [], world, {})
+for i in range(200):
+    since = NOW - rwt.choice([60, 700, 3601, 90000])
+    v = V("a", True, tmux=True, busy=rwt.choice([False, False, False, True]), waiting_for=rwt.choice(WAITS),
+          question_open=rwt.random() < 0.3, last_activity=since, last_assistant=rwt.choice(["", "iş sürüyor", "STEWARD-NEXT: raporu yaz"]))
+    projects = {"a": P("a", phase="planned", notes=rwt.choice(["", "sıradaki: veri temizliği"]))}
+    cfg = C(claude_idle=rwt.choice(["dry", "act"]), claude_idle_nudge_secs=600, brain_name="degnekci", lang=rwt.choice(["tr", "en"]))
+    args = {"views": [v], "projects": projects, "state": {}, "cfg": cfg, "now": NOW, "planned": [], "world": None}
+    tables = {"open_work": {"a": rwt.choice([0, 2])}, "owner_todo": {"a": rwt.choice([0, 3])}, "todo_sha": {"a": "abc"},
+              "oldest_open": {"a": "ilk açık madde"}, "has_question": {"a": False}}
+    add_cb("plan_claude_idle", args, lambda c: sw.plan_claude_idle([v], projects, {}, cfg, NOW, [], None, c.get("open_work"), c.get("owner_todo"),
+                                                                   c.get("todo_sha"), c.get("oldest_open"), c.get("has_question")), tables)
+
+# boşta kalan elle açılmış oturumu benimseme (sahip 29 Kas): manual_adopt_step ve yardımcıları; ayrı üreteç
+rma = random.Random(2929)
+AS = "hc20261123"
+ATEXT = [f"hc: kayıtlı oturum 'hc' çalışmıyor, projede sizin açtığınız '{AS}' çalışıyor; '{AS}' izlensin mi?",
+         f"hc: the registered session 'hc' has not run while your own session '{AS}' works; track '{AS}'?",
+         "hc: kayıtlı oturum 'hc' çalışmıyor, projede sizin açtığınız 'hc20261001' çalışıyor",
+         "biçimi tanınmayan izleme sorusu", f"your own session '{AS}x' works", f"sizin açtığınız {AS} (tırnaksız)", ""]
+AANS = ["", "evet", "Evet, izlensin", "hayır", "Dokunma, benim elimde", "belki", "(sahip adına cops) hayır", "2) beklesin", "aç",
+        "evet ama hayır deme", sw.OWNED_AUTO_ADOPT_ANSWER, sw.OWNED_AUTO_ADOPT_ANSWER + " x"]
+
+
+def ad_q(i):
+    answer = rma.choice(AANS)
+    return Q(f"q{i}", rma.choice(["hc", "hc", "hc", "x"]), rma.choice(ATEXT), status="answered" if answer and rma.random() < 0.85 else "open",
+             answer=answer, answered_at=rma.choice([0.0, NOW - 9 * MH, NOW - 100, NOW - 50]), delivered_at=rma.choice([0.0, NOW - 5, NOW - 5, NOW - 5]),
+             deferred_until=rma.choice([0.0, 0.0, 0.0, NOW - 5, NOW + 500]), source=rma.choice([sw.OWNED_ADOPT_SOURCE] * 4 + ["hc", "brain", ""]),
+             prev_texts=rma.choice([[], [], [], [ATEXT[0]], ["başka"], [ATEXT[2], ATEXT[1]]]),
+             extra_texts=rma.choice([[], [], [], ["ek soru"], [ATEXT[1]]]))
+
+
+def ad_view(name, noise):
+    base = dict(cli="claude", blueprint=rma.choice([None, "hc", "hc", ""]), busy=False, tmux=True, started_at=NOW - 10 * MH,
+                last_activity=NOW - MH - rma.choice([0, 0.5, 5, 99]), owner_input_at=NOW - MH - rma.choice([0, 7, 600]))
+    odd = {"cli": ["codex", "ucli", ""], "busy": [True, None], "tmux": [False], "host": ["yuhem", "", " local ", "local"],
+           "subagent_active": [True], "subagent_unknown": [True], "shell_only_stale": [True], "question_open": [True],
+           "waiting_for": ["permission prompt", "input needed"], "started_at": [0.0, NOW - 60, NOW - MH, NOW - MH + 1],
+           "last_activity": [0.0, NOW - 60, NOW - MH, NOW - MH + 1, NOW + 9], "owner_input_at": [0.0, NOW - 60, NOW - MH, NOW - MH + 1]}
+    for _ in range(noise):
+        k = rma.choice(list(odd))
+        base[k] = rma.choice(odd[k])
+    return V(name, rma.random() < 0.96, **base)
+
+
+def ad_scene():
+    noise = rma.choice([0, 0, 0, 1, 1, 2])
+
+    def twist(p=0.07):
+        return noise and rma.random() < p * noise
+    owned = {"hc": "hc", "x": "x"}
+    if twist():
+        owned = rma.choice([{"hc": ""}, {}, {"hc": AS}, {"hc": "elde"}, {"hc": "hc20261001", "x": "x"}])
+    w = sw.world_for("default", sw.build_ownership_index({"default": ["hc", "x"]}), "degnekci", owned=owned)
+    if twist():
+        setattr(w, *rma.choice([("hosts", {"hc": "yuhem"}), ("unavailable", frozenset({"hc"})), ("conflicts", frozenset({"hc"})),
+                                ("owners", {"hc": "kitap", "x": "default"}), ("unavailable", frozenset({"x"}))]))
+    views = [ad_view(AS, noise)]
+    if twist(0.12):
+        views += [ad_view(rma.choice(["hc", "hc20261124", "elde", "x", "degnekci", "hcr"]), 0) for _ in range(rma.randint(1, 2))]
+    if rma.random() < 0.15:
+        views.append(ad_view("x20261101", 0))
+    projects = {"hc": P("hc", phase=rma.choice(["planned"] * 6 + ["planning"] + (["paused", "done"] if noise else [])),
+                        only_task=bool(twist()), host="yuhem" if twist() else "")}
+    if rma.random() < 0.9:
+        projects["x"] = P("x", phase="planned")
+    hold = {"hc": {"since": NOW - rma.choice([MH, MH + 0.5, 3 * MH]), "session": AS, "asked": rma.choice([True, False])}}
+    if twist(0.12):
+        hold = rma.choice([{}, None, "bozuk", {"hc": "bozuk"}, {"hc": {"session": AS}}, {"hc": {"since": "12", "session": AS}},
+                           {"hc": {"since": True, "session": AS}}, {"hc": {"since": 0, "session": AS}}, {"hc": {"since": -MH, "session": AS}},
+                           {"hc": {"since": [1], "session": AS}}, {"hc": {"since": NOW - MH + 1, "session": AS}}, {"hc": {"since": NOW - 3 * MH, "session": "eski"}}])
+    state = {"owned": dict(owned), "manual_hold": hold}
+    if twist():
+        state["owned"] = rma.choice([{}, {"hc": "baska"}, None, "bozuk", {"hc": 5}])
+    if rma.random() < 0.3:
+        state["last_directive_at"] = rma.choice([{}, {AS: NOW - MH}, {AS: NOW - MH + 1}, {AS: NOW - 60}, {"x": NOW}, {AS: "x"}, {AS: None}, {AS: True}, "bozuk", None, [], {AS: 0}])
+    if rma.random() < 0.2:
+        state["manual_block"] = rma.choice([None, {}, {"hc": [AS]}, {"hc": ["baska"]}, {"hc": "bozuk"}, {"hc": None}, {"x": [AS]}, "bozuk", [AS], 0, {"hc": []}])
+    questions = [ad_q(j) for j in range(rma.choice([0, 0, 1, 1, 2, 3]))]
+    work = {"hc": rma.choice([1, 3, 3, 3] + ([0, None, "raise", -1] if noise else [])), "x": rma.choice([0, 2])}
+    idle = {n: rma.choice([True] * 5 + ([False, None, "raise", "evet", 1] if noise else [])) for n in (AS, "x20261101", "hc20261124", "hc")}
+    callbacks = {}
+    if rma.random() < 0.97:
+        callbacks["open_work"] = work
+    if rma.random() < 0.97:
+        callbacks["idle_confirmed"] = idle
+    return state, views, w, projects, questions, callbacks
+
+
+for i in range(1500):
+    state, views, w, projects, questions, callbacks = ad_scene()
+    args = {"state": state, "views": views, "world": w, "name": "hc", "proj": projects["hc"], "questions": questions, "now": NOW}
+    add_cb("_manual_adopt_candidate", args, lambda c: sw._manual_adopt_candidate(state, views, w, "hc", projects["hc"], questions, NOW, c.get("open_work"), c.get("idle_confirmed")), callbacks)
+for i in range(1500):
+    state, views, w, projects, questions, callbacks = ad_scene()
+    mode, drain = rma.choice(["act", "act", "act", "observe", "bilinmeyen"]), rma.random() < 0.1
+    if mode == "observe" and rma.random() < 0.4:
+        state["observed"] = {f"manual_adopt:{AS}:": NOW - rma.choice([5, 10 ** 7])}
+    if rma.random() < 0.35 and isinstance(state.get("owned"), dict):      # benimsenmiş kayıt: geri alma yolu
+        rec = rma.choice([{"session": AS, "prev": "hc", "at": NOW - 200}, {"session": AS, "at": NOW - 60}, {"session": AS, "at": "x"},
+                          {"session": AS}, {"session": ""}, {"session": "eski", "at": 0}, "bozuk", {"session": 5, "at": True}])
+        state["manual_adopted"] = rma.choice([{"hc": rec}, {"hc": rec, "x": {"session": "x2", "at": NOW}}, {"yok": rec}])
+        if rma.random() < 0.7:
+            state["owned"] = dict(state["owned"], hc=rma.choice([AS, AS, "hc20261201"]))
+            w.owned["hc"] = state["owned"]["hc"]
+        questions = questions + [Q("n1", "hc", rma.choice(ATEXT), status="answered", answer=rma.choice(AANS[1:]), answered_at=NOW - rma.choice([10, 100, 300]),
+                                   delivered_at=rma.choice([0.0, NOW - 5]), source=sw.OWNED_ADOPT_SOURCE)]
+    args = {"state": state, "views": views, "world": w, "projects": projects, "questions": questions, "now": NOW, "mode": mode, "drain": drain}
+    add_cb("manual_adopt_step", args, lambda c: sw.manual_adopt_step(state, views, w, projects, questions, NOW, mode, drain, c.get("open_work"), c.get("idle_confirmed")), callbacks)
+for i in range(600):
+    add("_manual_refusal", {"q": ad_q(i), "session": rma.choice([AS, AS, AS, "hc20261001", "hc", AS + "x"])})
+BLOCKS = [None, {}, {"hc": [AS]}, {"hc": ["a", AS, "b"]}, {"hc": "bozuk"}, {"hc": None}, {"x": [AS]}, "bozuk", "", [AS], 0, 7, {"hc": []}, {"hc": [1, None]},
+          {"hc": [f"o{k}" for k in range(sw.MANUAL_BLOCK_KEEP)]}, {"hc": [f"o{k}" for k in range(sw.MANUAL_BLOCK_KEEP + 3)] + [AS]}]
+for block in BLOCKS:
+    for session in (AS, "baska", "o0"):
+        for state in ({} if block is None else {"manual_block": block}, {"manual_block": block, "owned": {}}):
+            add("manual_adopt_blocked", {"state": state, "project": "hc", "session": session})
+            doc = json.loads(json.dumps(state))
+            add("_block_manual", {"state": doc, "project": "hc", "session": session})
+for i in range(900):
+    state = {}
+    if rma.random() < 0.95:
+        state["owned"] = rma.choice([{"hc": AS}, {"hc": AS, "x": "x"}, {"hc": ""}, {"hc": "hc"}, {"x": "x"}, {}, None, [], "bozuk", 5, {"hc": None}])
+    if rma.random() < 0.7:
+        state["manual_adopted"] = rma.choice([{"hc": {"session": AS, "prev": "hc"}}, {"hc": {"session": "eski"}}, {"hc": "bozuk"}, {"x": {"session": AS}}, {}, "bozuk", None, {"hc": {"session": ""}}])
+    if rma.random() < 0.4:
+        state["manual_undone"] = rma.choice([["hc"], ["x", "hc"], ["x"], [], "hc", None, [1, "hc"]])
+    if rma.random() < 0.3:
+        state["manual_block"] = rma.choice(BLOCKS)
+    add("owned_override", {"state": state, "project": rma.choice(["hc", "hc", "hc", "x", "yok"]), "session": rma.choice([None, None, None, AS, "hc", "yeni", ""])})
+for prev, session, n, sid, lang in itertools.product(["hc", "ğ ş"], [AS], [1, 12], ["default", "iso"], ["tr", "en", "de"]):
+    add("manual_adopt_notice", {"project": "hc", "prev": prev, "session": session, "open_work": n, "sid": sid, "lang": lang})
+for i in range(120):      # motorun kapattığı izleme sorusu tekrar sayılmaz
+    questions = [Q(f"q{j}", "hc", rma.choice(ATEXT[:3]), status="answered", answer=rma.choice([sw.OWNED_AUTO_ADOPT_ANSWER, sw.OWNED_AUTO_ADOPT_ANSWER, "hayır", "evet", sw.OWNED_AUTO_ADOPT_ANSWER + " x"]),
+                   answered_at=NOW - rma.choice([10, 600, 10 ** 6])) for j in range(rma.randint(1, 3))]
+    add("find_answered_duplicate", {"questions": questions, "project": "hc", "text": rma.choice(ATEXT[:3]), "now": NOW})
+for mode, seen in itertools.product(["act", "observe"], [None, {}, {"manual_adopt:a:": NOW - 5}, {"manual_adopt:a:": NOW - 10 ** 7}]):
+    acts = [sw.Action("manual_adopt", "a", "neden", {"project": "p", "session": "a"}), sw.Action("wait_notice", "a", "x", {})]
+    add("observe_filter", {"actions": acts, "mode": mode, "state": {} if seen is None else {"observed": seen}, "now": NOW})
+
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
 for old in glob.glob(os.path.join(dst, "*.jsonl.gz")):

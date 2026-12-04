@@ -256,7 +256,6 @@
  "test_tmux_send_raw_semicolon.JobAttemptsResetOnStateChange": "AÇIK: `pending_stage/apply_remote` durum değişince deneme sayacı sıfırlanır, saf; `steward_jobs.py` (dış iş kuyruğu istemcisi), iz T10",
  "test_tmux_send_raw_semicolon.RealTmux": "gerçek tmux gidiş-dönüşü, rs/tmux izinde `real_tmux::literal_text_raw_and_special_keys_arrive_unchanged` (dal rs/tmux 6ce6a135, docs/rs-tmux.md)",
  "test_steward_open_dialog.Transcript": "`owner_dialog.owner_dialog_state` transkriptten açık diyalog; Rust'ta yok, iz T10",
- "test_steward_open_dialog.Plan": "açık diyalogda devir/dürtme/kapatma bekler (`question_open`); Rust planlayıcıda yok, iz T10",
  "test_handover_session_wait.WebHandover": "süreç kaydı `waiting` olan oturuma web devri gitmez; web ucu, iz T10",
  "test_handover_session_wait.SteerView": "`owner_dialog_for` süreç kaydı okur; Rust'ta yok, iz T10",
  "test_handover_session_wait.BatchHandover": "CLI toplu devri diyaloglu oturumu atlar; Rust'ta yok, iz T10",
@@ -292,5 +291,6 @@
  "test_shell_only_stale.ExplainIdle": "saf `explain_idle`: `bg_running` nedeni + `shell_only_stale` işareti; Rust `explain::with_session`/`explain_idle`, el vakaları `hand_cases.py` 4429 bloğu + kayıtlı vektörler",
  "test_shell_only_stale.BlocksMessage": "saf kural `bg_blocks_message` (+ `handover_defer_decision`, `holds_total_slot` değişmedi): Rust `world::bg_blocks_message`, el vakaları `hand_cases.py` TBD#442 bloğu (tam doğruluk tablosu + teslim/boşta dürtü)",
  "test_steward_manual_hold.ManualHold": "saf kural `manual_hold_step` (+ `World.session_class`): Rust `world::manual_hold_step`, el vakaları `hand_cases.py` L2 bayat izleme bloğu (900 vaka, bozuk `since` dahil)",
+ "test_steward_manual_adopt.IdleConfirmed": "AÇIK: `web_steward._idle_confirmed_of` süreç kaydı + transkript okuyan sıkı boşta doğrulaması (G/Ç); saf kural `manual_adopt_step` vektörlerinde `idle_confirmed` geri çağrısıyla, iz T10",
  "test_steward_manual_hold.Apply": "AÇIK: `web_steward._maintain_manual_hold` state/soru/bildirim/`_record_owned` uygulayıcısı (G/Ç); saf kural `manual_hold_step` vektörlerinde, iz T10"
 }

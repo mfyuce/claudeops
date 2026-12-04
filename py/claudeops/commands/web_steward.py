@@ -190,6 +190,67 @@ def _maintain_manual_hold(views: List[sw.SessionView], projects: Dict[str, sw.Pr
         return world
 
 
+def _idle_confirmed_of(now: float) -> Callable[[str], bool]:
+    """`sw.manual_adopt_step` için benimsemeden önceki SIKI doğrulama (görünüm alanları hata durumunda "boş" döner, burada
+    bilinmeyen = hayır): yerel claude oturumunun KENDİ süreç kaydı `idle` (açık tur, kabuk, ajan, kutu yok), kendi
+    transkriptinde `MANUAL_HOLD_ASK_SECONDS`ten eski bir sahip girdisi var ve açık diyalog yok. Başka oturumun transkripti
+    (cwd'deki en yeni dosya tahmini) kanıt sayılmaz."""
+    def confirmed(name: str) -> bool:
+        from ..providers.claude_provider import jsonl_path_for, session_file_sid
+        try:
+            s = _running(name)
+            if s is None or s.cli != "claude":
+                return False
+            current = session_file_sid(s.pid)
+            if not current or bg_work.session_record_status(paths_mod.SESSIONS_DIR, current) != "idle":
+                return False
+            last = 0.0
+            for conv in dict.fromkeys(c for c in (current, s.sid) if c):      # `/clear` sonrası güncel + açılıştaki konuşma
+                is_open, at = owner_dialog.owner_dialog_state(bg_work.tail_lines(str(jsonl_path_for(s.cwd, conv) or "")))
+                if is_open or (conv == current and at <= 0):
+                    return False
+                last = max(last, at)
+            return now - last >= sw.MANUAL_HOLD_ASK_SECONDS
+        except Exception as e:
+            diag_log("steward_idle_confirm_failed", name=name, error=repr(e))
+            return False
+    return confirmed
+
+
+def _maintain_manual_adopt(views: List[sw.SessionView], projects: Dict[str, sw.Project], world: sw.World, paths: Any,
+                           sid: str, now: float, cfg: sw.Config) -> sw.World:
+    """`sw.manual_adopt_step`i uygular: durum yazımı, açık izleme sorusunun kapatılması, olay kaydı ve benimseme başına sahibe
+    TEK bildirim (geri alma komutuyla). observe kipinde yalnız `would:manual_adopt`. Hata olursa `world` aynen."""
+    try:
+        with sw.steward_lock(paths):
+            st = sw.load_state(paths)
+            new, done, dry, reverts = sw.manual_adopt_step(st, views, world, projects, sw.load_questions(paths), now, cfg.mode,
+                                                           cfg.drain, _open_work_gated_of(projects), _idle_confirmed_of(now))
+            if new != st:
+                sw.save_state(new, paths)
+        owned = dict(world.owned)
+        for r in reverts:
+            if r["untracked"]:
+                owned[r["project"]] = ""
+            sw.log_event("manual_adopt_reverted", paths=paths, **r)
+        for a in dry:
+            _remember_dry(a, _ctx(sid))
+        for a in done:
+            p = a.payload
+            owned[p["project"]] = a.name
+            sw.log_event("owned", paths=paths, project=p["project"], name=a.name, how="auto_adopt", prev=p["prev"])
+            sw.log_event("manual_adopt", paths=paths, **p)
+            for qid in p["question_ids"]:       # `only_open`: sahip bu arada cevapladıysa ezilmez (sıradaki tick "hayır"ı geri alır)
+                if sw.answer_question(qid, sw.OWNED_AUTO_ADOPT_ANSWER, paths, by="motor", only_open=True) is not None:
+                    sw.mark_delivered(qid, paths)
+            text = sw.manual_adopt_notice(p["project"], p["prev"], a.name, p["open_work"], cfg.sid, cfg.lang)
+            _notify(cfg, f"{_ask_prefix(p['project'], cfg.sid)} {text}")
+        return dataclasses.replace(world, owned=owned) if owned != world.owned else world
+    except Exception as e:
+        diag_log("steward_manual_adopt_failed", sid=sid, error=repr(e))
+        return world
+
+
 OWNED_SEED_REQUEST = "owned_seed.request"   # kimlik dizininde varsa sıradaki tick log KANITIYLA tohumlar (L2 canlı geçişi, tek sefer)
 OWNED_SEED_LOG_LINES = 20000     # L2 geçiş tohumlamasında taranan son log satırı (kanıt: değnekçinin start/directive olayları)
 
@@ -609,7 +670,9 @@ def _remote_view(r: Dict[str, Any], host: str, now: float) -> sw.SessionView:
         busy=r.get("busy"), history_size=r.get("history_size") if tokens is not None else None,
         needs_ho=r.get("needs_ho"), tmux=bool(r.get("tmux")), model=str(r.get("model") or ""),
         context_tokens=tokens, host=host, subagent_unknown=True,
-        live_model=str(r.get("live_model") or ""), live_effort=str(r.get("live_effort") or ""))
+        live_model=str(r.get("live_model") or ""), live_effort=str(r.get("live_effort") or ""),
+        # facts okunamazsa da kutuda bekleyen kapatılmasın; başlangıç facts yaşından (satırın epoch'u host saatine bağlı)
+        waiting_for=str(r.get("waiting_for") or ""))
     if v.running and isinstance(age, (int, float)) and not isinstance(age, bool) and age >= 0:
         v.last_activity = now - float(age)
     return v
@@ -691,6 +754,12 @@ def _apply_facts(v: sw.SessionView, f: Dict[str, Any], now: float, row_history: 
     oage = f.get("owner_input_age_s")
     if isinstance(oage, (int, float)) and not isinstance(oage, bool) and oage >= 0:
         v.owner_input_at = now - float(oage)
+    waiting = f.get("waiting_for")
+    if isinstance(waiting, str):      # alan yoksa (eski host) satırdan gelen değer kalır
+        v.waiting_for = waiting
+        wage = f.get("waiting_age_s")
+        v.waiting_since = (now - float(wage)
+                           if waiting and isinstance(wage, (int, float)) and not isinstance(wage, bool) and wage >= 0 else 0.0)
     tok = f.get("context_tokens")
     if isinstance(tok, (int, float)) and not isinstance(tok, bool) and tok > 0:
         v.context_tokens = int(tok)
@@ -1381,18 +1450,61 @@ def subagent_active_for(cwd: str, sid: Optional[str], now: Optional[float] = Non
     return False
 
 
-def owner_dialog_for(cwd: str, sid: Optional[str], cli: str = "claude", pid: Optional[int] = None) -> Tuple[bool, float]:
-    """(kullanıcı diyaloğu açık mı, son kullanıcı girdisi epoch'u): claude transkriptinin kuyruğu ya da sürecin kendi kaydı
-    "input needed" diyorsa açık; bilinmiyorsa (False, 0). Öteki beklemeler (izin vb.) planlayıcıyı dondurmaz."""
+def owner_dialog_for(cwd: str, sid: Optional[str], cli: str = "claude",
+                     pid: Optional[int] = None) -> Tuple[bool, float, str, float]:
+    """(kullanıcı diyaloğu açık mı, son kullanıcı girdisi epoch'u, sürecin `waitingFor`u, bekleyişin başlangıcı epoch sn).
+    Diyalog: claude transkriptinin kuyruğu ya da sürecin kendi kaydı "input needed" diyorsa açık. `waitingFor` her türlü
+    beklemedir (izin kutusu dahil): boş değilse planlayıcı kapatmaz/yeniden açmaz. Bilinmiyorsa (False, 0, "", 0)."""
     if cli != "claude":
-        return False, 0.0
-    asking = owner_dialog.session_waiting_for(paths_mod.SESSIONS_DIR, pid) == "input needed"
+        return False, 0.0, "", 0.0
+    waiting, since = owner_dialog.session_waiting(paths_mod.SESSIONS_DIR, pid)
+    asking = waiting == "input needed"
     try:
         from ..providers.claude_provider import jsonl_path_for
         is_open, last = owner_dialog.owner_dialog_state(bg_work.tail_lines(str(jsonl_path_for(cwd, sid) or "")))
-        return is_open or asking, last
+        return is_open or asking, last, waiting, since
     except Exception:
-        return asking, 0.0
+        return asking, 0.0, waiting, since
+
+
+def _session_waiting(s: Any) -> str:
+    """Yerel claude oturumunun süreç kaydındaki `waitingFor` ("" = beklemiyor, claude değil ya da bilinmiyor)."""
+    if s is None or getattr(s, "cli", "") != "claude":
+        return ""
+    return owner_dialog.session_waiting_for(paths_mod.SESSIONS_DIR, getattr(s, "pid", None))
+
+
+def waiting_row_fields(s: Any) -> Dict[str, Any]:
+    """`/api/status` satırının `waiting_for` (claude süreç kaydının `waitingFor`u, "" = beklemiyor) ve `waiting_since`
+    (epoch sn, None = bilinmiyor) alanları: panel rozeti ve uzak değnekçi (facts okunamazsa) bunlardan okur."""
+    if s is None or getattr(s, "cli", "") != "claude":
+        return {"waiting_for": "", "waiting_since": None}
+    waiting, since = owner_dialog.session_waiting(paths_mod.SESSIONS_DIR, getattr(s, "pid", None))
+    return {"waiting_for": waiting, "waiting_since": since or None}
+
+
+def _waiting_error(name: str, waiting: str, **extra: Any) -> Dict[str, Any]:
+    return dict({"ok": False, "code": "waiting_for", "name": name, "waiting_for": waiting,
+                 "error": f"waiting_for: {name} is waiting on a dialog ({waiting}); not closed or restarted. "
+                          "The owner has to answer it in the session's terminal."}, **extra)
+
+
+def _waiting_refusal(sessions: List[Any], sid: Any, kind: str) -> Optional[Dict[str, Any]]:
+    """Motorun YEREL oturumu kapatmasından/yeniden açmasından önceki SON kapı (plan ile uygulama arasında kutu açılmış
+    olabilir): oturumlardan biri bir kutuda bekliyorsa `waiting_for` reddi, değilse None."""
+    for s in sessions:
+        waiting = _session_waiting(s)
+        if waiting:
+            sw.log_event("close_refused_waiting", paths=sid, name=s.name, reason=waiting, kind=kind)
+            return _waiting_error(s.name, waiting)
+    return None
+
+
+def _remote_waiting(row: Dict[str, Any], facts: Any) -> str:
+    """Uzak oturumun `waitingFor`u: facts bildiriyorsa o, değilse (okunamadı / eski host) durum satırındaki alan."""
+    if isinstance(facts, dict) and isinstance(facts.get("waiting_for"), str):
+        return facts["waiting_for"]
+    return str(row.get("waiting_for") or "")
 
 
 def _undo_refused_handover(name: str, res: Dict[str, Any], sid: str) -> Dict[str, Any]:
@@ -1482,7 +1594,7 @@ def _collect_views(cfg: sw.Config, rt: Optional[_RemoteTick] = None) -> List[sw.
                     v.context_tokens = provider.live_context(s.cwd, s.sid)
                 except Exception:
                     v.context_tokens = None
-            v.question_open, v.owner_input_at = owner_dialog_for(s.cwd, s.sid, s.cli, s.pid)
+            v.question_open, v.owner_input_at, v.waiting_for, v.waiting_since = owner_dialog_for(s.cwd, s.sid, s.cli, s.pid)
             try:
                 v.subagent_active = subagent_active_for(s.cwd, s.sid, name=s.name, cli=s.cli)
             except Exception:
@@ -2625,7 +2737,8 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
             return {"ok": False, "error": "ambiguous_sessions", "code": "ambiguous_sessions", "sessions": [x.name for x in live]}
         s = live[0] if live else None
         force_fresh = False
-        if s is not None and start_if_stopped and reason not in _NON_ENTRY_REASONS and _live_ho_done(s):
+        if (s is not None and start_if_stopped and reason not in _NON_ENTRY_REASONS and not _session_waiting(s)
+                and _live_ho_done(s)):      # kutuda bekleyen oturum durdurulmaz: aşağıda `_dialog_refusal` reddeder
             # RFH ile bitmiş konuşmaya yazma (valprof 16 Kas): exact durdur, FRESH başlat, direktif yeni oturuma gider.
             stopped = _stop_exact_and_wait(s.name, target, lang, cfg.sid)
             if stopped is not None:
@@ -3133,7 +3246,12 @@ def brain_start(cfg: Optional[sw.Config] = None, fresh: bool = True, _mcp_retry:
     sw.log_event("brain_start", paths=cfg.sid, name=cfg.brain_name, kind=kind, ready=ready)
     if not _verify_brain_mcp(cfg, t_spawn):
         sw.log_event("brain_mcp_missing", paths=cfg.sid, name=cfg.brain_name, retry=_mcp_retry)
-        if not _mcp_retry:        # BİR kez yeniden aç (döngü yok)
+        _scan_invalidate()
+        waiting = _session_waiting(_running(cfg.brain_name))
+        if waiting:               # yeni beyin bir kutuda bekliyor: kapatılmaz, yeniden açılmaz
+            _notify(cfg, f"[{cfg.sid}] Beyin açıldı ama cops-steward araçları bağlanmadı; bir kutuda bekliyor ({waiting}), "
+                         "yeniden açılmadı: terminalini açıp cevaplayın.")
+        elif not _mcp_retry:        # BİR kez yeniden aç (döngü yok)
             _notify(cfg, f"[{cfg.sid}] Beyin açıldı ama cops-steward araçları bağlanmadı; bir kez yeniden açılıyor.")
             brain_stop(cfg)
             time.sleep(3)
@@ -3238,7 +3356,11 @@ TOUR_FAILS_BEFORE_RESTART = 2    # art arda bu kadar tur gönderimi başarısız
 
 
 def brain_restart_for_stuck_input(cfg: sw.Config) -> Dict[str, Any]:
-    """Beyin oturumunu durdurup yeniden aç (konuşma `--resume` ile sürer; giriş kutusu temizlenir)."""
+    """Beyin oturumunu durdurup yeniden aç (konuşma `--resume` ile sürer; giriş kutusu temizlenir). Beyin bir kutuda
+    bekliyorsa dokunulmaz (`waiting_for`)."""
+    refused = _waiting_refusal([_running(cfg.brain_name)], cfg.sid, "brain_restart")
+    if refused is not None:
+        return refused
     stop = _act("stop", cfg.brain_name, lang=cfg.lang)
     if not stop.get("ok"):
         return stop
@@ -3260,6 +3382,8 @@ def _brain_notools_recover(cfg: sw.Config, now: Optional[float] = None) -> Optio
     yok)? Öyleyse beyni BİR kez yeniden aç (log + ntfy; `BRAIN_MCP_RESTART_COOLDOWN` içinde ikinci kez açma). None = müdahale yok;
     dict = yeniden açma sonucu (ok değilse tur gönderilmez)."""
     t = time.time() if now is None else now
+    if _session_waiting(_running(cfg.brain_name)):      # kutuda bekleyen beyin: hüküm de yeniden açma da yok (tur gönderimi reddedilir)
+        return None
     paths = sw.paths_for(cfg.sid)
     state = sw.load_state(paths)
     prev = float(state.get("last_tour") or 0.0)
@@ -3554,6 +3678,11 @@ def _remote_stop(name: str, host: str, world: sw.World, sid: str, actor: str,
         _log_remote_denied(sid, actor, "stop", name, host, code, event="remote_too_old" if known else "target_denied")
         return {"ok": False, "error": (f"{host} does not support exact targeting (upgrade claudeops there)" if known
                                        else f"{host} capabilities unknown right now"), "code": code, "host": host}
+    if actor == "brain":      # beyin kutuda bekleyen oturumu kapatamaz (motorun kararı görünümden zaten süzülür)
+        waiting = _remote_waiting(row, _probe_facts(host, [name], 5.0)[1].get(name))
+        if waiting:
+            sw.log_event("close_refused_waiting", paths=sid, name=name, host=host, reason=waiting, kind="stop")
+            return _waiting_error(name, waiting, host=host)
     if rt is not None:
         if rt.destructive.get(host, 0) >= MAX_DESTRUCTIVE_PER_HOST:
             return {"ok": False, "error": f"one destructive action per host per tick ({host})",
@@ -3670,6 +3799,29 @@ def _defer_destructive(action: sw.Action, paths: Any, world: Optional[sw.World])
     return True
 
 
+def _requeue_waiting(action: sw.Action, prev: Dict[str, Any], world: Optional[sw.World], paths: Any) -> None:
+    """`_apply` son anda `waiting_for` ile reddettiği stop/respawn'ın izini geri yaz (`plan_tick` onu planlarken silmişti):
+    devir bekleyen kayıt (`ho_pending` ve varsa `ho_close`/`ho_pause`; süre baştan) ya da, devirsiz kapanışta, kutu
+    kapanınca yeniden denenecek kapanış isteği (`pause_close`; yalnız paused/done projede işlenir, gerisi düşer: boşta
+    durdurma kendiliğinden yeniden planlanır)."""
+    if action.kind not in ("stop", "respawn"):
+        return
+    name = action.name
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            if name in (prev.get("ho_pending") or {}):
+                state.setdefault("ho_pending", {})[name] = time.time()
+                for key in ("ho_close", "ho_pause"):
+                    if name in (prev.get(key) or {}):
+                        state.setdefault(key, {})[name] = prev[key][name]
+            elif action.kind == "stop":
+                sw.request_pause_close(state, (world.project_key(name) if world is not None else "") or name, time.time())
+            sw.save_state(state, paths)
+    except sw.LockTimeout as e:
+        diag_log("steward_requeue_waiting_failed", kind=action.kind, name=name, error=str(e))
+
+
 def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
            world: Optional[sw.World] = None, rt: Optional[_RemoteTick] = None) -> Dict[str, Any]:
     """Tek eylemi uygula. Kayıtlar `cfg.sid`'in deposuna; oturuma dokunan eylemler `_target` kapısından (kimlikli).
@@ -3690,6 +3842,10 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         denied = _target(name, "engine", projects, k, sid=cfg.sid, world=world)
         if denied is not None:
             return denied
+    if k in ("stop", "respawn") and not host:
+        held = _waiting_refusal([_running(name)], paths, k)
+        if held is not None:
+            return held
     if k == "handover":
         res = _remote_handover(name, host, rt, sid=cfg.sid, actor="engine") if host else _local_handover(name, cfg.sid, cfg.lang)
         return _undo_refused_handover(name, res, cfg.sid)
@@ -4002,6 +4158,14 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         sw.log_event("ho_halted", paths=paths, name=name, reason=action.reason,
                      phase=str(action.payload.get("phase") or ""), step=str(action.payload.get("step") or ""))
         return {"ok": True}
+    if k == "wait_notice":            # yalnız bildirim + kayıt: oturum uzun süredir onay/girdi kutusunda (dokunulmaz)
+        minutes, what = int(action.payload.get("minutes") or 0), action.reason[:80]
+        sw.log_event("wait_notice", paths=paths, name=name, reason=what, minutes=minutes)
+        text = (f"[{cfg.sid}] {name}: {minutes} dk'dır onay/girdi kutusunda bekliyor ({what}). Oturum kapatılmıyor; "
+                "terminalini açıp cevaplayın." if cfg.lang != "en" else
+                f"[{cfg.sid}] {name}: waiting on a dialog for {minutes} min ({what}). The session is not being closed; "
+                "open its terminal and answer.")
+        return {"ok": True, "notified": _notify(cfg, text)}
     if k == "handover_deferred":      # yalnız kayıt (oturuma dokunmaz): eşik devri meşgul/alt ajan yüzünden ertelendi
         sw.log_event("handover_deferred", paths=paths, name=name, reason=action.reason,
                      handover=str(action.payload.get("handover_reason") or ""))
@@ -4015,6 +4179,8 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
                 if state.get("tour_fail"):
                     state["tour_fail"] = 0
                     sw.save_state(state, paths)
+                return res
+            if res.get("code") in ("question_open", "waiting_for"):      # beyin kutuda: takılı giriş değil, yeniden açma sayacı artmaz
                 return res
             fails = int(state.get("tour_fail") or 0) + 1
             state["tour_fail"] = fails
@@ -4945,6 +5111,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
             _note_conflicts(ctx, idx, set(projects), t0)
             views = _collect_views(cfg, **rkw)
             world = _maintain_owned(views, projects, world, paths, sid, t0)     # L2: izlenen oturum kaydı (+ tek seferlik tohum)
+            world = _maintain_manual_adopt(views, projects, world, paths, sid, t0, cfg)  # boşta + açık iş: sormadan benimse (sahip 29 Kas)
             world = _maintain_manual_hold(views, projects, world, paths, sid, t0, cfg)   # L2: bayat kayıt -> sahibe "izleyeyim mi?"
             _check_outcomes(cfg, views, paths, t0)        # L5: önceki tick'lerin eylemleri gerçekten sonuç verdi mi
             if sw.load_state(paths).get("act_journal"):
@@ -5055,6 +5222,8 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                     _journal_done(paths, _journal_id(a))       # 'tamamlandı' (süreç ölmedi: istisna olsa da yeniden denenmez, hata her tick'te tekrarlanmasın)
                 if isinstance(res, dict) and res.get("code") == "destructive_budget":
                     _defer_destructive(a, paths, world)     # host'un bu tick'lik yıkıcı hakkı doldu: sonraki tick'e
+                if isinstance(res, dict) and res.get("code") == "waiting_for":
+                    _requeue_waiting(a, prev_state, world, paths)     # plandan sonra kutu açıldı: iz korunur
                 try:
                     _remember(a, res, ctx)
                 except Exception as e:      # kayıt hatası kalan eylemleri atlatmasın
@@ -5449,9 +5618,15 @@ def _quota_restore() -> None:
         pass
 
 
+def _quota_skip_waiting(sid: str, v: sw.SessionView) -> None:
+    """Sert kota kapatması onay/girdi kutusunda bekleyen oturumu atlar (kutu cevapsız kaybolmasın): yalnız kayıt."""
+    sw.log_event("quota_stop_skipped_waiting", paths=sid, name=v.name, reason=v.waiting_for,
+                 **({"host": v.host} if v.host != LOCAL_HOST_NAME else {}))
+
+
 def _quota_stop(reason: str, hard: bool = False) -> None:
     """Tüm AÇIK kimlikleri kapat: değnekçiler `shutdown_start` (çalışmayana devir, bitince kapat; `hard`: ayrıca kendi
-    oturumlarını HEMEN durdur). Reviewer kotadan MUAF (kapatılmaz)."""
+    oturumlarını HEMEN durdur; onay/girdi kutusunda bekleyen durdurulmaz). Reviewer kotadan MUAF (kapatılmaz)."""
     for sid in steward_ids():
         try:
             cfg = steward_config(sid)
@@ -5471,6 +5646,9 @@ def _quota_stop(reason: str, hard: bool = False) -> None:
                     for v in _collect_views(cfg):
                         if (v.running and v.cli in QUOTA_METERED_CLIS and v.name != cfg.brain_name
                                 and world.session_class(v.name, v.blueprint) == "own"):
+                            if v.waiting_for:
+                                _quota_skip_waiting(sid, v)
+                                continue
                             try:
                                 _apply(sw.Action("stop", v.name, "quota-hard"), cfg, projects, world)
                             except Exception as e:
@@ -5488,6 +5666,9 @@ def _quota_stop(reason: str, hard: bool = False) -> None:
                 world = _world(sid, cfg, 0, _ownership_index())
                 for v in _collect_views(cfg):
                     if v.running and world.session_class(v.name, v.blueprint) == "own" or (v.running and v.name == cfg.brain_name):
+                        if v.waiting_for:
+                            _quota_skip_waiting(sid, v)
+                            continue
                         try:
                             _apply(sw.Action("stop", v.name, "quota-hard"), cfg, projects, world)
                         except Exception as e:
@@ -7743,7 +7924,8 @@ def _dialog_still_open(name: str) -> bool:
 
 def _restart_dialog_refusal(name: str, host: str, data: Dict[str, Any], sid: str) -> Optional[Dict[str, Any]]:
     """Restart önce DURDURUR: açık diyaloğu olan oturum durdurulursa soru cevapsız kaybolur. Yalnız insanın `force`u geçer
-    (`http_stop` ile aynı kural). Uzakta ölçüt host'un `question_open` olgusu; olgu alınamazsa engel yok."""
+    (`http_stop` ile aynı kural). Uzakta ölçüt host'un `question_open` ya da `waiting_for` olgusu (facts alınamazsa durum
+    satırının `waiting_for`u); ikisi de yoksa engel yok."""
     if bool(data.get("force")) and str(data.get("actor") or "") != "brain":
         return None
     blocked = None
@@ -7751,7 +7933,8 @@ def _restart_dialog_refusal(name: str, host: str, data: Dict[str, Any], sid: str
         _fresh, row, err = _remote_session(host, name, None, _world(sid), sid=sid, actor=str(data.get("actor") or ""), kind="stop")
         if err is None and row is not None:
             real = str(row.get("name") or name)
-            if (_probe_facts(host, [real], 5.0)[1].get(real) or {}).get("question_open") is True:
+            facts = _probe_facts(host, [real], 5.0)[1].get(real)
+            if (facts or {}).get("question_open") is True or _remote_waiting(row, facts):
                 blocked = {"ok": False, "error": "question_open", "code": "question_open", "name": real, "host": host}
     else:
         blocked = next(filter(None, (_dialog_refusal(s, sid) for s in _live_sessions(name, sid))), None)
@@ -7823,12 +8006,15 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
             proj = None
             actor = str(data.get("actor") or "")
             force = bool(data.get("force"))      # YALNIZ insan: ho'suz zorla kapat (sahip kuralı 2026-11-05: kapatırken mutlaka ho)
-            if real != cfg.brain_name and (actor == "brain" or not force):
+            held = _waiting_refusal(_live_sessions(name, sid), sid, "stop") if actor == "brain" else None
+            if held is None and real != cfg.brain_name and (actor == "brain" or not force):
                 try:
                     proj = _project_for_session(real, sw.load_projects(sid), _world(sid))
                 except Exception:
                     proj = None
-            if proj is not None and actor == "brain" and str(getattr(proj, "phase", "")) not in ("done", "paused"):
+            if held is not None:      # beyin kutuda bekleyen oturumu kapatamaz
+                res = held
+            elif proj is not None and actor == "brain" and str(getattr(proj, "phase", "")) not in ("done", "paused"):
                 # İŞİ VAR (planned/planning/idea): beyin kapatamaz. Bitti ise faz done/paused yapılır; kalan iş sahip
                 # kararıysa steward_ask_user ile sahibe SORULUR (sorusuz "sahipte" demek kapatma gerekçesi değil).
                 res = {"ok": False, "error": f"{proj.name} faz '{proj.phase}': işi var, kapatılamaz. Bitti ise önce "

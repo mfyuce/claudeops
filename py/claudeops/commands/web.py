@@ -1917,6 +1917,7 @@ def _status_payload() -> dict:
             "live_model": live_model,
             "live_effort": live_effort,
             "ucli_flags": _ucli_flags(s),
+            **web_steward.waiting_row_fields(s),
         })
 
     # Hiçbir AKTİF roster satırına bağlanamayan canlı session'lar (elle açılmış
@@ -1956,6 +1957,7 @@ def _status_payload() -> dict:
             "live_model": live_model,
             "live_effort": live_effort,
             "ucli_flags": _ucli_flags(s),
+            **web_steward.waiting_row_fields(s),
         })
 
     live_pids = {s.pid for s in all_live}
@@ -3122,9 +3124,11 @@ def _session_facts(names: List[str]) -> dict:
             text = str((get_provider(s.cli).last_exchange(s.cwd, s.sid) or {}).get("assistant") or "")
         except Exception:
             text = ""
-        question_open, owner_at = web_steward.owner_dialog_for(s.cwd, s.sid, s.cli, s.pid)
+        question_open, owner_at, waiting_for, waiting_since = web_steward.owner_dialog_for(s.cwd, s.sid, s.cli, s.pid)
         out[name] = {"running": True, "question_open": question_open,
                      "owner_input_age_s": max(0.0, time.time() - owner_at) if owner_at else None,
+                     "waiting_for": waiting_for,
+                     "waiting_age_s": max(0.0, time.time() - waiting_since) if waiting_since else None,
                      "started_age_s": max(0.0, time.time() - started) if started else None,
                      "subagent_active": sub, "shell_only_stale": web_steward._shell_only_stale(s.cli, s.sid),
                      "context_tokens": tokens,

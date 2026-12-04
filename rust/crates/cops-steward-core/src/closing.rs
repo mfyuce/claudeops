@@ -37,7 +37,8 @@ pub fn context_threshold(cfg: &Config, model: &str) -> i64 {
     all
 }
 
-/// Eşiği aşmış oturumun devri şimdi mi: (`go` | `defer` | `force`, neden).
+/// Eşiği aşmış oturumun devri şimdi mi: (`go` | `defer` | `force`, neden). Kullanıcı diyaloğu açıksa ya da süreç bir
+/// kutuda bekliyorsa (`waiting_for`) her zaman `defer` (tavan/zorlama da uygulanmaz).
 ///
 /// py: handover_defer_decision
 pub fn handover_defer_decision(
@@ -48,6 +49,12 @@ pub fn handover_defer_decision(
     tokens: Option<i64>,
     warn: i64,
 ) -> (&'static str, String) {
+    if v.question_open {
+        return ("defer", "question_open".to_string());
+    }
+    if !v.waiting_for.is_empty() {
+        return ("defer", "waiting_for".to_string());
+    }
     let why = [
         ("busy", v.busy == Some(true)),
         ("subagent_active", v.subagent_active),
@@ -118,7 +125,8 @@ pub fn shutdown_note_result(
         return Ok(false);
     }
     let retry_stage = if kind == "handover" { "wait" } else { "ho" };
-    if res.get("code").and_then(Value::as_str) == Some("destructive_budget") {
+    if matches!(res.get("code").and_then(Value::as_str), Some("destructive_budget" | "waiting_for")) {
+        // host'un yıkıcı hakkı doldu ya da oturum plandan sonra bir kutuda beklemeye başladı: hata değil erteleme
         set_stage(it, retry_stage);
         return Ok(true);
     }
@@ -177,7 +185,14 @@ impl Shutdown<'_> {
                     it.shift_remove("blocked");
                 }
             }
-            if v.busy != Some(true) && !v.subagent_active && !v.subagent_unknown && quiet && blocked.is_none() {
+            if v.busy != Some(true)
+                && !v.subagent_active
+                && !v.subagent_unknown
+                && quiet
+                && blocked.is_none()
+                && !v.question_open
+                && v.waiting_for.is_empty()
+            {
                 self.actions.push(Action::new("handover", name, "shutdown", Map::new()));
                 move_to(it, "ho", now);
                 it.shift_remove("ho_at");
@@ -195,7 +210,8 @@ impl Shutdown<'_> {
                 let since = it.get("ho_at").unwrap_or(at);
                 ready = v.last_activity >= pyc::to_float(since).ok_or_else(|| bad(since))?;
             }
-            if ready && v.busy != Some(true) {
+            // kutuda bekleyen durdurulmaz: süre dolarsa `ho_timeout`
+            if ready && v.busy != Some(true) && v.waiting_for.is_empty() {
                 if self.modes.get(name).and_then(Value::as_str) == Some("keep") {
                     move_to(it, "kept", now);
                 } else {

@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 633 | 153 | 480 | 0 |
-| test durumu (163 dosya) | 2027 | 115 | 1912 | 0 |
+| test durumu (164 dosya) | 2079 | 115 | 1964 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -2491,6 +2491,63 @@ Yok.
 | `test_steward_main_model.py::RemoteBlankModel.test_unknown_cli_keeps_old_behaviour` | 125 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 | `test_steward_main_model.py::RemoteBlankModel.test_respawn_sends_main_default` | 129 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 
+### `py/tests/test_steward_manual_adopt.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_steward_manual_adopt.py::Adopt.test_all_conditions_adopt_without_question` | 83 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_open_question_does_not_delay_and_is_listed_for_closing` | 95 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_boundaries_are_exactly_the_hold_duration` | 102 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_never_for_done_paused_only_task_or_remote_project` | 108 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_planning_phase_adopts` | 117 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_needs_closed_registered_name` | 120 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_exactly_one_manual_session` | 132 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_session_signals_fail_closed` | 139 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_recent_or_unreadable_directive_stamp` | 148 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_hold_record_required` | 154 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_open_work_required_and_unknown_is_no` | 163 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_confirmation_required` | 172 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_callbacks_only_for_candidates` | 181 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_drain_takes_nothing_new` | 187 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Adopt.test_observe_mode_reports_once_and_writes_no_ownership` | 190 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_negative_answer_blocks_that_name_forever` | 203 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_affirmative_or_other_session_does_not_block` | 212 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_refusal_found_in_merged_texts_and_unknown_format` | 219 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_other_project_answer_ignored` | 225 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_deferred_and_pending_answers_hold` | 230 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_block_list` | 235 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_later_no_untracks_and_never_readopts` | 241 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_no_before_adoption_or_motor_close_does_not_untrack` | 257 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_later_no_after_record_moved_blocks_only` | 264 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Refusals.test_revert_applies_in_observe_mode_too` | 273 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Override.test_clear_after_auto_adopt_means_owners_session` | 284 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Override.test_set_back_blocks_undone_name` | 296 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Override.test_set_same_name_keeps_adoption` | 300 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Override.test_ordinary_set_and_clear_unchanged` | 304 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Override.test_second_clear_does_not_hand_the_undone_name_back` | 313 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Override.test_stale_adoption_record_is_not_an_undo` | 326 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Override.test_block_list_no_duplicates_and_bounded` | 331 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Texts.test_notice_has_undo_command` | 342 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Texts.test_close_answer_is_neither_yes_nor_hold` | 351 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Texts.test_ask_texts_carry_the_recognised_marks` | 357 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Texts.test_motor_close_never_swallows_a_new_ask` | 364 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::IdleConfirmed.test_idle_with_old_owner_input` | 411 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::IdleConfirmed.test_unknown_or_closed_session` | 414 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::IdleConfirmed.test_record_must_say_idle` | 419 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::IdleConfirmed.test_owner_input_unknown_recent_or_dialog_open` | 426 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::IdleConfirmed.test_sibling_transcript_is_not_evidence` | 437 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::IdleConfirmed.test_current_conversation_needs_own_input_and_launch_sid_counts` | 442 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::IdleConfirmed.test_probe_error_is_no` | 452 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_adopts_once_notifies_once_closes_question` | 497 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_no_question_is_opened_when_conditions_hold_at_six_hours` | 514 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_conditions_not_met_keeps_old_question_path` | 520 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_observe_mode_writes_nothing` | 528 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_cli_clear_undoes_and_stays_undone` | 535 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_cli_set_back_undoes_and_stays_undone` | 547 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_later_owner_no_untracks` | 556 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_error_leaves_world_unchanged` | 570 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_manual_adopt.py::Apply.test_tick_runs_adoption_before_the_question` | 574 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+
 ### `py/tests/test_steward_open_dialog.py`
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
@@ -3058,9 +3115,9 @@ Yok.
 | `test_ucli_fresh_handover.py::ArchiveTest.test_moves_history_and_status_keeps_others` | 31 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
 | `test_ucli_fresh_handover.py::ArchiveTest.test_second_archive_does_not_overwrite` | 43 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
 | `test_ucli_fresh_handover.py::ArchiveTest.test_nothing_to_move_and_bad_names` | 50 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
-| `test_ucli_fresh_handover.py::StartFreshTest.test_fresh_ucli_archives` | 72 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
-| `test_ucli_fresh_handover.py::StartFreshTest.test_not_fresh_or_not_ucli_or_running_does_not` | 75 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
-| `test_ucli_fresh_handover.py::HandoverGateTest.test_ucli_handover_sends_message` | 82 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
+| `test_ucli_fresh_handover.py::StartFreshTest.test_fresh_ucli_archives` | 73 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
+| `test_ucli_fresh_handover.py::StartFreshTest.test_not_fresh_or_not_ucli_or_running_does_not` | 76 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
+| `test_ucli_fresh_handover.py::HandoverGateTest.test_ucli_handover_sends_message` | 83 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_ucli_git_flags.py`
 
