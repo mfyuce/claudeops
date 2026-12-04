@@ -1264,15 +1264,10 @@ Yazılan (`real/boot.rs`, `real/runtime.rs`):
   (harness `op_ucli_start_block` -> `web_agents._start_block`); bozma denemesinde (alan değeri ve hata sınıfı) 11 durum
   kırmızıya döndü.
 
-Bilinçli ayrışma (Python'dan sıkı): canlı sürdürme süreci ya da okunamayan süreç listesi kurtarmayı atlatır; Python
-koşulsuz koşar. Bedel: asılı kalmış yetim bir `--resume-approval` süreci açılış kurtarmasını (ve haftalık `expired`
-dönüşümünü) o süreç bitene dek erteler; günlükte görünür.
-
-Python hatası ADAYI (düzeltilmedi, karar cops/sahipte): servis `KillMode=process` olduğundan panel restart'ında
-sürdürme çocuğu (`start_new_session`) sağ kalır. Restart, `begin_resume` ile ucli'nin kartı `resumed` yapması arasındaki
-kısa aralığa denk gelirse Python'un kendi açılış kurtarması da kaydı `suspended`a çevirir ve aynı onay ikinci kez
-sürdürülebilir. Düzeltme Rust'taki canlılık denetiminin Python eşi olurdu (açılışta `--resume-approval` taşıyan süreç
-varsa kurtarmayı atla).
+4 Ara: Python açılışı da aynı kuralı uygular (`ucli_approval._recover_at_boot`; testler
+`py/tests/test_ucli_approval_boot.py`, Rust eşi `tests/boot.rs`). Canlı sürdürme süreci ya da okunamayan süreç listesi
+iki tarafta da kurtarmayı atlatır (`ucli_approval_recover_skipped`). Bedel: asılı kalmış yetim bir `--resume-approval`
+süreci açılış kurtarmasını (ve haftalık `expired` dönüşümünü) o süreç bitene dek erteler; günlükte görünür.
 
 28 Kas toplu maddesinin kompozisyon kökünde durumu (testle doğrulandı):
 - süreç başına tek `ModelSources` (`SpawnRuntime.models`), tek defter/arama/`--help` önbelleği: `tests/start.rs::

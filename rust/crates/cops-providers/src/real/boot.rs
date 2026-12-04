@@ -13,8 +13,8 @@
 //!   `/api/ucli/approvals` cevap + sürdürme yolunu devralıp Python'unki kapatıldığında sahip olur.
 //! - kanıt olsa da canlı bir sürdürme süreci görülürse (bu kullanıcıya ait, argv'sinde `--resume-approval` olan
 //!   herhangi bir süreç; `KillMode=process` ile panel restart'ından sağ çıkmış olanlar dahil) ya da süreç listesi
-//!   okunamazsa kurtarma HİÇ koşmaz (kapalı yön): `ucli_approval_recover_skipped`. Python bu denetimi yapmaz (bilinçli
-//!   sıkılık; `docs/rs-prov.md` "Açılış kurtarması").
+//!   okunamazsa kurtarma HİÇ koşmaz (kapalı yön): `ucli_approval_recover_skipped`. Python açılışı da aynı denetimi yapar
+//!   (`ucli_approval._recover_at_boot`; `docs/rs-prov.md` "Açılış kurtarması").
 //!
 //! Kalan tek aralık (`begin_resume` yazıldı, ucli henüz başlamadı) sahiplik şartıyla kapanır: sahip açılırken kendi
 //! sürdürmesi yoktur, başka sürdüren de olmamalıdır.

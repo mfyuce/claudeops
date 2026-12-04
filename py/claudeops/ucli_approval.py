@@ -250,6 +250,44 @@ def recover_resuming(now: Optional[float] = None, max_age: float = 7 * 86400) ->
     return n
 
 
+def _live_resumes(proc_root: str, uid: int) -> List[int]:
+    """`uid`e ait, argv'sinde `--resume-approval` (ya da `--resume-approval=...`) taşıyan süreçler. Okunurken biten süreç
+    atlanır; liste ya da bu kullanıcının bir sürecinin argv'si okunamazsa `OSError` (çağıran kapalı yöne düşer)."""
+    gone = (errno.ENOENT, errno.ESRCH)
+    found: List[int] = []
+    for name in os.listdir(proc_root):
+        if not (name.isascii() and name.isdigit()):
+            continue
+        path = os.path.join(proc_root, name)
+        try:
+            if os.lstat(path).st_uid != uid:
+                continue
+            with open(os.path.join(path, "cmdline"), "rb") as f:
+                raw = f.read(1 << 20)
+        except OSError as e:
+            if e.errno in gone:
+                continue
+            raise
+        if any(a == b"--resume-approval" or a.startswith(b"--resume-approval=") for a in raw.split(b"\0")):
+            found.append(int(name))
+    return sorted(found)
+
+
+def _recover_at_boot(proc_root: str = "/proc", uid: Optional[int] = None) -> int:
+    """Panel açılışı: `recover_resuming`, ama canlı sürdürme varsa (`KillMode=process` ile restart'tan sağ çıkar; aynı onay
+    ikinci kez sürmesin) ya da süreç listesi okunamıyorsa HİÇ koşmaz. Rust eşi: `real/boot.rs::recover_at_boot`."""
+    from .diaglog import diag_log
+    try:
+        pids = _live_resumes(proc_root, os.getuid() if uid is None else uid)
+    except OSError as e:
+        diag_log("ucli_approval_recover_skipped", reason="proc_unreadable", error=type(e).__name__)
+        return 0
+    if pids:
+        diag_log("ucli_approval_recover_skipped", reason="live_resume", pids=pids)
+        return 0
+    return recover_resuming()
+
+
 def parse_suspended(stdout: str) -> Optional[Dict[str, Any]]:
     """ucli stdout'unda `{"suspended":{id,state,resume}}` satırı (sondan arar); yoksa None."""
     for line in reversed((stdout or "").splitlines()):
