@@ -31,14 +31,44 @@ impl Key {
     }
 }
 
+/// Bir gönderimin neden olmadığı. Her durumda çağıranın görebileceği kadarıyla gönderim BAŞARISIZDIR; maske
+/// kaynaklı iki ret `Failed`den ayrı gösterilir (adlar Python `reason` / `send_refused_mask` ile).
+#[must_use]
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum PaneSendError {
+    /// Pane'in gizli girdi durumu bilinmiyor: hiçbir şey gönderilmedi (TBD#367).
+    MaskUnknown,
+    /// Pane gizli girdi bekliyor: hiçbir şey gönderilmedi.
+    Masked,
+    /// Diğer her hata (tmux hatası, zaman aşımı, geçersiz ad/metin/süre): metnin bir kısmı gitmiş olabilir.
+    Failed,
+}
+
+impl PaneSendError {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            PaneSendError::MaskUnknown => "mask_unknown",
+            PaneSendError::Masked => "masked",
+            PaneSendError::Failed => "send_failed",
+        }
+    }
+
+    /// Günlük olayına eklenen `reason` alanı. `Failed`de alan yok (olay Python'daki biçimde kalır).
+    fn diag_field(error: Option<Self>) -> Option<(&'static str, serde_json::Value)> {
+        error
+            .filter(|e| *e != PaneSendError::Failed)
+            .map(|e| ("reason", json!(e.as_str())))
+    }
+}
+
 /// Canlı pane ve saat. Hiçbir yöntem panik atmaz; her biri sınırlı sürede döner.
 pub trait Pane {
     /// Python `tmux_send_keys(name, text, settle_delay)`: metni TAM adlı oturuma yazar, `settle` saniye bekler, tek
-    /// Enter gönderir. true = hepsi başarılı. Metin argv'ye girmez; gizli girdi bekleyen ya da durumu bilinmeyen
-    /// pane'e hiçbir şey yazılmaz (false).
-    fn send_text(&self, name: &str, text: &str, settle: f64) -> bool;
-    /// Python `tmux_send_special_key`: TAM adlı oturuma tek tuş. true = tmux kabul etti.
-    fn send_key(&self, name: &str, key: Key) -> bool;
+    /// Enter gönderir. `Ok` = hepsi başarılı. Metin argv'ye girmez; gizli girdi bekleyen ya da durumu bilinmeyen
+    /// pane'e hiçbir şey yazılmaz ([`PaneSendError::Masked`] / [`PaneSendError::MaskUnknown`]).
+    fn send_text(&self, name: &str, text: &str, settle: f64) -> Result<(), PaneSendError>;
+    /// Python `tmux_send_special_key`: TAM adlı oturuma tek tuş. `Ok` = tmux kabul etti.
+    fn send_key(&self, name: &str, key: Key) -> Result<(), PaneSendError>;
     /// Python `tmux_capture(name, lines=)`: görünür alan + `lines` satır geçmiş, ANSI KORUNMUŞ. Hata, zaman aşımı,
     /// oturum yok ya da UTF-8 olmayan çıktı = None.
     fn capture(&self, name: &str, lines: u32) -> Option<String>;
@@ -118,10 +148,14 @@ pub enum SwitchOutcome {
     DialogOpen,
     /// Ekran okunamadı ya da boş giriş kutusu görülmedi: gönderilmedi.
     Unreadable,
-    /// Komut gönderilemedi (metin kutuda kalmış olabilir): bekleme yok, tuş yok.
-    SendFailed,
-    /// Gönderildi ama sonuç doğrulanamadı ya da diyalog açık kaldı.
-    Unconfirmed { confirmed: bool },
+    /// Komut gönderilemedi (`Failed`de metin kutuda kalmış olabilir): bekleme yok, tuş yok.
+    SendFailed(PaneSendError),
+    /// Gönderildi ama sonuç doğrulanamadı ya da diyalog açık kaldı. `key_error`: onay Enter'ı gönderilemediyse
+    /// nedeni.
+    Unconfirmed {
+        confirmed: bool,
+        key_error: Option<PaneSendError>,
+    },
 }
 
 impl SwitchOutcome {
@@ -133,7 +167,17 @@ impl SwitchOutcome {
         )
     }
 
-    /// Python değeri (`Unsupported` = None).
+    /// Gönderim yapılamadıysa nedeni (komut ya da onay Enter'ı).
+    pub fn send_error(self) -> Option<PaneSendError> {
+        match self {
+            SwitchOutcome::SendFailed(e) => Some(e),
+            SwitchOutcome::Unconfirmed { key_error, .. } => key_error,
+            _ => None,
+        }
+    }
+
+    /// Python değeri (`Unsupported` = None). Maske kaynaklı komut reddi `mask_unknown` / `masked` (Python bu yolda
+    /// maske denetlemez: bilinçli ayrışma).
     pub fn as_str(self) -> Option<&'static str> {
         Some(match self {
             SwitchOutcome::Unsupported => return None,
@@ -142,7 +186,7 @@ impl SwitchOutcome {
             SwitchOutcome::Draft => "draft",
             SwitchOutcome::DialogOpen => "dialog",
             SwitchOutcome::Unreadable => "unreadable",
-            SwitchOutcome::SendFailed => "send_failed",
+            SwitchOutcome::SendFailed(e) => e.as_str(),
             SwitchOutcome::Unconfirmed { .. } => "unconfirmed",
         })
     }
@@ -156,8 +200,8 @@ pub enum DismissOutcome {
     NotSeen,
     /// Reddedildi ve kapandığı doğrulandı.
     Closed,
-    /// Açık kalmış olabilir (günlüğe yazılır).
-    LeftOpen,
+    /// Açık kalmış olabilir (günlüğe yazılır). `key_error`: bir tuş gönderilemediyse nedeni.
+    LeftOpen { key_error: Option<PaneSendError> },
 }
 
 impl DismissOutcome {
@@ -165,7 +209,7 @@ impl DismissOutcome {
         match self {
             DismissOutcome::NotSeen => None,
             DismissOutcome::Closed => Some("done"),
-            DismissOutcome::LeftOpen => Some("unconfirmed"),
+            DismissOutcome::LeftOpen { .. } => Some("unconfirmed"),
         }
     }
 }
@@ -328,14 +372,16 @@ impl Run<'_> {
     }
 
     fn give_up(&self, result: SwitchOutcome, stage: &str) -> SwitchOutcome {
+        let mut fields = vec![
+            ("name", json!(self.name)),
+            ("command", json!(&self.switch.command)),
+            ("result", json!(result.as_str())),
+            ("stage", json!(stage)),
+        ];
+        fields.extend(PaneSendError::diag_field(result.send_error()));
         self.pane.diag(&Diag {
             event: "live_switch_not_done",
-            fields: vec![
-                ("name", json!(self.name)),
-                ("command", json!(&self.switch.command)),
-                ("result", json!(result.as_str())),
-                ("stage", json!(stage)),
-            ],
+            fields,
         });
         result
     }
@@ -350,8 +396,11 @@ impl Run<'_> {
                 && label_matches(&d.label, self.switch.target)
             {
                 self.confirmed = true;
-                if !self.pane.send_key(self.name, Key::Enter) {
-                    let out = SwitchOutcome::Unconfirmed { confirmed: true };
+                if let Err(e) = self.pane.send_key(self.name, Key::Enter) {
+                    let out = SwitchOutcome::Unconfirmed {
+                        confirmed: true,
+                        key_error: Some(e),
+                    };
                     return Some(self.give_up(out, "confirm_key"));
                 }
             }
@@ -385,8 +434,8 @@ fn run_switch(pane: &dyn Pane, name: &str, switch: Switch<'_>) -> SwitchOutcome 
         return run.give_up(out, "precheck");
     }
     run.seen = before.as_deref().map_or(0, |raw| run.count(raw));
-    if !pane.send_text(name, &run.switch.command, 0.0) {
-        return run.give_up(SwitchOutcome::SendFailed, "command");
+    if let Err(e) = pane.send_text(name, &run.switch.command, 0.0) {
+        return run.give_up(SwitchOutcome::SendFailed(e), "command");
     }
     let deadline = pane.monotonic() + run.switch.timeout;
     while pane.monotonic() < deadline {
@@ -405,6 +454,7 @@ fn run_switch(pane: &dyn Pane, name: &str, switch: Switch<'_>) -> SwitchOutcome 
     out.unwrap_or_else(|| {
         let failed = SwitchOutcome::Unconfirmed {
             confirmed: run.confirmed,
+            key_error: None,
         };
         run.give_up(failed, "timeout")
     })
@@ -512,33 +562,35 @@ impl Cli {
         if self != Cli::Claude {
             return DismissOutcome::NotSeen;
         }
-        let stuck = |stage: &str| {
+        let stuck = |stage: &str, key_error: Option<PaneSendError>| {
+            let mut fields = vec![("name", json!(name)), ("stage", json!(stage))];
+            fields.extend(PaneSendError::diag_field(key_error));
             pane.diag(&Diag {
                 event: "stray_dialog_left_open",
-                fields: vec![("name", json!(name)), ("stage", json!(stage))],
+                fields,
             });
-            DismissOutcome::LeftOpen
+            DismissOutcome::LeftOpen { key_error }
         };
         let deadline = pane.monotonic() + STRAY_DIALOG_TIMEOUT_SECONDS;
         while pane.monotonic() < deadline {
             if let (_, Some(dialog)) = read_dialog(pane, name) {
                 if !dialog.on_no {
-                    if !pane.send_key(name, Key::Down) {
-                        return stuck("down_key");
+                    if let Err(e) = pane.send_key(name, Key::Down) {
+                        return stuck("down_key", Some(e));
                     }
                     pane.sleep(STRAY_DIALOG_KEY_GAP_SECONDS);
                     match read_dialog(pane, name).1 {
                         Some(m) if m.title == dialog.title && m.on_no => {}
-                        _ => return stuck("cursor"),
+                        _ => return stuck("cursor", None),
                     }
                 }
-                if !pane.send_key(name, Key::Enter) {
-                    return stuck("enter_key");
+                if let Err(e) = pane.send_key(name, Key::Enter) {
+                    return stuck("enter_key", Some(e));
                 }
                 pane.sleep(STRAY_DIALOG_POLL_SECONDS);
                 return match read_dialog(pane, name) {
                     (true, None) => DismissOutcome::Closed,
-                    _ => stuck("still_open"),
+                    _ => stuck("still_open", None),
                 };
             }
             pane.sleep(STRAY_DIALOG_POLL_SECONDS);

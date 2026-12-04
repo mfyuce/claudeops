@@ -10,15 +10,15 @@
 //! - `capture` `capture-pane -e -p -S -N`: ANSI korunur (temizlik çekirdekte, `tui::strip_ansi`), pane copy-mode'a
 //!   SOKULMAZ, çıktı Python `text=True` gibi çözülür (UTF-8 değilse None, `\r\n`/`\r` -> `\n`).
 //!
-//! Hiçbir yöntem panik atmaz. `settle` NaN, sonsuz ya da `Duration`a sığmazsa gönderim yapılmaz (false; Python NaN/inf'te
+//! Hiçbir yöntem panik atmaz. `settle` NaN, sonsuz ya da `Duration`a sığmazsa gönderim yapılmaz (`Failed`; Python NaN/inf'te
 //! metni yapıştırıp Enter'sız düşer ya da boş metinde Enter gönderir; çağıranlar yalnız
 //! [`crate::Cli::input_settle_delay`] sabitlerini verir).
 
 use crate::real::launch::SystemClock;
 use crate::spawn_exec::{Clock, DiagSink};
-use crate::tui::{Key, Pane};
+use crate::tui::{Key, Pane, PaneSendError};
 use crate::Diag;
-use cops_tmux::{MaskGuard, Tmux};
+use cops_tmux::{MaskGuard, Tmux, TmuxError};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -72,20 +72,32 @@ pub fn settle_duration(settle: f64) -> Option<Duration> {
     Duration::try_from_secs_f64(settle).ok()
 }
 
+fn send_error(error: TmuxError) -> PaneSendError {
+    match error {
+        TmuxError::MaskUnknown => PaneSendError::MaskUnknown,
+        TmuxError::Masked => PaneSendError::Masked,
+        TmuxError::Io(_)
+        | TmuxError::Timeout
+        | TmuxError::Failed { .. }
+        | TmuxError::BadOutput
+        | TmuxError::BadArgument(_) => PaneSendError::Failed,
+    }
+}
+
 impl Pane for TmuxPane {
-    fn send_text(&self, name: &str, text: &str, settle: f64) -> bool {
+    fn send_text(&self, name: &str, text: &str, settle: f64) -> Result<(), PaneSendError> {
         let Some(settle) = settle_duration(settle) else {
-            return false;
+            return Err(PaneSendError::Failed);
         };
         self.tmux
             .send_text(name, text, settle, MaskGuard::RefuseMasked)
-            .is_ok()
+            .map_err(send_error)
     }
 
-    fn send_key(&self, name: &str, key: Key) -> bool {
+    fn send_key(&self, name: &str, key: Key) -> Result<(), PaneSendError> {
         self.tmux
             .send_special_key(name, key.name(), MaskGuard::RefuseMasked)
-            .is_ok()
+            .map_err(send_error)
     }
 
     fn capture(&self, name: &str, lines: u32) -> Option<String> {
@@ -124,11 +136,11 @@ mod tests {
 
     #[test]
     fn invalid_settle_sends_nothing_and_sleep_ignores_bad_values() {
-        // Sunucu yok: geçersiz `settle` tmux'a hiç gitmeden false; geçerli değer de sunucu olmadığı için false.
+        // Sunucu yok: geçersiz `settle` tmux'a hiç gitmeden `Failed`.
         let dir = tempfile::tempdir().unwrap();
         let p = TmuxPane::new(Tmux::with_socket("cxpane-yok").tmpdir(dir.path()));
         for s in [f64::NAN, f64::INFINITY, 1e300] {
-            assert!(!p.send_text("x", "metin", s));
+            assert_eq!(p.send_text("x", "metin", s), Err(PaneSendError::Failed));
         }
         let t0 = p.monotonic();
         for s in [f64::NAN, -1.0, f64::NEG_INFINITY, f64::INFINITY, 1e300, 0.0] {

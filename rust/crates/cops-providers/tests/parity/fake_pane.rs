@@ -2,7 +2,7 @@
 
 #![allow(dead_code)] // iki test ikilisi farklı yardımcıları kullanır
 
-use cops_providers::{Diag, Key, Pane};
+use cops_providers::{Diag, Key, Pane, PaneSendError};
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
 
@@ -10,9 +10,9 @@ use std::cell::{Cell, RefCell};
 pub struct Script {
     /// Sıradaki yakalamalar (None = okunamadı); bitince sonuncu tekrar eder, boşsa hep None.
     pub screens: Vec<Option<String>>,
-    pub send_ok: bool,
-    /// Tuş gönderimlerinin sonuçları; bitince true.
-    pub keys: Vec<bool>,
+    pub send: Result<(), PaneSendError>,
+    /// Tuş gönderimlerinin sonuçları; bitince `Ok`.
+    pub keys: Vec<Result<(), PaneSendError>>,
     pub t0: f64,
     pub send_cost: f64,
     pub capture_cost: f64,
@@ -22,7 +22,7 @@ impl Default for Script {
     fn default() -> Self {
         Script {
             screens: Vec::new(),
-            send_ok: true,
+            send: Ok(()),
             keys: Vec::new(),
             t0: 1000.0,
             send_cost: 0.0,
@@ -102,16 +102,16 @@ fn bits(x: f64) -> i64 {
 }
 
 impl Pane for FakePane {
-    fn send_text(&self, name: &str, text: &str, settle: f64) -> bool {
+    fn send_text(&self, name: &str, text: &str, settle: f64) -> Result<(), PaneSendError> {
         self.push(json!(["send_text", name, text, bits(settle)]));
         self.advance(self.script.send_cost);
-        self.script.send_ok
+        self.script.send
     }
 
-    fn send_key(&self, name: &str, key: Key) -> bool {
+    fn send_key(&self, name: &str, key: Key) -> Result<(), PaneSendError> {
         self.push(json!(["key", name, key.name()]));
         let i = self.key_calls.replace(self.key_calls.get() + 1);
-        self.script.keys.get(i).copied().unwrap_or(true)
+        self.script.keys.get(i).copied().unwrap_or(Ok(()))
     }
 
     fn capture(&self, name: &str, lines: u32) -> Option<String> {
