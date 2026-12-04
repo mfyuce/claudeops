@@ -85,7 +85,9 @@ class InvalidCountsNeverLowerTheSpend(_Ledger):
             ucli_cost.reserve("s", base=self.base)      # tavan kapalı: denetim yok
 
     def test_torn_lines_null_counts_and_old_files_do_not_block(self):
-        self.put("a.jsonl", _line({"prompt_tokens": 10, "cached_tokens": None}) + '{"t": 5, "usage": {"prompt_to\n[]\n{"usage": null}\n')
+        # yarım yazım yalnız satır sonusuz SON satırda olabilir (satır sonlu bozuk satır TBD#397 madde 5 ile tavanı kapatır:
+        # `test_rsprov_cost_unparsable.py`)
+        self.put("a.jsonl", _line({"prompt_tokens": 10, "cached_tokens": None}) + '[]\n{"usage": null}\n\n{"t": 5, "usage": {"prompt_to')
         old = self.put("old.jsonl", '{"t": 1, "usage": {"prompt_tokens": -1}}\n')
         os.utime(old, (time.time() - 3 * 86400,) * 2)
         with self.cap(10.0):

@@ -22,7 +22,8 @@ from claudeops.providers import ucli_provider as up  # noqa: E402
 
 
 def _old_scan(path, model, since_ms, write_mult):
-    """`review._scan_usage`ın 285c91e4'teki hâli (tek pencere); karşılaştırma için DONDURULMUŞ, güncellenmez."""
+    """`review._scan_usage`ın 285c91e4'teki hâli (tek pencere); karşılaştırma için DONDURULMUŞ. Tek ek: TBD#397 madde 5
+    (4 Ara, sahip): satır sonlu ama ayrıştırılamayan satır sorun olur (`complete` satırları)."""
     pi, po, pr, pw = rv.anthropic_price(model or "opus-5-5")
     tot = 0.0
     problem = ""
@@ -38,15 +39,23 @@ def _old_scan(path, model, since_ms, write_mult):
             raise
         with f:
             for raw in f:
+                complete = raw.endswith(b"\n")
                 try:
                     line = raw.decode("utf-8")
                 except UnicodeDecodeError:
                     rv._log_bad("usage.line", path)
+                    if complete:
+                        problem = "ayrıştırılamayan satır"
                     continue
                 try:
                     rec = json.loads(line)
                     if not isinstance(rec, dict):
                         continue
+                except json.JSONDecodeError:
+                    if complete and line.strip(" \t\n\r"):
+                        problem = "ayrıştırılamayan satır"
+                        rv._log_bad("usage.line", path)
+                    continue
                 except (ValueError, RecursionError):
                     continue
                 if not model and rec.get("event") == "task_start" and rec.get("model"):
