@@ -11,7 +11,8 @@ docker'ı ARTIK BAŞLATMAZ ve bu modül kalkar. Çıkış kontrol listesi TBD#88
 
 Tasarım (neden böyle):
 - SPAWN YOLU HİÇBİR ZAMAN İMAJ ÇEKMEZ ve uzun beklemez (panel isteği bir `docker pull`a asılı kalmasın).
-  Hızlı yol: kayıtlı portta `/healthz` cevap veriyorsa adres hazırdır (docker CLI'ya bile dokunmadan, ms).
+  Her spawn'da TEK `docker container inspect`: adres yalnız kendi etiketli kapsayıcımız çalışıyor ve portu yayınlıyorsa,
+  `/healthz` de 200 ise verilir (kayıtlı porttaki herhangi bir dinleyiciye güvenilmez: çok kullanıcılı makine, TBD#397).
   Kapsayıcı var ama duruyorsa `docker start` + en çok birkaç sn bekleme. Hiç yoksa kurulum (imaj çekmek dakikalar
   sürebilir) AYRI bir süreçte başlar (`provision`); o spawn aramasız açılır, sonrakiler adresi alır.
 - Tek kapsayıcı, kullanıcıya özel ad (`claudeops-searxng-<kullanıcı>`: docker daemon makine-geneli, makine
@@ -549,11 +550,10 @@ def ensure_search_url(session_name: str = "") -> Optional[str]:
 
 
 def _ensure(session_name: str) -> Optional[str]:
-    port = _int(_read_state().get("port"))
-    if port and healthy(port):
-        return search_url(port)
+    # Kayıtlı portta `/healthz` 200 dönmesi o portu BİZİM tuttuğumuzu göstermez (çok kullanıcılı makine; TBD#397 madde 6):
+    # adres yalnız kendi etiketli kapsayıcımız ÇALIŞIYOR ve portu yayınlıyorsa verilir. Bunu yalnız docker söyler.
     if preview.active():
-        return None                       # kuru çalıştırma docker'a dokunmaz: yalnız ŞU AN cevap veren adres
+        return None                       # kuru çalıştırma docker'a dokunmaz: portun sahibi bilinemez
     if _now() < _down_until:
         return None                       # docker yakın zamanda kullanılamıyordu; her spawn'da yeniden yoklama
     box = inspect_box()
@@ -571,7 +571,8 @@ def _ensure(session_name: str) -> Optional[str]:
             return None
         diag_log("searxng_started", name=session_name, port=box.port)
     if _wait_healthy(box.port, READY_WAIT_S):
-        _update_state(port=box.port)
+        if _int(_read_state().get("port")) != box.port:
+            _update_state(port=box.port)
         return search_url(box.port)
     diag_log("searxng_not_ready", name=session_name, port=box.port, status=box.status)
     if box.status in ("restarting", "dead"):
