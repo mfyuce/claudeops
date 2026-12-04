@@ -1,0 +1,17 @@
+# Süreç öldürme/sinyal yasağı, TÜM çalışma alanı (ders H1, CLAUDE: yalnız kill.py). Rust'ta kill yolu YOK; ileride eklenirse
+# ön şart `ProcId` + `ProcFs::verify`. İzinli yerler tek tek `#[allow(clippy::disallowed_methods)]` + gerekçe taşır.
+# Bir crate'e ayrı `clippy.toml` EKLEME: bu dosyayı gölgeler (`cops-procscan/tests/signal_hygiene.rs` denetler).
+# `allow-invalid`: yol o an çözülmüyorsa (tokio `process` özelliği kapalı) uyarı çıkmasın.
+disallowed-methods = [
+    { path = "libc::kill", reason = "sinyal yasak: süreç öldürme claudeops kill modülünün işi (ProcId doğrulamasıyla)" },
+    { path = "libc::killpg", reason = "süreç grubu öldürme yasak" },
+    { path = "libc::tgkill", reason = "sinyal yasak" },
+    { path = "libc::raise", reason = "sinyal yasak" },
+    { path = "libc::pthread_kill", reason = "sinyal yasak" },
+    { path = "libc::sigqueue", reason = "sinyal yasak" },
+    { path = "libc::pthread_sigqueue", reason = "sinyal yasak" },
+    { path = "libc::syscall", reason = "ham sistem çağrısı yasak (SYS_kill, SYS_pidfd_send_signal lint'ten kaçar)" },
+    { path = "std::process::Child::kill", reason = "yalnız kendi başlattığımız çocuk; gerekçeli allow ister" },
+    { path = "tokio::process::Child::kill", reason = "yalnız kendi başlattığımız çocuk; gerekçeli allow ister", allow-invalid = true },
+    { path = "tokio::process::Child::start_kill", reason = "yalnız kendi başlattığımız çocuk; gerekçeli allow ister", allow-invalid = true },
+]

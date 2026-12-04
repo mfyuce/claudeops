@@ -127,7 +127,7 @@ MODES = ("observe", "act")
 # observe'da UYGULANMAYAN (yalnız `would:<kind>` olarak kaydedilen) eylemler: canlı oturuma dokunanlar.
 # ask_user / idea / set_phase / kart yenileme observe'da da çalışır (kayıt tutar, oturuma dokunmaz).
 SUBAGENT_QUIET_SECONDS = 90.0    # alt ajan transkripti bu kadar sessizse bitmiş sayılır (cevap iletimi bekletilir)
-OBSERVE_SKIPPED = ("todo_triage", "auto_answer", "handover", "respawn", "start", "stop", "deliver_answer", "deliver_job", "deliver_lesson", "deliver_findings", "tour", "nudge", "keepwarm", "idle_nudge", "idle_close", "no_work_reopen", "owner_todo_move")
+OBSERVE_SKIPPED = ("todo_triage", "auto_answer", "handover", "respawn", "start", "stop", "deliver_answer", "deliver_job", "deliver_lesson", "deliver_findings", "tour", "nudge", "keepwarm", "idle_nudge", "idle_close", "no_work_reopen", "owner_todo_move", "manual_adopt")
 OBSERVE_DEDUP_SECONDS = 6 * 3600   # aynı (tür, ad, soru) `would:` kaydı bu sürede bir kez yazılır
 
 # Oturum yanıtlarında aranan işaretler — protokol/parse sözleşmesi, yerelleştirilmez
@@ -278,6 +278,8 @@ class SessionView:
     shell_only_stale: bool = False      # claude: tur bitmiş, yalnız kabuk/Monitor 30 dk'dan uzun açık (TBD#442 a): yönerge/dürtü/teslim gider, devir/kapatma bekler
     question_open: bool = False         # claude: sahibe sorulan diyalog (AskUserQuestion/plan onayı) cevap bekliyor: tuş basılmaz, kapatılmaz
     owner_input_at: float = 0.0         # claude: son diyalog cevabı ya da kullanıcı yazısı (epoch, 0 = bilinmiyor)
+    waiting_for: str = ""               # claude süreç kaydının `waitingFor`u (izin kutusu, diyalog...): boş değilse oturum kapatılmaz/yeniden açılmaz
+    waiting_since: float = 0.0          # o bekleyişin başlangıcı (kaydın `statusUpdatedAt`i, epoch sn; 0 = bilinmiyor)
 
     @property
     def project(self) -> str:
@@ -288,6 +290,7 @@ class SessionView:
 class Action:
     kind: str       # handover | respawn | start | stop | directive | deliver_answer | deliver_job | deliver_lesson | deliver_findings | ask_user | idea
                     # | set_phase | tour | handover_deferred (yalnız kayıt: eşik devri ertelendi, oturuma dokunmaz)
+                    # | wait_notice (oturum `WAIT_NOTICE_SECONDS`tir onay/girdi kutusunda: sahibe bildirim + kayıt, oturuma dokunmaz)
                     # | ho_halted (yalnız kayıt: devir gönderilmiş proje paused/done oldu, yeniden AÇILMADI, oturum devir notuyla kalır)
     name: str = ""  # oturum/proje adı ("" = genel)
     reason: str = ""
@@ -1260,8 +1263,8 @@ def find_answered_duplicate(questions: List["Question"], project: str, text: str
     for q in questions:
         if q.status != "answered" or q.project != project or not q.answered_at:
             continue
-        if now - q.answered_at > REASK_WINDOW_SECONDS:
-            continue
+        if now - q.answered_at > REASK_WINDOW_SECONDS or q.answer == OWNED_AUTO_ADOPT_ANSWER:
+            continue   # motorun kapattığı izleme sorusu sahip cevabı değil: yeni oturum için soru yutulmasın
         if "anlamad" in q.answer.lower() or "understand" in q.answer.lower():
             continue   # "anlamadım, ayrıntılı sor" = sahibi yeniden sorulmasını istedi
         theirs = _words(q.text)
@@ -3606,6 +3609,9 @@ def update_owned(owned: Dict[str, str], views: List["SessionView"], world: "Worl
 
 OWNED_ADOPT_SOURCE = "owned_adopt"          # "elle açılan oturumu izleyeyim mi?" sorusunun `source`u (cevabı oturuma iletilmez)
 MANUAL_HOLD_ASK_SECONDS = 6 * 3600          # izlenen ad kapalı + sahibin elle açtığı TEK oturum bu kadar sürünce sahibe sorulur
+MANUAL_ASK_MARKS = ("sizin açtığınız '", "your own session '")     # o sorunun metninde elle açılan oturum adının önündeki kalıp (tr, en)
+OWNED_AUTO_ADOPT_ANSWER = "(motor) oturum kendiliğinden izlemeye alındı; bu soru kapatıldı."   # sahip cevabı DEĞİL: ne olumlu ne ret sayılır
+MANUAL_BLOCK_KEEP = 50          # proje başına "kendiliğinden benimsenmez" ad listesinin üst sınırı
 
 
 def manual_hold_step(hold: Dict[str, Any], views: List["SessionView"], world: "World", projects: Dict[str, "Project"],
@@ -3658,6 +3664,199 @@ def manual_hold_step(hold: Dict[str, Any], views: List["SessionView"], world: "W
         if proj not in keep:
             out.pop(proj, None)
     return out, asks, resolved
+
+
+# ── boşta kalan elle açılmış oturumu benimseme (sahip 29 Kas: "sesim iş varsa yapmalı") ──────────────────────────
+
+def _manual_refusal(q: "Question", session: str) -> bool:
+    """`q` sahibin `session` için "izlenmesin" kaydı mı: izleme sorusu (metin ya da önceki/ek metinleri o adı anıyor; adı hiç
+    ayırt edilemeyen `owned_adopt` kaynaklı soru projedeki HER ad için) ertelenmiş ya da açıkça olumlu OLMAYAN cevap almış.
+    Değnekçinin kendi kapatma cevabı sayılmaz. SAF."""
+    texts = [q.text, *(q.prev_texts or []), *(q.extra_texts or [])]
+    about = any(m + session + "'" in t for t in texts for m in MANUAL_ASK_MARKS)
+    named = any(m in t for t in texts for m in MANUAL_ASK_MARKS)
+    if not about and (named or q.source != OWNED_ADOPT_SOURCE):
+        return False
+    if q.status == "open":
+        return bool(q.deferred_until)
+    return q.answer != OWNED_AUTO_ADOPT_ANSWER and not (is_open_answer(q.answer) and not is_negative_answer(q.answer))
+
+
+def manual_adopt_blocked(state: Dict[str, Any], project: str, session: str) -> bool:
+    """`state.manual_block` ({proje: [ad]}): geri alınmış ad. Okunamayan kayıt = engelli (kapalı taraf). SAF."""
+    block = state.get("manual_block")
+    if block is None:
+        return False
+    if not isinstance(block, dict):
+        return True
+    names = block.get(project)
+    if names is None:
+        return False
+    return not isinstance(names, list) or session in names
+
+
+def _block_manual(state: Dict[str, Any], project: str, session: str) -> None:
+    """`session`ı `state.manual_block`a ekler (iç içe belgeler kopyalanır: çağıranın sığ kopyası yeter)."""
+    block = dict(state["manual_block"]) if isinstance(state.get("manual_block"), dict) else {}
+    old = block.get(project)
+    names = [n for n in old if n != session] if isinstance(old, list) else []
+    block[project] = (names + [session])[-MANUAL_BLOCK_KEEP:]
+    state["manual_block"] = block
+
+
+def owned_override(state: Dict[str, Any], project: str, session: Optional[str]) -> Tuple[Dict[str, Any], str]:
+    """`cops steward owned set|clear` (`session` None = clear) → (yeni durum, kendiliğinden benimsenmesi engellenen ad ya da "").
+    Kendiliğinden benimsemeyi geri almada (`manual_adopted` kaydındaki ad hâlâ izlenen ad) `clear` kaydı SİLMEZ, "" yazar:
+    oturum yine sahibindir, "ilk görüşte tek oturum benimsenir" kuralı onu geri almaz; o "" kaydı (`manual_undone`) ikinci bir
+    `clear` ile de silinmez (`set` kaldırır). Başka `clear` eskisi gibi siler. `clear` ile ya da geri almada izlemeden çıkan ad
+    bir daha boşta kaldı diye benimsenmez. SAF."""
+    st = dict(state)
+    owned = dict(st.get("owned") or {})
+    prev = str(owned.get(project) or "")
+    adopted = dict(st["manual_adopted"]) if isinstance(st.get("manual_adopted"), dict) else {}
+    rec = adopted.get(project)
+    changed = session != prev
+    undo = changed and bool(prev) and isinstance(rec, dict) and rec.get("session") == prev
+    undone = list(st["manual_undone"]) if isinstance(st.get("manual_undone"), list) else []
+    keep = undo or (not prev and project in owned and project in undone)
+    if session is not None:
+        owned[project] = session
+    elif keep:
+        owned[project] = ""
+    else:
+        owned.pop(project, None)
+    blocked = prev if prev and changed and (session is None or undo) else ""
+    if blocked:
+        _block_manual(st, project, blocked)
+    if changed and project in adopted:
+        adopted.pop(project)
+        st["manual_adopted"] = adopted
+    marked = session is None and keep
+    if marked != (project in undone):
+        st["manual_undone"] = [p for p in undone if p != project] + ([project] if marked else [])
+    st["owned"] = owned
+    return st, blocked
+
+
+def manual_adopt_notice(project: str, prev: str, session: str, open_work: int, sid: str = "default", lang: str = "tr") -> str:
+    """Sahibe tek bildirimin gövdesi (geri alma komutuyla). SAF."""
+    hours = MANUAL_HOLD_ASK_SECONDS // 3600
+    cmd = f"py/cops steward{'' if sid == 'default' else ' -s ' + sid} owned clear {project}"
+    if lang == "en":
+        return (f"{project}: the registered session '{prev}' is not running; your own session '{session}' has been idle for {hours}+ h "
+                f"and TODO has {open_work} open item(s), so the steward now tracks '{session}'.\n→ undo: {cmd}")
+    return (f"{project}: kayıtlı oturum '{prev}' çalışmıyor; elle açtığınız '{session}' {hours}+ saattir boşta ve TODO'da {open_work} "
+            f"açık iş var: değnekçi artık '{session}' oturumunu izliyor.\n→ geri al: {cmd}")
+
+
+def _manual_adopt_candidate(state: Dict[str, Any], views: List["SessionView"], world: "World", name: str, proj: "Project",
+                            questions: List["Question"], now: float, open_work: Optional[Callable[[str], Optional[int]]],
+                            idle_confirmed: Optional[Callable[[str], bool]]) -> Optional["Action"]:
+    """`manual_adopt_step`in tek proje denetimi: TÜM koşullar kanıtlıysa `manual_adopt` eylemi, aksi halde None. Bilinmeyen her
+    değer "hayır"dır. Geri çağrılar (dosya okuması) yalnız ucuz koşulların hepsi sağlanınca sorulur. SAF."""
+    if proj.phase in ("done", "paused") or proj.only_task or proj.host or world.host_of(name) or name in world.unavailable:
+        return None
+    owned = state.get("owned")
+    reg = world.owned.get(name) or ""
+    if not reg or not isinstance(owned, dict) or owned.get(name) != reg or any(v.running and v.name == reg for v in views):
+        return None
+    mine = [v for v in views if v.running and name in (world.owned_key(v.name, v.blueprint), world.project_key(v.name), v.blueprint)]
+    if len(mine) != 1:
+        return None
+    v = mine[0]
+    if world.session_class(v.name, v.blueprint) != "manual" or world.owned_key(v.name, v.blueprint) != name:
+        return None
+    # süreç kutusu, diyalog ve sahip girdisi yalnız yerel claude oturumunda ölçülür
+    if v.cli != "claude" or not v.tmux or normalize_host(v.host) or v.busy is not False:      # tmux'suz oturuma iş verilemez
+        return None
+    if v.subagent_active or v.subagent_unknown or v.question_open or v.waiting_for:
+        return None
+    holds = state.get("manual_hold")
+    hold = holds.get(name) if isinstance(holds, dict) else None
+    since = hold.get("since") if isinstance(hold, dict) and hold.get("session") == v.name else None
+    if not isinstance(since, (int, float)) or isinstance(since, bool) or not (since > 0 and now - since >= MANUAL_HOLD_ASK_SECONDS):
+        return None
+    stamps = state.get("last_directive_at", {})
+    if not isinstance(stamps, dict):
+        return None
+    sent = stamps.get(v.name, 0.0)
+    if not isinstance(sent, (int, float)) or isinstance(sent, bool):
+        return None
+    seen = (v.last_activity, v.owner_input_at, v.started_at)
+    if not all(t > 0 for t in seen):
+        return None
+    idle = now - max(*seen, sent)
+    if idle < MANUAL_HOLD_ASK_SECONDS:
+        return None
+    if manual_adopt_blocked(state, name, v.name):
+        return None
+    asked = [q for q in questions if q.project == name]
+    if any(q.status == "answered" and not q.delivered_at and q.source == OWNED_ADOPT_SOURCE for q in asked):
+        return None      # bekleyen cevabı soru yolu (`manual_hold_step`) işlesin
+    if any(_manual_refusal(q, v.name) for q in asked):
+        return None
+    try:
+        n = open_work(name) if open_work is not None else None
+        if not n or n < 0 or idle_confirmed is None or idle_confirmed(v.name) is not True:
+            return None
+    except Exception as e:
+        diag_log("manual_adopt_check_failed", project=name, error=repr(e))
+        return None
+    # yalnız saf izleme sorusu kapatılır: başka konu birleşmişse sahibin cevabını beklemeye devam eder
+    close = [q.id for q in asked if q.status == "open" and q.source == OWNED_ADOPT_SOURCE and not q.extra_texts
+             and all(any(m in t for m in MANUAL_ASK_MARKS) for t in [q.text, *(q.prev_texts or [])])]
+    return Action("manual_adopt", v.name, f"kayıtlı '{reg}' kapalı, elle açılan oturum {int(idle)} sn boşta, {n} açık iş",
+                  {"project": name, "session": v.name, "prev": reg, "idle_secs": int(idle), "open_work": n, "question_ids": close})
+
+
+def manual_adopt_step(state: Dict[str, Any], views: List["SessionView"], world: "World", projects: Dict[str, "Project"],
+                      questions: List["Question"], now: float, mode: str, drain: bool = False,
+                      open_work: Optional[Callable[[str], Optional[int]]] = None,
+                      idle_confirmed: Optional[Callable[[str], bool]] = None
+                      ) -> Tuple[Dict[str, Any], List["Action"], List["Action"], List[Dict[str, Any]]]:
+    """10 Kas "L2: sahibin elle açtığı oturum sessizce benimsenmez" kuralının TEK istisnası (sahip 29 Kas): kayıtlı ad kapalı +
+    projede TEK elle açılmış çalışan oturum + açık sahipsiz iş (`open_work`) + o oturum `MANUAL_HOLD_ASK_SECONDS` boyunca boşta
+    ve sahip girdisi yok (+ `idle_confirmed` sıkı doğrulaması) → soru beklemeden `owned` yazılır. done/paused, yalnız görev,
+    uzak proje, açık kutu/diyalog, arka plan işi, geri alınmış ya da reddedilmiş ad benimsenmez; `drain`de yeni benimseme yok,
+    `observe`ta yalnız `would:` (`observe_filter`). Sahip benimsemeden SONRA "hayır" derse kayıt "" olur (her kipte).
+    SAF; `state` değişmez. Dönüş: (yeni durum, uygulanan eylemler, kuru eylemler, geri almalar
+    [{project, session, question_id, untracked}])."""
+    st = dict(state)
+    reverts: List[Dict[str, Any]] = []
+    adopted = st.get("manual_adopted")
+    for name, rec in sorted(adopted.items()) if isinstance(adopted, dict) else []:
+        sess = str(rec.get("session") or "") if isinstance(rec, dict) else ""
+        if not sess or not world.owns(name):
+            continue
+        at = rec.get("at")
+        at = at if isinstance(at, (int, float)) and not isinstance(at, bool) else 0.0
+        no = next((q for q in questions if q.project == name and q.status == "answered" and q.answered_at > at
+                   and _manual_refusal(q, sess)), None)
+        if no is None:
+            continue
+        untracked = (st.get("owned") or {}).get(name) == sess
+        if untracked:
+            st, _ = owned_override(st, name, None)
+        else:       # kayıt başka ada geçmiş: ona dokunulmaz, reddedilen ad engellenir
+            _block_manual(st, name, sess)
+            st["manual_adopted"] = {k: v for k, v in st["manual_adopted"].items() if k != name}
+        reverts.append({"project": name, "session": sess, "question_id": no.id, "untracked": untracked})
+    if drain:
+        return st, [], [], reverts
+    found = [_manual_adopt_candidate(st, views, world, name, proj, questions, now, open_work, idle_confirmed)
+             for name, proj in sorted(world.own_projects(projects).items())]
+    actions = [a for a in found if a is not None]
+    if not actions:
+        return st, [], [], reverts
+    done, dry, st = observe_filter(actions, "act" if mode == "act" else "observe", st, now)
+    for a in done:
+        name = a.payload["project"]
+        st["owned"] = dict(st["owned"], **{name: a.name})
+        records = dict(st["manual_adopted"]) if isinstance(st.get("manual_adopted"), dict) else {}
+        records[name] = {"session": a.name, "prev": a.payload["prev"], "at": now}
+        st["manual_adopted"] = records
+        st["manual_hold"] = {k: v for k, v in st["manual_hold"].items() if k != name}
+    return st, done, dry, reverts
 
 
 def select_rows(rows: List[Dict[str, Any]], world: World, fresh_hosts: Any = ()) -> List[Dict[str, Any]]:
@@ -3750,10 +3949,13 @@ def handover_defer_decision(v: "SessionView", cfg: "Config", now: float, since: 
     Oturum meşgulse (`busy` kesin True), alt ajanı çalışıyorsa ya da alt ajan durumu bilinmiyorsa devir ertelenir
     (devir yeni konuşma açar; arkadaki ajanın sonucu kaybolurdu). Sert tavan: bağlam eşiğin `handover_force_ratio`
     katını aştıysa (yalnız token biliniyorsa) ya da erteleme `since`ten beri `handover_defer_max_minutes` dakikayı
-    aştıysa "force". `handover_defer_max_minutes` 0 = erteleme kapalı (her zaman "go"). Kullanıcı diyaloğu açıksa her zaman
-    "defer" (devir mesajı diyaloğa yazılırdı; tavan/zorlama da uygulanmaz)."""
+    aştıysa "force". `handover_defer_max_minutes` 0 = erteleme kapalı (her zaman "go"). Kullanıcı diyaloğu açıksa ya da
+    süreç bir kutuda bekliyorsa (`waiting_for`) her zaman "defer" (devir mesajı diyaloğa yazılırdı; tavan/zorlama da
+    uygulanmaz)."""
     if v.question_open:
         return "defer", "question_open"
+    if v.waiting_for:
+        return "defer", "waiting_for"
     why = ",".join(n for n, on in (("busy", v.busy is True), ("subagent_active", bool(v.subagent_active)),
                                    ("subagent_unknown", bool(v.subagent_unknown))) if on)
     if not why or cfg.handover_defer_max_minutes <= 0:
@@ -3772,6 +3974,7 @@ SHUTDOWN_QUIET_SECONDS = 60.0          # ana transkript + alt ajanlar bu kadar s
 SHUTDOWN_WAIT_MAX_SECONDS = 45 * 60    # iş bitmezse bu süreden sonra oturum AÇIK bırakılır (zorlanmaz)
 SHUTDOWN_HO_MAX_SECONDS = 10 * 60      # devir cevabı gelmezse oturum AÇIK bırakılır
 SHUTDOWN_ACTION_FAIL_MAX = 5            # art arda bu kadar başarısız devir/durdurma eylemi: oturum AÇIK bırakılır (`ho_failed`)
+WAIT_NOTICE_SECONDS = 600               # onay/girdi kutusunda bu kadar bekleyen yönetilen oturum sahibe bölüm başına BİR kez bildirilir
 _SD_TERMINAL = ("closed", "kept", "gone", "busy_left", "ho_timeout", "ho_failed")
 
 
@@ -3782,8 +3985,9 @@ def shutdown_note_result(it: Dict[str, Any], kind: str, res: Dict[str, Any], now
     if res.get("ok"):
         it.pop("fails", None)
         return False
-    if res.get("code") == "destructive_budget":
-        # Host'un tick başına yıkıcı hakkı doldu: hata DEĞİL erteleme; adım geri alınır, başarısızlık sayacı artmaz (A4/361).
+    if res.get("code") in ("destructive_budget", "waiting_for"):
+        # Host'un tick başına yıkıcı hakkı doldu ya da oturum plandan sonra bir kutuda beklemeye başladı: hata DEĞİL
+        # erteleme; adım geri alınır, başarısızlık sayacı artmaz (A4/361).
         it["stage"] = "wait" if kind == "handover" else "ho"
         return True
     it["fails"] = int(it.get("fails") or 0) + 1
@@ -3846,7 +4050,7 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
             else:
                 it.pop("blocked", None)
             if (v.busy is not True and not v.subagent_active and not v.subagent_unknown and quiet and name not in blockers
-                    and not v.question_open):
+                    and not v.question_open and not v.waiting_for):
                 actions.append(Action("handover", name, "shutdown"))
                 it["stage"], it["at"] = "ho", now
                 it.pop("ho_at", None)
@@ -3856,7 +4060,7 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
             # `ho_at`: devir mesajının gittiği an; başarısız `stop` sonrası `at` yenilense de hazırlık bununla ölçülür (aksi hâlde
             # yeniden denenen stop hiç tetiklenmez, oturum 10 dk sonra `ho_timeout` ile açık kalırdı)
             ready = rfh_marker_in(v.last_assistant or "") and v.last_activity >= float(it.get("ho_at", it["at"]))
-            if ready and v.busy is not True:
+            if ready and v.busy is not True and not v.waiting_for:      # kutuda bekleyen durdurulmaz: süre dolarsa `ho_timeout`
                 if modes.get(name) == "keep":      # devir alındı, oturum AÇIK kalır (yalnız dur)
                     it["stage"], it["at"] = "kept", now
                 else:
@@ -4665,9 +4869,12 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             ho_pause.pop(name, None)     # devir bitmeden oturum gitti: pause YAZILMAZ
             busy_names.add(name)
             continue
-        if v.question_open:     # kullanıcı soru diyaloğunda: kapatma/yeniden açma bekler, bir kez kaydedilir
+        if v.question_open or v.waiting_for:     # soru diyaloğunda/onay kutusunda: kapatma/yeniden açma bekler, bir kez kaydedilir
+            if v.waiting_for:
+                ho_pending[name] = now      # kutu kapanınca devir süresi baştan işler (izin cevabı transkriptte iz bırakmaz)
             if name not in ho_dialog:
-                actions.append(Action("handover_deferred", name, "question_open", {"handover_reason": "handover pending"}))
+                why = "question_open" if v.question_open else "waiting_for"
+                actions.append(Action("handover_deferred", name, why, {"handover_reason": "handover pending"}))
                 ho_dialog[name] = now
             busy_names.add(name)
             continue
@@ -4708,7 +4915,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         Atlama: `done_handover` kapalı, devir zaten sürüyor, oturum tmux'suz/yönetilmeyen ya da bağlam bilinir ve
         eşiğin `done_handover_min_ratio` oranından küçük (küçük bağlamda devir israf)."""
         busy_names.add(v.name)
-        if v.question_open:      # devir de kapatma da diyalog kapandıktan sonra: istek durumda kalır (2b), işaret yeniden okunmaz
+        if v.question_open or v.waiting_for:      # devir de kapatma da diyalog kapandıktan sonra: istek durumda kalır (2b), işaret yeniden okunmaz
             request_pause_close(st, proj, now)
             return
         warn = context_threshold(cfg, v.model)
@@ -4736,7 +4943,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         mine = [v for v in views if v.running and v.name != cfg.brain_name
                 and (world.project_key(v.name) if world is not None else _project_key(v.name, projects)) == proj
                 and (p is None or p.phase != "done" or world is None or world.session_class(v.name, v.blueprint) != "manual")]
-        asking = any(v.question_open for v in mine)
+        asking = any(v.question_open or v.waiting_for for v in mine)
         if p is None or p.phase not in ("paused", "done") or not mine \
                 or (not asking and (now - float(req_at)) >= PAUSE_CLOSE_EXPIRE_SECONDS):
             pc.pop(proj, None)
@@ -4750,7 +4957,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             if v.name in busy_names or v.name in ho_pending:
                 continue
             answering = bool(v.owner_input_at) and (now - v.owner_input_at) < cfg.ho_grace_minutes * 60
-            if v.busy is True or v.question_open or v.subagent_active or answering:
+            if v.busy is True or v.question_open or v.waiting_for or v.subagent_active or answering:
                 left = True
                 continue
             _close_done(v, proj, "sahip paused yaptı: boşta oturum devir + kapat" if p.phase == "paused"
@@ -5072,7 +5279,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             if not v.running or not _mine(v) or v.name in busy_names or v.name in ho_pending:
                 continue
             idle_since = max(v.last_activity, last_directive_at.get(v.name, 0.0), v.started_at)
-            if v.busy is False and not v.question_open and idle_since and (now - idle_since) >= cfg.stop_idle_minutes * 60:
+            if (v.busy is False and not v.question_open and not v.waiting_for and idle_since
+                    and (now - idle_since) >= cfg.stop_idle_minutes * 60):
                 actions.append(Action("stop", v.name, f"idle ≥ {cfg.stop_idle_minutes} dk, slot bekleyen var"))
                 busy_names.add(v.name)
 
@@ -5090,6 +5298,26 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         limit = BLOCKED_ESCALATE_SECONDS if (q.text or "").startswith(BLOCKED_TEXT_PREFIX) else ROUTINE_ESCALATE_SECONDS
         if q.status == "open" and q.routine and (now - q.created_at) >= limit:
             actions.append(Action("escalate_routine", q.project or "-", "rutin soru cevapsız", {"question_id": q.id}))
+
+    # 6c) Onay/girdi kutusunda uzun bekleyen YÖNETİLEN oturum: sahibe bekleyiş bölümü başına BİR bildirim (oturuma dokunmaz;
+    #     observe kipinde de gider). Bölüm, `waiting_for` boşalınca ya da bildirimden SONRA başlayan yeni bekleyişle biter.
+    waits_prev: Dict[str, Dict[str, float]] = dict(st.get("wait_notice") or {})
+    waits: Dict[str, Dict[str, float]] = {}
+    for v in views:
+        if not v.running or not v.waiting_for or not _managed(v.name):
+            continue
+        rec = waits_prev.get(v.name) or {}
+        sent = float(rec.get("sent") or 0.0)
+        if sent and v.waiting_since > sent:
+            rec, sent = {}, 0.0
+        since = v.waiting_since or float(rec.get("since") or now)
+        if not sent and now - since >= WAIT_NOTICE_SECONDS:
+            actions.append(Action("wait_notice", v.name, v.waiting_for, {"minutes": int((now - since) // 60)}))
+            sent = now
+        waits[v.name] = {"since": since, "sent": sent}
+    for name, rec in waits_prev.items():      # host kapalı: görünümü yok diye bölüm unutulmaz (dönünce yeniden bildirilmez)
+        if name not in by_name and _unavail(name):
+            waits[name] = rec
 
     # 7) Beyin turu maddeleri
     skip_seen = {k: r for k, r in dict(st.get("skip_seen") or {}).items()
@@ -5179,6 +5407,10 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         st["ho_deferred"] = ho_deferred
     else:
         st.pop("ho_deferred", None)
+    if waits:
+        st["wait_notice"] = waits
+    else:
+        st.pop("wait_notice", None)
     st["last_directive_at"] = last_directive_at
     st["reviewed_at"] = reviewed_at
     for key, val in (("api_err", api_err), ("api_outage", api_out)):
@@ -6085,7 +6317,7 @@ def plan_claude_idle(views: List[SessionView], projects: Dict[str, Project], sta
             continue
         if v.name == cfg.brain_name or _AJ_CHILD_RE.search(v.name) or v.name in touched or v.name in ho_pending:
             continue
-        if v.busy is not False or bg_blocks_message(v) or v.question_open:
+        if v.busy is not False or bg_blocks_message(v) or v.question_open or v.waiting_for:
             continue
         proj = projects.get(v.project)
         if proj is None or proj.phase in ("done", "paused") or proj.only_task:      # yalnız görev: HİÇBİR boşta dürtmesi yok

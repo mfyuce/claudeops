@@ -1,5 +1,7 @@
 # İz rs/prov: `cops-providers` (W1-pre sağlayıcılar)
 
+5 Ara 2026 kapı (`main` `0cb18cb9` birleşimi): Python tam paket 7060 OK (23 atlanan); `cargo test --workspace --no-fail-fast` 1490 geçti, 1 kaldı, 3 atlandı (kalan: `start::an_over_cap_start_answers_with_the_cap_code_and_settings_save_invalidates`, koşu yerel gece yarısına denk geldi ve test harcamayı 60 sn geriye yazıyordu (neden: kod ve saat okuması); tek başına 3/3 geçti, kayıt artık "şimdi" yazılır, `start` 15/0). Clippy ilk koşuda `tests/start.rs`te `main`den gelen `Child::kill` yasağıyla düştü; gerekçeli `allow` sonrası clippy ve fmt temiz; dört eşleme denetimi çıkış 0. Aşağıdaki "BİRLEŞTİRMEYE HAZIR DEĞİL" notu güncel değil: §3.1 (c) crate tarafında kapandı, §3.8 gerçek claude ekran denemesi cops'undu ve cops `rs/prov`u 29 Kas'ta `main`e aldı. Bu, bağlayan ucun ve sonraki izlerin bittiği anlamına gelmez (TODO `(rs-prov` maddeleri).
+
 Durum (27 Kas 2026, `rs/prov` `c8a86a87`, `main` `f7071898` içinde):
 4 Ara: TBD#397 madde 4, 5, 6 iki tarafta düzeldi ("TBD#397 madde 4, 5, 6" bölümü; Python `eb5d4809` `65ea87f6` `5d9018e6` `0c694585` `db7874a9`, Rust `c56f6574` `520ed838` `857f05c4`). Kapı (yalnız etkilenen crate'ler): `cargo test -p cops-providers -p cops-review-core --no-fail-fast` 351 geçti, 0 kaldı, 2 atlandı (`857f05c4` öncesi; sonrasında lib + `real_ledger` + `parity` + `usage_two_copies` + `real_searxng` 93/0); clippy (`--all-targets -D warnings`) ve `fmt --check` temiz, `cargo check --workspace --all-targets` temiz; dört eşleme denetimi çıkış 0 (rev ve rs-proc tabloları yeniden üretildi). Python tam paket (`857f05c4`): 6961 koşu, 1 kaldı (23 atlanan): `test_ucli_fresh_handover.StartFreshTest.test_fresh_ucli_archives` taban `0e151fdb`te de aynı biçimde kalıyor (ortam: `_start` "cops: zaten çalışıyor" dönüyor; bu işle ilgisiz).
 **BİRLEŞTİRMEYE HAZIR DEĞİL** (engel: "Birleştirme engelleri" §3.1 (c) ve §3.8; ikisi de başka izde). 28 Kas gece son tam kapı (`ae2bcb14`, `main` `6ccdc1ee` içinde, `nice -n 19`, 4 iş parçacığı): cargo 1419 geçti, 0 kaldı, 3 atlandı (2'si elle koşulan ölçüm); clippy ve fmt temiz; Python 6801 OK (23 atlanan); eşleme denetimleri çıkış 0. Engelli birleştirme sorusu TBD#456. 28 Kas gece tam kapı (`7c1df848`, `main` `76b376d0` içinde): cargo 1405 geçti, 1 kaldı (`copsd` `cli::accept_errors_do_not_stop_the_server`, yük altında kararsız; tek başına 3/3 geçti, `copsd` dalda `main` ile aynı), 1 atlandı; clippy ve fmt temiz; Python 6782 OK (23 atlanan); dört eşleme denetimi çıkış 0. Önceki: 28 Kas akşam tam kapı (`47e3077c`, `main` `55ad90c6` içinde): cargo 1393 geçti, 0 kaldı, 1 atlandı; clippy ve fmt temiz; Python 6737 OK (25 atlanan); dört eşleme denetimi çıkış 0 (TODO 248/254/279 ve #397 kalanları: `63556869`, `74f8dd37`, `7bf869f8`, `5abe8416`, `47e3077c`). Önceki tam kapı (28 Kas, `4f111a21`, `main`
@@ -1268,6 +1270,15 @@ Yazılan (`real/boot.rs`, `real/runtime.rs`):
 `py/tests/test_ucli_approval_boot.py`, Rust eşi `tests/boot.rs`). Canlı sürdürme süreci ya da okunamayan süreç listesi
 iki tarafta da kurtarmayı atlatır (`ucli_approval_recover_skipped`). Bedel: asılı kalmış yetim bir `--resume-approval`
 süreci açılış kurtarmasını (ve haftalık `expired` dönüşümünü) o süreç bitene dek erteler; günlükte görünür.
+
+| Python testi | Rust testi / neden gereksiz | durum |
+|---|---|---|
+| `BootRecovery.test_live_resume_skips_recovery` (py/tests/test_ucli_approval_boot.py) | `boot.rs::a_live_resume_process_blocks_recovery_and_the_record_stays_resuming` | TAŞINDI |
+| `BootRecovery.test_no_live_resume_recovers` (py/tests/test_ucli_approval_boot.py) | `boot.rs::without_a_live_resume_the_owner_recovers_like_python` | TAŞINDI |
+| `BootRecovery.test_other_users_process_is_not_counted` (py/tests/test_ucli_approval_boot.py) | `boot.rs::another_users_resume_process_is_not_ours_and_vanished_processes_are_skipped` | TAŞINDI |
+| `BootRecovery.test_unreadable_process_list_skips_recovery` (py/tests/test_ucli_approval_boot.py) | `boot.rs::an_unreadable_process_list_fails_closed` | TAŞINDI |
+| `BootRecovery.test_unreadable_cmdline_skips_recovery` (py/tests/test_ucli_approval_boot.py) | aynı kapalı yön `real/boot.rs::live_resumes`ta (okuma hatası döner); ayrı Rust vakası yok | karşılandı (dolaylı) |
+| `BootRecovery.test_panel_startup_uses_the_guarded_recovery` (py/tests/test_ucli_approval_boot.py) | Python panel açılışının kablolaması; Rust'ta açılışı çağıran bağlayan uç henüz yok | KAPSAM DIŞI |
 
 28 Kas toplu maddesinin kompozisyon kökünde durumu (testle doğrulandı):
 - süreç başına tek `ModelSources` (`SpawnRuntime.models`), tek defter/arama/`--help` önbelleği: `tests/start.rs::

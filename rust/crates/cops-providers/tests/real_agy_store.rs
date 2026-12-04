@@ -58,7 +58,8 @@ fn wait_all(children: Vec<Child>) {
                 break;
             }
             if Instant::now() > deadline {
-                // yalnız bu testin açtığı süreç
+                // Yalnız bu testin açtığı yazar çocuk (zaman aşımı).
+                #[allow(clippy::disallowed_methods)]
                 let _ = child.kill();
                 let _ = child.wait();
                 panic!("yazar süreç zaman aşımı");

@@ -14,14 +14,16 @@ import os
 import sys
 import tempfile
 import threading
+import tracemalloc
 import unittest
 from collections import namedtuple
+from datetime import datetime, timedelta
 from pathlib import Path
 from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 
-from claudeops import discovery, mirrors, needs_ho, session_usage as su, tmux_backend  # noqa: E402
+from claudeops import day_usage, discovery, mirrors, model_usage, needs_ho, session_usage as su, tmux_backend  # noqa: E402
 from claudeops.providers import claude_provider as cp  # noqa: E402
 
 UIDS = namedtuple("UIDS", "real effective saved")
@@ -407,8 +409,6 @@ class UsageRowsTest(unittest.TestCase):
         self.assertEqual((u["turns"], u["subagents"]["n"], u["subagents"]["turns"], u["subagents"]["out"]), (1, 1, 1, 7))
 
     def test_day_usage_file_survives_bad_row(self):
-        from claudeops import day_usage
-        from datetime import datetime, timedelta
         now = datetime.now()
         ts = now.astimezone().isoformat()
         p = self.dir / "d.jsonl"
@@ -547,6 +547,108 @@ class LongLineTest(unittest.TestCase):
         # CR ile ayrılmış satırlar (metin kipi) sınır içinde yine ayrı satır
         p.write_text(user + "\r" + rfh + "\n")
         self.assertTrue(needs_ho.handover_done(str(p)))
+
+
+class LongLineDayModelTest(unittest.TestCase):
+    """`day_usage` ve `model_usage` okumaları da satır sınırına uyar (sınır ve sayaç `session_usage` ile ortak)."""
+
+    LIMIT = 2000
+    BLOCK = 256
+
+    def setUp(self):
+        self.dir = _tmpdir(self)
+        _reset(su)
+        self.addCleanup(_reset, su)
+        for p in (mock.patch.object(su, "_MAX_LINE_BYTES", self.LIMIT), mock.patch.object(su, "_SKIP_CHUNK", 128),
+                  mock.patch.object(model_usage, "_BLOCK", self.BLOCK)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.now = datetime.now().astimezone()
+
+    def _row(self, mid, size=None, ago=60, out=5):
+        row = _urow(mid, out=out, timestamp=(self.now - timedelta(seconds=ago)).isoformat()).rstrip("\n")
+        if size is None:
+            return row
+        base = row[:-1] + ', "pad": ""}'
+        return base[:-2] + "x" * (size - len(base)) + '"}'
+
+    def _write(self, text):
+        p = self.dir / "t.jsonl"
+        p.write_bytes(text.encode())
+        return str(p)
+
+    def _day(self, path):
+        lo = self.now.replace(tzinfo=None) - timedelta(days=1)
+        return day_usage._file_turns(path, lo, lo + timedelta(days=2))
+
+    def _recent(self, path, cutoff=0.0):
+        return list(model_usage._iter_recent_lines(path, cutoff))
+
+    def test_day_usage_limit_boundary(self):
+        path = self._write("\n".join([self._row("a", self.LIMIT), self._row("b", self.LIMIT + 1, out=1000),
+                                      self._row("c", self.LIMIT * 5, out=1000), self._row("d")]))
+        self.assertEqual(sorted(k[0] for k in self._day(path)), ["a", "d"])
+        self.assertEqual(su._skipped["usage_line_too_long"], 2)
+
+    def test_day_usage_unterminated_long_tail(self):
+        path = self._write(self._row("a") + "\n" + self._row("b", self.LIMIT * 3))
+        self.assertEqual([k[0] for k in self._day(path)], ["a"])
+        self.assertEqual(su._skipped["usage_line_too_long"], 1)
+
+    def test_model_reader_limit_boundary(self):
+        a, d = self._row("a", self.LIMIT), self._row("d")
+        over, huge = self._row("b", self.LIMIT + 1), self._row("c", self.LIMIT * 5)
+        for text in ("\n".join([a, over, huge, d]) + "\n", "\n".join([huge, a, d, over])):
+            _reset(su)
+            self.assertEqual(self._recent(self._write(text)), [d.encode(), a.encode()])
+            self.assertEqual(su._skipped["usage_line_too_long"], 2)
+
+    def test_model_reader_matches_split_for_any_block_size(self):
+        lengths = [0, 1, 7, 0, 30, 41, 40, 3, 200, 1, 0, 39, 90, 5]
+        body = b"\n".join(bytes([97 + i]) * n for i, n in enumerate(lengths))
+        p = self.dir / "r.jsonl"
+        for data in (body, body + b"\n", b"\n" + body, b"z" * 100, b""):
+            p.write_bytes(data)
+            want = [x for x in reversed(data.split(b"\n")) if x.strip() and len(x) <= 40]
+            long_n = sum(len(x) > 40 for x in data.split(b"\n"))
+            for block in (1, 2, 3, 7, 40, 41, 64, 4096):
+                _reset(su)
+                with mock.patch.object(su, "_MAX_LINE_BYTES", 40), mock.patch.object(model_usage, "_BLOCK", block):
+                    self.assertEqual(self._recent(str(p)), want, (data[:10], block))
+                self.assertEqual(su._skipped["usage_line_too_long"], long_n, block)
+
+    def test_model_reader_still_stops_at_cutoff_around_long_line(self):
+        cutoff = self.now.timestamp() - 3600
+        older = [self._row(f"old{i}", ago=7200) for i in range(20)]
+        new = self._row("new")
+        path = self._write("\n".join(older + [self._row("big", self.LIMIT * 4), new]) + "\n")
+        got = self._recent(path, cutoff)
+        self.assertEqual(got[0], new.encode())
+        self.assertTrue(all(json.loads(x)["message"]["id"].startswith("old") for x in got[1:]), "yarım satır sızdı")
+        self.assertLess(len(got), 1 + len(older), "pencere dışında durmadı")
+
+    def test_model_scan_skips_long_line(self):
+        proj = self.dir / "proj"
+        proj.mkdir()
+        (proj / "s.jsonl").write_text("\n".join([self._row("a"), self._row("b", self.LIMIT * 3, out=1000),
+                                                 self._row("c")]) + "\n")
+        with mock.patch.object(model_usage, "PROJECTS_DIR", str(self.dir)):
+            r = model_usage.scan(minutes=60, now=self.now.timestamp())
+        self.assertEqual(sum(f["calls"] for f in r["families"].values()), 2)
+        self.assertEqual(sum(f["out"] for f in r["families"].values()), 10)
+        self.assertEqual(su._skipped["usage_line_too_long"], 1)
+
+    def test_memory_is_bounded(self):
+        path = self._write("\n".join([self._row("a"), self._row("b", 4 << 20), self._row("c")]) + "\n")
+        for name, read in (("day", self._day), ("model", self._recent)):
+            tracemalloc.start()
+            try:
+                got = read(path)
+                peak = tracemalloc.get_traced_memory()[1]
+            finally:
+                tracemalloc.stop()
+            self.assertLess(peak, 1 << 20, name)
+            self.assertEqual(len(got), 2, name)
 
 
 class DiagSkippedTest(unittest.TestCase):

@@ -82,6 +82,8 @@ impl PyLock {
         });
         let got = rx.recv_timeout(Duration::from_secs(30));
         if got.is_err() {
+            // Yalnız bu testin başlattığı Python çocuğu (zaman aşımı).
+            #[allow(clippy::disallowed_methods)]
             let _ = self.child.kill();
         }
         let got = got.expect("python satırı gelmedi");
@@ -713,7 +715,7 @@ fn an_over_cap_start_answers_with_the_cap_code_and_settings_save_invalidates() {
     writeln!(
         f,
         "{{\"t\": {}, \"usage\": {{\"prompt_tokens\": 10000000, \"completion_tokens\": 0}}}}",
-        (now() - 60.0) * 1000.0
+        now() * 1000.0
     )
     .unwrap();
     drop(f);

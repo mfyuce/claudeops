@@ -427,7 +427,8 @@ DEFS[STEWARD] = [
        f"U:health.rs::running_row_is_exact_truthy_and_ambiguous_is_unknown {FH}ambiguous_or_inexact_target_sends_nothing"),
     ok("_remote_stop", "health.rs::exact_target health.rs::remote_stop",
        f"{FH}ambiguous_or_inexact_target_sends_nothing {FH}remote_stop_sends_one_exact_stop_per_host_per_tick",
-       "projeye göre satır seçimi, `not_own`, `manual`, olay yazımı T10; kodlar Python ile aynı (`no_exact_row`, "
+       "projeye göre satır seçimi, `not_own`, `manual`, olay yazımı ve beynin kutuda bekleyen oturum için `waiting_for` "
+       "reddi (`_remote_waiting`) T10; kodlar Python ile aynı (`no_exact_row`, "
        "`ambiguous_sessions`, `caps_unknown`, `remote_too_old`, `destructive_budget`, `host_down`)"),
     oos("_name_host _remote_last_assistant _remote_last_assistant.work _remote_view _remote_views _remote_views.probe "
         "_apply_facts _DRYABLE_REMOTE _log_remote_denied _remote_denied _target.remote _remote_running_listing "
@@ -438,7 +439,7 @@ DEFS[STEWARD] = [
         "_refresh_remote_cards _remote_nudge _remote_handover _remote_wait_closed _remote_stop_and_wait "
         "_remote_respawn _remote_respawn.failed _advance_candidates.remote_todo_of _remote_read_full "
         "_remote_append_idea _in_remote_roster _register_remote _REMOTE_CREATABLE _remote_before _remote_edit_doc "
-        "_ready_check_of.remote",
+        "_ready_check_of.remote _remote_waiting",
         _T10, T10),
     oos("RemoteReviewDriver RemoteReviewDriver.POLL_STALE_NONE RemoteReviewDriver.__init__ RemoteReviewDriver._owner "
         "RemoteReviewDriver._rows RemoteReviewDriver._project_cwd_remote RemoteReviewDriver._ambiguous "
@@ -1268,7 +1269,7 @@ steward_ready_marker:18:26c1ecc4d1
 steward_remote:28:d4daee9dff
 steward_remote_actions:18:cde799e0c0
 steward_remote_cards:16:4ea5fb6fea
-steward_remote_destructive:19:776b9222d3
+steward_remote_destructive:21:c480cf2f78
 steward_remote_session_resolve:19:ea0e53d4f5
 steward_remote_surface:25:c2b96c4156
 steward_review_api:14:8168429dc9

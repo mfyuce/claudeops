@@ -145,6 +145,8 @@ pub fn write_corrupt_copy(path: &Path, raw: &[u8]) -> io::Result<PathBuf> {
 }
 
 /// `kill(pid, 0)`: `ESRCH` = yok; `EPERM` = başka kullanıcının canlı süreci.
+// Sinyal 0 yoklaması: hiçbir şey gönderilmez.
+#[allow(clippy::disallowed_methods)]
 fn pid_alive(pid: u32) -> bool {
     let Ok(p) = libc::pid_t::try_from(pid) else {
         return true;

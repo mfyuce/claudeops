@@ -167,7 +167,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -194,7 +196,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -221,7 +225,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -248,7 +254,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -275,7 +283,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -302,7 +312,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -329,7 +341,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -356,7 +370,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -383,7 +399,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -732,7 +750,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -759,7 +779,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -786,7 +808,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -813,7 +837,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -840,7 +866,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -867,7 +895,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -894,7 +924,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -921,7 +953,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -948,7 +982,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -1297,7 +1333,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -1324,7 +1362,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -1351,7 +1391,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -1378,7 +1420,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -1405,7 +1449,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -1432,7 +1478,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -1459,7 +1507,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -1486,7 +1536,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -1966,7 +2018,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -1993,7 +2047,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -2020,7 +2076,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -2047,7 +2105,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -2074,7 +2134,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -2101,7 +2163,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -2128,7 +2192,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -2155,7 +2221,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -2182,7 +2250,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -2531,7 +2601,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -2558,7 +2630,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -2585,7 +2659,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -2612,7 +2688,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -2639,7 +2717,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -2666,7 +2746,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -2693,7 +2775,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -2720,7 +2804,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -2747,7 +2833,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -3096,7 +3184,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -3123,7 +3213,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -3150,7 +3242,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -3177,7 +3271,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -3204,7 +3300,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -3231,7 +3329,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -3258,7 +3358,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -3285,7 +3387,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -3765,7 +3869,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -3792,7 +3898,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -3819,7 +3927,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -3846,7 +3956,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -3873,7 +3985,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -3900,7 +4014,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -3927,7 +4043,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -3954,7 +4072,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -3981,7 +4101,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -4330,7 +4452,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs20261019",
@@ -4357,7 +4481,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -4384,7 +4510,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -4411,7 +4539,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -4438,7 +4568,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -4465,7 +4597,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -4492,7 +4626,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -4519,7 +4655,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -4546,7 +4684,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {
@@ -4895,7 +5035,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "wifi5gppr20261019",
@@ -4922,7 +5064,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "zlkrn",
@@ -4949,7 +5093,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "egyptian20260917",
@@ -4976,7 +5122,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "a",
@@ -5003,7 +5151,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "degnekci_kitap",
@@ -5030,7 +5180,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "kitap_1",
@@ -5057,7 +5209,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       },
       {
        "name": "ncs2x",
@@ -5084,7 +5238,9 @@
        "cache_ttl": "",
        "shell_only_stale": false,
        "question_open": false,
-       "owner_input_at": 0.0
+       "owner_input_at": 0.0,
+       "waiting_for": "",
+       "waiting_since": 0.0
       }
      ],
      "projects": {

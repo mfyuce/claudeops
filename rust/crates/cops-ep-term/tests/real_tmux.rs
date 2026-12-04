@@ -97,6 +97,8 @@ fn tag() -> String {
 
 impl Drop for World {
     fn drop(&mut self) {
+        // Yalnız bu testin kendi çocuğu.
+        #[allow(clippy::disallowed_methods)]
         let _ = self.bare.kill();
         let _ = self.bare.wait();
     }

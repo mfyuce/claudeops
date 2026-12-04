@@ -387,8 +387,7 @@ TBD#371/4: (a) `listen_and_internal_parsing`, `fix_a_*`, `bad_internal_is_blocke
 
 ## Bilinen açıklar
 
-- `bin/cops-py` ve `cops-rs`yi hiçbir kurulum yazmıyor: `COPS_PY` ya da elle `ln -s <depo>/py/cops <durum>/bin/cops-py` yoksa
-  devir 125 ile düşer. Kurulum betiği (`scripts/`) bu izin yolları dışında; CANLIYA ALMADAN ÖNCE gerekli.
+- `cops-rs` ve `bin/cops-py` kurulumu: `scripts/cops-rs-install.sh` (elle koşulur; `service install` çağırmaz).
 - `web_addr` yalnız kullanıcı birim dizinindeki drop-in'leri okur (`/etc/systemd/user`, `service.d` genel drop-in'leri değil);
   `front on` ve `off` aynı kaynağı okur; genel dizinlerdeki bir ezme `on`da iç port doğrulamasına takılıp geri alınır.
 - py/ değişti (`front_cmd.py`, `front.py`, `paths.py`): birleşince `systemctl --user restart claudeops-web.service` + uzak deploy

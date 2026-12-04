@@ -356,6 +356,25 @@ class TestRemoteRespawn(_Destructive):
         r = ws.http_post("/api/steward/restart", {"name": "oiso", "text": "x", "actor": "brain"})
         self.assertEqual((r["ok"], r.get("code"), self.paths_posted()), (False, "question_open", []))
 
+    def test_restart_leaves_a_waiting_remote_session_alone(self):
+        self.act()
+        for row, facts in ((_row("oiso"), dict(_facts(), question_open=False, waiting_for="permission prompt")),
+                           (_row("oiso", waiting_for="dialog open"), _facts())):     # facts alanı yok: durum satırı
+            self.fake.set(HOST, [row])
+            self.fake.facts["oiso"] = facts
+            r = ws.http_post("/api/steward/restart", {"name": "oiso", "text": "x", "actor": "brain"})
+            self.assertEqual((r["ok"], r.get("code"), self.paths_posted()), (False, "question_open", []))
+
+    def test_brain_cannot_stop_a_waiting_remote_session(self):
+        self.act()
+        self.fake.set(HOST, [_row("oiso")])
+        self.fake.facts["oiso"] = dict(_facts(), waiting_for="permission prompt")
+        r = ws.http_post("/api/steward/stop", {"name": "oiso", "actor": "brain"})
+        self.assertEqual((r["ok"], r.get("code"), self.paths_posted()), (False, "waiting_for", []))
+        self.fake.facts["oiso"] = dict(_facts(), waiting_for="")
+        self.assertTrue(ws.http_post("/api/steward/stop", {"name": "oiso", "actor": "brain"})["ok"])
+        self.assertEqual(self.paths_posted(), ["/api/stop"])
+
     def test_restart_without_confirmed_stop_sends_nothing_more(self):
         self.act()
         self.fake.close_on_stop = False

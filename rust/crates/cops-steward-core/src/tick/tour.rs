@@ -1,9 +1,11 @@
-//! 6a) API hatasında takılan oturumlar, 6b) cevapsız rutin sorunun sahibine düşmesi, 7) beyin turu ve tur sayaçları.
+//! 6a) API hatasında takılan oturumlar, 6b) cevapsız rutin sorunun sahibine düşmesi, 6c) onay/girdi kutusunda uzun
+//! bekleyen oturum bildirimi, 7) beyin turu ve tur sayaçları.
 
 use super::{dict_of, float_or, num_map, str_or_empty, Tick};
 use crate::cards::BadValue;
 use crate::consts_gen::{
     BLOCKED_ESCALATE_SECONDS, BLOCKED_MAX_TOURS, BLOCKED_TEXT_PREFIX, ROUTINE_ESCALATE_SECONDS, SKIP_QUIET_SECONDS,
+    WAIT_NOTICE_SECONDS,
 };
 use crate::prompts::{bad, cut_tour_items, mark_ask_seen, stale_answers};
 use crate::pyc;
@@ -67,6 +69,37 @@ impl<'a> Tick<'a> {
                 );
             }
         }
+    }
+
+    /// Aşama 6c: Onay/girdi kutusunda uzun bekleyen YÖNETİLEN oturum: sahibe bekleyiş bölümü başına BİR bildirim
+    /// (oturuma dokunmaz). Bölüm, `waiting_for` boşalınca ya da bildirimden SONRA başlayan yeni bekleyişle biter.
+    pub(super) fn wait_notices(&mut self) -> Result<(), BadValue> {
+        let now = self.now;
+        let prev = dict_of(self.st.get("wait_notice"))?;
+        for v in self.inp.views {
+            if !v.running || v.waiting_for.is_empty() || !self.managed(&v.name) {
+                continue;
+            }
+            let mut rec = dict_of(prev.get(&v.name))?;
+            let mut sent = float_or(rec.get("sent"), 0.0)?;
+            if sent != 0.0 && v.waiting_since > sent {
+                (rec, sent) = (Map::new(), 0.0);
+            }
+            let since = if v.waiting_since != 0.0 { v.waiting_since } else { float_or(rec.get("since"), now)? };
+            if sent == 0.0 && now - since >= WAIT_NOTICE_SECONDS as f64 {
+                let minutes = pyc::floor_div(now - since, 60.0) as i64;
+                self.act("wait_notice", &v.name, v.waiting_for.as_str(), &[("minutes", Value::from(minutes))]);
+                sent = now;
+            }
+            self.waits.insert(v.name.clone(), json!({"since": since, "sent": sent}));
+        }
+        // host kapalı: görünümü yok diye bölüm unutulmaz (dönünce yeniden bildirilmez)
+        for (name, rec) in &prev {
+            if !self.by_name.contains_key(name.as_str()) && self.unavail(name) {
+                self.waits.insert(name.clone(), rec.clone());
+            }
+        }
+        Ok(())
     }
 
     /// Aşama 7: Beyin turu: maddeler toplanır, çözülemeyen `blocked` maddesi kapatılır, aralık dolduysa ve beyin boştaysa tur

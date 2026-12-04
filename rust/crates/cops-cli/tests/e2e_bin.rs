@@ -243,6 +243,8 @@ fn libc_sigterm() -> i32 {
     15
 }
 
+// Yalnız bu testin kendi sleep çocuğu.
+#[allow(clippy::disallowed_methods)]
 #[test]
 fn leaked_depth_from_other_lineage_is_ignored() {
     // `COPS_RS_DEPTH` Python'un başlattığı uzun ömürlü süreçlere sızar; başka soydan gelen değer sayılmaz, kendi soyumuzdan

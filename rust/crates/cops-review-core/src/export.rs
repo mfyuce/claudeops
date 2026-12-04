@@ -153,6 +153,8 @@ fn git_commit_time(cwd: &str, path: &str) -> std::io::Result<String> {
     let deadline = Instant::now() + GIT_TIMEOUT;
     while child.try_wait()?.is_none() {
         if Instant::now() >= deadline {
+            // Yalnız bu işlevin başlattığı git çocuğu (zaman aşımı).
+            #[allow(clippy::disallowed_methods)]
             let _ = child.kill();
             let _ = child.wait();
             return Err(std::io::ErrorKind::TimedOut.into());

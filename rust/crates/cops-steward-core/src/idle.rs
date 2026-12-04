@@ -289,8 +289,8 @@ pub fn plan_claude_idle(input: IdleInput<'_>, calls: IdleCallbacks<'_>) -> Resul
     let mut out: Vec<Action> = Vec::new();
     for v in views {
         let Some(proj) = idle_candidate(v, "claude", &input, projects, &touched, &ho_pending) else { continue };
-        // yalnız görev: HİÇBİR boşta dürtmesi yok
-        if proj.only_task || not_own(world, v) {
+        // yalnız görev: HİÇBİR boşta dürtmesi yok; soru diyaloğunda/onay kutusunda bekleyene de dürtme yok
+        if proj.only_task || v.question_open || !v.waiting_for.is_empty() || not_own(world, v) {
             continue;
         }
         let name = proj.name.as_str();

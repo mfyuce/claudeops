@@ -99,6 +99,82 @@ parity!("manual_hold_step", manual_hold_step_vectors, |c| {
     }
 });
 
+// ── boşta kalan elle açılmış oturumu benimseme ───────────────────────────────
+
+/// Geri çağrı tablosu; Python'da istisna fırlatan (kayıtsız / `null`) çağrı "hayır" sayılır.
+fn adopt<T>(c: &Case, f: impl FnOnce(&AdoptInput<'_>) -> T) -> T {
+    let (state, views) = (c.arg::<Doc>("state"), c.arg::<Vec<SessionView>>("views"));
+    let (world, questions) = (c.arg::<World>("world"), c.arg::<Vec<cops_steward_core::types::Question>>("questions"));
+    let (works, idles) = (c.callback("open_work"), c.callback("idle_confirmed"));
+    let key = |name: &str| json!([name]).to_string();
+    let open_work = |p: &str| works.as_ref().and_then(|t| t.get(&key(p))).and_then(Value::as_i64);
+    let idle = |n: &str| idles.as_ref().and_then(|t| t.get(&key(n))).and_then(Value::as_bool) == Some(true);
+    let open_work: Option<cops_steward_core::tour::OpenWork<'_>> =
+        if works.is_some() { Some(&open_work) } else { None };
+    let idle_confirmed: Option<Confirm<'_>> = if idles.is_some() { Some(&idle) } else { None };
+    f(&AdoptInput {
+        state: &state,
+        views: &views,
+        world: &world,
+        questions: &questions,
+        now: c.arg("now"),
+        open_work,
+        idle_confirmed,
+    })
+}
+
+parity!("manual_adopt_step", manual_adopt_step_vectors, |c| {
+    let projects = c.arg::<Projects>("projects");
+    match adopt(c, |i| manual_adopt_step(i, &projects, &c.str("mode"), c.or("drain", false))) {
+        Ok(r) => json!(r),
+        Err(e) if c.ret.get("__error__").is_none() => panic!("hata: {e}"),
+        Err(_) => c.ret.clone(),
+    }
+});
+
+parity!("_manual_adopt_candidate", p_manual_adopt_candidate, |c| adopt(c, |i| manual_adopt_candidate(
+    i,
+    &c.str("name"),
+    &c.arg::<Project>("proj")
+)));
+
+parity!("_manual_refusal", p_manual_refusal, |c| manual_refusal(
+    &c.arg::<cops_steward_core::types::Question>("q"),
+    &c.str("session")
+));
+
+parity!("manual_adopt_blocked", manual_adopt_blocked_vectors, |c| manual_adopt_blocked(
+    &c.arg::<Doc>("state"),
+    &c.str("project"),
+    &c.str("session")
+));
+
+parity!("_block_manual", p_block_manual, |c| {
+    let mut state = c.arg::<Doc>("state");
+    block_manual(&mut state, &c.str("project"), &c.str("session"));
+    let got = Value::Object(state);
+    let want = c.after.get("state").cloned().unwrap_or_else(|| c.args["state"].clone());
+    assert!(same(&got, &want), "durum: {got} != {want}");
+    Value::Null
+});
+
+parity!("owned_override", owned_override_vectors, |c| {
+    match owned_override(&c.arg::<Doc>("state"), &c.str("project"), c.opt::<String>("session").as_deref()) {
+        Ok(r) => json!(r),
+        Err(e) if c.ret.get("__error__").is_none() => panic!("hata: {e}"),
+        Err(_) => c.ret.clone(),
+    }
+});
+
+parity!("manual_adopt_notice", manual_adopt_notice_vectors, |c| manual_adopt_notice(
+    &c.str("project"),
+    &c.str("prev"),
+    &c.str("session"),
+    c.arg("open_work"),
+    &c.or("sid", "default".to_string()),
+    &c.or("lang", "tr".to_string())
+));
+
 parity!("select_rows", select_rows_vectors, |c| select_rows(
     &c.arg::<Vec<Doc>>("rows"),
     &c.arg("world"),

@@ -81,8 +81,27 @@ def _unit_text(binp: str, listen: str, internal: str) -> str:
 _EXECSTART_RE = re.compile(r"^[ \t]*ExecStart[ \t]*=(.*)$", re.M)
 
 
+def _logical_lines(text: str) -> str:
+    """systemd satır birleştirme: yorum satırları atlanır, sonu `\\` olan satır sonrakiyle tek boşlukla birleşir."""
+    out, held = [], []
+    for line in text.split("\n"):
+        if line.lstrip(" \t").startswith(("#", ";")):
+            continue
+        if held:
+            line = line.lstrip(" \t")
+        body = line.rstrip(" \t\r")
+        if body.endswith("\\"):
+            held.append(body[:-1].rstrip(" \t"))
+            continue
+        out.append(" ".join(held + [line]))
+        held = []
+    if held:
+        out.append(" ".join(held))
+    return "\n".join(out)
+
+
 def web_execstart(unit_text: str) -> Optional[str]:
-    m = _EXECSTART_RE.search(unit_text)
+    m = _EXECSTART_RE.search(_logical_lines(unit_text))
     return m.group(1).strip() if m else None
 
 
@@ -607,7 +626,7 @@ _WEB_LONG_OPTS = ("--help", "--port", "--host", "--print-token", "--tunnel", "--
 def _effective_execstart(text: str) -> Optional[str]:
     """Birim + drop-in metinlerinde (sırayla birleştirilmiş) geçerli `ExecStart=`: sonuncu kazanır, boş atama sıfırlar."""
     cur = None
-    for m in _EXECSTART_RE.finditer(text):
+    for m in _EXECSTART_RE.finditer(_logical_lines(text)):
         cur = m.group(1).strip() or None
     return cur
 

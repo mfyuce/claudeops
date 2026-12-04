@@ -53,6 +53,10 @@ export interface SessionInfo {
   no_terminal?: boolean;
   /** terminalsiz + CPU >= %50: boşa dönüyor olabilir. */
   idle_spin?: boolean;
+  /** claude process record `waitingFor` (permission prompt, dialog...): "" = not waiting, absent = older server. */
+  waiting_for?: string;
+  /** Epoch seconds (server clock) the wait began; `null`/absent = unknown. */
+  waiting_since?: number | null;
   /** `model` is what claudeops has RECORDED for the name (models.tsv — what the
    * next start would use, filled in even for stopped rows). These two come from
    * the RUNNING process's own command line instead, so the panel can show what a

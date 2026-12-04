@@ -169,8 +169,26 @@ impl<'a> Tick<'a> {
                 self.busy.insert(name);
                 continue;
             };
+            if v.question_open || !v.waiting_for.is_empty() {
+                // soru diyaloğunda/onay kutusunda: kapatma/yeniden açma bekler, bir kez kaydedilir
+                if !v.waiting_for.is_empty() {
+                    // kutu kapanınca devir süresi baştan işler (izin cevabı transkriptte iz bırakmaz)
+                    self.ho_pending.insert(name.clone(), Value::from(now));
+                }
+                if !self.ho_dialog.contains_key(&name) {
+                    let why = if v.question_open { "question_open" } else { "waiting_for" };
+                    self.act("handover_deferred", &name, why, &[("handover_reason", "handover pending".into())]);
+                    self.ho_dialog.insert(name.clone(), Value::from(now));
+                }
+                self.busy.insert(name);
+                continue;
+            }
+            self.ho_dialog.shift_remove(&name);
             let ready = rfh_marker_in(&v.last_assistant);
-            let expired = (now - float_of(&sent_at)?) >= cfg.ho_grace_minutes.saturating_mul(60) as f64;
+            // süre, kullanıcının diyaloğa cevap verdiği/yazdığı andan yeniden işler
+            let sent = float_of(&sent_at)?;
+            let since = if v.owner_input_at > sent { v.owner_input_at } else { sent };
+            let expired = (now - since) >= cfg.ho_grace_minutes.saturating_mul(60) as f64;
             // busy None (sinyal yok) = meşgul değil; yalnız kesin True bekletir
             if v.busy == Some(true) || !(ready || expired) {
                 continue;
@@ -210,7 +228,7 @@ impl<'a> Tick<'a> {
     pub(super) fn close_done(&mut self, v: &SessionView, project: &str, why: &str) {
         let cfg = self.cfg;
         self.busy.insert(v.name.clone());
-        if v.question_open {
+        if v.question_open || !v.waiting_for.is_empty() {
             // devir de kapatma da diyalog kapandıktan sonra: istek durumda kalır (2b). Bozuk `pause_close` 2b'de hata verir.
             let _ = request_pause_close(&mut self.st, project, self.now);
             return;
@@ -249,7 +267,7 @@ impl<'a> Tick<'a> {
                         || self.inp.world.is_none_or(|w| w.session_class(&v.name, v.blueprint.as_deref()) != "manual")
                 })
                 .collect();
-            let asking = mine.iter().any(|v| v.question_open);
+            let asking = mine.iter().any(|v| v.question_open || !v.waiting_for.is_empty());
             let gone = p.is_none_or(|p| p.phase != "paused" && p.phase != "done")
                 || mine.is_empty()
                 || (!asking && (now - float_of(&req_at)?) >= PAUSE_CLOSE_EXPIRE_SECONDS as f64);
@@ -274,7 +292,8 @@ impl<'a> Tick<'a> {
                 }
                 let answering =
                     v.owner_input_at != 0.0 && (now - v.owner_input_at) < cfg.ho_grace_minutes as f64 * 60.0;
-                if v.busy == Some(true) || v.question_open || v.subagent_active || answering {
+                let boxed = v.question_open || !v.waiting_for.is_empty();
+                if v.busy == Some(true) || boxed || v.subagent_active || answering {
                     left = true;
                     continue;
                 }

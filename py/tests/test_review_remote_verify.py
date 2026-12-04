@@ -107,6 +107,18 @@ class RemoteVerifyTest(_Flow):
         self.assertEqual({self.findings()[r["id"]]["state"] for r in rows}, {"new"})
         self.assertEqual(io.calls[-1][0], "stop")
 
+    def test_own_session_waiting_on_a_dialog_is_left_open(self):
+        self.seed()
+
+        class Waiting(FakeIO):
+            def sessions(self, host):
+                return [dict(r, waiting_for="permission prompt") for r in super().sessions(host)]
+
+        io = Waiting(answer=lambda t: "düşünüyorum")
+        _rows, res = self.run_verify(io)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual([c[0] for c in io.calls], ["start", "send"])      # kapatılmadı
+
     def test_process_verdicts_skips_remote_findings(self):
         self.seed()
         rows = wr.verify_candidates(self.cfg, "a")
