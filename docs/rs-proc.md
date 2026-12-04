@@ -139,7 +139,7 @@ Aşamalar (her biri ayrı commit; zamanlayıcı ve bildirim periyodik iş taşı
 
 Parite ve test: `Procs`/`Sockets` senaryoları sahte `/proc` + geçici soket dizini + sahte tmux koşucusuyla; saf kurallar için altın vektör; canlı karşılaştırma yalnız aşama 1-2 (salt okur). `Job` testleri Python'da kalır. Eşleme tablosuna `orphan_watch.py` satırları aşama aşama girer.
 
-**Bulunan risk (koddan okundu, koşulmadı):** Python `_server_alive` zaman aşımı/`OSError`da da `False` döner ve `scan_sockets` soket dosyasını siler: takılmış ama canlı sunucu erişilemez kalabilir. Ayrı `fix:` işi (TODO); Rust'a bu davranış taşınmaz.
+**Kapanan risk (5 Ara):** Python `_server_alive` zaman aşımı/hatada da "ölü" diyordu. Şimdi üç durumlu: yalnız "no server running on" iletisi ölü (tmux 3.2a ölçüldü: bayat soket ve düz dosya bu iletiyi verir, takılı sunucu zaman aşımı); bilinmeyende soket silinmez, `kill-server` denenmez, raporlanmaz; başarısız `kill-server`de soket kalır. Rust aynı kuralı taşır.
 
 ## Ders listesi karşılığı (`docs/rust-lessons-from-python.md`, 26 Kas)
 T = `tests/fake_proc.rs`, R = `tests/real_proc.rs`, C = `tests/child_lifecycle.rs`, G = `tests/golden.rs`, birim testleri `modül::tests::ad`.

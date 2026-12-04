@@ -36,17 +36,22 @@ def _pid_alive(pid: int) -> bool:
         return False
 
 
-def _server_alive(name: str, run: Callable[..., Any] = subprocess.run) -> bool:
+def _server_alive(name: str, run: Callable[..., Any] = subprocess.run) -> Optional[bool]:
+    """True = canlı; False = YALNIZ tmux'un kesin "no server running" yanıtı; None = bilinmiyor (zaman aşımı, tmux
+    çalıştırılamadı, başka hata): takılmış ama canlı sunucunun soketine dokunulmaz."""
     try:
         r = run(["tmux", "-L", name, "list-sessions"], capture_output=True, text=True, timeout=10)
-        return getattr(r, "returncode", 1) == 0
     except (OSError, subprocess.SubprocessError):
-        return False
+        return None
+    if getattr(r, "returncode", None) == 0:
+        return True
+    return False if str(getattr(r, "stderr", "") or "").startswith("no server running on ") else None
 
 
 def scan_sockets(now: Optional[float] = None, sock_dir: Optional[str] = None, run: Callable[..., Any] = subprocess.run,
                  pid_alive: Callable[[int], bool] = _pid_alive) -> Dict[str, List[Any]]:
-    """{deleted: [ad], killed: [ad], orphans: [{name, age_s, owner_pid}]}. Canlı sunucusu olmayan soket dosyası silinir."""
+    """{deleted: [ad], killed: [ad], orphans: [{name, age_s, owner_pid}]}. Sunucusu kesin olmayan soket dosyası silinir; durumu
+    bilinmeyene dokunulmaz."""
     t = time.time() if now is None else now
     d = sock_dir or _sock_dir()
     out: Dict[str, List[Any]] = {"deleted": [], "killed": [], "orphans": []}
@@ -63,7 +68,10 @@ def scan_sockets(now: Optional[float] = None, sock_dir: Optional[str] = None, ru
         if not stat.S_ISSOCK(st.st_mode) and not os.path.isfile(path):
             continue
         age = t - st.st_mtime
-        if not _server_alive(name, run):
+        alive = _server_alive(name, run)
+        if alive is None:
+            continue
+        if not alive:
             try:
                 os.unlink(path)
                 out["deleted"].append(name)
@@ -77,10 +85,11 @@ def scan_sockets(now: Optional[float] = None, sock_dir: Optional[str] = None, ru
             continue
         if name.startswith(KILLABLE_PREFIXES):
             try:
-                run(["tmux", "-L", name, "kill-server"], capture_output=True, timeout=10)
-                os.unlink(path)
-                out["killed"].append(name)
-                continue
+                r = run(["tmux", "-L", name, "kill-server"], capture_output=True, timeout=10)
+                if getattr(r, "returncode", None) == 0:       # başarısız kapatmada soket kalır, aşağıda raporlanır
+                    os.unlink(path)
+                    out["killed"].append(name)
+                    continue
             except (OSError, subprocess.SubprocessError):
                 pass
         out["orphans"].append({"name": name, "age_s": int(age), "owner_pid": owner})
