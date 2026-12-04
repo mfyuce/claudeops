@@ -303,6 +303,78 @@ fn the_state_write_waits_for_the_lock_python_takes_and_keeps_other_keys() {
     );
 }
 
+/// TBD#397 madde 6 (Python `test_rsprov_searxng_owner.py`): kayıtlı portta `/healthz` 200 veren dinleyici yalnız kendi
+/// etiketli kapsayıcımız o portu yayınlıyor ve çalışıyorsa adres olur; kuru çalıştırma ve docker kapalıyken adres yok.
+#[test]
+fn a_healthy_port_counts_only_when_our_container_holds_it() {
+    let _g = spawn_guard();
+    let any_port_answers = |_: u16| true; // kayıtlı portta da, başka portta da biri cevap veriyor
+    let setup = |inspect: &str| {
+        let t = Tmp::new();
+        t.write("state/searxng/state.json", r#"{"port": 8888}"#, 0o600);
+        t.write("work/out", inspect, 0o600);
+        fake_docker(
+            &t,
+            &format!(
+                "/bin/cat {}; exit $(/bin/cat {})",
+                t.path("work/out"),
+                t.path("work/rc")
+            ),
+        );
+        t.write("work/rc", "0", 0o600);
+        t
+    };
+    let foreign = inspect_json(true).replace("\"searxng\"", "\"baska\"");
+    // kapsayıcı yok
+    let t = setup("Error: No such container: x");
+    t.write("work/rc", "1", 0o600);
+    let m = manager(&t, idle())
+        .with_health(any_port_answers)
+        .with_ready_wait(Duration::ZERO);
+    assert_eq!(m.search_url("s", false), None);
+    // aynı adlı ama etiketi bizim olmayan kapsayıcı
+    let t = setup(&foreign);
+    let m = manager(&t, idle())
+        .with_health(any_port_answers)
+        .with_ready_wait(Duration::ZERO);
+    assert_eq!(m.search_url("s", false), None);
+    assert_eq!(events(&t), ["searxng_name_conflict"]);
+    // kendi kapsayıcımız başka portu (8890) yayınlıyor: o port kullanılır, durum güncellenir
+    let t = setup(&inspect_json(true));
+    let m = manager(&t, idle())
+        .with_health(any_port_answers)
+        .with_ready_wait(Duration::ZERO);
+    assert_eq!(
+        m.search_url("s", false).as_deref(),
+        Some("http://127.0.0.1:8890/search")
+    );
+    let state = fs::read_to_string(t.path("state/searxng/state.json")).unwrap();
+    assert!(state.contains("8890"), "{state}");
+    // durum zaten doğruysa yeniden yazılmaz
+    let before = fs::metadata(t.path("state/searxng/state.json"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(20));
+    assert_eq!(
+        m.search_url("s", false).as_deref(),
+        Some("http://127.0.0.1:8890/search")
+    );
+    let after = fs::metadata(t.path("state/searxng/state.json"))
+        .unwrap()
+        .modified()
+        .unwrap();
+    assert_eq!(before, after);
+    assert_eq!(calls(&t).len(), 2, "her spawn tek inspect");
+    // kuru çalıştırma docker'a dokunmaz, adres de vermez
+    let t = setup(&inspect_json(true));
+    let m = manager(&t, idle())
+        .with_health(any_port_answers)
+        .with_ready_wait(Duration::ZERO);
+    assert_eq!(m.search_url("s", true), None);
+    assert!(calls(&t).is_empty());
+}
+
 /// `WebArgsTests`: yönetilen adres yalnız boş adres + bayrağı tanıyan ikilide, oturum adıyla sorulur.
 #[test]
 fn a_build_asks_for_the_managed_address_only_when_it_should_use_it() {

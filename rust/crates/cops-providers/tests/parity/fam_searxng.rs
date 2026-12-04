@@ -237,13 +237,92 @@ fn cases(root: &str) -> Vec<Case> {
     let mut files = missing();
     files.push(file("state/searxng", "x", 0o600));
     add("durum-dizini-dosya", &[], one, files);
+    // TBD#397 madde 6: kayıtlı portta (8888) cevap veren dinleyici yalnız kendi kapsayıcımız o portu tutuyorsa adres
+    let saved = || state("{\"port\": 8888, \"image_id\": \"sha\"}");
+    let always: &[bool] = &[true, true, true, true];
+    let mut files = missing();
+    files.push(saved());
+    add("sahip-kapsayici-yok", always, two, files);
+    add(
+        "sahip-baskasinin-etiketi",
+        always,
+        two,
+        vec![
+            d(),
+            saved(),
+            out(&inspect(false, true, "running", json!("8888"))),
+        ],
+    );
+    add(
+        "sahip-bizim-baska-port",
+        always,
+        two,
+        vec![
+            d(),
+            saved(),
+            out(&inspect(true, true, "running", json!("8890"))),
+        ],
+    );
+    add(
+        "sahip-bizim-ayni-port",
+        always,
+        two,
+        vec![
+            d(),
+            saved(),
+            out(&inspect(true, true, "running", json!("8888"))),
+        ],
+    );
+    add(
+        "sahip-bizim-duruyor-port-baskasinda",
+        always,
+        one,
+        vec![
+            d(),
+            saved(),
+            out(&inspect(true, false, "exited", json!("8888"))),
+            file("work/start.rc", "1", 0o600),
+            file(
+                "work/start.err",
+                "Error: port is already allocated\n",
+                0o600,
+            ),
+        ],
+    );
+    add("sahip-docker-yok", always, two, vec![saved()]);
+    add(
+        "sahip-kuru",
+        always,
+        &[("s1", true)],
+        vec![
+            d(),
+            saved(),
+            out(&inspect(true, true, "running", json!("8888"))),
+        ],
+    );
     v.push(Case::new("ag-engeli", "g8x_netguard", json!({})));
     v
 }
 
 fn rs_searxng(e: &Env, c: &Case) -> RsOut {
     if c.op == "g8x_netguard" {
-        let names = ["searxng", "servis", "saglayici", "urlopen", "soket", "ad"];
+        let names = [
+            "searxng",
+            "servis",
+            "saglayici",
+            "urlopen",
+            "soket",
+            "ad",
+            "ad-eski",
+            "ad-ters",
+            "udp",
+            "unix-soket",
+            "docker",
+            "docker-path",
+            "docker-popen",
+            "kabuk",
+            "os-system",
+        ];
         return RsOut::ret(json!(names.map(|n| [n, "engelli"])));
     }
     let a = &c.args;
