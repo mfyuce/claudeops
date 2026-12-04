@@ -3108,9 +3108,9 @@ Yok.
 | `test_ucli_fresh_handover.py::ArchiveTest.test_moves_history_and_status_keeps_others` | 31 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
 | `test_ucli_fresh_handover.py::ArchiveTest.test_second_archive_does_not_overwrite` | 43 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
 | `test_ucli_fresh_handover.py::ArchiveTest.test_nothing_to_move_and_bad_names` | 50 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
-| `test_ucli_fresh_handover.py::StartFreshTest.test_fresh_ucli_archives` | 72 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
-| `test_ucli_fresh_handover.py::StartFreshTest.test_not_fresh_or_not_ucli_or_running_does_not` | 75 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
-| `test_ucli_fresh_handover.py::HandoverGateTest.test_ucli_handover_sends_message` | 82 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
+| `test_ucli_fresh_handover.py::StartFreshTest.test_fresh_ucli_archives` | 73 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
+| `test_ucli_fresh_handover.py::StartFreshTest.test_not_fresh_or_not_ucli_or_running_does_not` | 76 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
+| `test_ucli_fresh_handover.py::HandoverGateTest.test_ucli_handover_sends_message` | 83 | kapsam dışı | yok | ucli devri. İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_ucli_git_flags.py`
 
