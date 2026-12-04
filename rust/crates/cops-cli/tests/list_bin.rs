@@ -23,6 +23,8 @@ struct Fake(Child);
 impl Drop for Fake {
     fn drop(&mut self) {
         drop(self.0.stdin.take());
+        // Yalnız bu testin kendi sahte çocuğu.
+        #[allow(clippy::disallowed_methods)]
         let _ = self.0.kill();
         let _ = self.0.wait();
     }

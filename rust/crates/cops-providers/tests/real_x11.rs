@@ -23,6 +23,8 @@ struct Server {
 }
 
 impl Drop for Server {
+    // Yalnız bu testin kendi Xvfb çocuğu (SIGTERM, henüz toplanmadı).
+    #[allow(clippy::disallowed_methods)]
     fn drop(&mut self) {
         // SAFETY: yalnız bu testin başlattığı, henüz toplanmamış çocuğun kimliği.
         unsafe { libc::kill(self.child.id() as libc::pid_t, libc::SIGTERM) };

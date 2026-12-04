@@ -13,6 +13,8 @@ pub struct Proc(pub Child);
 
 impl Drop for Proc {
     fn drop(&mut self) {
+        // Yalnız testin kendi başlattığı copsd çocuğu.
+        #[allow(clippy::disallowed_methods)]
         let _ = self.0.kill();
         let _ = self.0.wait();
     }

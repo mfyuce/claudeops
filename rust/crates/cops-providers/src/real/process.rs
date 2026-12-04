@@ -64,10 +64,16 @@ impl Drop for Guard {
         // Çocuk henüz beklenmedi: kimliği (ve grup kimliği) yeniden kullanılamaz, sinyal yalnız bizim sürecimize gider.
         if let Ok(pid) = libc::pid_t::try_from(self.child.id()) {
             if pid > 1 {
+                // Yalnız bu koşucunun process_group(0) ile açtığı, henüz beklenmemiş çocuğun grubu.
+                #[allow(clippy::disallowed_methods)]
                 // SAFETY: yalnız `kill` sistem çağrısı; negatif kimlik, bu koşucunun açtığı süreç grubudur.
-                unsafe { libc::kill(-pid, libc::SIGKILL) };
+                unsafe {
+                    libc::kill(-pid, libc::SIGKILL)
+                };
             }
         }
+        // Yalnız bu koşucunun başlattığı çocuk.
+        #[allow(clippy::disallowed_methods)]
         let _ = self.child.kill();
         let _ = self.child.wait();
     }

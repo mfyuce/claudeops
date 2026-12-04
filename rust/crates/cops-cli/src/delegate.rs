@@ -359,6 +359,8 @@ mod tests {
         assert_eq!(depth_from(Some(OsStr::new("3:77")), |p| p == 78), 0);
     }
 
+    // Yalnız bu testin kendi sleep çocuğu.
+    #[allow(clippy::disallowed_methods)]
     #[test]
     fn depth_counts_only_in_own_lineage() {
         // Sızmış değişken (ör. tmux sunucusunun ortamı) başka soydan gelir: sayılmaz.

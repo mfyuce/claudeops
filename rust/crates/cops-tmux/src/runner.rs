@@ -408,6 +408,8 @@ trait Reapable {
 }
 
 impl Reapable for Child {
+    // Yalnız kendi başlattığımız tmux istemci çocuğu.
+    #[allow(clippy::disallowed_methods)]
     fn kill(&mut self) -> std::io::Result<()> {
         Child::kill(self)
     }
