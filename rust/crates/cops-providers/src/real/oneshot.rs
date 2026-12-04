@@ -233,9 +233,10 @@ impl OneShot<'_, '_> {
                     py_str_repr(key)
                 )));
             }
+            // önceki koşunun artıkları ucli'den ÖNCE silinir (askıdaki kart kayıtta silinmesin)
             let dir = self
                 .approvals
-                .dir_for(key, true)
+                .prepare_run(key)
                 .map_err(|e| SpawnError(e.text))?;
             extra.extend(["--approval-dir".into(), dir]);
         }
@@ -287,10 +288,8 @@ impl OneShot<'_, '_> {
                     argv_resume: &argv_resume,
                     owner: req.approval_owner,
                 };
-                let recorded = self
-                    .approvals
-                    .register(key, run)
-                    .and_then(|_| self.approvals.set_state(key, "suspended"));
+                // tek yazım: arada çökmede `running` kaydı kalmaz (Python iki adımda yazar)
+                let recorded = self.approvals.register_suspended(key, run);
                 if let Err(e) = recorded {
                     // kayıt yoksa koşu sürdürülemez: sessizce düşmesin
                     let short: String = format!("{}: {}", e.class, e.text)

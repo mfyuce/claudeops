@@ -140,14 +140,7 @@ fn reusing_a_finished_key_starts_clean_without_following_links() {
         fs::write(format!("{outside}/kalir"), "x").unwrap();
         std::os::unix::fs::symlink(&outside, format!("{dir}/pending/bag")).unwrap();
         a.set_state("k1", finished).unwrap();
-        let argv = vec!["yeni".to_string()];
-        let run = NewRun {
-            cwd: "/c",
-            session: "",
-            argv_resume: &argv,
-            owner: "",
-        };
-        a.register("k1", run).unwrap();
+        assert_eq!(a.prepare_run("k1").unwrap(), dir);
         assert!(!std::path::Path::new(&format!("{dir}/consumed")).exists());
         for sub in ["pending", "answers", "suspended"] {
             assert_eq!(fs::read_dir(format!("{dir}/{sub}")).unwrap().count(), 0);
@@ -168,5 +161,62 @@ fn a_refused_live_key_keeps_its_files() {
         owner: "",
     };
     assert!(a.register("k1", run).is_err());
+    let refused = a.prepare_run("k1").unwrap_err();
+    assert_eq!(refused.class, "FileExistsError");
     assert_eq!(ids(&a), ["a1"]);
+}
+
+#[test]
+fn registering_keeps_the_card_the_suspending_run_just_wrote() {
+    // ucli kartı yazıp 75 ile çıkar, kayıt SONRA yapılır: kayıt koşu dizinine dokunmamalı
+    for suspended_at_once in [false, true] {
+        let t = Tmp::new();
+        let a = ApprovalStore::new(&t.paths());
+        let dir = a.prepare_run("k1").unwrap();
+        fs::write(format!("{dir}/consumed"), "").unwrap();
+        fs::write(
+            format!("{dir}/pending/a1.json"),
+            r#"{"id": "a1", "status": "pending"}"#,
+        )
+        .unwrap();
+        fs::write(format!("{dir}/suspended/a1.json"), "{}").unwrap();
+        let argv = vec!["yeni".to_string()];
+        let run = NewRun {
+            cwd: "/c",
+            session: "",
+            argv_resume: &argv,
+            owner: "",
+        };
+        if suspended_at_once {
+            a.register_suspended("k1", run).unwrap();
+        } else {
+            a.register("k1", run).unwrap();
+            a.set_state("k1", "suspended").unwrap();
+        }
+        assert_eq!(ids(&a), ["a1"]);
+        assert!(std::path::Path::new(&format!("{dir}/suspended/a1.json")).exists());
+        assert!(std::path::Path::new(&format!("{dir}/consumed")).exists());
+    }
+}
+
+#[test]
+fn register_suspended_never_leaves_a_running_record() {
+    let t = Tmp::new();
+    let a = ApprovalStore::new(&t.paths());
+    let argv = vec!["yeni".to_string()];
+    let run = NewRun {
+        cwd: "/c",
+        session: "s",
+        argv_resume: &argv,
+        owner: "ali",
+    };
+    a.register_suspended("k1", run).unwrap();
+    let index = fs::read_to_string(a.index_path()).unwrap();
+    assert!(index.contains("\"suspended\""), "{index}");
+    assert!(!index.contains("\"running\""), "{index}");
+    // aynı anahtar yeniden kayda alınamaz (askıdaki onay başka argv ile sürmesin)
+    assert_eq!(
+        a.register_suspended("k1", run).unwrap_err().class,
+        "FileExistsError"
+    );
 }

@@ -56,6 +56,16 @@ fn os_error(e: &io::Error, path: &str) -> ApprovalError {
     fail(oserr::class_name(e), oserr::text(e, path))
 }
 
+/// Yuva dolu: `FileExistsError(EEXIST, "run_key kullanımda", run_key)`.
+fn in_use(run_key: &str) -> ApprovalError {
+    custom(
+        "FileExistsError",
+        libc::EEXIST,
+        "run_key kullanımda",
+        run_key,
+    )
+}
+
 /// `OSError(errno, strerror, path)` (Python'ın kendi metniyle).
 fn custom(class: &'static str, errno: i32, what: &str, path: &str) -> ApprovalError {
     fail(
@@ -271,20 +281,51 @@ impl ApprovalStore {
         approval::slot_free(&self.load_index(), run_key)
     }
 
-    /// `register`: koşuyu `running` olarak kayda alır, dizinini açar ve döner.
+    /// `prepare_run`: yeni koşu ucli BAŞLAMADAN. Yuva boşsa (kayıt yok ya da bitmiş) önceki koşunun artıkları silinir,
+    /// dizin döner; doluysa `FileExistsError` ve dosyalara dokunulmaz. Silme [`ApprovalStore::register`]de olsaydı askıya
+    /// alınan ucli'nin az önce yazdığı kart ve görev durumu da silinirdi (Python `695fa079` eşi).
+    pub fn prepare_run(&self, run_key: &str) -> Result<String, ApprovalError> {
+        let dir = self.dir_for(run_key, true)?;
+        let _lock = self.lock()?;
+        if !approval::slot_free(&self.load_index_for_overwrite()?, run_key) {
+            return Err(in_use(run_key));
+        }
+        clear_run_artifacts(&dir)?;
+        Ok(dir)
+    }
+
+    /// `register`: koşuyu `running` olarak kayda alır, dizinini açar ve döner. Koşu dizinindeki dosyalara dokunmaz.
     pub fn register(&self, run_key: &str, run: NewRun<'_>) -> Result<String, ApprovalError> {
+        self.register_as(run_key, run, None)
+    }
+
+    /// `register` + `set_state(run_key, "suspended")` TEK kilit ve TEK yazımla (yalnız Rust). Python iki adımda yazar;
+    /// arada çöken süreç `running` kaydı bırakır ve o anahtar elle temizlenene dek kullanılamaz. Kaydın, yazanın
+    /// öldüğünü kanıtlayacak bir alanı yoktur (pid/açılış kimliği yok), bu yüzden açılış kurtarması `running`e
+    /// dokunmaz; Rust yazarı o aralığı hiç açmaz (`docs/rs-prov.md` G10 aday 3).
+    pub fn register_suspended(
+        &self,
+        run_key: &str,
+        run: NewRun<'_>,
+    ) -> Result<String, ApprovalError> {
+        self.register_as(run_key, run, Some("suspended"))
+    }
+
+    fn register_as(
+        &self,
+        run_key: &str,
+        run: NewRun<'_>,
+        state: Option<&str>,
+    ) -> Result<String, ApprovalError> {
         let dir = self.dir_for(run_key, true)?;
         let _lock = self.lock()?;
         let mut index = self.load_index_for_overwrite()?;
         if !approval::insert_run(&mut index, run_key, run, (self.now)()) {
-            return Err(custom(
-                "FileExistsError",
-                libc::EEXIST,
-                "run_key kullanımda",
-                run_key,
-            ));
+            return Err(in_use(run_key));
         }
-        clear_run_artifacts(&dir)?;
+        if let Some(state) = state {
+            approval::change_state(&mut index, run_key, state);
+        }
         self.write_index(index)?;
         Ok(dir)
     }
