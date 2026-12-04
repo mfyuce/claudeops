@@ -1,23 +1,27 @@
 //! Salt okunur deneme/parite ikilisi.
 //!   cops-procscan list [--no-cpu] [--base AD] [--json]   (`cops list` çıktısı)
 //!   cops-procscan scan [--no-cpu]                        (süreç alanları, JSON)
+//!   cops-procscan leftovers                              (sahipsiz CLI süreçleri, pane kümesi boş; JSON)
 //!   cops-procscan usage TRANSKRIPT.jsonl                 (token toplamı, JSON)
 //!   cops-procscan needs-ho DURUM_DIZINI CWD [TRANSKRIPT] (devir sinyalleri, JSON; git'i yalnız okur)
 
 // Ders H5: üretim yolunda panik yok (testler hariç).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
+use cops_procscan::leftovers::{scan_procs, ProcsInput};
 use cops_procscan::needs_ho::{handover_done, has_real_user_turn, repo_dirty, repo_untracked_count, NeedsHo};
 use cops_procscan::status::{OrphanTracker, Probe};
 use cops_procscan::transcript::jsonl_path_for;
 use cops_procscan::usage::UsageReader;
 use cops_procscan::{duplicates, find_sessions, list, Config, CpuMode};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::io::Write;
 use std::process::ExitCode;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 const USAGE: &str =
-    "kullanım: cops-procscan list [--no-cpu] [--base AD] [--json] | scan [--no-cpu] | usage DOSYA | needs-ho DURUM CWD [JSONL]";
+    "kullanım: cops-procscan list [--no-cpu] [--base AD] [--json] | scan [--no-cpu] | leftovers | usage DOSYA | needs-ho DURUM CWD [JSONL]";
 
 /// Sinyaller ayrı ayrı; atlanan beklenmeyen tipte transkript kaydı `skipped_rows`ta (`needs_ho` çağrısının).
 fn needs_ho_doc(state: &str, cwd: &str, jsonl: Option<&std::path::Path>) -> Value {
@@ -55,6 +59,24 @@ fn run(args: &[String], out: &mut impl Write) -> std::io::Result<bool> {
     }
     // `HOME` yalnız süreç taramasında gerekir (yukarıdaki iki komut yolu çağırandan alır).
     let Some(cfg) = Config::from_env() else { return Ok(false) };
+    if cmd == "leftovers" {
+        if !rest.is_empty() {
+            return Ok(false);
+        }
+        let known = find_sessions(&cfg, CpuMode::Skip).sessions.iter().map(|s| s.pid).collect();
+        let now = SystemTime::now().duration_since(UNIX_EPOCH).unwrap_or_default();
+        let report = scan_procs(
+            &cfg,
+            &ProcsInput {
+                known: &known,
+                panes: &HashSet::new(),
+                own_pid: std::process::id(),
+                now: now.as_secs_f64(),
+            },
+        )?;
+        writeln!(out, "{}", json!(report))?;
+        return Ok(true);
+    }
     let (mut no_cpu, mut as_json, mut base) = (false, false, None);
     let mut it = rest.iter();
     while let Some(a) = it.next() {

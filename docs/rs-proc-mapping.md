@@ -11,8 +11,8 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
-| tanım | 634 | 153 | 481 | 0 |
-| test durumu (164 dosya) | 2083 | 115 | 1968 | 0 |
+| tanım | 634 | 163 | 471 | 0 |
+| test durumu (164 dosya) | 2083 | 123 | 1960 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -32,7 +32,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | `providers/ucli_provider.py` | KISMİ | 90 | 10 | 80 | 0 |
 | `commands/usage.py` | KISMİ | 9 | 0 | 9 | 0 |
 | `model_usage.py` | KISMİ | 14 | 2 | 12 | 0 |
-| `orphan_watch.py` | KISMİ | 19 | 0 | 19 | 0 |
+| `orphan_watch.py` | KISMİ | 19 | 10 | 9 | 0 |
 | `paths.py` | KISMİ | 28 | 9 | 19 | 0 |
 | `commands/web.py` | seçili | 7 | 3 | 4 | 0 |
 | `tmux_backend.py` | seçili | 3 | 3 | 0 | 0 |
@@ -704,25 +704,25 @@ Yok.
 
 | Python | Tür:satır | Durum | Rust | Parite testi | Not / gerekçe ve iz |
 |---|---|---|---|---|---|
-| `orphan_watch.py::MIN_AGE_S` | sabit:19 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::SOCKET_PREFIXES` | sabit:20 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::KILLABLE_PREFIXES` | sabit:21 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::CLI_NAMES` | sabit:22 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_sock_dir` | işlev:25 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_pid_alive` | işlev:29 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_server_alive` | işlev:39 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::scan_sockets` | işlev:51 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::scan_sockets::re1` | regex:81 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_pane_pids` | işlev:99 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_is_app_server` | işlev:109 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_own` | işlev:113 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_attr` | işlev:123 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_ancestor_cmd` | işlev:128 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::scan_procs` | işlev:140 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::check` | işlev:190 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::HOG_PCT` | sabit:204 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::HOG_MIN_SPAN_S` | sabit:205 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::scan_cpu_hogs` | işlev:208 | kapsam dışı | yok | yok | sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur (kanıt `fake_proc.rs::other_users_processes_are_never_read`). İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::MIN_AGE_S` | sabit:19 | karşılandı | `leftovers.rs::MIN_AGE_S` | `tests/leftovers.rs::golden_leftovers`<br>`tests/leftovers.rs::old_unknown_cli_flagged_young_and_known_not` | aşama 1 |
+| `orphan_watch.py::SOCKET_PREFIXES` | sabit:20 | kapsam dışı | yok | yok | tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::KILLABLE_PREFIXES` | sabit:21 | kapsam dışı | yok | yok | tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::CLI_NAMES` | sabit:22 | karşılandı | `leftovers.rs::CLI_NAMES` | `tests/leftovers.rs::golden_leftovers` | aşama 1 |
+| `orphan_watch.py::_sock_dir` | işlev:25 | kapsam dışı | yok | yok | tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::_pid_alive` | işlev:29 | kapsam dışı | yok | yok | tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::_server_alive` | işlev:39 | kapsam dışı | yok | yok | tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::scan_sockets` | işlev:51 | kapsam dışı | yok | yok | tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::scan_sockets::re1` | regex:81 | kapsam dışı | yok | yok | tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::_pane_pids` | işlev:99 | kapsam dışı | yok | yok | pane pid'leri `leftovers::ProcsInput.panes` ile enjekte edilir; tmux'a sormak çağıranın işi. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::_is_app_server` | işlev:109 | karşılandı | `leftovers.rs::is_app_server` | `leftovers.rs::app_server_is_a_whole_word`<br>`tests/leftovers.rs::app_server_child_skipped`<br>`tests/leftovers.rs::golden_leftovers` | aşama 1 |
+| `orphan_watch.py::_own` | işlev:113 | karşılandı | `procfs.rs::OwnProc` | `tests/leftovers.rs::foreign_content_never_read` | aşama 1; sahiplik tipte, içerik süzgeçten sonra okunur |
+| `orphan_watch.py::_attr` | işlev:123 | karşılandı | `procfs.rs::OwnProc` | `tests/leftovers.rs::foreign_content_never_read` | aşama 1; sahiplik tipte, içerik süzgeçten sonra okunur |
+| `orphan_watch.py::_ancestor_cmd` | işlev:128 | karşılandı | `leftovers.rs::parent_chain` | `tests/leftovers.rs::foreign_content_never_read`<br>`tests/leftovers.rs::golden_leftovers` | aşama 1; zincir bize ait olmayan ilk süreçte durur (sapma 15) |
+| `orphan_watch.py::scan_procs` | işlev:140 | karşılandı | `leftovers.rs::scan_procs`<br>`leftovers.rs::leftover`<br>`leftovers.rs::process_name` | `tests/leftovers.rs::golden_leftovers`<br>`leftovers.rs::name_completion_like_psutil`<br>`tests/leftovers.rs::unreadable_is_not_nothing_found`<br>`run.py:leftovers` | aşama 1; salt okur, girdiler (bilinen/pane/kendi pid, now) çağırandan; sapma 15 ve 16 |
+| `orphan_watch.py::check` | işlev:190 | kapsam dışı | yok | yok | iki taramayı birleştiren giriş; soket taraması (aşama 2) ve periyodik iş taşınınca. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::HOG_PCT` | sabit:204 | karşılandı | `leftovers.rs::HOG_PCT` | `tests/leftovers.rs::hog_detected_after_window`<br>`tests/leftovers.rs::golden_cpu_hogs` | aşama 1 |
+| `orphan_watch.py::HOG_MIN_SPAN_S` | sabit:205 | karşılandı | `leftovers.rs::HOG_MIN_SPAN_S` | `tests/leftovers.rs::short_window_keeps_old_sample_and_no_alarm`<br>`tests/leftovers.rs::golden_cpu_hogs` | aşama 1 |
+| `orphan_watch.py::scan_cpu_hogs` | işlev:208 | karşılandı | `leftovers.rs::scan_cpu_hogs`<br>`leftovers.rs::CpuSample` | `tests/leftovers.rs::golden_cpu_hogs`<br>`tests/leftovers.rs::pid_reuse_not_counted`<br>`leftovers.rs::samples_use_python_json_shape` | aşama 1; örnek tablosunu kalıcılaştırmak çağıranın işi, `Err`de eski tablo korunmalı |
 
 ### `py/claudeops/paths.py`
 
@@ -961,9 +961,9 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_cpu_hogs.py::Hogs.test_hog_detected_after_window` | 21 | kapsam dışı | yok | CPU yakan süreç uyarısı. İz: T7 (periyodik+kullanım) |
-| `test_cpu_hogs.py::Hogs.test_short_window_keeps_old_sample_and_no_alarm` | 28 | kapsam dışı | yok | CPU yakan süreç uyarısı. İz: T7 (periyodik+kullanım) |
-| `test_cpu_hogs.py::Hogs.test_pid_reuse_not_counted` | 34 | kapsam dışı | yok | CPU yakan süreç uyarısı. İz: T7 (periyodik+kullanım) |
+| `test_cpu_hogs.py::Hogs.test_hog_detected_after_window` | 21 | karşılandı | `tests/leftovers.rs::hog_detected_after_window` | yok |
+| `test_cpu_hogs.py::Hogs.test_short_window_keeps_old_sample_and_no_alarm` | 28 | karşılandı | `tests/leftovers.rs::short_window_keeps_old_sample_and_no_alarm` | yok |
+| `test_cpu_hogs.py::Hogs.test_pid_reuse_not_counted` | 34 | karşılandı | `tests/leftovers.rs::pid_reuse_not_counted` | yok |
 
 ### `py/tests/test_diag_log_isolation.py`
 
@@ -1351,20 +1351,20 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_orphan_watch.py::Sockets.test_dead_server_socket_deleted` | 50 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Sockets.test_unknown_server_state_leaves_socket` | 56 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Sockets.test_failed_kill_server_keeps_socket` | 81 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Sockets.test_live_server_owner_dead_old_reported_not_killed` | 92 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Sockets.test_young_or_owner_alive_not_reported` | 99 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Sockets.test_usage_socket_killed_and_removed` | 105 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Sockets.test_main_and_foreign_sockets_ignored` | 112 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Procs.test_app_server_child_skipped_when_parent_has_no_info` | 149 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Procs.test_old_unknown_cli_flagged_young_and_known_not` | 158 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Procs.test_under_cops_pane_or_known_ancestor_not_flagged` | 162 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Procs.test_chrome_native_host_ignored` | 168 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Procs.test_codex_app_server_and_its_children_ignored` | 172 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Job.test_notifies_only_new_keys_and_forgets_resolved` | 187 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Job.test_registered_as_light_job` | 199 | kapsam dışı | yok | sahipsiz kaynak denetimi. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_dead_server_socket_deleted` | 50 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_unknown_server_state_leaves_socket` | 56 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_failed_kill_server_keeps_socket` | 81 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_live_server_owner_dead_old_reported_not_killed` | 92 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_young_or_owner_alive_not_reported` | 99 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_usage_socket_killed_and_removed` | 105 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_main_and_foreign_sockets_ignored` | 112 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Procs.test_app_server_child_skipped_when_parent_has_no_info` | 149 | karşılandı | `tests/leftovers.rs::app_server_child_skipped` | yok |
+| `test_orphan_watch.py::Procs.test_old_unknown_cli_flagged_young_and_known_not` | 158 | karşılandı | `tests/leftovers.rs::old_unknown_cli_flagged_young_and_known_not` | yok |
+| `test_orphan_watch.py::Procs.test_under_cops_pane_or_known_ancestor_not_flagged` | 162 | karşılandı | `tests/leftovers.rs::under_cops_pane_or_known_ancestor_not_flagged` | yok |
+| `test_orphan_watch.py::Procs.test_chrome_native_host_ignored` | 168 | karşılandı | `tests/leftovers.rs::chrome_native_host_and_app_server_ignored`<br>`tests/leftovers.rs::app_server_child_skipped` | yok |
+| `test_orphan_watch.py::Procs.test_codex_app_server_and_its_children_ignored` | 172 | karşılandı | `tests/leftovers.rs::chrome_native_host_and_app_server_ignored`<br>`tests/leftovers.rs::app_server_child_skipped` | yok |
+| `test_orphan_watch.py::Job.test_notifies_only_new_keys_and_forgets_resolved` | 187 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Job.test_registered_as_light_job` | 199 | kapsam dışı | yok | tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
 
 ### `py/tests/test_path_env.py`
 
@@ -1429,8 +1429,8 @@ Yok.
 | `test_procscan_tbd365.py::SessionFilesTest.test_overflowing_pid_is_skipped_and_counted` | 82 | karşılandı | `tests/fake_proc.rs::overflowing_pids_are_skipped_and_counted` | Python düzeltildi: 35a1eb78 |
 | `test_procscan_tbd365.py::ForeignCmdlineTest.test_find_sessions_reads_only_own_cmdline` | 130 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges` | Python düzeltildi: 6ae5da3 |
 | `test_procscan_tbd365.py::ForeignCmdlineTest.test_running_mirrors_reads_only_own_cmdline` | 137 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::ForeignProcessContentTest.test_orphans_only_own_and_foreign_ancestor_not_read` | 192 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read` | orphan_watch'ın Rust karşılığı yok (T7); en yakın yol OrphanTracker, kanıt testi. Python düzeltildi: f51a442f |
-| `test_procscan_tbd365.py::ForeignProcessContentTest.test_cpu_hogs_only_own` | 201 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read` | orphan_watch'ın Rust karşılığı yok (T7); en yakın yol OrphanTracker, kanıt testi. Python düzeltildi: f51a442f |
+| `test_procscan_tbd365.py::ForeignProcessContentTest.test_orphans_only_own_and_foreign_ancestor_not_read` | 192 | karşılandı | `tests/leftovers.rs::foreign_content_never_read` | Python düzeltildi: f51a442f |
+| `test_procscan_tbd365.py::ForeignProcessContentTest.test_cpu_hogs_only_own` | 201 | karşılandı | `tests/leftovers.rs::foreign_content_never_read` | Python düzeltildi: f51a442f |
 | `test_procscan_tbd365.py::ForeignProcessContentTest.test_gnome_terminal_server_cmdline_read_only_for_own` | 210 | kapsam dışı | yok | gnome-terminal sunucusu araması, Rust karşılığı yok. Python düzeltildi: f51a442f. İz: T1 (durum) |
 | `test_procscan_tbd365.py::TmuxAncestorTest.test_foreign_ancestor_stops_walk_without_reading_it` | 236 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::tmux_terminal_and_orphans` | Python düzeltildi: 6ae5da3 |
 | `test_procscan_tbd365.py::TranscriptRowsTest.test_bad_rows_skipped` | 263 | karşılandı | `needs_ho.rs::broken_input_is_skipped_and_counted`<br>`golden.rs::transcripts_needs_ho` | Python düzeltildi: 6ae5da3 |

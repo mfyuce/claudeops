@@ -50,7 +50,7 @@ pub struct ListCounts {
 }
 
 /// Kaybolan süreç (`ENOENT`/`ESRCH`) ile okunamayan süreci ayırır.
-fn is_gone(e: &io::Error) -> bool {
+pub(crate) fn is_gone(e: &io::Error) -> bool {
     e.kind() == io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ESRCH)
 }
 
@@ -311,6 +311,15 @@ impl OwnProc {
     /// Okuma hatası `Err`, okunan ama ayrıştırılamayan içerik `Ok(None)`.
     pub fn try_stat(&self) -> io::Result<Option<Stat>> {
         self.read(stat_at)
+    }
+
+    /// Ham `comm` (ilk `(` ile son `)` arası) ve [`Stat`], tek okumadan. Ayrıştırılamazsa `Ok(None)`.
+    pub fn try_comm_stat(&self) -> io::Result<Option<(Vec<u8>, Stat)>> {
+        let raw = self.read(|fd| read_at(fd, c"stat"))?;
+        let open = raw.iter().position(|b| *b == b'(');
+        let close = raw.iter().rposition(|b| *b == b')');
+        let comm = open.zip(close).and_then(|(a, b)| raw.get(a + 1..b));
+        Ok(comm.map(<[u8]>::to_vec).zip(parse_stat(&String::from_utf8_lossy(&raw))))
     }
 
     /// Kimlik (`starttime` okunabildiyse; oluşturulduğu anki değer).

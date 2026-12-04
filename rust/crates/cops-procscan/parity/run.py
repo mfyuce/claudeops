@@ -197,6 +197,16 @@ try:
         rs = [[list(x) for x in sorted(map(tuple, s[k]))] if k == "agy_learned" else s[k] for s in (s1, s2)]
         REPORT[f"scan_{k}"] = {"equal_to_a_rust_snapshot": norm(py_v) in {norm(x) for x in rs},
                                "python_count": len(py_v)}
+    # ── sahipsiz süreçler (orphan_watch.scan_procs, salt okur; iki tarafta da pane kümesi boş) ──
+    from claudeops import orphan_watch  # noqa: E402
+
+    l1 = json.loads(rust("leftovers"))
+    known = [s.pid for s in discovery.find_sessions(measure_cpu=False)]
+    py_left = orphan_watch.scan_procs(known, pane_pids=set())
+    l2 = json.loads(rust("leftovers"))
+    REPORT["leftovers"] = cmp_rows(py_left, [l1["procs"], l2["procs"]], lambda r: r["pid"], ["name", "cwd"])
+    if REPORT["leftovers"]["stable_diffs"]:
+        FAIL.append("leftovers")
     REPORT["scan_rust_diag"] = {k: v for k, v in s1["diag"].items() if v}
     for sec in ("list_json", "scan_sessions"):
         if REPORT[sec]["stable_diffs"]:
