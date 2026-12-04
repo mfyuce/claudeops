@@ -11,8 +11,8 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
-| tanım | 633 | 153 | 480 | 0 |
-| test durumu (164 dosya) | 2079 | 115 | 1964 | 0 |
+| tanım | 634 | 153 | 481 | 0 |
+| test durumu (164 dosya) | 2081 | 115 | 1966 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | `providers/shell_provider.py` | KISMİ | 14 | 6 | 8 | 0 |
 | `providers/ucli_provider.py` | KISMİ | 90 | 10 | 80 | 0 |
 | `commands/usage.py` | KISMİ | 9 | 0 | 9 | 0 |
-| `model_usage.py` | KISMİ | 13 | 2 | 11 | 0 |
+| `model_usage.py` | KISMİ | 14 | 2 | 12 | 0 |
 | `orphan_watch.py` | KISMİ | 19 | 0 | 19 | 0 |
 | `paths.py` | KISMİ | 28 | 9 | 19 | 0 |
 | `commands/web.py` | seçili | 7 | 3 | 4 | 0 |
@@ -695,9 +695,10 @@ Yok.
 | `model_usage.py::_family` | işlev:25 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
 | `model_usage.py::_iter_recent_lines` | işlev:33 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
 | `model_usage.py::_sub_effort` | işlev:78 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::scan` | işlev:87 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_refresh` | işlev:162 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::summary` | işlev:171 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_row_turn` | işlev:87 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::scan` | işlev:113 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_refresh` | işlev:176 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::summary` | işlev:185 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
 
 ### `py/claudeops/orphan_watch.py`
 
@@ -1444,15 +1445,17 @@ Yok.
 | `test_procscan_tbd365.py::LongLineTest.test_usage_limit_boundary_and_partial_tail` | 472 | karşılandı | `usage.rs::long_lines_are_skipped_and_counted` | Python düzeltildi: 66b47a37 |
 | `test_procscan_tbd365.py::LongLineTest.test_usage_memory_is_bounded` | 503 | karşılandı | `usage.rs::long_lines_are_skipped_and_counted` | Python düzeltildi: 66b47a37 |
 | `test_procscan_tbd365.py::LongLineTest.test_needs_ho_long_line_skipped_and_counted` | 532 | karşılandı | `needs_ho.rs::long_lines_are_skipped_and_counted` | Python düzeltildi: 66b47a37 |
-| `test_procscan_tbd365.py::LongLineDayModelTest.test_day_usage_limit_boundary` | 587 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
-| `test_procscan_tbd365.py::LongLineDayModelTest.test_day_usage_unterminated_long_tail` | 593 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
-| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_limit_boundary` | 598 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
-| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_matches_split_for_any_block_size` | 606 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
-| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_still_stops_at_cutoff_around_long_line` | 620 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
-| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_scan_skips_long_line` | 630 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
-| `test_procscan_tbd365.py::LongLineDayModelTest.test_memory_is_bounded` | 641 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
-| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_carries_all_skip_counters` | 658 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Rust sayaçları JSON'da (`Usage.skipped_rows`, `ScanDiag`); Tanılama yükü T1. Python düzeltildi: 1af088ef |
-| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_survives_counter_growing_while_read` | 676 | kapsam dışı | yok | Python'a özgü: iplikler arası paylaşılan `Counter` dolaşımı; Rust sayaçları çağrı/tarama başına değer, paylaşılmaz. İz: T1 |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_day_usage_limit_boundary` | 587 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_day_usage_unterminated_long_tail` | 593 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_limit_boundary` | 598 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_matches_split_for_any_block_size` | 606 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_still_stops_at_cutoff_around_long_line` | 620 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_scan_skips_long_line` | 630 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_memory_is_bounded` | 641 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_cutoff_survives_non_object_line` | 653 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_scan_skips_and_counts_bad_rows` | 658 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_carries_all_skip_counters` | 687 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Rust sayaçları JSON'da (`Usage.skipped_rows`, `ScanDiag`); Tanılama yükü T1. Python düzeltildi: 1af088ef |
+| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_survives_counter_growing_while_read` | 705 | kapsam dışı | yok | Python'a özgü: iplikler arası paylaşılan `Counter` dolaşımı; Rust sayaçları çağrı/tarama başına değer, paylaşılmaz. İz: T1 |
 
 ### `py/tests/test_provider_live_context.py`
 
