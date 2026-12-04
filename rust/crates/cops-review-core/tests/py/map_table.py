@@ -791,6 +791,13 @@ def build(report):
     return text, summary
 
 
+def comparable(s):
+    """`--check` karşılaştırması: sayılar ve yarış gerekçesi (öncesindeki ya da sonrasındaki "; " ile) dışarıda."""
+    race = r"okuma sırasında başka iş parçacığı yazdı \(dosya karşılaştırılmadı\): \d+"
+    s = re.sub(rf"; {race}|{race}(?:; )?", "", s)
+    return re.sub(r"\d+ çağrı|\(\d+\)|: \d+(?=[;|\s])", "N", s)
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--check"]
     path = args[0] if args else os.environ.get("COPS_REV_PARITY_REPORT")
@@ -810,9 +817,7 @@ def main():
     if "--check" in sys.argv:
         # çağrı sayıları koşudan koşuya oynayabilir: sayılar dışarıda karşılaştırılır
         # iş parçacığı yarışı atlaması her koşuda oluşmaz: gerekçe parçası da dışarıda
-        race = r"okuma sırasında başka iş parçacığı yazdı \(dosya karşılaştırılmadı\): \d+(?:; )?"
-        strip = lambda s: re.sub(r"\d+ çağrı|\(\d+\)|: \d+(?=[;|\s])", "N", re.sub(race, "", s))
-        sys.exit(0 if strip(new) == strip(doc) else "docs/rs-rev.md eşleme tablosu bayat")
+        sys.exit(0 if comparable(new) == comparable(doc) else "docs/rs-rev.md eşleme tablosu bayat")
     with open(DOC, "w", encoding="utf-8") as f:
         f.write(new)
 

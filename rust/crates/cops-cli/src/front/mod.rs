@@ -188,11 +188,36 @@ fn execstart_value(line: &str) -> Option<&str> {
         .strip_prefix('=')
 }
 
+/// Python `_logical_lines`: yorum satırları atlanır, sonu `\` olan satır sonrakiyle tek boşlukla birleşir (systemd).
+fn logical_lines(text: &str) -> Vec<String> {
+    const BLANK: [char; 2] = [' ', '\t'];
+    let (mut out, mut held) = (Vec::new(), Vec::<String>::new());
+    for mut line in text.split('\n') {
+        if line.trim_start_matches(BLANK).starts_with(['#', ';']) {
+            continue;
+        }
+        if !held.is_empty() {
+            line = line.trim_start_matches(BLANK);
+        }
+        if let Some(head) = line.trim_end_matches([' ', '\t', '\r']).strip_suffix('\\') {
+            held.push(head.trim_end_matches(BLANK).to_string());
+            continue;
+        }
+        held.push(line.to_string());
+        out.push(held.join(" "));
+        held.clear();
+    }
+    if !held.is_empty() {
+        out.push(held.join(" "));
+    }
+    out
+}
+
 /// `web_execstart`: ilk `ExecStart=` satırı ([`execstart_value`]), `strip()`.
 pub fn web_execstart(unit_text: &str) -> Option<String> {
-    unit_text
-        .split('\n')
-        .find_map(execstart_value)
+    logical_lines(unit_text)
+        .iter()
+        .find_map(|l| execstart_value(l))
         .map(|v| cops_auth::py_strip(v).to_string())
 }
 
@@ -846,8 +871,9 @@ const WEB_LONG_OPTS: [&str; 6] = [
 
 /// Python `_effective_execstart`: birim + drop-in metinlerinde son `ExecStart=` kazanır, boş atama sıfırlar.
 fn effective_execstart(text: &str) -> Option<String> {
-    text.split('\n')
-        .filter_map(execstart_value)
+    logical_lines(text)
+        .iter()
+        .filter_map(|l| execstart_value(l))
         .map(cops_auth::py_strip)
         .next_back()
         .filter(|v| !v.is_empty())
