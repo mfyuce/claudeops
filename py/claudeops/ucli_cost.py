@@ -317,6 +317,21 @@ class _ShareStoreError(Exception):
     """Pay deposu açılamadı, okunamadı ya da içeriği güvenilmez."""
 
 
+def _retry_locked(fn):
+    """`fn()`; SQLite meşgul/kilitli derse `RESERVE_BUSY_S` dolana dek kısa aralıkla yeniden dener. Gerekçe: yeni depoyu
+    aynı anda açan iki süreç WAL'a geçerken biri meşgul bekleyicisi çağrılmadan "database is locked" alabiliyor
+    (kilitlenme önleme; 16 eşzamanlı süreçte 640 açılışta 1)."""
+    deadline = time.monotonic() + RESERVE_BUSY_S
+    while True:
+        try:
+            return fn()
+        except sqlite3.OperationalError as e:
+            text = str(e).lower()
+            if ("locked" not in text and "busy" not in text) or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.02)
+
+
 def reserve_db_path(base: str = USAGE_DIR) -> str:
     return os.path.join(write_dir(base), RESERVE_DB)
 
@@ -346,7 +361,7 @@ def _connect_shares(path: str, create: bool) -> Optional[sqlite3.Connection]:
     except (OSError, sqlite3.Error) as e:
         raise _ShareStoreError(str(e)) from e
     try:
-        if str(con.execute("PRAGMA journal_mode=WAL").fetchone()[0]).lower() != "wal":
+        if str(_retry_locked(lambda: con.execute("PRAGMA journal_mode=WAL").fetchone()[0])).lower() != "wal":
             raise _ShareStoreError("WAL açılamadı")
         if con.execute("PRAGMA user_version").fetchone()[0] != RESERVE_DB_VERSION:
             con.execute("BEGIN IMMEDIATE")      # ilk kurulum: iki süreç aynı anda kurmasın

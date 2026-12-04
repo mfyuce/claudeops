@@ -185,6 +185,33 @@ class AnUnusableStoreRefusesWhileTheCapIsOpen(_Store):
             holder.execute("ROLLBACK")
             holder.close()
 
+    def test_a_transient_lock_while_switching_to_wal_is_retried(self):
+        # yeni depoyu aynı anda açan iki süreçten biri WAL'a geçerken bekleyicisiz "database is locked" alabilir
+        real_connect = sqlite3.connect
+
+        class Flaky:
+            def __init__(self, con, fails):
+                self.con, self.fails = con, fails
+
+            def execute(self, sql, *a):
+                if "journal_mode=WAL" in sql and self.fails:
+                    self.fails -= 1
+                    raise sqlite3.OperationalError("database is locked")
+                return self.con.execute(sql, *a)
+
+            def __getattr__(self, name):
+                return getattr(self.con, name)
+
+        def connect(fails):
+            return lambda *a, **k: Flaky(real_connect(*a, **k), fails)
+
+        with self.cap(5.0), mock.patch.object(ucli_cost.sqlite3, "connect", connect(3)):
+            ucli_cost.reserve("s", now=NOW, base=self.base)
+        self.assertIn("s", ucli_cost.reserved_shares(self.base, NOW))
+        with mock.patch.object(ucli_cost, "RESERVE_BUSY_S", 0.2), \
+                mock.patch.object(ucli_cost.sqlite3, "connect", connect(10 ** 6)):
+            self.refused_store()        # kalıcı kilit: süre dolunca ret
+
     def test_cap_off_ignores_a_broken_store(self):
         os.mkdir(self.db)
         with self.cap(0.0):
