@@ -1093,7 +1093,7 @@ Taşınan: `OneshotError`, `CliProvider.oneshot`, `UcliProvider.oneshot`, `ucli_
 |---|---|---|
 | 1 | `api_key_env` yalnız `api_key` verilince denetleniyordu: `/api/io/ask` alanları `api_key_env` + `endpoint` serbest, ortamdaki herhangi bir değişken seçilen adrese "API anahtarı" olarak gönderilebiliyordu | DÜZELDİ (TBD#401 (a), sahip onayı; `99cd8ff4` + `f82c9b7b`): yalnız `UCLI_API_KEY` ve ayarlardaki ucli hizmetlerinin `env`i; ret alt süreç ve ortam okumasından ÖNCE, ad yankılanmaz; `settings.json` okunamıyor/bozuksa ya da `ucli_services` liste değilse yalnız `UCLI_API_KEY`. AÇIK KALAN (karar dışı): `endpoint` serbest, izinli bir anahtar adı seçilen adrese gönderilebilir |
 | 2 | `done` anahtar yeniden kullanılınca eski `consumed` işareti ve `pending/`, `answers/` dosyaları kalır: yeni koşu sürdürülemez ya da eski onay kimliği yeni koşuda görünür | DÜZELDİ (28 Kas, iki tarafta): `register` yuva boşsa `consumed` ve `pending/`, `suspended/`, `answers/` içeriğini siler (bağlantı izlenmez), silemezse kaydı reddeder |
-| 3 | `register` ile `set_state` arasında çökme `running` kaydı bırakır; 8 numaralı ret yüzünden o anahtar elle temizlenene dek kullanılamaz | kapalı yön; kurtarma T7 `recover_resuming` ile |
+| 3 | `register` ile `set_state` arasında çökme `running` kaydı bırakır; 8 numaralı ret yüzünden o anahtar elle temizlenene dek kullanılamaz | kapalı yön. DİKKAT (4 Ara): `recover_resuming` `running`e iki tarafta da DOKUNMAZ; kapatma T7 kararı (açılışta `running` = canlı `chat_once` de olabilir, aynı canlılık sorunu; "Bağlayan uç: açılış kurtarması" bölümü) |
 | 4 | zaman aşımında torun süreç yetim (G8 adayı 8 ile aynı) | DÜZELDİ (TBD#397) |
 | 5 | DÜZELDİ (27 Kas): açılamayan (izin) anahtar dosyası "yok" sayılmaz, `ucli: anahtar dosyası okunamadı (açılamadı)` (ikili başlatılmaz); yok, `ENOTDIR` ve dizin hâlâ anahtarsız | `test_rsprov_paths_keyfile.py`, `real_oneshot::an_unreadable_key_file_is_refused_not_treated_as_missing` |
 | 6 | `claude -p <prompt>`: `-` ile başlayan prompt denetlenmiyor (bugün prompt yalnız iç kart metni) | DÜZELDİ (28 Kas, iki tarafta): tek `-` dışında `-` ile başlayan prompt ikili başlatılmadan `OneshotError` |
@@ -1224,6 +1224,67 @@ eklenti KAYITLARI (kim, ne zaman kaydeder) çağıranın: crate yalnız `Hooks` 
 - Python'dan bilinçli sıkılık: kilit açılışı `O_NONBLOCK|O_NOCTTY`, normal dosya olmayan kilit reddedilir (FIFO Python'da
   açılışta asılırdı; dizin bizim olduğundan yalnız aynı kullanıcı yaratabilir, Python'a `fix:` gerekmedi). Paralel testte
   başka iş parçacığının `fork`u tanıtıcıyı `exec`e dek taşır: "kilit boş" denetimleri tek deneme değil kısa bekleme ile.
+
+### Bağlayan uç: açılış kurtarması ve katalog engeli (4 Ara; kütüphane API'si, HTTP ucu YOK)
+Python: `web.py` panel açılışı (`main`, ~7101) `ucli_approval.recover_resuming()`i koşulsuz çağırır, hatayı
+`ucli_approval_recover_failed` (`repr(e)[:200]`) ile yutar; `web_agents.models_catalog` her satıra `_start_block`
+(`session_cap_refusal`; hata `ucli_agent_catalog_check_failed` + `{}`) ekler.
+
+**Tehlike (incelendi, iki dilde aynı karar kuralı):** `recover`/`recover_resuming` `resuming` kaydını "önceki süreçte ölen
+sürdürme" sayar. `lost(run_key)` = `consumed` işareti VAR ya da kart var ve hiçbiri `pending` değil; canlılığa bakmaz.
+Sürdürme şöyle yürür: `/api/ucli/approvals` cevabı yazar -> iş parçacığında `begin_resume` (`suspended` -> `resuming`)
+-> `ucli ... --resume-approval <id>` (`_run_grouped`, `start_new_session`) -> ucli kartı `resumed` yapar -> eylem ->
+`set_result`. ucli kartı çevirmeden önce başka bir süreç kurtarma koşarsa kayıt `suspended`a döner, kart hâlâ `pending`
+görünür: `/api/ucli/approvals` aynı kimliği yeniden kabul eder, `begin_resume` ikinci ucli'yi başlatır = ÇİFT SÜRDÜRME
+(`tests/real_approval.rs::an_untouched_card_stays_resumable` bu dönüşü gösterir). Canlı düzende Python paneli sürdürmeleri
+kendisi yürütür; copsd (ön vekil) açılışında kurtarma koşsaydı bu aralık açılırdı. Bu yüzden copsd'ye BAĞLANMADI (copsd
+`cops-providers`a bağımlı da değil).
+
+Yazılan (`real/boot.rs`, `real/runtime.rs`):
+- `ResumeOwner::claim(paths)`: `<durum>/ucli_approval/resume-owner.lock` üzerinde beklemesiz `flock` (bağlantı reddi,
+  0600, `FileLock` kuralı); süreç ömrü boyunca tutulur, ikinci Rust sahibi olamaz. ŞART (kod denetleyemez): bu durum
+  dizininde onay cevabı yazıp sürdürmeyi başlatan TEK süreç çağırır. Python bu kilidi almaz: Python paneli
+  `/api/ucli/approvals`ı sunduğu sürece hiçbir Rust süreci `claim` ÇAĞIRMAZ. Rust süreci ancak T7 cevap + sürdürme ucunu
+  devralıp Python yolu kapatıldığında sahip olur (o izin işi; bkz. TODO önerisi).
+- `recover_at_boot(owner, store, diag, now, max_age)` / `SpawnRuntime::recover_approvals_at_boot(&owner)`: önce bu
+  kullanıcının süreçleri (`/proc/<pid>` sahibi = uid) taranır; argv'sinde `--resume-approval` (ya da `=...`) olan canlı
+  süreç varsa kurtarma HİÇ koşmaz (`LiveResume`, `ucli_approval_recover_skipped reason=live_resume pids=[..]`); liste ya
+  da bu kullanıcının bir sürecinin argv'si okunamazsa da koşmaz (`ProcUnreadable`, `reason=proc_unreadable`, yalnız
+  hata sınıfı). Okunurken biten süreç atlanır. Aksi halde `recover_resuming` (`Recovered(n)`); hata
+  `ucli_approval_recover_failed` (`Sınıf('metin')`, 200 karakter) + `Failed`, belge yazılmaz. Panik/istisna yok.
+- `SpawnRuntime.approvals`: süreç başına tek `ApprovalStore`, reddedilen defter kilidi süreç günlüğüne (`with_diag`).
+- `ucli::start_block(p, service, model, out)` + `SpawnRuntime::catalog_start_block(&settings, service, model)`:
+  `{}` ya da `{"startable": false, "reason": ..}`; ikili bulunamazsa `{}` + `ucli_agent_catalog_check_failed`
+  (`model`, `error: "UcliError"`). Biriken tanı olayları (`ucli_flag_unsupported` dahil) süreç günlüğüne yazılır.
+- Testler `tests/boot.rs` 13: sahiplik tekliği ve bırakma, bağlantılı sahip kilidi reddi, canlı süreç yokken Python'la
+  aynı kurtarma, sahte `/proc`ta canlı sürdürme (iki bayrak biçimi) kaydı `resuming` bırakır, okunamayan liste kapalı
+  yön, başka kullanıcının süreci sayılmaz, GERÇEK `/proc`ta bayrağı taşıyan kendi çocuğumuz görülür, bozuk `created_at`
+  belgeyi değiştirmez ve Python metniyle günlüğe düşer, onay ve agy kimliği kilit reddi süreç günlüğüne, tek defter,
+  katalog engeli (fiyatsız model, fiyatlı model, tavan 0) ve ikilisiz katalog. Parite `parity_ucli` `blok-` 30 durum
+  (harness `op_ucli_start_block` -> `web_agents._start_block`); bozma denemesinde (alan değeri ve hata sınıfı) 11 durum
+  kırmızıya döndü.
+
+Bilinçli ayrışma (Python'dan sıkı): canlı sürdürme süreci ya da okunamayan süreç listesi kurtarmayı atlatır; Python
+koşulsuz koşar. Bedel: asılı kalmış yetim bir `--resume-approval` süreci açılış kurtarmasını (ve haftalık `expired`
+dönüşümünü) o süreç bitene dek erteler; günlükte görünür.
+
+Python hatası ADAYI (düzeltilmedi, karar cops/sahipte): servis `KillMode=process` olduğundan panel restart'ında
+sürdürme çocuğu (`start_new_session`) sağ kalır. Restart, `begin_resume` ile ucli'nin kartı `resumed` yapması arasındaki
+kısa aralığa denk gelirse Python'un kendi açılış kurtarması da kaydı `suspended`a çevirir ve aynı onay ikinci kez
+sürdürülebilir. Düzeltme Rust'taki canlılık denetiminin Python eşi olurdu (açılışta `--resume-approval` taşıyan süreç
+varsa kurtarmayı atla).
+
+28 Kas toplu maddesinin kompozisyon kökünde durumu (testle doğrulandı):
+- süreç başına tek `ModelSources` (`SpawnRuntime.models`), tek defter/arama/`--help` önbelleği: `tests/start.rs::
+  the_runtime_shares_one_instance_of_each_process_wide_cache`; tek `ApprovalStore`: `tests/boot.rs::
+  the_runtime_shares_one_approval_store`.
+- `ApprovalStore`/`DocAgySidStore::with_diag`: ikisi de kökte günlüğe bağlı: `tests/boot.rs::
+  a_refused_index_lock_goes_to_the_runtime_log`, `a_refused_agy_sid_lock_goes_to_the_runtime_log`.
+- `Clock.zone = Zone::Local`: `SpawnRuntime::clock`, `tests/start.rs` aynı test.
+- AÇIK: `register` sonrası çökmede kalan `running` kaydı. Python `recover_resuming` `running`e dokunmaz; yalnız Rust'ta
+  kapatmak parite dışı olur ve açılışta canlı bir `chat_once`u (başka süreçte) ölü sayma riski aynıdır. T7 kararı.
+- AÇIK: `UcliReplSession` taşınmadı (grup sonlandırma onunla gelir). `context_tokens_for` (T10) ve `ModelSources::catalog`
+  amaç parametresi bu işe girmedi.
 
 ### Bilinen ayrışmalar (`parity_g9`ta kayıtlı ayrışma yok: bunlar ya yalnız Rust testinde ya da testsiz)
 - `release` yalnız Rust'ta (Python web çağıranları yapar).
@@ -1384,8 +1445,8 @@ kimlik yolu bulununca yeniden açılır. Devir ve diğer okuyucular değişmedi.
 Onay deposu artık `pending` ve `recover_resuming`i de taşır: yalnız `status: "pending"` kart bekleyendir; kartı olup hiçbiri
 `pending` olmayan (ya da `consumed` işaretli) `resuming`/`suspended` koşu `done` + `resume ran but its result was not
 recorded` olur; kalan `resuming` `suspended`a, bir haftayı aşan `suspended` `expired`a döner. Cevap yazma (`answer`),
-sürdürme (`begin_resume`) ve listeleme (`list_runs`) T7'de kalır; bu crate'te açılış çağıranı yok (bağlayan uç çağırır,
-`RECOVER_MAX_AGE`). Python düzeltmesi (iki tarafta, `fix:`): aşırı derin kart `RecursionError` ile listelemeyi ve
+sürdürme (`begin_resume`) ve listeleme (`list_runs`) T7'de kalır. Açılış çağıranı 4 Ara'da yazıldı, KOŞULLU: yalnız
+sürdürme sahibi (`ResumeOwner`) çağırır ("Bağlayan uç: açılış kurtarması ve katalog engeli" bölümü). Python düzeltmesi (iki tarafta, `fix:`): aşırı derin kart `RecursionError` ile listelemeyi ve
 kurtarmayı düşürüyordu, FIFO kart panel açılışını bekletiyordu. Parite `parity_oneshot` `kart-`, `tests/real_approval.rs`.
 - Bilinen ayrışma (testte vaka yok): 512'den derin kart ve 16 MiB üstü kart Rust'ta atlanır (Python derinliği ~1000'e dek,
   boyutu sınırsız okur); UTF-8 olmayan kart ADLARI bayt sırasıyla dizilir; `created_at` dizi/nesne ise iki tarafta
@@ -1403,16 +1464,17 @@ Fiyatsız model paritesi yeniden doğrulandı: `9e5bcf24` (`--price`, tavanlar, 
 dilimi) önceden taşınmıştı; `6aee83bd`in sağlayıcı parçası yok (`web._start` yanıtı bağlayan uçta, `capture_joined`
 `cops-tmux`te hazır). Eksik olan tek sağlayıcı işlevi `79a15322`nin `session_cap_refusal`iydi: taşındı (açılış reddiyle aynı
 `effective_session_cap` + `Ctx::apply_price` + `unpriced_cap_reason`; parite `parity_ucli` `fiyat-ret-`). İkili
-bulunamazsa iki tarafta da hata (panel kataloğu bunu yutar; o davranış panelde). `/api/agents/models` `startable`/`reason`
-alanları KAPSAM DIŞI. `19ef08cf` yalnız `ucli_checks` yazım yolunu değiştirdi (T7); Rust'ın okuduğu kayıt biçimi aynı.
+bulunamazsa iki tarafta da hata (panel kataloğu bunu yutar). 4 Ara: kataloğun satır başına `startable`/`reason`
+alanı ve hata yutması kütüphanede (`ucli::start_block`, `SpawnRuntime::catalog_start_block`, parite `blok-`); uç
+`/api/agents/models`in kendisi KAPSAM DIŞI. `19ef08cf` yalnız `ucli_checks` yazım yolunu değiştirdi (T7); Rust'ın okuduğu kayıt biçimi aynı.
 Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçları bu crate'e dokunmaz.
 
 | Python (dosya:satır) | Rust karşılığı / neden gereksiz | parite testi | durum |
 |---|---|---|---|
 | `probe_checks` (py/claudeops/ucli_checks.py:115) | T7: kayıt yazımı (`save_registry`/`delete_check`) öncesi ikili yoklaması; bu crate yalnız kaydı okur (`real/checks.rs`) | - | KAPSAM DIŞI |
 | `binary_supports_checks` (py/claudeops/ucli_checks.py:130) | T7: aynı yazım yolu | - | KAPSAM DIŞI |
-| `models_catalog` (py/claudeops/commands/web_agents.py:58) | T4/T10: panel ucu `/api/agents/models`; ret kuralı `ucli.rs::session_cap_refusal`de hazır | - | KAPSAM DIŞI |
-| `_start_block` (py/claudeops/commands/web_agents.py:82) | T4/T10: panel kataloğunun `startable`/`reason` alanı ve hata yutması | - | KAPSAM DIŞI |
+| `models_catalog` (py/claudeops/commands/web_agents.py:58) | T4/T10: panel ucu `/api/agents/models` (hizmet/anahtar/canlı model listesi, effort); satır başına engel `_start_block`ın eşiyle hazır | - | KAPSAM DIŞI |
+| `_start_block` (py/claudeops/commands/web_agents.py:82) | `ucli.rs::start_block` (saf, `Providers` ile) + `real/runtime.rs::SpawnRuntime::catalog_start_block` (gerçek `RealProbe`, tanı olayları süreç günlüğüne) | `parity.rs::parity_ucli` `blok-` (30 durum: 28 `fiyat-ret-` durumu katalog biçiminde + ikilisi bulunamayan iki durum); `tests/boot.rs::the_catalog_marks_an_unpriced_model_under_a_session_cap`, `a_missing_binary_leaves_the_model_unmarked_and_logs_the_class` | TAŞINDI |
 
 | Python testi (dosya:satır) | Rust testi / neden gereksiz | durum |
 |---|---|---|
@@ -1844,7 +1906,7 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `_with_price` (py/claudeops/providers/ucli_provider.py:654) | `ucli.rs::Ctx::apply_price` | `parity.rs::parity_ucli` `fiyat-` `opts-` | TAŞINDI |
 | `_effective_session_cap` (py/claudeops/providers/ucli_provider.py:666) | `ucli.rs::effective_session_cap` | `parity.rs::parity_ucli` `fiyat-` `opts-` | TAŞINDI |
 | `_unpriced_cap_reason` (py/claudeops/providers/ucli_provider.py:671) | `ucli.rs::unpriced_cap_reason` | `parity.rs::parity_ucli` `fiyat-` | TAŞINDI |
-| `session_cap_refusal` (py/claudeops/providers/ucli_provider.py:681) | `ucli.rs::session_cap_refusal` (crate'te çağıran yok; panel kataloğu bağlar) | `parity.rs::parity_ucli` `fiyat-ret-` | TAŞINDI |
+| `session_cap_refusal` (py/claudeops/providers/ucli_provider.py:681) | `ucli.rs::session_cap_refusal` (çağıran `ucli.rs::start_block` -> `SpawnRuntime::catalog_start_block`; HTTP ucu yok) | `parity.rs::parity_ucli` `fiyat-ret-` | TAŞINDI |
 | `_MCP_NAME_BAD` (py/claudeops/providers/ucli_provider.py:713) | `ucli.rs::mcp_server_name` | `parity.rs::parity_misc` `ucli-misc`; ve `parity_ucli` `ucli-mcp-ad` | TAŞINDI |
 | `_MCP_TOOL_RE` (py/claudeops/providers/ucli_provider.py:714) | `ucli.rs::valid_tool_name` | `parity.rs::parity_ucli` `ucli-mcp-` (satır sonlu ad: `spec` içindeki `ok\n`) | TAŞINDI |
 | `_MCP_ADD_TIMEOUT` (py/claudeops/providers/ucli_provider.py:715) | `real/probe.rs::{MCP_ADD_TIMEOUT, RealProbe::register_mcp}` + `ucli.rs::mcp_launch_args` | `parity.rs::parity_real` `mcp-`; `tests/real_process.rs::register_mcp_errors_carry_python_reprs` | TAŞINDI |
@@ -2054,7 +2116,7 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `_consumed` (py/claudeops/ucli_approval.py:180) | `real/approval.rs::ApprovalStore::consumed` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_consumed_mark_closes_the_run_even_with_a_pending_card` | TAŞINDI |
 | `_mark_consumed` (py/claudeops/ucli_approval.py:188) | T7: onay cevabı, sürdürme ve listeleme (`/api/ucli/approvals`; çağıran yalnız `web.py`/`authz.py`/`_resume_approval`) | - | KAPSAM DIŞI |
 | `begin_resume` (py/claudeops/ucli_approval.py:198) | T7: onay cevabı, sürdürme ve listeleme (`/api/ucli/approvals`; çağıran yalnız `web.py`/`authz.py`/`_resume_approval`) | - | KAPSAM DIŞI |
-| `recover_resuming` (py/claudeops/ucli_approval.py:210) | `real/approval.rs::ApprovalStore::recover_resuming` (+ `RECOVER_MAX_AGE`), `approval.rs::recover` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_run_with_only_a_resumed_card_is_closed` | TAŞINDI |
+| `recover_resuming` (py/claudeops/ucli_approval.py:210) | `real/approval.rs::ApprovalStore::recover_resuming` (+ `RECOVER_MAX_AGE`), `approval.rs::recover`; açılış çağıranı `real/boot.rs::recover_at_boot` / `SpawnRuntime::recover_approvals_at_boot` (yalnız `ResumeOwner` ile) | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_run_with_only_a_resumed_card_is_closed`; `tests/boot.rs` (açılış kapısı) | TAŞINDI |
 | `pending` (py/claudeops/ucli_approval.py:275) | `real/approval.rs::ApprovalStore::pending`, `approval.rs::pending_view` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_resumed_card_is_not_pending` | TAŞINDI |
 | `_clear_run_artifacts` (py/claudeops/ucli_approval.py:119) | `real/approval.rs::clear_run_artifacts` | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
 | `_pending_files` (py/claudeops/ucli_approval.py:249) | `real/approval.rs::ApprovalStore::pending_files`, `approval.rs::is_card` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::fifo_and_deeply_nested_cards_are_skipped_without_blocking` | TAŞINDI |
