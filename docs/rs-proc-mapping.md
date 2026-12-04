@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 633 | 153 | 480 | 0 |
-| test durumu (163 dosya) | 2020 | 115 | 1905 | 0 |
+| test durumu (163 dosya) | 2027 | 115 | 1912 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -694,10 +694,10 @@ Yok.
 | `model_usage.py::_state` | sabit:22 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
 | `model_usage.py::_family` | işlev:25 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
 | `model_usage.py::_iter_recent_lines` | işlev:33 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_sub_effort` | işlev:61 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::scan` | işlev:70 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_refresh` | işlev:145 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::summary` | işlev:154 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_sub_effort` | işlev:78 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::scan` | işlev:87 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_refresh` | işlev:162 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::summary` | işlev:171 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
 
 ### `py/claudeops/orphan_watch.py`
 
@@ -1421,31 +1421,38 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_procscan_tbd365.py::SessionFilesTest.test_bad_files_are_skipped_and_counted` | 62 | karşılandı | `tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::SessionFilesTest.test_negative_or_zero_pid_never_reaches_kill` | 74 | karşılandı | `tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::SessionFilesTest.test_overflowing_pid_is_skipped_and_counted` | 80 | karşılandı | `tests/fake_proc.rs::overflowing_pids_are_skipped_and_counted` | Python düzeltildi: 35a1eb78 |
-| `test_procscan_tbd365.py::ForeignCmdlineTest.test_find_sessions_reads_only_own_cmdline` | 128 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::ForeignCmdlineTest.test_running_mirrors_reads_only_own_cmdline` | 135 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::ForeignProcessContentTest.test_orphans_only_own_and_foreign_ancestor_not_read` | 190 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read` | orphan_watch'ın Rust karşılığı yok (T7); en yakın yol OrphanTracker, kanıt testi. Python düzeltildi: f51a442f |
-| `test_procscan_tbd365.py::ForeignProcessContentTest.test_cpu_hogs_only_own` | 199 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read` | orphan_watch'ın Rust karşılığı yok (T7); en yakın yol OrphanTracker, kanıt testi. Python düzeltildi: f51a442f |
-| `test_procscan_tbd365.py::ForeignProcessContentTest.test_gnome_terminal_server_cmdline_read_only_for_own` | 208 | kapsam dışı | yok | gnome-terminal sunucusu araması, Rust karşılığı yok. Python düzeltildi: f51a442f. İz: T1 (durum) |
-| `test_procscan_tbd365.py::TmuxAncestorTest.test_foreign_ancestor_stops_walk_without_reading_it` | 234 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::tmux_terminal_and_orphans` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::TranscriptRowsTest.test_bad_rows_skipped` | 261 | karşılandı | `needs_ho.rs::broken_input_is_skipped_and_counted`<br>`golden.rs::transcripts_needs_ho` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::TranscriptRowsTest.test_needs_ho_decides_instead_of_raising` | 286 | karşılandı | `needs_ho.rs::needs_ho_decides_with_bad_rows` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::BaselineAtomicTest.test_baseline_written_via_replace` | 295 | karşılandı | `needs_ho.rs::baseline_is_written_atomically` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::SidPathTest.test_sid_with_path_parts_is_not_joined` | 318 | karşılandı | `tests/fake_proc.rs::transcript_requires_exact_sid` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::SidPathTest.test_invalid_or_missing_sid_file_never_guesses` | 333 | karşılandı | `tests/fake_proc.rs::transcript_requires_exact_sid` | Python düzeltildi: 43753998 |
-| `test_procscan_tbd365.py::UsageRowsTest.test_bad_rows_skipped_on_first_call` | 376 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`golden.rs::usage_totals_two_calls` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::UsageRowsTest.test_overflowing_token_count_does_not_blank_total` | 393 | karşılandı | `usage.rs::overflowing_count_row_does_not_blank_total` | Rust'ta satır serde'de ayrıştırılmaz (sapma 4). Python düzeltildi: 35a1eb78 |
-| `test_procscan_tbd365.py::UsageRowsTest.test_bad_subagent_row_does_not_blank_total` | 401 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`golden.rs::usage_totals_two_calls` | Python düzeltildi: 6ae5da3 |
-| `test_procscan_tbd365.py::UsageRowsTest.test_day_usage_file_survives_bad_row` | 409 | kapsam dışı | yok | gün bazlı döküm (`day_usage`); ortak `_from_row` düzeltmesi `usage.rs::parse` satırında. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::SessionFilesTest.test_bad_files_are_skipped_and_counted` | 64 | karşılandı | `tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::SessionFilesTest.test_negative_or_zero_pid_never_reaches_kill` | 76 | karşılandı | `tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::SessionFilesTest.test_overflowing_pid_is_skipped_and_counted` | 82 | karşılandı | `tests/fake_proc.rs::overflowing_pids_are_skipped_and_counted` | Python düzeltildi: 35a1eb78 |
+| `test_procscan_tbd365.py::ForeignCmdlineTest.test_find_sessions_reads_only_own_cmdline` | 130 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::ForeignCmdlineTest.test_running_mirrors_reads_only_own_cmdline` | 137 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::mirrors_terminal_and_ucli_flag_edges` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::ForeignProcessContentTest.test_orphans_only_own_and_foreign_ancestor_not_read` | 192 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read` | orphan_watch'ın Rust karşılığı yok (T7); en yakın yol OrphanTracker, kanıt testi. Python düzeltildi: f51a442f |
+| `test_procscan_tbd365.py::ForeignProcessContentTest.test_cpu_hogs_only_own` | 201 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read` | orphan_watch'ın Rust karşılığı yok (T7); en yakın yol OrphanTracker, kanıt testi. Python düzeltildi: f51a442f |
+| `test_procscan_tbd365.py::ForeignProcessContentTest.test_gnome_terminal_server_cmdline_read_only_for_own` | 210 | kapsam dışı | yok | gnome-terminal sunucusu araması, Rust karşılığı yok. Python düzeltildi: f51a442f. İz: T1 (durum) |
+| `test_procscan_tbd365.py::TmuxAncestorTest.test_foreign_ancestor_stops_walk_without_reading_it` | 236 | karşılandı | `tests/fake_proc.rs::other_users_processes_are_never_read`<br>`tests/fake_proc.rs::tmux_terminal_and_orphans` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::TranscriptRowsTest.test_bad_rows_skipped` | 263 | karşılandı | `needs_ho.rs::broken_input_is_skipped_and_counted`<br>`golden.rs::transcripts_needs_ho` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::TranscriptRowsTest.test_needs_ho_decides_instead_of_raising` | 288 | karşılandı | `needs_ho.rs::needs_ho_decides_with_bad_rows` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::BaselineAtomicTest.test_baseline_written_via_replace` | 297 | karşılandı | `needs_ho.rs::baseline_is_written_atomically` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::SidPathTest.test_sid_with_path_parts_is_not_joined` | 320 | karşılandı | `tests/fake_proc.rs::transcript_requires_exact_sid` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::SidPathTest.test_invalid_or_missing_sid_file_never_guesses` | 335 | karşılandı | `tests/fake_proc.rs::transcript_requires_exact_sid` | Python düzeltildi: 43753998 |
+| `test_procscan_tbd365.py::UsageRowsTest.test_bad_rows_skipped_on_first_call` | 378 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`golden.rs::usage_totals_two_calls` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::UsageRowsTest.test_overflowing_token_count_does_not_blank_total` | 395 | karşılandı | `usage.rs::overflowing_count_row_does_not_blank_total` | Rust'ta satır serde'de ayrıştırılmaz (sapma 4). Python düzeltildi: 35a1eb78 |
+| `test_procscan_tbd365.py::UsageRowsTest.test_bad_subagent_row_does_not_blank_total` | 403 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`golden.rs::usage_totals_two_calls` | Python düzeltildi: 6ae5da3 |
+| `test_procscan_tbd365.py::UsageRowsTest.test_day_usage_file_survives_bad_row` | 411 | kapsam dışı | yok | gün bazlı döküm (`day_usage`); ortak `_from_row` düzeltmesi `usage.rs::parse` satırında. İz: T7 (periyodik+kullanım) |
 | `test_procscan_tbd365.py::UsageRowsTest.test_thread_start_failure_does_not_lock_path` | 419 | karşılandı | `usage.rs::spawn_failure_does_not_lock_the_path` | Python düzeltildi: 6ae5da3 |
 | `test_procscan_tbd365.py::UsageRowsTest.test_shrinking_file_does_not_evict_another_when_full` | 436 | karşılandı | `usage.rs::file_cache_evicts_in_insertion_order` | Python düzeltildi: 6ae5da3 |
 | `test_procscan_tbd365.py::LongLineTest.test_usage_limit_boundary_and_partial_tail` | 472 | karşılandı | `usage.rs::long_lines_are_skipped_and_counted` | Python düzeltildi: 66b47a37 |
 | `test_procscan_tbd365.py::LongLineTest.test_usage_memory_is_bounded` | 503 | karşılandı | `usage.rs::long_lines_are_skipped_and_counted` | Python düzeltildi: 66b47a37 |
 | `test_procscan_tbd365.py::LongLineTest.test_needs_ho_long_line_skipped_and_counted` | 532 | karşılandı | `needs_ho.rs::long_lines_are_skipped_and_counted` | Python düzeltildi: 66b47a37 |
-| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_carries_all_skip_counters` | 556 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Rust sayaçları JSON'da (`Usage.skipped_rows`, `ScanDiag`); Tanılama yükü T1. Python düzeltildi: 1af088ef |
-| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_survives_counter_growing_while_read` | 574 | kapsam dışı | yok | Python'a özgü: iplikler arası paylaşılan `Counter` dolaşımı; Rust sayaçları çağrı/tarama başına değer, paylaşılmaz. İz: T1 |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_day_usage_limit_boundary` | 587 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_day_usage_unterminated_long_tail` | 593 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_limit_boundary` | 598 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_matches_split_for_any_block_size` | 606 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_reader_still_stops_at_cutoff_around_long_line` | 620 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_model_scan_skips_long_line` | 630 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::LongLineDayModelTest.test_memory_is_bounded` | 641 | kapsam dışı | yok | gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok. İz: T7 (periyodik+kullanım) |
+| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_carries_all_skip_counters` | 658 | karşılandı | `usage.rs::bad_row_is_skipped_and_counted`<br>`tests/fake_proc.rs::bad_session_files_are_skipped_and_counted` | Rust sayaçları JSON'da (`Usage.skipped_rows`, `ScanDiag`); Tanılama yükü T1. Python düzeltildi: 1af088ef |
+| `test_procscan_tbd365.py::DiagSkippedTest.test_diag_survives_counter_growing_while_read` | 676 | kapsam dışı | yok | Python'a özgü: iplikler arası paylaşılan `Counter` dolaşımı; Rust sayaçları çağrı/tarama başına değer, paylaşılmaz. İz: T1 |
 
 ### `py/tests/test_provider_live_context.py`
 

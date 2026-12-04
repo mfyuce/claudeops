@@ -10,6 +10,7 @@ import os
 from datetime import datetime, timedelta
 from typing import Any, Dict, Optional, Tuple
 
+from . import session_usage as _su
 from .session_usage import _from_row, _merge
 
 CATEGORIES = ("project", "brain", "subagent")
@@ -44,11 +45,26 @@ def category_of(path: str, root: str) -> str:
     return "brain" if "degnekci" in d or ("-steward-" in d and d.endswith("-workspace")) else "project"
 
 
+def _bounded_lines(f):
+    """İkili dosyanın satırları. Sınırı (satır sonu hariç) aşan satır belleğe alınmaz: atlanır ve sayılır (sınır ve
+    sayaç `session_usage` ile ortak)."""
+    while True:
+        line = f.readline(_su._MAX_LINE_BYTES + 1)
+        if not line:
+            return
+        if len(line) > _su._MAX_LINE_BYTES and not line.endswith(b"\n"):
+            _su._skipped["usage_line_too_long"] += 1
+            while line and not line.endswith(b"\n"):       # kalanı parça parça atılır
+                line = f.readline(_su._SKIP_CHUNK)
+            continue
+        yield line
+
+
 def _file_turns(path: str, lo: datetime, hi: datetime) -> Dict[Any, Tuple]:
     turns: Dict[Any, Tuple] = {}
     try:
         with open(path, "rb") as f:
-            for line in f:
+            for line in _bounded_lines(f):
                 if b'"usage"' not in line:
                     continue
                 try:

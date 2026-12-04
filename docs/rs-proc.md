@@ -77,7 +77,7 @@ Her madde kırmızı-sonra-yeşil testle (düzeltmeden önce koşulup kırmızı
 5. Kasıtlı fark ve `None` sözleşmesi: sapma 1 ve parite koşucusu `KNOWN_DEVIATIONS`.
 6. `OwnProc` TOCTOU: "Kararlar" bölümü.
 7. `run_observed` okuyucu sızıntısı: "Kararlar" bölümü; C testi uzun torunun grupla öldürüldüğünü, `setsid` ile kaçan torunda çağrının sürede döndüğünü, iş parçacığı ve fd sayısının geri döndüğünü sınar.
-8. Sınırsız satır: "Ölçüm" (en uzun 13.234.801 bayt) ve "Kararlar" (64 MiB); sınırda/sınır+1, yarım uzun son satır ve bellek (tampon tepe boyu) testleri iki dilde. Python düzeltildi: 66b47a37 (`model_usage`/`day_usage` transkript okumaları crate kapsamı dışında (T7), sınırsız kalır).
+8. Sınırsız satır: "Ölçüm" (en uzun 13.234.801 bayt) ve "Kararlar" (64 MiB); sınırda/sınır+1, yarım uzun son satır ve bellek (tampon tepe boyu) testleri iki dilde. Python düzeltildi: 66b47a37 (`model_usage`/`day_usage` transkript okumaları crate kapsamı dışında (T7); Python'da onlar da aynı 64 MiB sınırına ve `session_usage._skipped["usage_line_too_long"]` sayacına bağlı).
 - Ek: `parity/run.py` geçici dizin silmesi `finally` içinde.
 
 Düzeltilmeyen: yok. Not: Python `_ancestors` (alt kabuk katlama) başka kullanıcının `stat`ını okumaya devam eder; bu listede değildi, içerik değil, sapma 2'de kalır.

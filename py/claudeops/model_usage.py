@@ -31,27 +31,44 @@ def _family(model: str) -> str:
 
 
 def _iter_recent_lines(path: str, cutoff: float):
-    """Dosyayı sondan blok blok okur; satırları (yeniden eskiye) verir. Bir satırın zaman damgası `cutoff`ten eskiyse durur."""
+    """Dosyayı sondan blok blok okur; satırları (yeniden eskiye) verir. Bir satırın zaman damgası `cutoff`ten eskiyse durur.
+
+    Bloklar biriktirilmez: yalnız satır sınırları (konum) izlenir, bloğu aşan satır bir kez okunur. `session_usage`
+    sınırını aşan satır hiç okunmaz: atlanır ve oradaki sayaca girer."""
+    from . import session_usage as su       # geç içe aktarma: `session_usage` bu modülden `_family` alır
     with open(path, "rb") as f:
         f.seek(0, os.SEEK_END)
-        pos = f.tell()
-        carry = b""
+        pos = end = f.tell()                # end: henüz başı bulunmamış satırın bitişi
         while pos > 0:
             step = min(_BLOCK, pos)
             pos -= step
             f.seek(pos)
-            chunk = f.read(step) + carry
-            parts = chunk.split(b"\n")
-            carry = parts[0] if pos > 0 else b""
-            lines = parts[1:] if pos > 0 else parts
-            for raw in reversed(lines):
-                if not raw.strip():
-                    continue
-                yield raw
+            block = f.read(step)
+            cut = len(block)
+            oldest = None
+            while True:
+                nl = block.rfind(b"\n", 0, cut)
+                if nl < 0 and pos > 0:
+                    break                   # satırın başı daha önceki blokta
+                start = pos + nl + 1        # nl == -1 yalnız dosya başında: start 0
+                if end - start > su._MAX_LINE_BYTES:
+                    su._skipped["usage_line_too_long"] += 1
+                else:
+                    if end <= pos + len(block):
+                        raw = block[start - pos:end - pos]
+                    else:
+                        f.seek(start)
+                        raw = f.read(end - start)
+                    oldest = raw
+                    if raw.strip():
+                        yield raw
+                if nl < 0:
+                    break
+                end, cut = pos + nl, nl
             # En eski satırın zaman damgası pencere dışındaysa dur (bir sonraki blok daha da eski).
-            if lines:
+            if oldest is not None:
                 try:
-                    ts = json.loads(lines[0]).get("timestamp")
+                    ts = json.loads(oldest).get("timestamp")
                     if ts and datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() < cutoff:
                         return
                 except (ValueError, TypeError):
