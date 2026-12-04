@@ -365,6 +365,12 @@ fn execstart_patch() {
         assert_eq!(web_execstart(l).as_deref(), Some("y"), "{l:?}");
     }
     assert_eq!(web_execstart("x").as_deref(), None);
+    // `\` ile süren satır birleşir, aradaki yorum atlanır; yorumdaki `\` sonraki satırı yutmaz
+    assert_eq!(
+        web_execstart("ExecStart=/x \\\n# not\n  claudeops web \\\n\t--port 9003\n").as_deref(),
+        Some("/x claudeops web --port 9003")
+    );
+    assert_eq!(web_execstart("# a \\\nExecStart=y\n").as_deref(), Some("y"));
 }
 
 #[test]
