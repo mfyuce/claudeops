@@ -1,4 +1,4 @@
-"""rs/prov G10: biten `run_key` yeniden kullanılınca eski onay dosyaları kalmaz; `-` ile başlayan prompt çalıştırılmaz."""
+"""rs/prov G10: biten `run_key` yeniden kullanılınca eski onay dosyaları (ucli başlamadan, `prepare_run`) kalmaz; `-` ile başlayan prompt çalıştırılmaz."""
 import os
 import sys
 import unittest
@@ -27,7 +27,7 @@ class Reuse(_Base):
     def test_finished_key_reuse_starts_clean(self):
         for state in ("done", "expired"):
             d = self.old_run(state)
-            self.assertEqual(ua.register("kosu", self.d, "s", ["b"]), d)
+            self.assertEqual(ua.prepare_run("kosu"), d)
             self.assertEqual(self.left(d), ["answers", "pending", "suspended"], state)
             self.assertEqual(ua.pending("kosu"), [])
             self.assertTrue(ua.set_state("kosu", "done"))
@@ -38,14 +38,14 @@ class Reuse(_Base):
         os.makedirs(outside)
         open(os.path.join(outside, "kalir"), "w").close()
         os.symlink(outside, os.path.join(d, "pending", "bag"))
-        ua.register("kosu", self.d, "s", ["b"])
+        ua.prepare_run("kosu")
         self.assertTrue(os.path.exists(os.path.join(outside, "kalir")))
         self.assertEqual(os.listdir(os.path.join(d, "pending")), [])
 
     def test_live_run_files_are_kept(self):
         d = self.old_run("suspended")
         with self.assertRaises(FileExistsError):
-            ua.register("kosu", self.d, "s", ["b"])
+            ua.prepare_run("kosu")
         self.assertIn("pending/eski.json", self.left(d))
         self.assertIn("consumed", self.left(d))
 
@@ -53,7 +53,7 @@ class Reuse(_Base):
         self.old_run()
         with mock.patch.object(ua.os, "unlink", side_effect=PermissionError(13, "yok")):
             with self.assertRaises(PermissionError):
-                ua.register("kosu", self.d, "s", ["b"])
+                ua.prepare_run("kosu")
         self.assertEqual(ua.get("kosu")["argv_resume"], ["a"])
 
 

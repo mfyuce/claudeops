@@ -32,7 +32,7 @@ class Register(_Base):
         self.patch(ucli_client, "resolve_binary", return_value="/bin/ucli")
         self.patch(ucli_client, "binary_supports_flag", return_value=True)
         self.patch(ucli_client, "build_chat_argv", return_value=["/bin/ucli"])
-        self.patch(ucli_approval, "dir_for", return_value="/yok")
+        self.patch(ucli_approval, "prepare_run", return_value="/yok")
         self.patch(ucli_approval, "parse_suspended", return_value={"id": "onay-7"})
         self.patch(ucli_approval, "register", side_effect=BUSY)
         self.patch(ucli_client, "_run_grouped", return_value=subprocess.CompletedProcess([], 75, "{}", ""))

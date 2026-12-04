@@ -577,7 +577,7 @@ def ucli_chat_once(
         if not ucli_approval._slot_free(ucli_approval._load_index(), approval_run_key):
             raise UcliError(f"run_key kullanımda (bitmemiş onay koşusu var): {approval_run_key!r}")
         try:
-            approval_dir = ucli_approval.dir_for(approval_run_key, create=True)
+            approval_dir = ucli_approval.prepare_run(approval_run_key)       # önceki koşunun artıkları ucli'den ÖNCE silinir
         except (ValueError, OSError) as e:
             raise UcliError(str(e)) from e
         extra = list(extra) + ["--approval-dir", approval_dir]
