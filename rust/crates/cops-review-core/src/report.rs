@@ -178,6 +178,9 @@ pub fn usage_summary(reviews_root: &str, project: &str) -> Result<Vec<UsageRow>>
                     }
                     add_usage_line(a, line, &path);
                 }
+                if !raw.ends_with(b"\n") {
+                    break; // satır sonusuz satır o anki dosya sonu ([`usage::next_line`])
+                }
             }
         }
         Ok(())
@@ -496,16 +499,26 @@ fn scan_lines(
     let mut total = 0.0;
     let mut problem = None;
     let mut raw = Vec::new();
+    let mut torn = false;
     loop {
+        if torn {
+            break; // satır sonusuz satır o anki dosya sonuydu ([`usage::next_line`])
+        }
         let read = match usage::next_line(reader, &mut raw) {
             Ok(Raw::End) => break,
             Ok(Raw::TooLong) => usage::too_long(),
             Ok(Raw::Line) => {
-                let Ok(line) = std::str::from_utf8(raw.strip_suffix(b"\n").unwrap_or(&raw)) else {
-                    badrec::log_bad("usage.line", path); // yalnız bozuk satır atlanır; kalan istekler maliyete girer
-                    continue;
-                };
-                usage::read_line(line, model.is_empty())
+                // satır sonuyla biten satır tamamdır; satır sonusuz son satır yazılıyor olabilir (TBD#397 madde 5)
+                let complete = raw.ends_with(b"\n");
+                torn = !complete;
+                match std::str::from_utf8(raw.strip_suffix(b"\n").unwrap_or(&raw)) {
+                    Ok(line) => usage::read_line(line, model.is_empty(), complete),
+                    Err(_) if complete => usage::unparsable(),
+                    Err(_) => {
+                        badrec::log_bad("usage.line", path); // yalnız bozuk satır atlanır; kalan istekler maliyete girer
+                        continue;
+                    }
+                }
             }
             Err(_) => {
                 // yarıda okunamadı: sayılanlar kalır, toplam güvenilmez (Python ve `cops-providers` ledger ile aynı)
@@ -557,8 +570,8 @@ fn absent(e: &io::Error) -> bool {
 
 /// Python `_anthropic_spend`: tüm `anthropic` koşularının (toplam $, sorun). `sorun` doluysa harcama SAYILAMIYOR
 /// (`<köke göre yol>: <neden>`, ilk görülen): günlük dolar tavanıyla aynı kural (listelenemeyen dizin, okunamayan ya da
-/// normal olmayan dosya, satır sorunları) + içine girilmeyen bağlantı dizini. Olmayan kök/dizin/dosya ve
-/// ayrıştırılamayan satır sorun değildir. Yollar ham baytlarla gezilir (UTF-8 olmayan adlı günlük sayımdan düşmez).
+/// normal olmayan dosya, satır sorunları) + içine girilmeyen bağlantı dizini. Olmayan kök/dizin/dosya ve satır
+/// sonusuz (yarım yazılmış) son satır sorun değildir. Yollar ham baytlarla gezilir (UTF-8 olmayan adlı günlük sayımdan düşmez).
 pub fn anthropic_spend(reviews_root: &str) -> (f64, Option<String>) {
     let root = Path::new(if reviews_root.is_empty() {
         "."
@@ -749,6 +762,61 @@ mod tests {
         let (partial, why) = scan_lines(&mut broken, "x", "claude-opus-5-5", 0.0, 1.0);
         assert_eq!(why, Some(UNREADABLE));
         assert_eq!(partial, full);
+    }
+
+    /// Okuma sırasında büyüyen dosya: parçalar sırayla verilir, boş parça bir kez "dosya sonu" (0 bayt) demektir.
+    struct Growing(Vec<Vec<u8>>);
+
+    impl Read for Growing {
+        fn read(&mut self, buf: &mut [u8]) -> io::Result<usize> {
+            if self.0.is_empty() {
+                return Ok(0);
+            }
+            let chunk = &mut self.0[0];
+            let n = chunk.len().min(buf.len());
+            buf[..n].copy_from_slice(&chunk[..n]);
+            chunk.drain(..n);
+            if chunk.is_empty() || n == 0 {
+                self.0.remove(0);
+            }
+            Ok(n)
+        }
+    }
+
+    /// Satır sonlu bozuk satır sayılamaz (TBD#397 madde 5), satır sonusuz son satır atlanır ve okuma orada DURUR: yazarın
+    /// o arada eklediği kalan ayrı bir bozuk satır sanılmaz (Python `_usage_lines`).
+    #[test]
+    fn a_complete_broken_line_is_uncountable_and_reading_stops_at_the_torn_tail() {
+        let good = "{\"t\": 1, \"usage\": {\"input_tokens\": 1000000}}\n";
+        let scan = |chunks: Vec<&[u8]>| {
+            let mut r =
+                io::BufReader::new(Growing(chunks.into_iter().map(<[u8]>::to_vec).collect()));
+            scan_lines(&mut r, "x", "claude-opus-5-5", 0.0, 1.0)
+        };
+        let (one, none) = scan(vec![good.as_bytes()]);
+        assert!(one > 0.0 && none.is_none());
+        assert_eq!(
+            scan(vec![good.as_bytes(), b"{bozuk\n"]),
+            (one, Some(usage::UNPARSABLE))
+        );
+        assert_eq!(
+            scan(vec![good.as_bytes(), b"\xff\xfe\n"]),
+            (one, Some(usage::UNPARSABLE))
+        );
+        for tail in [
+            &b"{\"t\": 1, \"usa"[..],
+            b"\xc4",
+            b"\n",
+            b"  \r\n",
+            b"[1]\n",
+        ] {
+            assert_eq!(scan(vec![good.as_bytes(), tail]), (one, None), "{tail:?}");
+        }
+        let (head, rest) = good.split_at(20);
+        assert_eq!(
+            scan(vec![good.as_bytes(), head.as_bytes(), b"", rest.as_bytes()]),
+            (one, None)
+        );
     }
 
     /// Yazanı olmayan FIFO `usage_summary`yi bloklamaz: atlanır (koşu sayılmaz), öteki günlük sayılır.

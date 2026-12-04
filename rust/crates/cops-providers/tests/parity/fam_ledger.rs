@@ -405,6 +405,92 @@ fn cases() -> Vec<Case> {
             v.push(c.settings_json(cap(json!({"daily_cap_usd": limit}))));
         }
     }
+    // TBD#397 madde 5: satır sonlu ayrıştırılamayan / UTF-8 olmayan satır açık tavanı kapatır; satır sonusuz son satır,
+    // boş satır ve nesne olmayan değer kapatmaz
+    let good = rec(ms, 1000);
+    let lines: [(&str, Vec<u8>); 10] = [
+        (
+            "yarim-kayit",
+            [good.as_bytes(), b"{\"t\": 5, \"usage\": {\"prompt_to\n"].concat(),
+        ),
+        (
+            "bozuk",
+            [good.as_bytes(), b"{bozuk}\n", good.as_bytes()].concat(),
+        ),
+        (
+            "yapisik",
+            [good.as_bytes(), b"{\"t\": 1}{\"t\": 2}\n"].concat(),
+        ),
+        (
+            "utf8-degil",
+            [good.as_bytes(), b"\xff\xfe\n", good.as_bytes()].concat(),
+        ),
+        ("cr", [good.as_bytes(), b"x\r\n"].concat()),
+        (
+            "son-yarim",
+            [good.as_bytes(), b"{\"t\": 5, \"usage\": {\"prompt_to"].concat(),
+        ),
+        ("son-yarim-utf8", [good.as_bytes(), b"\xc4"].concat()),
+        (
+            "bos-satirlar",
+            [good.as_bytes(), b"\n  \t\r\n", good.as_bytes()].concat(),
+        ),
+        (
+            "nesne-degil",
+            [good.as_bytes(), b"[]\n5\n{\"usage\": null}\n"].concat(),
+        ),
+        (
+            "vekil",
+            [good.as_bytes(), b"{\"t\": 1, \"n\": \"\\ud800\"}\n"].concat(),
+        ),
+    ];
+    for (id, body) in lines {
+        for (suffix, limit) in [("acik", 5.0), ("kapali", 0.0)] {
+            let mut c = case(
+                format!("ayristirilamayan-{id}-{suffix}"),
+                vec![
+                    json!(["scan", "a.jsonl", "", 0.0, 1.0]),
+                    json!(["problem", now]),
+                    json!(["gate", "s", now]),
+                    json!(["held"]),
+                ],
+            );
+            c.files = vec![log("a.jsonl", &body, 0o600)];
+            v.push(c.settings_json(cap(json!({"daily_cap_usd": limit}))));
+        }
+    }
+    // TBD#397 madde 4: kullanılamayan pay deposu açık tavanı kapatır, kapalı tavanda depoya bakılmaz
+    const STORE: &str = "state/ucli_usage/.reservations.db";
+    let stores: [(&str, Vec<Fx>); 4] = [
+        ("dizin", vec![Fx::Dir(STORE.into(), 0o700)]),
+        (
+            "bozuk",
+            vec![file(STORE, &"veritabani degil".repeat(64), 0o600)],
+        ),
+        (
+            "bag",
+            vec![
+                file("state/ucli_usage/hedef.db", "", 0o600),
+                Fx::Link(STORE.into(), "hedef.db".into()),
+            ],
+        ),
+        ("ust-dosya", vec![file("state/ucli_usage", "x", 0o600)]),
+    ];
+    for (id, files) in stores {
+        for (suffix, limit) in [("acik", 5.0), ("kapali", 0.0)] {
+            let mut c = case(
+                format!("pay-deposu-{id}-{suffix}"),
+                vec![
+                    json!(["gate", "s", now]),
+                    json!(["reserve", "t", now]),
+                    json!(["release", "t"]),
+                    json!(["held"]),
+                ],
+            );
+            c.files = files.clone();
+            v.push(c.settings_json(cap(json!({"daily_cap_usd": limit}))));
+        }
+    }
     // bozuk ayar belgesi ve geçersiz / boş / sıfır tavan (TBD#397 soru 1)
     let documents = [
         "{bozuk",

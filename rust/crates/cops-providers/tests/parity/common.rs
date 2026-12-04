@@ -449,6 +449,16 @@ fn walk(p: &Path, root: &str, out: &mut BTreeMap<String, String>) {
         } else if m.is_dir() {
             out.insert(rel, format!("dir {mode:o}"));
             walk(&path, root, out);
+        } else if let Some(suffix) = path
+            .file_name()
+            .and_then(|n| n.to_str())
+            .and_then(|n| n.strip_prefix(".reservations.db"))
+        {
+            // başlatma payı deposu (SQLite): baytları dile/sürüme göre değişir, payları `held` adımı karşılaştırır;
+            // WAL yan dosyaları bağlantı kapanınca kalkar
+            if suffix.is_empty() {
+                out.insert(rel, format!("sqlite {mode:o}"));
+            }
         } else {
             // izinsiz bırakılan fixture (okuma hatası vakaları) iki görüntüde de aynı işaretle geçer
             let content = fs::read(&path).unwrap_or_else(|_| b"<okunamaz>".to_vec());

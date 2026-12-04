@@ -1084,7 +1084,7 @@ def op_g8x_ledger(a):
     fakes = (ucli_cost.cap_exceeded, ucli_cost.state, ucli_cost.reserve)
     ucli_cost.cap_exceeded, ucli_cost.state, ucli_cost.reserve = _ORIG_COST
     ucli_cost.invalidate()
-    ucli_cost._RESERVED.clear()
+    ucli_cost._HELD_IN.clear()
     review._BAD_SEEN.clear()          # her vaka yeni süreç gibi
     mult = lambda: ucli_cost.write_mult()
     out = []
@@ -1120,8 +1120,16 @@ def op_g8x_ledger(a):
                     r = ucli_cost.reserve(args[0], args[1], base)
                 elif op == "release":
                     r = ucli_cost.release(args[0])
-                elif op == "held":
-                    r = list(ucli_cost._RESERVED)
+                elif op == "held":      # ortak depodaki paylar, süre dolumu uygulanmadan (Rust `reserved_sessions`)
+                    try:
+                        con = ucli_cost._connect_shares(ucli_cost.reserve_db_path(base), create=False)
+                    except ucli_cost._ShareStoreError:
+                        con = None      # Rust: okunamayan depo boş liste
+                    try:
+                        r = [n for (n,) in con.execute("SELECT session FROM shares ORDER BY rowid")] if con else []
+                    finally:
+                        if con:
+                            con.close()
                 elif op == "invalidate":
                     r = ucli_cost.invalidate()
                 elif op == "write":      # dosya ekle (önbellek davranışı)
@@ -1140,7 +1148,7 @@ def op_g8x_ledger(a):
     finally:
         ucli_cost.cap_exceeded, ucli_cost.state, ucli_cost.reserve = fakes
         ucli_cost.invalidate()
-        ucli_cost._RESERVED.clear()
+        ucli_cost._HELD_IN.clear()
     return out
 
 

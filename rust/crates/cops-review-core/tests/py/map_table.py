@@ -98,6 +98,7 @@ MAP = {
     "_too_deep": _m("usage", "too_deep"),
     "_MAX_LINE_BYTES": _m("usage", "MAX_LINE_BYTES"),
     "_usage_lines": _m("usage", "next_line"),
+    "_UNPARSABLE": _m("usage", "UNPARSABLE"),
     "_usage_json_lines": _m("report", "usage_summary"),
     "_open_regular_rb": _m("report", "open_regular_nonblocking"),
     "_USAGE_COUNT_KEYS": _m("usage", "Record::charge"),
@@ -199,7 +200,8 @@ TESTS = {}
 # Python'a karşı) ve `cops-providers`ta.
 ELSEWHERE = {"test_rsprov_cost_one_pass": {"_finite", "_log_bad", "_usage_number", "_scan_usage", "_scan_usage_windows"},
              "test_rsprov_cost_depth": {"_scan_usage"},
-             "test_rsprov_cost_line_length": {"_scan_usage"}}
+             "test_rsprov_cost_line_length": {"_scan_usage"},
+             "test_rsprov_cost_unparsable": {"_scan_usage", "_anthropic_spend", "_usage_lines"}}
 
 
 def classes(module, value, names):
@@ -264,6 +266,12 @@ classes("test_rsprov_usage_fifo", out("T7 `ucli_compare.py`", "ucli maliyet tabl
 classes("test_rsprov_cost_line_length", out("rs/prov + T7 `ucli_cost.py`", "uzun satırın tavan kapısındaki sonucu ve akış "
                                             "(`sorun` dönüşü); toplam payı `cops-providers` `usage_two_copies`"),
         "LineLimit Streaming")
+classes("test_rsprov_cost_unparsable", out("rs/prov + T7 `ucli_cost.py`", "satır sonlu ayrıştırılamayan satırın tavan ve bütçe "
+                                           "kapısındaki sonucu (TBD#397 madde 5); iki kopya `cops-providers` "
+                                           "`usage_two_copies::a_complete_unparsable_line_is_uncountable_and_a_torn_tail_is_not`, "
+                                           "yarım satırda duran okuma `report::tests::a_complete_broken_line_is_uncountable_and_"
+                                           "reading_stops_at_the_torn_tail`"),
+        "CompleteUnparsableLineRefuses TornTailAndBlankLinesDoNotBlock ReadingStopsAtTheTornTail")
 classes("test_review_bad_records", CORE, "BadRecordTest CorruptStoreTest")
 classes("test_review_redact_credentials", CORE, "ReviewRedactCredentialsTests")
 tests("test_review_bad_records.CorruptStoreTest", out(ST, "`steward._corrupt_backup`; review payı `store.rs::backed_up`"),
