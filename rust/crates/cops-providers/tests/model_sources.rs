@@ -8,8 +8,8 @@ use cops_providers::ucli::{self, reasoning_effort_for};
 use cops_providers::ucli_opts::{Toolchain, SERVICE_MODELS_RETRY, SERVICE_MODELS_TTL};
 use cops_providers::ModelCatalog;
 use cops_providers::{
-    agy, codex, Cli, HttpRequest, McpRegisterError, ModelIo, ModelSources, Paths, Probe, Providers,
-    RunRequest, SecretValue, Settings,
+    agy, codex, CatalogNeed, Cli, HttpRequest, McpRegisterError, ModelIo, ModelSources, Paths,
+    Probe, Providers, RunRequest, SecretValue, Settings,
 };
 use serde_json::{json, Value};
 use std::sync::mpsc::{channel, Receiver};
@@ -648,37 +648,57 @@ fn a_second_caller_waits_for_the_cold_agy_fetch() {
     assert_eq!(second.join().unwrap(), ["m1"]);
 }
 
-/// Bilinen ayrışma (`docs/rs-prov.md`): `catalog` açılışın amacını bilmez, Python'un liste istemediği iki yolda da
-/// ister. Açılış kararı listeye bağlı DEĞİL: boş katalogla aynı sonuç çıkar.
+/// Açılış amacıyla (`CatalogNeed::Launch`) liste Python'un istemediği iki yolda istenmez: agy'de effort'u kimliğinde
+/// taşıyan model ve ucli'de `reasoning_effort=off`. Açılış kararı aynı kalır (boş katalogla aynı sonuç); tam katalog
+/// (`catalog`) ve listeye bakan yollar (kademesiz kimlik, boş model, `off` olmayan ucli) yine ister.
 #[test]
-fn catalog_fetches_even_where_the_launch_does_not_need_the_list() {
+fn launch_catalog_skips_the_list_where_python_does_not_look_at_it() {
+    let (settings, paths) = (Settings::default(), paths());
+    let launch = |model| CatalogNeed::Launch { model };
+
     // agy: effort kimliğin içinde
     let (io, sources) = setup();
     io.set(|s| s.run = Some(b"Fetching\nm1\tM One\n".to_vec()));
-    let (settings, paths) = (Settings::default(), paths());
+    let tiered = "gemini-3.8-flash-high";
+    let skipped = sources.catalog_for(Cli::Agy, &settings, &paths, &Which, launch(tiered));
+    assert_eq!(io.counts(), (0, 0, 0));
     let full = sources.catalog(Cli::Agy, &settings, &paths, &Which);
     assert_eq!(io.counts(), (1, 0, 0));
-    let empty = ModelCatalog::default();
-    for catalog in [&full, &empty] {
+    for catalog in [&full, &skipped] {
         let p = Providers {
             settings: &settings,
             catalog,
             paths: &paths,
             probe: &Which,
         };
-        assert_eq!(
-            p.resolve_effort(Cli::Agy, "gemini-3.8-flash-high", "max"),
-            "high"
-        );
+        assert_eq!(p.resolve_effort(Cli::Agy, tiered, "max"), "high");
+    }
+    // kademesiz kimlik ve boş model listeye bakar
+    for model in ["gemini-3.8-flash", "", "  "] {
+        let (io, sources) = setup();
+        io.set(|s| s.run = Some(b"Fetching\nm1\tM One\n".to_vec()));
+        sources.catalog_for(Cli::Agy, &settings, &paths, &Which, launch(model));
+        assert_eq!(io.counts(), (1, 0, 0), "{model:?}");
     }
 
     // ucli: `reasoning_effort=off`
-    let (io, sources) = setup();
-    io.set(|s| s.http = Some(live_body("deepseek-v4-flash")));
     let off = Settings::from_json(
         &json!({"byok": {"ucli": {"UCLI_API_KEY": "k"}}, "ucli_limits": {"reasoning_effort": "off"}})
             .to_string(),
     );
+    let auto = Settings::from_json(&json!({"byok": {"ucli": {"UCLI_API_KEY": "k"}}}).to_string());
+    for (settings, model, fetches) in [
+        (&off, "deepseek-v4-flash", 0),
+        (&off, "", 1),
+        (&auto, "deepseek-v4-flash", 1),
+    ] {
+        let (io, sources) = setup();
+        io.set(|s| s.http = Some(live_body("deepseek-v4-flash")));
+        sources.catalog_for(Cli::Ucli, settings, &paths, &Which, launch(model));
+        assert_eq!(io.counts(), (0, fetches, 0), "{model:?}");
+    }
+    let (io, sources) = setup();
+    io.set(|s| s.http = Some(live_body("deepseek-v4-flash")));
     sources.catalog(Cli::Ucli, &off, &paths, &Which);
     assert_eq!(io.counts(), (0, 1, 0));
 }
