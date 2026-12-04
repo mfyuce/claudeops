@@ -418,13 +418,23 @@ satırları gruplara dağıtılmadı. Güncel toplamlar iki tablonun başında.
 ### `Pane` sözleşmesi (gerçek uygulayıcı `real/pane.rs::TmuxPane`, 27 Kas; `cops-tmux` üstüne, o crate'e dokunulmadı)
 | `Pane` | `TmuxPane` (`cops-tmux` çağrısı) | Zorunlu anlam |
 |---|---|---|
-| `send_text(ad, metin, settle)` | `Tmux::send_text(ad, metin, Duration, MaskGuard::RefuseMasked)`; `Ok` = true; `settle` negatif = 0, NaN/inf/sığmayan = false (hiçbir şey gönderilmez) | hedef `exact_target` (ön ek eşleşmesi yok); metin argv'ye girmez; gizli girdi ya da durumu bilinmeyen pane'e hiçbir şey; metin + tek Enter; süre `max(5, 5 + karakter/1500)` sn; yarım kalan gönderim = false (metin kutuda kalmış olabilir, çağıran yeniden göndermez) |
-| `send_key(ad, tuş)` | `Tmux::send_special_key(ad, tuş.name(), MaskGuard::RefuseMasked)` | TAM ad; tek tuş; 5 sn; her hata ve zaman aşımı false. Python özel tuşta maske denetlemez: Rust daha sıkı (kapalı yön) |
+| `send_text(ad, metin, settle)` | `Tmux::send_text(ad, metin, Duration, MaskGuard::RefuseMasked)`; `Result<(), PaneSendError>`; `settle` negatif = 0, NaN/inf/sığmayan = `Failed` (hiçbir şey gönderilmez) | hedef `exact_target` (ön ek eşleşmesi yok); metin argv'ye girmez; gizli girdi ya da durumu bilinmeyen pane'e hiçbir şey; metin + tek Enter; süre `max(5, 5 + karakter/1500)` sn; yarım kalan gönderim = `Failed` (metin kutuda kalmış olabilir, çağıran yeniden göndermez) |
+| `send_key(ad, tuş)` | `Tmux::send_special_key(ad, tuş.name(), MaskGuard::RefuseMasked)` | TAM ad; tek tuş; 5 sn; her hata ve zaman aşımı `Err`. Python özel tuşta maske denetlemez: Rust daha sıkı (kapalı yön) |
 | `capture(ad, satır)` | `Tmux::capture(ad, satır)` (ANSI korunur, `capture_plain` DEĞİL) | `-e -p -S -satır` (geçmişten `satır` + görünür alan); 5 sn; hata, oturum yok, UTF-8 olmayan çıktı = None; Python `text=True` `\r\n`/`\r`yi `\n` yapar (işaretler tek satırda, sonucu etkilemez); pane copy-mode'a sokulmaz |
 | `diag` | `DiagSink` (`TmuxPane::with_diag`) | en iyi çaba; verilmezse olay düşer, sonuç yine tipli döner |
 | `monotonic` / `sleep` | `Instant` / `thread::sleep` | geri gitmez; `sleep(s)` saati en az `s` ilerletir (döngülerin bitişi buna bağlı). Yöntemler bloklayıcıdır (async'te `spawn_blocking`) |
 
-- Hiçbir `Pane` yöntemi panik atmaz; hata değeri (false / None) döner.
+- Hiçbir `Pane` yöntemi panik atmaz; hata değeri (`Err` / None) döner.
+- Gönderim hatası tipli (`PaneSendError`, adlar Python `reason` ile): `MaskUnknown` = `mask_unknown`, `Masked` =
+  `masked`, diğer her `TmuxError` = `send_failed`. Maske yoklaması zaman aşımına uğrarsa da `MaskUnknown`. Taşınması:
+  komut `SwitchOutcome::SendFailed(hata)` (`as_str` = hatanın adı), onay Enter'ı `Unconfirmed.key_error`, diyalog
+  tuşları `DismissOutcome::LeftOpen.key_error`; `live_switch_not_done` / `stray_dialog_left_open` olayına yalnız maske
+  retlerinde `reason` alanı eklenir. Gönderim davranışı aynı (yeniden deneme yok). Bağlayan uç `send_error()` /
+  `key_error`u kullanıcıya ayrı göstermeli.
+- BİLİNÇLİ AYRIŞMA (Python'a karşı): Python bu yollarda maske denetlemez, `mask_unknown`/`masked` ve `reason` alanı
+  ÜRETMEZ (`send_failed`). `parity_tui` sahte pane'i yalnız bool verdiği için (false = `Failed`) ayrışma parite
+  vakasında görünmez; sınayan `tests/tui.rs` (`a_refused_*`) ve
+  `real_pane::unknown_mask_state_is_reported_as_such_and_sends_nothing`.
 - Süre sınırı çağrıların toplamı değil, döngü başındaki saattir (Python gibi): son yakalama ve son bakış sınırı en çok iki
   tmux zaman aşımı kadar aşabilir.
 - `tui::strip_ansi` = `cops_tmux::strip_ansi` (tek kaynak; OSC `ESC \` bitişi dahil).

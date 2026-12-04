@@ -6,7 +6,7 @@
 use crate::common::*;
 use crate::fake_pane::{FakePane, Script};
 use crate::fam_bg::Rng;
-use cops_providers::{strip_ansi, Cli};
+use cops_providers::{strip_ansi, Cli, PaneSendError};
 use regex::Regex;
 use serde_json::{json, Value};
 
@@ -110,6 +110,11 @@ fn rs_modes(_e: &Env, c: &Case) -> RsOut {
     RsOut::ret(json!(found))
 }
 
+/// Python sahte pane'i yalnız bool verir: false = `Failed` (maske retleri Python'da bu yollarda yok).
+fn sent(ok: bool) -> Result<(), PaneSendError> {
+    ok.then_some(()).ok_or(PaneSendError::Failed)
+}
+
 fn script_of(a: &Value) -> Script {
     let d = Script::default();
     Script {
@@ -119,11 +124,11 @@ fn script_of(a: &Value) -> Script {
             .iter()
             .map(|s| s.as_str().map(String::from))
             .collect(),
-        send_ok: a.get("send_ok").and_then(Value::as_bool).unwrap_or(true),
+        send: sent(a.get("send_ok").and_then(Value::as_bool).unwrap_or(true)),
         keys: a
             .get("keys")
             .and_then(Value::as_array)
-            .map(|k| k.iter().map(|b| b.as_bool().unwrap()).collect())
+            .map(|k| k.iter().map(|b| sent(b.as_bool().unwrap())).collect())
             .unwrap_or_default(),
         t0: a["t0"].as_f64().unwrap(),
         send_cost: a
