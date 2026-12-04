@@ -10,6 +10,7 @@ from __future__ import annotations
 import json
 import os
 import sys
+import types
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import pyenv  # noqa: E402
@@ -17,12 +18,14 @@ import pyenv  # noqa: E402
 OUT = pyenv.HERE.parent / "tests" / "golden"
 TMP = pyenv.setup(extra_allowed=[str(OUT)])
 
-from claudeops import discovery, mirrors, needs_ho, session_usage as su  # noqa: E402
+import psutil  # noqa: E402
+from claudeops import discovery, mirrors, needs_ho, orphan_watch as ow, session_usage as su  # noqa: E402
 from claudeops.providers import PROVIDERS  # noqa: E402
 from claudeops.providers.claude_provider import _encode_cwd  # noqa: E402
 from claudeops.session import Session  # noqa: E402
 
 RFH = "READY FOR HANDOVER"
+BTIME = 1_000_000
 
 
 def rfh_cases():
@@ -249,8 +252,145 @@ def _with_skips(u, base):
     return None if u is None else {**u, "skipped_rows": _usage_skips() - base}
 
 
+class _Fake:
+    """`psutil.Process` benzeri; `name()` GERÇEK psutil kuralıyla (15 karakter tamamlama), `parent()` psutil kuralıyla."""
+
+    def __init__(self, table, spec):
+        self.table, self.spec, self.pid, self._name = table, spec, spec["pid"], None
+        self._proc = types.SimpleNamespace(name=lambda: spec["comm"])
+        uid = os.getuid() if spec["own"] else os.getuid() + 1
+        self.info = {"pid": self.pid, "uids": types.SimpleNamespace(real=uid)}
+
+    def uids(self):
+        return self.info["uids"]
+
+    def _content(self):
+        assert self.spec["own"], "başka kullanıcının içeriği okundu"
+
+    def cmdline(self):
+        self._content()
+        return list(self.spec["cmd"])
+
+    def cwd(self):
+        self._content()
+        return self.spec["cwd"]
+
+    def name(self):
+        return psutil.Process.name(self)
+
+    def create_time(self):
+        return self.spec["start"] / 100 + BTIME
+
+    def cpu_times(self):
+        return types.SimpleNamespace(user=self.spec["utime"] / 100, system=self.spec["stime"] / 100)
+
+    def parent(self):
+        q = self.table.get(self.spec["ppid"])
+        return _Fake(self.table, q) if q and q["start"] <= self.spec["start"] else None
+
+
+def _p(pid, comm, ppid=1, own=True, cmd=None, start=100, utime=0, stime=0, cwd="/tmp/x"):
+    return {"pid": pid, "comm": comm, "ppid": ppid, "own": own, "cmd": [comm] if cmd is None else cmd, "start": start,
+            "utime": utime, "stime": stime, "cwd": cwd}
+
+
+def leftover_cases():
+    """`orphan_watch.scan_procs`: [girdi, Python çıktısı]."""
+    init = _p(1, "systemd", ppid=0, own=False, start=1)
+    old = 100 * 100                     # açılıştan 100 sn sonra başlamış
+    now = BTIME + 100 + 7200
+    def case(name, procs, known=(), panes=(), me=999_999, now=now, deviation=False):
+        return {"name": name, "procs": [init, *procs], "known": list(known), "panes": list(panes), "me": me, "now": now,
+                "deviation": deviation}
+
+    sh = lambda pid, ppid=1, cmd=("bash",), **k: _p(pid, "bash", ppid=ppid, cmd=list(cmd), **k)  # noqa: E731
+    cli = lambda pid, name="claude", **k: _p(pid, name, start=old, **k)  # noqa: E731
+    cases = [
+        case("names_and_age", [cli(10), _p(11, "claude", start=(100 + 7200 - 60) * 100), cli(12, "codex"),
+                               cli(13, "bash"), cli(14, "copilot"), cli(15, "agy"), cli(16, "ucli"), cli(17, "Claude"),
+                               cli(18, "node", cmd=["/usr/bin/claude"])], known=[12]),
+        case("age_boundary", [cli(10)], now=BTIME + 100 + 3600),
+        case("age_just_over", [cli(10)], now=BTIME + 100 + 3600.75),
+        case("long_comm", [cli(10, "claude-code-exte", cmd=["/x/claude-code-extension"])]),
+        case("skipped_cmdlines", [cli(10, cmd=["claude", "--chrome-native-host"]), cli(11, cmd=["claude", "--chrome"]),
+                                  cli(12, cmd=["x/native-host"]), cli(13, "codex", cmd=["codex", "app-server"]),
+                                  cli(14, cmd=["claude", "-p", "a app-server b"]), cli(15, cmd=["claude", "app-serverx"]),
+                                  cli(16, cmd=[])]),
+        case("app_server_descendants", [sh(9, cmd=["codex", "app-server"]), sh(8, ppid=9), cli(10, ppid=8),
+                                        cli(11, ppid=9), sh(7), cli(12, ppid=7)]),
+        case("pane_and_known_ancestors", [sh(100), sh(101, ppid=100), cli(20, ppid=101)], panes=[100]),
+        case("known_ancestor", [sh(100), cli(21, ppid=100)], known=[100]),
+        case("unrelated_ancestor", [sh(100), cli(22, ppid=100)], panes=[5], known=[6]),
+        case("self_pane_not_ancestor", [cli(23)], panes=[23], me=23),
+        case("under_panel", [sh(50), cli(24, ppid=50)], me=50),
+        case("reused_parent_pid", [sh(100, start=old + 1), cli(25, ppid=100)], panes=[100]),
+        case("same_start_parent", [sh(100, start=old), cli(26, ppid=100)], panes=[100]),
+        case("vanished_parent", [cli(27, ppid=4242)], panes=[4242]),
+        case("foreign_process_and_parent", [cli(30, own=False), _p(31, "sshd", own=False), cli(32, ppid=31)]),
+        case("foreign_app_server_not_read", [_p(31, "codex", own=False, cmd=["codex", "app-server"]), cli(32, ppid=31)]),
+        # Python yabancı atanın üstüne yürür, Rust orada durur (sapma 15)
+        case("pane_above_foreign", [sh(100), _p(101, "su", ppid=100, own=False), cli(33, ppid=101)], panes=[100],
+             deviation=True),
+    ]
+    for steps in (40, 41):              # 40 adımlık zincir sınırı: bilinen ata 40. ve 41. adımda
+        chain = [sh(1000 + i, ppid=1000 + i + 1 if i < steps - 1 else 1) for i in range(steps)]
+        cases.append(case(f"chain_{steps}", [*chain, cli(40, ppid=1000)], known=[1000 + steps - 1]))
+    out = []
+    for c in cases:
+        table = {s["pid"]: s for s in c["procs"]}
+        ow.os = types.SimpleNamespace(getpid=lambda: c["me"], getuid=os.getuid)
+        got = ow.scan_procs(c["known"], now=c["now"], procs=[_Fake(table, s) for s in c["procs"]], pane_pids=set(c["panes"]))
+        ow.os = os
+        out.append([c, got])
+    return out
+
+
+def hog_cases():
+    """`orphan_watch.scan_cpu_hogs`: [girdi, [uyarılar, yeni tablo]]."""
+    created = lambda start: start / 100 + BTIME  # noqa: E731
+    t0 = BTIME + 10_000.0
+
+    def case(name, procs, prev, now, threshold=ow.HOG_PCT, me=999_999):
+        return {"name": name, "procs": procs, "prev": prev, "now": now, "threshold": threshold, "me": me}
+
+    def run_one(pid, ticks, prev_cpu=0.0, **k):
+        return _p(pid, k.pop("comm", "bench"), utime=ticks, **k), [prev_cpu, t0, created(k.get("start", 100))]
+
+    def many(name, rows, now=t0 + 600, **k):
+        return case(name, [p for p, _ in rows], {str(p["pid"]): s for p, s in rows}, now, **k)
+
+    cases = [
+        case("first_sample", [_p(10, "moss", utime=10_000), _p(11, "idle", utime=100), _p(12, "idle2", utime=60, stime=41),
+                              _p(13, "x", own=False, utime=10_000)], {}, t0),
+        # 600 sn pencerede 1 tık = 1/600 yüzde: .5 yuvarlamaları ve eşik
+        many("rounding_and_order", [run_one(10, 180_300), run_one(11, 180_900), run_one(12, 180_300),
+                                    run_one(13, 300_000), run_one(14, 180_000), run_one(15, 180_001)]),
+        many("threshold", [run_one(10, 6_000)], threshold=9.5),
+        many("min_span_exact", [run_one(10, 180_000)], now=t0 + 300),
+        many("short_window", [run_one(10, 48_000), run_one(11, 50, prev_cpu=0.5), run_one(12, 50_000, prev_cpu=7.0)],
+             now=t0 + 299.5),
+        case("pid_reuse", [_p(10, "b", start=150_000, utime=900_000)], {"10": [100.0, t0, created(90_000)]}, t0 + 1000),
+        case("created_tolerance", [_p(10, "b", utime=900_000)], {"10": [0.0, t0, created(100) + 0.99]}, t0 + 600),
+        case("gone_and_self", [_p(10, "me", utime=900_000)], {"10": [0.0, t0, created(100)], "77": [5.0, t0, 1.0]},
+             t0 + 600, me=10),
+        many("long_cmd_and_name", [run_one(10, 900_000, comm="very-long-proce",
+                                           cmd=["/opt/very-long-process-name", "ş" * 200])]),
+    ]
+    out = []
+    for c in cases:
+        table = {s["pid"]: s for s in c["procs"]}
+        ow.os = types.SimpleNamespace(getpid=lambda: c["me"], getuid=os.getuid)
+        hogs, tab = ow.scan_cpu_hogs(c["prev"], now=c["now"], procs=[_Fake(table, s) for s in c["procs"]],
+                                     threshold=c["threshold"])
+        ow.os = os
+        out.append([c, [hogs, tab]])
+    return out
+
+
 def main():
     data = {
+        "leftovers": leftover_cases(),
+        "cpu_hogs": hog_cases(),
         "python": sys.version.split()[0],
         "rfh": rfh_cases(),
         "names": name_cases(),

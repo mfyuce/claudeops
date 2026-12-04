@@ -526,13 +526,32 @@ DEFS["model_usage.py"] = [
         "summary", "son 60 dakika model kullanım çubuğu", T7),
 ]
 
+_LEFT = "I:leftovers.rs::golden_leftovers"
+_HOGS = "I:leftovers.rs::golden_cpu_hogs"
+
 DEFS["orphan_watch.py"] = [
-    oos("MIN_AGE_S SOCKET_PREFIXES KILLABLE_PREFIXES CLI_NAMES _sock_dir _pid_alive _server_alive scan_sockets "
-        "scan_sockets::re1 _pane_pids _is_app_server _ancestor_cmd scan_procs check HOG_PCT HOG_MIN_SPAN_S "
-        "scan_cpu_hogs _own _attr", "sahipsiz tmux soketi/süreç ve CPU yakan süreç denetimi (periyodik iş; yıkıcı adım "
-        "içerir). uid süzgeci içerikten (cmdline/cwd/ad, ata cmdline'ı) ÖNCE (Python düzeltildi: f51a442f); Rust karşılığı YOK, "
-        "en yakın yol `status.rs::OrphanTracker::report` yalnız kendi oturumlarını görür ve içeriği `OwnProc` ile okur "
-        "(kanıt `fake_proc.rs::other_users_processes_are_never_read`)", T7),
+    ok("MIN_AGE_S", "leftovers.rs::MIN_AGE_S", f"{_LEFT} I:leftovers.rs::old_unknown_cli_flagged_young_and_known_not",
+       "aşama 1"),
+    ok("CLI_NAMES", "leftovers.rs::CLI_NAMES", _LEFT, "aşama 1"),
+    ok("_is_app_server", "leftovers.rs::is_app_server",
+       f"U:leftovers.rs::app_server_is_a_whole_word I:leftovers.rs::app_server_child_skipped {_LEFT}", "aşama 1"),
+    ok("_ancestor_cmd", "leftovers.rs::parent_chain", f"I:leftovers.rs::foreign_content_never_read {_LEFT}",
+       "aşama 1; zincir bize ait olmayan ilk süreçte durur (sapma 15)"),
+    ok("scan_procs", "leftovers.rs::scan_procs leftovers.rs::leftover leftovers.rs::process_name",
+       f"{_LEFT} U:leftovers.rs::name_completion_like_psutil I:leftovers.rs::unreadable_is_not_nothing_found P:leftovers",
+       "aşama 1; salt okur, girdiler (bilinen/pane/kendi pid, now) çağırandan; sapma 15 ve 16"),
+    ok("_own _attr", "procfs.rs::OwnProc", "I:leftovers.rs::foreign_content_never_read",
+       "aşama 1; sahiplik tipte, içerik süzgeçten sonra okunur"),
+    ok("HOG_PCT", "leftovers.rs::HOG_PCT", f"I:leftovers.rs::hog_detected_after_window {_HOGS}", "aşama 1"),
+    ok("HOG_MIN_SPAN_S", "leftovers.rs::HOG_MIN_SPAN_S",
+       f"I:leftovers.rs::short_window_keeps_old_sample_and_no_alarm {_HOGS}", "aşama 1"),
+    ok("scan_cpu_hogs", "leftovers.rs::scan_cpu_hogs leftovers.rs::CpuSample",
+       f"{_HOGS} I:leftovers.rs::pid_reuse_not_counted U:leftovers.rs::samples_use_python_json_shape",
+       "aşama 1; örnek tablosunu kalıcılaştırmak çağıranın işi, `Err`de eski tablo korunmalı"),
+    oos("SOCKET_PREFIXES KILLABLE_PREFIXES _sock_dir _pid_alive _server_alive scan_sockets scan_sockets::re1",
+        "tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3", T7),
+    oos("_pane_pids", "pane pid'leri `leftovers::ProcsInput.panes` ile enjekte edilir; tmux'a sormak çağıranın işi", T7),
+    oos("check", "iki taramayı birleştiren giriş; soket taraması (aşama 2) ve periyodik iş taşınınca", T7),
 ]
 
 DEFS["paths.py"] = [
@@ -783,6 +802,23 @@ CASES["test_session_usage.py"] = [
     t_ok(cls(k, "test_fmt_tokens"), "U:usage.rs::fmt_tokens_python_examples G:names_paths_and_token_format"),
 ]
 
+CASES["test_orphan_watch.py"] = [
+    t_ok("Procs.test_app_server_child_skipped_when_parent_has_no_info", "I:leftovers.rs::app_server_child_skipped"),
+    t_ok("Procs.test_old_unknown_cli_flagged_young_and_known_not",
+         "I:leftovers.rs::old_unknown_cli_flagged_young_and_known_not"),
+    t_ok("Procs.test_under_cops_pane_or_known_ancestor_not_flagged",
+         "I:leftovers.rs::under_cops_pane_or_known_ancestor_not_flagged"),
+    t_ok("Procs.test_chrome_native_host_ignored Procs.test_codex_app_server_and_its_children_ignored",
+         "I:leftovers.rs::chrome_native_host_and_app_server_ignored I:leftovers.rs::app_server_child_skipped"),
+]
+
+CASES["test_cpu_hogs.py"] = [
+    t_ok("Hogs.test_hog_detected_after_window", "I:leftovers.rs::hog_detected_after_window"),
+    t_ok("Hogs.test_short_window_keeps_old_sample_and_no_alarm",
+         "I:leftovers.rs::short_window_keeps_old_sample_and_no_alarm"),
+    t_ok("Hogs.test_pid_reuse_not_counted", "I:leftovers.rs::pid_reuse_not_counted"),
+]
+
 CASES["test_procscan_tbd365.py"] = [
     t_ok("SessionFilesTest.test_bad_files_are_skipped_and_counted SessionFilesTest.test_negative_or_zero_pid_never_reaches_kill",
          "I:fake_proc.rs::bad_session_files_are_skipped_and_counted", "Python düzeltildi: 6ae5da3"),
@@ -805,8 +841,8 @@ CASES["test_procscan_tbd365.py"] = [
     t_ok("UsageRowsTest.test_overflowing_token_count_does_not_blank_total",
          "U:usage.rs::overflowing_count_row_does_not_blank_total", "Rust'ta satır serde'de ayrıştırılmaz (sapma 4). Python düzeltildi: 35a1eb78"),
     t_ok("ForeignProcessContentTest.test_orphans_only_own_and_foreign_ancestor_not_read "
-         "ForeignProcessContentTest.test_cpu_hogs_only_own", "I:fake_proc.rs::other_users_processes_are_never_read",
-         "orphan_watch'ın Rust karşılığı yok (T7); en yakın yol OrphanTracker, kanıt testi. Python düzeltildi: f51a442f"),
+         "ForeignProcessContentTest.test_cpu_hogs_only_own", "I:leftovers.rs::foreign_content_never_read",
+         "Python düzeltildi: f51a442f"),
     t_oos("ForeignProcessContentTest.test_gnome_terminal_server_cmdline_read_only_for_own",
           "gnome-terminal sunucusu araması, Rust karşılığı yok. Python düzeltildi: f51a442f", T1),
     t_ok("LongLineTest.test_usage_limit_boundary_and_partial_tail LongLineTest.test_usage_memory_is_bounded",
@@ -937,7 +973,6 @@ FILES = {
     "claude_models_store": ("model listesi belgesi", f"{W0A}; {SAG}"),
     "context_mask_unknown": ("`/context` maske denetimi (TBD#367)", f"{T2}; {W0B}"),
     "copilot_trust": ("klasöre güven kaydı", T4),
-    "cpu_hogs": ("CPU yakan süreç uyarısı", T7),
     "diag_log_isolation": (_PATHS, W0A),
     "directive_delivery": ("direktif teslimi", T10),
     "effort_by_model": ("model bazlı effort kuralları", SAG),
@@ -954,7 +989,7 @@ FILES = {
                             "dosya yok artık Python'da da None, Python düzeltildi: 43753998)",
                             f"{T1}; {T4}"),
     "orch_store_db": (_PATHS, f"{W0A}; {T7}"),
-    "orphan_watch": ("sahipsiz kaynak denetimi", T7),
+    "orphan_watch": ("tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`", T7),
     "paths_isolation": (_PATHS, W0A),
     "proc08_model_switch_no_blind_enter": ("canlı model değiştirme tuşları", T4),
     "provider_live_context": ("`live_context` satır alanı", T1),
@@ -1467,7 +1502,6 @@ check_cmd:5:c6cf1fda88
 claude_models_store:4:967306188a
 context_mask_unknown:3:9d143dbe0c
 copilot_trust:11:c4cd75d505
-cpu_hogs:3:887f0c1e4a
 diag_log_isolation:2:5ecbb7a6c7
 directive_delivery:19:57e6111f92
 effort_by_model:36:73ae9d3c95
@@ -1483,7 +1517,7 @@ live_model_effort:17:c5a05da63a
 model_usage:3:46df4bab8c
 needs_ho_transcript:4:270118e250
 orch_store_db:5:647ecdf3af
-orphan_watch:14:66ea610dfe
+orphan_watch:9:b384b680af
 paths_isolation:10:3768547fa3
 proc08_model_switch_no_blind_enter:3:7cba6c87a9
 provider_live_context:7:8fdef1d7cc
