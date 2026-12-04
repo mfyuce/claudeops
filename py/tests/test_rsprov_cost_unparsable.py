@@ -117,5 +117,38 @@ class TornTailAndBlankLinesDoNotBlock(_Ledger):
                 self.reserve()
 
 
+class _Growing:
+    """Okuma sırasında büyüyen dosya: ilk `readline` yarım satırı (o anki dosya sonu) verir, sonraki yazarın eklediği kalanı."""
+
+    def __init__(self, *chunks):
+        self.chunks = list(chunks)
+
+    def readline(self, limit=-1):
+        return self.chunks.pop(0) if self.chunks else b""
+
+
+class ReadingStopsAtTheTornTail(_Ledger):
+    def test_the_rest_written_meanwhile_is_not_a_separate_broken_line(self):
+        head, rest = good()[:30].encode(), good()[30:].encode()
+        self.assertEqual(list(rv._usage_lines(_Growing(b'{"t": 1}\n', head, rest))), [b'{"t": 1}\n', head])
+
+    def test_a_concurrent_appender_never_flags_the_ledger(self):
+        import subprocess
+        path = self.put(b"")
+        line = good()
+        head, rest = line[:len(line) // 2], line[len(line) // 2:].rstrip("\n")
+        script = (f"i=0; while [ $i -lt 300 ]; do printf '%s' '{head}' >> {path}; printf '%s\\n' '{rest}' >> {path}; "
+                  "i=$((i+1)); done")
+        writer = subprocess.Popen(["/bin/sh", "-c", script])
+        try:
+            deadline = time.monotonic() + 60
+            while writer.poll() is None and time.monotonic() < deadline:
+                self.assertEqual(rv._scan_usage(path, "", 0.0, 1.0)[1], "")
+        finally:
+            writer.kill() if writer.poll() is None else None
+            writer.wait(timeout=10)
+        self.assertEqual(rv._scan_usage(path, "", 0.0, 1.0)[1], "")
+
+
 if __name__ == "__main__":
     unittest.main()

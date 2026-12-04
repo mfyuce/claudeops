@@ -1866,13 +1866,16 @@ _UNPARSABLE = "ayrıştırılamayan satır"      # satır sonlu ama ayrıştır�
 
 def _usage_lines(f) -> Iterator[Optional[bytes]]:
     """İkili günlüğün satırları. `_MAX_LINE_BYTES`i aşan satır belleğe alınmaz: yerine `None` verilir, kalanı parça parça
-    okunup atılır."""
+    okunup atılır. Satır sonusuz satır dosyanın O ANKİ sonudur: ondan sonra okunmaz (yazar o arada satırın kalanını
+    eklerse kalan, ayrı ve "tamam" bir bozuk satır sanılırdı; TBD#397 madde 5)."""
     while True:
         raw = f.readline(_MAX_LINE_BYTES + 1)
         if not raw:
             return
         if len(raw) <= _MAX_LINE_BYTES or raw.endswith(b"\n"):
             yield raw
+            if not raw.endswith(b"\n"):
+                return
             continue
         del raw
         yield None      # atlamadan ÖNCE: kalanı okurken hata olsa da satır sayılamadı olarak kalır
