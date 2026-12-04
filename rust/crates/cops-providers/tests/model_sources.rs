@@ -6,7 +6,6 @@ use cops_providers::model_sources::{
 };
 use cops_providers::ucli::{self, reasoning_effort_for};
 use cops_providers::ucli_opts::{Toolchain, SERVICE_MODELS_RETRY, SERVICE_MODELS_TTL};
-use cops_providers::ModelCatalog;
 use cops_providers::{
     agy, codex, CatalogNeed, Cli, HttpRequest, McpRegisterError, ModelIo, ModelSources, Paths,
     Probe, Providers, RunRequest, SecretValue, Settings,
