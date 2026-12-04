@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 634 | 170 | 464 | 0 |
-| test durumu (164 dosya) | 2083 | 129 | 1954 | 0 |
+| test durumu (164 dosya) | 2085 | 131 | 1954 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -711,18 +711,18 @@ Yok.
 | `orphan_watch.py::_sock_dir` | işlev:25 | karşılandı | `leftovers.rs::default_sock_dir` | `tests/sockets.rs::real_probe_is_read_only` | aşama 2; yoklama aynı kökü TMUX_TMPDIR ile alır (sapma 17) |
 | `orphan_watch.py::_pid_alive` | işlev:29 | karşılandı | `leftovers.rs::scan_sockets` | `tests/sockets.rs::young_or_owner_alive_not_reported`<br>`tests/sockets.rs::unreadable_owner_status_counts_as_alive` | aşama 2; sinyal 0 yerine ProcFs::access != Gone (sapma 18) |
 | `orphan_watch.py::_server_alive` | işlev:39 | karşılandı | `leftovers.rs::classify_probe`<br>`leftovers.rs::tmux_probe`<br>`leftovers.rs::Server` | `tests/sockets.rs::probe_classification_is_tri_state`<br>`tests/sockets.rs::golden_server_probe`<br>`tests/sockets.rs::real_probe_is_read_only` | aşama 2; salt okur |
-| `orphan_watch.py::scan_sockets` | işlev:51 | karşılandı | `leftovers.rs::scan_sockets`<br>`leftovers.rs::owner_pid`<br>`leftovers.rs::SocketsReport` | `tests/sockets.rs::golden_sockets`<br>`leftovers.rs::owner_pid_from_trailing_digits`<br>`tests/sockets.rs::main_and_foreign_sockets_ignored_and_never_probed` | aşama 2: yalnız sınıflandırma; unlink ve kill-server adımları aşama 3 (kapsam dışı: yıkıcı adım periyodik iş Rust'a taşınınca, T7) |
-| `orphan_watch.py::scan_sockets::re1` | regex:81 | karşılandı | `leftovers.rs::scan_sockets`<br>`leftovers.rs::owner_pid`<br>`leftovers.rs::SocketsReport` | `tests/sockets.rs::golden_sockets`<br>`leftovers.rs::owner_pid_from_trailing_digits`<br>`tests/sockets.rs::main_and_foreign_sockets_ignored_and_never_probed` | aşama 2: yalnız sınıflandırma; unlink ve kill-server adımları aşama 3 (kapsam dışı: yıkıcı adım periyodik iş Rust'a taşınınca, T7) |
-| `orphan_watch.py::_pane_pids` | işlev:99 | kapsam dışı | yok | yok | pane pid'leri `leftovers::ProcsInput.panes` ile enjekte edilir; tmux'a sormak çağıranın işi. İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::_is_app_server` | işlev:109 | karşılandı | `leftovers.rs::is_app_server` | `leftovers.rs::app_server_is_a_whole_word`<br>`tests/leftovers.rs::app_server_child_skipped`<br>`tests/leftovers.rs::golden_leftovers` | aşama 1 |
-| `orphan_watch.py::_own` | işlev:113 | karşılandı | `procfs.rs::OwnProc` | `tests/leftovers.rs::foreign_content_never_read` | aşama 1; sahiplik tipte, içerik süzgeçten sonra okunur |
-| `orphan_watch.py::_attr` | işlev:123 | karşılandı | `procfs.rs::OwnProc` | `tests/leftovers.rs::foreign_content_never_read` | aşama 1; sahiplik tipte, içerik süzgeçten sonra okunur |
-| `orphan_watch.py::_ancestor_cmd` | işlev:128 | karşılandı | `leftovers.rs::parent_chain` | `tests/leftovers.rs::foreign_content_never_read`<br>`tests/leftovers.rs::golden_leftovers` | aşama 1; zincir bize ait olmayan ilk süreçte durur (sapma 15) |
-| `orphan_watch.py::scan_procs` | işlev:140 | karşılandı | `leftovers.rs::scan_procs`<br>`leftovers.rs::leftover`<br>`leftovers.rs::process_name` | `tests/leftovers.rs::golden_leftovers`<br>`leftovers.rs::name_completion_like_psutil`<br>`tests/leftovers.rs::unreadable_is_not_nothing_found`<br>`run.py:leftovers` | aşama 1; salt okur, girdiler (bilinen/pane/kendi pid, now) çağırandan; sapma 15 ve 16 |
-| `orphan_watch.py::check` | işlev:190 | kapsam dışı | yok | yok | iki taramayı birleştiren giriş; yıkıcı adımlar (aşama 3) ve periyodik iş taşınınca. İz: T7 (periyodik+kullanım) |
-| `orphan_watch.py::HOG_PCT` | sabit:204 | karşılandı | `leftovers.rs::HOG_PCT` | `tests/leftovers.rs::hog_detected_after_window`<br>`tests/leftovers.rs::golden_cpu_hogs` | aşama 1 |
-| `orphan_watch.py::HOG_MIN_SPAN_S` | sabit:205 | karşılandı | `leftovers.rs::HOG_MIN_SPAN_S` | `tests/leftovers.rs::short_window_keeps_old_sample_and_no_alarm`<br>`tests/leftovers.rs::golden_cpu_hogs` | aşama 1 |
-| `orphan_watch.py::scan_cpu_hogs` | işlev:208 | karşılandı | `leftovers.rs::scan_cpu_hogs`<br>`leftovers.rs::CpuSample` | `tests/leftovers.rs::golden_cpu_hogs`<br>`tests/leftovers.rs::pid_reuse_not_counted`<br>`leftovers.rs::samples_use_python_json_shape` | aşama 1; örnek tablosunu kalıcılaştırmak çağıranın işi, `Err`de eski tablo korunmalı |
+| `orphan_watch.py::scan_sockets` | işlev:52 | karşılandı | `leftovers.rs::scan_sockets`<br>`leftovers.rs::owner_pid`<br>`leftovers.rs::SocketsReport` | `tests/sockets.rs::golden_sockets`<br>`leftovers.rs::owner_pid_from_trailing_digits`<br>`tests/sockets.rs::main_and_foreign_sockets_ignored_and_never_probed` | aşama 2: yalnız sınıflandırma; unlink ve kill-server adımları aşama 3 (kapsam dışı: yıkıcı adım periyodik iş Rust'a taşınınca, T7) |
+| `orphan_watch.py::scan_sockets::re1` | regex:84 | karşılandı | `leftovers.rs::scan_sockets`<br>`leftovers.rs::owner_pid`<br>`leftovers.rs::SocketsReport` | `tests/sockets.rs::golden_sockets`<br>`leftovers.rs::owner_pid_from_trailing_digits`<br>`tests/sockets.rs::main_and_foreign_sockets_ignored_and_never_probed` | aşama 2: yalnız sınıflandırma; unlink ve kill-server adımları aşama 3 (kapsam dışı: yıkıcı adım periyodik iş Rust'a taşınınca, T7) |
+| `orphan_watch.py::_pane_pids` | işlev:102 | kapsam dışı | yok | yok | pane pid'leri `leftovers::ProcsInput.panes` ile enjekte edilir; tmux'a sormak çağıranın işi. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::_is_app_server` | işlev:112 | karşılandı | `leftovers.rs::is_app_server` | `leftovers.rs::app_server_is_a_whole_word`<br>`tests/leftovers.rs::app_server_child_skipped`<br>`tests/leftovers.rs::golden_leftovers` | aşama 1 |
+| `orphan_watch.py::_own` | işlev:116 | karşılandı | `procfs.rs::OwnProc` | `tests/leftovers.rs::foreign_content_never_read` | aşama 1; sahiplik tipte, içerik süzgeçten sonra okunur |
+| `orphan_watch.py::_attr` | işlev:126 | karşılandı | `procfs.rs::OwnProc` | `tests/leftovers.rs::foreign_content_never_read` | aşama 1; sahiplik tipte, içerik süzgeçten sonra okunur |
+| `orphan_watch.py::_ancestor_cmd` | işlev:131 | karşılandı | `leftovers.rs::parent_chain` | `tests/leftovers.rs::foreign_content_never_read`<br>`tests/leftovers.rs::golden_leftovers` | aşama 1; zincir bize ait olmayan ilk süreçte durur (sapma 15) |
+| `orphan_watch.py::scan_procs` | işlev:143 | karşılandı | `leftovers.rs::scan_procs`<br>`leftovers.rs::leftover`<br>`leftovers.rs::process_name` | `tests/leftovers.rs::golden_leftovers`<br>`leftovers.rs::name_completion_like_psutil`<br>`tests/leftovers.rs::unreadable_is_not_nothing_found`<br>`run.py:leftovers` | aşama 1; salt okur, girdiler (bilinen/pane/kendi pid, now) çağırandan; sapma 15 ve 16 |
+| `orphan_watch.py::check` | işlev:193 | kapsam dışı | yok | yok | iki taramayı birleştiren giriş; yıkıcı adımlar (aşama 3) ve periyodik iş taşınınca. İz: T7 (periyodik+kullanım) |
+| `orphan_watch.py::HOG_PCT` | sabit:207 | karşılandı | `leftovers.rs::HOG_PCT` | `tests/leftovers.rs::hog_detected_after_window`<br>`tests/leftovers.rs::golden_cpu_hogs` | aşama 1 |
+| `orphan_watch.py::HOG_MIN_SPAN_S` | sabit:208 | karşılandı | `leftovers.rs::HOG_MIN_SPAN_S` | `tests/leftovers.rs::short_window_keeps_old_sample_and_no_alarm`<br>`tests/leftovers.rs::golden_cpu_hogs` | aşama 1 |
+| `orphan_watch.py::scan_cpu_hogs` | işlev:211 | karşılandı | `leftovers.rs::scan_cpu_hogs`<br>`leftovers.rs::CpuSample` | `tests/leftovers.rs::golden_cpu_hogs`<br>`tests/leftovers.rs::pid_reuse_not_counted`<br>`leftovers.rs::samples_use_python_json_shape` | aşama 1; örnek tablosunu kalıcılaştırmak çağıranın işi, `Err`de eski tablo korunmalı |
 
 ### `py/claudeops/paths.py`
 
@@ -1353,18 +1353,20 @@ Yok.
 |---|---|---|---|---|
 | `test_orphan_watch.py::Sockets.test_dead_server_socket_deleted` | 50 | karşılandı | `tests/sockets.rs::dead_server_socket_is_candidate_and_stays` | Rust silmez, aday listeler (silme aşama 3) |
 | `test_orphan_watch.py::Sockets.test_unknown_server_state_leaves_socket` | 56 | karşılandı | `tests/sockets.rs::unknown_server_state_is_listed_not_a_candidate`<br>`tests/sockets.rs::probe_classification_is_tri_state` | yok |
-| `test_orphan_watch.py::Sockets.test_failed_kill_server_keeps_socket` | 81 | kapsam dışı | yok | kill-server sonucu: yıkıcı adım aşama 3. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Sockets.test_live_server_owner_dead_old_reported_not_killed` | 92 | karşılandı | `tests/sockets.rs::live_owner_dead_old_reported_or_kill_candidate` | Rust kapatmaz/silmez (aşama 3) |
-| `test_orphan_watch.py::Sockets.test_young_or_owner_alive_not_reported` | 99 | karşılandı | `tests/sockets.rs::young_or_owner_alive_not_reported` | yok |
-| `test_orphan_watch.py::Sockets.test_usage_socket_killed_and_removed` | 105 | karşılandı | `tests/sockets.rs::live_owner_dead_old_reported_or_kill_candidate` | Rust kapatmaz/silmez (aşama 3) |
-| `test_orphan_watch.py::Sockets.test_main_and_foreign_sockets_ignored` | 112 | karşılandı | `tests/sockets.rs::main_and_foreign_sockets_ignored_and_never_probed`<br>`leftovers.rs::main_and_default_sockets_match_no_prefix` | yok |
-| `test_orphan_watch.py::Procs.test_app_server_child_skipped_when_parent_has_no_info` | 149 | karşılandı | `tests/leftovers.rs::app_server_child_skipped` | yok |
-| `test_orphan_watch.py::Procs.test_old_unknown_cli_flagged_young_and_known_not` | 158 | karşılandı | `tests/leftovers.rs::old_unknown_cli_flagged_young_and_known_not` | yok |
-| `test_orphan_watch.py::Procs.test_under_cops_pane_or_known_ancestor_not_flagged` | 162 | karşılandı | `tests/leftovers.rs::under_cops_pane_or_known_ancestor_not_flagged` | yok |
-| `test_orphan_watch.py::Procs.test_chrome_native_host_ignored` | 168 | karşılandı | `tests/leftovers.rs::chrome_native_host_and_app_server_ignored`<br>`tests/leftovers.rs::app_server_child_skipped` | yok |
-| `test_orphan_watch.py::Procs.test_codex_app_server_and_its_children_ignored` | 172 | karşılandı | `tests/leftovers.rs::chrome_native_host_and_app_server_ignored`<br>`tests/leftovers.rs::app_server_child_skipped` | yok |
-| `test_orphan_watch.py::Job.test_notifies_only_new_keys_and_forgets_resolved` | 187 | kapsam dışı | yok | yıkıcı soket adımları (aşama 3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
-| `test_orphan_watch.py::Job.test_registered_as_light_job` | 199 | kapsam dışı | yok | yıkıcı soket adımları (aşama 3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_probe_and_kill_use_the_listed_socket_root` | 81 | karşılandı | `tests/sockets.rs::real_probe_is_read_only` | Rust yoklaması kökü baştan beri TMUX_TMPDIR ile alır (sapma 17); kill-server aşama 3 |
+| `test_orphan_watch.py::Sockets.test_huge_owner_number_does_not_abort_scan` | 94 | karşılandı | `leftovers.rs::owner_pid_from_trailing_digits` | Rust `unknown`a koyar (sapma 19) |
+| `test_orphan_watch.py::Sockets.test_failed_kill_server_keeps_socket` | 101 | kapsam dışı | yok | kill-server sonucu: yıkıcı adım aşama 3. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Sockets.test_live_server_owner_dead_old_reported_not_killed` | 112 | karşılandı | `tests/sockets.rs::live_owner_dead_old_reported_or_kill_candidate` | Rust kapatmaz/silmez (aşama 3) |
+| `test_orphan_watch.py::Sockets.test_young_or_owner_alive_not_reported` | 119 | karşılandı | `tests/sockets.rs::young_or_owner_alive_not_reported` | yok |
+| `test_orphan_watch.py::Sockets.test_usage_socket_killed_and_removed` | 125 | karşılandı | `tests/sockets.rs::live_owner_dead_old_reported_or_kill_candidate` | Rust kapatmaz/silmez (aşama 3) |
+| `test_orphan_watch.py::Sockets.test_main_and_foreign_sockets_ignored` | 132 | karşılandı | `tests/sockets.rs::main_and_foreign_sockets_ignored_and_never_probed`<br>`leftovers.rs::main_and_default_sockets_match_no_prefix` | yok |
+| `test_orphan_watch.py::Procs.test_app_server_child_skipped_when_parent_has_no_info` | 169 | karşılandı | `tests/leftovers.rs::app_server_child_skipped` | yok |
+| `test_orphan_watch.py::Procs.test_old_unknown_cli_flagged_young_and_known_not` | 178 | karşılandı | `tests/leftovers.rs::old_unknown_cli_flagged_young_and_known_not` | yok |
+| `test_orphan_watch.py::Procs.test_under_cops_pane_or_known_ancestor_not_flagged` | 182 | karşılandı | `tests/leftovers.rs::under_cops_pane_or_known_ancestor_not_flagged` | yok |
+| `test_orphan_watch.py::Procs.test_chrome_native_host_ignored` | 188 | karşılandı | `tests/leftovers.rs::chrome_native_host_and_app_server_ignored`<br>`tests/leftovers.rs::app_server_child_skipped` | yok |
+| `test_orphan_watch.py::Procs.test_codex_app_server_and_its_children_ignored` | 192 | karşılandı | `tests/leftovers.rs::chrome_native_host_and_app_server_ignored`<br>`tests/leftovers.rs::app_server_child_skipped` | yok |
+| `test_orphan_watch.py::Job.test_notifies_only_new_keys_and_forgets_resolved` | 207 | kapsam dışı | yok | yıkıcı soket adımları (aşama 3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
+| `test_orphan_watch.py::Job.test_registered_as_light_job` | 219 | kapsam dışı | yok | yıkıcı soket adımları (aşama 3) ve periyodik iş `Job`. İz: T7 (periyodik+kullanım) |
 
 ### `py/tests/test_path_env.py`
 

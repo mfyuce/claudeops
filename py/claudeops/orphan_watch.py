@@ -30,17 +30,18 @@ def _pid_alive(pid: int) -> bool:
     try:
         os.kill(pid, 0)
         return True
-    except PermissionError:
+    except (PermissionError, OverflowError):      # pid_t'ye sığmayan sayı: bilinmiyor, "ölü" sayılmaz
         return True
     except OSError:
         return False
 
 
-def _server_alive(name: str, run: Callable[..., Any] = subprocess.run) -> Optional[bool]:
+def _server_alive(name: str, run: Callable[..., Any] = subprocess.run,
+                  env: Optional[Dict[str, str]] = None) -> Optional[bool]:
     """True = canlı; False = YALNIZ tmux'un kesin "no server running" yanıtı; None = bilinmiyor (zaman aşımı, tmux
     çalıştırılamadı, başka hata): takılmış ama canlı sunucunun soketine dokunulmaz."""
     try:
-        r = run(["tmux", "-L", name, "list-sessions"], capture_output=True, text=True, timeout=10)
+        r = run(["tmux", "-L", name, "list-sessions"], capture_output=True, text=True, timeout=10, env=env)
     except (OSError, subprocess.SubprocessError):
         return None
     if getattr(r, "returncode", None) == 0:
@@ -59,6 +60,8 @@ def scan_sockets(now: Optional[float] = None, sock_dir: Optional[str] = None, ru
         names = sorted(x for x in os.listdir(d) if x.startswith(SOCKET_PREFIXES))
     except OSError:
         return out
+    # `tmux -L` $TMUX_TMPDIR altına bakar: yoklama ve kapatma, listelenen kökü hedeflemeli.
+    env = dict(os.environ, TMUX_TMPDIR=os.path.dirname(d))
     for name in names:
         path = os.path.join(d, name)
         try:
@@ -68,7 +71,7 @@ def scan_sockets(now: Optional[float] = None, sock_dir: Optional[str] = None, ru
         if not stat.S_ISSOCK(st.st_mode) and not os.path.isfile(path):
             continue
         age = t - st.st_mtime
-        alive = _server_alive(name, run)
+        alive = _server_alive(name, run, env)
         if alive is None:
             continue
         if not alive:
@@ -85,7 +88,7 @@ def scan_sockets(now: Optional[float] = None, sock_dir: Optional[str] = None, ru
             continue
         if name.startswith(KILLABLE_PREFIXES):
             try:
-                r = run(["tmux", "-L", name, "kill-server"], capture_output=True, timeout=10)
+                r = run(["tmux", "-L", name, "kill-server"], capture_output=True, timeout=10, env=env)
                 if getattr(r, "returncode", None) == 0:       # başarısız kapatmada soket kalır, aşağıda raporlanır
                     os.unlink(path)
                     out["killed"].append(name)

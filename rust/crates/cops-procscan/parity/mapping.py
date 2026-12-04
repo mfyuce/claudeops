@@ -840,6 +840,13 @@ CASES["test_orphan_watch.py"] += [
          "I:sockets.rs::main_and_foreign_sockets_ignored_and_never_probed U:leftovers.rs::main_and_default_sockets_match_no_prefix"),
 ]
 
+CASES["test_orphan_watch.py"] += [
+    t_ok("Sockets.test_probe_and_kill_use_the_listed_socket_root", "I:sockets.rs::real_probe_is_read_only",
+         "Rust yoklaması kökü baştan beri TMUX_TMPDIR ile alır (sapma 17); kill-server aşama 3"),
+    t_ok("Sockets.test_huge_owner_number_does_not_abort_scan", "U:leftovers.rs::owner_pid_from_trailing_digits",
+         "Rust `unknown`a koyar (sapma 19)"),
+]
+
 CASES["test_cpu_hogs.py"] = [
     t_ok("Hogs.test_hog_detected_after_window", "I:leftovers.rs::hog_detected_after_window"),
     t_ok("Hogs.test_short_window_keeps_old_sample_and_no_alarm",
