@@ -135,7 +135,8 @@ impl UsageScan {
         self.since_ms
     }
 
-    /// Tek satır (satır sonu olsa da olur). Ayrıştırılamayan (yarım yazılmış) satır atlanır.
+    /// Tek satır. Satır sonuyla bitiyorsa tamamdır (ayrıştırılamıyorsa toplam güvenilmez); satır sonusuz satır yarım
+    /// yazım sayılıp ayrıştırılamıyorsa atlanır (TBD#397 madde 5).
     pub fn feed(&mut self, line: &str) {
         UsageScan::feed_all(std::slice::from_mut(self), line)
     }
@@ -146,7 +147,10 @@ impl UsageScan {
         let Some(fixed_model) = scans.first().map(|s| s.fixed_model) else {
             return;
         };
-        UsageScan::apply(scans, usage::read_line(line, !fixed_model));
+        UsageScan::apply(
+            scans,
+            usage::read_line(line, !fixed_model, line.ends_with('\n')),
+        );
     }
 
     /// Anlamı bilinen satırı (ya da okunmadan atlananı, [`usage::too_long`]) toplayıcılara işler.

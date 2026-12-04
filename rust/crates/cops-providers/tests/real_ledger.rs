@@ -18,7 +18,7 @@ use std::process::{Command, Stdio};
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
-use support::{mkfifo, Tmp};
+use support::{mkfifo, mode, Tmp};
 
 /// Bugünün öğlesi: gün sınırında koşan test kararsız olmasın.
 fn noon() -> f64 {
@@ -275,6 +275,7 @@ fn reservations_share_the_cap_replace_release_and_expire() {
     two.release("a");
     two.release("a");
     two.reserve("c", 1001.0).unwrap();
+    let t = Tmp::new();
     let one = book(&t, 1.0);
     one.reserve("a", 1000.0).unwrap();
     assert!(one.reserve("b", 1000.0).is_err());
@@ -282,9 +283,11 @@ fn reservations_share_the_cap_replace_release_and_expire() {
     assert_eq!(one.reserved_sessions(), ["b"]);
     CostGate::release(&one, "b");
     assert!(one.reserved_sessions().is_empty());
+    let t = Tmp::new();
     let off = book(&t, 0.0);
     off.reserve("a", 1000.0).unwrap();
     assert!(off.reserved_sessions().is_empty());
+    assert!(!std::path::Path::new(&t.path("usage/.reservations.db")).exists());
 }
 
 #[test]
@@ -304,6 +307,182 @@ fn concurrent_starts_cannot_oversubscribe_the_cap() {
     });
     assert_eq!(passed.load(Ordering::SeqCst), 5);
     assert_eq!(b.reserved_sessions().len(), 5);
+}
+
+/// TBD#397 madde 4: aynı dizindeki AYRI defterler (ayrı süreçlerin örneği) payı ortak depodan görür; eşzamanlı
+/// başlatmalar tavanı aşamaz.
+#[test]
+fn separate_ledgers_on_one_directory_cannot_oversubscribe_the_cap() {
+    let t = Tmp::new();
+    let passed = Arc::new(AtomicUsize::new(0));
+    std::thread::scope(|s| {
+        for i in 0..16 {
+            let (t, passed) = (&t, passed.clone());
+            s.spawn(move || {
+                if book(t, 3.0).check_and_reserve(&format!("s{i}")).is_ok() {
+                    passed.fetch_add(1, Ordering::SeqCst);
+                }
+            });
+        }
+    });
+    assert_eq!(passed.load(Ordering::SeqCst), 3);
+    assert_eq!(book(&t, 3.0).reserved_sessions().len(), 3);
+}
+
+const REPO_PY: &str = concat!(env!("CARGO_MANIFEST_DIR"), "/../../../py");
+const PY_SHARES: &str = r#"
+import sys
+from unittest import mock
+from claudeops import ucli_cost
+op, base, name, cap, now = sys.argv[1], sys.argv[2], sys.argv[3], float(sys.argv[4]), float(sys.argv[5])
+with mock.patch.object(ucli_cost, "ucli_cost_config",
+                       lambda: {"daily_cap_usd": cap, "credit_total_usd": 0.0, "cache_ttl": "5m"}):
+    if op == "reserve":
+        try:
+            ucli_cost.reserve(name, now=now, base=base)
+            print("ok")
+        except ucli_cost.DailyCapExceeded as e:
+            print("cap", e.today_usd)
+        except ValueError as e:
+            print("err", e)
+    else:
+        print(",".join(sorted(ucli_cost.reserved_shares(base, now))))
+"#;
+
+/// Gerçek Python `ucli_cost` ile aynı depo (alt süreç; bekleme 60 sn sınırlı).
+fn python_shares(t: &Tmp, op: &str, name: &str, cap: f64, now: f64) -> String {
+    let _guard = support::spawn_guard();
+    let mut child = Command::new("/usr/bin/python3")
+        .args(["-s", "-B", "-W", "ignore", "-c", PY_SHARES, op])
+        .arg(t.path("usage"))
+        .args([name, &cap.to_string(), &now.to_string()])
+        .env_clear()
+        .env("HOME", t.path("home"))
+        .env("CLAUDEOPS_DIR", t.path("state"))
+        .env("CLAUDEOPS_EXTENSIONS", "0")
+        .env("CLAUDEOPS_STORE_BACKEND", "files")
+        .env("PYTHONPATH", REPO_PY)
+        .current_dir(&t.root)
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    drop(_guard);
+    let deadline = Instant::now() + Duration::from_secs(60);
+    while child.try_wait().unwrap().is_none() {
+        assert!(Instant::now() < deadline, "python 60 sn içinde bitmedi");
+        std::thread::sleep(Duration::from_millis(20));
+    }
+    let out = child.wait_with_output().unwrap();
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap().trim().to_string()
+}
+
+/// TBD#397 madde 4: Python ve Rust aynı depoyu kullanır; payın sahibi süreç çıksa da pay TTL boyunca sayılır.
+#[test]
+fn shares_are_seen_across_processes_and_languages() {
+    let t = Tmp::new();
+    let now = noon();
+    assert_eq!(python_shares(&t, "reserve", "py", 2.0, now), "ok");
+    let rs = book(&t, 2.0);
+    rs.reserve("rs", now + 1.0).unwrap();
+    assert_eq!(
+        rs.reserve("c", now + 2.0),
+        Err(CostRefusal::CapExceeded {
+            today_usd: 2.0,
+            cap_usd: 2.0
+        })
+    );
+    assert_eq!(python_shares(&t, "list", "", 2.0, now + 2.0), "py,rs");
+    assert_eq!(
+        python_shares(&t, "reserve", "py2", 2.0, now + 3.0),
+        "cap 2.0"
+    );
+    rs.release("py");
+    assert_eq!(python_shares(&t, "list", "", 2.0, now + 3.0), "rs");
+    assert_eq!(python_shares(&t, "reserve", "py2", 2.0, now + 3.0), "ok");
+    // ölü sürecin payı yalnız TTL ile düşer
+    rs.reserve("rs2", now + RESERVE_TTL + 1.0).unwrap();
+    assert_eq!(rs.reserved_sessions(), ["py2", "rs2"]);
+    assert_eq!(mode(&t.path("usage/.reservations.db")) & 0o777, 0o600);
+}
+
+/// Tavan açıkken depo kullanılamıyorsa ret (Python `AnUnusableStoreRefusesWhileTheCapIsOpen`); tavan kapalıyken depo
+/// açılmaz.
+#[test]
+fn an_unusable_share_store_refuses_while_the_cap_is_open() {
+    let unusable = || CostRefusal::Unverifiable(ledger::SHARE_STORE_PROBLEM.into());
+    let fresh = |prep: &dyn Fn(&Tmp, &str)| {
+        let t = Tmp::new();
+        fs::create_dir_all(t.path("usage")).unwrap();
+        let db = t.path("usage/.reservations.db");
+        prep(&t, &db);
+        assert_eq!(book(&t, 10.0).reserve("s", noon()), Err(unusable()), "{db}");
+        book(&t, 0.0).reserve("s", noon()).unwrap();
+        book(&t, 0.0).release("s");
+        t
+    };
+    fresh(&|_, db| fs::create_dir(db).unwrap());
+    let t = fresh(&|t, db| {
+        fs::write(t.path("usage/hedef.db"), "").unwrap();
+        std::os::unix::fs::symlink(t.path("usage/hedef.db"), db).unwrap();
+    });
+    assert_eq!(fs::metadata(t.path("usage/hedef.db")).unwrap().len(), 0);
+    fresh(&|_, db| fs::write(db, "bu bir veritabani degil".repeat(100)).unwrap());
+    fresh(&|_, db| {
+        rusqlite::Connection::open(db)
+            .unwrap()
+            .execute_batch("PRAGMA user_version = 7")
+            .unwrap()
+    });
+    for bad in ["'bir'", "-1.0", "9e999"] {
+        fresh(&|t, db| {
+            book(t, 10.0).reserve("x", noon()).unwrap();
+            rusqlite::Connection::open(db)
+                .unwrap()
+                .execute_batch(&format!("UPDATE shares SET usd = {bad}"))
+                .unwrap();
+        });
+    }
+    // başka süreç yazım kilidini tutuyor: en çok RESERVE_BUSY beklenir
+    let t = Tmp::new();
+    book(&t, 10.0).reserve("a", noon()).unwrap();
+    let holder = rusqlite::Connection::open(t.path("usage/.reservations.db")).unwrap();
+    holder.execute_batch("BEGIN IMMEDIATE").unwrap();
+    let started = Instant::now();
+    assert_eq!(book(&t, 10.0).reserve("s", noon()), Err(unusable()));
+    let waited = started.elapsed();
+    assert!(
+        waited >= ledger::RESERVE_BUSY && waited < ledger::RESERVE_BUSY * 4,
+        "{waited:?}"
+    );
+    holder.execute_batch("ROLLBACK").unwrap();
+    book(&t, 10.0).reserve("s", noon()).unwrap();
+}
+
+/// Depo yazma dizininde, 0600, WAL, şema sürümü 1; harcama taramasına girmez.
+#[test]
+fn the_share_store_is_private_wal_and_outside_the_scan() {
+    let t = Tmp::new();
+    let b = book(&t, 10.0);
+    b.reserve("a", noon()).unwrap();
+    let db = t.path("usage/.reservations.db");
+    assert_eq!(b.reserve_db_path().to_string_lossy(), db);
+    assert_eq!(mode(&db) & 0o777, 0o600);
+    let con = rusqlite::Connection::open(&db).unwrap();
+    let journal: String = con
+        .query_row("PRAGMA journal_mode", [], |r| r.get(0))
+        .unwrap();
+    let version: i64 = con
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .unwrap();
+    assert_eq!((journal.as_str(), version), ("wal", 1));
+    assert!(ledger::per_session_usd(noon(), &t.path("usage"), 1.0).is_empty());
+    assert_eq!(ledger::ledger_problem(noon(), &t.path("usage"), 1.0), None);
 }
 
 #[test]
@@ -652,7 +831,9 @@ fn opens(dirs: &[&str], f: impl FnOnce()) -> BTreeMap<String, usize> {
                 .copied()
                 .take_while(|b| *b != 0)
                 .collect();
-            if mask & libc::IN_OPEN != 0 && mask & libc::IN_ISDIR == 0 && !name.is_empty() {
+            // yalnız günlükler (pay deposu `.reservations.db*` ayrıca açılır, sayıma girmez)
+            if mask & libc::IN_OPEN != 0 && mask & libc::IN_ISDIR == 0 && name.ends_with(b".jsonl")
+            {
                 let dir = watches.iter().position(|w| *w == wd).unwrap();
                 let key = format!("{dir}/{}", String::from_utf8_lossy(&name));
                 *seen.entry(key).or_insert(0) += 1;

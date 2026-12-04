@@ -98,6 +98,7 @@ MAP = {
     "_too_deep": _m("usage", "too_deep"),
     "_MAX_LINE_BYTES": _m("usage", "MAX_LINE_BYTES"),
     "_usage_lines": _m("usage", "next_line"),
+    "_UNPARSABLE": _m("usage", "UNPARSABLE"),
     "_usage_json_lines": _m("report", "usage_summary"),
     "_open_regular_rb": _m("report", "open_regular_nonblocking"),
     "_USAGE_COUNT_KEYS": _m("usage", "Record::charge"),
@@ -199,7 +200,8 @@ TESTS = {}
 # Python'a karşı) ve `cops-providers`ta.
 ELSEWHERE = {"test_rsprov_cost_one_pass": {"_finite", "_log_bad", "_usage_number", "_scan_usage", "_scan_usage_windows"},
              "test_rsprov_cost_depth": {"_scan_usage"},
-             "test_rsprov_cost_line_length": {"_scan_usage"}}
+             "test_rsprov_cost_line_length": {"_scan_usage"},
+             "test_rsprov_cost_unparsable": {"_scan_usage", "_anthropic_spend", "_usage_lines"}}
 
 
 def classes(module, value, names):
@@ -264,6 +266,12 @@ classes("test_rsprov_usage_fifo", out("T7 `ucli_compare.py`", "ucli maliyet tabl
 classes("test_rsprov_cost_line_length", out("rs/prov + T7 `ucli_cost.py`", "uzun satırın tavan kapısındaki sonucu ve akış "
                                             "(`sorun` dönüşü); toplam payı `cops-providers` `usage_two_copies`"),
         "LineLimit Streaming")
+classes("test_rsprov_cost_unparsable", out("rs/prov + T7 `ucli_cost.py`", "satır sonlu ayrıştırılamayan satırın tavan ve bütçe "
+                                           "kapısındaki sonucu (TBD#397 madde 5); iki kopya `cops-providers` "
+                                           "`usage_two_copies::a_complete_unparsable_line_is_uncountable_and_a_torn_tail_is_not`, "
+                                           "yarım satırda duran okuma `report::tests::a_complete_broken_line_is_uncountable_and_"
+                                           "reading_stops_at_the_torn_tail`"),
+        "CompleteUnparsableLineRefuses TornTailAndBlankLinesDoNotBlock ReadingStopsAtTheTornTail")
 classes("test_review_bad_records", CORE, "BadRecordTest CorruptStoreTest")
 classes("test_review_redact_credentials", CORE, "ReviewRedactCredentialsTests")
 tests("test_review_bad_records.CorruptStoreTest", out(ST, "`steward._corrupt_backup`; review payı `store.rs::backed_up`"),
@@ -791,6 +799,13 @@ def build(report):
     return text, summary
 
 
+def comparable(s):
+    """`--check` karşılaştırması: sayılar ve yarış gerekçesi (öncesindeki ya da sonrasındaki "; " ile) dışarıda."""
+    race = r"okuma sırasında başka iş parçacığı yazdı \(dosya karşılaştırılmadı\): \d+"
+    s = re.sub(rf"; {race}|{race}(?:; )?", "", s)
+    return re.sub(r"\d+ çağrı|\(\d+\)|: \d+(?=[;|\s])", "N", s)
+
+
 def main():
     args = [a for a in sys.argv[1:] if a != "--check"]
     path = args[0] if args else os.environ.get("COPS_REV_PARITY_REPORT")
@@ -810,9 +825,7 @@ def main():
     if "--check" in sys.argv:
         # çağrı sayıları koşudan koşuya oynayabilir: sayılar dışarıda karşılaştırılır
         # iş parçacığı yarışı atlaması her koşuda oluşmaz: gerekçe parçası da dışarıda
-        race = r"okuma sırasında başka iş parçacığı yazdı \(dosya karşılaştırılmadı\): \d+(?:; )?"
-        strip = lambda s: re.sub(r"\d+ çağrı|\(\d+\)|: \d+(?=[;|\s])", "N", re.sub(race, "", s))
-        sys.exit(0 if strip(new) == strip(doc) else "docs/rs-rev.md eşleme tablosu bayat")
+        sys.exit(0 if comparable(new) == comparable(doc) else "docs/rs-rev.md eşleme tablosu bayat")
     with open(DOC, "w", encoding="utf-8") as f:
         f.write(new)
 

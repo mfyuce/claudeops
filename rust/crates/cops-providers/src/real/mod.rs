@@ -13,12 +13,14 @@
 
 pub mod agents;
 pub mod approval;
+pub mod boot;
 pub mod checks;
 pub mod diaglog;
 pub mod docs;
 pub mod effects;
 pub mod env;
 pub mod fsio;
+pub mod guard;
 pub mod help;
 pub mod http;
 pub mod launch;
@@ -37,6 +39,7 @@ pub mod runtime;
 pub mod scan;
 pub mod searxng;
 pub mod sqlite;
+pub mod start;
 pub mod startup_desktop;
 pub mod tmux;
 

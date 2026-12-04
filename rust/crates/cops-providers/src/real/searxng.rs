@@ -5,7 +5,9 @@
 //! provision`) yürür ([`Provision`]); kurulum, durum, durdurma ve silme komutları Python'da kalır. Durum dosyası
 //! (`searxng/state.json`), onun yazım kilidi (`state.json.lock`) ve kurulum kilidi (`searxng/.lock`) iki dilde ortaktır.
 //!
-//! Sağlık yoklaması yalnız `127.0.0.1`e gider: proxy yok, yönlendirme izlenmez.
+//! Sağlık yoklaması yalnız `127.0.0.1`e gider: proxy yok, yönlendirme izlenmez. Kayıtlı porttaki dinleyiciye tek başına
+//! güvenilmez (TBD#397 madde 6): her spawn'da tek `docker container inspect`, adres yalnız etiketli kapsayıcımız
+//! çalışıyor ve portu yayınlıyorsa verilir.
 
 use crate::pyfmt::{parse_int, splitlines, strip};
 use crate::pyjson::Py;
@@ -535,17 +537,20 @@ impl ManagedSearch {
             .unwrap_or_else(PoisonError::into_inner) = Some(Instant::now() + DOCKER_DOWN_TTL);
     }
 
-    fn ensure(&self, session: &str, preview: bool) -> Result<Option<String>, Fail> {
-        let saved = port_of(
+    /// Durum dosyasındaki kayıtlı port.
+    fn saved_port(&self) -> Option<u16> {
+        port_of(
             self.read_state()
                 .iter()
                 .find(|(k, _)| k == "port")
                 .map(|(_, v)| v),
-        );
-        if let Some(port) = saved.filter(|p| (self.health)(*p)) {
-            return Ok(Some(search_url_for(port)));
-        }
-        // kuru çalıştırma docker'a dokunmaz
+        )
+    }
+
+    fn ensure(&self, session: &str, preview: bool) -> Result<Option<String>, Fail> {
+        // Kayıtlı portta `/healthz` 200 dönmesi o portu BİZİM tuttuğumuzu göstermez (çok kullanıcılı makine; TBD#397
+        // madde 6): adres yalnız kendi etiketli kapsayıcımız ÇALIŞIYOR ve portu yayınlıyorsa verilir; bunu docker söyler.
+        // Kuru çalıştırma docker'a dokunmaz: portun sahibi bilinemez.
         if preview {
             return Ok(None);
         }
@@ -588,7 +593,9 @@ impl ManagedSearch {
             );
         }
         if self.wait_healthy(port) {
-            self.update_state("port", Py::Int(i64::from(port)));
+            if self.saved_port() != Some(port) {
+                self.update_state("port", Py::Int(i64::from(port)));
+            }
             return Ok(Some(search_url_for(port)));
         }
         self.log(

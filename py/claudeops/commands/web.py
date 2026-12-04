@@ -7102,7 +7102,7 @@ def run(args) -> int:
     try:
         try:
             from .. import ucli_approval as _ua_boot
-            _ua_boot.recover_resuming()       # önceki süreçte ölen sürdürmeler `suspended`a döner (cevap diskte durur)
+            _ua_boot._recover_at_boot()       # önceki süreçte ölen sürdürmeler `suspended`a döner (cevap diskte durur)
         except Exception as _e:      # noqa: BLE001
             diag_log("ucli_approval_recover_failed", error=repr(_e)[:200])
         server = ThreadingHTTPServer((args.host, args.port), _Handler)

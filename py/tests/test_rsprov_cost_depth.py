@@ -33,10 +33,10 @@ class _Dir(unittest.TestCase):
             self.addCleanup(p.stop)
         rv._BAD_SEEN.clear()
         ucli_cost.invalidate()
-        ucli_cost._RESERVED.clear()
+        ucli_cost._HELD_IN.clear()
         self.addCleanup(rv._BAD_SEEN.clear)
         self.addCleanup(ucli_cost.invalidate)
-        self.addCleanup(ucli_cost._RESERVED.clear)
+        self.addCleanup(ucli_cost._HELD_IN.clear)
 
     def put(self, text, *parts):
         path = os.path.join(*(parts or (self.base, "a.jsonl")))
@@ -68,7 +68,7 @@ class DepthLimit(_Dir):
             with self.cap(100.0), self.assertRaises(ValueError) as cm:
                 ucli_cost.reserve("s", base=self.base)
             self.assertIn("çok derin satır", str(cm.exception))
-            self.assertEqual(ucli_cost._RESERVED, {})
+            self.assertEqual(ucli_cost.reserved_shares(self.base), {})
             with self.cap(0.0):
                 ucli_cost.reserve("s", base=self.base)
 
@@ -79,8 +79,9 @@ class DepthLimit(_Dir):
     def test_brackets_inside_strings_are_not_depth(self):
         many = "[{" * 600
         whole = json.dumps({"usage": {"input_tokens": 1000}, "note": 'a"\\' + many})
-        for line in (whole, whole[:-3], '{"note": "' + many):
-            self.assertEqual(rv._scan_usage(self.put(line), "", 0.0, 1.0)[1], "", line[:40])
+        self.assertEqual(rv._scan_usage(self.put(whole), "", 0.0, 1.0)[1], "")
+        for line in (whole[:-3], '{"note": "' + many):      # satır sonlu bozuk satır: derinlik değil, ayrıştırma sorunu
+            self.assertEqual(rv._scan_usage(self.put(line), "", 0.0, 1.0)[1], "ayrıştırılamayan satır", line[:40])
         self.assertGreater(rv.usage_cost_usd(self.put(whole), ""), 0)
 
     def test_many_shallow_containers_are_not_depth(self):
@@ -122,7 +123,11 @@ class LongIntegers(_Dir):
             self.assertEqual(problem, "", number[:20])
 
     def test_a_broken_line_stays_a_torn_line(self):
-        self.assertEqual(rv._scan_usage(self.put('{"usage": {"input_tokens": 1'), "", 0.0, 1.0), (0.0, ""))
+        path = self.put('{"usage": {"input_tokens": 1')
+        self.assertEqual(rv._scan_usage(path, "", 0.0, 1.0), (0.0, "ayrıştırılamayan satır"))     # satır sonlu (TBD#397/5)
+        with open(path, "w", encoding="utf-8") as f:
+            f.write('{"usage": {"input_tokens": 1')      # satır sonusuz son satır: yazılıyor olabilir
+        self.assertEqual(rv._scan_usage(path, "", 0.0, 1.0), (0.0, ""))
 
     def test_it_closes_the_review_budget(self):
         if not hasattr(sys, "set_int_max_str_digits"):

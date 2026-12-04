@@ -185,7 +185,11 @@ async fn grpc_plain_http_sends_http_scheme() {
         let dead = closed_port().await;
         let base = format!("http://127.0.0.1:{dead}");
         let src = MemSource::new(vec![]);
-        let (fed, _) = fed_over(Connector::default(), &src);
+        // yüklü makinede 1 sn'lik yoklama sınırı aşılıp `Tier::Rest` dönebiliyor; sınanan şema, süre değil
+        let mut c = HostClient::new(Connector::default());
+        c.timeouts = timeouts();
+        c.timeouts.grpc_probe = Duration::from_secs(8);
+        let fed = Federation::new(Arc::new(c), src.clone());
         assert_eq!(
             fed.probe_tier(&grpc_host(&base, &g.url())).await,
             Tier::Grpc

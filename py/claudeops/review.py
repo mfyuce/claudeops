@@ -1861,17 +1861,21 @@ _MAX_LINE_DEPTH = 512      # iç içe dizi/nesne sınırı (Rust `usage::MAX_LIN
 _DEPTH_TOKEN_RE = re.compile(r'"[^"\\]*(?:\\.[^"\\]*)*"?|[\[\]{}]', re.S)      # dize (yarım da olur) içindeki ayraç sayılmaz
 _UNCOUNTABLE_SPENT_USD = 1e18      # harcama sayılamıyorken `anthropic_spent_usd`in döndürdüğü değer (sonlu)
 _MAX_LINE_BYTES = 16 << 20      # tek kullanım satırının (satır sonu hariç) bayt sınırı (Rust `usage::MAX_LINE_BYTES` ile aynı)
+_UNPARSABLE = "ayrıştırılamayan satır"      # satır sonlu ama ayrıştırılamayan satırın sorunu (Rust `usage::UNPARSABLE`)
 
 
 def _usage_lines(f) -> Iterator[Optional[bytes]]:
     """İkili günlüğün satırları. `_MAX_LINE_BYTES`i aşan satır belleğe alınmaz: yerine `None` verilir, kalanı parça parça
-    okunup atılır."""
+    okunup atılır. Satır sonusuz satır dosyanın O ANKİ sonudur: ondan sonra okunmaz (yazar o arada satırın kalanını
+    eklerse kalan, ayrı ve "tamam" bir bozuk satır sanılırdı; TBD#397 madde 5)."""
     while True:
         raw = f.readline(_MAX_LINE_BYTES + 1)
         if not raw:
             return
         if len(raw) <= _MAX_LINE_BYTES or raw.endswith(b"\n"):
             yield raw
+            if not raw.endswith(b"\n"):
+                return
             continue
         del raw
         yield None      # atlamadan ÖNCE: kalanı okurken hata olsa da satır sayılamadı olarak kalır
@@ -1944,8 +1948,9 @@ def usage_cost_usd(path: str, model: str, since_ms: float = 0.0, write_mult: flo
 
 def _scan_usage(path: str, model: str, since_ms: float, write_mult: float) -> Tuple[float, str]:
     """(usd, sorun). `sorun` boş değilse toplama GÜVENİLMEZ (dosya okunamadı, normal dosya değil, bir istek kaydında
-    geçersiz sayı, `_MAX_LINE_DEPTH`ten derin, `_MAX_LINE_BYTES`ten uzun ya da basamak sınırını aşan tam sayılı satır):
-    açık bir harcama tavanı bunu "izin" saymamalı. Olmayan dosya ve ayrıştırılamayan (yarım yazılmış) satır sorun sayılmaz."""
+    geçersiz sayı, `_MAX_LINE_DEPTH`ten derin, `_MAX_LINE_BYTES`ten uzun ya da basamak sınırını aşan tam sayılı satır, satır
+    sonuyla biten ama ayrıştırılamayan ya da UTF-8 olmayan satır): açık bir harcama tavanı bunu "izin" saymamalı. Olmayan
+    dosya, boş satır ve satır sonusuz (şu an yazılıyor olabilecek) son satır sorun sayılmaz."""
     usd, problem, skipped = _scan_usage_windows(path, model, (since_ms,), write_mult)[since_ms]
     for what in skipped:
         _log_bad(what, path)
@@ -1989,10 +1994,15 @@ def _scan_usage_windows(path: str, model: str, windows: Sequence[float],
                     _fail("çok uzun satır", every)
                     _skip("usage.length", every)
                     continue
+                # satır sonuyla biten satır TAMAMDIR: ayrıştırılamıyorsa içindeki istek sayılamadı (TBD#397 madde 5).
+                # Satır sonusuz son satır şu an yazılıyor olabilir (yarım yazım): sorun sayılmaz, atlanır.
+                complete = raw.endswith(b"\n")
                 try:
                     line = raw.decode("utf-8")
                 except UnicodeDecodeError:
                     _skip("usage.line", every)      # yalnız bozuk satır atlanır; kalan istekler maliyete girer
+                    if complete:
+                        _fail(_UNPARSABLE, every)
                     continue
                 if _too_deep(line):      # toplama girmez ama sessiz de kalmaz: pencere bilinmediği için hepsi güvenilmez
                     _fail("çok derin satır", every)
@@ -2003,6 +2013,9 @@ def _scan_usage_windows(path: str, model: str, windows: Sequence[float],
                     if not isinstance(rec, dict):
                         continue
                 except json.JSONDecodeError:
+                    if complete and line.strip(" \t\n\r"):      # boş satırda istek yok
+                        _fail(_UNPARSABLE, every)
+                        _skip("usage.line", every)
                     continue
                 except ValueError:      # yorumlayıcının tam sayı basamak sınırı (4300): satır geçerli olabilir ama sayılamadı
                     _fail("çok uzun sayı", every)
@@ -2078,7 +2091,7 @@ def _anthropic_spend(reviews_root: str) -> Tuple[float, str]:
     `sorun` boş değilse harcama SAYILAMIYOR (`<köke göre yol>: <neden>`, ilk görülen): günlük dolar tavanıyla
     (`ucli_cost._ledger_problem`) aynı kural, yani listelenemeyen dizin, okunamayan ya da normal olmayan dosya,
     `_scan_usage`ın sorunları. Ağaç özyinelemeli gezildiğinden içine girilmeyen bağlantı dizini de sorundur. Olmayan
-    kök/dizin/dosya ve ayrıştırılamayan (yarım yazılmış) satır sorun değildir."""
+    kök/dizin/dosya ve satır sonusuz (yarım yazılmış) son satır sorun değildir."""
     root = reviews_root or "."
     tot = 0.0
     problems: List[str] = []

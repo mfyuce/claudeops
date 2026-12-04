@@ -33,7 +33,7 @@ class _Settings(unittest.TestCase):
     def reset(self):
         settings._LOAD_CACHE.update(sig=None, val=None)
         ucli_cost.invalidate()
-        ucli_cost._RESERVED.clear()
+        ucli_cost._HELD_IN.clear()
 
     def write(self, data):
         with open(self.path, "wb") as f:
@@ -50,7 +50,7 @@ class _Settings(unittest.TestCase):
         self.assertEqual(str(cm.exception),
                          f"claude: günlük USD tavanı denetlenemiyor ({why}); settings.json'ı düzelt "
                          "(ucli_cost.daily_cap_usd: 0 = tavan yok ya da pozitif sayı)")
-        self.assertEqual(ucli_cost._RESERVED, {})
+        self.assertEqual(ucli_cost.reserved_shares(self.usage), {})
         self.assertNotIn("code", ucli_cost.refusal(cm.exception))
 
 
@@ -101,13 +101,13 @@ class NoCapStaysOpen(_Settings):
                     *({"ucli_cost": {"daily_cap_usd": v}} for v in (0, 0.0, -0.0, "0", "0,0", " 0 ", "", "  ", None))):
             self.write(json.dumps(doc))
             self.reserve()
-            self.assertEqual(ucli_cost._RESERVED, {}, doc)
+            self.assertEqual(ucli_cost.reserved_shares(self.usage), {}, doc)
 
     def test_valid_cap_still_applies(self):
         for v in (5, "5", "1,5", " 20 "):
             self.write(json.dumps({"ucli_cost": {"daily_cap_usd": v}}))
             self.reserve()
-            self.assertIn("s", ucli_cost._RESERVED, v)
+            self.assertIn("s", ucli_cost.reserved_shares(self.usage), v)
 
 
 class OnlyTheClaudeServiceIsAffected(_Settings):

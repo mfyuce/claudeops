@@ -1610,18 +1610,18 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_allowed_start` | 251 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_refused_over_the_cap` | 256 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_unreadable_ledger_and_cap_off` | 265 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_a_moving_clock_does_not_cause_a_second_read` | 277 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_credit_period_skips_files_written_before_it` | 288 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_nothing_is_kept_between_two_starts` | 295 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_midnight_between_the_two_checks_reads_the_new_day` | 306 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_each_problem_kind` | 327 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_unreadable_files_and_directory` | 353 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_reservations_and_broken_settings` | 372 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_random_trees` | 384 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
-| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_the_scanner_matches_the_old_one_for_every_window` | 406 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_allowed_start` | 289 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_refused_over_the_cap` | 294 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_unreadable_ledger_and_cap_off` | 303 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_a_moving_clock_does_not_cause_a_second_read` | 315 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_credit_period_skips_files_written_before_it` | 326 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_nothing_is_kept_between_two_starts` | 333 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::EveryLogIsReadOnce.test_midnight_between_the_two_checks_reads_the_new_day` | 344 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_each_problem_kind` | 365 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_unreadable_files_and_directory` | 391 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_reservations_and_broken_settings` | 410 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_random_trees` | 422 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
+| `test_rsprov_cost_one_pass.py::SameDecisionAsBefore.test_the_scanner_matches_the_old_one_for_every_window` | 444 | kapsam dışı | yok | günlük tavan açılış denetimi: harcama günlüğü tek geçişte okunur. İz: W1-pre sağlayıcı (rs/prov); canlıya T4 |
 
 ### `py/tests/test_rsprov_g10_keyfile.py`
 

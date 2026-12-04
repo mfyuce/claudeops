@@ -1,6 +1,9 @@
 # İz rs/prov: `cops-providers` (W1-pre sağlayıcılar)
 
+5 Ara 2026 kapı (`main` `0cb18cb9` birleşimi): Python tam paket 7060 OK (23 atlanan); `cargo test --workspace --no-fail-fast` 1490 geçti, 1 kaldı, 3 atlandı (kalan: `start::an_over_cap_start_answers_with_the_cap_code_and_settings_save_invalidates`, koşu yerel gece yarısına denk geldi ve test harcamayı 60 sn geriye yazıyordu (neden: kod ve saat okuması); tek başına 3/3 geçti, kayıt artık "şimdi" yazılır, `start` 15/0). Clippy ilk koşuda `tests/start.rs`te `main`den gelen `Child::kill` yasağıyla düştü; gerekçeli `allow` sonrası clippy ve fmt temiz; dört eşleme denetimi çıkış 0. Aşağıdaki "BİRLEŞTİRMEYE HAZIR DEĞİL" notu güncel değil: §3.1 (c) crate tarafında kapandı, §3.8 gerçek claude ekran denemesi cops'undu ve cops `rs/prov`u 29 Kas'ta `main`e aldı. Bu, bağlayan ucun ve sonraki izlerin bittiği anlamına gelmez (TODO `(rs-prov` maddeleri).
+
 Durum (27 Kas 2026, `rs/prov` `c8a86a87`, `main` `f7071898` içinde):
+4 Ara: TBD#397 madde 4, 5, 6 iki tarafta düzeldi ("TBD#397 madde 4, 5, 6" bölümü; Python `eb5d4809` `65ea87f6` `5d9018e6` `0c694585` `db7874a9`, Rust `c56f6574` `520ed838` `857f05c4`). Kapı (yalnız etkilenen crate'ler): `cargo test -p cops-providers -p cops-review-core --no-fail-fast` 351 geçti, 0 kaldı, 2 atlandı (`857f05c4` öncesi; sonrasında lib + `real_ledger` + `parity` + `usage_two_copies` + `real_searxng` 93/0); clippy (`--all-targets -D warnings`) ve `fmt --check` temiz, `cargo check --workspace --all-targets` temiz; dört eşleme denetimi çıkış 0 (rev ve rs-proc tabloları yeniden üretildi). Python tam paket (`857f05c4`): 6961 koşu, 1 kaldı (23 atlanan): `test_ucli_fresh_handover.StartFreshTest.test_fresh_ucli_archives` taban `0e151fdb`te de aynı biçimde kalıyor (ortam: `_start` "cops: zaten çalışıyor" dönüyor; bu işle ilgisiz).
 **BİRLEŞTİRMEYE HAZIR DEĞİL** (engel: "Birleştirme engelleri" §3.1 (c) ve §3.8; ikisi de başka izde). 28 Kas gece son tam kapı (`ae2bcb14`, `main` `6ccdc1ee` içinde, `nice -n 19`, 4 iş parçacığı): cargo 1419 geçti, 0 kaldı, 3 atlandı (2'si elle koşulan ölçüm); clippy ve fmt temiz; Python 6801 OK (23 atlanan); eşleme denetimleri çıkış 0. Engelli birleştirme sorusu TBD#456. 28 Kas gece tam kapı (`7c1df848`, `main` `76b376d0` içinde): cargo 1405 geçti, 1 kaldı (`copsd` `cli::accept_errors_do_not_stop_the_server`, yük altında kararsız; tek başına 3/3 geçti, `copsd` dalda `main` ile aynı), 1 atlandı; clippy ve fmt temiz; Python 6782 OK (23 atlanan); dört eşleme denetimi çıkış 0. Önceki: 28 Kas akşam tam kapı (`47e3077c`, `main` `55ad90c6` içinde): cargo 1393 geçti, 0 kaldı, 1 atlandı; clippy ve fmt temiz; Python 6737 OK (25 atlanan); dört eşleme denetimi çıkış 0 (TODO 248/254/279 ve #397 kalanları: `63556869`, `74f8dd37`, `7bf869f8`, `5abe8416`, `47e3077c`). Önceki tam kapı (28 Kas, `4f111a21`, `main`
 güncel): cargo 1388 geçti, 0 kaldı, 1 atlandı; clippy temiz, fmt sonradan düzeltildi; Python 6666 OK (25 atlanan). Önceki (`4a025117`): cargo 1385 geçti, 0 kaldı,
 1 atlandı; clippy ve fmt temiz; Python 6668 OK (25 atlanan: hepsi ortam, 19 `CLAUDEOPS_TEST_PG_URL` yok, 1 node/typescript yok,
@@ -115,7 +118,9 @@ tek tablo "Ders listesi: crate'in tamamı" bölümünde (AÇIK satırlar gerekç
 ## Sıradaki
 1. Birleştirme engelleri ("Birleştirme engelleri" bölümü): kalan AÇIK satırlar.
 2. Bağlayan uç (copsd/panel `_start`, rc, devir) `SpawnRuntime` + `CopsTmux` + `ProcScan` + `TmuxPane` ile; o izlerin işi
-   (async çağıranda `spawn_blocking`; bekçi `Watchdog` `join`; spawn'ı `guard.lock` altında tutmak `guard.py` taşımasının).
+   (async çağıranda `spawn_blocking`; bekçi `Watchdog` `join`). Kütüphane yarısı 4 Ara'da yazıldı ("G9 kapanışı: guard.lock
+   ve kompozisyon kökü"): `real/guard.rs::GuardLock`, `real/start.rs::{start, start_locked}`, `SpawnRuntime::build`.
+   copsd `_start` bunları çağırmalı; HTTP ucu bu crate'te YOK.
 3. Ortaklaştırma yapıldı (27 Kas, üçüncü tur; "Üçüncü tur" bölümü). Kalan ikinci kopya: `pyjson::Py` ayrıştırıcısı ile
    `cops-state::json::Json`.
 4. Kapandı (27 Kas): TAŞINDI-TESTSİZ satırlar; gerçek `Pane` (`real/pane.rs`); ders listesinin madde madde karşılanması;
@@ -128,7 +133,7 @@ Eşleme ve test tablolarında EKSİK / TAŞINDI-TESTSİZ satır YOK. Engel, ders
 
 | Ders satırı | Açık | Kim kapatabilir |
 |---|---|---|
-| §3.1 (c), §2.5.8 | `ids_held_by_others` taraması ile spawn arasındaki yarış (`guard.lock`) | başka iz (`guard.py` taşıması / T4) |
+| §3.1 (c), §2.5.8 | `ids_held_by_others` taraması ile spawn arasındaki yarış: crate tarafı KAPANDI (4 Ara; `GuardLock` Python'la aynı dosya ve kural, `start` kilidi spawn + bekleme boyunca tutar, süreçler arası gerçek Python `guard_lock` ile sınandı: `tests/start.rs`). Kalan: copsd `_start`/rc/devir taşımalarının `start`/`start_locked` üzerinden spawn etmesi | copsd `_start` izi (T4) |
 | §3.8 | gerçek claude sürümünden yakalanmış ekran fixture'ı yok (TBD#399 için canlı deneme de yapılmadı) | cops/sahip (canlı claude) |
 
 Ayrıca kuralın parçası olmayan ama canlıdan önce gerekenler: bağlayan uç (başka izler), uzak deploy ve web restart (cops).
@@ -332,7 +337,7 @@ sır-argv birim testleri.
 
 | Madde | Karşılama (test ya da gerekçe) | Durum |
 |---|---|---|
-| §3.1 hedef `Unique`; yıkıcı eylem ön ek / "en yeni" ile çalışmaz (H7) | tmux hedefi hep `=ad:` (`cops-tmux`), hedeflenemeyen ad hiçbir tmux komutu çalıştırmaz: `real_tmux::unaddressable_names_run_no_tmux_command_and_open_nothing`; ön ek kardeşe dokunulmaz: `real_tmux::spawn_direct_runs_inner_with_only_the_given_env_in_the_exact_session`, `real_pane::prefix_name_never_reaches_another_session`, `real_tmux::reclaim_kills_only_the_exact_old_childless_shell`, `open_window_attaches_to_the_exact_existing_session`; sid verilince tahmin yok: `resume::only_a_sidless_lookup_guesses_the_newest_transcript`, `claude_transcript::cache_candidates_are_exact_files_and_newest_wins` | TAMAM (yıkıcı yollar; 27 Kas: agy önbellek kimliği başka ada öğrenilmişse alınmaz, codex `sid` tam eşleşir, G1 5 ve 4). 27 Kas (S1, iki tarafta): sid'siz `live_or_spawn_*` (devir, takılan oturumun yeniden açılışı) yalnız sürecin kendi `sessions/<pid>.json` kaydını okur, çözülemezse açılış değeri: `claude_transcript::sidless_live_values_come_only_from_the_processes_own_record`, `parity_transcript` `canli-kimlik`. KAPALI (a) (sahip, 27 Kas, TBD#435): sid'siz `jsonl_path_for` (sohbet geçmişi) ve devam aramaları Python gibi cwd'deki en yeniye düşer, öldürme kararı vermez; takılma kararındaki `last_message_role` bu düşüşü kullanmaz (TBD#425). AÇIK: (c) `ids_held_by_others` taraması ile spawn arasındaki yarış: kilit çağıranın (`guard.lock`, `guard.py` taşıması; G9 bölümü) |
+| §3.1 hedef `Unique`; yıkıcı eylem ön ek / "en yeni" ile çalışmaz (H7) | tmux hedefi hep `=ad:` (`cops-tmux`), hedeflenemeyen ad hiçbir tmux komutu çalıştırmaz: `real_tmux::unaddressable_names_run_no_tmux_command_and_open_nothing`; ön ek kardeşe dokunulmaz: `real_tmux::spawn_direct_runs_inner_with_only_the_given_env_in_the_exact_session`, `real_pane::prefix_name_never_reaches_another_session`, `real_tmux::reclaim_kills_only_the_exact_old_childless_shell`, `open_window_attaches_to_the_exact_existing_session`; sid verilince tahmin yok: `resume::only_a_sidless_lookup_guesses_the_newest_transcript`, `claude_transcript::cache_candidates_are_exact_files_and_newest_wins` | TAMAM (yıkıcı yollar; 27 Kas: agy önbellek kimliği başka ada öğrenilmişse alınmaz, codex `sid` tam eşleşir, G1 5 ve 4). 27 Kas (S1, iki tarafta): sid'siz `live_or_spawn_*` (devir, takılan oturumun yeniden açılışı) yalnız sürecin kendi `sessions/<pid>.json` kaydını okur, çözülemezse açılış değeri: `claude_transcript::sidless_live_values_come_only_from_the_processes_own_record`, `parity_transcript` `canli-kimlik`. KAPALI (a) (sahip, 27 Kas, TBD#435): sid'siz `jsonl_path_for` (sohbet geçmişi) ve devam aramaları Python gibi cwd'deki en yeniye düşer, öldürme kararı vermez; takılma kararındaki `last_message_role` bu düşüşü kullanmaz (TBD#425). (c) `ids_held_by_others` taraması ile spawn arasındaki yarış: kilit çağıranın; Rust kilidi ve kilit kanıtı isteyen bağlayan uç yazıldı (4 Ara, `real/guard.rs`, `real/start.rs`; `start::a_held_lock_means_no_spawn_no_share_and_the_timeout_answer`, `python_times_out_with_the_same_text_while_rust_holds_and_gets_it_after_drop`). AÇIK kalan yalnız copsd çağıranının bunu kullanması (G9 bölümü) |
 | §3.2 atomik yazım; çok yazarlı belgede kilit sözleşmesi (H2) | `real_fs::atomic_write_keeps_the_private_mode_replaces_links_and_leaves_no_tmp`, `concurrent_atomic_writes_never_expose_a_partial_file` (dosya `sync_all`, aynı dizinde benzersiz tmp); Python'la aynı `flock`: `real_agy_store::rust_and_python_writers_across_processes_lose_nothing`, `the_lock_is_the_one_python_takes_and_waiting_is_bounded`, `real_oneshot::the_lock_is_the_one_python_takes_and_a_busy_lock_writes_nothing`, `concurrent_registrations_lose_nothing_and_one_key_has_one_winner`, `real_searxng::the_state_write_waits_for_the_lock_python_takes_and_keeps_other_keys`; pay: `real_ledger::concurrent_starts_cannot_oversubscribe_the_cap`; token: `real_fs::concurrent_issue_keeps_file_and_digest_consistent`; `resume::value_is_checked_again_under_the_lock`, `concurrent_remembers_lose_nothing`; belge deposu `real/docs.rs::StateDocStore` (rs/state `StateDocs`): `parity_docs::state_docs_match_python_in_every_backend` (files, dual, db), `a_fifo_document_is_never_opened_or_replaced`, `the_backend_comes_from_settings_and_db_ignores_the_stale_mirror` | TAMAM |
 | §3.3 belirsiz / okunamayan durum `Allow`, başarı ya da "yok" olmaz (H13, H10, H9) | pane maskesi bilinmiyor = hiçbir şey gönderilmez: `real_pane::hung_tmux_times_out_to_false_and_none`, `masked_pane_gets_no_command_and_no_enter`; okunamayan defter/ayar tavanı kapatır: `real_ledger::an_unreadable_or_invalid_ledger_closes_an_open_cap`, `settings_are_read_on_every_call_and_an_unreadable_document_refuses`; kanca hatası ret: `parity_g9` `kanca-hata`, `kanca-hata-uzun`; `/proc` okunamazsa tarama düşer: `real_scan::unreadable_process_list_drops_the_scan_and_writes_nothing`; okunamayan transkript "bilinmiyor": `claude_transcript::truncated_file_and_read_errors_mean_unknown`; okunamayan `--help` = bayrak yok: `real_process::empty_failed_slow_huge_or_non_utf8_help_is_not_cached` | TAMAM (27 Kas: açılamayan ucli anahtar dosyası ret, `real_oneshot::an_unreadable_key_file_is_refused_not_treated_as_missing`; bozuk `agy_sids` belgesi ezilmez, `parity_resume` `agy-yaz-bozuk`/`-liste`, `parity_real` `agy-belge1..3`; başarısız hizmet çekimi iyi listeyi ezmez). Uzak host (H10) UYGULANMAZ: crate uzak çağrı yapmaz |
 | §3.4 eylem sonucu tipte; NEGATİF test (H9) | `#[must_use] SwitchOutcome`; `tui::a_failed_send_returns_without_waiting`, `permission_dialog_is_never_confirmed_even_with_switch_text_above_it`, `no_enter_unless_the_cursor_is_seen_on_no`; gerçek tmux: `real_pane::masked_pane_gets_no_command_and_no_enter` (`DialogOpen`, tuş reddi `LeftOpen`); `Effect` uygulaması `Result`: `real_fs::apply_all_stops_at_the_first_failure_and_reports_where`; `register_mcp` hata metni: `real_process::register_mcp_errors_carry_python_reprs`; spawn `SpawnFailure` + pay iadesi (`parity_g9` her vakada `release`) | TAMAM (27 Kas, TBD#399: eski sonuç satırı sayılmaz, onay Enter'ının sonucuna bakılır, `Done` yalnız yeni işaret + hazır giriş kutusu) |
@@ -351,7 +356,7 @@ sır-argv birim testleri.
 | §3.17 test yalıtımı (H16) | her test `TempDir` (RAII); parite koşucusu boş ortam, geçici HOME/CLAUDEOPS_DIR, ağ kapalı (`parity_searxng` `arama-ag-engeli`); tmux yalnız özel sunucu (geçici `TMUX_TMPDIR` + rastgele soket; `real_tmux`, `real_pane`), kapanış o soketle; çalıştırılan betikler alt süreçle (`write_exe`, `spawn_guard`); `/proc` sahte ve sıralı (`real_scan`); HTTP `127.0.0.1:0`; üretim kodu durum yolunu kendisi türetmez (`Paths`) | TAMAM |
 | §3.18 uzak host sürüm / devre kesici / deploy (H10, H11) | crate uzak host çağırmaz | UYGULANMAZ. Not: bu dalın `py/` `fix:` commit'leri (61) canlıya web restart ve uzak deploy ile ulaşır (cops) |
 | §3.19 ikili sürümü, canlı = main, restart'ta yarım iş (H11) | kütüphane crate, ikili yok | UYGULANMAZ (copsd). Bekçi iş parçacığı süreçle ölür (G9, bağlayan uç `join`) |
-| §3.20 ölçüm / kanıt; `--dry-run` yan etkisiz; Python'a özellik yok (H21) | kuru kip: `real_fs::a_dry_run_build_issues_no_token_and_writes_nothing`, `real_scan::preview_scan_writes_nothing`, `resume::preview_writes_nothing_and_save_errors_surface`, `parity_g9` `{cli}-kuru`; daldaki `py/` commit'leri yalnız `fix:` (commit-gate); performans iddiası yok | TAMAM. Spawn kancası kuru koşuda da çağrılır (G9 aday 6, bilerek, S3 (a)); eklenti kuru koşuda yazmaz (enterprise `b2779d1`). Kuru koşunun BİLEMEDİĞİ sapmalar (28 Kas, TODO kuru çalıştırma kenarları; bilerek, iki tarafta aynı): ucli SearXNG adresi yalnız ŞU AN sağlıklı kapsayıcı varsa görünür (gerçek koşu docker'ı kurup başlatabilir, `searxng._ensure`); ucli MCP kaydı ve claude/codex/agy yönerge dosyası kuru koşuda BAŞARILI varsayılır (gerçek koşuda `.ucli` bağlantısı, yazma hatası ya da bozuk yönerge dosyası bayrağı düşürür: `ucli_mcp_register_failed`, `routing_guidance_unreadable`). `rc --dry-run` 28 Kas'tan beri `guard.lock` ALMAZ (kilit tutulurken 5 sn bekleyip düşmüyordu; `test_rsprov_rc_dry_run_preview`) |
+| §3.20 ölçüm / kanıt; `--dry-run` yan etkisiz; Python'a özellik yok (H21) | kuru kip: `real_fs::a_dry_run_build_issues_no_token_and_writes_nothing`, `real_scan::preview_scan_writes_nothing`, `resume::preview_writes_nothing_and_save_errors_surface`, `parity_g9` `{cli}-kuru`; daldaki `py/` commit'leri yalnız `fix:` (commit-gate); performans iddiası yok | TAMAM. Spawn kancası kuru koşuda da çağrılır (G9 aday 6, bilerek, S3 (a)); eklenti kuru koşuda yazmaz (enterprise `b2779d1`). Kuru koşunun BİLEMEDİĞİ sapmalar (28 Kas, TODO kuru çalıştırma kenarları; bilerek, iki tarafta aynı): ucli SearXNG adresi kuru koşuda hiç görünmez (4 Ara'dan beri, TBD#397 madde 6: portun sahibi docker'a sorulmadan bilinemez; gerçek koşu docker'ı kurup başlatabilir, `searxng._ensure`); ucli MCP kaydı ve claude/codex/agy yönerge dosyası kuru koşuda BAŞARILI varsayılır (gerçek koşuda `.ucli` bağlantısı, yazma hatası ya da bozuk yönerge dosyası bayrağı düşürür: `ucli_mcp_register_failed`, `routing_guidance_unreadable`). `rc --dry-run` 28 Kas'tan beri `guard.lock` ALMAZ (kilit tutulurken 5 sn bekleyip düşmüyordu; `test_rsprov_rc_dry_run_preview`) |
 | §2.5.1 sağlayıcı başına tek modül, if-zinciri yok (H4) | `claude.rs`, `agy.rs`, `codex.rs`, `copilot.rs`, `shell.rs`, `ucli.rs`; dağıtım tek `match Cli` (`Providers::build_inner_command`, `tui.rs` `Cli` yöntemleri); `tui::only_claude_touches_the_pane`, `parity_build` | TAMAM |
 | §2.5.2 bayrak desteği `--help`'ten; desteklenmeyen eklenmez (H4) | `real/help.rs` (anahtar yol + mtime + boyut): `real_process::help_probe_runs_once_per_binary_version_and_again_after_a_new_delivery`, `empty_failed_slow_huge_or_non_utf8_help_is_not_cached`; tanınmayan bayrak eklenmez + `ucli_flag_unsupported` (`parity_g8`), güvenlik izni bayrağı tanınmazsa spawn reddi (`Ctx::require`, `parity_ucli`) | TAMAM. KAPALI (cops kabulü, 27 Kas): ikilinin SÜRÜMÜ günlüğe yazılmaz (ders maddesi istiyor); gerekçe: Python da aynı davranıyor, her yoklamada günlük gürültü olur; kod değişmedi |
 | §2.5.3 effort / model tek geçit; agy kademesi (H4) | `resolve_effort` tek giriş; agy `-high` kademesi `effort::split_tier`; `parity_model_effort`, `effort::tests::tiers_sorting_and_nearest_match_python`; ana oturum Sonnet + medium: rs/stew `prompts.rs::main_session_model_effort` (`cops-steward-core` `main_session_model_effort_vectors`) | TAMAM |
@@ -776,9 +781,12 @@ Crate geneli tek tabloya taşındı ve yeniden doğrulandı: "Ders listesi: crat
 - rs/proc: `ProjectDirs` = `transcript.rs::encode_cwd`; süreç sinyali lint'i gelirse `real/process.rs` istisna olmalı (yalnız
   kendi çocuk grubunu öldürür) ya da `ProcFs` yoluna alınmalı.
 - rs/hosts: TLS yapılandırması ve sürümler ortaklaştırılabilir. `rust/Cargo.lock` bu dalda büyüdü: birleşimde yeniden çözülmeli.
-- G9: `RealProbe` panel portuyla kurulur; süreç başına TEK `HelpCache`, `ModelSources` ve `MetaCache`; `BuildOutput::diags`
-  `DiagLog::write_all`a, `effects` `apply_all`a verilir (hata = spawn düşer); süreç başına TEK `CostLedger` ve `ManagedSearch`;
-  başarısız ya da kuru başlatmada `CostGate::release(ad)`; ayar kaydında `CostLedger::invalidate()`.
+- G9 (4 Ara YAPILDI, `real/runtime.rs::SpawnRuntime::build(RuntimeParts)`): `RealProbe` panel portuyla ve günlükle
+  (`SpawnRuntime::probe`); süreç başına TEK `HelpCache`, `ModelSources` (`RealModelIo::with_diag`) ve `MetaCache`; `diags`
+  ve `effects` `spawn_session`da uygulanır (hata = spawn düşer); süreç başına TEK `CostLedger` ve `ManagedSearch`
+  (`Provision::python` = `RuntimeParts::python`, panelin Python'u); başarısız ya da kuru başlatmada `release` tam bir kez
+  (`spawn_session` + `start`); ayar kaydında `SpawnRuntime::settings_saved` (`CostLedger::invalidate`); canlı saat
+  `SpawnRuntime::clock` (`Zone::Local`). Testler `tests/start.rs`.
 
 ### Bilinen ayrışmalar (bilinçli; `parity_real`da kayıtlı ayrışma yok: bunlar ya yalnız Rust testinde ya da testsiz)
 - HTTP: yönlendirme iki tarafta da izlenmez (TBD#389; `redirects_are_never_followed_*`). Fark:
@@ -829,21 +837,29 @@ sınırlı, review dosyayı bütün okur).
 
 ### Maliyet defteri (`cost.rs` saf, `real/ledger.rs` G/Ç)
 - Defterin yazarı claudeops değil: `<durum>/ucli_usage/<oturum>.jsonl` dosyalarına yalnız `ucli` ekler; Python ve Rust yalnız
-  okur. **Paylaşılan yazım yok, bu yüzden dosya kilidi ve atomik yazım da yok**; yarım yazılmış satır atlanır
-  (`reading_while_another_process_appends_never_flags_or_loses_records`: ayrı süreç satırları iki parçada eklerken okuma).
-- **Dil/süreç uyumu:** başlatma payı iki dilde de süreç belleğinde (`_RESERVED` / `CostLedger::reserved`). Aynı anda Python ve
-  Rust süreci Claude oturumu açarsa birbirlerinin payını görmez (Python'da panel ile CLI arasında da böyle): tavan en çok
-  eşzamanlı başlatma sayısı kadar aşılabilir. Birleşimde spawn tek süreçte kalmalı. Ortak pay dosyası Python'a yeni
-  davranış olacağından eklenmedi (TBD#397 madde 4: şimdilik kalsın).
+  okur. **Günlükte paylaşılan yazım yok, bu yüzden dosya kilidi ve atomik yazım da yok**; satır sonusuz (yarım yazılmış) son
+  satır atlanır ve okuma ORADA DURUR (yazar o arada kalanını eklerse kalan ayrı bir bozuk satır sanılmasın;
+  `reading_while_another_process_appends_never_flags_or_loses_records`: ayrı süreç satırları iki parçada eklerken okuma).
+- **Dil/süreç uyumu (TBD#397 madde 4, 4 Ara):** başlatma payı iki dilde de AYNI SQLite deposunda: yazma dizininde
+  `ucli_usage/.reservations.db` (WAL, 0600, `user_version` 1, tek tablo `shares(session, usd, until, pid)`; claudeops.db'ye
+  ve onun göçlerine dokunmaz). Sayım + yazım tek `BEGIN IMMEDIATE` işleminde (süreçler arası kilit; başka sürecin kilidi en
+  çok 5 sn beklenir). Payın ömrü süreçten bağımsız (ayıran CLI çıksa da oturum henüz harcama yazmamış olabilir): ölü
+  sürecin payı da yalnız TTL (120 sn) ile düşer; saati ileri kalmış bitiş `now + TTL`e çekilir. Depo yalnız tavan açıkken
+  açılır/kurulur. İkinci örnekte (TBD#412 b) depo örneğin kendi yazma dizinindedir: ortak dizinle paylaşılmaz (ortak dizin
+  zaten salt okunur).
 - Para sınırı kapalı yön (iki dilde): tavan açıkken okunamayan dizin/dosya, normal olmayan dosya, geçersiz sayaç ya da zaman
-  damgası başlatmayı reddeder (`claude: günlük USD tavanı denetlenemiyor (...)`; `code` YOK). Geçersiz sayaç toplamaya girmez.
-  Ayrıştırılamayan satır eskisi gibi atlanır (yarım yazım ile bozukluk ayrılamaz).
+  damgası, satır sonlu ama ayrıştırılamayan / UTF-8 olmayan satır (TBD#397 madde 5) ya da kullanılamayan pay deposu
+  (dizin, sembolik bağ, başkasının dosyası, bozuk dosya, bilinmeyen şema sürümü, bozuk pay değeri, 5 sn meşgul) başlatmayı
+  reddeder (`claude: günlük USD tavanı denetlenemiyor (...)`; `code` YOK). Geçersiz sayaç toplamaya girmez. Boş satır, nesne
+  olmayan JSON değeri ve satır sonusuz son satır sorun değildir.
 - Kapı: `CostGate::check_and_reserve` = `cap_exceeded` + `reserve`; ret `BuildOutput::cost_refusal`a yazılır,
   `cost::refusal` web sonucunu (`code`, tutarlar) kurar. `SpawnRefused` dalı G9/kanca katmanında.
 - Ayar: `CostSettings` her çağrıda; `file_cost_settings` dosya yoksa varsayılan, var ama okunamıyor/ayrıştırılamıyorsa ret.
 
 ### SearXNG (`real/searxng.rs`; TBD#88 geçici, dar)
-- Yalnız spawn yolu: kayıtlı portta `/healthz`; kuru çalıştırma; docker kapalı önbelleği 60 sn; `inspect`, gerekirse `start`;
+- Yalnız spawn yolu: her spawn'da tek `docker container inspect` (TBD#397 madde 6: adres yalnız etiketli kapsayıcımız
+  çalışıyor ve portu yayınlıyorsa, kayıtlı porttaki herhangi bir dinleyiciye güvenilmez); kuru çalıştırma ve docker kapalı
+  önbelleği (60 sn) adres vermez; gerekirse `start`; durum dosyasına port yalnız değişince yazılır;
   kurulum gerekiyorsa AYRIK süreç (`Provision`: `<python> -m claudeops searxng provision`, yeni oturum, çıktı `provision.log`).
   İmaj çekme, `run`, `rm`, `status`, `stop` Rust'ta YOK (Python'da kalır).
 - Ortak dosyalar: `searxng/state.json` (yazım `state.json.lock` `flock`ı + atomik, 0600; iki dil aynı kilidi alır,
@@ -865,14 +881,14 @@ sınırlı, review dosyayı bütün okur).
 - SearXNG: yoklama yönlendirme izliyordu; HTTP olmayan dinleyici ve sonsuz port kurtarmayı kalıcı durduruyordu; durum
   dosyasında kayıp güncelleme; beklenmeyen `inspect` yapısı istisna veriyordu.
 
-### Sahibe bırakılanlar (uygulanmadı)
-2-4: TBD#397 cevabı (27 Kas): şimdilik kalsın, TODO'da açık.
+### Sahibe bırakılanlar
+Dördü de iki tarafta düzeldi (2-4: sahip 4 Ara, "TBD#397 madde 4, 5, 6" bölümü).
 
 1. DÜZELDİ (TBD#397 soru 1 a): bozuk/okunamayan `settings.json` ya da geçersiz `daily_cap_usd` artık Claude hizmetli
    başlatmayı reddettiriyor.
-2. Başlatma payı süreçler arası paylaşılmıyor (panel + CLI; ileride Python + Rust).
-3. Ayrıştırılamayan günlük satırı 0 harcama sayılıyor (yarım yazım ile kalıcı bozukluk ayrılmıyor).
-4. SearXNG hızlı yolu kayıtlı portta `/healthz` 200 veren HERHANGİ bir süreci kabul ediyor (çok kullanıcılı makine).
+2. DÜZELDİ (madde 4): başlatma payı süreçler arası ortak SQLite deposunda.
+3. DÜZELDİ (madde 5): satır sonlu ayrıştırılamayan satır harcamayı sayılamaz kılar; satır sonusuz son satır yarım yazım.
+4. DÜZELDİ (madde 6): SearXNG adresi yalnız kendi kapsayıcımız portu tutuyorsa.
 
 ### Ders listesi, ikinci parça koduna düşen maddeler
 Crate geneli tek tabloya taşındı ve yeniden doğrulandı: "Ders listesi: crate'in tamamı" bölümü.
@@ -887,7 +903,36 @@ Crate geneli tek tabloya taşındı ve yeniden doğrulandı: "Ders listesi: crat
 
 - Bağlayan uç: `ApprovalStore::with_diag` ve `DocAgySidStore::with_diag` verilmeli (`RealProbe` ajan defterine kendi bağlar,
   `SpawnRuntime` `HelpCache`e ve arama yöneticisine bağlar). `rs/state` `cops-state::fsutil::FileLock` bu olayı yazmaz (o iz).
-- TBD#397 maddeleri 4, 5, 6 (süreçler arası pay, ayrıştırılamayan günlük satırı, SearXNG port sahibi) DEĞİŞMEDİ.
+- TBD#397 maddeleri 4, 5, 6 (süreçler arası pay, ayrıştırılamayan günlük satırı, SearXNG port sahibi) 4 Ara'da düzeldi:
+  aşağıdaki bölüm.
+
+## TBD#397 madde 4, 5, 6 (4 Ara, sahip istedi; iki tarafta, belirsizlikte ret)
+| # | Konu | Davranış | Python testi | Rust testi / parite |
+|---|---|---|---|---|
+| 4 | süreçler arası başlatma payı | pay `ucli_usage/.reservations.db` (SQLite WAL 0600, `user_version` 1, `SHARES_SCHEMA` iki dilde aynı) deposunda; sayım + yazım tek `BEGIN IMMEDIATE`; TTL ile düşer (ölü süreç dahil), uzak bitiş TTL'e çekilir; tavan açıkken depo kullanılamazsa `başlatma payı deposu kullanılamıyor: .reservations.db` reddi; tavan kapalıyken depo açılmaz | `test_rsprov_cost_shared_reserve.py` (gerçek alt süreçler: çıkan sürecin payı, 8 eşzamanlı süreç / tavan 3, bozuk depo türleri, meşgul depo) | `real_ledger::{shares_are_seen_across_processes_and_languages (gerçek Python ile iki yön), separate_ledgers_on_one_directory_cannot_oversubscribe_the_cap, an_unusable_share_store_refuses_while_the_cap_is_open, the_share_store_is_private_wal_and_outside_the_scan}`; `parity_ledger` `pay*`, `pay-deposu-*` |
+| 5 | ayrıştırılamayan satır | satır sonlu ama JSON olarak ayrıştırılamayan ya da UTF-8 olmayan satır: `ayrıştırılamayan satır` sorunu + `usage.line` olayı (günlük tavan ve inceleme bütçe kapısı reddeder, öteki satırlar sayılır); boş satır, nesne olmayan değer ve satır sonusuz son satır sorun değil; okuma satır sonusuz satırda durur | `test_rsprov_cost_unparsable.py`; güncellenen `test_rsprov_budget_gate`, `test_rsprov_cost_{ledger,depth,one_pass}` | `usage_two_copies::a_complete_unparsable_line_is_uncountable_and_a_torn_tail_is_not`, `report::tests::a_complete_broken_line_is_uncountable_and_reading_stops_at_the_torn_tail`, `real_ledger::reading_while_another_process_appends_never_flags_or_loses_records`; `parity_ledger` `ayristirilamayan-*` |
+| 6 | SearXNG port sahibi | hızlı yol kalktı: her spawn tek `inspect`; adres yalnız etiketli `claudeops-searxng-<kullanıcı>` kapsayıcımız çalışıyor ve portu yayınlıyorsa (+ `/healthz` 200); kuru çalıştırma ve docker kapalıyken adres yok; elle verilen `ucli_web.search_url` bu yoldan geçmez (değişmedi) | `test_rsprov_searxng_owner.py`; güncellenen `test_searxng` (`EnsureFastPathTests`, `EndToEndWithTheFakeTests`) | `real_searxng::a_healthy_port_counts_only_when_our_container_holds_it`; `parity_searxng` `arama-sahip-*` |
+
+- Commit'ler: Python `eb5d4809` (5), `65ea87f6` (5, yarım satırda durma), `5d9018e6` (6), `0c694585` (4), `db7874a9` (4,
+  yeni depoda WAL geçişi anlık kilitte yeniden denenir: aynı anda ilk açan iki süreçten biri SQLite'ın kilitlenme
+  önlemesiyle bekleyicisiz "database is locked" alabiliyordu; ham denemede 640 açılışta 1); Rust `c56f6574` (4, 5),
+  `520ed838` (6 + koşucu engelleri), `857f05c4` (WAL yeniden denemesi, `real::ledger::tests`).
+- **Görünür değişiklikler:** (a) tavan açıkken bir günlükte satır sonlu bozuk satır varsa Claude hizmetli ucli başlatması
+  ve anthropic inceleme koşuları dosya düzeltilene dek reddedilir (önce o satırın isteği 0 sayılıyordu); (b) tavan açıkken
+  ilk başlatma `ucli_usage/.reservations.db` dosyasını kurar; (c) ucli oturumu açılışı her seferinde bir `docker container
+  inspect` (en çok 5 sn) yapar; docker o an kullanılamıyorsa oturum aramasız açılır (önce kayıtlı port cevap veriyorsa
+  arama veriliyordu); kuru çalıştırmada (`--dry-run`) ucli SearXNG adresi artık hiç görünmez.
+- Bilinen sınırlar: Python ve Rust aynı makinede FARKLI `CLAUDEOPS_DIR` ile koşuyorsa (ikinci örnek) depoları ayrıdır.
+  Docker'ın kullanıcı alanı vekili kapalı (`userland-proxy: false`) kurulumda yerel bir süreç aynı loopback portu ayrıca
+  dinleyebilir; bu durum `inspect` ile ayırt edilemez (denenmedi).
+
+### Parite koşucusu engelleri (4 Ara)
+`harness.py`: ağ `getaddrinfo`, `create_connection`, `gethostbyname(_ex)`, `gethostbyaddr`, `getnameinfo`,
+`socket.connect(_ex)`, `sendto`, `sendmsg` (UNIX soketi dahil, ör. `/var/run/docker.sock`); gerçek alt süreç
+(`_RealProcesses`, G10) yalnız geçici ağaçtaki ikiliyi ya da `/bin/sh`i çalıştırabilir (`shell=True`, ağaç dışı `docker`,
+PATH'te bulunan ağaç dışı ad reddedilir); `os.system`, `os.popen`, `os.posix_spawn(p)` kapalı. Denetim `parity_searxng`
+`ag-engeli`: 15 çıkış yolunun hepsi "engelli" (gerçek docker'ı `/usr/bin/docker`, PATH'ten, `Popen` ile, kabukla ve
+`os.system` ile çağırma denemeleri dahil).
 
 ## Sayılamayan harcama satırı ve tek kaynak (27 Kas)
 - Eski durum: kayıt nesnesiyle birlikte 513 kattan derin satırı review toplamı saymıyor (0), defter reddediyor, Python
@@ -918,8 +963,9 @@ Crate geneli tek tabloya taşındı ve yeniden doğrulandı: "Ders listesi: crat
   `normal dosya değil`, `çok uzun satır`, `çok derin satır`, `çok uzun sayı`, `geçersiz zaman damgası`, `geçersiz
   sayaç`, `dizin okunamadı` (kök, `anthropic/` ve altı; `anthropic` dizin değilse de) ve kapıya özgü `bağlantı dizini
   sayılamıyor` (ağaç gezildiği için içine girilmeyen dizin bağlantısı; günlük tavan tek dizine bakar). Olmayan
-  kök/dizin/dosya (kopuk bağlantı dahil), ayrıştırılamayan ya da UTF-8 olmayan satır ve sayaç dışı sonlu olmayan değer
-  sorun değil.
+  kök/dizin/dosya (kopuk bağlantı dahil), satır sonusuz (yarım) son satır, boş satır ve sayaç dışı sonlu olmayan değer
+  sorun değil; satır sonlu ayrıştırılamayan ya da UTF-8 olmayan satır 4 Ara'dan beri `ayrıştırılamayan satır` sorunudur
+  (TBD#397 madde 5).
 - `anthropic_spent_usd` sorun varken `1e18` döner. `anthropic_filter` bütçe açıkken (`> 0`) sınırın büyüklüğünden
   bağımsız reddeder ve `review_anthropic_budget_reached spent=1e18` yerine `review_anthropic_budget_unverifiable`
   (`cap`, `reason`, `message`) yazar. Bütçe `<= 0` iken davranış aynı.
@@ -1049,7 +1095,7 @@ Taşınan: `OneshotError`, `CliProvider.oneshot`, `UcliProvider.oneshot`, `ucli_
 |---|---|---|
 | 1 | `api_key_env` yalnız `api_key` verilince denetleniyordu: `/api/io/ask` alanları `api_key_env` + `endpoint` serbest, ortamdaki herhangi bir değişken seçilen adrese "API anahtarı" olarak gönderilebiliyordu | DÜZELDİ (TBD#401 (a), sahip onayı; `99cd8ff4` + `f82c9b7b`): yalnız `UCLI_API_KEY` ve ayarlardaki ucli hizmetlerinin `env`i; ret alt süreç ve ortam okumasından ÖNCE, ad yankılanmaz; `settings.json` okunamıyor/bozuksa ya da `ucli_services` liste değilse yalnız `UCLI_API_KEY`. AÇIK KALAN (karar dışı): `endpoint` serbest, izinli bir anahtar adı seçilen adrese gönderilebilir |
 | 2 | `done` anahtar yeniden kullanılınca eski `consumed` işareti ve `pending/`, `answers/` dosyaları kalır: yeni koşu sürdürülemez ya da eski onay kimliği yeni koşuda görünür | DÜZELDİ (28 Kas, iki tarafta): `register` yuva boşsa `consumed` ve `pending/`, `suspended/`, `answers/` içeriğini siler (bağlantı izlenmez), silemezse kaydı reddeder |
-| 3 | `register` ile `set_state` arasında çökme `running` kaydı bırakır; 8 numaralı ret yüzünden o anahtar elle temizlenene dek kullanılamaz | kapalı yön; kurtarma T7 `recover_resuming` ile |
+| 3 | `register` ile `set_state` arasında çökme `running` kaydı bırakır; 8 numaralı ret yüzünden o anahtar elle temizlenene dek kullanılamaz | kapalı yön. DİKKAT (4 Ara): `recover_resuming` `running`e iki tarafta da DOKUNMAZ; kapatma T7 kararı (açılışta `running` = canlı `chat_once` de olabilir, aynı canlılık sorunu; "Bağlayan uç: açılış kurtarması" bölümü) |
 | 4 | zaman aşımında torun süreç yetim (G8 adayı 8 ile aynı) | DÜZELDİ (TBD#397) |
 | 5 | DÜZELDİ (27 Kas): açılamayan (izin) anahtar dosyası "yok" sayılmaz, `ucli: anahtar dosyası okunamadı (açılamadı)` (ikili başlatılmaz); yok, `ENOTDIR` ve dizin hâlâ anahtarsız | `test_rsprov_paths_keyfile.py`, `real_oneshot::an_unreadable_key_file_is_refused_not_treated_as_missing` |
 | 6 | `claude -p <prompt>`: `-` ile başlayan prompt denetlenmiyor (bugün prompt yalnız iç kart metni) | DÜZELDİ (28 Kas, iki tarafta): tek `-` dışında `-` ile başlayan prompt ikili başlatılmadan `OneshotError` |
@@ -1117,8 +1163,8 @@ eklenti KAYITLARI (kim, ne zaman kaydeder) çağıranın: crate yalnız `Hooks` 
   günlüğe yazar). "Tarama düştü" (None) = `/proc` listelenemedi ya da öğrenilen kimlik YAZILAMADI (Python'da
   `write_json` istisnası `find_sessions`i düşürür); kilit alınamazsa tarama sürer, `agy_sids_lock_busy` (metin 200
   karakter). `scan_config(paths)` kökleri `Paths`ten kurar (`HOME`suz süreçte de çalışır).
-- Bağlayan uç (copsd/panel `_start`, rc, handover) `SpawnRuntime` + `CopsTmux` + `ProcScan` + `spawn_session` çağrısı: o
-  izlerin işi. Gerçek `Pane` (G4) uygulayıcısı: `real/pane.rs::TmuxPane` (G4 bölümü).
+- Bağlayan uç (copsd/panel `_start`, rc, handover) `SpawnRuntime` + `CopsTmux` + `ProcScan` + `real::start::start`
+  çağrısı: o izlerin işi (kütüphane yarısı aşağıda "G9 kapanışı"). Gerçek `Pane` (G4) uygulayıcısı: `real/pane.rs::TmuxPane` (G4 bölümü).
 
 ### Gerçek uygulayıcıların Python'dan bilinen farkları (davranış `cops-procscan`/`cops-tmux`ta; o crate'lere dokunulmadı)
 - Kuru çalıştırmada agy öğrenmesi: `cops-procscan` `AgyState` öğrenilen kimliği bellekteki `known`a ekler; Python kuru
@@ -1134,12 +1180,12 @@ eklenti KAYITLARI (kim, ne zaman kaydeder) çağıranın: crate yalnız `Hooks` 
   başkasının dosyası) iki tarafta da yazım yok, `file_lock_refused` + `agy_sids_lock_busy` (Rust'ta ilki için
   `DocAgySidStore::with_diag`).
 
-### `ids_held_by_others` taraması ile spawn arasındaki yarış (27 Kas incelemesi; KOD YAZILMADI)
+### `ids_held_by_others` taraması ile spawn arasındaki yarış (27 Kas incelemesi; 4 Ara: kütüphane tarafı yazıldı, aşağıda)
 - Pencere: `spawn_session` taramayı (`find_sessions`) yapar, devam kimliğini çözer, terminali başlatır ve DÖNER; yeni CLI
   süreci `/proc`ta saniyeler sonra belirir. Bu aralıkta FARKLI adlı ikinci spawn aynı cwd için aynı kimliği "boşta" görür
   (iki oturum aynı konuşmaya yazar).
 - Python bunu `spawn_session` İÇİNDE değil ÇAĞIRANDA kapatır: `web._start`/`_new_chat`/`_adopt`, `rc` ve guard
-  `guard_lock()` (`~/.claude/claudeops/guard.lock` üzerinde `flock`) içinde `spawn_session` + `_wait_stable` (süreç
+  `guard_lock()` (`paths.GUARD_LOCK` = `/tmp/claudeops-<uid>/guard.lock` üzerinde `flock`) içinde `spawn_session` + `_wait_stable` (süreç
   belirip sabitlenene dek) yapar; kilit süreçler arasıdır. Kilitsiz çağıran: `stuck.recover_stuck` (claude'da kararın
   konuşmasını `resume_id` ile verir, başkasının tutup tutmadığına öldürmeden önce kendisi bakar; bakış ile açılış
   arasındaki pencere kilitsiz).
@@ -1149,6 +1195,102 @@ eklenti KAYITLARI (kim, ne zaman kaydeder) çağıranın: crate yalnız `Hooks` 
   yazılmadı. Python ile birebir ve iki dili kapsayan yol: Rust çağıranı (copsd `_start` taşıması) Python'la AYNI
   `guard.lock` dosyasını aynı kuralla (`O_NOFOLLOW`, sahiplik denetimi, `LOCK_EX|LOCK_NB` + 0,5 sn yoklama) `spawn_session`
   + `_wait_stable` boyunca tutar. Bu, `guard.py` taşımasının (çağıran izi) işidir.
+
+### G9 kapanışı: guard.lock ve kompozisyon kökü (4 Ara; kütüphane API'si, HTTP ucu YOK)
+- `real/guard.rs::GuardLock`: yol `cops_state::paths::guard_lock()` (Python `paths.GUARD_LOCK`); kural `guard.guard_lock`la
+  aynı: dizin `create_dir_all`, dizin bağlantı ya da başkasınınsa `PermissionError` (metin aynı), dosya
+  `O_WRONLY|O_CREAT|O_NOFOLLOW` 0600 (kesilmez), sahibi başkasıysa ret, `flock(LOCK_EX|LOCK_NB)` + 0,5 sn yoklama, geçen
+  süre `timeout`u AŞINCA `TimeoutError` (metin aynı: `guard.lock {timeout:.0f}s içinde alınamadı — başka guard çalışıyor`).
+  Alan özel: `&GuardLock` kilidin tutulduğunun kanıtı. Aynı süreçte yeniden giriş yok (iki tarafta).
+- `real/start.rs`: `start(lock, timeout, deps, launcher, req, timing, after_spawn)` kilidi alır, `start_locked` yapar,
+  dönmeden bırakır; `start_locked(&GuardLock, ...)` kilidi tutan çağıran içindir (rc/guard taşıması). Akış `web._start`ın
+  kilitli bölümü: `spawn_session` -> `after_spawn(kind)` (güven diyaloğu kancası) -> `wait_stable` (25 sn, 5 sn sabit, 1 sn
+  yoklama) -> açıldıysa `died_within` (spawn'dan 10 sn). Açılmayan / erken ölen oturumda `release` burada (ret, hata ve kuru
+  koşuda `spawn_session`da): her başarısız ya da kuru başlatmada tam bir kez. Ret `start_refused` günlüğü (`reason` 200
+  karakter) + `StartError::web_answer` = `cost::refusal` (tavan reddinde `code`/tutarlar, `BuildOutput.cost_refusal`dan);
+  kilit zaman aşımı `{"ok": false, "error": <metin>}`; Python'un yakalamadığı istisnalar için None. `Outcome::code`
+  (`start_no_proc`, `start_died_early`) çağıranın i18n yanıtına.
+- `spawn_session` kilit ALMAZ (değişmedi); kilitsiz yol yalnız onu doğrudan çağırmaktır (parite, `stuck.recover_stuck`
+  karşılığı). Bağlayan uç API'si kanıtsız derlenmez.
+- Kompozisyon kökü `SpawnRuntime::build(RuntimeParts { paths, env, python, docs, panel_port, cost_settings, diag })`: tek
+  `CostLedger`, `ManagedSearch` (`Provision::python(python)`), `HelpCache`, `ModelSources`, `MetaCache`; `probe()`,
+  `deps()`, `launcher(tmux)`, `agy_sids()` (`ProcScan` deposu, `with_diag`), `clock()` (`Zone::Local`),
+  `settings_saved()` (`invalidate`), `release(ad)`.
+- Burada OLMAYAN (copsd `_start`ın): filo/instance çözümü, `already_running`, model/effort/`cli_opts`, ucli taze arşivi,
+  `start_begin`/`start_end`/`start_failed` günlükleri, güven diyaloğunun kendisi, `mark_started`, i18n, `_with_ucli_error`.
+- Testler `tests/start.rs` 15: süreçler arası GERÇEK Python `claudeops.guard.guard_lock` (geçici dizinde, `GUARD_LOCK`
+  modülde geçici yola çevrilir) iki yönde zaman aşımı metni, bırakınca alma, bağlantılı dosya/dizin reddi; süreç içi yeniden
+  giriş yok; `wait_stable`/`died_within` sahte saatle; açılan/açılmayan/erken ölen/kuru/reddedilen başlatma ve pay iadesi;
+  tutulan kilitte spawn yok; kompozisyon kökünün gerçek defteriyle ucli `service: claude` payı, tavan reddi `code`u ve ayar
+  kaydından sonra yeni tavan; tek örnek paylaşımı. `guard.rs` birim testi 1 (başka sahip).
+- Python'dan bilinçli sıkılık: kilit açılışı `O_NONBLOCK|O_NOCTTY`, normal dosya olmayan kilit reddedilir (FIFO Python'da
+  açılışta asılırdı; dizin bizim olduğundan yalnız aynı kullanıcı yaratabilir, Python'a `fix:` gerekmedi). Paralel testte
+  başka iş parçacığının `fork`u tanıtıcıyı `exec`e dek taşır: "kilit boş" denetimleri tek deneme değil kısa bekleme ile.
+
+### Bağlayan uç: açılış kurtarması ve katalog engeli (4 Ara; kütüphane API'si, HTTP ucu YOK)
+Python: `web.py` panel açılışı (`main`, ~7101) `ucli_approval.recover_resuming()`i koşulsuz çağırır, hatayı
+`ucli_approval_recover_failed` (`repr(e)[:200]`) ile yutar; `web_agents.models_catalog` her satıra `_start_block`
+(`session_cap_refusal`; hata `ucli_agent_catalog_check_failed` + `{}`) ekler.
+
+**Tehlike (incelendi, iki dilde aynı karar kuralı):** `recover`/`recover_resuming` `resuming` kaydını "önceki süreçte ölen
+sürdürme" sayar. `lost(run_key)` = `consumed` işareti VAR ya da kart var ve hiçbiri `pending` değil; canlılığa bakmaz.
+Sürdürme şöyle yürür: `/api/ucli/approvals` cevabı yazar -> iş parçacığında `begin_resume` (`suspended` -> `resuming`)
+-> `ucli ... --resume-approval <id>` (`_run_grouped`, `start_new_session`) -> ucli kartı `resumed` yapar -> eylem ->
+`set_result`. ucli kartı çevirmeden önce başka bir süreç kurtarma koşarsa kayıt `suspended`a döner, kart hâlâ `pending`
+görünür: `/api/ucli/approvals` aynı kimliği yeniden kabul eder, `begin_resume` ikinci ucli'yi başlatır = ÇİFT SÜRDÜRME
+(`tests/real_approval.rs::an_untouched_card_stays_resumable` bu dönüşü gösterir). Canlı düzende Python paneli sürdürmeleri
+kendisi yürütür; copsd (ön vekil) açılışında kurtarma koşsaydı bu aralık açılırdı. Bu yüzden copsd'ye BAĞLANMADI (copsd
+`cops-providers`a bağımlı da değil).
+
+Yazılan (`real/boot.rs`, `real/runtime.rs`):
+- `ResumeOwner::claim(paths)`: `<durum>/ucli_approval/resume-owner.lock` üzerinde beklemesiz `flock` (bağlantı reddi,
+  0600, `FileLock` kuralı); süreç ömrü boyunca tutulur, ikinci Rust sahibi olamaz. ŞART (kod denetleyemez): bu durum
+  dizininde onay cevabı yazıp sürdürmeyi başlatan TEK süreç çağırır. Python bu kilidi almaz: Python paneli
+  `/api/ucli/approvals`ı sunduğu sürece hiçbir Rust süreci `claim` ÇAĞIRMAZ. Rust süreci ancak T7 cevap + sürdürme ucunu
+  devralıp Python yolu kapatıldığında sahip olur (o izin işi; bkz. TODO önerisi).
+- `recover_at_boot(owner, store, diag, now, max_age)` / `SpawnRuntime::recover_approvals_at_boot(&owner)`: önce bu
+  kullanıcının süreçleri (`/proc/<pid>` sahibi = uid) taranır; argv'sinde `--resume-approval` (ya da `=...`) olan canlı
+  süreç varsa kurtarma HİÇ koşmaz (`LiveResume`, `ucli_approval_recover_skipped reason=live_resume pids=[..]`); liste ya
+  da bu kullanıcının bir sürecinin argv'si okunamazsa da koşmaz (`ProcUnreadable`, `reason=proc_unreadable`, yalnız
+  hata sınıfı). Okunurken biten süreç atlanır. Aksi halde `recover_resuming` (`Recovered(n)`); hata
+  `ucli_approval_recover_failed` (`Sınıf('metin')`, 200 karakter) + `Failed`, belge yazılmaz. Panik/istisna yok.
+- `SpawnRuntime.approvals`: süreç başına tek `ApprovalStore`, reddedilen defter kilidi süreç günlüğüne (`with_diag`).
+- `ucli::start_block(p, service, model, out)` + `SpawnRuntime::catalog_start_block(&settings, service, model)`:
+  `{}` ya da `{"startable": false, "reason": ..}`; ikili bulunamazsa `{}` + `ucli_agent_catalog_check_failed`
+  (`model`, `error: "UcliError"`). Biriken tanı olayları (`ucli_flag_unsupported` dahil) süreç günlüğüne yazılır.
+- Testler `tests/boot.rs` 13: sahiplik tekliği ve bırakma, bağlantılı sahip kilidi reddi, canlı süreç yokken Python'la
+  aynı kurtarma, sahte `/proc`ta canlı sürdürme (iki bayrak biçimi) kaydı `resuming` bırakır, okunamayan liste kapalı
+  yön, başka kullanıcının süreci sayılmaz, GERÇEK `/proc`ta bayrağı taşıyan kendi çocuğumuz görülür, bozuk `created_at`
+  belgeyi değiştirmez ve Python metniyle günlüğe düşer, onay ve agy kimliği kilit reddi süreç günlüğüne, tek defter,
+  katalog engeli (fiyatsız model, fiyatlı model, tavan 0) ve ikilisiz katalog. Parite `parity_ucli` `blok-` 30 durum
+  (harness `op_ucli_start_block` -> `web_agents._start_block`); bozma denemesinde (alan değeri ve hata sınıfı) 11 durum
+  kırmızıya döndü.
+
+4 Ara: Python açılışı da aynı kuralı uygular (`ucli_approval._recover_at_boot`; testler
+`py/tests/test_ucli_approval_boot.py`, Rust eşi `tests/boot.rs`). Canlı sürdürme süreci ya da okunamayan süreç listesi
+iki tarafta da kurtarmayı atlatır (`ucli_approval_recover_skipped`). Bedel: asılı kalmış yetim bir `--resume-approval`
+süreci açılış kurtarmasını (ve haftalık `expired` dönüşümünü) o süreç bitene dek erteler; günlükte görünür.
+
+| Python testi | Rust testi / neden gereksiz | durum |
+|---|---|---|
+| `BootRecovery.test_live_resume_skips_recovery` (py/tests/test_ucli_approval_boot.py) | `boot.rs::a_live_resume_process_blocks_recovery_and_the_record_stays_resuming` | TAŞINDI |
+| `BootRecovery.test_no_live_resume_recovers` (py/tests/test_ucli_approval_boot.py) | `boot.rs::without_a_live_resume_the_owner_recovers_like_python` | TAŞINDI |
+| `BootRecovery.test_other_users_process_is_not_counted` (py/tests/test_ucli_approval_boot.py) | `boot.rs::another_users_resume_process_is_not_ours_and_vanished_processes_are_skipped` | TAŞINDI |
+| `BootRecovery.test_unreadable_process_list_skips_recovery` (py/tests/test_ucli_approval_boot.py) | `boot.rs::an_unreadable_process_list_fails_closed` | TAŞINDI |
+| `BootRecovery.test_unreadable_cmdline_skips_recovery` (py/tests/test_ucli_approval_boot.py) | aynı kapalı yön `real/boot.rs::live_resumes`ta (okuma hatası döner); ayrı Rust vakası yok | karşılandı (dolaylı) |
+| `BootRecovery.test_panel_startup_uses_the_guarded_recovery` (py/tests/test_ucli_approval_boot.py) | Python panel açılışının kablolaması; Rust'ta açılışı çağıran bağlayan uç henüz yok | KAPSAM DIŞI |
+
+28 Kas toplu maddesinin kompozisyon kökünde durumu (testle doğrulandı):
+- süreç başına tek `ModelSources` (`SpawnRuntime.models`), tek defter/arama/`--help` önbelleği: `tests/start.rs::
+  the_runtime_shares_one_instance_of_each_process_wide_cache`; tek `ApprovalStore`: `tests/boot.rs::
+  the_runtime_shares_one_approval_store`.
+- `ApprovalStore`/`DocAgySidStore::with_diag`: ikisi de kökte günlüğe bağlı: `tests/boot.rs::
+  a_refused_index_lock_goes_to_the_runtime_log`, `a_refused_agy_sid_lock_goes_to_the_runtime_log`.
+- `Clock.zone = Zone::Local`: `SpawnRuntime::clock`, `tests/start.rs` aynı test.
+- AÇIK: `register` sonrası çökmede kalan `running` kaydı. Python `recover_resuming` `running`e dokunmaz; yalnız Rust'ta
+  kapatmak parite dışı olur ve açılışta canlı bir `chat_once`u (başka süreçte) ölü sayma riski aynıdır. T7 kararı.
+- AÇIK: `UcliReplSession` taşınmadı (grup sonlandırma onunla gelir). `context_tokens_for` (T10) ve `ModelSources::catalog`
+  amaç parametresi bu işe girmedi.
 
 ### Bilinen ayrışmalar (`parity_g9`ta kayıtlı ayrışma yok: bunlar ya yalnız Rust testinde ya da testsiz)
 - `release` yalnız Rust'ta (Python web çağıranları yapar).
@@ -1309,8 +1451,8 @@ kimlik yolu bulununca yeniden açılır. Devir ve diğer okuyucular değişmedi.
 Onay deposu artık `pending` ve `recover_resuming`i de taşır: yalnız `status: "pending"` kart bekleyendir; kartı olup hiçbiri
 `pending` olmayan (ya da `consumed` işaretli) `resuming`/`suspended` koşu `done` + `resume ran but its result was not
 recorded` olur; kalan `resuming` `suspended`a, bir haftayı aşan `suspended` `expired`a döner. Cevap yazma (`answer`),
-sürdürme (`begin_resume`) ve listeleme (`list_runs`) T7'de kalır; bu crate'te açılış çağıranı yok (bağlayan uç çağırır,
-`RECOVER_MAX_AGE`). Python düzeltmesi (iki tarafta, `fix:`): aşırı derin kart `RecursionError` ile listelemeyi ve
+sürdürme (`begin_resume`) ve listeleme (`list_runs`) T7'de kalır. Açılış çağıranı 4 Ara'da yazıldı, KOŞULLU: yalnız
+sürdürme sahibi (`ResumeOwner`) çağırır ("Bağlayan uç: açılış kurtarması ve katalog engeli" bölümü). Python düzeltmesi (iki tarafta, `fix:`): aşırı derin kart `RecursionError` ile listelemeyi ve
 kurtarmayı düşürüyordu, FIFO kart panel açılışını bekletiyordu. Parite `parity_oneshot` `kart-`, `tests/real_approval.rs`.
 - Bilinen ayrışma (testte vaka yok): 512'den derin kart ve 16 MiB üstü kart Rust'ta atlanır (Python derinliği ~1000'e dek,
   boyutu sınırsız okur); UTF-8 olmayan kart ADLARI bayt sırasıyla dizilir; `created_at` dizi/nesne ise iki tarafta
@@ -1328,16 +1470,17 @@ Fiyatsız model paritesi yeniden doğrulandı: `9e5bcf24` (`--price`, tavanlar, 
 dilimi) önceden taşınmıştı; `6aee83bd`in sağlayıcı parçası yok (`web._start` yanıtı bağlayan uçta, `capture_joined`
 `cops-tmux`te hazır). Eksik olan tek sağlayıcı işlevi `79a15322`nin `session_cap_refusal`iydi: taşındı (açılış reddiyle aynı
 `effective_session_cap` + `Ctx::apply_price` + `unpriced_cap_reason`; parite `parity_ucli` `fiyat-ret-`). İkili
-bulunamazsa iki tarafta da hata (panel kataloğu bunu yutar; o davranış panelde). `/api/agents/models` `startable`/`reason`
-alanları KAPSAM DIŞI. `19ef08cf` yalnız `ucli_checks` yazım yolunu değiştirdi (T7); Rust'ın okuduğu kayıt biçimi aynı.
+bulunamazsa iki tarafta da hata (panel kataloğu bunu yutar). 4 Ara: kataloğun satır başına `startable`/`reason`
+alanı ve hata yutması kütüphanede (`ucli::start_block`, `SpawnRuntime::catalog_start_block`, parite `blok-`); uç
+`/api/agents/models`in kendisi KAPSAM DIŞI. `19ef08cf` yalnız `ucli_checks` yazım yolunu değiştirdi (T7); Rust'ın okuduğu kayıt biçimi aynı.
 Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçları bu crate'e dokunmaz.
 
 | Python (dosya:satır) | Rust karşılığı / neden gereksiz | parite testi | durum |
 |---|---|---|---|
 | `probe_checks` (py/claudeops/ucli_checks.py:115) | T7: kayıt yazımı (`save_registry`/`delete_check`) öncesi ikili yoklaması; bu crate yalnız kaydı okur (`real/checks.rs`) | - | KAPSAM DIŞI |
 | `binary_supports_checks` (py/claudeops/ucli_checks.py:130) | T7: aynı yazım yolu | - | KAPSAM DIŞI |
-| `models_catalog` (py/claudeops/commands/web_agents.py:58) | T4/T10: panel ucu `/api/agents/models`; ret kuralı `ucli.rs::session_cap_refusal`de hazır | - | KAPSAM DIŞI |
-| `_start_block` (py/claudeops/commands/web_agents.py:82) | T4/T10: panel kataloğunun `startable`/`reason` alanı ve hata yutması | - | KAPSAM DIŞI |
+| `models_catalog` (py/claudeops/commands/web_agents.py:58) | T4/T10: panel ucu `/api/agents/models` (hizmet/anahtar/canlı model listesi, effort); satır başına engel `_start_block`ın eşiyle hazır | - | KAPSAM DIŞI |
+| `_start_block` (py/claudeops/commands/web_agents.py:82) | `ucli.rs::start_block` (saf, `Providers` ile) + `real/runtime.rs::SpawnRuntime::catalog_start_block` (gerçek `RealProbe`, tanı olayları süreç günlüğüne) | `parity.rs::parity_ucli` `blok-` (30 durum: 28 `fiyat-ret-` durumu katalog biçiminde + ikilisi bulunamayan iki durum); `tests/boot.rs::the_catalog_marks_an_unpriced_model_under_a_session_cap`, `a_missing_binary_leaves_the_model_unmarked_and_logs_the_class` | TAŞINDI |
 
 | Python testi (dosya:satır) | Rust testi / neden gereksiz | durum |
 |---|---|---|
@@ -1769,7 +1912,7 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `_with_price` (py/claudeops/providers/ucli_provider.py:654) | `ucli.rs::Ctx::apply_price` | `parity.rs::parity_ucli` `fiyat-` `opts-` | TAŞINDI |
 | `_effective_session_cap` (py/claudeops/providers/ucli_provider.py:666) | `ucli.rs::effective_session_cap` | `parity.rs::parity_ucli` `fiyat-` `opts-` | TAŞINDI |
 | `_unpriced_cap_reason` (py/claudeops/providers/ucli_provider.py:671) | `ucli.rs::unpriced_cap_reason` | `parity.rs::parity_ucli` `fiyat-` | TAŞINDI |
-| `session_cap_refusal` (py/claudeops/providers/ucli_provider.py:681) | `ucli.rs::session_cap_refusal` (crate'te çağıran yok; panel kataloğu bağlar) | `parity.rs::parity_ucli` `fiyat-ret-` | TAŞINDI |
+| `session_cap_refusal` (py/claudeops/providers/ucli_provider.py:681) | `ucli.rs::session_cap_refusal` (çağıran `ucli.rs::start_block` -> `SpawnRuntime::catalog_start_block`; HTTP ucu yok) | `parity.rs::parity_ucli` `fiyat-ret-` | TAŞINDI |
 | `_MCP_NAME_BAD` (py/claudeops/providers/ucli_provider.py:713) | `ucli.rs::mcp_server_name` | `parity.rs::parity_misc` `ucli-misc`; ve `parity_ucli` `ucli-mcp-ad` | TAŞINDI |
 | `_MCP_TOOL_RE` (py/claudeops/providers/ucli_provider.py:714) | `ucli.rs::valid_tool_name` | `parity.rs::parity_ucli` `ucli-mcp-` (satır sonlu ad: `spec` içindeki `ok\n`) | TAŞINDI |
 | `_MCP_ADD_TIMEOUT` (py/claudeops/providers/ucli_provider.py:715) | `real/probe.rs::{MCP_ADD_TIMEOUT, RealProbe::register_mcp}` + `ucli.rs::mcp_launch_args` | `parity.rs::parity_real` `mcp-`; `tests/real_process.rs::register_mcp_errors_carry_python_reprs` | TAŞINDI |
@@ -1979,7 +2122,7 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `_consumed` (py/claudeops/ucli_approval.py:180) | `real/approval.rs::ApprovalStore::consumed` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_consumed_mark_closes_the_run_even_with_a_pending_card` | TAŞINDI |
 | `_mark_consumed` (py/claudeops/ucli_approval.py:188) | T7: onay cevabı, sürdürme ve listeleme (`/api/ucli/approvals`; çağıran yalnız `web.py`/`authz.py`/`_resume_approval`) | - | KAPSAM DIŞI |
 | `begin_resume` (py/claudeops/ucli_approval.py:198) | T7: onay cevabı, sürdürme ve listeleme (`/api/ucli/approvals`; çağıran yalnız `web.py`/`authz.py`/`_resume_approval`) | - | KAPSAM DIŞI |
-| `recover_resuming` (py/claudeops/ucli_approval.py:210) | `real/approval.rs::ApprovalStore::recover_resuming` (+ `RECOVER_MAX_AGE`), `approval.rs::recover` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_run_with_only_a_resumed_card_is_closed` | TAŞINDI |
+| `recover_resuming` (py/claudeops/ucli_approval.py:210) | `real/approval.rs::ApprovalStore::recover_resuming` (+ `RECOVER_MAX_AGE`), `approval.rs::recover`; açılış çağıranı `real/boot.rs::recover_at_boot` / `SpawnRuntime::recover_approvals_at_boot` (yalnız `ResumeOwner` ile) | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_run_with_only_a_resumed_card_is_closed`; `tests/boot.rs` (açılış kapısı) | TAŞINDI |
 | `pending` (py/claudeops/ucli_approval.py:275) | `real/approval.rs::ApprovalStore::pending`, `approval.rs::pending_view` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::a_resumed_card_is_not_pending` | TAŞINDI |
 | `_clear_run_artifacts` (py/claudeops/ucli_approval.py:119) | `real/approval.rs::clear_run_artifacts` | `tests/real_approval.rs::reusing_a_finished_key_starts_clean_without_following_links` | TAŞINDI |
 | `_pending_files` (py/claudeops/ucli_approval.py:249) | `real/approval.rs::ApprovalStore::pending_files`, `approval.rs::is_card` | `parity.rs::parity_oneshot` `kart-`; `tests/real_approval.rs::fifo_and_deeply_nested_cards_are_skipped_without_blocking` | TAŞINDI |
@@ -2052,9 +2195,13 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `cap_exceeded` (py/claudeops/ucli_cost.py:290) | `real/ledger.rs::CostLedger::cap_exceeded` | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
 | `RESERVE_USD` (py/claudeops/ucli_cost.py:298) | `cost.rs::RESERVE_USD` | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
 | `RESERVE_TTL` (py/claudeops/ucli_cost.py:299) | `cost.rs::RESERVE_TTL` | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
-| `_RESERVE_LOCK` (py/claudeops/ucli_cost.py:300) | `real/ledger.rs::CostLedger::reserved` (`Mutex`) | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
-| `_RESERVED` (py/claudeops/ucli_cost.py:301) | `real/ledger.rs::CostLedger::{reserved, reserved_sessions}` | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
-| `reserve` (py/claudeops/ucli_cost.py:333) | `real/ledger.rs::CostLedger::{reserve, release, check_and_reserve_at}` (`_ledger_problem` = `ledger_problem`) | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
+| `RESERVE_DB`, `RESERVE_DB_VERSION`, `RESERVE_BUSY_S`, `SHARE_STORE_PROBLEM`, `SHARES_SCHEMA` (py/claudeops/ucli_cost.py:306) | `real/ledger.rs::{RESERVE_DB, RESERVE_DB_VERSION, RESERVE_BUSY, SHARE_STORE_PROBLEM, SHARES_SCHEMA}` | `tests/real_ledger.rs::shares_are_seen_across_processes_and_languages`; `parity.rs::parity_ledger` `pay-deposu-*` | TAŞINDI |
+| `_RESERVE_LOCK` (py/claudeops/ucli_cost.py:312) | `real/ledger.rs::CostLedger::gate` (`Mutex`; süreçler arası sıra depodaki işlemde) | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
+| `_HELD_IN` (py/claudeops/ucli_cost.py:313) | yok: Rust defteri deposunun yolunu bilir (`CostLedger::reserve_db_path`); Python `release` dizin almadığı için | `parity.rs::parity_ledger` `release` | TAŞINDI |
+| `reserve_db_path` (py/claudeops/ucli_cost.py:320) | `real/ledger.rs::CostLedger::reserve_db_path` | `tests/real_ledger.rs::the_share_store_is_private_wal_and_outside_the_scan` | TAŞINDI |
+| `_connect_shares`, `_live_shares`, `_take_share`, `_drop_share` (py/claudeops/ucli_cost.py:324) | `real/ledger.rs::{connect_shares, live_shares, take_share, drop_share}` | `tests/real_ledger.rs::an_unusable_share_store_refuses_while_the_cap_is_open`; `parity.rs::parity_ledger` `pay*` | TAŞINDI |
+| `reserved_shares` (py/claudeops/ucli_cost.py:385) | `real/ledger.rs::CostLedger::reserved_sessions` (yalnız adlar, süre dolumu uygulanmadan) | `parity.rs::parity_ledger` `held` | TAŞINDI |
+| `reserve` (py/claudeops/ucli_cost.py:468) | `real/ledger.rs::CostLedger::{reserve, release, check_and_reserve_at}` (`_ledger_problem` = `ledger_problem`) | `parity.rs::parity_ledger`; `tests/real_ledger.rs` | TAŞINDI |
 | `DEFAULTS` (py/claudeops/ucli_metrics.py:28) | `settings.rs::METRICS_DEFAULTS` | `parity.rs::parity_panel` `metrics-*` | TAŞINDI |
 | `_num` (py/claudeops/ucli_metrics.py:43) | `settings.rs::metrics_num` (NaN sınırlanmaz, Python gibi) | `parity.rs::parity_panel` `metrics-*` `metrics-nan` | TAŞINDI |
 | `get_config` (py/claudeops/ucli_metrics.py:53) | `settings.rs::{metrics_config, Settings::ucli_metrics_config}` | `parity.rs::parity_panel` `metrics-raw*` `metrics-ayar*` | TAŞINDI |
@@ -2075,7 +2222,7 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `diag_log` (py/claudeops/diaglog.py:40) | `real/diaglog.rs::DiagLog` (DB aynası `Mirror` kancası; bağlama rs/state) | `parity.rs::parity_real` `gunluk-`; `tests/real_fs.rs::diag_log_appends_ordered_json_lines_rotates_and_never_fails_the_caller` | TAŞINDI |
 | `find_sessions` (py/claudeops/discovery.py:219) | `cops-procscan` `discovery.rs::find_sessions` (rs/proc, birleşti); spawn sınırı `real/scan.rs::ProcScan` (`SessionScan`) | rs/proc: `fake_proc::discovers_each_cli_and_names`; sınır `tests/real_scan.rs` | KAPSAM DIŞI |
 | `session_mcp_spec` (py/claudeops/extensions.py:445) | `hooks.rs::{session_mcp_spec, default_spec}` (kayıt `SessionMcpEntry` listesi çağıranın) | `parity.rs::parity_g9` `eklenti-` `{cli}-eklenti` `eklenti-acik-mcp` | TAŞINDI |
-| `ensure_search_url` (py/claudeops/searxng.py:538) | `real/searxng.rs::ManagedSearch::search_url` (yalnız spawn yolu bağımlılıklarıyla) | `parity.rs::parity_searxng`; `tests/real_searxng.rs` | TAŞINDI |
+| `ensure_search_url` (py/claudeops/searxng.py:539) | `real/searxng.rs::ManagedSearch::search_url` (yalnız spawn yolu bağımlılıklarıyla) | `parity.rs::parity_searxng`; `tests/real_searxng.rs` | TAŞINDI |
 | `read_json` (py/claudeops/statedocs.py:168) | `rs/state` `statedocs.rs::StateDocs::read` | rs/state; bu crate'te `StateDocStore::read`/`read_checked` ile bağlı (`parity_docs`) | KAPSAM DIŞI |
 | `write_json` (py/claudeops/statedocs.py:214) | `rs/state` `statedocs.rs::StateDocs::write` | rs/state; bu crate'te `StateDocStore::write` ile bağlı (`parity_docs`) | KAPSAM DIŞI |
 | `strip_ansi` (py/claudeops/tmux_backend.py:206) | `cops-tmux` `text.rs::strip_ansi` (tek kaynak; `tui.rs` yeniden dışa verir) | rs/tmux; `parity.rs::parity_tui` `g4-strip` | KAPSAM DIŞI |
@@ -2116,6 +2263,10 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `_UNCOUNTABLE_SPENT_USD` (py/claudeops/review.py:1862) | `report.rs::{UNCOUNTABLE_SPENT_USD, scan_report}`, `usage.rs::{Line::Uncountable, long_integer}` | `usage_two_copies::an_integer_python_cannot_parse_is_uncountable_in_both_copies`; rev `parity` | TAŞINDI |
 | `_anthropic_spend` (py/claudeops/review.py) | `cops-review-core` `report.rs::anthropic_spend` | `usage_two_copies::{the_review_budget_distrusts_exactly_what_the_daily_cap_distrusts, the_review_budget_refuses_unreadable_files_and_directories}`; rev `parity` | TAŞINDI |
 | `_with_ucli_error` (py/claudeops/commands/web.py:2121) | bağlayan uç (copsd/panel `_start`); pane okuması için `cops-tmux` `query.rs::Tmux::capture_joined` hazır | rs/tmux `reads_match_python` (`-J`) | KAPSAM DIŞI |
+| `guard_lock` (py/claudeops/guard.py:28) | `real/guard.rs::GuardLock::{acquire, acquire_at}` | `tests/start.rs` (gerçek Python `guard_lock` ile süreçler arası), `guard.rs` birim | TAŞINDI |
+| `_wait_stable` (py/claudeops/commands/web.py:620) | `real/start.rs::wait_stable` | `tests/start.rs::wait_stable_needs_continuous_presence_and_a_flash_resets_it` | TAŞINDI |
+| `_died_within` (py/claudeops/commands/web.py:645) | `real/start.rs::died_within` | `tests/start.rs::died_within_sees_a_late_death_and_a_non_positive_window_still_looks_once` | TAŞINDI |
+| `_start` kilitli bölümü (py/claudeops/commands/web.py:2162) | `real/start.rs::{start, start_locked}` (kalanı copsd `_start`) | `tests/start.rs` başlatma akışı testleri | TAŞINDI (yalnız kilitli bölüm) |
 
 ### 27 Kas ikinci turunun satırları (`726888f1` eşitlemesi, G3 3/5, TBD#401)
 
@@ -2150,7 +2301,8 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `_prune_spawn_env` (py/claudeops/spawn.py:101) | `real/effects.rs::prune_spawn_env` (özel) | `tests/secrets_argv.rs::spawn_env_file_fails_closed_and_never_overwrites` | TAŞINDI |
 | `_write_spawn_env_file` (py/claudeops/spawn.py:118) | `Effect::WriteSpawnEnv` + `real/effects.rs::{write_spawn_env, write_spawn_env_as}`; ret `spawn_exec.rs` (`SPAWN_ENV_REFUSAL`, `spawn_env_file_refused`) | `parity.rs::parity_g9` `sir-gizli` `sir-pencere` `sir-kuru` `sir-dizin-genis` `sir-dizin-bag` `sir-dizin-dosya` `sir-dizin-yazilamaz`; `parity_spawn` `-sir-`; `tests/secrets_argv.rs::spawn_env_file_fails_closed_and_never_overwrites` | TAŞINDI |
 | `_MAX_LINE_BYTES` (py/claudeops/review.py) | `cops-review-core` `usage.rs::MAX_LINE_BYTES` | `usage_two_copies::both_copies_draw_the_line_length_limit_at_the_same_byte` | TAŞINDI |
-| `_usage_lines` (py/claudeops/review.py) | `cops-review-core` `usage.rs::{next_line, too_long}` | `usage_two_copies::a_huge_line_streams_through_a_bounded_buffer`; rev `parity` | TAŞINDI |
+| `_usage_lines` (py/claudeops/review.py) | `cops-review-core` `usage.rs::{next_line, too_long}` (satır sonusuz satırda duran çağıranlar: `report::{scan_lines, usage_summary}`, `real/ledger.rs::read_windows`) | `usage_two_copies::a_huge_line_streams_through_a_bounded_buffer`, `report::tests::a_complete_broken_line_is_uncountable_and_reading_stops_at_the_torn_tail`; rev `parity` | TAŞINDI |
+| `_UNPARSABLE` (py/claudeops/review.py:1864) | `cops-review-core` `usage.rs::{UNPARSABLE, unparsable}` | `usage_two_copies::a_complete_unparsable_line_is_uncountable_and_a_torn_tail_is_not`; `parity_ledger` `ayristirilamayan-*` | TAŞINDI |
 
 ### TBD#425 satırları (27 Kas)
 
@@ -3454,7 +3606,11 @@ Güncel sayım (27 Kas): 1554 satır: TAŞINDI 753, TAŞINDI-TESTSİZ 0, KAPSAM 
 | `RateTest.test_per_session_sums_to_total` (py/tests/test_ucli_cost_rate.py:33) | `real_ledger.rs::the_rate_scales_with_the_window_and_skips_corrupt_lines_and_bad_windows` | TAŞINDI |
 | `RateTest.test_corrupt_lines_are_skipped` (py/tests/test_ucli_cost_rate.py:40) | `real_ledger.rs::the_rate_scales_with_the_window_and_skips_corrupt_lines_and_bad_windows` | TAŞINDI |
 | `RateTest.test_missing_dir_and_bad_window` (py/tests/test_ucli_cost_rate.py:47) | `real_ledger.rs::the_rate_scales_with_the_window_and_skips_corrupt_lines_and_bad_windows` | TAŞINDI |
-| `ReleaseOnFailedStart.test_release_returns_the_reserved_share_immediately` (py/tests/test_ucli_cost_release.py:12) | `real_ledger.rs::reservations_share_the_cap_replace_release_and_expire` | TAŞINDI |
+| `ReleaseOnFailedStart.test_release_returns_the_reserved_share_immediately` (py/tests/test_ucli_cost_release.py:15) | `real_ledger.rs::reservations_share_the_cap_replace_release_and_expire` | TAŞINDI |
+| `SharesAreSeenAcrossProcesses.*` (py/tests/test_rsprov_cost_shared_reserve.py) | `real_ledger.rs::{shares_are_seen_across_processes_and_languages, separate_ledgers_on_one_directory_cannot_oversubscribe_the_cap, the_share_store_is_private_wal_and_outside_the_scan, reservations_share_the_cap_replace_release_and_expire}` | TAŞINDI |
+| `AnUnusableStoreRefusesWhileTheCapIsOpen.*` (py/tests/test_rsprov_cost_shared_reserve.py) | `real_ledger.rs::an_unusable_share_store_refuses_while_the_cap_is_open`; `parity_ledger` `pay-deposu-*` | TAŞINDI |
+| `CompleteUnparsableLineRefuses.*`, `TornTailAndBlankLinesDoNotBlock.*`, `ReadingStopsAtTheTornTail.*` (py/tests/test_rsprov_cost_unparsable.py) | `usage_two_copies.rs::a_complete_unparsable_line_is_uncountable_and_a_torn_tail_is_not`; `report::tests::a_complete_broken_line_is_uncountable_and_reading_stops_at_the_torn_tail`; `real_ledger.rs::reading_while_another_process_appends_never_flags_or_loses_records`; `parity_ledger` `ayristirilamayan-*` | TAŞINDI |
+| `AForeignListenerIsNeverUsed.*`, `OurRunningContainerIsUsed.*` (py/tests/test_rsprov_searxng_owner.py) | `real_searxng.rs::a_healthy_port_counts_only_when_our_container_holds_it`; `parity_searxng` `arama-sahip-*` | TAŞINDI |
 | `ReserveTests.test_two_sessions_cap_two` (py/tests/test_ucli_cost_reserve.py:28) | `real_ledger.rs::reservations_share_the_cap_replace_release_and_expire` | TAŞINDI |
 | `ReserveTests.test_same_name_replaces` (py/tests/test_ucli_cost_reserve.py:35) | `real_ledger.rs::reservations_share_the_cap_replace_release_and_expire` | TAŞINDI |
 | `ReserveTests.test_release_frees_slot` (py/tests/test_ucli_cost_reserve.py:41) | `real_ledger.rs::reservations_share_the_cap_replace_release_and_expire` | TAŞINDI |

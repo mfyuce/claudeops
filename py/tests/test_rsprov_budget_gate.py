@@ -1,6 +1,6 @@
 """TBD#422 (sahip, 27 Kas, (a)): inceleme API bütçe kapısı günlük dolar tavanıyla (`ucli_cost._ledger_problem`) aynı ret
-kuralını uygular: sayılamayan harcama varsa anthropic hedefi planlanmaz. Olmayan dosya ve ayrıştırılamayan (yarım
-yazılmış) satır sorun değildir. Bütçe kapalıyken davranış değişmez. Rust eşi: `cops-providers` `tests/usage_two_copies.rs`."""
+kuralını uygular: sayılamayan harcama varsa anthropic hedefi planlanmaz. Olmayan dosya ve satır sonusuz (yarım
+yazılmış) son satır sorun değildir; satır sonlu ayrıştırılamayan satır sorundur (TBD#397 madde 5). Bütçe kapalıyken davranış değişmez. Rust eşi: `cops-providers` `tests/usage_two_copies.rs`."""
 import json
 import os
 import shutil
@@ -81,6 +81,11 @@ FILE = os.path.join(REL, "a.usage.jsonl")
 
 
 class Untrusted(_Tree):
+    def test_a_complete_unparsable_or_non_utf8_line(self):      # TBD#397 madde 5
+        for data in (GOOD.encode() + b"bozuk\n", GOOD.encode() + b"\xff\xfe\n" + GOOD.encode()):
+            self.log(data)
+            self.refused("ayrıştırılamayan satır", FILE)
+
     def test_an_invalid_counter(self):
         for bad in ("-1", '"5"', "true", "1e16", "NaN"):
             self.log(GOOD + '{"usage": {"input_tokens": %s}}\n' % bad)
@@ -182,9 +187,10 @@ class Trusted(_Tree):
         os.rmdir(self.reviews)
         self.open_(spent_positive=False)
 
-    def test_half_written_and_non_utf8_lines(self):
-        self.log(GOOD.encode() + b'\xff\xfe\nbozuk\n[1]\n{"usage": {"input_tokens": 1')
-        self.open_()
+    def test_half_written_last_line_blank_and_non_record_lines(self):
+        for tail in (b'{"usage": {"input_tokens": 1', b"\xff\xfe"):      # satır sonusuz son satır yazılıyor olabilir
+            self.log(GOOD.encode() + b'[1]\n\n' + tail)
+            self.open_()
 
     def test_a_non_finite_value_outside_the_counters(self):
         self.log(GOOD + '{"usage": {"seconds": 1e999}}\n{"t": 1e999}\n')

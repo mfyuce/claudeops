@@ -1,14 +1,14 @@
 //! Maliyet defteri (`ucli_cost.py`): oturum başına `--usage-log` dosyalarının taranması, günlük tavan ve başlatma payı.
 //!
 //! **Defterin yazarı claudeops DEĞİL**: dosyalara yalnız `ucli` ekler (satır satır), iki dil de yalnız OKUR. Bu yüzden
-//! paylaşılan bir yazım ya da dosya kilidi yoktur; yarım yazılmış son satır atlanır. Başlatma payı (rezervasyon) Python'da
-//! da burada da SÜREÇ İÇİDİR: aynı anda hem Python hem Rust süreci Claude oturumu açarsa birbirlerinin payını görmez
-//! (Python'da panel ile CLI arasında da öyle). Birleşimde spawn tek süreçte kalmalı ve [`CostLedger`] süreç başına TEK
-//! örnek olmalı.
+//! günlükte paylaşılan bir yazım ya da dosya kilidi yoktur; satır sonusuz (yarım yazılmış) son satır atlanır ve okuma
+//! orada durur. Başlatma payı (rezervasyon) SÜREÇLER ARASI ortaktır (TBD#397 madde 4): yazma dizinindeki küçük SQLite
+//! deposu ([`RESERVE_DB`], WAL, 0600, `user_version` 1; Python `ucli_cost` ile aynı dosya ve şema, claudeops.db'ye
+//! dokunmaz). Sayım ve yazım tek `BEGIN IMMEDIATE` işleminde; payın ömrü süreçten bağımsız, yalnız TTL ile düşer.
 //!
-//! Para sınırı kapalı yöne düşer: tavan açıkken okunamayan dizin/dosya, normal olmayan dosya ya da geçersiz sayaç
-//! başlatmayı reddeder; ayar belgesi okunamıyor/bozuksa ya da tavan değeri geçersizse tavan bilinemediğinden yine
-//! reddedilir.
+//! Para sınırı kapalı yöne düşer: tavan açıkken okunamayan dizin/dosya, normal olmayan dosya, geçersiz sayaç, satır
+//! sonlu ama ayrıştırılamayan satır ya da kullanılamayan pay deposu başlatmayı reddeder; ayar belgesi okunamıyor/bozuksa
+//! ya da tavan değeri geçersizse tavan bilinemediğinden yine reddedilir.
 
 use crate::cost::{
     credit_window, py_round, write_mult, CostRefusal, UsageScan, BY_SESSION_TOP, RESERVE_TTL,
@@ -20,14 +20,16 @@ use crate::pyjson::Py;
 use crate::real::{docs::DOC_MAX_BYTES, fsio};
 use crate::settings::{Settings, UcliCostConfig, BAD_CAP, BAD_COST_BLOCK};
 use cops_review_core::usage::{self, Raw};
+use rusqlite::types::ValueRef;
+use rusqlite::{Connection, OpenFlags};
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::fs::{self, OpenOptions};
 use std::io::{self, BufReader};
-use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, LazyLock, Mutex, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 /// `time.time()`.
 pub type WallClock = Arc<dyn Fn() -> f64 + Send + Sync>;
@@ -227,12 +229,17 @@ fn read_windows(path: &Path, scans: &mut [UsageScan]) {
     let mut reader = BufReader::new(file);
     let mut line = Vec::new();
     loop {
+        if !line.is_empty() && !line.ends_with(b"\n") {
+            break; // satır sonusuz satır o anki dosya sonuydu ([`usage::next_line`])
+        }
         match usage::next_line(&mut reader, &mut line) {
             Ok(Raw::End) => break,
             Ok(Raw::TooLong) => UsageScan::apply(scans, usage::too_long()),
             // Python ikili okur: yalnız `\n` satır ayırır; UTF-8 olmayan satır atlanır
             Ok(Raw::Line) => match std::str::from_utf8(&line) {
                 Ok(text) => UsageScan::feed_all(scans, text),
+                // satır sonlu UTF-8 olmayan satır sayılamadı (TBD#397 madde 5); satır sonusuz son satır yazılıyor olabilir
+                Err(_) if line.ends_with(b"\n") => UsageScan::apply(scans, usage::unparsable()),
                 Err(_) => {
                     for scan in scans.iter_mut() {
                         scan.skipped.push("usage.line");
@@ -511,15 +518,215 @@ fn rounded_sum(rates: &[(String, f64)]) -> Value {
     }
 }
 
-/// `ucli_cost` modül durumu: önbellek (`_CACHE`) + başlatma payları (`_RESERVED`, `_RESERVE_LOCK`).
+/// Pay deposunun dosya adı (`ucli_cost.RESERVE_DB`): yazma dizininde; `.jsonl` olmadığı için harcama taramasına girmez.
+pub const RESERVE_DB: &str = ".reservations.db";
+/// `ucli_cost.RESERVE_DB_VERSION` (`PRAGMA user_version`).
+pub const RESERVE_DB_VERSION: i64 = 1;
+/// Başka sürecin yazım kilidi en çok bu kadar beklenir (sonra ret; `ucli_cost.RESERVE_BUSY_S`).
+pub const RESERVE_BUSY: Duration = Duration::from_secs(5);
+/// `ucli_cost.SHARES_SCHEMA`: iki dil AYNI tabloyu kurar.
+pub const SHARES_SCHEMA: &str =
+    "CREATE TABLE IF NOT EXISTS shares (session TEXT PRIMARY KEY NOT NULL, usd REAL NOT \
+                                 NULL, until REAL NOT NULL, pid INTEGER NOT NULL)";
+/// Pay deposu kullanılamıyorken tavan reddinin nedeni (`ucli_cost.SHARE_STORE_PROBLEM`).
+pub const SHARE_STORE_PROBLEM: &str = "başlatma payı deposu kullanılamıyor: .reservations.db";
+
+/// Pay deposu açılamadı, okunamadı ya da içeriği güvenilmez (`ucli_cost._ShareStoreError`).
+#[derive(Debug)]
+struct StoreError;
+
+impl From<rusqlite::Error> for StoreError {
+    fn from(_: rusqlite::Error) -> StoreError {
+        StoreError
+    }
+}
+
+impl From<io::Error> for StoreError {
+    fn from(_: io::Error) -> StoreError {
+        StoreError
+    }
+}
+
+/// `ucli_cost._retry_locked`: SQLite meşgul/kilitli derse `wait` dolana dek 20 ms aralıkla yeniden dener. Yeni depoyu aynı
+/// anda açan iki süreçten biri WAL'a geçerken meşgul bekleyicisi çağrılmadan `SQLITE_BUSY` alabilir (kilitlenme önleme).
+pub(crate) fn retry_locked<T>(
+    wait: Duration,
+    mut f: impl FnMut() -> rusqlite::Result<T>,
+) -> rusqlite::Result<T> {
+    let deadline = std::time::Instant::now() + wait;
+    loop {
+        match f() {
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if matches!(
+                    e.code,
+                    rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked
+                ) && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            other => return other,
+        }
+    }
+}
+
+/// `ucli_cost._connect_shares`: depoya bağlanır (yoksa `create` ile 0600 kurulur, aksi None). Bağlantı (sembolik bağ),
+/// başkasına ait ya da normal olmayan dosya, bilinmeyen şema sürümü hata.
+fn connect_shares(path: &Path, create: bool) -> Result<Option<Connection>, StoreError> {
+    if create {
+        if let Some(dir) = path.parent() {
+            fs::DirBuilder::new()
+                .recursive(true)
+                .mode(0o700)
+                .create(dir)?;
+        }
+    }
+    let opened = OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(create)
+        .truncate(false)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW | libc::O_NONBLOCK | libc::O_NOCTTY)
+        .open(path);
+    let file = match opened {
+        Ok(f) => f,
+        Err(e) if !create && e.kind() == io::ErrorKind::NotFound => return Ok(None),
+        Err(e) => return Err(e.into()),
+    };
+    let meta = file.metadata()?;
+    // SAFETY: `getuid` her zaman başarılı, argümansız sistem çağrısı.
+    if !meta.is_file() || meta.uid() != unsafe { libc::getuid() } {
+        return Err(StoreError);
+    }
+    if meta.mode() & 0o077 != 0 {
+        file.set_permissions(fs::Permissions::from_mode(0o600))?;
+    }
+    drop(file);
+    let con = Connection::open_with_flags(
+        path,
+        OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )?;
+    con.busy_timeout(RESERVE_BUSY)?;
+    let mode: String = retry_locked(RESERVE_BUSY, || {
+        con.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))
+    })?;
+    if !mode.eq_ignore_ascii_case("wal") {
+        return Err(StoreError);
+    }
+    let version =
+        |con: &Connection| con.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
+    if version(&con)? != RESERVE_DB_VERSION {
+        // ilk kurulum: iki süreç aynı anda kurmasın
+        con.execute_batch("BEGIN IMMEDIATE")?;
+        let setup = (|| {
+            let found = version(&con)?;
+            if found != 0 && found != RESERVE_DB_VERSION {
+                return Err(StoreError);
+            }
+            con.execute_batch(SHARES_SCHEMA)?;
+            con.execute_batch(&format!("PRAGMA user_version = {RESERVE_DB_VERSION}"))?;
+            con.execute_batch("COMMIT")?;
+            Ok(())
+        })();
+        if setup.is_err() {
+            let _ = con.execute_batch("ROLLBACK");
+        }
+        setup?;
+    }
+    Ok(Some(con))
+}
+
+/// `ucli_cost._live_shares`: açık işlem içinde süresi dolanı siler, saati geri gitmiş (ya da bozuk) uzak bitişi
+/// `now + RESERVE_TTL`e çeker; kalanlar (oturum, usd, bitiş). Sayı olmayan, sonlu olmayan ya da eksi pay hata.
+fn live_shares(con: &Connection, now: f64) -> Result<Vec<(String, f64, f64)>, StoreError> {
+    con.execute("DELETE FROM shares WHERE until <= ?1", [now])?;
+    con.execute(
+        "UPDATE shares SET until = ?1 WHERE until > ?1",
+        [now + RESERVE_TTL],
+    )?;
+    let number = |v: ValueRef| match v {
+        ValueRef::Real(f) => Some(f),
+        ValueRef::Integer(i) => Some(i as f64),
+        _ => None,
+    };
+    let mut stmt = con.prepare("SELECT session, usd, until FROM shares")?;
+    let mut rows = stmt.query([])?;
+    let mut out = Vec::new();
+    while let Some(row) = rows.next()? {
+        let name = match row.get_ref(0)? {
+            ValueRef::Text(t) => std::str::from_utf8(t).map_err(|_| StoreError)?.to_string(),
+            _ => return Err(StoreError),
+        };
+        let usd = number(row.get_ref(1)?).filter(|u| u.is_finite() && *u >= 0.0);
+        let until = number(row.get_ref(2)?);
+        match (usd, until) {
+            (Some(usd), Some(until)) => out.push((name, usd, until)),
+            _ => return Err(StoreError),
+        }
+    }
+    Ok(out)
+}
+
+/// Tek yazım işleminin sonucu.
+enum Taken {
+    Held,
+    /// başkalarının payıyla tavan dolu: (bugün + başkaları)
+    Full(f64),
+}
+
+/// `ucli_cost._take_share`: tek yazım işleminde (süreçler arası kilit) başkalarının payını say, sığıyorsa bu payı yaz.
+fn take_share(
+    path: &Path,
+    session: &str,
+    today: f64,
+    cap: f64,
+    now: f64,
+) -> Result<Taken, StoreError> {
+    let con = connect_shares(path, true)?.ok_or(StoreError)?;
+    con.execute_batch("BEGIN IMMEDIATE")?;
+    let done = (|| {
+        let others = live_shares(&con, now)?
+            .iter()
+            .filter(|(n, _, _)| n != session)
+            .fold(0.0, |a, (_, u, _)| a + u);
+        if today + others >= cap {
+            con.execute_batch("COMMIT")?; // süresi dolanların silinmesi kalsın
+            return Ok(Taken::Full(today + others));
+        }
+        con.execute(
+            "INSERT OR REPLACE INTO shares (session, usd, until, pid) VALUES (?1, ?2, ?3, ?4)",
+            rusqlite::params![
+                session,
+                RESERVE_USD,
+                now + RESERVE_TTL,
+                i64::from(std::process::id())
+            ],
+        )?;
+        con.execute_batch("COMMIT")?;
+        Ok(Taken::Held)
+    })();
+    if done.is_err() && !con.is_autocommit() {
+        let _ = con.execute_batch("ROLLBACK");
+    }
+    done
+}
+
+/// `ucli_cost._drop_share`: en iyi çaba (yoksa ya da silinemezse TTL ile düşer).
+fn drop_share(path: &Path, session: &str) {
+    if let Ok(Some(con)) = connect_shares(path, false) {
+        let _ = con.execute("DELETE FROM shares WHERE session = ?1", [session]);
+    }
+}
+
+/// `ucli_cost` modül durumu: önbellek (`_CACHE`) + başlatma payları (ortak depo, süreç içi sıra `_RESERVE_LOCK`).
 pub struct CostLedger {
     /// Okunan dizinler (`ucli_cost.read_dirs`): ilki `base`, ikinci örnekte ek olarak kendi yazma dizini.
     dirs: Vec<String>,
     settings: CostSettings,
     clock: WallClock,
     cache: Mutex<Option<Snapshot>>,
-    /// oturum -> (usd, bitiş anı)
-    reserved: Mutex<Vec<(String, f64, f64)>>,
+    /// `_RESERVE_LOCK`: bu süreçteki başlatmalar sırayla (süreçler arası sıra depodaki işlemde)
+    gate: Mutex<()>,
 }
 
 impl CostLedger {
@@ -530,8 +737,13 @@ impl CostLedger {
             settings,
             clock: system_clock(),
             cache: Mutex::new(None),
-            reserved: Mutex::new(Vec::new()),
+            gate: Mutex::new(()),
         }
+    }
+
+    /// Pay deposunun yolu (`ucli_cost.reserve_db_path`): yazma dizininde ([`CostLedger::with_write_dir`]).
+    pub fn reserve_db_path(&self) -> PathBuf {
+        Path::new(self.dirs.last().map_or("", String::as_str)).join(RESERVE_DB)
     }
 
     /// Yazma dizini ([`crate::Paths::usage_write_dir`]) `base`ten farklıysa harcama da sayılabilirlik denetimi de
@@ -686,54 +898,47 @@ impl CostLedger {
         now: f64,
         mut pass: Option<&mut ReadPass>,
     ) -> Result<(), CostRefusal> {
-        let mut held = self.reserved.lock().unwrap_or_else(PoisonError::into_inner);
-        held.retain(|(_, _, until)| *until > now);
+        let _gate = self.gate.lock().unwrap_or_else(PoisonError::into_inner);
         let cfg = self.config()?;
         let (usd, cap) = self.fresh_totals(&cfg, now, pass.as_deref_mut());
         if let Some(why) = cfg.cap_problem {
             return Err(CostRefusal::BadSettings(why.to_string()));
         }
         if cap <= 0.0 {
-            held.retain(|(n, _, _)| n != session);
+            drop_share(&self.reserve_db_path(), session);
             return Ok(());
         }
         if let Some(why) = ledger_problem_from(pass, now, &self.dirs, write_mult(&cfg)) {
             return Err(CostRefusal::Unverifiable(why));
         }
-        let others = held
-            .iter()
-            .filter(|(n, _, _)| n != session)
-            .fold(0.0, |a, (_, u, _)| a + u);
-        if usd + others >= cap {
-            return Err(CostRefusal::CapExceeded {
-                today_usd: usd + others,
+        match take_share(&self.reserve_db_path(), session, usd, cap, now) {
+            Ok(Taken::Held) => Ok(()),
+            Ok(Taken::Full(today_usd)) => Err(CostRefusal::CapExceeded {
+                today_usd,
                 cap_usd: cap,
-            });
+            }),
+            // sayılamayan pay "tavanın altında" DEĞİLDİR: kapalı yön
+            Err(StoreError) => Err(CostRefusal::Unverifiable(SHARE_STORE_PROBLEM.into())),
         }
-        let share = (session.to_string(), RESERVE_USD, now + RESERVE_TTL);
-        match held.iter_mut().find(|(n, _, _)| n == session) {
-            Some(slot) => *slot = share,
-            None => held.push(share),
-        }
-        Ok(())
     }
 
-    /// `release`: başlatma başarısız oldu, payı hemen geri ver.
+    /// `release`: başlatma başarısız oldu, payı hemen geri ver (en iyi çaba; yoksa TTL ile düşer).
     pub fn release(&self, session: &str) {
-        self.reserved
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .retain(|(n, _, _)| n != session);
+        drop_share(&self.reserve_db_path(), session);
     }
 
-    /// Payı duran oturumlar (süre dolumu uygulanmadan).
+    /// Depoda payı duran oturumlar (süre dolumu uygulanmadan; depo yok ya da okunamıyorsa boş).
     pub fn reserved_sessions(&self) -> Vec<String> {
-        self.reserved
-            .lock()
-            .unwrap_or_else(PoisonError::into_inner)
-            .iter()
-            .map(|(n, _, _)| n.clone())
-            .collect()
+        let Ok(Some(con)) = connect_shares(&self.reserve_db_path(), false) else {
+            return Vec::new();
+        };
+        let names = con
+            .prepare("SELECT session FROM shares ORDER BY rowid")
+            .and_then(|mut stmt| {
+                stmt.query_map([], |r| r.get::<_, String>(0))?
+                    .collect::<Result<Vec<_>, _>>()
+            });
+        names.unwrap_or_default()
     }
 
     /// `_claude_service_flags`in kapısı: `cap_exceeded` + `reserve`; iki adım günlükleri birlikte, dosya başına bir kez
@@ -759,5 +964,65 @@ impl crate::real::probe::CostGate for CostLedger {
 
     fn release(&self, session: &str) {
         CostLedger::release(self, session)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn busy() -> rusqlite::Error {
+        rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
+            Some("database is locked".into()),
+        )
+    }
+
+    /// Anlık kilit yeniden denenir, kalıcı kilit süre dolunca, başka hata hemen döner (Python
+    /// `test_a_transient_lock_while_switching_to_wal_is_retried`).
+    #[test]
+    fn a_transient_lock_is_retried_and_a_lasting_one_gives_up() {
+        let mut left = 3;
+        let got = retry_locked(Duration::from_secs(5), || {
+            if left > 0 {
+                left -= 1;
+                return Err(busy());
+            }
+            Ok(7)
+        });
+        assert_eq!((got.ok(), left), (Some(7), 0));
+        let start = std::time::Instant::now();
+        assert!(retry_locked(Duration::from_millis(200), || Err::<(), _>(busy())).is_err());
+        assert!(
+            start.elapsed() >= Duration::from_millis(200)
+                && start.elapsed() < Duration::from_secs(3)
+        );
+        let mut calls = 0;
+        let other = retry_locked(Duration::from_secs(5), || {
+            calls += 1;
+            Err::<(), _>(rusqlite::Error::InvalidQuery)
+        });
+        assert!(other.is_err() && calls == 1);
+    }
+
+    /// Yeni depoyu aynı anda ilk kez açan defterler (gerçek SQLite, iş parçacığı başına ayrı bağlantı) kilit yüzünden
+    /// reddedilmez.
+    #[test]
+    fn many_first_openers_of_a_new_store_all_get_in() {
+        for _ in 0..20 {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join(RESERVE_DB);
+            let failed = std::sync::atomic::AtomicUsize::new(0);
+            std::thread::scope(|s| {
+                for _ in 0..16 {
+                    s.spawn(|| {
+                        if connect_shares(&path, true).is_err() {
+                            failed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        }
+                    });
+                }
+            });
+            assert_eq!(failed.into_inner(), 0);
+        }
     }
 }

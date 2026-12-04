@@ -148,6 +148,37 @@ fn help_and_version_have_no_side_effects() {
     assert!(!copsd::GIT_SHA.is_empty());
 }
 
+/// P2-2: açılışta güvenilmeyen `PATH` girdisi atılır ve günlüğe yazılır (`process_prelude`).
+#[test]
+fn startup_drops_untrusted_path_entries() {
+    let home = tmp("path-env");
+    let state = tmp("path-env-state");
+    let log = state.0.join("err.log");
+    let missing = state.0.join("yok-bin");
+    let up = echo_upstream();
+    let (_p, port) = spawn_listening(|port| {
+        let mut c = copsd(&home.0);
+        c.args([
+            "--listen",
+            &format!("127.0.0.1:{port}"),
+            "--upstream",
+            &format!("127.0.0.1:{up}"),
+        ])
+        .arg("--state-dir")
+        .arg(&state.0)
+        .env("PATH", format!("{}:/usr/bin:/bin", missing.display()))
+        .stderr(std::fs::File::create(&log).unwrap());
+        c
+    });
+    assert!(get(port, "/api/x", "").starts_with("HTTP/1.1 200"));
+    let err = std::fs::read_to_string(&log).unwrap();
+    let line = err
+        .lines()
+        .find(|l| l.starts_with("copsd: PATH'ten güvenilmeyen girdiler atıldı"))
+        .unwrap_or_else(|| panic!("{err}"));
+    assert!(line.contains("yok-bin"), "{line}");
+}
+
 /// İş 1: `--upstream` verilmezse Python `cops front` `DEFAULT_INTERNAL` (28765). Ağ kullanılmaz: kaynak karşılaştırılır.
 #[test]
 fn default_upstream_matches_python_front_cmd() {
@@ -163,7 +194,7 @@ fn default_upstream_matches_python_front_cmd() {
         format!("DEFAULT_INTERNAL = \"{}\"", copsd::DEFAULT_UPSTREAM)
     );
     let src =
-        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/main.rs")).unwrap();
+        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/lib.rs")).unwrap();
     assert!(src.contains(&format!("--upstream ADRES ({})", copsd::DEFAULT_UPSTREAM)));
 }
 

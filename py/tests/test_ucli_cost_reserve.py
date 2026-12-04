@@ -18,8 +18,8 @@ class ReserveTests(unittest.TestCase):
         p = mock.patch("claudeops.settings.SETTINGS_JSON", os.path.join(self.base, "settings.json"))     # canlı dosya okunmasın
         p.start()
         self.addCleanup(p.stop)
-        ucli_cost._RESERVED.clear()
-        self.addCleanup(ucli_cost._RESERVED.clear)
+        ucli_cost._HELD_IN.clear()
+        self.addCleanup(ucli_cost._HELD_IN.clear)
 
     def cfg(self, cap):
         return mock.patch.object(ucli_cost, "ucli_cost_config",
@@ -36,7 +36,7 @@ class ReserveTests(unittest.TestCase):
         with self.cfg(2.0):
             ucli_cost.reserve("a", now=1000.0, base=self.base)
             ucli_cost.reserve("a", now=1001.0, base=self.base)
-            self.assertEqual(len(ucli_cost._RESERVED), 1)
+            self.assertEqual(len(ucli_cost.reserved_shares(self.base, now=1001.0)), 1)
 
     def test_release_frees_slot(self):
         with self.cfg(1.0):
@@ -54,7 +54,7 @@ class ReserveTests(unittest.TestCase):
     def test_no_cap_keeps_nothing(self):
         with self.cfg(0.0):
             ucli_cost.reserve("a", now=1000.0, base=self.base)
-            self.assertEqual(ucli_cost._RESERVED, {})
+            self.assertEqual(ucli_cost.reserved_shares(self.base, now=1000.0), {})
 
 
 if __name__ == "__main__":

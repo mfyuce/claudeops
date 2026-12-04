@@ -30,7 +30,8 @@ pub enum Raw {
 
 /// Python `_usage_lines`: sıradaki satırı `buf`a okur (yalnız `\n` ayırır). Sınırı aşan satır belleğe alınmaz: tampon en
 /// çok sınır + 1 bayt olur, kalanı satır sonuna (ya da dosya sonuna) dek atılır. Atlarken çıkan okuma hatası
-/// yutulur (satır yine sayılamadı); kalıcıysa sonraki çağrı bildirir.
+/// yutulur (satır yine sayılamadı); kalıcıysa sonraki çağrı bildirir. Satır sonusuz [`Raw::Line`] dosyanın O ANKİ
+/// sonudur: çağıran ondan sonra OKUMAZ (yazar o arada kalanını eklerse kalan ayrı ve tamam bir bozuk satır sanılır).
 pub fn next_line(reader: &mut impl BufRead, buf: &mut Vec<u8>) -> io::Result<Raw> {
     buf.clear();
     let limit = MAX_LINE_BYTES as u64 + 1;
@@ -51,6 +52,24 @@ pub fn too_long() -> Line {
         problem: "çok uzun satır",
         kind: "usage.length",
     }
+}
+
+/// Satır sonuyla biten (tamam) ama ayrıştırılamayan ya da UTF-8 olmayan satırın sorunu (Python `review._UNPARSABLE`;
+/// TBD#397 madde 5). Satır sonusuz son satır şu an yazılıyor olabilir: o sorun değildir.
+pub const UNPARSABLE: &str = "ayrıştırılamayan satır";
+
+/// Tamam ama sayılamayan (ayrıştırılamayan ya da UTF-8 olmayan) satırın anlamı.
+pub fn unparsable() -> Line {
+    Line::Uncountable {
+        problem: UNPARSABLE,
+        kind: "usage.line",
+    }
+}
+
+/// Python `json.loads`un boşluk saydığı karakterler dışında bir şey var mı (boş satırda istek yoktur).
+fn blank(line: &str) -> bool {
+    line.bytes()
+        .all(|b| matches!(b, b' ' | b'\t' | b'\n' | b'\r'))
 }
 
 /// Python'un tam sayı basamak sınırı: daha uzununu `json.loads` ayrıştırmaz.
@@ -139,7 +158,7 @@ pub fn long_integer(line: &str) -> bool {
 /// Bir satırın anlamı.
 #[derive(Debug)]
 pub enum Line {
-    /// Kayıt değil: ayrıştırılamayan (yarım yazılmış) satır ya da nesne olmayan değer.
+    /// Kayıt değil: boş satır, satır sonusuz (yarım yazılmış) son satır ya da nesne olmayan değer.
     Ignored,
     /// Harcaması bilinemeyen satır: toplama güvenilmez (`problem`), günlük türü `kind`.
     Uncountable {
@@ -170,8 +189,9 @@ pub struct Charge {
     pub usd: Option<f64>,
 }
 
-/// `follow_model`: model çağırandan verilmedi, `task_start` kayıtlarından izlenir.
-pub fn read_line(line: &str, follow_model: bool) -> Line {
+/// `follow_model`: model çağırandan verilmedi, `task_start` kayıtlarından izlenir. `complete`: satır sonuyla bitiyor
+/// (ayrıştırılamıyorsa [`unparsable`]; satır sonusuz son satır yarım yazım sayılıp atlanır).
+pub fn read_line(line: &str, follow_model: bool, complete: bool) -> Line {
     if too_deep(line) {
         return Line::Uncountable {
             problem: "çok derin satır",
@@ -185,8 +205,11 @@ pub fn read_line(line: &str, follow_model: bool) -> Line {
         };
     }
     // Python `json.loads` eşlenmemiş vekili kabul eder: satır sayımdan düşmez.
-    let Ok((Json::Object(fields), _)) = Json::parse_lossy(line) else {
-        return Line::Ignored;
+    let fields = match Json::parse_lossy(line) {
+        Ok((Json::Object(fields), _)) => fields,
+        Ok(_) => return Line::Ignored,
+        Err(_) if complete && !blank(line) => return unparsable(),
+        Err(_) => return Line::Ignored,
     };
     if follow_model
         && py::is_str(fields.get("event"), "task_start")

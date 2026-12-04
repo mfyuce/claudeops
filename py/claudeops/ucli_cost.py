@@ -6,7 +6,10 @@ tablosu `review.ANTHROPIC_PRICES`, 1h yazma çarpanı 1,6 (= 2x / 1,25x), >100K 
 from __future__ import annotations
 
 import contextlib
+import math
 import os
+import sqlite3
+import stat
 import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
@@ -294,11 +297,158 @@ def cap_exceeded(now: Optional[float] = None, base: str = USAGE_DIR) -> bool:
 
 # Eşanlı başlatma rezervasyonu (P4-VERDICT #34): N oturum aynı anda açılırken hiçbiri henüz günlüğe harcama yazmadığından
 # hepsi tavan denetiminden geçerdi. Her başlatma kısa süreli (RESERVE_TTL) bir tahmini pay ayırır; sonraki başlatma
-# `bugün + başkalarının ayrılmış payı` ile denetlenir. Süreç içi (web sunucusu tek süreç, istek-başına thread).
+# `bugün + başkalarının ayrılmış payı` ile denetlenir. Paylar SÜREÇLER ARASI ortaktır (TBD#397 madde 4: panel, CLI ve Rust
+# `copsd` aynı tavanı paylaşır): yazma dizinindeki küçük SQLite deposu (`RESERVE_DB`, WAL, 0600; claudeops.db'ye DOKUNMAZ).
+# Payın ömrü süreçten bağımsızdır (başlatan CLI çıksa da oturum henüz harcama yazmamış olabilir): ölü sürecin payı da
+# yalnız TTL ile düşer. Tavan açıkken depo okunamaz/yazılamazsa başlatma REDDEDİLİR.
 RESERVE_USD = 1.0
 RESERVE_TTL = 120.0
+RESERVE_DB = ".reservations.db"      # `write_dir(base)` altında; `.jsonl` olmadığı için harcama taramasına girmez
+RESERVE_DB_VERSION = 1
+RESERVE_BUSY_S = 5.0                  # başka sürecin yazım kilidi en çok bu kadar beklenir (sonra ret)
+SHARE_STORE_PROBLEM = f"başlatma payı deposu kullanılamıyor: {RESERVE_DB}"
+SHARES_SCHEMA = ("CREATE TABLE IF NOT EXISTS shares (session TEXT PRIMARY KEY NOT NULL, usd REAL NOT NULL, "
+                 "until REAL NOT NULL, pid INTEGER NOT NULL)")      # Rust `real/ledger.rs::SHARES_SCHEMA` ile AYNI
 _RESERVE_LOCK = threading.Lock()
-_RESERVED: Dict[str, Tuple[float, float]] = {}      # oturum -> (usd, bitiş zamanı)
+_HELD_IN: Dict[str, str] = {}      # bu sürecin ayırdığı oturum -> deponun yolu (`release` doğru depoya gitsin)
+
+
+class _ShareStoreError(Exception):
+    """Pay deposu açılamadı, okunamadı ya da içeriği güvenilmez."""
+
+
+def _retry_locked(fn):
+    """`fn()`; SQLite meşgul/kilitli derse `RESERVE_BUSY_S` dolana dek kısa aralıkla yeniden dener. Gerekçe: yeni depoyu
+    aynı anda açan iki süreç WAL'a geçerken biri meşgul bekleyicisi çağrılmadan "database is locked" alabiliyor
+    (kilitlenme önleme; 16 eşzamanlı süreçte 640 açılışta 1)."""
+    deadline = time.monotonic() + RESERVE_BUSY_S
+    while True:
+        try:
+            return fn()
+        except sqlite3.OperationalError as e:
+            text = str(e).lower()
+            if ("locked" not in text and "busy" not in text) or time.monotonic() >= deadline:
+                raise
+            time.sleep(0.02)
+
+
+def reserve_db_path(base: str = USAGE_DIR) -> str:
+    return os.path.join(write_dir(base), RESERVE_DB)
+
+
+def _connect_shares(path: str, create: bool) -> Optional[sqlite3.Connection]:
+    """Depoya bağlanır (yoksa `create` ile 0600 kurulur, aksi None). Bağlantı (sembolik bağ), başkasına ait ya da normal
+    olmayan dosya, bilinmeyen şema sürümü `_ShareStoreError`."""
+    try:
+        if create:
+            os.makedirs(os.path.dirname(path), mode=0o700, exist_ok=True)
+        flags = os.O_RDWR | os.O_NOFOLLOW | os.O_NONBLOCK | os.O_NOCTTY | (os.O_CREAT if create else 0)
+        try:
+            fd = os.open(path, flags, 0o600)
+        except FileNotFoundError:
+            if create:
+                raise
+            return None
+        try:
+            st = os.fstat(fd)
+            if not stat.S_ISREG(st.st_mode) or st.st_uid != os.getuid():
+                raise _ShareStoreError("normal dosya değil ya da sahibi başka")
+            if st.st_mode & 0o077:
+                os.fchmod(fd, 0o600)
+        finally:
+            os.close(fd)
+        con = sqlite3.connect(path, timeout=RESERVE_BUSY_S, isolation_level=None)
+    except (OSError, sqlite3.Error) as e:
+        raise _ShareStoreError(str(e)) from e
+    try:
+        if str(_retry_locked(lambda: con.execute("PRAGMA journal_mode=WAL").fetchone()[0])).lower() != "wal":
+            raise _ShareStoreError("WAL açılamadı")
+        if con.execute("PRAGMA user_version").fetchone()[0] != RESERVE_DB_VERSION:
+            con.execute("BEGIN IMMEDIATE")      # ilk kurulum: iki süreç aynı anda kurmasın
+            try:
+                version = con.execute("PRAGMA user_version").fetchone()[0]
+                if version not in (0, RESERVE_DB_VERSION):
+                    raise _ShareStoreError(f"bilinmeyen şema sürümü {version}")
+                con.execute(SHARES_SCHEMA)
+                con.execute(f"PRAGMA user_version = {RESERVE_DB_VERSION}")
+                con.execute("COMMIT")
+            except BaseException:
+                con.execute("ROLLBACK")
+                raise
+        return con
+    except BaseException as e:
+        con.close()
+        if isinstance(e, sqlite3.Error):
+            raise _ShareStoreError(str(e)) from e
+        raise
+
+
+def _live_shares(con: sqlite3.Connection, now: float) -> Dict[str, Tuple[float, float]]:
+    """Açık işlem içinde: süresi dolanı siler, saati geri gitmiş (ya da bozuk) uzak bitişi `now + RESERVE_TTL`e çeker,
+    kalanları döndürür. Sayı olmayan, sonlu olmayan ya da eksi pay `_ShareStoreError` (sayılamayan pay "0" DEĞİLDİR)."""
+    con.execute("DELETE FROM shares WHERE until <= ?", (now,))
+    con.execute("UPDATE shares SET until = ? WHERE until > ?", (now + RESERVE_TTL, now + RESERVE_TTL))
+    out: Dict[str, Tuple[float, float]] = {}
+    for name, usd, until in con.execute("SELECT session, usd, until FROM shares"):
+        if (not isinstance(name, str) or isinstance(usd, bool) or not isinstance(usd, (int, float))
+                or not isinstance(until, (int, float)) or not math.isfinite(usd) or usd < 0):
+            raise _ShareStoreError("bozuk pay kaydı")
+        out[name] = (float(usd), float(until))
+    return out
+
+
+def reserved_shares(base: str = USAGE_DIR, now: Optional[float] = None) -> Dict[str, Tuple[float, float]]:
+    """Ortak depodaki geçerli paylar {oturum: (usd, bitiş)} (yalnız okur: süresi dolanı göstermez). Depo yoksa {}."""
+    t = time.time() if now is None else now
+    con = _connect_shares(reserve_db_path(base), create=False)
+    if con is None:
+        return {}
+    try:
+        rows = con.execute("SELECT session, usd, until FROM shares WHERE until > ?", (t,)).fetchall()
+    finally:
+        con.close()
+    return {n: (float(u), float(e)) for n, u, e in rows}
+
+
+def _drop_share(path: str, session_name: str) -> None:
+    """En iyi çaba: payı depodan siler (yoksa ya da silinemezse TTL ile düşer)."""
+    try:
+        con = _connect_shares(path, create=False)
+    except _ShareStoreError:
+        return
+    if con is None:
+        return
+    try:
+        con.execute("DELETE FROM shares WHERE session = ?", (session_name,))
+    except sqlite3.Error:
+        pass
+    finally:
+        con.close()
+
+
+def _take_share(base: str, session_name: str, today: float, cap: float, t: float) -> None:
+    """Tek yazım işleminde (süreçler arası kilit): başkalarının payını say, sığıyorsa bu payı yaz."""
+    path = reserve_db_path(base)
+    con = _connect_shares(path, create=True)
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        try:
+            others = sum(u for n, (u, _) in _live_shares(con, t).items() if n != session_name)
+            if today + others >= cap:
+                con.execute("COMMIT")      # süresi dolanların silinmesi kalsın
+                raise DailyCapExceeded(today + others, cap)
+            con.execute("INSERT OR REPLACE INTO shares (session, usd, until, pid) VALUES (?, ?, ?, ?)",
+                        (session_name, RESERVE_USD, t + RESERVE_TTL, os.getpid()))
+            con.execute("COMMIT")
+        except BaseException:
+            if con.in_transaction:
+                con.execute("ROLLBACK")
+            raise
+    except sqlite3.Error as e:
+        raise _ShareStoreError(str(e)) from e
+    finally:
+        con.close()
+    _HELD_IN[session_name] = path
 
 
 def _ledger_problem(now: float, base: str, write_mult: float) -> str:
@@ -332,12 +482,11 @@ def _ledger_problem(now: float, base: str, write_mult: float) -> str:
 
 def reserve(session_name: str, now: Optional[float] = None, base: str = USAGE_DIR) -> None:
     """Başlatma için RESERVE_USD ayır; tavan (bugün + başkalarının payı + bu pay) aşılıyorsa DailyCapExceeded; tavan
-    açıkken günlükler okunamıyor/bozuksa, ya da `settings.json`/tavan değeri bozuksa ValueError. Tavan yoksa (0) rezervasyon
-    tutulmaz. Aynı ad yeniden ayırırsa öncekinin yerine geçer."""
+    açıkken günlükler okunamıyor/bozuksa, pay deposu kullanılamıyorsa, ya da `settings.json`/tavan değeri bozuksa
+    ValueError. Tavan yoksa (0) pay tutulmaz. Aynı ad yeniden ayırırsa öncekinin yerine geçer. Paylar süreçler arası
+    ortaktır (`RESERVE_DB`)."""
     t = time.time() if now is None else now
     with _RESERVE_LOCK:
-        for k in [k for k, (_, exp) in _RESERVED.items() if exp <= t]:
-            del _RESERVED[k]
         s = state(t, base, use_cache=False)
         why = _ucli_cap_problem()
         if why:      # bilinemeyen tavan "tavan yok" DEĞİLDİR: kapalı yön
@@ -345,19 +494,22 @@ def reserve(session_name: str, now: Optional[float] = None, base: str = USAGE_DI
                              "(ucli_cost.daily_cap_usd: 0 = tavan yok ya da pozitif sayı)")
         cap = float(s["cap_usd"])
         if cap <= 0:
-            _RESERVED.pop(session_name, None)
+            _drop_share(_HELD_IN.pop(session_name, reserve_db_path(base)), session_name)
             return
         why = _ledger_problem(t, base, write_mult(ucli_cost_config()))
-        if why:      # sayılamayan harcama "tavanın altında" DEĞİLDİR: kapalı yön
-            raise ValueError(f"claude: günlük USD tavanı denetlenemiyor ({why}); ucli_usage günlüklerini düzelt ya da "
-                             "Ayarlar'dan ucli_cost.daily_cap_usd'yi kapat")
-        others = sum(u for k, (u, _) in _RESERVED.items() if k != session_name)
-        if s["today_usd"] + others >= cap:
-            raise DailyCapExceeded(s["today_usd"] + others, cap)
-        _RESERVED[session_name] = (RESERVE_USD, t + RESERVE_TTL)
+        if not why:
+            try:
+                _take_share(base, session_name, s["today_usd"], cap, t)
+                return
+            except _ShareStoreError:
+                why = SHARE_STORE_PROBLEM
+        # sayılamayan harcama ya da pay "tavanın altında" DEĞİLDİR: kapalı yön
+        raise ValueError(f"claude: günlük USD tavanı denetlenemiyor ({why}); ucli_usage günlüklerini düzelt ya da "
+                         "Ayarlar'dan ucli_cost.daily_cap_usd'yi kapat")
 
 
 def release(session_name: str) -> None:
-    """Başlatma başarısız olduysa payı hemen geri ver (yoksa TTL ile düşer)."""
-    with _RESERVE_LOCK:
-        _RESERVED.pop(session_name, None)
+    """Başlatma başarısız olduysa payı hemen geri ver (yoksa TTL ile düşer). Pay bu süreçte ayrıldıysa onun deposundan,
+    değilse varsayılan depodan silinir."""
+    path = _HELD_IN.pop(session_name, None) or reserve_db_path()
+    _drop_share(path, session_name)

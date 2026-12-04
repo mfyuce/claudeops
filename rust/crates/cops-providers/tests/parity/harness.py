@@ -38,7 +38,9 @@ def _no_network(*a, **kw):
 
 
 socket.getaddrinfo = socket.create_connection = _no_network
+socket.gethostbyname = socket.gethostbyname_ex = socket.gethostbyaddr = socket.getnameinfo = _no_network
 socket.socket.connect = socket.socket.connect_ex = _no_network
+socket.socket.sendto = socket.socket.sendmsg = _no_network
 
 FACTS = {}
 CALLS = {"popen": [], "run": [], "direct": []}
@@ -76,6 +78,43 @@ class _FakePopen:
 
 
 _REAL_RUN, _REAL_POPEN = subprocess.run, subprocess.Popen      # yalnız `g8_*` işlemleri: geçici ağaçtaki sahte betikler
+
+
+_SYSTEM_OK = ("/bin/sh",)      # G10 vakalarının satır içi betikleri (`/bin/sh -c`); çocuğun PATH'i yalnız geçici ağaç
+
+
+def _tree_exe(argv, kw):
+    """Gerçek alt süreç YALNIZ geçici ağaçtaki ikiliyi (ya da `_SYSTEM_OK`) çalıştırabilir (gerçek docker/ağ aracı değil):
+    `shell=True` yok, PATH'te bulunan ad da ağaçta olmalı, ağaçtaki bağ ağaç dışındaki `docker`a gidemez."""
+    if kw.get("shell") or isinstance(argv, (str, bytes)):
+        raise AssertionError(f"parite koşucusunda kabukla alt süreç: {argv!r}")
+    exe = os.fsdecode(kw.get("executable") or argv[0])
+    if "/" not in exe:
+        exe = shutil.which(exe, path=(kw.get("env") or os.environ).get("PATH", "")) or exe
+    exe = os.path.abspath(exe)
+    real = os.path.realpath(exe)
+    if exe in _SYSTEM_OK:
+        return
+    if not exe.startswith(_ROOT + "/") or (os.path.basename(real) == "docker" and not real.startswith(_ROOT + "/")):
+        raise AssertionError(f"parite koşucusunda geçici ağaç dışı ikili: {exe}")
+
+
+def _guarded_run(argv, *a, **kw):
+    _tree_exe(argv, kw)
+    return _REAL_RUN(argv, *a, **kw)
+
+
+class _GuardedPopen(_REAL_POPEN):
+    def __init__(self, argv, *a, **kw):
+        _tree_exe(argv, kw)
+        super().__init__(argv, *a, **kw)
+
+
+def _no_exec(*a, **kw):
+    raise AssertionError("parite koşucusunda alt süreç geçidi dışı çalıştırma")
+
+
+os.system = os.popen = os.posix_spawn = os.posix_spawnp = _no_exec
 subprocess.run = _fake_run
 subprocess.Popen = _FakePopen
 subprocess.call = subprocess.check_call = subprocess.check_output = _fake_run
@@ -110,6 +149,7 @@ import claudeops.providers.ucli_provider as ucli_p  # noqa: E402
 import claudeops.providers.copilot_provider as copilot_p  # noqa: E402
 import claudeops.providers.agy_provider as agy_p  # noqa: E402
 import claudeops.providers.codex_provider as codex_p  # noqa: E402
+import claudeops.commands.web_agents as web_agents  # noqa: E402
 from claudeops.providers.base import McpServerSpec, OneshotError  # noqa: E402
 
 assert "claudeops_enterprise" not in sys.modules, "eklenti yüklendi"
@@ -305,6 +345,11 @@ def op_build(a):
 
 def op_ucli_refusal(a):
     return [ucli_p.session_cap_refusal(service, model) for service, model in a["pairs"]]
+
+
+def op_ucli_start_block(a):
+    """Alt ajan kataloğu satırının açılış engeli (`web_agents._start_block`; panel ucunun kendisi değil)."""
+    return [web_agents._start_block(service, model) for service, model in a["pairs"]]
 
 
 def op_spawn(a):
@@ -954,7 +999,7 @@ class _RealProcesses:
     """Gerçek alt süreç (yalnız vaka ağacındaki sahte betik): `with` süresince sahteler kaldırılır."""
 
     def __enter__(self):
-        subprocess.run, subprocess.Popen = _REAL_RUN, _REAL_POPEN
+        subprocess.run, subprocess.Popen = _guarded_run, _GuardedPopen
 
     def __exit__(self, *exc):
         subprocess.run, subprocess.Popen = _fake_run, _FakePopen
@@ -1084,7 +1129,7 @@ def op_g8x_ledger(a):
     fakes = (ucli_cost.cap_exceeded, ucli_cost.state, ucli_cost.reserve)
     ucli_cost.cap_exceeded, ucli_cost.state, ucli_cost.reserve = _ORIG_COST
     ucli_cost.invalidate()
-    ucli_cost._RESERVED.clear()
+    ucli_cost._HELD_IN.clear()
     review._BAD_SEEN.clear()          # her vaka yeni süreç gibi
     mult = lambda: ucli_cost.write_mult()
     out = []
@@ -1120,8 +1165,16 @@ def op_g8x_ledger(a):
                     r = ucli_cost.reserve(args[0], args[1], base)
                 elif op == "release":
                     r = ucli_cost.release(args[0])
-                elif op == "held":
-                    r = list(ucli_cost._RESERVED)
+                elif op == "held":      # ortak depodaki paylar, süre dolumu uygulanmadan (Rust `reserved_sessions`)
+                    try:
+                        con = ucli_cost._connect_shares(ucli_cost.reserve_db_path(base), create=False)
+                    except ucli_cost._ShareStoreError:
+                        con = None      # Rust: okunamayan depo boş liste
+                    try:
+                        r = [n for (n,) in con.execute("SELECT session FROM shares ORDER BY rowid")] if con else []
+                    finally:
+                        if con:
+                            con.close()
                 elif op == "invalidate":
                     r = ucli_cost.invalidate()
                 elif op == "write":      # dosya ekle (önbellek davranışı)
@@ -1140,7 +1193,7 @@ def op_g8x_ledger(a):
     finally:
         ucli_cost.cap_exceeded, ucli_cost.state, ucli_cost.reserve = fakes
         ucli_cost.invalidate()
-        ucli_cost._RESERVED.clear()
+        ucli_cost._HELD_IN.clear()
     return out
 
 
@@ -1178,6 +1231,11 @@ def op_g8x_searxng(a):
     return {"urls": out, "diags": diags, "name": searxng.container_name()}
 
 
+def _in_real(call):
+    with _RealProcesses():
+        return call()
+
+
 def op_g8x_netguard(a):
     """Ağ engeli HÂLÂ tutuyor mu: sahtesi olmayan her çıkış yolu görünür hata vermeli."""
     import urllib.request as ur
@@ -1188,6 +1246,16 @@ def op_g8x_netguard(a):
         "urlopen": lambda: ur.urlopen("http://example.invalid/", timeout=0.2),
         "soket": lambda: socket.socket().connect(("127.0.0.1", 9)),
         "ad": lambda: socket.getaddrinfo("example.invalid", 80),
+        "ad-eski": lambda: socket.gethostbyname("example.invalid"),
+        "ad-ters": lambda: socket.getnameinfo(("127.0.0.1", 9), 0),
+        "udp": lambda: socket.socket(socket.AF_INET, socket.SOCK_DGRAM).sendto(b"x", ("127.0.0.1", 9)),
+        "unix-soket": lambda: socket.socket(socket.AF_UNIX).connect("/var/run/docker.sock"),
+        "docker": lambda: _in_real(lambda: subprocess.run(["/usr/bin/docker", "version"], capture_output=True, timeout=5)),
+        "docker-path": lambda: _in_real(lambda: subprocess.run(["docker", "version"], capture_output=True, timeout=5,
+                                                               env={"PATH": "/usr/bin:/bin"})),
+        "docker-popen": lambda: _in_real(lambda: subprocess.Popen(["/usr/bin/docker", "ps"]).wait(5)),
+        "kabuk": lambda: _in_real(lambda: subprocess.run("docker version", shell=True, timeout=5)),
+        "os-system": lambda: os.system("docker version"),
     }
     out = []
     for name, call in tries.items():
@@ -1219,7 +1287,7 @@ class _G10:
         self.saved = diaglog.diag_log, ucli_approval.time
         diaglog.diag_log = _ORIG_DIAG
         ucli_approval.time = types.SimpleNamespace(time=lambda: self.now)
-        subprocess.run, subprocess.Popen = _REAL_RUN, _REAL_POPEN
+        subprocess.run, subprocess.Popen = _guarded_run, _GuardedPopen
 
     def __exit__(self, *exc):
         subprocess.run, subprocess.Popen = _fake_run, _FakePopen

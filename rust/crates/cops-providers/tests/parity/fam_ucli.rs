@@ -5,7 +5,7 @@
 use crate::common::*;
 use crate::fam_build::{rs_build, spec_of};
 use crate::fam_model::with;
-use cops_providers::ucli::{session_cap_refusal, state_dir_for};
+use cops_providers::ucli::{session_cap_refusal, start_block, state_dir_for};
 use cops_providers::{BuildOutput, Cli};
 use serde_json::{json, Value};
 
@@ -1259,6 +1259,55 @@ fn rs_refusal(e: &Env, c: &Case) -> RsOut {
     })
 }
 
+/// `web_agents._start_block`: katalog satırının açılış engeli; denetim düşerse (ikili yok) boş + tanı olayı.
+fn rs_start_block(e: &Env, c: &Case) -> RsOut {
+    with(e, c, |p, _probe| {
+        let mut out = BuildOutput::default();
+        let blocks: Vec<Value> = c.args["pairs"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|pair| {
+                let s = |i: usize| pair[i].as_str().unwrap();
+                Value::Object(start_block(p, s(0), s(1), &mut out))
+            })
+            .collect();
+        let mut rs = RsOut::ret(json!(blocks));
+        rs.out = out;
+        rs
+    })
+}
+
+/// `fiyat-ret-*` durumlarının aynısı katalog satırı biçiminde (`blok-*`), artı ikilisi bulunamayan açılış.
+fn start_block_cases() -> Vec<Case> {
+    let mut v: Vec<Case> = refusal_cases()
+        .into_iter()
+        .map(|mut c| {
+            c.id = c.id.replacen("fiyat-ret-", "blok-", 1);
+            c.op = "ucli_start_block";
+            c
+        })
+        .collect();
+    let pairs = json!([
+        ["claude", "claude-nobody-9"],
+        ["openai", "nobody-knows-1"],
+        ["evren", "x"]
+    ]);
+    for (id, cap) in [("varsayilan", None), ("sifir", Some(json!(0)))] {
+        let mut c = Case::new(
+            format!("blok-ikili-yok-{id}"),
+            "ucli_start_block",
+            json!({"pairs": pairs}),
+        )
+        .env("PATH", "");
+        if let Some(cap) = cap {
+            c = c.settings_json(json!({"ucli_max_session_usd": cap}));
+        }
+        v.push(c);
+    }
+    v
+}
+
 fn refusal_cases() -> Vec<Case> {
     let pairs = json!([
         ["claude", "claude-sonnet-5-5"],
@@ -1311,6 +1360,7 @@ fn refusal_cases() -> Vec<Case> {
 pub fn run() {
     let mut r = Runner::new();
     r.run(refusal_cases(), &[], rs_refusal);
+    r.run(start_block_cases(), &[], rs_start_block);
     let cases = build_cases(&r.e);
     r.run(cases, &[], rs_build);
     let cases = opts_cases(&r.e);

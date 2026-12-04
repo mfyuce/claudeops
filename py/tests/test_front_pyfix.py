@@ -671,6 +671,14 @@ class P11OnUsesEffectiveExecStart(Env):
         self.assertEqual(f._front_listen("yedek:1"), "127.0.0.1:9000")
         self.assertIsNone(f.web_execstart("#ExecStart=a\n; ExecStart=b\nExecStartPre=c\n"))
 
+    def test_backslash_continued_execstart(self):
+        """systemd: satır sonundaki `\` sonraki satırı boşlukla ekler; aradaki yorum atlanır."""
+        unit = "[Service]\nExecStart=/x \\\n# not\n  claudeops web \\\n\t--port 9003\n"
+        self.assertEqual(f.web_execstart(unit), "/x claudeops web --port 9003")
+        self.assertEqual(f._effective_execstart(unit), "/x claudeops web --port 9003")
+        # yorum satırındaki `\` sonraki satırı yutmaz
+        self.assertEqual(f.web_execstart("# a \\\nExecStart=y\n"), "y")
+
     def test_later_dropin_without_execstart_is_fine(self):
         self.other("zz.conf", "[Service]\nEnvironment=A=1\n")
         rc, out = self.run_front("on")

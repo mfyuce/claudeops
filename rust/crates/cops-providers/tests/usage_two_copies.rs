@@ -429,7 +429,7 @@ fn the_review_budget_refuses_unreadable_files_and_directories() {
     let model = reviews.join("p/anthropic/claude-sonnet-5-5");
     fs::create_dir_all(&model).unwrap();
     let good = model.join("a.usage.jsonl");
-    fs::write(&good, format!("{{{USAGE}}}\nyarım {{\n")).unwrap();
+    fs::write(&good, format!("{{{USAGE}}}\n\n[1]\nyarım {{")).unwrap(); // satır sonusuz son satır yazılıyor olabilir
     let (one, none) = anthropic_spend(&root);
     assert!(one > 0.0 && none.is_none());
 
@@ -448,6 +448,13 @@ fn the_review_budget_refuses_unreadable_files_and_directories() {
     symlink(&good, model.join("dosya-bagi")).unwrap();
     fs::write(reviews.join("README"), "").unwrap();
     trusted();
+    fs::remove_file(&bad).unwrap();
+
+    // satır sonlu bozuk / UTF-8 olmayan satır sayılamaz (TBD#397 madde 5)
+    for data in [&b"{\"t\": 1}\nyar\xc4m {\n"[..], b"\xff\xfe\n"] {
+        fs::write(&bad, data).unwrap();
+        refused(&at("b.usage.jsonl: ayrıştırılamayan satır"));
+    }
     fs::remove_file(&bad).unwrap();
 
     symlink("b.usage.jsonl", &bad).unwrap();
@@ -569,4 +576,68 @@ fn random_logs_cost_the_same_in_both_copies() {
             .collect::<Vec<_>>()
             .join("\n")
     );
+}
+
+/// TBD#397 madde 5: satır sonlu ama ayrıştırılamayan ya da UTF-8 olmayan satır iki kopyada da toplamı güvenilmez kılar
+/// (öteki satırlar yine sayılır); boş satır, nesne olmayan değer ve satır sonusuz son satır sorun değildir (Python
+/// `test_rsprov_cost_unparsable.py`).
+#[test]
+fn a_complete_unparsable_line_is_uncountable_and_a_torn_tail_is_not() {
+    let root = tempfile::tempdir().unwrap();
+    let rel = "p/anthropic/claude-sonnet-5-5/a.usage.jsonl";
+    let file = root.path().join(rel);
+    fs::create_dir_all(file.parent().unwrap()).unwrap();
+    let reviews = root.path().to_string_lossy().into_owned();
+    let good = format!("{{\"t\": 1, {USAGE}}}\n");
+    let one = scan_usage(
+        {
+            fs::write(&file, &good).unwrap();
+            &file
+        },
+        "claude-sonnet-5-5",
+        0.0,
+        1.0,
+    )
+    .total;
+    let check = |middle: &[u8], tail: &[u8], want: Option<&str>| {
+        let mut data = good.clone().into_bytes();
+        data.extend_from_slice(middle);
+        data.extend_from_slice(good.as_bytes());
+        data.extend_from_slice(tail);
+        fs::write(&file, &data).unwrap();
+        let ledger = scan_usage(&file, "claude-sonnet-5-5", 0.0, 1.0);
+        assert_eq!(ledger.problem, want, "{middle:?} {tail:?}");
+        assert!((ledger.total - 2.0 * one).abs() < 1e-12, "{middle:?}");
+        assert_eq!(
+            anthropic_spend(&reviews).1,
+            want.map(|w| format!("{rel}: {w}")),
+            "{middle:?} {tail:?}"
+        );
+    };
+    for broken in [
+        &b"{\"t\": 5, \"usage\": {\"prompt_to\n"[..],
+        b"{bozuk}\n",
+        b"x\r\n",
+        b"{\"t\": 1}{\"t\": 2}\n",
+        b"\xff\xfe\n",
+    ] {
+        check(broken, b"", Some("ayrıştırılamayan satır"));
+    }
+    for fine in [
+        &b"\n"[..],
+        b"   \t\r\n",
+        b"[]\n",
+        b"5\n",
+        b"{\"usage\": null}\n",
+    ] {
+        check(fine, b"", None);
+    }
+    for torn in [
+        &b"{\"t\": 5, \"usage\": {\"prompt_to"[..],
+        b"{",
+        b"\xc4",
+        b"x\r",
+    ] {
+        check(b"", torn, None);
+    }
 }

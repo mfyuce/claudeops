@@ -24,6 +24,7 @@ pub mod state;
 
 use std::future::Future;
 use std::net::SocketAddr;
+use std::process::ExitCode;
 use std::sync::Arc;
 
 /// Kanca kurucusuna verilen, copsd'nin çözdüğü ayarlar.
@@ -41,6 +42,38 @@ pub const DEFAULT_UPSTREAM: &str = "127.0.0.1:28765";
 
 /// Derlenen kaynağın git commit'i (`build.rs`).
 pub const GIT_SHA: &str = env!("COPSD_GIT_SHA");
+
+/// `--help` metni (`name`: ikili adı); seçenekler [`run_with_hooks`] kullanan her ikilide aynıdır.
+fn usage(name: &str) -> String {
+    format!(
+        "{name}: claudeops ön sunucusu
+  --listen ADRES (127.0.0.1:8765)   --upstream ADRES (127.0.0.1:28765)
+  --secret-file --token-file --state-dir --mounts-file --db --metrics-db --instances YOL
+  --force-proxy-file YOL (SIGHUP ile yeniden okunur)   --tmux-socket AD (cops; yalnız yalıtılmış deneme)
+  --dist DİZİN (statik dosyalar)    --once    -h, --help    -V, --version"
+    )
+}
+
+/// İkili girişinin ortak başlangıç kuralları (`copsd` ve enterprise `copsd-ent`). `--help`/`-h` kullanım metnini,
+/// `--version`/`-V` `version_line`ı yan etkisiz yazar (dosya okunmaz, port açılmaz) ve `Some` döner: `main` hemen çıkmalı.
+/// Aksi halde `PATH`ten güvenilmeyen girdileri atar (P2-2) ve `None` döner.
+///
+/// `PATH` yazıldığı için tek iş parçacıklıyken çağrılmalı: tokio çalışma zamanı kurulmadan ÖNCE (`#[tokio::main]` içinden değil).
+pub fn process_prelude(name: &str, version_line: &str) -> Option<ExitCode> {
+    if std::env::args().any(|a| a == "--help" || a == "-h") {
+        println!("{}", usage(name));
+        return Some(ExitCode::SUCCESS);
+    }
+    if std::env::args().any(|a| a == "--version" || a == "-V") {
+        println!("{version_line}");
+        return Some(ExitCode::SUCCESS);
+    }
+    let dropped = cops_state::paths::secure_path_environ();
+    if !dropped.is_empty() {
+        eprintln!("{name}: PATH'ten güvenilmeyen girdiler atıldı: {dropped:?}");
+    }
+    None
+}
 
 /// Komut satırında `name` bayrağının değeri.
 pub fn arg(name: &str) -> Option<String> {

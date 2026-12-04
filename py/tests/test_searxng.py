@@ -371,12 +371,15 @@ class RealPortProbeTests(unittest.TestCase):
 # ── spawn yolu: ensure_search_url ───────────────────────────────────────────────────────────────────
 
 class EnsureFastPathTests(SxCase):
-    def test_a_healthy_remembered_port_answers_without_touching_docker(self):
+    def test_a_healthy_remembered_port_costs_one_inspect_and_no_state_write(self):
+        # TBD#397 madde 6: portun sahibi yalnız docker'dan bilinir; durum dosyası zaten doğruysa yeniden yazılmaz
+        self.docker.add(self.name, port=8888)
         self.save_state(port=8888)
-        self.listening.add(8888)
+        before = os.stat(sx._state_path()).st_mtime_ns
         self.assertEqual(sx.ensure_search_url("vc"), "http://127.0.0.1:8888/search")
-        self.assertEqual(self.docker.calls, [])
+        self.assertEqual(self.verbs(), ["container inspect"])
         self.assertEqual(self.events, [])
+        self.assertEqual(os.stat(sx._state_path()).st_mtime_ns, before)
 
     def test_the_address_shape_is_what_ucli_expects(self):
         self.assertEqual(sx.search_url(8891), "http://127.0.0.1:8891/search")
@@ -765,7 +768,7 @@ class EndToEndWithTheFakeTests(SxCase):
         self.assertTrue(sx.provision()["ok"])                      # ayrık süreç işini yaptı
         self.docker.calls.clear()
         self.assertEqual(sx.ensure_search_url("second"), "http://127.0.0.1:8888/search")
-        self.assertEqual(self.docker.calls, [])                    # hızlı yol: docker'a dokunmadı
+        self.assertEqual(self.verbs(), ["container inspect"])     # hızlı yol: yalnız portun sahibi soruldu
 
 
 # ── CLI / durum / durdur / sil ──────────────────────────────────────────────────────────────────────
