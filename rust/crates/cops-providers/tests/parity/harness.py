@@ -149,6 +149,7 @@ import claudeops.providers.ucli_provider as ucli_p  # noqa: E402
 import claudeops.providers.copilot_provider as copilot_p  # noqa: E402
 import claudeops.providers.agy_provider as agy_p  # noqa: E402
 import claudeops.providers.codex_provider as codex_p  # noqa: E402
+import claudeops.commands.web_agents as web_agents  # noqa: E402
 from claudeops.providers.base import McpServerSpec, OneshotError  # noqa: E402
 
 assert "claudeops_enterprise" not in sys.modules, "eklenti yüklendi"
@@ -344,6 +345,11 @@ def op_build(a):
 
 def op_ucli_refusal(a):
     return [ucli_p.session_cap_refusal(service, model) for service, model in a["pairs"]]
+
+
+def op_ucli_start_block(a):
+    """Alt ajan kataloğu satırının açılış engeli (`web_agents._start_block`; panel ucunun kendisi değil)."""
+    return [web_agents._start_block(service, model) for service, model in a["pairs"]]
 
 
 def op_spawn(a):

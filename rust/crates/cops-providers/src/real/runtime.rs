@@ -6,11 +6,20 @@
 //! Bağlayan uç (copsd `_start`): [`SpawnRuntime::probe`] + [`SpawnRuntime::launcher`] + [`SpawnRuntime::agy_sids`]
 //! (`ProcScan`) ile `SpawnDeps` kurar, [`crate::real::start::start`] çağırır (kilit + spawn + bekleme + pay iadesi), ayar
 //! kaydında [`SpawnRuntime::settings_saved`], canlı okumalarda [`SpawnRuntime::clock`] (`Zone::Local`).
+//!
+//! Onay defteri ([`SpawnRuntime::approvals`]) süreç başına tek ve bu günlüğe bağlı. Açılış kurtarması
+//! ([`SpawnRuntime::recover_approvals_at_boot`]) KOŞULSUZ değildir: yalnız onay sürdürmelerinin sahibi olan süreç,
+//! [`ResumeOwner`] kanıtıyla çağırır (bugün Python paneli sahip; copsd çağırmaz, bkz. [`crate::real::boot`]). Alt ajan
+//! kataloğunun açılış engeli: [`SpawnRuntime::catalog_start_block`].
 
 use crate::bg_work::{Clock as LiveClock, Zone};
 use crate::claude_resume::MetaCache;
 use crate::model_sources::ModelSources;
+use crate::probe::BuildOutput;
 use crate::probe::Paths;
+use crate::provider::Providers;
+use crate::real::approval::{ApprovalStore, RECOVER_MAX_AGE};
+use crate::real::boot::{recover_at_boot, BootRecovery, ResumeOwner};
 use crate::real::diaglog::DiagLog;
 use crate::real::docs::{DocAgySidStore, DocStore};
 use crate::real::help::HelpCache;
@@ -22,7 +31,10 @@ use crate::real::probe::{HomeProjects, ProjectDirs, RealDeps, RealProbe};
 use crate::real::searxng::{ManagedSearch, Provision};
 use crate::real::startup_desktop::X11Desktop;
 use crate::real::Env;
+use crate::settings::Settings;
 use crate::spawn_exec::{Launcher, SpawnTmux};
+use crate::ModelCatalog;
+use serde_json::{Map, Value};
 use std::sync::Arc;
 
 /// [`SpawnRuntime::build`] girdileri. Yalnız `paths`, `env`, `python` ve `docs` zorunlu.
@@ -68,6 +80,8 @@ pub struct SpawnRuntime {
     pub help: Arc<HelpCache>,
     pub models: Arc<ModelSources>,
     pub meta: Arc<MetaCache>,
+    /// Onay defteri (`ucli_approval`); reddedilen defter kilidi bu günlüğe.
+    pub approvals: Arc<ApprovalStore>,
     pub diag: DiagLog,
     paths: Paths,
     env: Env,
@@ -111,8 +125,10 @@ impl SpawnRuntime {
         let models = ModelSources::new(Arc::new(
             RealModelIo::new(&paths, env.clone(), docs.clone()).with_diag(sink.clone()),
         ));
+        let approvals = ApprovalStore::new(&paths).with_diag(Arc::new(diag.clone()));
         SpawnRuntime {
             ledger: Arc::new(ledger),
+            approvals: Arc::new(approvals),
             search: Arc::new(search),
             help: Arc::new(HelpCache::default().with_diag(sink)),
             models: Arc::new(models),
@@ -191,5 +207,35 @@ impl SpawnRuntime {
             diag: Arc::new(self.diag.clone()),
             parent_env: self.env.vars(),
         }
+    }
+
+    /// Panel açılışındaki `ucli_approval.recover_resuming()` (`web.py`): yalnız sürdürmelerin sahibi çağırır (kanıt
+    /// `owner`); canlı sürdürme varsa ya da süreç listesi okunamazsa koşmaz. Hata/atlama günlüğe; hiç panik/istisna yok.
+    pub fn recover_approvals_at_boot(&self, owner: &ResumeOwner) -> BootRecovery {
+        recover_at_boot(owner, &self.approvals, &self.diag, None, RECOVER_MAX_AGE)
+    }
+
+    /// `web_agents._start_block`: alt ajan kataloğu satırına eklenecek `startable`/`reason` (boş = engel yok). Gerçek
+    /// `RealProbe` (paylaşılan `--help` önbelleği) ile; tanı olayları bu günlüğe. `settings` panelin o anki ayarı.
+    pub fn catalog_start_block(
+        &self,
+        settings: &Settings,
+        service: &str,
+        model: &str,
+    ) -> Map<String, Value> {
+        let probe = self.probe();
+        let catalog = ModelCatalog::default();
+        let providers = Providers {
+            settings,
+            catalog: &catalog,
+            paths: &self.paths,
+            probe: &probe,
+        };
+        let mut out = BuildOutput::default();
+        let block = crate::ucli::start_block(&providers, service, model, &mut out);
+        for d in &out.diags {
+            crate::spawn_exec::DiagSink::log(&self.diag, d);
+        }
+        block
     }
 }

@@ -13,6 +13,7 @@
 
 pub mod agents;
 pub mod approval;
+pub mod boot;
 pub mod checks;
 pub mod diaglog;
 pub mod docs;

@@ -106,6 +106,31 @@ pub fn session_cap_refusal(
     Ok(unpriced_cap_reason(&argv).filter(|_| cx.has("--max-session-usd")))
 }
 
+/// `web_agents._start_block`: alt ajan model kataloğunun (`/api/agents/models`) bir satırına eklenen bilinen açılış engeli.
+/// Boş = engel yok; aksi halde `{"startable": false, "reason": <neden>}`. Denetim koşamazsa (ikili bulunamadı) model
+/// işaretlenmez, `ucli_agent_catalog_check_failed` (yalnız istisna sınıfı, Python `UcliError`) `out`a düşer: başlatma
+/// kendi hatasını yine verir. Panel ucunun geri kalanı (hizmet/anahtar/canlı model listesi, effort) burada YOK.
+pub fn start_block(
+    p: &Providers<'_>,
+    service: &str,
+    model: &str,
+    out: &mut BuildOutput,
+) -> Map<String, Value> {
+    let mut block = Map::new();
+    match session_cap_refusal(p, service, model, out) {
+        Ok(Some(reason)) if !reason.is_empty() => {
+            block.insert("startable".into(), Value::Bool(false));
+            block.insert("reason".into(), Value::String(reason));
+        }
+        Ok(_) => {}
+        Err(_) => out.diag(
+            "ucli_agent_catalog_check_failed",
+            vec![("model", json!(model)), ("error", json!("UcliError"))],
+        ),
+    }
+    block
+}
+
 /// Uç noktanın `/models` sonucu.
 #[derive(Debug, Clone, Default)]
 pub struct LiveModels {
