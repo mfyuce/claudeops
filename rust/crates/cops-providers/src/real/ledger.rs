@@ -532,18 +532,19 @@ pub const SHARES_SCHEMA: &str =
 pub const SHARE_STORE_PROBLEM: &str = "başlatma payı deposu kullanılamıyor: .reservations.db";
 
 /// Pay deposu açılamadı, okunamadı ya da içeriği güvenilmez (`ucli_cost._ShareStoreError`).
+/// İçindeki metin yalnız tanı içindir (testler yazdırır); ret nedeni dışarıya [`SHARE_STORE_PROBLEM`] olarak çıkar.
 #[derive(Debug)]
-struct StoreError;
+struct StoreError(#[cfg_attr(not(test), allow(dead_code))] String);
 
 impl From<rusqlite::Error> for StoreError {
-    fn from(_: rusqlite::Error) -> StoreError {
-        StoreError
+    fn from(e: rusqlite::Error) -> StoreError {
+        StoreError(format!("sqlite: {e}"))
     }
 }
 
 impl From<io::Error> for StoreError {
-    fn from(_: io::Error) -> StoreError {
-        StoreError
+    fn from(e: io::Error) -> StoreError {
+        StoreError(format!("io: {e}"))
     }
 }
 
@@ -565,6 +566,42 @@ pub(crate) fn retry_locked<T>(
                 std::thread::sleep(Duration::from_millis(20));
             }
             other => return other,
+        }
+    }
+}
+
+/// Hata metnine adımı ekler (tanı).
+fn at(step: &'static str) -> impl Fn(rusqlite::Error) -> StoreError {
+    move |e| StoreError(format!("{step}: sqlite: {e}"))
+}
+
+/// `ucli_cost._install_schema`: ilk kurulum, tek yazım işleminde (iki süreç aynı anda kurmasın). Kilit alınınca sürüm
+/// yeniden okunur: bu arada başkası kurduysa hiçbir şey YAZILMAZ, işlem geri alınır. Gerekçe: yeni depoyu aynı anda açan
+/// N süreç sürümü 0 görüp sıraya girer; her biri kurulumu yeniden yazsaydı her biri bir `fsync`li COMMIT yapar, en sondaki
+/// N COMMIT boyunca bekler ve disk yükünde [`RESERVE_BUSY`]i aşıp reddedilirdi (16 açılışta 15'i, 857f05c4 testi).
+fn install_schema(con: &Connection) -> Result<(), StoreError> {
+    con.execute_batch("BEGIN IMMEDIATE")
+        .map_err(at("kurulum kilidi"))?;
+    let setup = (|| {
+        let found = con
+            .query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0))
+            .map_err(at("kilitli sürüm okuma"))?;
+        if found == RESERVE_DB_VERSION {
+            return Ok(false); // başkası kurdu
+        }
+        if found != 0 {
+            return Err(StoreError(format!("bilinmeyen şema sürümü {found}")));
+        }
+        con.execute_batch(SHARES_SCHEMA).map_err(at("şema"))?;
+        con.execute_batch(&format!("PRAGMA user_version = {RESERVE_DB_VERSION}"))
+            .map_err(at("sürüm yazma"))?;
+        Ok(true)
+    })();
+    match setup {
+        Ok(true) => con.execute_batch("COMMIT").map_err(at("kurulum COMMIT")),
+        other => {
+            let _ = con.execute_batch("ROLLBACK");
+            other.map(|_| ())
         }
     }
 }
@@ -596,7 +633,7 @@ fn connect_shares(path: &Path, create: bool) -> Result<Option<Connection>, Store
     let meta = file.metadata()?;
     // SAFETY: `getuid` her zaman başarılı, argümansız sistem çağrısı.
     if !meta.is_file() || meta.uid() != unsafe { libc::getuid() } {
-        return Err(StoreError);
+        return Err(StoreError("normal dosya değil ya da başkasının".into()));
     }
     if meta.mode() & 0o077 != 0 {
         file.set_permissions(fs::Permissions::from_mode(0o600))?;
@@ -605,33 +642,21 @@ fn connect_shares(path: &Path, create: bool) -> Result<Option<Connection>, Store
     let con = Connection::open_with_flags(
         path,
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )?;
-    con.busy_timeout(RESERVE_BUSY)?;
+    )
+    .map_err(at("açılış"))?;
+    con.busy_timeout(RESERVE_BUSY).map_err(at("busy_timeout"))?;
     let mode: String = retry_locked(RESERVE_BUSY, || {
         con.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))
-    })?;
+    })
+    .map_err(at("WAL geçişi"))?;
     if !mode.eq_ignore_ascii_case("wal") {
-        return Err(StoreError);
+        return Err(StoreError(format!("journal_mode={mode}")));
     }
-    let version =
-        |con: &Connection| con.query_row("PRAGMA user_version", [], |r| r.get::<_, i64>(0));
-    if version(&con)? != RESERVE_DB_VERSION {
-        // ilk kurulum: iki süreç aynı anda kurmasın
-        con.execute_batch("BEGIN IMMEDIATE")?;
-        let setup = (|| {
-            let found = version(&con)?;
-            if found != 0 && found != RESERVE_DB_VERSION {
-                return Err(StoreError);
-            }
-            con.execute_batch(SHARES_SCHEMA)?;
-            con.execute_batch(&format!("PRAGMA user_version = {RESERVE_DB_VERSION}"))?;
-            con.execute_batch("COMMIT")?;
-            Ok(())
-        })();
-        if setup.is_err() {
-            let _ = con.execute_batch("ROLLBACK");
-        }
-        setup?;
+    let version: i64 = con
+        .query_row("PRAGMA user_version", [], |r| r.get(0))
+        .map_err(at("sürüm okuma"))?;
+    if version != RESERVE_DB_VERSION {
+        install_schema(&con)?;
     }
     Ok(Some(con))
 }
@@ -654,14 +679,16 @@ fn live_shares(con: &Connection, now: f64) -> Result<Vec<(String, f64, f64)>, St
     let mut out = Vec::new();
     while let Some(row) = rows.next()? {
         let name = match row.get_ref(0)? {
-            ValueRef::Text(t) => std::str::from_utf8(t).map_err(|_| StoreError)?.to_string(),
-            _ => return Err(StoreError),
+            ValueRef::Text(t) => std::str::from_utf8(t)
+                .map_err(|_| StoreError("UTF-8 olmayan oturum adı".into()))?
+                .to_string(),
+            _ => return Err(StoreError("metin olmayan oturum adı".into())),
         };
         let usd = number(row.get_ref(1)?).filter(|u| u.is_finite() && *u >= 0.0);
         let until = number(row.get_ref(2)?);
         match (usd, until) {
             (Some(usd), Some(until)) => out.push((name, usd, until)),
-            _ => return Err(StoreError),
+            _ => return Err(StoreError("geçersiz pay ya da bitiş".into())),
         }
     }
     Ok(out)
@@ -682,7 +709,7 @@ fn take_share(
     cap: f64,
     now: f64,
 ) -> Result<Taken, StoreError> {
-    let con = connect_shares(path, true)?.ok_or(StoreError)?;
+    let con = connect_shares(path, true)?.ok_or_else(|| StoreError("depo yok".into()))?;
     con.execute_batch("BEGIN IMMEDIATE")?;
     let done = (|| {
         let others = live_shares(&con, now)?
@@ -918,7 +945,7 @@ impl CostLedger {
                 cap_usd: cap,
             }),
             // sayılamayan pay "tavanın altında" DEĞİLDİR: kapalı yön
-            Err(StoreError) => Err(CostRefusal::Unverifiable(SHARE_STORE_PROBLEM.into())),
+            Err(StoreError(_)) => Err(CostRefusal::Unverifiable(SHARE_STORE_PROBLEM.into())),
         }
     }
 
@@ -1005,6 +1032,40 @@ mod tests {
         assert!(other.is_err() && calls == 1);
     }
 
+    /// Kurulumu başkası bitirmişse kilidi alan ikinci kurucu hiçbir şey yazmaz (COMMIT yok: gözlemcinin `data_version`ı
+    /// değişmez); kurulmamış depoda yazar, bilinmeyen sürümde ret (Python `test_a_finished_setup_is_not_rewritten`).
+    #[test]
+    fn a_finished_setup_is_not_rewritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join(RESERVE_DB);
+        let observer = connect_shares(&path, true).unwrap().unwrap();
+        let data_version = || {
+            observer
+                .query_row("PRAGMA data_version", [], |r| r.get::<_, i64>(0))
+                .unwrap()
+        };
+        let before = data_version();
+        let late = connect_shares(&path, false).unwrap().unwrap();
+        install_schema(&late).unwrap();
+        assert_eq!(data_version(), before, "kurulu depoya yeniden yazıldı");
+        assert!(late.is_autocommit(), "işlem açık kaldı");
+        late.execute_batch("PRAGMA user_version = 7").unwrap();
+        let Err(StoreError(why)) = install_schema(&late) else {
+            panic!("bilinmeyen sürüm kabul edildi");
+        };
+        assert!(why.contains("bilinmeyen şema sürümü 7"), "{why}");
+        assert!(late.is_autocommit());
+        let fresh_dir = tempfile::tempdir().unwrap();
+        let fresh = fresh_dir.path().join(RESERVE_DB);
+        fs::File::create(&fresh).unwrap();
+        let con = Connection::open(&fresh).unwrap();
+        install_schema(&con).unwrap();
+        let v: i64 = con
+            .query_row("PRAGMA user_version", [], |r| r.get(0))
+            .unwrap();
+        assert_eq!(v, RESERVE_DB_VERSION);
+    }
+
     /// Yeni depoyu aynı anda ilk kez açan defterler (gerçek SQLite, iş parçacığı başına ayrı bağlantı) kilit yüzünden
     /// reddedilmez.
     #[test]
@@ -1012,17 +1073,26 @@ mod tests {
         for _ in 0..20 {
             let dir = tempfile::tempdir().unwrap();
             let path = dir.path().join(RESERVE_DB);
-            let failed = std::sync::atomic::AtomicUsize::new(0);
+            let failed = Mutex::new(Vec::new());
             std::thread::scope(|s| {
                 for _ in 0..16 {
                     s.spawn(|| {
-                        if connect_shares(&path, true).is_err() {
-                            failed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        let t = std::time::Instant::now();
+                        if let Err(StoreError(why)) = connect_shares(&path, true) {
+                            failed
+                                .lock()
+                                .unwrap()
+                                .push(format!("{why} ({:?})", t.elapsed()));
                         }
                     });
                 }
             });
-            assert_eq!(failed.into_inner(), 0);
+            let failed = failed.into_inner().unwrap();
+            assert!(
+                failed.is_empty(),
+                "{} / 16 açılış reddedildi: {failed:#?}",
+                failed.len()
+            );
         }
     }
 }
