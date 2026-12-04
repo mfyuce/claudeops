@@ -547,6 +547,28 @@ impl From<io::Error> for StoreError {
     }
 }
 
+/// `ucli_cost._retry_locked`: SQLite meşgul/kilitli derse `wait` dolana dek 20 ms aralıkla yeniden dener. Yeni depoyu aynı
+/// anda açan iki süreçten biri WAL'a geçerken meşgul bekleyicisi çağrılmadan `SQLITE_BUSY` alabilir (kilitlenme önleme).
+pub(crate) fn retry_locked<T>(
+    wait: Duration,
+    mut f: impl FnMut() -> rusqlite::Result<T>,
+) -> rusqlite::Result<T> {
+    let deadline = std::time::Instant::now() + wait;
+    loop {
+        match f() {
+            Err(rusqlite::Error::SqliteFailure(e, _))
+                if matches!(
+                    e.code,
+                    rusqlite::ErrorCode::DatabaseBusy | rusqlite::ErrorCode::DatabaseLocked
+                ) && std::time::Instant::now() < deadline =>
+            {
+                std::thread::sleep(Duration::from_millis(20));
+            }
+            other => return other,
+        }
+    }
+}
+
 /// `ucli_cost._connect_shares`: depoya bağlanır (yoksa `create` ile 0600 kurulur, aksi None). Bağlantı (sembolik bağ),
 /// başkasına ait ya da normal olmayan dosya, bilinmeyen şema sürümü hata.
 fn connect_shares(path: &Path, create: bool) -> Result<Option<Connection>, StoreError> {
@@ -585,7 +607,9 @@ fn connect_shares(path: &Path, create: bool) -> Result<Option<Connection>, Store
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )?;
     con.busy_timeout(RESERVE_BUSY)?;
-    let mode: String = con.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))?;
+    let mode: String = retry_locked(RESERVE_BUSY, || {
+        con.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))
+    })?;
     if !mode.eq_ignore_ascii_case("wal") {
         return Err(StoreError);
     }
@@ -940,5 +964,65 @@ impl crate::real::probe::CostGate for CostLedger {
 
     fn release(&self, session: &str) {
         CostLedger::release(self, session)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn busy() -> rusqlite::Error {
+        rusqlite::Error::SqliteFailure(
+            rusqlite::ffi::Error::new(rusqlite::ffi::SQLITE_BUSY),
+            Some("database is locked".into()),
+        )
+    }
+
+    /// Anlık kilit yeniden denenir, kalıcı kilit süre dolunca, başka hata hemen döner (Python
+    /// `test_a_transient_lock_while_switching_to_wal_is_retried`).
+    #[test]
+    fn a_transient_lock_is_retried_and_a_lasting_one_gives_up() {
+        let mut left = 3;
+        let got = retry_locked(Duration::from_secs(5), || {
+            if left > 0 {
+                left -= 1;
+                return Err(busy());
+            }
+            Ok(7)
+        });
+        assert_eq!((got.ok(), left), (Some(7), 0));
+        let start = std::time::Instant::now();
+        assert!(retry_locked(Duration::from_millis(200), || Err::<(), _>(busy())).is_err());
+        assert!(
+            start.elapsed() >= Duration::from_millis(200)
+                && start.elapsed() < Duration::from_secs(3)
+        );
+        let mut calls = 0;
+        let other = retry_locked(Duration::from_secs(5), || {
+            calls += 1;
+            Err::<(), _>(rusqlite::Error::InvalidQuery)
+        });
+        assert!(other.is_err() && calls == 1);
+    }
+
+    /// Yeni depoyu aynı anda ilk kez açan defterler (gerçek SQLite, iş parçacığı başına ayrı bağlantı) kilit yüzünden
+    /// reddedilmez.
+    #[test]
+    fn many_first_openers_of_a_new_store_all_get_in() {
+        for _ in 0..20 {
+            let dir = tempfile::tempdir().unwrap();
+            let path = dir.path().join(RESERVE_DB);
+            let failed = std::sync::atomic::AtomicUsize::new(0);
+            std::thread::scope(|s| {
+                for _ in 0..16 {
+                    s.spawn(|| {
+                        if connect_shares(&path, true).is_err() {
+                            failed.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+                        }
+                    });
+                }
+            });
+            assert_eq!(failed.into_inner(), 0);
+        }
     }
 }
