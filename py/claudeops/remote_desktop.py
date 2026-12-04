@@ -79,6 +79,12 @@ PID_FILE = os.path.join(CLAUDEOPS_DIR, "remote_desktop.pid")
 # 0600 dosyada restart sonrası sahiplenme için saklanır.
 TOKEN_FILE = os.path.join(CLAUDEOPS_DIR, "remote_desktop.token")
 
+# Daemon stdout+stderr günlüğü (token içermez: token yalnız ortamda). 1 MiB'ı aşarsa bir sonraki start()'ta `.1`e devrilir.
+# Yol çağrı anında TOKEN_FILE'ın dizininden türetilir (token/pid ile aynı durum dizini; testler tek yamayla yönlendirir).
+LOG_NAME = "remote_desktop.log"
+LOG_MAX_BYTES = 1024 * 1024
+X11_SOCKET_DIR = "/tmp/.X11-unix"
+
 _lock = threading.Lock()
 _token: Optional[str] = None
 _proc: Optional[subprocess.Popen] = None
@@ -271,6 +277,95 @@ def _resolve_binary(manifest: Optional[str] = None) -> Optional[Path]:
     return new if new.exists() else None
 
 
+def _log_path() -> str:
+    return os.path.join(os.path.dirname(TOKEN_FILE), LOG_NAME)
+
+
+def _open_log():
+    """Daemon çıktısı için günlük dosyası (append, 0600). (fd, başlangıç ofseti) döner; açılamazsa (None, 0): çağıran DEVNULL'a düşer.
+    Boyut LOG_MAX_BYTES'ı aşmışsa eskisi `.1`e taşınır (tek nesil)."""
+    path = _log_path()
+    try:
+        try:
+            if os.stat(path).st_size > LOG_MAX_BYTES:
+                os.replace(path, path + ".1")
+        except FileNotFoundError:
+            pass
+        fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_APPEND, 0o600)
+        try:
+            os.fchmod(fd, 0o600)
+            return fd, os.fstat(fd).st_size
+        except OSError:
+            os.close(fd)
+            raise
+    except OSError:
+        return None, 0
+
+
+def _log_tail(offset: int = 0, lines: int = 3) -> str:
+    """Günlüğün `offset`ten (bu koşunun başlangıcı) sonraki son `lines` satırı; okunamazsa/boşsa ""."""
+    try:
+        with open(_log_path(), "rb") as f:
+            f.seek(max(0, offset))
+            data = f.read(64 * 1024)
+    except OSError:
+        return ""
+    rows = [r.strip() for r in data.decode("utf-8", "replace").splitlines() if r.strip()]
+    return "\n".join(rows[-lines:])
+
+
+def _with_log(msg: str, offset: int) -> str:
+    tail = _log_tail(offset)
+    return f"{msg}\ndaemon günlüğü ({_log_path()}):\n{tail}" if tail else msg
+
+
+def _systemd_user_env() -> dict:
+    """`systemctl --user show-environment` çıktısı (KEY=VALUE). Kısa zaman aşımı; her hata yutulur ({})."""
+    try:
+        r = subprocess.run(["systemctl", "--user", "show-environment"], capture_output=True, text=True, timeout=3.0)
+    except Exception:       # en iyi çaba: systemctl yok/asılı/sahte Popen (testler) hiçbir zaman start()'ı düşürmez
+        return {}
+    if r.returncode != 0:
+        return {}
+    out = {}
+    for line in (r.stdout or "").splitlines():
+        k, sep, v = line.partition("=")
+        if sep and k in ("DISPLAY", "XAUTHORITY") and v:
+            out[k] = v
+    return out
+
+
+def _first_x_display() -> Optional[str]:
+    """`/tmp/.X11-unix/X<n>` soketlerinden ilk kullanılabilir (yazılabilir) olanın `:<n>` adı; yoksa None."""
+    try:
+        names = os.listdir(X11_SOCKET_DIR)
+    except OSError:
+        return None
+    nums = sorted(int(n[1:]) for n in names if n.startswith("X") and n[1:].isdigit())
+    for n in nums:
+        if os.access(os.path.join(X11_SOCKET_DIR, f"X{n}"), os.W_OK):
+            return f":{n}"
+    return None
+
+
+def _child_env(token: str) -> dict:
+    """Daemon ortamı: os.environ + token. Servis grafik oturumdan ÖNCE başladıysa (reboot) DISPLAY/XAUTHORITY yoktur: eksik olanı
+    systemd kullanıcı ortamından, DISPLAY hâlâ yoksa ilk X soketinden doldur. os.environ'da VAR olan değer ASLA ezilmez."""
+    env = dict(os.environ)
+    missing = [k for k in ("DISPLAY", "XAUTHORITY") if not env.get(k)]
+    if missing:
+        sysenv = _systemd_user_env()
+        for k in missing:
+            if sysenv.get(k):
+                env[k] = sysenv[k]
+    if not env.get("DISPLAY"):
+        d = _first_x_display()
+        if d:
+            env["DISPLAY"] = d
+    env["UZAKGOZ_TOKEN"] = token
+    return env
+
+
 def status() -> dict:
     with _lock:
         _adopt_if_orphaned()
@@ -333,19 +428,29 @@ def start(port: Optional[int] = None) -> dict:
         if held:                           # başka bir süreç portu tutuyor: onu "başarılı start" saymayız (review uzops 9 Kas)
             return {"ok": False, "error": f"port {port} başka bir süreç tarafından kullanılıyor"}
         token = secrets.token_hex(32)
+        env = _child_env(token)
+        if not env.get("DISPLAY"):
+            # Ekran yakalayan daemon X olmadan istemci bağlanınca sessizce ölür (3 Ara: reboot sonrası servis DISPLAY'siz başlamıştı).
+            return {"ok": False, "error": "X ekranı (DISPLAY) bulunamadı: servis ortamında, systemd kullanıcı ortamında ve /tmp/.X11-unix'te yok; grafik oturum açık mı?"}
         try:
             _write_token_file(token)
         except OSError as e:
             return {"ok": False, "error": f"token dosyası yazılamadı: {e.__class__.__name__}"}
-        proc = subprocess.Popen(
-            # `--input`: uzakgoz 0.3.0'dan beri fare/klavye enjeksiyonu varsayılan KAPALI (aksi halde panelde "Kontrolü Al"
-            # sessizce çalışmaz); panelin kendi kapısı (Kontrolü Al düğmesi) zaten girdiyi ayrıca açar. Eski ikili fazla
-            # argümanı yok sayar (yalnız PORT'u okur).
-            # Token YALNIZ ortamda (argv başka kullanıcılara /proc'tan görünür).
-            [str(binary), str(port), "--input"],
-            stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, stdin=subprocess.DEVNULL,
-            env={**os.environ, "UZAKGOZ_TOKEN": token},
-        )
+        log_fd, log_off = _open_log()
+        try:
+            proc = subprocess.Popen(
+                # `--input`: uzakgoz 0.3.0'dan beri fare/klavye enjeksiyonu varsayılan KAPALI (aksi halde panelde "Kontrolü Al"
+                # sessizce çalışmaz); panelin kendi kapısı (Kontrolü Al düğmesi) zaten girdiyi ayrıca açar. Eski ikili fazla
+                # argümanı yok sayar (yalnız PORT'u okur).
+                # Token YALNIZ ortamda (argv başka kullanıcılara /proc'tan görünür). Çıktı günlüğe (token içermez), DEVNULL değil.
+                [str(binary), str(port), "--input"],
+                stdout=log_fd if log_fd is not None else subprocess.DEVNULL,
+                stderr=subprocess.STDOUT if log_fd is not None else subprocess.DEVNULL,
+                stdin=subprocess.DEVNULL, env=env,
+            )
+        finally:
+            if log_fd is not None:
+                os.close(log_fd)                # çocuk kendi kopyasını taşır
         _proc, _port, _token = proc, port, token
 
         deadline = time.monotonic() + PORT_WAIT_SECONDS
@@ -353,7 +458,7 @@ def start(port: Optional[int] = None) -> dict:
             if proc.poll() is not None:
                 _proc, _port = None, None
                 _clear_token()
-                return {"ok": False, "error": f"uzakgoz hemen çöktü (exit={proc.returncode})"}
+                return {"ok": False, "error": _with_log(f"uzakgoz hemen çöktü (exit={proc.returncode})", log_off)}
             if _port_open(port) and proc.poll() is None:      # port bizim çocuğumuzun: çocuk hâlâ canlı
                 _write_pid_file(proc.pid, port)
                 return {"ok": True, "port": port}
@@ -370,7 +475,7 @@ def start(port: Optional[int] = None) -> dict:
                 proc.wait(timeout=2.0)
         except OSError:
             pass
-        return {"ok": False, "error": "uzakgoz port'u açmadı (timeout)"}
+        return {"ok": False, "error": _with_log("uzakgoz port'u açmadı (timeout)", log_off)}
 
 
 def stop() -> dict:

@@ -5,7 +5,9 @@ import os
 import re
 import shlex
 import subprocess
+import threading
 import time
+from collections import OrderedDict
 from datetime import datetime
 from pathlib import Path
 from typing import Any, Dict, FrozenSet, List, Optional, Sequence, Tuple
@@ -247,7 +249,7 @@ def _safe_mtime(p: Path) -> float:
 
 def jsonl_path_for(cwd: str, sid: Optional[str]) -> Optional[Path]:
     """`sid` biliniyorsa (--resume ile başladıysa) TAM o dosyanın yolu —
-    `_transcript_lines`'ın "aynı cwd'yi paylaşan session'lar mtime tahminiyle
+    `_rows_newest_first`ın "aynı cwd'yi paylaşan session'lar mtime tahminiyle
     karışabilir" düzeltmesini (bkz. o docstring) dışarıya da açar. `web.py`'nin
     `_compact()`'i 2026-09-14'e kadar bunun yerine düz `find_latest_jsonl(cwd)`
     kullanıyordu — aynı cwd'de birden fazla session çalışırken (COMPACT HATASI,
@@ -684,6 +686,142 @@ def _is_real_user_text(content) -> bool:
     if isinstance(content, list):
         return not any(isinstance(b, dict) and b.get("type") == "tool_result" for b in content)
     return False
+
+
+def _history_entry(d: Dict[str, Any]) -> Optional[Dict[str, str]]:
+    """Transkript satırının sohbet geçmişindeki karşılığı, geçmişe girmiyorsa None. `last_exchange`in süzgeçleriyle AYNI
+    kurallar (sidechain/isMeta/tool_result-only hariç, boş metin hariç)."""
+    t = d.get("type")
+    if t == "system" and d.get("subtype") == "compact_boundary":
+        # Compaction öncesi mesajlar dosyada durur (arşiv yok, TBD#89): sınır yalnız
+        # bir işaret; "text" = "tetikleyen, öncesi token" (arayüz etiketi kendi diliyle).
+        meta = d.get("compactMetadata")
+        if not isinstance(meta, dict):
+            meta = {}
+        return {"role": "boundary", "text": f"{meta.get('trigger', '')}, {meta.get('preTokens', '')}"}
+    if d.get("isSidechain"):
+        return None
+    if t == "user" and d.get("isCompactSummary"):
+        role = "summary"
+    elif t == "assistant":
+        role = "assistant"
+    elif t == "user" and not d.get("isMeta") and _is_real_user_text(_row_content(d)):
+        role = "user"
+    else:
+        return None
+    text = _extract_text(_row_content(d))
+    return {"role": role, "text": text} if text else None
+
+
+# ── transkript okuma (29 Kas yuhem askısı) ──────────────────────────────────────────────────────────────────
+# Panel yoklamaları (`/api/session/facts`, sohbet görünümü) her çağrıda dosyanın TAMAMINI sözlüklere ayrıştırıyordu:
+# 254 MB'lik canlı transkriptte çağrı başına 1,1 GB bellek ve saniyeler; eşzamanlı yoklamalar üst üste binip paneli
+# askıya aldı. Son mesajlar dosya SONUNDAN okunur; tam geçiş artımlıdır (yalnız eklenen satırlar ayrıştırılır).
+
+_BACK_CHUNK_BYTES = 262_144
+_ANCHOR_BYTES = 64
+_HISTORY_CACHE_MAX = 8
+
+
+def _parse_row(raw: bytes) -> Optional[Dict[str, Any]]:
+    """Ham satır → satır sözlüğü. None = yok sayılır (boş ya da bozuk/aşırı derin JSON); `{}` = okunamayan satır: içeriği
+    yok, yeri belli (bozuk bayt ya da nesne olmayan JSON; bkz. `last_message_role`)."""
+    text = raw.decode("utf-8", "surrogateescape").strip()
+    if not text:
+        return None
+    try:
+        text.encode("utf-8")     # bozuk bayt (ör. yazım sürerken yarım kalan karakter) yalnız KENDİ satırını okunamaz kılar
+    except UnicodeEncodeError:
+        return {}
+    try:
+        row = _jsonbound.loads(text)
+    except (ValueError, RecursionError):     # bozuk, aşırı derin ya da dev sayılı satır
+        return None
+    return row if isinstance(row, dict) else {}
+
+
+def _lines_newest_first(path: Path):
+    """Dosyanın satırları SONDAN başa (bayt). Bellekte yalnız bir parça ve o anki satır tutulur."""
+    with open(path, "rb") as f:
+        pos = f.seek(0, os.SEEK_END)
+        held: List[bytes] = []        # başı henüz okunmamış satırın parçaları, sondan başa
+        while pos > 0:
+            size = min(_BACK_CHUNK_BYTES, pos)
+            pos -= size
+            f.seek(pos)
+            pieces = f.read(size).split(b"\n")
+            if len(pieces) == 1:
+                held.append(pieces[0])
+                continue
+            held.append(pieces[-1])
+            yield from reversed(b"".join(reversed(held)).splitlines())     # `\r` de satır sonudur (metin kipi gibi)
+            for piece in reversed(pieces[1:-1]):
+                yield from reversed(piece.splitlines())
+            held = [pieces[0]]
+        yield from reversed(b"".join(reversed(held)).splitlines())
+
+
+class _History:
+    """Bir transkriptin geçmiş girdileri + nereye kadar okunduğu."""
+
+    def __init__(self):
+        self.lock = threading.Lock()
+        self.reset()
+
+    def reset(self):
+        self.ident = None          # (aygıt, inode)
+        self.seen = (0, 0)         # son okumadaki (boyut, mtime_ns)
+        self.offset = 0            # tamamlanmış satırların sonu
+        self.anchor = b""          # offset öncesi son baytlar: dosya yeniden yazılmışsa tutmaz
+        self.entries: List[Dict[str, str]] = []
+
+
+_HISTORY_CACHE: "OrderedDict[str, _History]" = OrderedDict()
+_HISTORY_GUARD = threading.Lock()
+
+
+def _history_of(path: Path) -> List[Dict[str, str]]:
+    """`path`in geçmiş girdileri (kopya). Aynı dosyayı aynı anda tek iş parçacığı okur. OSError çağırana gider."""
+    key = str(path)
+    with _HISTORY_GUARD:
+        h = _HISTORY_CACHE.pop(key, None) or _History()
+        _HISTORY_CACHE[key] = h
+        while len(_HISTORY_CACHE) > _HISTORY_CACHE_MAX:
+            _HISTORY_CACHE.popitem(last=False)
+    with h.lock, open(path, "rb") as f:
+        st = os.fstat(f.fileno())
+        ident, seen = (st.st_dev, st.st_ino), (st.st_size, st.st_mtime_ns)
+        keep = h.ident == ident and st.st_size >= h.offset and not (st.st_size == h.seen[0] and seen != h.seen)
+        if keep and h.anchor:
+            f.seek(h.offset - len(h.anchor))
+            keep = f.read(len(h.anchor)) == h.anchor
+        if not keep:
+            h.reset()
+        f.seek(h.offset)
+        pending = b""
+        try:
+            for raw in f:
+                if not raw.endswith(b"\n"):
+                    pending = raw          # yazımı süren son satır: döner ama işlenmiş sayılmaz
+                    break
+                h.entries.extend(_entries_of(raw))
+                h.offset += len(raw)
+                h.anchor = (h.anchor + raw[-_ANCHOR_BYTES:])[-_ANCHOR_BYTES:]
+        except OSError:
+            h.reset()
+            raise
+        h.ident, h.seen = ident, seen
+        return [dict(e) for e in h.entries] + _entries_of(pending)
+
+
+def _entries_of(line: bytes) -> List[Dict[str, str]]:
+    out = []
+    for part in line.splitlines():
+        row = _parse_row(part)
+        entry = _history_entry(row) if row else None
+        if entry:
+            out.append(entry)
+    return out
 
 
 # `claude --help` çıktısı, (yol, mtime_ns, boyut) başına (ucli_client.chat_help_text ile AYNI disiplin): bayrak
@@ -1200,45 +1338,33 @@ class ClaudeProvider(CliProvider):
     def cyclable_modes(self) -> List[str]:
         return CYCLABLE_MODES
 
-    def _transcript_lines(self, cwd: str, sid: Optional[str]) -> List[dict]:
-        """`last_exchange`/`full_history`'nin PAYLAŞTIĞI adım: doğru jsonl'ı bul + parse
-        edilmiş satırları döndür (bulunamazsa/okunamazsa boş liste — 'desteklenmiyor'
-        ile 'henüz mesaj yok' ayrımı ÇAĞIRAN tarafın işi, burada değil).
+    def _rows_newest_first(self, cwd: str, sid: Optional[str]):
+        """`last_exchange`/`last_message_role`in PAYLAŞTIĞI adım: doğru jsonl'ı bul, satırlarını SONDAN başa ayrıştırarak
+        ver (dosya yoksa/okunamazsa hiç satır yok: 'desteklenmiyor' ile 'henüz mesaj yok' ayrımı ÇAĞIRAN tarafın işi).
 
         sid biliniyorsa (--resume ile başladıysa) TAM o dosya — aynı cwd'de birden fazla
         session paylaşıyorsa find_latest_jsonl (mtime) yanlış dosyayı seçebilir. sid yoksa
         (--new fresh start, Faz 2'nin varsayılanı) mtime fallback şart."""
         path = jsonl_path_for(cwd, sid)
         if path is None:
-            return []
+            return
         try:
-            lines = []
-            # Bozuk bayt (ör. yazım sürerken yarım kalan çok baytlı karakter) yalnız KENDİ satırını okunamaz kılar.
-            with path.open(encoding="utf-8", errors="surrogateescape") as f:
-                for raw in f:
-                    raw = raw.strip()
-                    if not raw:
-                        continue
-                    try:
-                        raw.encode("utf-8")
-                    except UnicodeEncodeError:
-                        lines.append({})        # okunamayan satır: içeriği yok, yeri belli (bkz. `last_message_role`)
-                        continue
-                    try:
-                        row = _jsonbound.loads(raw)
-                    except (ValueError, RecursionError):     # bozuk, aşırı derin ya da dev sayılı satır
-                        continue
-                    lines.append(row if isinstance(row, dict) else {})
-            return lines
+            for raw in _lines_newest_first(path):
+                row = _parse_row(raw)
+                if row is not None:
+                    yield row
         except OSError:
-            return []
+            return
 
     def last_message_role(self, cwd: str, sid: Optional[str]) -> Optional[str]:
-        # Son satır okunamıyorsa rol BİLİNMİYOR: takılma tespiti öncekine bakıp oturumu öldürüp yeniden açmasın.
-        rows = self._transcript_lines(cwd, sid)
-        if rows and rows[-1] == {}:
-            return None
-        return super().last_message_role(cwd, sid)
+        for i, row in enumerate(self._rows_newest_first(cwd, sid)):
+            # Son satır okunamıyorsa rol BİLİNMİYOR: takılma tespiti öncekine bakıp oturumu öldürüp yeniden açmasın.
+            if i == 0 and row == {}:
+                return None
+            entry = _history_entry(row)
+            if entry:
+                return entry["role"]
+        return None
 
     def last_exchange(self, cwd: str, sid: Optional[str]) -> Optional[Dict[str, str]]:
         # NOT: aşağıdaki "bulamadım" dallarının hepsi None DEĞİL boş dict döner —
@@ -1248,20 +1374,15 @@ class ClaudeProvider(CliProvider):
         # sağlar (canlı bulundu: taze/boş bir session "bu CLI için sohbet görünümü
         # henüz yok" diye yanlış mesaj gösteriyordu — claude'un kendisi destekliyor,
         # sadece bu session'da henüz içerik yok).
-        empty = {"user": "", "assistant": ""}
-        lines = self._transcript_lines(cwd, sid)
-        ai = None
-        for i in range(len(lines) - 1, -1, -1):
-            d = lines[i]
+        rows = self._rows_newest_first(cwd, sid)      # tek geçiş: assistant bulunur, sonra ONDAN ÖNCEKİ user
+        for d in rows:
             if d.get("type") == "assistant" and not d.get("isSidechain"):
-                ai = i
+                assistant_text = _extract_text(_row_content(d))
                 break
-        if ai is None:
-            return empty
-        assistant_text = _extract_text(_row_content(lines[ai]))
+        else:
+            return {"user": "", "assistant": ""}
         user_text = ""
-        for i in range(ai - 1, -1, -1):
-            d = lines[i]
+        for d in rows:
             # Sıkıştırma özeti kullanıcının mesajı değildir (`full_history`de `summary`).
             if d.get("type") != "user" or d.get("isSidechain") or d.get("isMeta") or d.get("isCompactSummary"):
                 continue
@@ -1269,6 +1390,7 @@ class ClaudeProvider(CliProvider):
             if _is_real_user_text(content):
                 user_text = _extract_text(content)
                 break
+        rows.close()
         return {"user": user_text, "assistant": assistant_text}
 
     def extra_file_roots(self, cwd: str) -> List[Tuple[str, str]]:
@@ -1277,35 +1399,15 @@ class ClaudeProvider(CliProvider):
         return [("claude-transcripts", os.path.join(PROJECTS_DIR, _encode_cwd(cwd)))]
 
     def full_history(self, cwd: str, sid: Optional[str]) -> Optional[List[Dict[str, str]]]:
-        # `last_exchange`'in tek-son-çift filtreleriyle AYNI kurallar (sidechain/isMeta/
-        # tool_result-only hariç, boş metin hariç) — sadece SADECE SONUNCUYU almak yerine
-        # sırayla HEPSİNİ biriktiriyor.
-        out: List[Dict[str, str]] = []
-        for d in self._transcript_lines(cwd, sid):
-            t = d.get("type")
-            if t == "system" and d.get("subtype") == "compact_boundary":
-                # Compaction öncesi mesajlar dosyada durur (arşiv yok, TBD#89): sınır yalnız
-                # bir işaret; "text" = "tetikleyen, öncesi token" (arayüz etiketi kendi diliyle).
-                meta = d.get("compactMetadata")
-                if not isinstance(meta, dict):
-                    meta = {}
-                out.append({"role": "boundary",
-                            "text": f"{meta.get('trigger', '')}, {meta.get('preTokens', '')}"})
-            elif t == "user" and d.get("isCompactSummary") and not d.get("isSidechain"):
-                text = _extract_text(_row_content(d))
-                if text:
-                    out.append({"role": "summary", "text": text})
-            elif t == "assistant" and not d.get("isSidechain"):
-                text = _extract_text(_row_content(d))
-                if text:
-                    out.append({"role": "assistant", "text": text})
-            elif t == "user" and not d.get("isSidechain") and not d.get("isMeta"):
-                content = _row_content(d)
-                if _is_real_user_text(content):
-                    text = _extract_text(content)
-                    if text:
-                        out.append({"role": "user", "text": text})
-        return out
+        # `last_exchange`'in tek-son-çift filtreleriyle AYNI kurallar (`_history_entry`) — sadece SADECE SONUNCUYU
+        # almak yerine sırayla HEPSİNİ biriktiriyor.
+        path = jsonl_path_for(cwd, sid)
+        if path is None:
+            return []
+        try:
+            return _history_of(path)
+        except OSError:
+            return []
 
     def sid_for_stopped_session(self, cwd: str, session_name: str) -> Optional[str]:
         """Durmuş session'ın konuşması = jsonl'ın başındaki `customTitle`'ı bu session'ın adı
