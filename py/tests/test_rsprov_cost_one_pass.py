@@ -157,6 +157,34 @@ def _random_line(rng):
     return json.dumps(rec).encode()
 
 
+def _put_share(base, name, usd, until):
+    """Başka bir sürecin ayırdığı pay (ortak depoya doğrudan)."""
+    con = ucli_cost._connect_shares(ucli_cost.reserve_db_path(base), create=True)
+    try:
+        con.execute("INSERT OR REPLACE INTO shares (session, usd, until, pid) VALUES (?, ?, ?, 1)", (name, usd, until))
+    finally:
+        con.close()
+
+
+def _shares(base):
+    try:
+        return sorted(ucli_cost.reserved_shares(base, NOW).items())
+    except ucli_cost._ShareStoreError:
+        return "depo okunamadı"
+
+
+def _drop_store(base):
+    try:
+        path = ucli_cost.reserve_db_path(base)
+    except OSError:
+        return
+    for suffix in ("", "-wal", "-shm"):
+        try:
+            os.remove(path + suffix)
+        except OSError:
+            pass
+
+
 def _good_line(ms, tokens=100_000):
     return json.dumps({"t": ms, "usage": {"input_tokens": tokens, "output_tokens": 10}}).encode()
 
@@ -198,7 +226,8 @@ class _Tree(unittest.TestCase):
 
     def reset(self):
         ucli_cost.invalidate()
-        ucli_cost._RESERVED.clear()
+        ucli_cost._HELD_IN.clear()
+        _drop_store(self.base)
         rv._BAD_SEEN.clear()
         self.events.clear()
         self.clock[0] = NOW
@@ -214,14 +243,14 @@ class _Tree(unittest.TestCase):
     def run_gate(self, gate, others=()):
         self.reset()
         for name, usd in others:
-            ucli_cost._RESERVED[name] = (usd, NOW + 60)
+            _put_share(self.base, name, usd, NOW + 60)
         try:
             gate("s")
             outcome = ("ok",)
         except ValueError as e:
             outcome = (type(e).__name__, str(e), getattr(e, "today_usd", None), getattr(e, "cap_usd", None))
         # `repr`: kayan nokta bit bit, NaN de karşılaştırılabilir
-        return repr((outcome, sorted(ucli_cost._CACHE.items()), sorted(ucli_cost._RESERVED.items()), self.events))
+        return repr((outcome, sorted(ucli_cost._CACHE.items()), _shares(self.base), self.events))
 
     def old(self, others=()):
         with mock.patch.object(rv, "_scan_usage", _old_scan):
@@ -260,7 +289,7 @@ class EveryLogIsReadOnce(_Tree):
     def test_allowed_start(self):
         self.full_tree()
         self.assertEqual(self.opens(lambda: up._claude_service_flags(["ucli"], "s")), self.WANT)
-        self.assertEqual(list(ucli_cost._RESERVED), ["s"])
+        self.assertEqual(list(ucli_cost.reserved_shares(self.base, NOW)), ["s"])
 
     def test_refused_over_the_cap(self):
         self.full_tree()
@@ -292,7 +321,7 @@ class EveryLogIsReadOnce(_Tree):
         with mock.patch.object(time, "time", ticking):
             self.assertEqual(self.opens(lambda: up._claude_service_flags(["ucli"], "s")), self.WANT)
         # payın ömrü eskisi gibi rezervasyon anından sayılır (taramanın saati değil)
-        self.assertEqual(ucli_cost._RESERVED["s"][1], self.clock[0] + ucli_cost.RESERVE_TTL)
+        self.assertEqual(ucli_cost.reserved_shares(self.base, NOW)["s"][1], self.clock[0] + ucli_cost.RESERVE_TTL)
 
     def test_credit_period_skips_files_written_before_it(self):
         self.full_tree()

@@ -39,10 +39,10 @@ class _Dir(unittest.TestCase):
             self.addCleanup(p.stop)
         rv._BAD_SEEN.clear()
         ucli_cost.invalidate()
-        ucli_cost._RESERVED.clear()
+        ucli_cost._HELD_IN.clear()
         self.addCleanup(rv._BAD_SEEN.clear)
         self.addCleanup(ucli_cost.invalidate)
-        self.addCleanup(ucli_cost._RESERVED.clear)
+        self.addCleanup(ucli_cost._HELD_IN.clear)
 
     def put(self, data, *parts):
         path = os.path.join(*(parts or (self.base, "a.jsonl")))
@@ -84,7 +84,7 @@ class LineLimit(_Dir):
         with self.cap(100.0), self.assertRaises(ValueError) as cm:
             ucli_cost.reserve("s", base=self.base)
         self.assertIn("çok uzun satır", str(cm.exception))
-        self.assertEqual(ucli_cost._RESERVED, {})
+        self.assertEqual(ucli_cost.reserved_shares(self.base), {})
         with self.cap(0.0):
             ucli_cost.reserve("s", base=self.base)
 

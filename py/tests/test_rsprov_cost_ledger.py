@@ -29,9 +29,9 @@ class _Ledger(unittest.TestCase):
         p.start()
         self.addCleanup(p.stop)
         ucli_cost.invalidate()
-        ucli_cost._RESERVED.clear()
+        ucli_cost._HELD_IN.clear()
         self.addCleanup(ucli_cost.invalidate)
-        self.addCleanup(ucli_cost._RESERVED.clear)
+        self.addCleanup(ucli_cost._HELD_IN.clear)
 
     def put(self, name, data):
         path = os.path.join(self.base, name)
@@ -80,7 +80,7 @@ class InvalidCountsNeverLowerTheSpend(_Ledger):
                 ucli_cost.reserve("s", base=self.base)
             self.assertNotIsInstance(cm.exception, ucli_cost.DailyCapExceeded)
             self.assertIn("denetlenemiyor", str(cm.exception))
-            self.assertEqual(ucli_cost._RESERVED, {})
+            self.assertEqual(ucli_cost.reserved_shares(self.base), {})
         with self.cap(0.0):
             ucli_cost.reserve("s", base=self.base)      # tavan kapalı: denetim yok
 
