@@ -528,6 +528,7 @@ DEFS["model_usage.py"] = [
 
 _LEFT = "I:leftovers.rs::golden_leftovers"
 _HOGS = "I:leftovers.rs::golden_cpu_hogs"
+_SOCKS = "I:sockets.rs::golden_sockets"
 
 DEFS["orphan_watch.py"] = [
     ok("MIN_AGE_S", "leftovers.rs::MIN_AGE_S", f"{_LEFT} I:leftovers.rs::old_unknown_cli_flagged_young_and_known_not",
@@ -548,10 +549,24 @@ DEFS["orphan_watch.py"] = [
     ok("scan_cpu_hogs", "leftovers.rs::scan_cpu_hogs leftovers.rs::CpuSample",
        f"{_HOGS} I:leftovers.rs::pid_reuse_not_counted U:leftovers.rs::samples_use_python_json_shape",
        "aşama 1; örnek tablosunu kalıcılaştırmak çağıranın işi, `Err`de eski tablo korunmalı"),
-    oos("SOCKET_PREFIXES KILLABLE_PREFIXES _sock_dir _pid_alive _server_alive scan_sockets scan_sockets::re1",
-        "tmux soketi taraması: sınıflandırma aşama 2, yıkıcı adımlar (unlink, kill-server) aşama 3", T7),
+    ok("SOCKET_PREFIXES", "leftovers.rs::SOCKET_PREFIXES",
+       f"U:leftovers.rs::main_and_default_sockets_match_no_prefix {_SOCKS}", "aşama 2"),
+    ok("KILLABLE_PREFIXES", "leftovers.rs::KILLABLE_PREFIXES", f"I:sockets.rs::live_owner_dead_old_reported_or_kill_candidate {_SOCKS}",
+       "aşama 2; yalnız aday listesi"),
+    ok("_sock_dir", "leftovers.rs::default_sock_dir", "I:sockets.rs::real_probe_is_read_only",
+       "aşama 2; yoklama aynı kökü TMUX_TMPDIR ile alır (sapma 17)"),
+    ok("_pid_alive", "leftovers.rs::scan_sockets",
+       "I:sockets.rs::young_or_owner_alive_not_reported I:sockets.rs::unreadable_owner_status_counts_as_alive",
+       "aşama 2; sinyal 0 yerine ProcFs::access != Gone (sapma 18)"),
+    ok("_server_alive", "leftovers.rs::classify_probe leftovers.rs::tmux_probe leftovers.rs::Server",
+       "I:sockets.rs::probe_classification_is_tri_state I:sockets.rs::golden_server_probe I:sockets.rs::real_probe_is_read_only",
+       "aşama 2; salt okur"),
+    ok("scan_sockets scan_sockets::re1", "leftovers.rs::scan_sockets leftovers.rs::owner_pid leftovers.rs::SocketsReport",
+       f"{_SOCKS} U:leftovers.rs::owner_pid_from_trailing_digits I:sockets.rs::main_and_foreign_sockets_ignored_and_never_probed",
+       "aşama 2: yalnız sınıflandırma; unlink ve kill-server adımları aşama 3 (kapsam dışı: yıkıcı adım periyodik iş "
+       "Rust'a taşınınca, T7)"),
     oos("_pane_pids", "pane pid'leri `leftovers::ProcsInput.panes` ile enjekte edilir; tmux'a sormak çağıranın işi", T7),
-    oos("check", "iki taramayı birleştiren giriş; soket taraması (aşama 2) ve periyodik iş taşınınca", T7),
+    oos("check", "iki taramayı birleştiren giriş; yıkıcı adımlar (aşama 3) ve periyodik iş taşınınca", T7),
 ]
 
 DEFS["paths.py"] = [
@@ -812,6 +827,19 @@ CASES["test_orphan_watch.py"] = [
          "I:leftovers.rs::chrome_native_host_and_app_server_ignored I:leftovers.rs::app_server_child_skipped"),
 ]
 
+CASES["test_orphan_watch.py"] += [
+    t_ok("Sockets.test_dead_server_socket_deleted", "I:sockets.rs::dead_server_socket_is_candidate_and_stays",
+         "Rust silmez, aday listeler (silme aşama 3)"),
+    t_ok("Sockets.test_unknown_server_state_leaves_socket",
+         "I:sockets.rs::unknown_server_state_is_listed_not_a_candidate I:sockets.rs::probe_classification_is_tri_state"),
+    t_oos("Sockets.test_failed_kill_server_keeps_socket", "kill-server sonucu: yıkıcı adım aşama 3", T7),
+    t_ok("Sockets.test_live_server_owner_dead_old_reported_not_killed Sockets.test_usage_socket_killed_and_removed",
+         "I:sockets.rs::live_owner_dead_old_reported_or_kill_candidate", "Rust kapatmaz/silmez (aşama 3)"),
+    t_ok("Sockets.test_young_or_owner_alive_not_reported", "I:sockets.rs::young_or_owner_alive_not_reported"),
+    t_ok("Sockets.test_main_and_foreign_sockets_ignored",
+         "I:sockets.rs::main_and_foreign_sockets_ignored_and_never_probed U:leftovers.rs::main_and_default_sockets_match_no_prefix"),
+]
+
 CASES["test_cpu_hogs.py"] = [
     t_ok("Hogs.test_hog_detected_after_window", "I:leftovers.rs::hog_detected_after_window"),
     t_ok("Hogs.test_short_window_keeps_old_sample_and_no_alarm",
@@ -989,7 +1017,7 @@ FILES = {
                             "dosya yok artık Python'da da None, Python düzeltildi: 43753998)",
                             f"{T1}; {T4}"),
     "orch_store_db": (_PATHS, f"{W0A}; {T7}"),
-    "orphan_watch": ("tmux soketi taraması (aşama 2-3) ve periyodik iş `Job`", T7),
+    "orphan_watch": ("yıkıcı soket adımları (aşama 3) ve periyodik iş `Job`", T7),
     "paths_isolation": (_PATHS, W0A),
     "proc08_model_switch_no_blind_enter": ("canlı model değiştirme tuşları", T4),
     "provider_live_context": ("`live_context` satır alanı", T1),
@@ -1517,7 +1545,7 @@ live_model_effort:17:c5a05da63a
 model_usage:3:46df4bab8c
 needs_ho_transcript:4:270118e250
 orch_store_db:5:647ecdf3af
-orphan_watch:9:b384b680af
+orphan_watch:2:da9275ecbe
 paths_isolation:10:3768547fa3
 proc08_model_switch_no_blind_enter:3:7cba6c87a9
 provider_live_context:7:8fdef1d7cc

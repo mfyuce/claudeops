@@ -1,14 +1,14 @@
 //! Salt okunur deneme/parite ikilisi.
 //!   cops-procscan list [--no-cpu] [--base AD] [--json]   (`cops list` çıktısı)
 //!   cops-procscan scan [--no-cpu]                        (süreç alanları, JSON)
-//!   cops-procscan leftovers                              (sahipsiz CLI süreçleri, pane kümesi boş; JSON)
+//!   cops-procscan leftovers                              (sahipsiz CLI süreçleri, pane kümesi boş; soket adayları; JSON)
 //!   cops-procscan usage TRANSKRIPT.jsonl                 (token toplamı, JSON)
 //!   cops-procscan needs-ho DURUM_DIZINI CWD [TRANSKRIPT] (devir sinyalleri, JSON; git'i yalnız okur)
 
 // Ders H5: üretim yolunda panik yok (testler hariç).
 #![cfg_attr(not(test), deny(clippy::unwrap_used, clippy::expect_used, clippy::panic))]
 
-use cops_procscan::leftovers::{scan_procs, ProcsInput};
+use cops_procscan::leftovers::{default_sock_dir, scan_procs, scan_sockets, tmux_probe, ProcsInput};
 use cops_procscan::needs_ho::{handover_done, has_real_user_turn, repo_dirty, repo_untracked_count, NeedsHo};
 use cops_procscan::status::{OrphanTracker, Probe};
 use cops_procscan::transcript::jsonl_path_for;
@@ -74,7 +74,13 @@ fn run(args: &[String], out: &mut impl Write) -> std::io::Result<bool> {
                 now: now.as_secs_f64(),
             },
         )?;
-        writeln!(out, "{}", json!(report))?;
+        // salt okur: yalnız aday listesi
+        let sockets = scan_sockets(&cfg, &default_sock_dir(cfg.uid), now.as_secs_f64(), &mut |name| {
+            tmux_probe("/tmp".as_ref(), name)
+        })?;
+        let mut doc = json!(report);
+        doc["sockets"] = json!(sockets);
+        writeln!(out, "{doc}")?;
         return Ok(true);
     }
     let (mut no_cpu, mut as_json, mut base) = (false, false, None);

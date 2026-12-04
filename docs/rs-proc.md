@@ -15,11 +15,11 @@ Durum (26 Kas 2026 gece, birleştirme kapısı turu sonrası): kod, testler, alt
 | `tmux_backend.is_tmux_backed`, `web._ucli_flags/_usage_total/_process_started_at` | `status.rs` |
 | `claude_provider._encode_cwd/jsonl_path_for` | `transcript.rs` |
 | `paths.parse_proc_stat/proc_ppid` | `procfs.rs` |
-| `orphan_watch.scan_procs/scan_cpu_hogs` (aşama 1) | `leftovers.rs` |
+| `orphan_watch.scan_procs/scan_cpu_hogs` (aşama 1), `scan_sockets/_server_alive` sınıflandırması (aşama 2) | `leftovers.rs` |
 
 **Sağlayıcı satırları (`mapping.py` `CHAT`, `LIVE`, `RESUME`):** sohbet geçmişi okuma, transkriptten model/effort ve önbellek yaşı, `session_file_sid`/`resolve_resume_id` bu crate'in kapsamı dışında; izi `rs/prov` (dal `rs/prov` `docs/rs-prov.md` G2, G3 taşındı; G1 açık, 26 Kas `7ce46ef9`), canlı uca bağlama T1/T4. Eski "T1, cops onayı bekler" varsayımı bununla kalktı. Tabloda T2/T4/T7 yazan başka sağlayıcı satırlarının saf kısmını da `rs/prov` sahipleniyor olabilir: orada onun tablosu geçerli, buradaki iz canlı bağlantıyı gösterir.
 
-İkili (salt okur): `cops-procscan list|ls [--json] [--no-cpu] [--base AD]`, `scan [--no-cpu]` (çıktıda ayrıca `diag`, `agy_learned`), `leftovers` (sahipsiz CLI süreçleri; pane kümesi boş verilir), `usage DOSYA`, `needs-ho DURUM_DIZINI CWD [JSONL]` (tek yazımı yok; git'i yalnız okur).
+İkili (salt okur): `cops-procscan list|ls [--json] [--no-cpu] [--base AD]`, `scan [--no-cpu]` (çıktıda ayrıca `diag`, `agy_learned`), `leftovers` (sahipsiz CLI süreçleri, pane kümesi boş verilir; `sockets` altında soket aday listeleri, `tmux list-sessions` dışında komut yok), `usage DOSYA`, `needs-ho DURUM_DIZINI CWD [JSONL]` (tek yazımı yok; git'i yalnız okur).
 
 ## Ölçüm
 - `cargo test -p cops-procscan`: **84 test** (50 birim, 24 sahte `/proc`, 6 altın vektör, 2 gerçek süreç, 1 alt süreç yaşam döngüsü, 1 git); `clippy --all-targets -D warnings` ve `fmt --check` temiz (26 Kas gece, birleştirme kapısı turu sonrası).
@@ -59,6 +59,11 @@ Durum (26 Kas 2026 gece, birleştirme kapısı turu sonrası): kod, testler, alt
 14. Eşsiz vekil kaçışı (`\ud800`): Python dizgide aynen tutar, Rust dizgisi tutamaz; `py::json` onu U+FFFD yapar (satır ya da dosya düşmesin diye, KASITLI). Sonuç: yalnız vekilleri farklı iki dizgi Rust'ta eşitlenir. Ölçüldü (27 Kas): `message.id`si `a\ud800` ve `a\ud801` olan iki kullanım satırını Python 2 tur (in 20), Rust 1 tur (in 10) sayar. Kimlik alanları gerçek transkriptlerde ASCII beklenir (gerçek dosyalarda taranmadı). Ad/cwd/model'de U+FFFD görülürse `cops list` Python'a devreder (`cops-cli` `list.rs`).
 15. `leftovers` ata zinciri bize ait olmayan ilk süreçte durur (sapma 2 ile aynı gizlilik kuralı): o sürecin pid'i zincire girer (çocuğun `stat`ından bilinir), kendi `stat`ı okunmaz. Python `psutil.Process.parent()` yukarı yürür (herkese açık `stat`; cmdline yalnız kendi sürecimizde). Fark: bilinen oturum/pane/panel pid'i başka kullanıcının sürecinin ÜSTÜNDEYSE (ör. pane altında `su` benzeri) Rust süreci sahipsiz sayar, Python saymaz (altın `pane_above_foreign`). Yabancı atada pid yeniden kullanımı (`create_time`) denetlenemez.
 16. `leftovers` dizgileri: geçersiz UTF-8 Python'da `surrogateescape`, Rust'ta U+FFFD; yalnız bozuk baytlı `cmdline`/`comm`/`cwd`de `cmd`nin 160 karakter kesimi ve ad/cwd yazımı farklı olabilir. `/proc` kökü ya da `btime` okunamazsa Rust `Err` döner (Python `check` istisnayı `ok: false` yapar; `scan_cpu_hogs` `Err`inde çağıran eski tabloyu korumalı). Okunamayan süreçler `LeftoverDiag`ta sayılır; Python sessizce atlar. Önceki örnek tablosu tipli girer: bozuk kayıt ayıklamak çağıranın işi (Python o süreci atlar).
+
+17. Soket yoklaması: Python `_sock_dir` hep `/tmp/tmux-<uid>`i listeler ama `tmux -L` soketi `$TMUX_TMPDIR` altında arar; `TMUX_TMPDIR` başka yeri gösteriyorsa Python'da yoklama "no server running" der ve `/tmp`deki CANLI soket silinir (kod okuması, Python değiştirilmedi). Rust yoklaması listelenen kökü `TMUX_TMPDIR` olarak açıkça verir (`tmux_probe(tmpdir, ad)`, canlıda `/tmp`).
+18. Soket sahibi canlılığı: `os.kill(pid, 0)` yerine `ProcFs::access != Gone`. `hidepid` ile bağlı `/proc`ta başkasının süreci Rust'ta "yok" görünür (Python EPERM = canlı); bu makinede sınanmadı. `/proc/stat` okunamazsa Rust `Err`.
+19. Addaki sayı `pid_t`ye sığmıyorsa Python `OverflowError` ile `scan_sockets`ı bitirir (`check` `ok: false`; o ana kadarki silmeler yapılmış olur); Rust o soketi `unknown`a (`owner_pid`) koyar, taramaya devam eder. ASCII dışı rakam da `unknown` (Python sayıya çevirir). Pid 0 (ve sayısız ad) iki dilde "sahip ölü".
+20. Soket raporu: Rust ek olarak `unknown` listeler (yoklama sonuçsuz, sayı, UTF-8 olmayan ad, `stat` hatası; Python sessizce atlar). UTF-8 olmayan ad ya da stderr hiçbir aday listesine girmez. Dizin yoksa boş; başka listeleme hatasında Rust `Err` (Python boş). `would_kill` Python'un `kill-server`i BAŞARILI sayılmış halidir (başarısızsa Python `orphans`a koyar; aşama 3). Zaman aşımında Rust yalnız kendi istemci çocuğunu (ve grubunu) sonlandırır.
 
 ## Python hataları (TBD#365, sahip 26 Kas: ikisi de düzelsin)
 Her madde Python'da ayrı `fix:` commit'inde kırmızı-sonra-yeşil testle (`py/tests/test_procscan_tbd365.py`, 14 test, düzeltmeden önce 14'ü de kırmızı) ve Rust'ta aynı güvenli davranışla düzeltildi. Altın vektörler yeni Python davranışından yeniden üretildi (altında Python istisnası kalmadı).
@@ -132,22 +137,24 @@ Dosya düzeyi özet. Test durumu düzeyinde bağlayıcı olan [rs-proc-mapping.m
 - [ ] Tick içi tarama maliyeti T1'de `/api/status`a bağlanınca ölçülmeli (CPU kipi +0,3 sn bekler).
 - [ ] `Config::from_env` `$HOME`/`$CLAUDEOPS_DIR`i doğrudan okur; `cops-state` birleşince `state_dir()` oradan alınmalı (H14).
 
-## orphan_watch Rust karşılığı: plan (4 Ara 2026; aşama 1 yapıldı, 5 Ara)
+## orphan_watch Rust karşılığı: plan (4 Ara 2026; aşama 1 ve 2 yapıldı, 5 Ara)
 Kaynak `py/claudeops/orphan_watch.py`, tek tüketici periyodik iş `periodic.run_orphan_watch` (durum dosyası, telefon bildirimi, `/api/status` `orphan_watch` özeti). Testleri `py/tests/test_orphan_watch.py`. `status::OrphanTracker` AYRI iştir (terminalsiz oturumlar); ad karışmasın diye modül `leftovers.rs` (`cops-procscan`).
 
 Aşamalar (her biri ayrı commit; zamanlayıcı ve bildirim periyodik iş taşınana kadar Python'da kalır):
 1. **Süreç taraması, salt okur. YAPILDI** (`leftovers.rs`; aşağıda "Aşama 1 durumu"). `scan_procs` ve `scan_cpu_hogs`: `ProcFs::own_processes` (uid süzgeci tipte), `Stat.ppid/starttime/utime/stime` + `boot_time` (psutil `create_time`, `cpu_times`). Girdiler enjekte: bilinen pid'ler (`find_sessions`), cops pane pid'leri (`cops-tmux`), kendi pid, `now`, önceki örnek tablosu. Atlama kuralları birebir: `CLI_NAMES`, `native-host`/`--chrome`, `app-server` kendisi ve çocukları, 40 adımlık ata zinciri, başka kullanıcının atası okunmaz. psutil `name()` 15 karakterlik `comm`u cmdline'dan tamamlar: Rust'ta aynı kural gerekir, vektörle sınanır.
-2. **Soket taraması, yalnız sınıflandırma.** Ad ön ekleri, yaş, sahip pid canlılığı (`ProcFs::access` != `Gone`; sinyal 0 gerekmez). Sunucu yoklaması üç durumlu olur: `Alive` / `Dead` / `Unknown` (zaman aşımı, tmux çalışmadı). Çıktı "silinecek/kapatılacak" ADAY listesi; Rust bu aşamada hiçbir şey silmez.
+2. **Soket taraması, yalnız sınıflandırma. YAPILDI** (aşağıda "Aşama 2 durumu"). Ad ön ekleri, yaş, sahip pid canlılığı (`ProcFs::access` != `Gone`; sinyal 0 gerekmez). Sunucu yoklaması üç durumlu olur: `Alive` / `Dead` / `Unknown` (zaman aşımı, tmux çalışmadı). Çıktı "silinecek/kapatılacak" ADAY listesi; Rust bu aşamada hiçbir şey silmez.
 3. **Yıkıcı adımlar** (ölü soket `unlink`, yalnız `cops-usage-*` için `tmux -L <ad> kill-server`): ancak periyodik iş Rust'a taşınınca. `Unknown`da hiçbir şey yapılmaz; ad `KILLABLE_PREFIXES` ile yeniden denetlenir; ana `cops` soketi hiçbir ön eke uymamalı (testle sabit). Süreç öldürme yok.
 
 Parite ve test: `Procs`/`Sockets` senaryoları sahte `/proc` + geçici soket dizini + sahte tmux koşucusuyla; saf kurallar için altın vektör; canlı karşılaştırma yalnız aşama 1-2 (salt okur). `Job` testleri Python'da kalır. Eşleme tablosuna `orphan_watch.py` satırları aşama aşama girer.
 
 **Aşama 1 durumu (5 Ara):** `leftovers::scan_procs(cfg, &ProcsInput{known, panes, own_pid, now})` ve `scan_cpu_hogs(cfg, prev, own_pid, now, threshold)`. Dosya silmez, sinyal göndermez, tmux çalıştırmaz. Pane pid'lerini (`_pane_pids`) çağıran verir; tmux'a sorulamazsa Python boş küme kullanır. Henüz canlı tüketicisi yok. Testler `tests/leftovers.rs` (Python `Procs`, `test_cpu_hogs`, TBD#365 yabancı süreç senaryoları, okunamayan kök), altın `leftovers` (19) ve `cpu_hogs` (9): Python işlevleri sahte psutil nesneleriyle (`name()` gerçek psutil kuralı; `parent()` kuralı sahtede yeniden yazıldı), Rust aynı tariften sahte `/proc` ile. Canlı parite `run.py` `leftovers` (iki tarafta pane kümesi boş); CPU uyarısının canlı karşılaştırması yok (en az 5 dk pencere ister). Sapma 15-16.
 
+**Aşama 2 durumu (5 Ara):** `leftovers::scan_sockets(cfg, sock_dir, now, probe)` aday listeleri döner: `would_delete`, `would_kill` (yalnız `cops-usage-*`), `orphans`, `unknown`. Yoklama enjekte; gerçeği `tmux_probe` (`list-sessions`, 10 sn, yalnız kesin "no server running on " ölü). Dosya silmez, `kill-server` ve sinyal yok. Henüz canlı tüketicisi yok. Testler `tests/sockets.rs` (Python `Sockets` senaryoları, altın `sockets` (9) ve `server_probe` (12); `real_probe_is_read_only` geçici `TMUX_TMPDIR`de tmux 3.2a ile: bayat soket ve düz dosya `Dead`, dizin içeriği ve inode'lar değişmez). Canlı karşılaştırma yok (Python `scan_sockets` siler); `run.py` yalnız Rust çıktısının ön ek değişmezlerini denetler (bu turda koşulmadı: gerçek soketleri yoklar). Sapma 17-20.
+
 | orphan_watch | Durum |
 |---|---|
 | `scan_procs`, `scan_cpu_hogs`, yardımcıları ve sabitleri | aşama 1: taşındı |
-| `scan_sockets`, `_server_alive`, `_pid_alive`, soket ön ekleri (sınıflandırma) | aşama 2: yok |
+| `scan_sockets`, `_server_alive`, `_pid_alive`, soket ön ekleri (sınıflandırma) | aşama 2: taşındı |
 | `unlink`, `kill-server` | aşama 3: yok |
 | `_pane_pids` | çağıranın işi |
 | `check`, `periodic.run_orphan_watch` (`Job` testleri) | periyodik iş taşınınca (T7) |

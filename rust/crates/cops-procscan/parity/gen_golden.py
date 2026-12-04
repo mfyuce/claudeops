@@ -9,6 +9,8 @@ from __future__ import annotations
 
 import json
 import os
+import socket
+import subprocess
 import sys
 import types
 
@@ -387,8 +389,92 @@ def hog_cases():
     return out
 
 
+def socket_cases():
+    """`orphan_watch.scan_sockets`: [girdi, Python çıktısı]. Yalnız geçici dizinde; `run` ve `pid_alive` sahte."""
+    now = 1_000_000.0
+
+    def f(name, server="alive", age=7200.0, kind="sock", kill_rc=0):
+        return {"name": name, "server": server, "age": age, "kind": kind, "kill_rc": kill_rc}
+
+    def case(name, files, alive=()):
+        return {"name": name, "files": files, "alive": list(alive)}
+
+    cases = [
+        case("dead_deleted_any_age", [f("cops_e2e_x", "dead", 0), f("cops-usage-a-1", "dead"), f("ctxprobe", "dead")], [1]),
+        case("unknown_untouched", [f("cops-usage-copilot-424242", "unknown"), f("cxtest", "unknown", 0)]),
+        case("live_old_owner_dead", [f("cops_e2e_y123"), f("cops-usage-copilot-424242"), f("copusage"),
+                                     f("cops-cpusage-probe"), f("ctxprobe7")]),
+        case("young_or_owner_alive", [f("cops_e2e_a1", age=60), f("cops_e2e_b2")], [2]),
+        case("age_boundary", [f("cops-usage-a-9", age=3600.0), f("cops-usage-b-9", age=3600.75)]),
+        case("owner_zero_and_no_digits", [f("cops-usage-0"), f("cops-usage-00"), f("cops-usage-"), f("cxtest12x")], [12]),
+        case("main_and_foreign", [f("cops", age=99999), f("default", age=99999), f("cops-usagex"), f("xctxprobe"),
+                                  f("cops_e2e", "dead")]),
+        case("kinds", [f("cops_e2e_file", "dead", kind="file"), f("cops_e2e_dir", "dead", kind="dir"),
+                       f("cops_e2e_dangling", "dead", kind="dangling"), f("cops-usage-f-8", kind="file")]),
+        case("sorted_by_code_point", [f(n, "dead") for n in ("cxtest_b", "cxtest_B", "cxtest_10", "cxtest_9", "copusage")]),
+    ]
+    out = []
+    for i, c in enumerate(cases):
+        d = os.path.join(TMP, f"s{i}")
+        os.mkdir(d)
+        spec = {x["name"]: x for x in c["files"]}
+        socks = []
+        for x in c["files"]:
+            path = os.path.join(d, x["name"])
+            if x["kind"] == "dir":
+                os.mkdir(path)
+                continue
+            if x["kind"] == "dangling":
+                os.symlink(os.path.join(d, "gone"), path)
+                continue
+            if x["kind"] == "sock":
+                s = socket.socket(socket.AF_UNIX)
+                s.bind(path)
+                socks.append(s)
+            else:
+                open(path, "w").close()
+            os.utime(path, (now - x["age"], now - x["age"]))
+
+        def run(argv, **_k):
+            assert argv[:2] == ["tmux", "-L"], argv
+            x = spec[argv[2]]
+            if argv[3] == "kill-server":
+                return types.SimpleNamespace(returncode=x["kill_rc"], stdout="", stderr="")
+            if x["server"] == "unknown":
+                raise subprocess.TimeoutExpired("tmux", 10)
+            dead = x["server"] == "dead"
+            return types.SimpleNamespace(returncode=int(dead), stdout="", stderr=f"no server running on {d}\n" if dead else "")
+
+        # unlink yalnız geçici dizine ulaşabilir (pyenv audit hook'u dışını engeller)
+        assert d.startswith(TMP + os.sep)
+        got = ow.scan_sockets(now=now, sock_dir=d, run=run, pid_alive=lambda p, c=c: p in c["alive"])
+        for s in socks:
+            s.close()
+        out.append([c, got])
+    return out
+
+
+def server_probe_cases():
+    """`orphan_watch._server_alive`: [ad, çıkış kodu (null: istisna), stderr, sonuç]."""
+    rows = [("alive", 0, ""), ("alive_with_noise", 0, "no server running on /x\n"), ("dead", 1, "no server running on /x\n"),
+            ("signal", -9, ""), ("empty", 1, ""), ("lost", 1, "lost server\n"),
+            ("perm", 1, "error connecting to /x (Permission denied)\n"), ("leading_space", 1, " no server running on /x"),
+            ("second_line", 1, "x\nno server running on /x"), ("no_trailing_space", 1, "no server running on"),
+            ("timeout", None, ""), ("oserror", None, "oserror")]
+    out = []
+    for name, rc, err in rows:
+        def run(argv, **_k):
+            if rc is None:
+                raise OSError("x") if err else subprocess.TimeoutExpired("tmux", 10)
+            return types.SimpleNamespace(returncode=rc, stdout="", stderr=err)
+        out.append([name, rc, err, ow._server_alive("cxtest", run)])
+    return out
+
+
 def main():
     data = {
+        "sockets": socket_cases(),
+        "server_probe": server_probe_cases(),
         "leftovers": leftover_cases(),
         "cpu_hogs": hog_cases(),
         "python": sys.version.split()[0],

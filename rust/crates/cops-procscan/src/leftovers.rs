@@ -1,7 +1,10 @@
-//! Sahipsiz CLI süreçleri ve CPU yakan süreçler: Python `orphan_watch.scan_procs` / `scan_cpu_hogs` (aşama 1,
-//! `docs/rs-proc.md` "orphan_watch Rust karşılığı"). Ad karışmasın: `status::OrphanTracker` (terminalsiz oturumlar) AYRI iştir.
+//! Sahipsiz CLI süreçleri ve CPU yakan süreçler (Python `orphan_watch.scan_procs` / `scan_cpu_hogs`, aşama 1) ile
+//! yardımcı tmux soketlerinin sınıflandırılması (`scan_sockets` / `_server_alive`, aşama 2);
+//! `docs/rs-proc.md` "orphan_watch Rust karşılığı". Ad karışmasın: `status::OrphanTracker` (terminalsiz oturumlar) AYRI iştir.
 //!
-//! **Salt okur:** dosya silmez, sinyal göndermez, süreç öldürmez, tmux çalıştırmaz. Soket taraması (aşama 2) burada yok.
+//! **Salt okur:** dosya silmez, başka sürece sinyal göndermez, `kill-server` çalıştırmaz. Çalıştırdığı tek tmux komutu
+//! [`tmux_probe`]taki `list-sessions`tır (sunucu başlatmaz; zaman aşımında yalnız kendi istemci çocuğu sonlandırılır).
+//! Soket sonuçları ADAY listesidir; silme ve kapatma aşama 3.
 //!
 //! Girdiler çağırandan gelir: bilinen pid'ler (`find_sessions`), cops tmux soketinin pane pid'leri (Python `_pane_pids`;
 //! tmux'a sormak çağıranın işi, sorulamazsa Python boş küme kullanır), kendi pid'i, `now` (epoch sn) ve önceki CPU
@@ -10,12 +13,18 @@
 //! Gizlilik: içerik yalnız [`OwnProc`] ile okunur. Ata zinciri bize ait olmayan ilk süreçte durur (o sürecin pid'i
 //! zincire girer, `stat`ı/cmdline'ı okunmaz); Python yukarı yürümeyi sürdürür (sapma 15).
 
+use crate::proc_cmd;
 use crate::procfs::{is_gone, Access, OwnProc, ProcFs, Stat};
 use crate::py;
 use crate::Config;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, HashSet};
 use std::io;
+use std::os::unix::fs::{FileTypeExt, MetadataExt};
+use std::path::{Path, PathBuf};
+use std::process::Command;
+use std::sync::LazyLock;
+use std::time::Duration;
 
 pub const MIN_AGE_S: f64 = 3600.0;
 pub const CLI_NAMES: [&str; 5] = ["claude", "copilot", "codex", "agy", "ucli"];
@@ -25,6 +34,19 @@ pub const HOG_PCT: f64 = 300.0;
 pub const HOG_MIN_SPAN_S: f64 = 300.0;
 const ANCESTOR_STEPS: usize = 40;
 const CMD_CHARS: usize = 160;
+/// claudeops'un açtığı yardımcı soketlerin ad ön ekleri. Ana `cops` soketi ve `default` hiçbirine uymaz.
+pub const SOCKET_PREFIXES: [&str; 6] = [
+    "cops-usage-",
+    "cops_e2e_",
+    "ctxprobe",
+    "cxtest",
+    "copusage",
+    "cops-cpusage-probe",
+];
+/// Yalnız kendi usage soketlerimiz kapatma adayı olur.
+pub const KILLABLE_PREFIXES: [&str; 1] = ["cops-usage-"];
+const PROBE_TIMEOUT: Duration = Duration::from_secs(10);
+const NO_SERVER: &[u8] = b"no server running on ";
 
 #[derive(Debug, Clone, Copy)]
 pub struct ProcsInput<'a> {
@@ -303,6 +325,168 @@ pub fn scan_cpu_hogs(cfg: &Config, prev: &CpuSamples, own_pid: u32, now: f64, th
     Ok(HogReport { hogs, samples, diag })
 }
 
+/// Soketin sunucu durumu (Python `_server_alive`: `True` / `False` / `None`).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+pub enum Server {
+    Alive,
+    /// Yalnız tmux'un kesin "no server running" yanıtı.
+    Dead,
+    /// Zaman aşımı, tmux çalıştırılamadı, başka hata: takılmış ama canlı sunucunun soketine dokunulmaz.
+    Unknown,
+}
+
+/// `list-sessions` sonucunun yorumu. Geçerli UTF-8 olmayan stderr `Unknown` (Python `text=True` burada istisna atar).
+pub fn classify_probe(success: bool, stderr: &[u8]) -> Server {
+    if success {
+        Server::Alive
+    } else if stderr.starts_with(NO_SERVER) && std::str::from_utf8(stderr).is_ok() {
+        Server::Dead
+    } else {
+        Server::Unknown
+    }
+}
+
+/// Python `_sock_dir()`.
+pub fn default_sock_dir(uid: u32) -> PathBuf {
+    PathBuf::from(format!("/tmp/tmux-{uid}"))
+}
+
+/// `tmux -L <ad> list-sessions` (10 sn). `tmpdir` her zaman `TMUX_TMPDIR` olarak verilir: yoklanan soket,
+/// listelenen `<tmpdir>/tmux-<uid>/<ad>` ile aynı olsun (canlıda `/tmp`; sapma 17).
+pub fn tmux_probe(tmpdir: &Path, name: &str) -> Server {
+    let mut cmd = Command::new("tmux");
+    cmd.args(["-L", name, "list-sessions"]).env("TMUX_TMPDIR", tmpdir);
+    match proc_cmd::run_stderr(cmd, PROBE_TIMEOUT) {
+        Some((status, err)) => classify_probe(status.success(), &err),
+        None => Server::Unknown,
+    }
+}
+
+/// Sunucusu canlı, sahibi ölü, yaşlı soket.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct SocketOrphan {
+    pub name: String,
+    pub age_s: i64,
+    /// Addaki sondaki sayı; yoksa 0.
+    pub owner_pid: u32,
+}
+
+/// Durumu belirlenemeyen soket: hiçbir aday listesine girmez.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct UnknownSocket {
+    pub name: String,
+    pub reason: UnknownReason,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum UnknownReason {
+    /// Sunucu yoklaması sonuçsuz.
+    Probe,
+    /// Addaki sayı pid olamıyor (`pid_t` taşması, ASCII dışı rakam).
+    OwnerPid,
+    /// Ad geçerli UTF-8 değil (aday adı birebir yazılamaz).
+    Name,
+    /// Dosya var ama `stat` edilemedi.
+    Stat,
+}
+
+/// Aday listeleri; hiçbiri uygulanmaz. Ad sırasıyla.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
+pub struct SocketsReport {
+    /// Sunucusu kesin olmayan soket dosyaları (Python siler).
+    pub would_delete: Vec<String>,
+    /// Canlı, sahibi ölü, yaşlı `cops-usage-*` soketleri (Python `kill-server` + siler).
+    pub would_kill: Vec<SocketOrphan>,
+    /// Aynı durumda olup kapatılmayacaklar (yalnız rapor).
+    pub orphans: Vec<SocketOrphan>,
+    pub unknown: Vec<UnknownSocket>,
+}
+
+/// Addaki sondaki sayı (Python `(\d+)$`: sondaki tek `\n`den önce de eşleşir, Unicode rakam sayılır).
+/// Sayı yoksa `Some(0)`; pid olamıyorsa `None`.
+fn owner_pid(name: &str) -> Option<u32> {
+    static TAIL: LazyLock<Option<regex::Regex>> = LazyLock::new(|| regex::Regex::new(r"(\d+)\n?\z").ok());
+    let Some(digits) = TAIL.as_ref()?.captures(name).and_then(|c| c.get(1)) else {
+        return Some(0);
+    };
+    let pid = digits.as_str().parse::<u32>().ok()?;
+    i32::try_from(pid).is_ok().then_some(pid)
+}
+
+/// `sock_dir`deki yardımcı soketleri sınıflandırır. `probe` sunucu durumunu söyler (canlıda [`tmux_probe`]).
+/// Sahip canlılığı `cfg.proc_root`tan: yalnız `Access::Gone` ölü sayılır (sinyal 0 yok).
+/// Dizin yoksa boş rapor; dizin ya da `/proc` okunamazsa `Err` (sonuç "yok" değil "bilinmiyor").
+pub fn scan_sockets(cfg: &Config, sock_dir: &Path, now: f64, probe: &mut dyn FnMut(&str) -> Server) -> io::Result<SocketsReport> {
+    let proc = ProcFs::new(&cfg.proc_root, cfg.uid);
+    // `/proc` okunamıyorsa her sahip "yok" görünürdü
+    if proc.boot_time().is_none() {
+        return Err(io::Error::new(io::ErrorKind::InvalidData, "/proc/stat btime okunamadı"));
+    }
+    let mut out = SocketsReport::default();
+    let entries = match std::fs::read_dir(sock_dir) {
+        Ok(e) => e,
+        Err(e) if e.kind() == io::ErrorKind::NotFound => return Ok(out),
+        Err(e) => return Err(e),
+    };
+    let mut names = Vec::new();
+    for entry in entries {
+        let name = entry?.file_name();
+        let bytes = name.as_encoded_bytes();
+        if SOCKET_PREFIXES.iter().any(|p| bytes.starts_with(p.as_bytes())) {
+            names.push(name);
+        }
+    }
+    names.sort();
+    for raw in names {
+        let unknown = |reason| UnknownSocket {
+            name: raw.to_string_lossy().into_owned(),
+            reason,
+        };
+        let meta = match std::fs::metadata(sock_dir.join(&raw)) {
+            Ok(m) => m,
+            Err(e) if e.kind() == io::ErrorKind::NotFound => continue,
+            Err(_) => {
+                out.unknown.push(unknown(UnknownReason::Stat));
+                continue;
+            }
+        };
+        if !meta.file_type().is_socket() && !meta.is_file() {
+            continue;
+        }
+        let Some(name) = raw.to_str() else {
+            out.unknown.push(unknown(UnknownReason::Name));
+            continue;
+        };
+        let age = now - (meta.mtime() as f64 + meta.mtime_nsec() as f64 * 1e-9);
+        match probe(name) {
+            Server::Unknown => out.unknown.push(unknown(UnknownReason::Probe)),
+            Server::Dead => out.would_delete.push(name.to_owned()),
+            Server::Alive => {
+                let Some(owner) = owner_pid(name) else {
+                    out.unknown.push(unknown(UnknownReason::OwnerPid));
+                    continue;
+                };
+                let owner_dead = owner == 0 || matches!(proc.access(owner), Access::Gone);
+                if !owner_dead || age <= MIN_AGE_S {
+                    continue;
+                }
+                let found = SocketOrphan {
+                    name: name.to_owned(),
+                    age_s: age as i64,
+                    owner_pid: owner,
+                };
+                if KILLABLE_PREFIXES.iter().any(|p| name.starts_with(p)) {
+                    out.would_kill.push(found);
+                } else {
+                    out.orphans.push(found);
+                }
+            }
+        }
+    }
+    Ok(out)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -330,6 +514,26 @@ mod tests {
         assert!(is_app_server("codex app-server"));
         assert!(is_app_server("sh -c codex\u{1c}app-server"));
         assert!(!is_app_server("codex app-server2 --app-server"));
+    }
+
+    #[test]
+    fn main_and_default_sockets_match_no_prefix() {
+        for name in ["cops", "default"] {
+            assert!(!SOCKET_PREFIXES.iter().any(|p| name.starts_with(p)), "{name}");
+        }
+        assert!(KILLABLE_PREFIXES.iter().all(|k| SOCKET_PREFIXES.contains(k)));
+    }
+
+    #[test]
+    fn owner_pid_from_trailing_digits() {
+        assert_eq!(owner_pid("cops-usage-copilot-424242"), Some(424242));
+        assert_eq!(owner_pid("cops_e2e_x"), Some(0));
+        assert_eq!(owner_pid("ctxprobe00"), Some(0));
+        assert_eq!(owner_pid("cxtest7\n"), Some(7));
+        assert_eq!(owner_pid("cxtest2147483647"), Some(2_147_483_647));
+        assert_eq!(owner_pid("cxtest2147483648"), None);
+        assert_eq!(owner_pid("cxtest99999999999999999999"), None);
+        assert_eq!(owner_pid("cxtest\u{663}"), None);
     }
 
     #[test]
