@@ -650,6 +650,35 @@ class LongLineDayModelTest(unittest.TestCase):
             self.assertLess(peak, 1 << 20, name)
             self.assertEqual(len(got), 2, name)
 
+    def test_model_reader_cutoff_survives_non_object_line(self):
+        for bad in ('[1, 2]', '5', '"x"', 'null', '{"timestamp": 5}'):
+            path = self._write(bad + "\n" + self._row("a") + "\n")
+            self.assertIn(self._row("a").encode(), self._recent(path), bad)
+
+    def test_model_scan_skips_and_counts_bad_rows(self):
+        stamp = (self.now - timedelta(seconds=30)).isoformat()
+
+        def bad(message):
+            return json.dumps({"type": "assistant", "timestamp": stamp, "message": message})
+
+        usage = {"input_tokens": 1}
+        rows = ['["usage"]', '"usage"', bad(["usage"]),
+                bad({"model": "claude-sonnet", "usage": {"input_tokens": "x"}}),
+                bad({"model": "claude-sonnet", "usage": {"input_tokens": []}}),
+                bad({"model": 7, "usage": usage}),
+                bad({"model": "claude-sonnet", "id": ["a"], "usage": usage}),
+                '{"type": "assistant", "timestamp": "%s", "message": {"model": "claude-sonnet", "usage": {"input_tokens": 1e400}}}' % stamp,
+                self._row("good")]
+        for row in rows[:-1]:       # her bozuk satır tek başına: özet düşmez, iyi satır sayılır, atlanan sayılır
+            _reset(su)
+            proj = self.dir / "projects" / "p"
+            proj.mkdir(parents=True, exist_ok=True)
+            (proj / "s.jsonl").write_text(row + "\n" + rows[-1] + "\n", encoding="utf-8")
+            with mock.patch.object(model_usage, "PROJECTS_DIR", str(self.dir / "projects")):
+                got = model_usage.scan()
+            self.assertEqual(sum(f["calls"] for f in got["families"].values()), 1, row)
+            self.assertEqual(su._skipped["usage_row"], 1, row)
+
 
 class DiagSkippedTest(unittest.TestCase):
     """Birleştirme kapısı: `_skipped` sayaçları hiçbir yerde görünmüyordu. Tanılama (`/api/status` `diag`) tek bir `skipped`

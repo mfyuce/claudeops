@@ -129,6 +129,18 @@ Dosya düzeyi özet. Test durumu düzeyinde bağlayıcı olan [rs-proc-mapping.m
 - [ ] Tick içi tarama maliyeti T1'de `/api/status`a bağlanınca ölçülmeli (CPU kipi +0,3 sn bekler).
 - [ ] `Config::from_env` `$HOME`/`$CLAUDEOPS_DIR`i doğrudan okur; `cops-state` birleşince `state_dir()` oradan alınmalı (H14).
 
+## orphan_watch Rust karşılığı: plan (4 Ara 2026; kod YOK)
+Kaynak `py/claudeops/orphan_watch.py`, tek tüketici periyodik iş `periodic.run_orphan_watch` (durum dosyası, telefon bildirimi, `/api/status` `orphan_watch` özeti). Testleri `py/tests/test_orphan_watch.py`. `status::OrphanTracker` AYRI iştir (terminalsiz oturumlar); ad karışmasın diye modül `leftovers.rs` (`cops-procscan`).
+
+Aşamalar (her biri ayrı commit; zamanlayıcı ve bildirim periyodik iş taşınana kadar Python'da kalır):
+1. **Süreç taraması, salt okur.** `scan_procs` ve `scan_cpu_hogs`: `ProcFs::own_processes` (uid süzgeci tipte), `Stat.ppid/starttime/utime/stime` + `boot_time` (psutil `create_time`, `cpu_times`). Girdiler enjekte: bilinen pid'ler (`find_sessions`), cops pane pid'leri (`cops-tmux`), kendi pid, `now`, önceki örnek tablosu. Atlama kuralları birebir: `CLI_NAMES`, `native-host`/`--chrome`, `app-server` kendisi ve çocukları, 40 adımlık ata zinciri, başka kullanıcının atası okunmaz. psutil `name()` 15 karakterlik `comm`u cmdline'dan tamamlar: Rust'ta aynı kural gerekir, vektörle sınanır.
+2. **Soket taraması, yalnız sınıflandırma.** Ad ön ekleri, yaş, sahip pid canlılığı (`ProcFs::access` != `Gone`; sinyal 0 gerekmez). Sunucu yoklaması üç durumlu olur: `Alive` / `Dead` / `Unknown` (zaman aşımı, tmux çalışmadı). Çıktı "silinecek/kapatılacak" ADAY listesi; Rust bu aşamada hiçbir şey silmez.
+3. **Yıkıcı adımlar** (ölü soket `unlink`, yalnız `cops-usage-*` için `tmux -L <ad> kill-server`): ancak periyodik iş Rust'a taşınınca. `Unknown`da hiçbir şey yapılmaz; ad `KILLABLE_PREFIXES` ile yeniden denetlenir; ana `cops` soketi hiçbir ön eke uymamalı (testle sabit). Süreç öldürme yok.
+
+Parite ve test: `Procs`/`Sockets` senaryoları sahte `/proc` + geçici soket dizini + sahte tmux koşucusuyla; saf kurallar için altın vektör; canlı karşılaştırma yalnız aşama 1-2 (salt okur). `Job` testleri Python'da kalır. Eşleme tablosuna `orphan_watch.py` satırları aşama aşama girer.
+
+**Bulunan risk (koddan okundu, koşulmadı):** Python `_server_alive` zaman aşımı/`OSError`da da `False` döner ve `scan_sockets` soket dosyasını siler: takılmış ama canlı sunucu erişilemez kalabilir. Ayrı `fix:` işi (TODO); Rust'a bu davranış taşınmaz.
+
 ## Ders listesi karşılığı (`docs/rust-lessons-from-python.md`, 26 Kas)
 T = `tests/fake_proc.rs`, R = `tests/real_proc.rs`, C = `tests/child_lifecycle.rs`, G = `tests/golden.rs`, birim testleri `modül::tests::ad`.
 

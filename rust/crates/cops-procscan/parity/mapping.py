@@ -522,7 +522,7 @@ DEFS["commands/usage.py"] = [
 
 DEFS["model_usage.py"] = [
     ok("_FAMILIES _family", "usage.rs::family", "G:usage_totals_two_calls P:usage_real"),
-    oos("PROJECTS_DIR WINDOW_MINUTES CACHE_SECONDS _BLOCK _lock _state _iter_recent_lines _sub_effort scan _refresh "
+    oos("PROJECTS_DIR WINDOW_MINUTES CACHE_SECONDS _BLOCK _lock _state _iter_recent_lines _sub_effort _row_turn scan _refresh "
         "summary", "son 60 dakika model kullanım çubuğu", T7),
 ]
 
@@ -812,8 +812,9 @@ CASES["test_procscan_tbd365.py"] = [
     t_ok("LongLineTest.test_usage_limit_boundary_and_partial_tail LongLineTest.test_usage_memory_is_bounded",
          "U:usage.rs::long_lines_are_skipped_and_counted", "Python düzeltildi: 66b47a37"),
     t_oos(cls("LongLineDayModelTest", "test_day_usage_limit_boundary test_day_usage_unterminated_long_tail test_model_reader_limit_boundary test_model_reader_matches_split_for_any_block_size "
-              "test_model_reader_still_stops_at_cutoff_around_long_line test_model_scan_skips_long_line test_memory_is_bounded"),
-          "gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı; Rust karşılığı yok", T7),
+              "test_model_reader_still_stops_at_cutoff_around_long_line test_model_scan_skips_long_line test_memory_is_bounded "
+              "test_model_reader_cutoff_survives_non_object_line test_model_scan_skips_and_counts_bad_rows"),
+          "gün bazlı döküm (`day_usage`) ve model kullanım çubuğu (`model_usage`) satır sınırı ve bozuk kayıt; Rust karşılığı yok", T7),
     t_ok("LongLineTest.test_needs_ho_long_line_skipped_and_counted", "U:needs_ho.rs::long_lines_are_skipped_and_counted",
          "Python düzeltildi: 66b47a37"),
     t_ok("DiagSkippedTest.test_diag_carries_all_skip_counters",

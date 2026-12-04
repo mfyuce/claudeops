@@ -71,7 +71,7 @@ def _iter_recent_lines(path: str, cutoff: float):
                     ts = json.loads(oldest).get("timestamp")
                     if ts and datetime.fromisoformat(ts.replace("Z", "+00:00")).timestamp() < cutoff:
                         return
-                except (ValueError, TypeError):
+                except (ValueError, TypeError, AttributeError):    # nesne olmayan satır / dizgi olmayan damga: karar yok
                     pass
 
 
@@ -84,8 +84,35 @@ def _sub_effort(path: str) -> str:
         return ""
 
 
+def _row_turn(raw: bytes, cutoff: float):
+    """(id, requestId, aile, taze, okuma, çıktı); sayılmayan satır None. Bozuk kayıtta istisna (çağıran sayar)."""
+    r = json.loads(raw)
+    if not isinstance(r, dict):
+        raise TypeError("satır nesne değil")
+    m = r.get("message") or {}
+    u = m.get("usage")
+    if r.get("type") != "assistant" or not isinstance(u, dict):
+        return None
+    try:
+        ts = datetime.fromisoformat(str(r.get("timestamp", "")).replace("Z", "+00:00")).timestamp()
+    except ValueError:
+        return None
+    if ts < cutoff:
+        return None
+    f = _family(m.get("model", ""))
+    if f == "other" and not m.get("model"):
+        return None
+    fresh = int(u.get("input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+    read = int(u.get("cache_read_input_tokens", 0))
+    out = int(u.get("output_tokens", 0))
+    mid, rid = m.get("id"), r.get("requestId")
+    hash((mid, rid))                        # liste/sözlük kimlik: TypeError
+    return mid, rid, f, fresh, read, out
+
+
 def scan(minutes: int = WINDOW_MINUTES, now: Optional[float] = None) -> Dict[str, Any]:
     """{window_minutes, families: {fam: {calls, fresh, read, out}}, fable_top: [{label, calls, fresh, read}], efforts: {"fam/effort": {...}}, fable_agents: N} (token sayıları)."""
+    from . import session_usage as su       # geç içe aktarma (döngü)
     now = now or time.time()
     cutoff = now - minutes * 60
     fam: Dict[str, Dict[str, int]] = {}
@@ -104,29 +131,16 @@ def scan(minutes: int = WINDOW_MINUTES, now: Optional[float] = None) -> Dict[str
                 if b'"usage"' not in raw:
                     continue
                 try:
-                    r = json.loads(raw)
-                except ValueError:
+                    row = _row_turn(raw, cutoff)
+                except (ValueError, TypeError, AttributeError, OverflowError):
+                    su._skipped["usage_row"] += 1       # beklenmeyen tipte kayıt tek satır düşürür, özeti değil
                     continue
-                m = r.get("message") or {}
-                u = m.get("usage")
-                if r.get("type") != "assistant" or not isinstance(u, dict):
+                if row is None:
                     continue
-                try:
-                    ts = datetime.fromisoformat(str(r.get("timestamp", "")).replace("Z", "+00:00")).timestamp()
-                except ValueError:
-                    continue
-                if ts < cutoff:
-                    continue
-                f = _family(m.get("model", ""))
-                if f == "other" and not m.get("model"):
-                    continue
-                fresh = int(u.get("input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
-                read = int(u.get("cache_read_input_tokens", 0))
-                out = int(u.get("output_tokens", 0))
+                mid, rid, f, fresh, read, out = row
                 # Aynı API cevabı içerik bloğu başına birden çok satıra bölünür (aynı message.id + requestId): tur başına bir kez say,
                 # tekrarlarda alan başına en büyük değer (session_usage ile aynı kural). Kimliksiz satır tek başına sayılır.
-                mid = m.get("id")
-                key = (mid, r.get("requestId")) if mid else ("row", len(turns))
+                key = (mid, rid) if mid else ("row", len(turns))
                 prev = turns.get(key)
                 if prev:
                     prev[1], prev[2], prev[3] = max(prev[1], fresh), max(prev[2], read), max(prev[3], out)
