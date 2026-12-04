@@ -3,6 +3,7 @@ ve tanınmayan yaşlı CLI süreçleri (öldürme YOK); periyodik iş yeni anoma
 import os
 import shutil
 import socket
+import subprocess
 import sys
 import tempfile
 import types
@@ -40,7 +41,8 @@ class Sockets(unittest.TestCase):
         self.calls.append(argv)
         name = argv[2]
         rc = 0 if (argv[3] == "list-sessions" and name in self.alive) else (0 if argv[3] == "kill-server" else 1)
-        return types.SimpleNamespace(returncode=rc, stdout="")
+        err = f"no server running on {self.d}/{name}\n" if rc else ""
+        return types.SimpleNamespace(returncode=rc, stdout="", stderr=err)
 
     def scan(self, pid_alive=lambda p: False):
         return ow.scan_sockets(now=NOW, sock_dir=self.d, run=self.run_, pid_alive=pid_alive)
@@ -50,6 +52,42 @@ class Sockets(unittest.TestCase):
         r = self.scan()
         self.assertEqual(r["deleted"], ["cops_e2e_x"])
         self.assertFalse(os.path.exists(p))
+
+    def test_unknown_server_state_leaves_socket(self):
+        """Zaman aşımı / çalıştırılamayan tmux / tanınmayan hata "ölü" sayılmaz: dosya silinmez, kill-server denenmez."""
+        def raising(exc):
+            def run(argv, **k):
+                self.calls.append(argv)
+                raise exc
+            return run
+
+        def failing(stderr):
+            def run(argv, **k):
+                self.calls.append(argv)
+                return types.SimpleNamespace(returncode=1, stdout="", stderr=stderr)
+            return run
+
+        cases = {"timeout": raising(subprocess.TimeoutExpired("tmux", 10)), "oserror": raising(OSError("fork")),
+                 "perm": failing("error connecting to /x (Permission denied)\n"), "lost": failing("lost server\n"),
+                 "empty": failing("")}
+        p = self.mk("cops-usage-copilot-424242", age=7200)
+        for label, run in cases.items():
+            with self.subTest(label):
+                r = ow.scan_sockets(now=NOW, sock_dir=self.d, run=run, pid_alive=lambda _p: False)
+                self.assertEqual(r, {"deleted": [], "killed": [], "orphans": []})
+                self.assertTrue(os.path.exists(p))
+        self.assertFalse(any(c[3] == "kill-server" for c in self.calls))
+
+    def test_failed_kill_server_keeps_socket(self):
+        p = self.mk("cops-usage-copilot-424242", age=7200)
+
+        def run(argv, **k):
+            return types.SimpleNamespace(returncode=0 if argv[3] == "list-sessions" else 1, stdout="", stderr="x")
+
+        r = ow.scan_sockets(now=NOW, sock_dir=self.d, run=run, pid_alive=lambda _p: False)
+        self.assertEqual(r["killed"], [])
+        self.assertEqual([o["name"] for o in r["orphans"]], ["cops-usage-copilot-424242"])
+        self.assertTrue(os.path.exists(p))
 
     def test_live_server_owner_dead_old_reported_not_killed(self):
         self.mk("cops_e2e_y123", age=7200)
