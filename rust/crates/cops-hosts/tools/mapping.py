@@ -1250,7 +1250,7 @@ def load_pins():
 
 
 PIN_DATA = """
-front_status_slice:8:491701a414
+front_status_slice:9:2f345f663e
 cache_info:12:9f2b8b4e3c
 chat_remote_panel_transport:1:615e199771
 graphical_session:15:f6a11d4c9a

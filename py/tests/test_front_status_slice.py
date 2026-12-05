@@ -1,4 +1,4 @@
-"""`GET /api/_internal/status-slice` (TBD#477): loopback + ön kapı gizlisi, ret kapıları, yalnız bellek alanları."""
+"""`GET /api/_internal/status-slice` (TBD#477): loopback + ön kapı gizlisi, ret kapıları, bellek alanları + uzak birleştirme."""
 import http.client
 import json
 import os
@@ -10,11 +10,11 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from claudeops import authz, front, hosts  # noqa: E402
-from claudeops.commands import web  # noqa: E402
+from claudeops.commands import web, web_hosts  # noqa: E402
 
 SECRET = "slice-test-secret"
 PATH = "/api/_internal/status-slice"
-KEYS = ["ok", "server_started_at", "ext_routes", "extras", "build", "orch_active", "steward", "stewards", "diag"]
+KEYS = ["ok", "server_started_at", "ext_routes", "extras", "build", "orch_active", "steward", "stewards", "diag", "remote"]
 
 
 class StatusSlice(unittest.TestCase):
@@ -74,9 +74,23 @@ class StatusSlice(unittest.TestCase):
         authz.set_status_extra("fwd", lambda: {"mode": "off"})
         self.assertEqual(self.get()[1]["extras"], {"fwd": {"mode": "off"}})
 
-    def test_refuses_when_remote_host_registered(self):
-        hosts.load_hosts.return_value = [{"name": "uzak", "token": "GIZLI"}]
-        self.assertEqual(self.get(), (200, {"ok": False, "reason": "hosts"}))
+    def test_remote_part_comes_from_poller_cache_only(self):
+        hosts.load_hosts.return_value = [{"name": "uzak", "base_url": "http://x", "token": "GIZLI"},
+                                         {"name": "yeni", "base_url": "http://y", "token": "GIZLI"}]
+        cached = {"ok": True, "cli_list": ["claude"], "cli_options": {}, "dups": [], "closed": [], "retired": [],
+                  "sessions": [{"name": "b", "cwd": "/z", "host": "uzak"}, {"name": "a", "cwd": "/y", "host": "uzak"}]}
+        with mock.patch.object(web_hosts, "get_cached", side_effect=lambda n: dict(cached) if n == "uzak" else None), \
+                mock.patch.object(web_hosts, "fetch_remote_status", side_effect=AssertionError("ag")):
+            status, body = self.get(PATH + "?mirror=uzak%3Ab")
+        self.assertEqual(status, 200)
+        remote = body["remote"]
+        self.assertEqual([(r["name"], r["mirror_open"]) for r in remote["sessions"]], [("a", False), ("b", True)])
+        self.assertEqual([(h["name"], h["ok"]) for h in remote["hosts"]], [("uzak", True), ("yeni", False)])
+        self.assertNotIn("GIZLI", json.dumps(body))
+
+    def test_refuses_when_remote_part_cannot_be_built(self):
+        with mock.patch.object(web_hosts, "merge_status", side_effect=KeyError("sessions")):
+            self.assertEqual(self.get(), (200, {"ok": False, "reason": "hosts"}))
         web.web_steward.summary.assert_not_called()
 
     def test_refuses_when_any_authz_hook_is_registered(self):

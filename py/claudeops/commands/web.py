@@ -1191,14 +1191,17 @@ def _diag_skipped() -> Dict[str, int]:
     return skipped
 
 
-def _status_slice(running: set) -> dict:
+def _status_slice(running: set, open_mirrors: set) -> dict:
     """`GET /api/_internal/status-slice` (TBD#477): `/api/status`ın YALNIZ bu sürecin belleğinde olan alanları; gerisini Rust ön
-    kapı kendisi kurar. `running`: çağıranın taramasındaki canlı oturum adları. Yetki kancası/durum süzgeci takılıysa ya da uzak
-    host kayıtlıysa `ok: false` (ön kapı isteğin tamamını Python'a vekiller)."""
+    kapı kendisi kurar. `running`: çağıranın taramasındaki canlı oturum adları; `open_mirrors`: açık mirror pencerelerinin
+    `host:ad` kümesi. `remote`: `merge_status`ın boş yerel yüke uygulanmışı (yalnız poller önbelleği, ağ yok). Yetki
+    kancası/durum süzgeci takılıysa ya da uzak kısım üretilemezse `ok: false` (ön kapı isteğin tamamını Python'a vekiller)."""
     if authz.customized() or authz.has_status_filter():
         return {"ok": False, "reason": "authz"}
-    from .. import hosts as _hosts_reg
-    if _hosts_reg.load_hosts():
+    try:
+        remote = web_hosts.merge_status({"sessions": [], "closed": [], "retired": []}, open_mirrors=open_mirrors)
+    except Exception as e:      # noqa: BLE001
+        diag_log("status_slice_remote_failed", error=f"{type(e).__name__}: {e}"[:200])
         return {"ok": False, "reason": "hosts"}
     return {
         "ok": True,
@@ -1211,6 +1214,7 @@ def _status_slice(running: set) -> dict:
         "stewards": web_steward.stewards_summary(running_names=running),
         "diag": {"skipped": _diag_skipped(), "web_pid": os.getpid(),
                  "web_uptime_seconds": round(time.monotonic() - _WEB_PROC_START_MONO)},
+        "remote": remote,
     }
 
 
@@ -5672,9 +5676,10 @@ class _Handler(BaseHTTPRequestHandler):
             if not front_mod.trusted_front(peer, self.headers):
                 self._json({"error": "not found"}, status=404)
                 return
-            self._json(_status_slice(set(parse_qs(urlparse(self.path).query).get("running", []))))
+            q = parse_qs(urlparse(self.path).query)
+            self._json(_status_slice(set(q.get("running", [])), set(q.get("mirror", []))))
             return
-        # /assets/* KONTROLÜ OLMADAN erişilebilir olmak
+        # /assets/* (ve /favicon.svg) token KONTROLÜ OLMADAN erişilebilir olmak
         # ZORUNDA: tarayıcı <script src>/<link> sub-resource isteklerine ?token=
         # ekleyemez (sadece üst-seviye navigasyon URL'i query string taşır) — bu
         # carve-out yoksa build edilmiş app "/" token'la yüklenir ama JS/CSS/favicon

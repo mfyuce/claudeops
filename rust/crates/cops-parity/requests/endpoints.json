@@ -12,6 +12,6 @@
     {"name": "B2a terminal geçmişi (sayı değil: 400)", "path": "/api/term/history?name=qqb2ayok&start=x&end=1", "expect": "local"},
     {"name": "B2a terminal geçmişi (ters aralık)", "path": "/api/term/history?name=qqb2ayok&start=5&end=1", "expect": "local"},
     {"name": "B2a terminal geçmişi (olmayan oturum)", "path": "/api/term/history?name=qqb2ayok&start=-10&end=0&lang=en", "expect": "local"},
-    {"name": "D2a-3 durum (etkinleştirme dosyası ister; uzak host/yetki kancası yoksa)", "path": "/api/status?lang=en", "expect": "local", "dynamic": ["sessions.*.cpu", "diag.web_uptime_seconds", "diag.orphans.*.cpu", "diag.gt.uptime_seconds", "orphan_watch", "disk_clean", "usage_state", "model_usage", "ucli_cost", "steward", "stewards"]}
+    {"name": "D2a-3 durum (etkinleştirme dosyası ister; yetki kancası yoksa)", "path": "/api/status?lang=en", "expect": "local", "dynamic": ["sessions.*.cpu", "diag.web_uptime_seconds", "diag.orphans.*.cpu", "diag.gt.uptime_seconds", "orphan_watch", "disk_clean", "usage_state", "model_usage", "ucli_cost", "steward", "stewards", "hosts"]}
   ]
 }

@@ -45,7 +45,7 @@ Bu uç Python'a yeni koddur: **sahip onayı gerekir** (D2a-3'ün ön koşulu).
 |---|---|---|---|
 | D2a-1 | `cops-ep-status`: saf dosya alanları (ayar maskeleme, etiketler, `closed`/`retired`, tünel, snapshot, `usage_state`, orch taslak/son koşular, periodic özetleri), Python'a karşı parite testi | yok (rota kaydı yok) | yok |
 | D2a-2 | yerel `sessions` satırları ve `diag` (`cops-procscan`, `cops-tmux`, `cops-providers`) | yok | D2a-1 |
-| D2a-3 | Python dilimi + `GET /api/status` yerel cevap (`front_force_proxy` ile geri alınır) | gövde aynı | sahip onayı |
+| D2a-3 | Python dilimi (+ uzak birleştirme) + `GET /api/status` yerel cevap (`front_force_proxy` ile geri alınır) | gövde aynı | sahip onayı |
 | D2a-4 | uzak birleştirme: poller'ın tek sahibi copsd (plandaki B3b) | **görünür**, uzak yoklama sahibi değişir | STEWARD-ASK |
 | D2a-5 | `/ws` yayını Rust'ta | **görünür**, sekmeler yeniden bağlanır | STEWARD-ASK |
 
@@ -178,9 +178,16 @@ kendi loopback dinleyicisi. Canlı ucli/agy listesiyle koşulmadı.
 
 Sahip onayı TBD#477: Python'a TEK iç uç `GET /api/_internal/status-slice` (loopback + ön kapı gizlisi; aksi 404; vekil
 dışarıdan `/api/_internal/*`ı zaten 404ler). Verdikleri: `server_started_at`, `ext_routes`, `extras` (eklenti ilanları),
-`build`, `orch_active`, `steward`, `stewards`, `diag.{skipped,web_pid,web_uptime_seconds}`. `running=` sorgu parametreleri
-copsd'nin kendi taramasındaki adlardır (değnekçi `brain.running`; Python ikinci tarama yapmaz). Uzak host verisi uçta yok.
-Yetki/süzgeç kancası takılıysa ya da uzak host kayıtlıysa `{"ok": false, "reason": "authz"|"hosts"}`.
+`build`, `orch_active`, `steward`, `stewards`, `diag.{skipped,web_pid,web_uptime_seconds}` ve `remote`. `running=` sorgu
+parametreleri copsd'nin kendi taramasındaki adlardır (değnekçi `brain.running`; Python ikinci tarama yapmaz), `mirror=`
+aynı taramanın açık mirror pencereleri (`host:ad`).
+
+`remote` (sahip onayı q20261205_184140_6aef): `web_hosts.merge_status`ın boş yerel yüke uygulanmışı, yani `hosts` ve uzak
+`sessions`/`closed`/`retired` satırları (`mirror_open` dahil). Yalnız poller önbelleği okunur, uçta ağ çağrısı yok;
+poller Python'da kalır, copsd uzak hosta istek atmaz. copsd uzak satırları yerellerin ardına ekleyip `merge_status`la aynı
+anahtarla kararlı sıralar.
+
+Yetki/süzgeç kancası takılıysa ya da uzak kısım üretilemezse `{"ok": false, "reason": "authz"|"hosts"}`.
 
 ### Etkinleştirme ve geri alma
 
@@ -195,12 +202,12 @@ Geri alma: `front_force_proxy`ye `/api/status` + SIGHUP, ya da dosyayı silip re
 | `web.token` uymuyor / yok | 401'i Python verir; copsd üretmez (`own_auth`) |
 | sorguda `token`, `lang`, `host=local|` dışında bir şey | kaçışlı yazım da dahil |
 | iç dilim alınamadı (gizli yok, 404, süre aşımı 5 sn, 4 MiB üstü) ya da şekli bozuk | anahtar kümesi ve türler tam eşleşmeli |
-| `ok: false` | 30 sn boyunca tarama bile yapılmadan aktarılır: uzak host silinince en geç 30 sn sonra yerel |
+| `ok: false` | 30 sn boyunca tarama bile yapılmadan aktarılır: neden kalkınca en geç 30 sn sonra yerel |
 | `StatusError`, panik, kanca süresi 20 sn | |
 | `front_force_proxy` | |
 
 **copsd-ent**: `EntLocalAuth` her zaman takılı olduğundan rota KAYDEDİLMEZ (`ent_multi_user` kapalıyken de). Canlı ön
-sunucu bugün `copsd-ent`, ayrıca 2 uzak host kayıtlı: bu dilim canlıda iki ayrı nedenle yerel cevap VERMEZ.
+sunucu bugün `copsd-ent`: bu dilim canlıda bu nedenle (ve etkinleştirme dosyası olmadığı için) yerel cevap VERMEZ.
 
 ### Süreç başına tek örnekler
 
@@ -220,18 +227,20 @@ Vekilde yeni sözleşme: `RouteHook::defers/attempt` (yalnız tablo GET'i; `None
 ### Parite ve süre (izole koşu)
 
 `unshare -rnpf --mount-proc` (ağ ve süreç ad alanı), geçici `CLAUDEOPS_DIR`/`HOME`/`TMUX_TMPDIR`, eklentiler kapalı,
-periyodik işler kapalı; release `copsd` + Python paneli; 4 oturum satırı (2 çalışan), 1 emekli. Betik
-scratch'te (`e2e/run.py`). `files` ve `db`: anahtar sırası dahil fark yalnız zamana bağlı alanlar
-(`disk_clean.free_bytes`, `model_usage.at`, `diag.web_uptime_seconds`). Dış istemci iç uçtan 404; `hosts.json` yazılınca
-`python` (yalnız `files`).
+periyodik işler kapalı; release `copsd` + Python paneli; 4 yerel oturum satırı (2 çalışan), 1 emekli. "Uzak" koşuda ayrıca
+ad alanı içinde sahte uzak panel (200 oturum satırı; gerçek poller önbelleğe alır), ulaşılamayan ikinci host ve açık bir
+mirror süreci. Betik scratch'te (`e2e/run.py`). `files` ve `db`, uzaklı ve uzaksız: anahtar ve satır sırası dahil fark
+yalnız zamana bağlı alanlar (`disk_clean.free_bytes`, `model_usage.at`, `diag.web_uptime_seconds`). Uzaklıda yanıt 73 KB,
+`mirror_open` doğru satırda, uzak token gövdede yok. Dış istemci iç uçtan 404.
 
-| p50 / en uzun | Python | copsd |
-|---|---|---|
-| 1 istemci, 30 istek (`files`) | 306 / 313 ms | 305 / 306 ms |
-| 8 istemci, 40 istek (`files`) | 341 / 361 ms | 306 / 307 ms |
-| 1 istemci (`db`) | 307 / 309 ms | 307 / 309 ms |
-| 8 istemci (`db`) | 352 / 373 ms | 307 / 308 ms |
+| p50 / en uzun (ms) | Python 1 istemci | copsd 1 istemci | Python 8 istemci | copsd 8 istemci |
+|---|---|---|---|---|
+| `files`, uzak satırlı | 327 / 353 | 334 / 360 | 438 / 519 | 328 / 342 |
+| `db`, uzak satırlı | 323 / 337 | 332 / 350 | 403 / 526 | 329 / 351 |
+| `db`, uzaksız | 318 / 341 | 316 / 339 | 402 / 503 | 317 / 333 |
+
+(1 istemci 30 istek, 8 istemci 40 istek.)
 
 **Bütçe tutmuyor**: iki tarafın süresini de 300 ms CPU örneklemesi (`CPU_SAMPLE`) belirliyor; hedef (5 kat iyi p50) bu
-örnekleme istek içinde kaldıkça olamaz (arka plan örneklemesi ayrı iş). Küçük fikstür: canlı büyüklükte ve CPU
-tüketimiyle ölçülmedi.
+örnekleme istek içinde kaldıkça olamaz (arka plan örneklemesi ayrı iş). Tek istemcide copsd uzak satırlıda Python'dan
+7-9 ms yavaş (dilim aktarımı + yeniden serileştirme). Yerel oturum sayısı küçük: canlı büyüklükte ölçülmedi.

@@ -14,7 +14,7 @@ use tokio::net::{TcpListener, TcpStream};
 
 const TOKEN: &str = "d2a3-tok-NOT-REAL";
 const SECRET: &str = "d2a3-secret-NOT-REAL";
-const SLICE: &str = r#"{"ok": true, "server_started_at": 1.5, "ext_routes": ["/api/enterprise/"], "extras": {"fwd": {"mode": "off"}}, "build": {"running": "abc"}, "orch_active": null, "steward": {"enabled": false}, "stewards": [], "diag": {"skipped": {}, "web_pid": 7, "web_uptime_seconds": 9}}"#;
+const SLICE: &str = r#"{"ok": true, "server_started_at": 1.5, "ext_routes": ["/api/enterprise/"], "extras": {"fwd": {"mode": "off"}}, "build": {"running": "abc"}, "orch_active": null, "steward": {"enabled": false}, "stewards": [], "diag": {"skipped": {}, "web_pid": 7, "web_uptime_seconds": 9}, "remote": {"hosts": [{"name": "uzak", "ok": true}], "sessions": [{"name": "uzak-s", "cwd": "/u", "host": "uzak", "mirror_open": false}], "closed": [], "retired": []}}"#;
 
 /// Sahte Python'un iç uç yanıtı (durum kodu, gövde) ve gördüğü iç istekler.
 #[derive(Clone)]
@@ -164,6 +164,10 @@ async fn local_answer_has_python_key_order() {
         "orphans skipped web_pid web_uptime_seconds gt windowless recent_fallback_count fallback_alert \
          fallback_alert_window_minutes dist"
     );
+    let text = |k| cops_ep_state::pyjson::dumps(v.get(k).unwrap());
+    assert_eq!(text("hosts"), r#"[{"name": "uzak", "ok": true}]"#);
+    assert!(text("sessions")
+        .contains(r#"{"name": "uzak-s", "cwd": "/u", "host": "uzak", "mirror_open": false}"#));
     let seen = w.py.seen.lock().unwrap().clone();
     assert_eq!(seen.len(), 1);
     assert!(seen[0]
@@ -175,6 +179,8 @@ async fn local_answer_has_python_key_order() {
 async fn every_slice_failure_goes_to_python() {
     let wrong_type = SLICE.replace("\"stewards\": []", "\"stewards\": {}");
     let extra_key = SLICE.replace("\"ok\": true,", "\"ok\": true, \"hosts\": [],");
+    let bad_row = SLICE.replace("\"closed\": []", "\"closed\": [1]");
+    let no_remote_hosts = SLICE.replace("\"hosts\": [{\"name\": \"uzak\", \"ok\": true}], ", "");
     let missing = SLICE.replace("\"build\": {\"running\": \"abc\"}, ", "");
     for (code, body) in [
         (404, "{\"error\": \"not found\"}"),
@@ -185,6 +191,8 @@ async fn every_slice_failure_goes_to_python() {
         (200, wrong_type.as_str()),
         (200, extra_key.as_str()),
         (200, missing.as_str()),
+        (200, bad_row.as_str()),
+        (200, no_remote_hosts.as_str()),
     ] {
         let w = world().await;
         *w.py.reply.lock().unwrap() = (code, body.to_string());
@@ -193,7 +201,7 @@ async fn every_slice_failure_goes_to_python() {
     }
 }
 
-/// `ok: false` (uzak host / yetki kancası): aktarılır ve kısa süre Python'a hiç sorulmaz.
+/// `ok: false` (uzak kısım yok / yetki kancası): aktarılır ve kısa süre Python'a hiç sorulmaz.
 #[tokio::test]
 async fn refusal_is_remembered() {
     let w = world().await;

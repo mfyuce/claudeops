@@ -21,7 +21,7 @@ use cops_providers::real::{Env as ProviderEnv, RealDeps, RealProbe};
 use cops_providers::{Live, ModelSources, Paths, Settings as ProviderSettings};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
 use cops_state::settings::{Settings, SettingsReader};
-use cops_state::{Json, Map, StateDir, StateDocs};
+use cops_state::{pycompat, Json, Map, StateDir, StateDocs};
 use cops_tmux::Tmux;
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -33,9 +33,10 @@ pub const STATUS_PATH: &str = "/api/status";
 pub const SLICE_PATH: &str = "/api/_internal/status-slice";
 /// Durum dizinindeki etkinleştirme dosyası: yoksa copsd rotayı KAYDETMEZ.
 pub const ACTIVATION_FILE: &str = "front_status_local";
-/// Python "ok: false" (yetki kancası, uzak host) dedikten sonra bu süre boyunca tarama bile yapılmadan aktarılır.
+/// Python "ok: false" (yetki kancası, uzak kısım üretilemedi) dedikten sonra bu süre boyunca tarama bile yapılmadan aktarılır.
 pub const REFUSAL_TTL: Duration = Duration::from_secs(30);
-const SLICE_KEYS: [&str; 9] = [
+const REMOTE_ROWS: [&str; 3] = ["sessions", "closed", "retired"];
+const SLICE_KEYS: [&str; 10] = [
     "ok",
     "server_started_at",
     "ext_routes",
@@ -45,6 +46,7 @@ const SLICE_KEYS: [&str; 9] = [
     "steward",
     "stewards",
     "diag",
+    "remote",
 ];
 
 /// Python iç diliminin getiricisi (`path_and_query` -> 200 gövdesi; her hata `None`).
@@ -160,6 +162,12 @@ fn parse_slice(body: &[u8]) -> Result<Result<Map, ()>, &'static str> {
             && matches!(d.get("web_pid"), Some(Json::Int(_)))
             && matches!(d.get("web_uptime_seconds"), Some(Json::Int(_)))
     });
+    let remote_ok = m.get("remote").and_then(Json::as_object).is_some_and(|r| {
+        let rows = |k: &str| {
+            matches!(r.get(k), Some(Json::Array(a)) if a.iter().all(|x| x.as_object().is_some()))
+        };
+        r.len() == 4 && REMOTE_ROWS.iter().all(|k| rows(k)) && rows("hosts")
+    });
     let shape = matches!(
         m.get("server_started_at"),
         Some(Json::Float(_) | Json::Int(_))
@@ -169,7 +177,8 @@ fn parse_slice(body: &[u8]) -> Result<Result<Map, ()>, &'static str> {
         && (object("orch_active") || matches!(m.get("orch_active"), Some(Json::Null)))
         && object("steward")
         && array("stewards")
-        && diag_ok;
+        && diag_ok
+        && remote_ok;
     if shape {
         Ok(Ok(m))
     } else {
@@ -182,12 +191,37 @@ fn take(m: &mut Map, key: &str) -> Result<Json, StatusError> {
         .ok_or_else(|| crate::err("assemble", "alan eksik"))
 }
 
-/// Kök anahtar sırası web.py `_status_payload` + `merge_status` (kayıtlı host yok: `hosts: []`).
+/// web_hosts.py `merge_status` sırası: yerel satırların ARDINA uzak satırlar, sonra kararlı sıralama. Metin olmayan
+/// ya da eksik `cwd`/`name` boş sayılır.
+fn merge_rows(local: Json, remote: Json, by_cwd: bool) -> Result<Json, StatusError> {
+    let (Json::Array(mut rows), Json::Array(more)) = (local, remote) else {
+        return Err(crate::err("remote", "dizi değil"));
+    };
+    rows.extend(more);
+    rows.sort_by_cached_key(|r| {
+        let text = |k| {
+            r.get(k)
+                .and_then(Json::as_str)
+                .map(pycompat::lower)
+                .unwrap_or_default()
+        };
+        let (cwd, name) = (text("cwd"), text("name"));
+        if by_cwd {
+            (cwd, name)
+        } else {
+            (name, cwd)
+        }
+    });
+    Ok(Json::Array(rows))
+}
+
+/// Kök anahtar sırası web.py `_status_payload` + `merge_status`.
 fn assemble(
     mut file: Map,
     mut local: Map,
     mut root: Map,
     mut py: Map,
+    by_cwd: bool,
 ) -> Result<Json, StatusError> {
     let mut out = Map::new();
     macro_rules! from {
@@ -255,7 +289,17 @@ fn assemble(
     from!(py, "steward", "stewards");
     from!(root, "model_usage");
     from!(file, "usage_state", "snapshot");
-    out.insert("hosts".into(), Json::Array(Vec::new()));
+    let Json::Object(mut remote) = take(&mut py, "remote")? else {
+        return Err(crate::err("remote", "nesne değil"));
+    };
+    for key in REMOTE_ROWS {
+        // yerinde: kök anahtar sırası bozulmasın
+        let slot = out
+            .get_mut(key)
+            .ok_or_else(|| crate::err("assemble", "alan eksik"))?;
+        *slot = merge_rows(std::mem::take(slot), take(&mut remote, key)?, by_cwd)?;
+    }
+    out.insert("hosts".into(), take(&mut remote, "hosts")?);
     Ok(Json::Object(out))
 }
 
@@ -326,7 +370,8 @@ impl Shared {
             },
             now,
         )?;
-        Ok(pyjson::dumps(&assemble(file, local, root, py)?).into_bytes())
+        let by_cwd = settings.get("fleet_sort").and_then(Json::as_str) == Some("cwd");
+        Ok(pyjson::dumps(&assemble(file, local, root, py, by_cwd)?).into_bytes())
     }
 
     /// Tek hesap turu; `None` = Python cevaplasın.
@@ -336,14 +381,15 @@ impl Shared {
             tokio::task::spawn_blocking(move || find_sessions(&me.cfg.procs, CpuMode::Sleep))
                 .await
                 .ok()?;
-        let running: Vec<String> = scan
+        let query: Vec<String> = scan
             .sessions
             .iter()
             .map(|s| format!("running={}", quote(&s.name)))
+            .chain(scan.mirrors.keys().map(|k| format!("mirror={}", quote(k))))
             .collect();
-        let path = match running.is_empty() {
+        let path = match query.is_empty() {
             true => SLICE_PATH.to_string(),
-            false => format!("{SLICE_PATH}?{}", running.join("&")),
+            false => format!("{SLICE_PATH}?{}", query.join("&")),
         };
         let Some(body) = self.cfg.slice.fetch(path).await else {
             eprintln!("copsd: /api/status Python'a: iç dilim alınamadı");
@@ -525,5 +571,31 @@ mod tests {
             Some(Path::new("/r"))
         );
         assert_eq!(repo_dir(Path::new("/r/dist")), None);
+    }
+
+    #[test]
+    fn remote_rows_merge_like_python() {
+        let rows = |t: &str| Json::parse(t).unwrap();
+        let local = rows(
+            r#"[{"name": "b", "cwd": "/1", "host": "local"}, {"name": "D", "cwd": "/0", "host": "local"}]"#,
+        );
+        let remote = rows(
+            r#"[{"name": null, "cwd": "/9"}, {"name": "B", "cwd": "/1", "host": "u"}, {"name": "c"}]"#,
+        );
+        let order = |by_cwd| {
+            let Json::Array(a) = merge_rows(local.clone(), remote.clone(), by_cwd).unwrap() else {
+                panic!("dizi değil")
+            };
+            a.iter()
+                .map(|r| {
+                    pyjson::dumps(r.get("name").unwrap())
+                        + r.get("host").and_then(Json::as_str).unwrap_or("-")
+                })
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        // eşit anahtarda yerel önce (kararlı sıralama)
+        assert_eq!(order(false), r#"null- "b"local "B"u "c"- "D"local"#);
+        assert_eq!(order(true), r#""c"- "D"local "b"local "B"u null-"#);
     }
 }

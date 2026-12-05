@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-hosts/src/` altındadır; `tests/...` crate'in e
 | Küme | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|
 | tanım | 372 | 251 | 121 | 0 |
-| test durumu (70 dosya) | 975 | 173 | 802 | 0 |
+| test durumu (70 dosya) | 976 | 173 | 803 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|---|
@@ -470,8 +470,9 @@ Yok.
 | `test_front_status_slice.py::StatusSlice.test_only_memory_fields_and_running_names` | 60 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
 | `test_front_status_slice.py::StatusSlice.test_no_running_sessions_is_an_empty_set` | 69 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
 | `test_front_status_slice.py::StatusSlice.test_extension_extras_are_nested` | 73 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
-| `test_front_status_slice.py::StatusSlice.test_refuses_when_remote_host_registered` | 77 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
-| `test_front_status_slice.py::StatusSlice.test_refuses_when_any_authz_hook_is_registered` | 82 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
+| `test_front_status_slice.py::StatusSlice.test_remote_part_comes_from_poller_cache_only` | 77 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
+| `test_front_status_slice.py::StatusSlice.test_refuses_when_remote_part_cannot_be_built` | 91 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
+| `test_front_status_slice.py::StatusSlice.test_refuses_when_any_authz_hook_is_registered` | 96 | kapsam dışı | yok | ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, `copsd/tests/status_route.rs`). İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_graphical_session.py`
 

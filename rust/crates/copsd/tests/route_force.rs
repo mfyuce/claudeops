@@ -196,7 +196,7 @@ fn status_on(env: &cops_state::TestEnv, ctx: &mut copsd::routes::RouteCtx) {
     });
 }
 
-const SLICE: &str = r#"{"ok": true, "server_started_at": 1.5, "ext_routes": [], "extras": {}, "build": {}, "orch_active": null, "steward": {}, "stewards": [], "diag": {"skipped": {}, "web_pid": 1, "web_uptime_seconds": 2}}"#;
+const SLICE: &str = r#"{"ok": true, "server_started_at": 1.5, "ext_routes": [], "extras": {}, "build": {}, "orch_active": null, "steward": {}, "stewards": [], "diag": {"skipped": {}, "web_pid": 1, "web_uptime_seconds": 2}, "remote": {"hosts": [], "sessions": [], "closed": [], "retired": []}}"#;
 
 /// Dönen ortam yaşadıkça durum dizini (token, HOME) durur: kancalar istek anında okur.
 fn registered() -> (cops_state::TestEnv, RouteTable) {
