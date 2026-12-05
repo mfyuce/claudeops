@@ -9,11 +9,15 @@
 //! Yeni kayıt `cops-parity/requests/endpoints.json`a en az bir `"expect": "local"` isteği ister (`tests/route_force.rs`).
 
 use crate::state::ReadDocs;
+use cops_auth::authz::BoxFut;
+use cops_proxy::front::FrontSecret;
 use cops_proxy::routes::RouteTable;
 use cops_state::settings_read::SysEnv;
 use cops_state::{StateDir, StateDocs};
+use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Kanca kurucularına verilen, copsd'nin çözdüğü ayarlar. Süreç başına BİR kez kurulur ([`RouteCtx::new`]); kancalar
 /// `docs`u `Arc` ile paylaşır (ikinci bir `StateDocs` kurmaz: kirli/eşitlendi kayıtları ve önbellekler tek yerde).
@@ -39,6 +43,25 @@ pub struct RouteCtx {
     /// Çok kullanıcı: copsd'ye yerel uç yetki kancası takılı (Python'da authorizer kayıtlı). Terminal uçları yalnız TAM adı
     /// çözer (taban ad geri düşüşü yok): yetki istekteki ada verilir, `x`in sahibi kayıtsız `x7`yi okuyamasın.
     pub multi_user: bool,
+    /// D2a-3: `/api/status` yerel dalının vekilden gelen girdileri; `None` = uç kaydedilmez.
+    pub status: Option<StatusWiring>,
+}
+
+/// [`RouteCtx::status`]: Python iç portu, ön kapı gizlisi, panel token dosyası, `--dist` ve ortam.
+#[derive(Clone)]
+pub struct StatusWiring {
+    pub upstream: SocketAddr,
+    pub front: Arc<FrontSecret>,
+    pub token_file: PathBuf,
+    pub dist: PathBuf,
+    /// Sağlayıcı okumalarının ortamı (canlıda süreç ortamı; test sabit liste verir).
+    pub env: cops_providers::real::Env,
+}
+
+impl std::fmt::Debug for StatusWiring {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "StatusWiring({})", self.upstream)
+    }
 }
 
 impl RouteCtx {
@@ -64,6 +87,7 @@ impl RouteCtx {
             env: SysEnv::from_process(),
             tmux: cops_tmux::Tmux::cops(),
             multi_user: false,
+            status: None,
             state_dir,
             db,
             instances,
@@ -96,6 +120,73 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) {
         cops_ep_term::HISTORY_PATH,
         Arc::new(cops_ep_term::HistoryHook(term)),
     );
+}
+
+/// Python iç dilimi: loopback GET + ön kapı gizlisi.
+struct PySlice(StatusWiring);
+
+impl cops_ep_status::SliceSource for PySlice {
+    fn fetch(&self, path_and_query: String) -> BoxFut<'_, Option<Vec<u8>>> {
+        Box::pin(async move {
+            cops_proxy::internal_get(
+                self.0.upstream,
+                &self.0.front,
+                &path_and_query,
+                SLICE_LIMIT,
+                SLICE_TIMEOUT,
+            )
+            .await
+        })
+    }
+}
+
+const SLICE_LIMIT: usize = 4 * 1024 * 1024;
+const SLICE_TIMEOUT: Duration = Duration::from_secs(5);
+
+/// D2a-3 (`docs/rs-ep-status.md`): `GET /api/status`. YALNIZ durum dizininde [`cops_ep_status::ACTIVATION_FILE`] varsa
+/// (açılışta bakılır) kaydedilir. Yetki kancası takılıyken (çok kullanıcı; K3 süzgeci Rust'ta yok), `--dist`/`HOME` yokken
+/// ya da `--instances` durum dizini dışındayken KAYDEDİLMEZ.
+fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_status::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    let refuse = |why: &str| eprintln!("copsd: /api/status Python'da: {why}");
+    if ctx.multi_user {
+        return refuse("yerel uç yetki kancası takılı");
+    }
+    if ctx.instances != StateDir::at(&ctx.state_dir).instances_json() {
+        return refuse("--instances durum dizini dışında");
+    }
+    let (Some(w), Some(home)) = (&ctx.status, ctx.env.home.as_deref()) else {
+        return refuse("--dist ya da HOME yok");
+    };
+    let hook = cops_ep_status::StatusHook::new(cops_ep_status::StatusConfig {
+        docs: ctx.state.clone(),
+        home: home.to_string(),
+        state_dir: ctx.state_dir.clone(),
+        dist: w.dist.clone(),
+        procs: cops_procscan::Config::for_dirs(std::path::Path::new(home), &ctx.state_dir),
+        tmux: ctx.tmux.clone(),
+        token: cops_auth::Token::from_file(&w.token_file),
+        env: w.env.clone(),
+        path_env: w.env.get("PATH").map(Into::into),
+        diag_log: cops_ep_state::diag::diag_log_path(
+            &ctx.state_dir,
+            std::env::var_os("CLAUDEOPS_DIAG_LOG"),
+        ),
+        slice: Arc::new(PySlice(w.clone())),
+    });
+    match hook {
+        // `get`: kimliği vekil denetler (yetkisiz 401, diğer yerel uçlar gibi); `may_pass` yalnız bu kayıt türünde işler
+        Ok(h) => {
+            table.get(cops_ep_status::STATUS_PATH, Arc::new(h));
+        }
+        Err(why) => refuse(why),
+    }
 }
 
 /// Terminal uçlarının çözüm önbelleği: çok kullanıcıda yalnız tam ad ([`RouteCtx::multi_user`]).
@@ -148,6 +239,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         );
     }
     register_term(table, ctx);
+    register_status(table, ctx);
     register_steward(table, ctx);
     let diag =
         cops_ep_state::diag::diag_log_path(&ctx.state_dir, std::env::var_os("CLAUDEOPS_DIAG_LOG"));

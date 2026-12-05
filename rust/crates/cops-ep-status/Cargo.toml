@@ -1,0 +1,24 @@
+[package]
+name = "cops-ep-status"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 2 D2a: `GET /api/status`in dosya/DB, yerel süreç ve sağlayıcı alanları (SALT OKUMA). D2a-3: `serve` kancası (copsd yalnız `front_status_local` varsa kaydeder).
+# DIKKAT: `cops-steward-core`a BAĞLANMAZ (serde_json `preserve_order`: docs/rs-b0.md R1).
+[dependencies]
+cops-auth = { path = "../cops-auth" }
+cops-ep-state = { path = "../cops-ep-state" }
+cops-proxy = { path = "../cops-proxy" }
+tokio.workspace = true
+cops-procscan = { path = "../cops-procscan" }
+cops-providers = { path = "../cops-providers" }
+cops-state = { path = "../cops-state" }
+cops-tmux = { path = "../cops-tmux" }
+indexmap = "2"
+libc = "0.2"
+regex = "1"
+serde_json = "1"
+
+[dev-dependencies]
+rusqlite = { version = "0.37", features = ["bundled"] }

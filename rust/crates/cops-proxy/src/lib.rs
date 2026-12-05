@@ -592,6 +592,37 @@ pub fn metrics_handle(
     }
 }
 
+/// Python'un bir iç ucuna (`/api/_internal/*`) loopback GET: ön kapı gizlisiyle. 200 dışı yanıt, gövde `limit`i aşarsa,
+/// süre aşımı, bağlantı hatası ya da gizli yoksa `None`.
+pub async fn internal_get(
+    upstream: SocketAddr,
+    front: &front::FrontSecret,
+    path_and_query: &str,
+    limit: usize,
+    timeout: std::time::Duration,
+) -> Option<Vec<u8>> {
+    if !upstream.ip().is_loopback() || !path_and_query.starts_with("/api/_internal/") {
+        return None;
+    }
+    let secret = HeaderValue::from_str(&front.current()?).ok()?;
+    let client: Client<_, http_body_util::Empty<Bytes>> = Client::builder(TokioExecutor::new())
+        .pool_max_idle_per_host(0)
+        .build_http();
+    let req = Request::get(format!("http://{upstream}{path_and_query}"))
+        .header("x-cops-front", secret)
+        .body(http_body_util::Empty::new())
+        .ok()?;
+    let call = async {
+        let resp = client.request(req).await.ok()?;
+        if resp.status() != StatusCode::OK {
+            return None;
+        }
+        let body = http_body_util::Limited::new(resp.into_body(), limit);
+        Some(body.collect().await.ok()?.to_bytes().to_vec())
+    };
+    tokio::time::timeout(timeout, call).await.ok().flatten()
+}
+
 /// Python `end_headers`taki CSP ile BİREBİR aynı olmalı (py/tests/test_front_internal.py eşitlik testi okur).
 pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
 

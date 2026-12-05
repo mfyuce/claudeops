@@ -1,0 +1,37 @@
+{
+  "stuck": {
+    "color": "#dc2626",
+    "system": true,
+    "desc": "Sahip girdisi olmadan ilerleyemez (karar, onay, bilgi bekliyor). Değnekçi projeye girince kalkar."
+  },
+  "waiting-owner": {
+    "color": "#d97706",
+    "system": true,
+    "desc": "Sahibin yanıtını/incelemesini bekliyor. Değnekçi projeye girince kalkar."
+  },
+  "waiting-external": {
+    "color": "#7c3aed",
+    "system": true,
+    "desc": "Dış taraf bekleniyor (hukukçu, kurum, veri, üçüncü kişi); sahibin yapacağı bir şey yok."
+  },
+  "blocked-budget": {
+    "color": "#0e7490",
+    "system": true,
+    "desc": "Kota/bütçe yüzünden duruyor; sahip kararı ya da kota sıfırlanması gerekir."
+  },
+  "needs-review": {
+    "color": "#2563eb",
+    "system": true,
+    "desc": "Çıktı hazır, sahibin gözden geçirmesi gerekiyor."
+  },
+  "paused-by-owner": {
+    "color": "#6b7280",
+    "system": true,
+    "desc": "Sahip bilerek durdurdu; kendiliğinden devam etmez."
+  },
+  "periodic": {
+    "color": "#15803d",
+    "system": true,
+    "desc": "Periyodik iş: cadence'lı projede \"iş yok\" kapanışı paused yapmaz, sıradaki tur açılır."
+  }
+}

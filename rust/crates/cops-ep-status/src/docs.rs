@@ -1,0 +1,127 @@
+//! `statedocs` üzerinden okunan belgeler: son snapshot özeti, orkestrasyon taslağı ve son koşular.
+use crate::{err, object, StatusError};
+use cops_state::statedocs::Read;
+use cops_state::{pycompat, Json, StateDocs};
+use std::collections::HashSet;
+use std::path::Path;
+
+fn read_doc(docs: &StateDocs, path: &Path) -> Option<Json> {
+    match docs.read(&docs.name_for(path), path) {
+        Read::Value(v) | Read::Lossy(v) => Some(v),
+        Read::Missing | Read::Corrupt => None,
+    }
+}
+
+/// `snapshot._migrate_legacy` (bellekte; Python da yazmaz).
+fn legacy_snapshots(docs: &StateDocs, now: f64) -> Result<Vec<Json>, StatusError> {
+    let Ok(raw) = std::fs::read(docs.dir().join("last_snapshot.json")) else {
+        return Ok(Vec::new());
+    };
+    let text = std::str::from_utf8(&raw).map_err(|_| err("snapshot", "legacy UTF-8 değil"))?;
+    let Ok((legacy, _)) = Json::parse_lossy(text) else {
+        return Ok(Vec::new());
+    };
+    let Some(sessions) = legacy.get("sessions").filter(|s| s.as_array().is_some()) else {
+        return Ok(Vec::new());
+    };
+    let saved_at = legacy
+        .get("saved_at")
+        .filter(|v| v.truthy())
+        .cloned()
+        .unwrap_or(Json::Float(now));
+    Ok(vec![object([
+        ("saved_at", saved_at),
+        ("kind", "manual".into()),
+        ("sessions", sessions.clone()),
+    ])])
+}
+
+/// `len(x or [])`.
+pub(crate) fn py_len(v: Option<&Json>, field: &'static str) -> Result<i64, StatusError> {
+    let n = match v {
+        Some(v) if v.truthy() => match v {
+            Json::Array(a) => a.len(),
+            Json::Object(m) => m.len(),
+            Json::Str(s) => s.chars().count(),
+            _ => return Err(err(field, "uzunluğu olmayan değer")),
+        },
+        _ => 0,
+    };
+    Ok(i64::try_from(n).unwrap_or(i64::MAX))
+}
+
+/// `len(normalize_mirrors(x))`.
+fn mirror_count(v: Option<&Json>) -> Result<i64, StatusError> {
+    let rows = match v {
+        Some(Json::Array(a)) => a.as_slice(),
+        // sözlük anahtarları / dize karakterleri sözlük değildir: hepsi düşer
+        Some(Json::Object(_) | Json::Str(_)) | None => &[],
+        Some(v) if !v.truthy() => &[],
+        Some(_) => return Err(err("snapshot", "mirrors yinelenemez")),
+    };
+    let found: HashSet<(String, String)> = rows
+        .iter()
+        .filter(|m| m.as_object().is_some())
+        .filter_map(|m| {
+            let text = |k| pycompat::strip(&pycompat::str_or_empty(m.get(k))).to_string();
+            let (host, name) = (text("host"), text("name"));
+            (!host.is_empty() && !name.is_empty()).then_some((host, name))
+        })
+        .collect();
+    Ok(i64::try_from(found.len()).unwrap_or(i64::MAX))
+}
+
+/// web.py `_snapshot_info` (`load_latest_snapshot`).
+pub fn snapshot_info(docs: &StateDocs, now: f64) -> Result<Json, StatusError> {
+    let path = docs.dir().join("snapshots.json");
+    let all = match read_doc(docs, &path) {
+        Some(Json::Array(a)) => a.into_iter().filter(|s| s.as_object().is_some()).collect(),
+        Some(_) => Vec::new(),
+        None if path.exists() => Vec::new(), // bozuk/okunamıyor: legacy diriltilmez
+        None => legacy_snapshots(docs, now)?,
+    };
+    let (saved_at, kind, count, mirrors) = match all.last() {
+        Some(s) => (
+            s.get("saved_at").cloned().unwrap_or_default(),
+            s.get("kind").cloned().unwrap_or_default(),
+            py_len(s.get("sessions"), "snapshot")?,
+            mirror_count(s.get("mirrors"))?,
+        ),
+        None => (Json::Null, Json::Null, 0, 0),
+    };
+    Ok(object([
+        ("saved_at", saved_at),
+        ("kind", kind),
+        ("count", Json::Int(count)),
+        ("mirrors", Json::Int(mirrors)),
+    ]))
+}
+
+/// `orch_store.load_draft`.
+pub fn orch_draft(docs: &StateDocs) -> Json {
+    let path = docs.dir().join("orchestration/draft.json");
+    match read_doc(docs, &path)
+        .as_ref()
+        .and_then(|d| d.get("participants"))
+    {
+        Some(p @ Json::Array(_)) => p.clone(),
+        _ => Json::Array(Vec::new()),
+    }
+}
+
+/// `orch_store.list_runs(5)`: ada göre tersten, sözlük olan ilk 5 belge (TÜM alanlarıyla).
+pub fn orch_recent(docs: &StateDocs) -> Json {
+    let dir = docs.dir().join("orchestration/runs");
+    let mut names: Vec<_> = std::fs::read_dir(&dir)
+        .map(|it| it.filter_map(|e| e.ok().map(|e| e.file_name())).collect())
+        .unwrap_or_default();
+    names.sort_by(|a, b| b.cmp(a));
+    let runs = names
+        .iter()
+        .filter(|n| n.as_encoded_bytes().ends_with(b".json"))
+        .filter_map(|n| read_doc(docs, &dir.join(n)))
+        .filter(|d| d.as_object().is_some())
+        .take(5)
+        .collect();
+    Json::Array(runs)
+}

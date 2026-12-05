@@ -1,0 +1,246 @@
+# rs-ep-status: `/api/status` + `/ws` Rust'a (D2a hazırlığı)
+
+Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; D2a-1 (bölüm 5), D2a-2 (bölüm 6) ve D2a-3 (bölüm 7) kodda. Alan alan döküm salt kod okumasıdır;
+Rust karşılıklarının davranış eşliği doğrulanmadı.
+
+## 1. Bugünkü maliyet (canlı, 5 Ara 2026 akşamı, strangler planı bölüm 7)
+
+Yöntem: `claudeops-web` ve `claudeops-front` için `/proc/<pid>/stat` farkı, 3 x 60 sn; `GET /api/status` loopback.
+Açık panel sekmesi sayısı denetlenmedi (yani "boşta" ölçümü değildir). `/ws` ilk itme süresi ölçülmedi.
+
+| Ölçü | Değer |
+|---|---|
+| Python CPU (kendi / alt süreç), 3 pencere | %26,4/4,9 · %13,3/4,1 · %8,7/1,0 |
+| Python RSS | 699 - 794 MB |
+| copsd-ent CPU / RSS | %0,03 - 0,05 / 36 MB (bütçe 20 MB: AŞIYOR, nedeni incelenmedi) |
+| Yanıt | 158 592 bayt; 196 açık, 26 kapalı, 7 emekli satır; 2 uzak host (`sessions` 126 KB) |
+| 1 istemci p50 / en uzun (Python iç port; copsd üstünden) | 576 / 882 ms; 555 / 840 ms |
+| 2 istemci | 818 / 1016 ms; 841 / 1026 ms |
+| 8 istemci (40 istek) | 5156 / 11144 ms; 4162 / 5671 ms |
+
+Bütçe "Python'un en az 5 katı iyi p50": tek istemcide hedef yaklaşık 110 ms ve altı.
+
+## 2. Engeller
+
+1. **Yalnız Python belleğinde olan alanlar**: `steward.last_tick|recent|ownership_conflicts`, `orch.active` (aktif koşu
+   kimliği), `ext_routes`, eklenti ilanları (`fwd`), `build.running|started_at`, `server_started_at`,
+   `diag.web_pid|web_uptime_seconds|skipped`.
+2. **Uzak birleştirme**: `web_hosts._cache`i poller dolduruyor; steward, orch, `/api/hosts` de okuyor. İki poller =
+   `hosts.json`a iki yazar.
+3. **Durum yolu yazıyor**: tmux `@cops_ctx` push, `agy_sids`, TSV DB gölgesi, snapshot göçü, `remote_desktop` yetim
+   temizliği (süreç öldürebilir).
+4. **Python yayını sürer**: gRPC akışı ve steward tick'i `_status_payload`ı ayrıca çağırır. `/ws` taşınsa da CPU kazancı
+   bunlar kadar eksik kalır (tick payı ölçülmedi).
+5. **Uyandırma**: `notify_status_changed` Python içinden (POST'lar + arka plan thread'leri) tetikleniyor; copsd'ye kanal yok.
+6. **Güvenlik**: `settings.byok` maskelemesi Rust'ta yok (taşınırsa ilk yazılacak ve testlenecek şey); K3 süzgecinin Rust
+   karşılığı yok.
+
+## 3. Öneri: melez geçiş
+
+copsd yerel kısmı kendisi kurar; bellek alanlarını Python'un loopback + ön kapı gizlili tek bir iç ucundan
+(`/api/_internal/status-slice`, `/api/_internal/authz` kalıbı) alır; dilim alınamazsa istek tümüyle Python'a vekillenir.
+Bu uç Python'a yeni koddur: **sahip onayı gerekir** (D2a-3'ün ön koşulu).
+
+| Dilim | İçerik | Canlı etki | Ön koşul |
+|---|---|---|---|
+| D2a-1 | `cops-ep-status`: saf dosya alanları (ayar maskeleme, etiketler, `closed`/`retired`, tünel, snapshot, `usage_state`, orch taslak/son koşular, periodic özetleri), Python'a karşı parite testi | yok (rota kaydı yok) | yok |
+| D2a-2 | yerel `sessions` satırları ve `diag` (`cops-procscan`, `cops-tmux`, `cops-providers`) | yok | D2a-1 |
+| D2a-3 | Python dilimi (+ uzak birleştirme) + `GET /api/status` yerel cevap (`front_force_proxy` ile geri alınır) | gövde aynı | sahip onayı |
+| D2a-4 | uzak birleştirme: poller'ın tek sahibi copsd (plandaki B3b) | **görünür**, uzak yoklama sahibi değişir | STEWARD-ASK |
+| D2a-5 | `/ws` yayını Rust'ta | **görünür**, sekmeler yeniden bağlanır | STEWARD-ASK |
+
+D2a-3, uzak satırlar için dilimde Python'un birleştirdiği `hosts` ve uzak satırları da taşıyabilir; D2a-4 bundan bağımsız
+ertelenebilir. Çok kullanıcı açıkken (`ent_multi_user`) K3 Rust'a yazılana dek `/api/status` Python'da kalır.
+
+## 4. Yazma yan etkileri (R2: tek yazar Python)
+
+D2a-3'te Rust yazmaz. Python yayını ve tick'i sürdüğü sürece yazmalar orada olur; panel yalnız copsd'den okurken ve tick
+kapalıyken (`ctx push`, `agy_sids`) seyrekleşir. D2a-3 kabulünde bu ayrıca denenir.
+
+## 5. D2a-1: `cops-ep-status` (saf dosya/DB alanları)
+
+`rust/crates/cops-ep-status`. copsd'ye BAĞLI DEĞİL, rota kaydı yok. Giriş noktası `file_slice(docs, settings, now, disk)`;
+`docs` salt okuma kipinde olmalı (değilse panik). Parite `tests/parity.rs`: web.py `_status_payload()` geçici
+`CLAUDEOPS_DIR`/`HOME` ile alt süreçte koşar (süreç/ağ/bellek üreticileri sahte), bu alanlar `json.dumps` baytlarıyla
+karşılaştırılır; `time.time` ve `shutil.disk_usage` sabitlenir. Her Rust okumasında dizinin değişmediği denetlenir.
+
+### Python -> Rust eşleme tablosu
+
+Durum: **eş** (aynı sonuç, testle), **fark** (bilinçli), **hata** (Python istisna verir, Rust `StatusError`; bağlayan uç
+isteği Python'a bırakmalı).
+
+| Python davranışı | Rust | Durum |
+|---|---|---|
+| `settings`: `_redact_settings_for_wire(load_settings())` | `redacted_settings(SettingsReader::load())` | eş (bozuk/derin/BOM/vekil şekilleri testli) |
+| `byok`: `{cli: {ENV: bool}}`, sözlük olmayan cli bloğu atılır | aynı; sözlük olmayan `byok` `{}` olur | eş (sızıntı testi) |
+| `_fleet_status` + `closed`/`retired` döngüsü, `fleet_sort` (`lower`, kararlı) | `closed_and_retired` (`Roster::fleet_status`) | eş |
+| `_read_tsv_raw` DB gölgesi yazar | salt okumada yazılmaz | fark (R2) |
+| roster/models UTF-8 değil ya da okunamıyor | `closed` | hata |
+| `labels.definitions` / `assignments` | `label_definitions` / `label_assignments` | eş |
+| `labels.attach` / `key_for` | `attach_labels` / `label_key` | eş (yerel `sessions` satırlarına D2a-2 uygular) |
+| dize olmayan doğru değerli `blueprint` (bozuk kayıt) anahtar olur | `local_slice` hata verir | hata (D2a-2) |
+| `list(PROVIDERS.keys())` | `cli_list` | eş; eklenti sağlayıcı eklerse görünmez (doğrulanmadı) |
+| `HANDOVER_MSG_DEFAULT[_EN]` | `handover_msg.json` (derleme sabiti) | eş (Python metni değişirse parite testi kırılır) |
+| sistem etiketleri `labels.SYSTEM` | `system_labels.json` (derleme sabiti) | eş (aynı) |
+| `_tunnel_info`; UTF-8 olmayan dosya `UnicodeDecodeError` | `tunnel_info` | eş / hata |
+| `_snapshot_info` (`_load_all`: db/dual/files, legacy bellekte) | `snapshot_info` | eş; Python da göçü diske YAZMAZ (yazım yalnız `save_snapshot`) |
+| `sessions`/`mirrors` uzunluğu olmayan değer, legacy UTF-8 değil | `snapshot` | hata |
+| `usage_state.get` + her istisnada sabit özet | `usage_state` | eş |
+| `orch.draft` (`load_draft`), `orch.recent` (`list_runs(5)`) | `orch_draft` / `orch_recent` | eş |
+| bozuk run/taslak belgesinde `<yol>.corrupt` kopyası | yazılmaz | fark (R2) |
+| `orphan_summary` / `disk_summary` | aynı adlar; `statvfs("/")` | eş; sözlük/uzunluk olmayan değer hata |
+| `DEFAULT_DISK_CLEAN` `enabled`/`mode`/`docker` | Rust sabiti | eş (varsayılanlar boş durum testinde) |
+
+Ortak farklar (yalnız bozuk/elle yazılmış dosya): eşlenmemiş vekil kaçışı U+FFFD olur; 512 düzeyden derin JSON bozuk
+sayılır (Python `json.load` daha derinini de okur; `settings.json`da iki taraf da bozuk sayar); UTF-8 olmayan run dosyası
+ADI farklı sıralanabilir.
+
+### Atlananlar
+
+- `orch.active`: aktif koşu kimliği yalnız Python belleğinde (bölüm 2). `file_slice` `orch`ta yalnız `draft`, `recent` verir.
+- `sessions`, `diag`, `config_*`, `dups`, `layout_missing_deps`: D2a-2; `cli_options`, `ucli_cost`, `model_usage`,
+  `remote_desktop`: D2a-2b (bölüm 6).
+
+### Kabul koşusu (D2a-1)
+
+`~/.cargo-target/rs-state/gate-logs/gate-d2a1.sh`: `cargo test --workspace --no-fail-fast` 1540 geçti, 0 kaldı, 3 yok
+sayıldı; `clippy -D warnings` ve `fmt --check` temiz; dört eşleme `--check` (steward, procscan, review, hosts) temiz.
+`cargo tree -e features -i serde_json -p cops-ep-status`: `preserve_order` yok. Canlı veriyle koşu yapılmadı.
+
+## 6. D2a-2: yerel süreç dilimi
+
+`local_slice(sources, scan, state, now, mono)`; copsd'ye BAĞLI DEĞİL. `scan` çağıranın tek `find_sessions` turudur,
+`state` çağrılar arasında yaşar (`history_size` 30 sn önbelleği, boşa dönme başlangıçları). Bloklar (tmux alt süreci).
+
+Alanlar: `config_ok|code|detail`, `dups`, `sessions`, `layout_missing_deps`, `diag.orphans|gt|
+windowless|recent_fallback_count|fallback_alert|fallback_alert_window_minutes|dist`.
+
+Satır alanları: `name`, `model`, `cwd`, `cli`, `running`, `pid`, `cpu`, `kind`, `history_size`, `registered`, `instance`,
+`blueprint`, `tmux`, `no_terminal`, `idle_spin` (son ikisi yalnız kayıtsız/instance), `host`, `labels`, `label_key`;
+roster eşlemesi (tam ad, sonra taban ad) ve `fleet_sort` sıralaması.
+
+Parite `tests/local_parity.rs`: sahte `/proc` (Python tarafında psutil `PROCFS_PATH` + `open`/`readlink`/`kill`
+yönlendirmesi), sahte tmux, `files` ve `db` kipleri; `find_sessions` iki dilde de gerçek koddur. CPU yüzdesi iki
+tarafa da elle verilir: **CPU örneklemesinin kendisi bu testte karşılaştırılmaz.** Gerçek süreç/tmux ile koşu yapılmadı.
+
+### Atlananlar
+
+Satır alanlarının tamamı üretilir (D2a-2b, aşağıda). `diag.skipped`, `web_pid`, `web_uptime_seconds` Python süreç
+belleğindedir (`MISSING_DIAG_KEYS`).
+
+### D2a-2b: satır zenginleştirmeleri (`enrich.rs`)
+
+`needs_ho`, `busy`, `usage`, `phase`, `failed_turns`, `cache`, `context`, `usage_total`, `live_model`, `live_effort`,
+`ucli_flags`, `waiting_for`, `waiting_since`. Önbellek süreleri Python'la aynı (`needs_ho` 30 sn, `busy` 2 sn, `cache` ve
+`context` 20 sn, `usage_total` arka planda ve ilk çağrıda `null`). Sağlayıcı okuyucuları çağıranın verdiği
+`cops_providers::Live`tan gelir (ayar, yollar, G/Ç; saat o turun saati). `cops-steward-core`a bağlanılmaz:
+`context_threshold` küçük kopyadır (Python'a karşı testli). Parite: `local_parity.rs` `enriched_rows` (sahte `/proc`,
+tmux, transkript, ucli durum dosyası, geçici git ağacı).
+
+| Python | Rust | Durum |
+|---|---|---|
+| `_context_info_cached` tmux `@cops_ctx` iter | itilmez | fark (R2) |
+| `usage_total.by_family` anahtarları ilk görülme sırasıyla | abece sırası | fark (yalnız anahtar sırası) |
+| `needs_ho` / `usage` ekleri istisnada `null` / ham sözlük | Rust yolu hata vermez; her zaman hesaplanır | fark |
+| `usage` sayaçları ve `phase` tam sayıları sınırsız | `i64`e doyurulur | fark (yalnız bozuk dosya) |
+| `context`: `int()` alt çizgili/Unicode rakamlı metni de kabul eder | `null` | fark (yalnız bozuk transkript) |
+
+### D2a-2b: kök alanlar (`root.rs`, `model_usage.rs`)
+
+`root_slice(RootSources, now)`: `cli_options`, `ucli_cost`, `model_usage`, `remote_desktop`. `ModelSources`,
+`CostLedger`, `ModelUsage` çağıranın süreç başına TEK örneğidir (TTL önbellekleri onlarda; `model_usage` ilk çağrıda
+`null`). Parite `tests/root_parity.rs`: ağ yok (ucli anahtarsız sabit liste), `agy` sahte betik, sahte `/proc`, testin
+kendi loopback dinleyicisi. Canlı ucli/agy listesiyle koşulmadı.
+
+| Python | Rust | Durum |
+|---|---|---|
+| `remote_desktop`: yetim temizliği (pid/token silme, token'sız daemon'ı öldürme) | yok; yalnız okunur | fark (R2) |
+| `remote_desktop`: panelin kendi çocuğu port açılmadan da `running` | yalnız PID dosyası + açık port | fark |
+| `ucli_cost` ayar önbelleğini POST `invalidate()` düşürür | bağlayan uç `CostLedger::invalidate` çağırmalı | açık iş |
+| `ucli_cost` ikinci örnek yazma dizini | çağıran `with_write_dir` vermeli | açık iş |
+| `model_usage` 64 düzeyden derin proje ağacı | taranmaz | fark |
+| `model_usage` `int()`in kabul ettiği alt çizgili/Unicode rakamlı metin | satır atlanır | fark (yalnız bozuk transkript) |
+
+### Bilinen farklar
+
+| Python | Rust | Durum |
+|---|---|---|
+| `config_detail`li bozuk/okunamayan `~/.claude.json` (`corrupt`, `unreadable`), BOM | istisna metni üretilemez | hata |
+| `find_sessions` `agy_sids` yazabilir; TSV okuması DB gölgesi yazar; satır turu `@cops_ctx` iter | yazılmaz | fark (R2) |
+| `is_tmux_backed`: psutil `parent()` çocuğundan genç "ata"yı (pid yeniden kullanımı) reddeder | `Probe::is_tmux_backed` başlangıç zamanına bakmaz | fark (yalnız yarışta) |
+| boş olmayan nesne-dışı instance kaydı; UTF-8 olmayan `index.html` (bütün istek düşer) | `StatusError` | hata |
+| `diag.log`da yılla başlayan ama `diaglog` biçiminde olmayan `ts` (`fromisoformat` bazılarını kabul eder) | `StatusError` | hata |
+| süreç listesi okunamazsa psutil istisnası | `StatusError` | hata |
+| `windowless` beklenmedik istisnada `null` | her zaman liste (sayısı bilinmeyen oturum girmez) | fark |
+
+
+## 7. D2a-3: `GET /api/status` yerel cevap (`serve.rs`)
+
+Sahip onayı TBD#477: Python'a TEK iç uç `GET /api/_internal/status-slice` (loopback + ön kapı gizlisi; aksi 404; vekil
+dışarıdan `/api/_internal/*`ı zaten 404ler). Verdikleri: `server_started_at`, `ext_routes`, `extras` (eklenti ilanları),
+`build`, `orch_active`, `steward`, `stewards`, `diag.{skipped,web_pid,web_uptime_seconds}` ve `remote`. `running=` sorgu
+parametreleri copsd'nin kendi taramasındaki adlardır (değnekçi `brain.running`; Python ikinci tarama yapmaz), `mirror=`
+aynı taramanın açık mirror pencereleri (`host:ad`).
+
+`remote` (sahip onayı q20261205_184140_6aef): `web_hosts.merge_status`ın boş yerel yüke uygulanmışı, yani `hosts` ve uzak
+`sessions`/`closed`/`retired` satırları (`mirror_open` dahil). Yalnız poller önbelleği okunur, uçta ağ çağrısı yok;
+poller Python'da kalır, copsd uzak hosta istek atmaz. copsd uzak satırları yerellerin ardına ekleyip `merge_status`la aynı
+anahtarla kararlı sıralar.
+
+Yetki/süzgeç kancası takılıysa ya da uzak kısım üretilemezse `{"ok": false, "reason": "authz"|"hosts"}`.
+
+### Etkinleştirme ve geri alma
+
+Rota YALNIZ durum dizininde `front_status_local` dosyası varsa açılışta kaydedilir (dosya + `claudeops-front` restart).
+Ayrıca şart: `--dist <depo>/py/webui/dist`, `HOME`, yerel uç yetki kancası YOK, `--instances` durum dizininde.
+Geri alma: `front_force_proxy`ye `/api/status` + SIGHUP, ya da dosyayı silip restart. Canlıda dosya yok.
+
+### Yerel cevap verilmeyen (Python'a aktarılan) durumlar
+
+| Durum | Not |
+|---|---|
+| `web.token` uymuyor / yok | 401'i vekil (copsd) verir (`RouteTable::get`, diğer yerel uçlar gibi) |
+| sorguda `token`, `lang`, `host=local|` dışında bir şey | kaçışlı yazım da dahil |
+| iç dilim alınamadı (gizli yok, 404, süre aşımı 5 sn, 4 MiB üstü) ya da şekli bozuk | anahtar kümesi ve türler tam eşleşmeli |
+| `ok: false` | 30 sn boyunca tarama bile yapılmadan aktarılır: neden kalkınca en geç 30 sn sonra yerel |
+| `StatusError`, panik, kanca süresi 20 sn | |
+| `front_force_proxy` | |
+
+**copsd-ent**: `EntLocalAuth` her zaman takılı olduğundan rota KAYDEDİLMEZ (`ent_multi_user` kapalıyken de). Canlı ön
+sunucu bugün `copsd-ent`: bu dilim canlıda bu nedenle (ve etkinleştirme dosyası olmadığı için) yerel cevap VERMEZ.
+
+### Süreç başına tek örnekler
+
+`ModelSources`, `CostLedger` (ayar dosyası değişince `invalidate`; `with_write_dir`), `ModelUsage`, `LocalState`,
+`RealProbe`. Eşzamanlı istekler tek hesabı paylaşır; engelleyen iş `spawn_blocking`te.
+
+Vekilde yeni sözleşme: `main`deki `RouteHook::may_pass/handle_or_pass` (yalnız panel kimlikli tablo GET'i; `None`, panik, süre aşımı = Python) ve
+`cops_proxy::internal_get` (yalnız loopback `/api/_internal/*`).
+
+### Farklar (bölüm 5-6'dakilere ek)
+
+- Sağlayıcı okumaları ve `layout_missing_deps` copsd sürecinin ortamını/`PATH`ini kullanır; Python servisininkinden farklıysa
+  `cli_options`, ucli seçenekleri ve eksik araç listesi ayrışır. Canlı birimlerin ortamı karşılaştırılmadı.
+- R2: yerel cevapta Python'un durum yolu yazmaları (bölüm 4) olmaz.
+- Python sayaçları (`diag.skipped`) Python'un kendi okumalarını sayar; copsd'nin atladıkları görünmez.
+
+### Parite ve süre (izole koşu)
+
+`unshare -rnpf --mount-proc` (ağ ve süreç ad alanı), geçici `CLAUDEOPS_DIR`/`HOME`/`TMUX_TMPDIR`, eklentiler kapalı,
+periyodik işler kapalı; release `copsd` + Python paneli; 4 yerel oturum satırı (2 çalışan), 1 emekli. "Uzak" koşuda ayrıca
+ad alanı içinde sahte uzak panel (200 oturum satırı; gerçek poller önbelleğe alır), ulaşılamayan ikinci host ve açık bir
+mirror süreci. Betik scratch'te (`e2e/run.py`). `files` ve `db`, uzaklı ve uzaksız: anahtar ve satır sırası dahil fark
+yalnız zamana bağlı alanlar (`disk_clean.free_bytes`, `model_usage.at`, `diag.web_uptime_seconds`). Uzaklıda yanıt 73 KB,
+`mirror_open` doğru satırda, uzak token gövdede yok. Dış istemci iç uçtan 404.
+
+| p50 / en uzun (ms) | Python 1 istemci | copsd 1 istemci | Python 8 istemci | copsd 8 istemci |
+|---|---|---|---|---|
+| `files`, uzak satırlı | 327 / 353 | 334 / 360 | 438 / 519 | 328 / 342 |
+| `db`, uzak satırlı | 323 / 337 | 332 / 350 | 403 / 526 | 329 / 351 |
+| `db`, uzaksız | 318 / 341 | 316 / 339 | 402 / 503 | 317 / 333 |
+
+(1 istemci 30 istek, 8 istemci 40 istek.)
+
+**Bütçe tutmuyor**: iki tarafın süresini de 300 ms CPU örneklemesi (`CPU_SAMPLE`) belirliyor; hedef (5 kat iyi p50) bu
+örnekleme istek içinde kaldıkça olamaz (arka plan örneklemesi ayrı iş). Tek istemcide copsd uzak satırlıda Python'dan
+7-9 ms yavaş (dilim aktarımı + yeniden serileştirme). Yerel oturum sayısı küçük: canlı büyüklükte ölçülmedi.

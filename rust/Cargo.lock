@@ -267,6 +267,25 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-status"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-procscan",
+ "cops-providers",
+ "cops-proxy",
+ "cops-state",
+ "cops-tmux",
+ "indexmap",
+ "libc",
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-steward"
 version = "0.1.0"
 dependencies = [
@@ -474,12 +493,14 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-state",
+ "cops-ep-status",
  "cops-ep-steward",
  "cops-ep-term",
  "cops-metrics",
  "cops-parity",
  "cops-procscan",
  "cops-progress",
+ "cops-providers",
  "cops-proxy",
  "cops-state",
  "cops-tmux",

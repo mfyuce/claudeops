@@ -1178,6 +1178,46 @@ def _find_gnome_terminal_server() -> Optional[psutil.Process]:
     return None
 
 
+def _diag_skipped() -> Dict[str, int]:
+    """`diag.skipped`: süreç içi sayaçların birleşimi (sıfır olanlar yok)."""
+    skipped: Dict[str, int] = {}
+    try:
+        from .. import discovery as _disc, needs_ho as _nho, session_usage as _su
+        for counter in (_disc._skipped, _nho._skipped, _su._skipped):
+            # `dict(counter)`: kopya üzerinde dolaş; arka plan iplikleri sayaca yeni anahtar eklerken `items()` düşerdi.
+            skipped.update({k: int(v) for k, v in dict(counter).items() if v})
+    except Exception:
+        skipped = {}
+    return skipped
+
+
+def _status_slice(running: set, open_mirrors: set) -> dict:
+    """`GET /api/_internal/status-slice` (TBD#477): `/api/status`ın YALNIZ bu sürecin belleğinde olan alanları; gerisini Rust ön
+    kapı kendisi kurar. `running`: çağıranın taramasındaki canlı oturum adları; `open_mirrors`: açık mirror pencerelerinin
+    `host:ad` kümesi. `remote`: `merge_status`ın boş yerel yüke uygulanmışı (yalnız poller önbelleği, ağ yok). Yetki
+    kancası/durum süzgeci takılıysa ya da uzak kısım üretilemezse `ok: false` (ön kapı isteğin tamamını Python'a vekiller)."""
+    if authz.customized() or authz.has_status_filter():
+        return {"ok": False, "reason": "authz"}
+    try:
+        remote = web_hosts.merge_status({"sessions": [], "closed": [], "retired": []}, open_mirrors=open_mirrors)
+    except Exception as e:      # noqa: BLE001
+        diag_log("status_slice_remote_failed", error=f"{type(e).__name__}: {e}"[:200])
+        return {"ok": False, "reason": "hosts"}
+    return {
+        "ok": True,
+        "server_started_at": _WEB_PROC_START_EPOCH,
+        "ext_routes": extensions.routes(),
+        "extras": authz.status_extras(),
+        "build": build_info.info(),
+        "orch_active": web_orch.active_summary(),
+        "steward": web_steward.summary(running_names=running),
+        "stewards": web_steward.stewards_summary(running_names=running),
+        "diag": {"skipped": _diag_skipped(), "web_pid": os.getpid(),
+                 "web_uptime_seconds": round(time.monotonic() - _WEB_PROC_START_MONO)},
+        "remote": remote,
+    }
+
+
 def _diag_status(live: Optional[list] = None) -> dict:
     """Her /api/status poll'unda (4s) çalışır — subprocess'ler ucuz/hızlı (wmctrl
     tek çağrı, /proc taramalar), aktif spawn-test/restart gibi pencere AÇMAZ.
@@ -1223,14 +1263,7 @@ def _diag_status(live: Optional[list] = None) -> dict:
 
     # Süreç taramasının atladığı bozuk kayıtlar (TBD#365): süreç ömrü boyunca birikir, log'a yazılmaz; yalnız bu yükte (`diag.skipped`) görünür, panel göstermez.
     # Anahtarlar modüller arasında çakışmaz (discovery.session_file, needs_ho.transcript_*, session_usage.usage_*).
-    skipped: Dict[str, int] = {}
-    try:
-        from .. import discovery as _disc, needs_ho as _nho, session_usage as _su
-        for counter in (_disc._skipped, _nho._skipped, _su._skipped):
-            # `dict(counter)`: kopya üzerinde dolaş; arka plan iplikleri sayaca yeni anahtar eklerken `items()` düşerdi.
-            skipped.update({k: int(v) for k, v in dict(counter).items() if v})
-    except Exception:
-        skipped = {}
+    skipped = _diag_skipped()
 
     recent_fallbacks = diag_log_recent_fallback_count(FALLBACK_ALERT_WINDOW_MINUTES)
     return {
@@ -5637,6 +5670,15 @@ class _Handler(BaseHTTPRequestHandler):
 
     def _do_get_inner(self):
         path = urlparse(self.path).path
+        if path == "/api/_internal/status-slice":
+            # `do_POST`taki iç uçlarla aynı kural: kimlik yok, yalnız loopback + ön kapı gizlisi; aksi 404
+            peer = str(self.client_address[0]) if getattr(self, "client_address", None) else ""
+            if not front_mod.trusted_front(peer, self.headers):
+                self._json({"error": "not found"}, status=404)
+                return
+            q = parse_qs(urlparse(self.path).query)
+            self._json(_status_slice(set(q.get("running", [])), set(q.get("mirror", []))))
+            return
         # /assets/* (ve /favicon.svg) token KONTROLÜ OLMADAN erişilebilir olmak
         # ZORUNDA: tarayıcı <script src>/<link> sub-resource isteklerine ?token=
         # ekleyemez (sadece üst-seviye navigasyon URL'i query string taşır) — bu
