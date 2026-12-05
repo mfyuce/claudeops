@@ -31,6 +31,7 @@ from ..discovery import find_sessions
 from ..providers import get_provider
 from ..tmux_backend import is_tmux_backed, strip_ansi, tmux_send_keys
 from . import web_hosts
+from . import web_term_lite
 from . import web_ws
 
 MAX_PARALLEL_WORKERS = 4
@@ -324,7 +325,11 @@ def _remote_busy_now(host: str, name: str, pattern: str) -> bool:
     result, _status = web_hosts.proxy_get("/api/term/output", host, {"name": name})
     if not result.get("ok"):
         return True
-    return bool(re.search(pattern, strip_ansi(result.get("text") or "")))
+    # Kare 2000 satıra kadar scrollback taşır: yerel `is_busy_now` (`capture -S -8`) gibi yalnız ekran + 8 satır.
+    text, rows = result.get("text") or "", result.get("rows")
+    if isinstance(rows, int) and rows >= 1:
+        text = web_term_lite.viewport_text(text, rows + 8)
+    return bool(re.search(pattern, strip_ansi(text)))
 
 
 def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, timeout: float, poll: float,

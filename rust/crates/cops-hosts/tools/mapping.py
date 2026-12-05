@@ -876,6 +876,7 @@ FILES = {
     "ucli_usage": ("ucli kullanım ucu", T7),
     "usage_cli": ("kullanım CLI'si", T6),
     "web_agents_glue": ("ajan token'ı ve yerel uçlar", T9),
+    "web_orch_remote_busy": ("orkestrasyon uzak meşguliyet denetimi", T10),
     "web_orch_remote_fatal": ("orkestrasyon uzak bekleme", T10),
     "web_review_tick": ("reviewer tick", T8),
     "web_term_fetch": ("terminal kare alma (yerel kırpma, relay seçimi çağıranı)", T2),
@@ -1284,6 +1285,7 @@ ucli_phase:30:6588d1ea97
 ucli_usage:13:adc8be28ee
 usage_cli:4:0c156997ca
 web_agents_glue:6:1b1c715937
+web_orch_remote_busy:3:4e36f32a52
 web_orch_remote_fatal:2:fe0f58b471
 web_review_tick:12:eb0599d925
 web_term_fetch:11:8c41adb23f

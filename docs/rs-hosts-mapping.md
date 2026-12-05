@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-hosts/src/` altındadır; `tests/...` crate'in e
 | Küme | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|
 | tanım | 372 | 251 | 121 | 0 |
-| test durumu (68 dosya) | 964 | 173 | 791 | 0 |
+| test durumu (69 dosya) | 967 | 173 | 794 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|---|
@@ -1679,6 +1679,14 @@ Yok.
 | `test_web_hosts_term_relay.py::TermRelayTests.test_lite_relay_death_is_logged_under_its_own_label` | 249 | karşılandı | `push.rs::consumer_death_is_logged_once_a_minute_per_label`<br>`tests/fake_ws.rs::dead_relay_never_serves_its_frozen_frame_and_is_rebuilt_after_min_interval` | yok |
 | `test_web_hosts_term_relay.py::RemovedGrpcUrlTests.test_term_relay_uses_websocket` | 290 | karşılandı | `tests/fake_grpc.rs::removed_grpc_url_moves_streams_to_websocket_at_once` | yok |
 | `test_web_hosts_term_relay.py::RemovedGrpcUrlTests.test_status_consumer_uses_websocket` | 297 | karşılandı | `tests/fake_grpc.rs::removed_grpc_url_moves_streams_to_websocket_at_once` | yok |
+
+### `py/tests/test_web_orch_remote_busy.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_web_orch_remote_busy.py::RemoteBusyTest.test_marker_only_in_scrollback_is_idle` | 24 | kapsam dışı | yok | orkestrasyon uzak meşguliyet denetimi. İz: T10 (değnekçi) |
+| `test_web_orch_remote_busy.py::RemoteBusyTest.test_marker_on_screen_is_busy` | 27 | kapsam dışı | yok | orkestrasyon uzak meşguliyet denetimi. İz: T10 (değnekçi) |
+| `test_web_orch_remote_busy.py::RemoteBusyTest.test_unknown_rows_searches_whole_text` | 30 | kapsam dışı | yok | orkestrasyon uzak meşguliyet denetimi. İz: T10 (değnekçi) |
 
 ### `py/tests/test_web_orch_remote_fatal.py`
 
