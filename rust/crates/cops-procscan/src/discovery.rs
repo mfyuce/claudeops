@@ -1,7 +1,7 @@
 //! `discovery.find_sessions`: iki kaynak (sessions json + süreç taraması), CPU örneklemesi, katlama.
 
 use crate::mirrors::note_mirror;
-use crate::procfs::{OwnProc, ProcFs, Stat};
+use crate::procfs::{OwnProc, ProcFs, ProcId, Stat};
 use crate::providers::{AgyState, Cli};
 use crate::py;
 use crate::session::{fold_background, fold_subshells, Session};
@@ -258,6 +258,33 @@ fn cpu_percent(before: Stat, after: Stat, wall: Duration, clk_tck: u64) -> f64 {
     let ticks = (after.utime + after.stime).saturating_sub(before.utime + before.stime);
     let pct = ticks as f64 / clk_tck as f64 / wall.as_secs_f64() * 100.0;
     (pct * 10.0).round() / 10.0
+}
+
+/// Yalnız verilen süreçlerin CPU yüzdesi: [`CPU_SAMPLE`] arayla iki `stat` okuması (tarama yapmaz, ÇAĞIRAN BLOKLANIR).
+/// Kimlik `(pid, başlangıç)`: yeniden kullanılan pid ve okunamayan süreç sonuçta yoktur.
+pub fn sample_cpu(cfg: &Config, ids: &[ProcId]) -> HashMap<ProcId, f64> {
+    let proc = ProcFs::new(&cfg.proc_root, cfg.uid);
+    let before: Vec<(ProcId, OwnProc, Stat)> = ids
+        .iter()
+        .filter_map(|id| {
+            let p = proc.own(id.pid)?;
+            let st = sample(&p).filter(|st| st.starttime == id.start_time)?;
+            Some((*id, p, st))
+        })
+        .collect();
+    if before.is_empty() {
+        return HashMap::new();
+    }
+    let t = Instant::now();
+    std::thread::sleep(CPU_SAMPLE);
+    let wall = t.elapsed();
+    before
+        .into_iter()
+        .filter_map(|(id, p, b)| {
+            let after = sample(&p).filter(|a| a.starttime == id.start_time)?;
+            Some((id, cpu_percent(b, after, wall, cfg.clk_tck)))
+        })
+        .collect()
 }
 
 /// Tüm çalışan oturumlar. Aynı adda birden çok canlı süreç varsa hepsi döner.

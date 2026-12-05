@@ -7,6 +7,7 @@
 //! - `settings.byok` değerleri yalnız bool olarak çıkar ([`redacted_settings`]).
 //!
 //! Eşleme tablosu ve bilinen farklar: `docs/rs-ep-status.md`.
+mod cpu;
 mod docs;
 mod enrich;
 mod labels;
