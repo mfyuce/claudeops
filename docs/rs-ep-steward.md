@@ -61,9 +61,10 @@ Python: `action_for("GET", "/api/steward/...")` = `steward.use`, kaynak `steward
 (`authz.py` `resources_from`); yanıtlar `filter_status` ile süzülmez. Tek kullanıcıda vekil `web.token` denetimi yeterli
 (`RouteTable::get`). Çok kullanıcıda hiçbir istek üstlenilmez.
 
-DİKKAT: `multi_user` = "copsd'ye `LocalAuth` kancası takılı". `copsd-ent` kancayı HER ZAMAN takar (`ent_*` kapalıyken de);
-canlı ön sunucu `copsd-ent` olduğu için bu altı uç (terminaldeki tam ad kuralı gibi) canlıda **Python'da kalır**. Açmak
-için `EntLocalAuth`un bu yollarda Python `_gate` ile aynı kararı verdiği doğrulanmalı ve bayrak ona göre ayrılmalı.
+Not (ana oturum denetimi, 5 Ara): `multi_user` = "copsd'ye `LocalAuth` kancası takılı". `copsd-ent` kancayı YALNIZ
+`ent_multi_user` açıkken takar (`build_hooks`: kapalıyken `Hooks::default()`; canlı front günlüğü 5 Ara 07:53
+"ent_multi_user kapalı: yerel uçlar copsd ile aynı"). Canlıda bayrak kapalı olduğu için bu uçlar canlıda Rust'tan
+cevaplanır; çok kullanıcı açılırsa Python'a döner.
 
 ## 4. Eşleme tablosu
 
@@ -100,15 +101,15 @@ ve temel emoji bloklarındaki metni cevaplar; diğerleri (ör. `U+FE0F` taşıya
 `steward._mask_credentials` tırnak sınıfı `[\"'`]` ham dizede yalnız tırnakları kabul eder; Rust `cops-credmask` aynı
 yerde ters bölüyü de kabul eder (ikisi "birebir" diye belgelenmiş). Sonuç: JSON içinde kaçışlı yazılmış
 `{\"parola\": \"<değer>\"}` metnini Python `redact_secrets` MASKELEMEZ (uydurma değerle koşuldu), Rust maskeler.
-Python'a dokunulmadı (kapsam dışı); `digest/file` bu biçimi (anahtar sözcükten sonra aynı satırda ters bölü) Python'a
-bırakır, yani bugünkü davranış aynen. Düzeltme Python tarafında yapılırsa süzgeç kuralı (`CRED_BACKSLASH`) kaldırılabilir.
+DÜZELTİLDİ (`e3ace598`, 5 Ara): Python kalıbı da ters bölüyü kabul ediyor, `consts_gen.rs` yeniden üretildi.
+`digest/file`ın ters bölü süzgeç kuralı (`CRED_BACKSLASH`) ihtiyat olarak duruyor.
 
 ## 6. Canlıya alma ve geri dönüş
 
 B1 kalıbı (`docs/rs-ep-state.md`): önce `front_force_proxy`ye `/api/steward/log`, `/api/steward/quota`,
 `/api/steward/digest`, `/api/steward/review/findings`, `/api/steward/review/models` + `kill -HUP`; derle; front restart;
-parite (`cops-parity/requests/endpoints.json`, 8 yeni istek); önekleri sil. Bölüm 3'teki not nedeniyle `copsd-ent` ile
-parite listesinin `expect: local` istekleri bu uçlarda `python` döner.
+parite (`cops-parity/requests/endpoints.json`, 8 yeni istek); önekleri sil. Canlıda `copsd-ent`, `ent_multi_user` kapalı:
+`expect: local` istekleri `local` dönmeli (bölüm 3 notu).
 
 ## 7. Doğrulanmayanlar
 
