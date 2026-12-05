@@ -875,12 +875,27 @@ def upsert_project(name: str, *, paths: Any = None, force: bool = False,
         p.updated_at = _now()
         projects[name] = p
         save_projects(projects, paths)
+        if fields.get("phase") is not None:
+            _drop_no_work_record(name, paths)      # faz elle/başka yoldan ayarlandı: eski "iş yok" kaydı sahibin paused'ını açmasın
         if host_changed:
             gone = _clear_project_state(name, projects, paths)
             log_event("project_host", paths=paths, name=name, host=p.host, forced=bool(force), cleared=gone)
         if old_phase in ("paused", "done") and p.phase in ("planned", "planning"):
             auto_remove_labels(name, paths, via=f"phase {old_phase}->{p.phase}")      # proje çalışmaya döndü: insan-engeli etiketleri kalkar
         return p
+
+
+def _drop_no_work_record(name: str, paths: Any = None) -> None:
+    """`state["no_work_paused"]` kaydını sil (çağıran `steward_lock` altında). Motorun "iş yok" kapatması kaydı fazdan SONRA yazar."""
+    st = load_state(paths)
+    npz = dict(st.get("no_work_paused") or {})
+    if npz.pop(name, None) is None:
+        return
+    if npz:
+        st["no_work_paused"] = npz
+    else:
+        st.pop("no_work_paused", None)
+    save_state(st, paths)
 
 
 def auto_remove_labels(project: str, paths: Any = None, *, via: str = "") -> List[str]:
@@ -3162,6 +3177,7 @@ def main_session_model_effort(model: str, effort: str, cli: str, sonnet: str) ->
     return (m or sonnet), ((effort or "").strip() or "medium")
 
 
+RESUME_GAP_SECONDS = 3600.0          # iki tick arası bundan uzunsa değnekçi KAPALIYDI: o arada biriken TODO değişikliği tetik değil, yeni taban
 SKIP_QUIET_SECONDS = 6 * 3600.0       # beynin `skip` ettiği, durumu DEĞİŞMEYEN idle/review maddesi bu süre tura girmez (TBD#122)
 STALE_ANSWER_SECONDS = 6 * 3600.0     # kayıtlı projeye bağlı olmayan, bu kadar eski teslim edilmemiş cevap "bayat blokaj" sayılır, kapanır
 BLOCKED_MAX_TOURS = 2                 # iletilemeyen cevap (`blocked`) bu kadar turda beyne gösterilir, çözülmediyse sebep yazılarak kapanır
@@ -5168,6 +5184,9 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         todo_seen: Dict[str, str] = {str(k): str(v) for k, v in dict(st.get("todo_seen") or {}).items()}
         paused_asked: Dict[str, float] = {k: float(v) for k, v in dict(st.get("todo_paused_asked") or {}).items()}
         todo_swept: Dict[str, float] = {k: float(v) for k, v in dict(st.get("todo_swept") or {}).items()}
+        last = float(st.get("last_tick") or 0.0)
+        resumed = last > 0 and now - last > RESUME_GAP_SECONDS
+        npz: Dict[str, Any] = dict(st.get("no_work_paused") or {})
         for p in projects.values():
             if p.only_task:
                 continue      # yalnız görev: TODO değişimi erken açmaz, süpürme/done→planned/paused sorusu yok
@@ -5179,6 +5198,13 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
                 continue
             prev = todo_seen.get(p.name)
             todo_seen[p.name] = cur
+            if resumed and prev not in (None, cur):      # 5 Ara 2026: 5 gün kapalıyken biriken değişiklik ilk turda toptan "yeni" sayılıp paused projeler açıldı
+                if p.phase in ("done", "paused"):
+                    todo_swept[p.name] = now
+                if p.name in npz:
+                    npz[p.name] = dict(npz[p.name], sha=cur)
+                    st["no_work_paused"] = npz
+                continue
             # Tetik için YALNIZ 'Fable cila' olmayan açık iş sayılır (cila en sona kalır, fotocizimppr); ilk gözlemde (prev None) done/paused
             # proje de değerlendirilir (21 Kas, au/rustagentppr: dolu TODO ile ilk gözlem sonsuza dek tetiksiz kalıyordu); aktif faz cadence'e kalır
             # Günlük süpürme: sha değişmese de done/paused + açık iş > 0 proje günde 1 kez değerlendirilir (au: 4 gündür aynı sha, baz kayıtlıydı)

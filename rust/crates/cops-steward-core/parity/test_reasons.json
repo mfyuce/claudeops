@@ -226,6 +226,8 @@
  "test_steward_lessons.ReadTest": "AÇIK: `read_lessons`: ders dosyasından yalnız otomatik etiketli, tekrarsız satırlar (dosya okur); `steward_lessons.py`, iz T10",
  "test_steward_nowork.LessonContext": "AÇIK: `web_steward._close_ctx` ders kümesi (yalnız `pending`); G/Ç katmanı taşınmadı, iz T10",
  "test_steward_nowork.Plan": "AÇIK: `plan_no_work_close`: kapalı/drain, muaf adlar, manual sınıf; `steward_nowork.py`; saf planlayıcı, bu crate yalnız steward.py, iz T10",
+ "test_steward_nowork.ResumeAfterOff": "AÇIK: `steward_nowork` / `web_steward` uygulama katmanı Rust'ta yok; taban yenilemenin saf kısmı `plan_tick` vektörlerinde",
+ "test_steward_nowork.OwnerPause": "AÇIK: `steward_nowork` / `web_steward` uygulama katmanı Rust'ta yok; taban yenilemenin saf kısmı `plan_tick` vektörlerinde",
  "test_steward_nowork.Reopen": "AÇIK: `plan_no_work_reopen` tetikleyicileri; `steward_nowork.py`; saf planlayıcı, bu crate yalnız steward.py, iz T10",
  "test_steward_nowork.StaleVerified": "AÇIK: `verified_is_stale/verified_stuck_reason`; `steward_nowork.py`; saf planlayıcı, bu crate yalnız steward.py, iz T10",
  "test_steward_only_task.NoWork.test_reopen_only_on_owner_answer": "AÇIK: `plan_no_work_reopen` yalnız görev projesinde yalnız sahip cevabı tetiği (TODO/review tetiği yok); `steward_nowork.py`; saf planlayıcı, bu crate yalnız steward.py, iz T10",

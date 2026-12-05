@@ -131,6 +131,7 @@ pub const MEMORY_TR: &str = "\n## Hafızan (NOTLAR.md)\n- Bu klasördeki `NOTLAR
 pub const MEMORY_EN: &str = "\n## Your memory (NOTLAR.md)\n- `NOTLAR.md` in this folder is your persistent memory: this CLAUDE.md is rewritten at every start, that file is NEVER touched. Read it at session start; when you learn something durable (owner preference, a project quirk, a recurring mistake) add a line or two; keep it short, drop stale entries.\n- When a handover/shutdown message arrives, update `NOTLAR.md` first, then end your reply with `READY FOR HANDOVER`.\n";
 pub const REMOTE_NOTE_TR: &str = "\n## Uzak host'taki projeler\nBazı proje oturumları başka bir makinede (host) çalışır: araç çıktılarında `host` alanıyla (ve `proje@host` adıyla) görünür. Yerel ve uzak oturumlar AYNI araçlarla yönetilir; host'u sen verme, proje kaydından çözülür. Host kapalıysa o projeye eylem yapılmaz (beklemek doğru), uzak klasörün git durumu bilinmez.\n";
 pub const REMOTE_NOTE_EN: &str = "\n## Projects on remote hosts\nSome project sessions run on another machine (host): they show up with a `host` field (and a `project@host` name) in tool output. Local and remote sessions are managed with the SAME tools; never pass a host, it is resolved from the project record. While a host is down nothing is done to its projects (waiting is right), and the git state of a remote folder is unknown.\n";
+pub const RESUME_GAP_SECONDS: f64 = 3600.0;
 pub const SKIP_QUIET_SECONDS: f64 = 21600.0;
 pub const STALE_ANSWER_SECONDS: f64 = 21600.0;
 pub const BLOCKED_MAX_TOURS: i64 = 2;

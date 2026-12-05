@@ -2,7 +2,7 @@
 
 use super::{dict_of, float_map, float_or, num_of, py_in, Tick};
 use crate::cards::BadValue;
-use crate::consts_gen::{ACTIVE_PHASES, BRAIN_STOP_COOLDOWN_SECONDS};
+use crate::consts_gen::{ACTIVE_PHASES, BRAIN_STOP_COOLDOWN_SECONDS, RESUME_GAP_SECONDS};
 use crate::identity;
 use crate::idletext::{held_instruction_item, is_negative_answer, is_open_answer, notes_wait};
 use crate::pyc;
@@ -206,6 +206,10 @@ impl<'a> Tick<'a> {
         let mut paused_asked = float_map(self.st.get("todo_paused_asked"))?;
         let mut todo_swept = float_map(self.st.get("todo_swept"))?;
         let get = |m: &Map<String, Value>, k: &str| m.get(k).and_then(Value::as_f64).unwrap_or(0.0);
+        // iki tick arası uzunsa değnekçi kapalıydı: o arada biriken değişiklik tetik değil, yeni taban
+        let last = float_or(self.st.get("last_tick"), 0.0)?;
+        let resumed = last > 0.0 && now - last > RESUME_GAP_SECONDS;
+        let mut npz = dict_of(self.st.get("no_work_paused"))?;
         // yalnız görev: TODO değişimi erken açmaz, süpürme / done→planned / paused sorusu yok
         for p in self.projects.values().filter(|p| !p.only_task) {
             let cur = todo_sha(&p.name).unwrap_or_default();
@@ -213,6 +217,18 @@ impl<'a> Tick<'a> {
                 continue;
             }
             let prev = todo_seen.insert(p.name.clone(), Value::from(cur.as_str()));
+            if resumed && prev.as_ref().is_some_and(|v| v.as_str() != Some(cur.as_str())) {
+                if halted(p) {
+                    todo_swept.insert(p.name.clone(), Value::from(now));
+                }
+                if let Some(rec) = npz.get(&p.name) {
+                    let mut rec = dict_of(Some(rec))?;
+                    rec.insert("sha".into(), Value::from(cur.as_str()));
+                    npz.insert(p.name.clone(), Value::Object(rec));
+                    self.st.insert("no_work_paused".into(), Value::Object(npz.clone()));
+                }
+                continue;
+            }
             let first = prev.is_none();
             let same = prev.as_ref().and_then(Value::as_str) == Some(cur.as_str());
             let swept_due = halted(p) && now - get(&todo_swept, &p.name) >= DAY;

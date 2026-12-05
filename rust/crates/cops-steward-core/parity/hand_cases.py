@@ -1335,6 +1335,14 @@ for text in (_TBD, _TBD + "\n" + sw.TBD_UNLINKED_ANSWERS_HEADING + "\n- Sahip ce
     lines = text.split("\n")
     for h in [i for i, ln in enumerate(lines) if sw._TBD_HEAD_RE.match(ln)]:
         add("_tbd_section_end", {"lines": lines, "h": h})
+# 5 Ara: değnekçi kapalıyken biriken TODO değişikliği tetik değil, yeni taban (sabit girdi; rastgele diziyi kaydırmaz)
+for phase in ("planned", "paused", "done"):
+    for last in (NOW - 5 * 86400, NOW - 3601, NOW - 60, 0):
+        projects = {"alfa": P("alfa", phase=phase, cadence_minutes=0)}
+        st = {"last_tick": last, "todo_seen": {"alfa": "s0"}, "no_work_paused": {"alfa": {"at": NOW - 9e5, "sha": "s0"}}}
+        add_cb("plan_tick", {"views": [], "projects": projects, "state": st, "cfg": C(enabled=True), "now": NOW, "questions": [], "ideas": [], "world": None},
+               lambda live: sw.plan_tick([], projects, st, C(enabled=True), NOW, [], [], **live),
+               {"open_work": {"alfa": 2}, "todo_sha": {"alfa": "s1"}})
 sw.save_questions([])
 for t in ["Kapak rengi ne olsun?", "Dergi hangisi seçilsin?", "Sunum tarihi ne zaman?", sw._HELD_ANSWER_PREFIX + " pr projesi done/paused, cevap (q9) oturum açmadı.", "Yazar sırası nasıl olacak?"]:
     a = {"project": "p", "text": t, "source": "motor", "options": None, "routine": False, "detail": ""}

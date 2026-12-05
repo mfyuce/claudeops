@@ -3899,6 +3899,9 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             periodic = (reason == snw.NO_WORK_REASON and cur is not None and cur.cadence_minutes > 0
                         and (cur.only_task or "periodic" in labels.labels_of(str(pz["project"]))))      # yalnız görev = periyodik tur
             to_paused = reason == snw.NO_WORK_REASON and not periodic
+            # proje ZATEN paused ve motor kaydı yoksa sahip durdurmuş: "iş yok" kaydı açılmaz (kendiliğinden açılmasın)
+            owner_paused = (cur is not None and cur.phase == "paused"
+                            and str(pz["project"]) not in (sw.load_state(paths).get("no_work_paused") or {}))
             tag = "paused" if to_paused else "kapandı"
             note = ((cur.notes + "\n") if cur is not None and cur.notes else "") + f"[{tag} {time.strftime('%Y-%m-%d %H:%M')}] {reason}"
             if to_paused:
@@ -3911,7 +3914,7 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
                     st = sw.load_state(paths)
                     st["fresh_start"] = dict(st.get("fresh_start") or {}, **{str(pz["project"]): time.time()})
                     sw.save_state(st, paths)
-            if to_paused:                          # yeniden açılış tetikleyicileri için: durdurma anındaki TODO sha'sı
+            if to_paused and not owner_paused:     # yeniden açılış tetikleyicileri için: durdurma anındaki TODO sha'sı
                 with sw.steward_lock(paths):
                     st = sw.load_state(paths)
                     npz = dict(st.get("no_work_paused") or {})

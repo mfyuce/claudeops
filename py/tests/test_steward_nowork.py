@@ -202,6 +202,64 @@ class Reopen(unittest.TestCase):
         self.assertEqual(snw.plan_no_work_reopen(self.PAUSED, {}, NOW, dict(CTX, answer_pending={"p": "q"})), [])   # başka sebeple paused
 
 
+class ResumeAfterOff(unittest.TestCase):
+    """5 Ara 2026 iso: değnekçi 5 gün kapalıyken biriken TODO değişikliği ilk turda "yeni" sayılıp paused projeler açıldı."""
+
+    def tick(self, phase, last_tick):
+        projects = {"p": sw.Project(name="p", phase=phase, cadence_minutes=0)}
+        st = {"last_tick": last_tick, "todo_seen": {"p": "a"}, "no_work_paused": {"p": {"at": NOW - 9e5, "sha": "a"}}}
+        kw = dict(open_work=lambda _p: 1, todo_sha=lambda _p: "b")
+        acts, new = sw.plan_tick([], projects, st, sw.Config(enabled=True, mode="act"), NOW, [], [], **kw)
+        return projects, st, [a for a in acts if a.name == "p"], new
+
+    def test_changes_made_while_off_only_refresh_the_baseline(self):
+        for phase in ("paused", "done"):
+            projects, st, acts, new = self.tick(phase, NOW - 5 * 86400)
+            self.assertEqual(acts, [], phase)
+            self.assertEqual(new["todo_seen"]["p"], "b")
+            self.assertEqual(new["no_work_paused"]["p"]["sha"], "b")
+            self.assertEqual(st["no_work_paused"]["p"]["sha"], "a", "girdi durumu değişmez")
+            self.assertEqual(snw.plan_no_work_reopen(projects, new, NOW, CTX, lambda _p: "b"), [])
+            again, _ = sw.plan_tick([], projects, new, sw.Config(enabled=True, mode="act"), NOW + 60, [], [],
+                                    open_work=lambda _p: 1, todo_sha=lambda _p: "b")
+            self.assertEqual([a for a in again if a.name == "p"], [], "sonraki turda süpürme de açmaz: " + phase)
+
+    def test_change_between_ordinary_ticks_still_triggers(self):
+        projects, _st, _acts, new = self.tick("paused", NOW - 60)
+        self.assertEqual([a.payload["trigger"] for a in snw.plan_no_work_reopen(projects, new, NOW, CTX, lambda _p: "b")],
+                         ["todo_changed"])
+
+
+class OwnerPause(_Tmp):
+    """Sahibin ELLE paused yaptığı proje "iş yok" kaydı taşımaz: kendiliğinden açılmaz, yalnız sorulur."""
+
+    def record(self, name):
+        sw.save_state(dict(sw.load_state(), no_work_paused={name: {"at": NOW, "sha": "a"}}))
+
+    def test_setting_phase_by_hand_drops_the_engine_record(self):
+        sw.upsert_project("p", phase="paused", cadence_minutes=0)
+        self.record("p")
+        sw.upsert_project("p", notes="yalnız not")
+        self.assertIn("p", sw.load_state()["no_work_paused"])
+        self.assertTrue(ws.http_project_upsert({"name": "p", "phase": "paused"})["ok"])
+        self.assertNotIn("p", sw.load_state().get("no_work_paused") or {})
+
+    def test_closing_an_owner_paused_session_adds_no_record(self):
+        sw.upsert_project("o", phase="paused", cadence_minutes=0)
+        act = sw.Action("stop", "o", "x", {"pause": {"project": "o", "reason": snw.NO_WORK_REASON}})
+        with mock.patch.object(ws, "_act", lambda *a, **k: {"ok": True}), mock.patch.object(ws, "_target", lambda *a, **k: None):
+            ws._apply(act, sw.Config(enabled=True), sw.load_projects())
+        self.assertNotIn("o", sw.load_state().get("no_work_paused") or {})
+
+    def test_reclosing_an_engine_paused_project_keeps_the_record(self):
+        sw.upsert_project("e", phase="paused", cadence_minutes=0)
+        self.record("e")
+        act = sw.Action("stop", "e", "x", {"pause": {"project": "e", "reason": snw.NO_WORK_REASON}})
+        with mock.patch.object(ws, "_act", lambda *a, **k: {"ok": True}), mock.patch.object(ws, "_target", lambda *a, **k: None):
+            ws._apply(act, sw.Config(enabled=True), sw.load_projects())
+        self.assertIn("e", sw.load_state()["no_work_paused"])
+
+
 class Apply(_Tmp):
     """paused -> planned + fresh bayrağı; direktif tetikleyicisi."""
 
