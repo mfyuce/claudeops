@@ -818,6 +818,12 @@ impl Proxy {
                 ));
             }
         }
+        if entry.auth == routes::Auth::Panel && entry.hook.may_pass() {
+            return match gate::pass_call(entry.hook.clone(), view).await {
+                Some(r) => Ok((hook_response(r), entry.pattern)),
+                None => Err(req),
+            };
+        }
         let r = run_hook(entry.hook.clone(), view, limit, req, peer).await;
         Ok((r, entry.pattern))
     }
@@ -990,6 +996,11 @@ async fn run_hook(
         Err(None) => return body_timeout_resp(),
     };
     let r = gate::route_call(hook, gate::RouteRequest { view, body, https }).await;
+    hook_response(r)
+}
+
+/// [`gate::RouteResponse`] -> HTTP yanıtı (geçersiz başlık atlanır).
+fn hook_response(r: gate::RouteResponse) -> Response<Body> {
     let mut b = Response::builder()
         .status(StatusCode::from_u16(r.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR));
     for (k, v) in &r.headers {

@@ -194,6 +194,29 @@ pub trait RouteHook: Send + Sync {
     fn timeout(&self) -> Duration {
         ROUTE_TIMEOUT
     }
+    /// `true`: kanca isteği üstlendikten SONRA (G/Ç yaparak) "Python cevaplasın" diyebilir; vekil [`handle`] yerine
+    /// [`handle_or_pass`] çağırır. YALNIZ panel kimlikli (`RouteTable::get`) kayıtlarda geçerlidir: gövde okunmaz, istek
+    /// Python'a bayt bayt dokunulmadan gider. Kanca bu yolda hiçbir şey YAZMAMALI (Python aynı isteği baştan işler).
+    ///
+    /// [`handle`]: RouteHook::handle
+    /// [`handle_or_pass`]: RouteHook::handle_or_pass
+    fn may_pass(&self) -> bool {
+        false
+    }
+    /// `None` = istek Python'a. Yalnız [`may_pass`](RouteHook::may_pass) `true` ise çağrılır.
+    fn handle_or_pass(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async { None })
+    }
+}
+
+/// [`RouteHook::handle_or_pass`]i ayrı görevde, kancanın süre sınırıyla çağırır: panik ya da süre aşımı = `None` (salt okuma
+/// yolu: Python'a düşmek güvenli).
+pub async fn pass_call(hook: Arc<dyn RouteHook>, view: RequestView) -> Option<RouteResponse> {
+    let limit = hook.timeout();
+    let task = tokio::spawn(async move { hook.handle_or_pass(view).await });
+    bounded(task, Instant::now() + limit, "route_hook_failed")
+        .await
+        .flatten()
 }
 
 /// Kancayı ayrı görevde, kancanın süre sınırıyla çağırır: panik = 500, süre aşımı = 503 (Python'a DÜŞÜLMEZ: kanca üstlendiği
