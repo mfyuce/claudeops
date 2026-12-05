@@ -1,11 +1,13 @@
-//! Yerel süreçten türeyen alanlar (D2a-2): `config_*`, `dups`, `sessions`in TEMEL alanları, `layout_missing_deps`, `diag`in
+//! Yerel süreçten türeyen alanlar (D2a-2): `config_*`, `dups`, `sessions` (zenginleştirmeler `enrich`te), `layout_missing_deps`, `diag`in
 //! süreç/dosya alanları. Tarama çağırandan gelir (`cops_procscan::find_sessions`; `agy_learned` kalıcılaştırılmaz).
 //!
-//! Satırda ÜRETİLMEYEN anahtarlar (uydurma/`null` yok, anahtar hiç konmaz): bkz. [`MISSING_ROW_KEYS`]; `diag`da
-//! [`MISSING_DIAG_KEYS`]. Bu dilim tek başına `/api/status` cevabı DEĞİLDİR.
+//! `diag`da üretilmeyen anahtarlar (uydurma/`null` yok, anahtar hiç konmaz): [`MISSING_DIAG_KEYS`]. Bu dilim tek başına
+//! `/api/status` cevabı DEĞİLDİR.
+use crate::enrich::{state_fields, tail_fields, RowCaches, Turn};
 use crate::{attach_labels, err, object, sort_by_cwd, StatusError};
 use cops_procscan::status::{OrphanTracker, Probe};
 use cops_procscan::{duplicates, procfs::ProcFs, Config, Scan, Session};
+use cops_providers::Live;
 use cops_state::instances::Instances;
 use cops_state::roster::{ProjectState, Roster};
 use cops_state::settings::Settings;
@@ -17,22 +19,6 @@ use std::ffi::OsString;
 use std::io::{Read as _, Seek as _, SeekFrom};
 use std::path::Path;
 
-/// Python satırında olup bu dilimde üretilmeyen alanlar.
-pub const MISSING_ROW_KEYS: [&str; 13] = [
-    "needs_ho",
-    "busy",
-    "usage",
-    "phase",
-    "failed_turns",
-    "cache",
-    "context",
-    "usage_total",
-    "live_model",
-    "live_effort",
-    "ucli_flags",
-    "waiting_for",
-    "waiting_since",
-];
 /// `diag`ın yalnız Python belleğinde olan alanları.
 pub const MISSING_DIAG_KEYS: [&str; 3] = ["skipped", "web_pid", "web_uptime_seconds"];
 
@@ -49,6 +35,8 @@ pub struct LocalSources<'a> {
     pub settings: &'a Settings,
     pub procs: &'a Config,
     pub tmux: &'a Tmux,
+    /// Sağlayıcıların canlı okuyucuları (ayar, yollar ve G/Ç çağırandan; saat bu turun saati olmalı).
+    pub live: &'a Live<'a>,
     /// `~/.claude.json`
     pub claude_config: &'a Path,
     /// Panel sürecinin `PATH`i.
@@ -63,6 +51,7 @@ pub struct LocalSources<'a> {
 pub struct LocalState {
     history: HashMap<String, (f64, Option<u32>)>,
     orphans: OrphanTracker,
+    rows: RowCaches,
 }
 
 impl LocalState {
@@ -145,6 +134,7 @@ fn session_rows(
     src: &LocalSources<'_>,
     live: &[Session],
     state: &mut LocalState,
+    now: f64,
     mono: f64,
 ) -> Result<Vec<Json>, StatusError> {
     const F: &str = "sessions";
@@ -159,7 +149,13 @@ fn session_rows(
         .collect();
     let assigned = assign(live, &active, &registry);
     let assigned_pids: HashSet<u32> = assigned.values().map(|s| s.pid).collect();
-    let probe = Probe::new(src.procs);
+    let turn = Turn {
+        src,
+        probe: Probe::new(src.procs),
+        now,
+        mono,
+    };
+    let probe = &turn.probe;
     let by_cwd = sort_by_cwd(src.settings);
     let key = |name: &str, cwd: &str| {
         let (cwd, nm) = (pycompat::lower(cwd), pycompat::lower(name));
@@ -193,6 +189,7 @@ fn session_rows(
             ],
         );
         process_fields(&mut row, s);
+        state_fields(&mut row, &turn, &mut state.rows, s);
         put(
             &mut row,
             [
@@ -207,6 +204,7 @@ fn session_rows(
                 ("host", "local".into()),
             ],
         );
+        tail_fields(&mut row, &turn, &mut state.rows, s);
         rows.push((key(name, &p.cwd), Json::Object(row)));
     }
 
@@ -249,6 +247,7 @@ fn session_rows(
             ],
         );
         process_fields(&mut row, Some(s));
+        state_fields(&mut row, &turn, &mut state.rows, Some(s));
         put(
             &mut row,
             [
@@ -265,8 +264,10 @@ fn session_rows(
                 ("host", "local".into()),
             ],
         );
+        tail_fields(&mut row, &turn, &mut state.rows, Some(s));
         rows.push((key(&s.name, &s.cwd), Json::Object(row)));
     }
+    state.rows.retain_live(live);
     rows.sort_by(|a, b| a.0.cmp(&b.0));
     let mut rows: Vec<Json> = rows.into_iter().map(|(_, r)| r).collect();
     attach_labels(src.docs, &mut rows);
@@ -564,7 +565,7 @@ pub fn local_slice(
         ),
         (
             "sessions",
-            Json::Array(session_rows(src, live, state, mono)?),
+            Json::Array(session_rows(src, live, state, now, mono)?),
         ),
         ("layout_missing_deps", Json::Array(missing)),
         ("diag", diag(src, live, state, now)?),

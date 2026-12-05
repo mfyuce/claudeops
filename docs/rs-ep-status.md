@@ -1,6 +1,6 @@
 # rs-ep-status: `/api/status` + `/ws` Rust'a (D2a hazırlığı)
 
-Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; D2a-1 (bölüm 5) ve D2a-2'nin temel alt kümesi (bölüm 6) kodda. Alan alan döküm salt kod okumasıdır;
+Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; D2a-1 (bölüm 5) ve D2a-2 (bölüm 6) kodda. Alan alan döküm salt kod okumasıdır;
 Rust karşılıklarının davranış eşliği doğrulanmadı.
 
 ## 1. Bugünkü maliyet (canlı, 5 Ara 2026 akşamı, strangler planı bölüm 7)
@@ -107,12 +107,12 @@ ADI farklı sıralanabilir.
 sayıldı; `clippy -D warnings` ve `fmt --check` temiz; dört eşleme `--check` (steward, procscan, review, hosts) temiz.
 `cargo tree -e features -i serde_json -p cops-ep-status`: `preserve_order` yok. Canlı veriyle koşu yapılmadı.
 
-## 6. D2a-2: yerel süreç dilimi (temel alt küme)
+## 6. D2a-2: yerel süreç dilimi
 
 `local_slice(sources, scan, state, now, mono)`; copsd'ye BAĞLI DEĞİL. `scan` çağıranın tek `find_sessions` turudur,
 `state` çağrılar arasında yaşar (`history_size` 30 sn önbelleği, boşa dönme başlangıçları). Bloklar (tmux alt süreci).
 
-Alanlar: `config_ok|code|detail`, `dups`, `sessions` (aşağıdaki temel alanlar), `layout_missing_deps`, `diag.orphans|gt|
+Alanlar: `config_ok|code|detail`, `dups`, `sessions`, `layout_missing_deps`, `diag.orphans|gt|
 windowless|recent_fallback_count|fallback_alert|fallback_alert_window_minutes|dist`.
 
 Satır alanları: `name`, `model`, `cwd`, `cli`, `running`, `pid`, `cpu`, `kind`, `history_size`, `registered`, `instance`,
@@ -123,21 +123,27 @@ Parite `tests/local_parity.rs`: sahte `/proc` (Python tarafında psutil `PROCFS_
 yönlendirmesi), sahte tmux, `files` ve `db` kipleri; `find_sessions` iki dilde de gerçek koddur. CPU yüzdesi iki
 tarafa da elle verilir: **CPU örneklemesinin kendisi bu testte karşılaştırılmaz.** Gerçek süreç/tmux ile koşu yapılmadı.
 
-### Atlananlar (anahtar hiç konmaz; `MISSING_ROW_KEYS`, `MISSING_DIAG_KEYS`)
+### Atlananlar
 
-| alan | neden |
-|---|---|
-| `waiting_for`, `waiting_since` | `owner_dialog.session_waiting`in Rust karşılığı yok |
-| `context` | claude okuyucusu (`context_tokens_for`) ve eşik `cops-steward-core`da / yok; yarım (yalnız claude dışı) üretilmedi |
-| `needs_ho` | 30 sn önbellek + git; sid yokken Python en yeni transkripti tahmin eder, Rust etmez |
-| `busy`, `usage`, `phase`, `failed_turns`, `cache` | `cops-providers` G/Ç bağlaması (`LiveProbe`) ve web katmanındaki ekler (`quota_tokens`, `warn`, `elapsed`, `idle`) ayrı dilim |
-| `usage_total` | arka plan hesabı (ilk çağrı `null`) iş parçacığı sahipliği ister |
-| `live_model`, `live_effort` | `(yol, mtime, boyut)` önbelleği + `LiveProbe`; ayrı dilim |
-| `ucli_flags` | `tools` durum dosyasından (`LiveProbe`); `tools`suz yarım üretilmedi |
-| `diag.skipped`, `web_pid`, `web_uptime_seconds` | Python süreç belleği |
-| `cli_options`, `ucli_cost`, `model_usage`, `remote_desktop` | bu dilimin kapsamında değil (`default_*`, ağ/alt süreç) |
+Satır alanlarının tamamı üretilir (D2a-2b, aşağıda). `diag.skipped`, `web_pid`, `web_uptime_seconds` Python süreç
+belleğindedir (`MISSING_DIAG_KEYS`).
 
-D2a-2'nin kalanı = bu tablodaki satır zenginleştirmeleri.
+### D2a-2b: satır zenginleştirmeleri (`enrich.rs`)
+
+`needs_ho`, `busy`, `usage`, `phase`, `failed_turns`, `cache`, `context`, `usage_total`, `live_model`, `live_effort`,
+`ucli_flags`, `waiting_for`, `waiting_since`. Önbellek süreleri Python'la aynı (`needs_ho` 30 sn, `busy` 2 sn, `cache` ve
+`context` 20 sn, `usage_total` arka planda ve ilk çağrıda `null`). Sağlayıcı okuyucuları çağıranın verdiği
+`cops_providers::Live`tan gelir (ayar, yollar, G/Ç; saat o turun saati). `cops-steward-core`a bağlanılmaz:
+`context_threshold` küçük kopyadır (Python'a karşı testli). Parite: `local_parity.rs` `enriched_rows` (sahte `/proc`,
+tmux, transkript, ucli durum dosyası, geçici git ağacı).
+
+| Python | Rust | Durum |
+|---|---|---|
+| `_context_info_cached` tmux `@cops_ctx` iter | itilmez | fark (R2) |
+| `usage_total.by_family` anahtarları ilk görülme sırasıyla | abece sırası | fark (yalnız anahtar sırası) |
+| `needs_ho` / `usage` ekleri istisnada `null` / ham sözlük | Rust yolu hata vermez; her zaman hesaplanır | fark |
+| `usage` sayaçları ve `phase` tam sayıları sınırsız | `i64`e doyurulur | fark (yalnız bozuk dosya) |
+| `context`: `int()` alt çizgili/Unicode rakamlı metni de kabul eder | `null` | fark (yalnız bozuk transkript) |
 
 ### Bilinen farklar
 

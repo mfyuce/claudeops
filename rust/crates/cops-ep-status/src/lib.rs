@@ -8,14 +8,16 @@
 //!
 //! Eşleme tablosu ve bilinen farklar: `docs/rs-ep-status.md`.
 mod docs;
+mod enrich;
 mod labels;
 mod local;
 mod periodic;
 mod usage;
 
 pub use docs::{orch_draft, orch_recent, snapshot_info};
+pub use enrich::context_threshold;
 pub use labels::{attach_labels, label_assignments, label_definitions, label_key};
-pub use local::{local_slice, LocalSources, LocalState, MISSING_DIAG_KEYS, MISSING_ROW_KEYS};
+pub use local::{local_slice, LocalSources, LocalState, MISSING_DIAG_KEYS};
 pub use periodic::{disk_summary, orphan_summary, root_disk_usage, DiskUsage};
 pub use usage::usage_state;
 

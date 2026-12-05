@@ -5,16 +5,37 @@
 mod common;
 use common::{py_db, Env};
 use cops_ep_state::pyjson;
-use cops_ep_status::{
-    local_slice, LocalSources, LocalState, StatusError, MISSING_DIAG_KEYS, MISSING_ROW_KEYS,
-};
+use cops_ep_status::{local_slice, LocalSources, LocalState, StatusError, MISSING_DIAG_KEYS};
 use cops_procscan::{find_sessions, Config, CpuMode};
+use cops_providers::bg_work::{Clock, Zone};
+use cops_providers::cost::CostRefusal;
+use cops_providers::real::docs::StateDocStore;
+use cops_providers::real::help::HelpCache;
+use cops_providers::real::probe::{CostGate, HomeProjects, SearchUrl};
+use cops_providers::real::{Env as ProviderEnv, RealDeps, RealProbe};
+use cops_providers::{Live, Paths, Settings as ProviderSettings};
 use cops_state::settings::SettingsReader;
 use cops_state::{Backend, Json, Map};
 use cops_tmux::Tmux;
 use std::ffi::OsString;
 use std::os::unix::fs::{symlink, PermissionsExt};
 use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+
+struct OpenGate;
+impl CostGate for OpenGate {
+    fn check_and_reserve(&self, _: &str) -> Result<(), CostRefusal> {
+        Ok(())
+    }
+    fn release(&self, _: &str) {}
+}
+struct NoSearch;
+impl SearchUrl for NoSearch {
+    fn search_url(&self, _: &str, _: bool) -> Option<String> {
+        None
+    }
+}
 
 const NOW: f64 = 1_800_000_000.25;
 
@@ -49,18 +70,14 @@ def kill(pid, sig):
 os.kill = kill
 psutil.PROCFS_PATH = FAKE
 psutil.Process.cpu_percent = lambda self, interval=None: CPU.get(str(self.pid), 0.0)
+real_sleep = time.sleep
 discovery.time.sleep = lambda s: None
 w._dist_check.DEFAULT_DIST = DIST
 class P:
     def __getattr__(self, name):
         return lambda *a, **k: []
 w.PROVIDERS = {k: P() for k in w.PROVIDERS}
-for name in ('_needs_ho_cached', '_is_busy_cached', '_live_usage', '_live_phase', '_live_failed_turns',
-             '_cache_info_cached', '_context_info_cached', '_usage_total', '_ucli_flags', 'default_model_for',
-             'default_effort_for'):
-    setattr(w, name, lambda *a, **k: None)
-w._live_model_effort = lambda s: (None, None)
-w.web_steward.waiting_row_fields = lambda s: {}
+w.default_model_for = w.default_effort_for = lambda *a, **k: None
 w.remote_desktop.status = w.extensions.routes = w.ucli_cost.state = lambda: None
 w.build_info.info = w.model_usage.summary = lambda: None
 w.web_orch.active_summary = lambda: None
@@ -68,6 +85,8 @@ w.web_steward.summary = w.web_steward.stewards_summary = lambda **k: None
 w.web_hosts.merge_status = lambda payload, **k: payload
 out = []
 for t in TIMES:
+    if out:
+        real_sleep(0.7)     # `usage_total` arka plan hesabı
     time.time = lambda: t
     p = w._status_payload()
     out.append({k: p[k] for k in ('config_ok', 'config_code', 'config_detail', 'dups', 'sessions',
@@ -157,16 +176,31 @@ impl World {
         let settings = SettingsReader::new(self.e.dir()).load();
         let tmux = Tmux::cops().program(self.bin.join("tmux"));
         let path_env = self.path_env();
-        let src = LocalSources {
-            docs: &docs,
-            settings: &settings,
-            procs: &cfg,
-            tmux: &tmux,
-            claude_config: &self.e.home.join(".claude.json"),
-            path_env: Some(&path_env),
-            dist: &self.dist,
-            diag_log: &self.e.state.join("diag.log"),
+        let claude_config = self.e.home.join(".claude.json");
+        let diag_log = self.e.state.join("diag.log");
+        let text = |p: &std::path::Path| p.to_str().unwrap().to_string();
+        let paths = Paths {
+            claudeops_dir: text(&self.e.state),
+            home: text(&self.e.home),
+            repo_dir: text(&self.e.root.join("repo")),
         };
+        let provider_settings = ProviderSettings::from_json(
+            &std::fs::read_to_string(self.e.state.join("settings.json")).unwrap_or_default(),
+        );
+        let real = RealProbe::new(
+            paths.clone(),
+            ProviderEnv::fixed([("HOME", paths.home.clone())]),
+            RealDeps {
+                docs: Arc::new(StateDocStore::new(Arc::new(self.e.ro(b)))),
+                projects: Arc::new(HomeProjects::new(&paths.home)),
+                cost: Arc::new(OpenGate),
+                search: Arc::new(NoSearch),
+                help: Arc::new(HelpCache::with_timeout(Duration::from_secs(1))),
+                panel_port: None,
+            },
+        )
+        .with_proc_root(text(&self.fake))
+        .with_cwd(text(&self.e.root));
         let mut scan = find_sessions(&cfg, CpuMode::Skip);
         for s in &mut scan.sessions {
             if let Some((_, c)) = self.cpu.iter().find(|(p, _)| *p == s.pid) {
@@ -174,10 +208,34 @@ impl World {
             }
         }
         let mut state = LocalState::default();
-        times
-            .iter()
-            .map(|t| local_slice(&src, &scan, &mut state, *t, *t))
-            .collect()
+        let mut out = Vec::new();
+        for t in times {
+            if !out.is_empty() {
+                std::thread::sleep(Duration::from_millis(700));
+            }
+            let live = Live {
+                settings: &provider_settings,
+                paths: &paths,
+                probe: &real,
+                clock: Clock {
+                    now: *t,
+                    zone: Zone::Local,
+                },
+            };
+            let src = LocalSources {
+                docs: &docs,
+                settings: &settings,
+                procs: &cfg,
+                tmux: &tmux,
+                live: &live,
+                claude_config: &claude_config,
+                path_env: Some(&path_env),
+                dist: &self.dist,
+                diag_log: &diag_log,
+            };
+            out.push(local_slice(&src, &scan, &mut state, *t, *t)?);
+        }
+        Ok(out)
     }
 
     /// Python gövdesi; bu dilimde olmayan anahtarlar (gerçekten var oldukları denetlenerek) atılır.
@@ -210,20 +268,6 @@ impl World {
             let diag = m.get_mut("diag").unwrap().as_object_mut().unwrap();
             for k in MISSING_DIAG_KEYS {
                 diag.shift_remove(k);
-            }
-            // sahte `waiting_row_fields` iki bekleme alanını hiç koymaz
-            let Some(Json::Array(rows)) = m.get_mut("sessions") else {
-                panic!("sessions")
-            };
-            for row in rows {
-                let row = row.as_object_mut().unwrap();
-                for k in MISSING_ROW_KEYS {
-                    let had = row.shift_remove(k).is_some();
-                    assert!(
-                        had || k.starts_with("waiting_"),
-                        "Python satırında yok: {k}"
-                    );
-                }
             }
         }
         (true, all, errs)
@@ -458,4 +502,198 @@ fn unknowable_inputs_are_errors() {
         assert_eq!(w.rust(Backend::Files, &[NOW]).unwrap_err().field, field);
         assert!(!w.python("files", &[NOW]).0, "Python hata vermedi: {file}");
     }
+}
+
+fn git(dir: &std::path::Path, args: &[&str]) {
+    let ok = std::process::Command::new("git")
+        .arg("-C")
+        .arg(dir)
+        .args(["-c", "user.name=t", "-c", "user.email=t@t"])
+        .args(args)
+        .output()
+        .unwrap()
+        .status
+        .success();
+    assert!(ok, "git {args:?}");
+}
+
+fn row(ts: &str, id: &str, model: &str, effort: &str, tokens: u64) -> String {
+    format!(
+        r#"{{"type":"assistant","timestamp":"{ts}","requestId":"r{id}","effort":"{effort}","message":{{"id":"{id}","role":"assistant","model":"{model}","usage":{{"input_tokens":{tokens},"output_tokens":7,"cache_read_input_tokens":11,"cache_creation_input_tokens":3}}}}}}"#
+    ) + "\n"
+}
+
+/// claude (transkript, bekleme kaydı, git ağacı, ekran) + ucli (durum dosyası, hata kaydı) satır zenginleştirmeleri.
+fn enriched(w: &World, activity: &str, phase: &str) {
+    let repo = w.e.root.join("repo");
+    let work = w.e.root.join("ucli");
+    let projects = w.e.home.join(".claude/projects");
+    for d in [&repo, &work.join(".ucli/chat/failed")] {
+        std::fs::create_dir_all(d).unwrap();
+    }
+    git(&repo, &["init", "-q"]);
+    std::fs::write(repo.join("izlenmeyen"), "x").unwrap();
+    let repo = repo.to_str().unwrap();
+    let clean = w.e.root.join("temiz");
+    std::fs::create_dir_all(&clean).unwrap();
+    let clean = clean.to_str().unwrap();
+    let work_s = work.to_str().unwrap();
+    w.e.write(
+        "roster.tsv",
+        format!("name\tcwd\tmodel\tcli\nalfa\t{repo}\ts\tclaude\nbeta\t{clean}\ts\tclaude\nu1\t{work_s}\tm\tucli\nkapali\t/w\tm\tclaude\n"),
+    );
+    w.e.write(
+        "models.tsv",
+        "name\tmodel\nalfa\ts\nbeta\ts\nu1\tm\nkapali\tm\n",
+    );
+    w.proc(10, 1, &["tmux", "-L", "cops"], "/", "/dev/null");
+    w.proc(
+        100,
+        10,
+        &[
+            "/bin/claude",
+            "--remote-control",
+            "alfa",
+            "--model",
+            "m-cmd",
+            "--effort",
+            "low",
+        ],
+        repo,
+        "/dev/pts/1",
+    );
+    w.proc(
+        101,
+        10,
+        &["/bin/claude", "--remote-control", "beta"],
+        clean,
+        "/dev/pts/2",
+    );
+    w.proc(
+        200,
+        10,
+        &[
+            "/bin/ucli",
+            "chat",
+            "--repl",
+            "--session",
+            "u1",
+            "--allow-edit",
+            "--allow-exec-sandbox",
+            "--max-cost-usd",
+            "1",
+            "--max-cost-usd",
+            "2.5",
+            "--ask-dir",
+            "/x",
+        ],
+        work_s,
+        "/dev/pts/3",
+    );
+    let sessions = w.e.home.join(".claude/sessions");
+    std::fs::write(
+        sessions.join("100.json"),
+        r#"{"pid": 100, "name": "alfa", "sessionId": "S1", "procStart": "1000", "status": "waiting", "waitingFor": "input needed", "statusUpdatedAt": 1799999000500}"#,
+    )
+    .unwrap();
+    std::fs::write(
+        sessions.join("101.json"),
+        r#"{"pid": 101, "name": "beta", "sessionId": "S2", "procStart": "1010", "status": "waiting"}"#,
+    )
+    .unwrap();
+    // btime 1.7e9: 2020 satırı süreçten ÖNCE, 2026 sonra
+    for (cwd, sid, body) in [
+        (
+            repo,
+            "S1",
+            r#"{"type":"user","message":{"role":"user","content":"merhaba"},"timestamp":"2026-01-01T00:00:00Z"}"#.to_string()
+                + "\n"
+                + &row("2026-01-01T00:00:01Z", "a", "claude-fable-5-1", "high", 400_000)
+                + &row("2027-01-15T07:59:00Z", "b", "claude-fable-5-1", "max", 200_000),
+        ),
+        (clean, "S2", row("2020-01-01T00:00:00Z", "c", "claude-sonnet-5-5", "low", 5)),
+    ] {
+        let dir = projects.join(cops_procscan::transcript::encode_cwd(cwd));
+        std::fs::create_dir_all(dir.join(sid).join("subagents")).unwrap();
+        std::fs::write(dir.join(format!("{sid}.jsonl")), body).unwrap();
+        if sid == "S1" {
+            std::fs::write(
+                dir.join(sid).join("subagents/agent-1.jsonl"),
+                row("2026-01-01T00:00:02Z", "s", "claude-sonnet-5-5", "low", 9),
+            )
+            .unwrap();
+        }
+    }
+    std::fs::write(
+        w.bin.join("capture-pane-alfa"),
+        "\x1b[2mx\x1b[0m\n  esc to \x1b[1minterrupt\x1b[0m\n",
+    )
+    .unwrap();
+    std::fs::write(w.bin.join("capture-pane-beta"), "boş ekran\n").unwrap();
+    std::fs::write(
+        work.join(".ucli/chat/u1.status.json"),
+        format!(
+            r#"{{"activity": "{activity}", "context_bytes": 4001, "tools": ["a", "b"], "last_activity_unix": 1799999900,
+            "usage": {{"requests": 3, "prompt_tokens": 2000000, "cached_tokens": 1000001, "completion_tokens": 55, "reasoning_tokens": -1}},
+            "phase": {{"name": " {phase} ", "since_unix": 1799999600, "attempt": 2, "detail": " d "}}}}"#
+        ),
+    )
+    .unwrap();
+    std::fs::write(
+        work.join(".ucli/chat/failed/u1-1799990000-1.json"),
+        r#"{"error": {"message": "patladi\n  iki"}}"#,
+    )
+    .unwrap();
+}
+
+#[test]
+fn enriched_rows() {
+    for (activity, phase) in [
+        ("waiting_for_model", "waiting_response"),
+        ("waiting_for_stdin", "thinking"),
+        ("running_tool", "rate_limited"),
+    ] {
+        let w = World::new();
+        enriched(&w, activity, phase);
+        let out = w.assert_same(Backend::Files, &[NOW, NOW + 600.0]);
+        for want in [
+            r#""needs_ho": true"#,
+            r#""needs_ho": false"#,
+            r#""busy": true"#,
+            r#""busy": false"#,
+            r#""quota_tokens": 1030054, "warn": 1"#,
+            r#""last_error": "patladi iki""#,
+            r#""cache": {"age": "#,
+            r#""context": {"tokens": 200014, "warn": "#,
+            r#""usage_total": {"in": "#,
+            r#""live_model": "claude-fable-5-1", "live_effort": "max""#,
+            r#""max_cost_usd": 2.5"#,
+            r#""tools": ["a", "b"]"#,
+            r#""waiting_for": "input needed", "waiting_since": 1799999000.5"#,
+            r#""waiting_for": "waiting", "waiting_since": null"#,
+        ] {
+            assert!(out.contains(want), "{want} yok: {out}");
+        }
+    }
+}
+
+#[test]
+fn context_threshold_matches_python() {
+    let cases = [(0, 0), (300_000, 150_000), (100, 150_000), (0, 5), (7, 0)];
+    let w = World::new();
+    let list = format!("{:?}", cases.map(|(a, b)| [a, b]));
+    let out = w.e.py(
+        "files",
+        &format!(
+            "from types import SimpleNamespace as N\nfrom claudeops.steward import context_threshold as t\n\
+             print(json.dumps([t(N(context_warn_tokens=a, context_warn_tokens_fable=b), m) for a, b in {list} for m in ('FABLE-5', 'opus', '')]))"
+        ),
+    );
+    let mine: Vec<i64> = cases
+        .iter()
+        .flat_map(|(a, b)| {
+            ["FABLE-5", "opus", ""].map(|m| cops_ep_status::context_threshold(*a, *b, m))
+        })
+        .collect();
+    assert_eq!(out.trim(), format!("{mine:?}"));
 }
