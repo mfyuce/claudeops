@@ -186,6 +186,30 @@ class TestTick(_Tick):
         self.assertEqual(wr.review_tick(self.cfg(), now=NOW + 2)["started"], 0)
 
 
+class TestManualRunSurvivesTick(_Tick):
+    """4 Ara: havuzda kapalı projede elle (mercekli) başlatılan koşuyu planlayıcı ilk turda "not in pool" diye iptal ediyordu."""
+
+    def test_manual_run_on_disabled_project_is_not_cancelled(self):
+        self.own("a")
+        self.hold = True
+        paths = sw.paths_for("rev")
+        pool, _ = wr.sync_pool(paths, NOW)
+        pool["projects"]["a"]["enabled"] = False
+        rv.save_pool(paths, pool)
+        orig = self.fake_run
+
+        def spy(p, cfg, project, cwd, target, **kw):
+            res = orig(p, cfg, project, cwd, target, **kw)
+            wr._JOBS[res["key"]].manual = bool(kw.get("manual"))
+            return res
+        with mock.patch.object(wr, "run_job", spy), mock.patch.object(wr, "prepare_project", lambda *a, **k: (True, "")):
+            self.assertTrue(wr.manual_run(self.cfg(), "a", "evren", "m1", "dry")["ok"])
+        with mock.patch.object(wr, "cancel_key", return_value=True) as ck:
+            r = wr.review_tick(self.cfg(), now=NOW + 40)
+        ck.assert_not_called()
+        self.assertNotIn("cancel", [x["kind"] for x in r["actions"]])
+
+
 class TestModelsFailure(unittest.TestCase):
     def test_current_targets_swallows_errors(self):
         with mock.patch.object(wr, "available_models", side_effect=RuntimeError("x")):

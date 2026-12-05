@@ -119,6 +119,7 @@ class _Job:
         self.sid = ""                # işi başlatan reviewer kimliği
         self.prompt = ""
         self.locked = False          # tek iş kipinde `_REVIEW_LOCK`u tutuyor
+        self.manual = False          # sahibin elle başlattığı koşu: "havuzda yok" iptalinden muaf (elle iptal yine geçer)
 
 
 def _evren_key() -> str:
@@ -1490,7 +1491,7 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
             ucli_bin: Optional[str] = None, agy_bin: Optional[str] = None, agy_log_dir: str = AGY_LOG_DIR,
             agy_models: Optional[List[str]] = None, provider: Any = None, api_key: Optional[str] = None,
             endpoint_fn: Optional[Callable[[], str]] = None, supports_flag: Optional[Callable[[str, str], bool]] = None,
-            lang: str = "tr") -> Dict[str, Any]:
+            lang: str = "tr", manual: bool = False) -> Dict[str, Any]:
     """Bir (proje, mod, model) çiftinin review'ını arka plan thread'inde başlatır; hemen döner. `review_slots` boşsa süreç
     genelinde aynı anda TEK iş (`_REVIEW_LOCK`), doluysa mod başına yuva (`_take_slot`); meşgulse `{"ok": False, "busy": True}`.
     Sonuç `review_history.json`a yazılır."""
@@ -1639,9 +1640,10 @@ def run_job(paths: Any, cfg: Any, project: str, cwd: str, target: rv.ReviewTarge
         else:
             raise RuntimeError(f"bilinmeyen mod: {target.mode}")
         rv.update_pair(p, project, target, status="running", started_at=t0, finished_at=None, file=None, error=None,
-                       label_seen=None, pid=None, head=project_head(cwd) or None)
+                       label_seen=None, pid=None, head=project_head(cwd) or None, manual=manual)
         job = _Job(key)
         job.sid = p.sid
+        job.manual = manual
         job.prompt = prompt
         job.locked = locked
         with _JOBS_LOCK:
@@ -1746,6 +1748,7 @@ def _adopt(p: Any, cfg: Any, key: str, rec: Dict[str, Any], target: rv.ReviewTar
     """Sahiplenilen koşuyu bu sürecin iş/yuva kayıtlarına al (planlayıcı çift koşu açmasın, yuva sayılsın) ve izlemeyi başlat."""
     job = _Job(key)
     job.sid = p.sid
+    job.manual = bool(rec.get("manual"))
     with _JOBS_LOCK:
         _JOBS[key] = job
     with _SLOT_LOCK:      # yuva sınırı aşılsa bile kaydedilir: süreç zaten çalışıyor
@@ -2170,8 +2173,9 @@ def review_disable(cfg: Any) -> Dict[str, Any]:
             "noop": not cancelled, "disabled": True}
 
 
-def start_job(paths: Any, cfg: Any, project: str, target: rv.ReviewTarget, cwd: str) -> Dict[str, Any]:
-    res = run_job(paths, cfg, project, cwd, target, **dict({"lang": getattr(cfg, "lang", "tr") or "tr"}, **_RUN_KW))
+def start_job(paths: Any, cfg: Any, project: str, target: rv.ReviewTarget, cwd: str, manual: bool = False) -> Dict[str, Any]:
+    res = run_job(paths, cfg, project, cwd, target,
+                  **dict({"lang": getattr(cfg, "lang", "tr") or "tr", "manual": manual}, **_RUN_KW))
     th = res.get("thread")
     if th is not None and not _REVIEW_BACKGROUND:
         th.join(timeout=60)
@@ -2332,7 +2336,8 @@ def review_tick(cfg: sw.Config, now: Optional[float] = None) -> Dict[str, Any]:
         actions.append({"kind": "pool_sync"})
     enabled = set(rv.pool_enabled(pool))
     for k in running_keys(cfg.sid):          # havuzdan çıkan/devre dışı projenin işi
-        if k.split("|", 1)[0] not in enabled and cancel_key(k):
+        job = _JOBS.get(k)
+        if k.split("|", 1)[0] not in enabled and not (job and job.manual) and cancel_key(k):
             actions.append({"kind": "cancel", "key": k, "why": "not in pool"})
     slots = _slots_for(cfg)
     if not slots and busy_keys():
@@ -2805,7 +2810,7 @@ def manual_run(cfg: Any, project: str, mode: str = "", model: str = "", lens: st
     if not ready:
         sw.log_event("review_copy_not_ready", paths=p, project=project, error=msg)
         return {"ok": False, "error": msg}
-    res = start_job(p, cfg, project, target, cwd)
+    res = start_job(p, cfg, project, target, cwd, manual=True)
     return {k: v for k, v in res.items() if k not in ("thread", "argv")}
 
 
