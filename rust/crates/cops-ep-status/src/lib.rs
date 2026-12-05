@@ -1,5 +1,5 @@
 //! `GET /api/status` alanları (web.py `_status_payload`): dosya/DB dilimi (D2a-1, [`file_slice`]) ve yerel süreç dilimi
-//! (D2a-2, [`local_slice`]).
+//! (D2a-2, [`local_slice`]); sağlayıcı/izleme kök alanları ([`root_slice`]).
 //!
 //! - Hiçbir şey yazılmaz: durum [`StateDocs::into_read_only`] ile okunur (kip göçü, bozuk dosya yedeği, DB içe aktarma yok).
 //! - Python'un istisna verdiği (yani bütün `/api/status` isteğinin düştüğü) bozuk veri [`StatusError`] olur; bağlayan uç
@@ -11,14 +11,18 @@ mod docs;
 mod enrich;
 mod labels;
 mod local;
+mod model_usage;
 mod periodic;
+mod root;
 mod usage;
 
 pub use docs::{orch_draft, orch_recent, snapshot_info};
 pub use enrich::context_threshold;
 pub use labels::{attach_labels, label_assignments, label_definitions, label_key};
 pub use local::{local_slice, LocalSources, LocalState, MISSING_DIAG_KEYS};
+pub use model_usage::ModelUsage;
 pub use periodic::{disk_summary, orphan_summary, root_disk_usage, DiskUsage};
+pub use root::{root_slice, RootSources};
 pub use usage::usage_state;
 
 use cops_state::roster::{ProjectState, Roster, PROVIDERS};

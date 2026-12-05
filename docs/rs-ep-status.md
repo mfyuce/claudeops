@@ -98,8 +98,8 @@ ADI farklı sıralanabilir.
 ### Atlananlar
 
 - `orch.active`: aktif koşu kimliği yalnız Python belleğinde (bölüm 2). `file_slice` `orch`ta yalnız `draft`, `recent` verir.
-- `sessions`, `diag`, `config_*`, `dups`, `cli_options`: D2a-2 ve sonrası. `ucli_cost`, `model_usage`, `remote_desktop`,
-  `layout_missing_deps`: bu dilimin kapsamında değil.
+- `sessions`, `diag`, `config_*`, `dups`, `layout_missing_deps`: D2a-2; `cli_options`, `ucli_cost`, `model_usage`,
+  `remote_desktop`: D2a-2b (bölüm 6).
 
 ### Kabul koşusu (D2a-1)
 
@@ -144,6 +144,22 @@ tmux, transkript, ucli durum dosyası, geçici git ağacı).
 | `needs_ho` / `usage` ekleri istisnada `null` / ham sözlük | Rust yolu hata vermez; her zaman hesaplanır | fark |
 | `usage` sayaçları ve `phase` tam sayıları sınırsız | `i64`e doyurulur | fark (yalnız bozuk dosya) |
 | `context`: `int()` alt çizgili/Unicode rakamlı metni de kabul eder | `null` | fark (yalnız bozuk transkript) |
+
+### D2a-2b: kök alanlar (`root.rs`, `model_usage.rs`)
+
+`root_slice(RootSources, now)`: `cli_options`, `ucli_cost`, `model_usage`, `remote_desktop`. `ModelSources`,
+`CostLedger`, `ModelUsage` çağıranın süreç başına TEK örneğidir (TTL önbellekleri onlarda; `model_usage` ilk çağrıda
+`null`). Parite `tests/root_parity.rs`: ağ yok (ucli anahtarsız sabit liste), `agy` sahte betik, sahte `/proc`, testin
+kendi loopback dinleyicisi. Canlı ucli/agy listesiyle koşulmadı.
+
+| Python | Rust | Durum |
+|---|---|---|
+| `remote_desktop`: yetim temizliği (pid/token silme, token'sız daemon'ı öldürme) | yok; yalnız okunur | fark (R2) |
+| `remote_desktop`: panelin kendi çocuğu port açılmadan da `running` | yalnız PID dosyası + açık port | fark |
+| `ucli_cost` ayar önbelleğini POST `invalidate()` düşürür | bağlayan uç `CostLedger::invalidate` çağırmalı | açık iş |
+| `ucli_cost` ikinci örnek yazma dizini | çağıran `with_write_dir` vermeli | açık iş |
+| `model_usage` 64 düzeyden derin proje ağacı | taranmaz | fark |
+| `model_usage` `int()`in kabul ettiği alt çizgili/Unicode rakamlı metin | satır atlanır | fark (yalnız bozuk transkript) |
 
 ### Bilinen farklar
 
