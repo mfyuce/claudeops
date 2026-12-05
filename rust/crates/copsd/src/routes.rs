@@ -108,6 +108,21 @@ pub fn term_resolver(ctx: &RouteCtx) -> cops_ep_term::resolve::Resolver {
     }
 }
 
+/// B4 (`cops-ep-steward`, `docs/rs-ep-steward.md`): `/api/steward/*` salt okuma dilimi. Çok kullanıcıda hiçbiri istek
+/// üstlenmez (Python cevaplar).
+fn register_steward(table: &mut RouteTable, ctx: &RouteCtx) {
+    for e in cops_ep_steward::Endpoint::ALL {
+        table.get(
+            e.path(),
+            Arc::new(cops_ep_steward::StewardHook::new(
+                e,
+                ctx.state.clone(),
+                ctx.multi_user,
+            )),
+        );
+    }
+}
+
 /// Çekirdek rota tablosu (Dalga 2 izleri satırlarını buraya ekler).
 ///
 /// B1 (`cops-ep-state`, `docs/rs-ep-state.md`): `GET /api/instances` (yalnız yerel `host`; uzak istek Python'a) ve
@@ -133,6 +148,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         );
     }
     register_term(table, ctx);
+    register_steward(table, ctx);
     let diag =
         cops_ep_state::diag::diag_log_path(&ctx.state_dir, std::env::var_os("CLAUDEOPS_DIAG_LOG"));
     table.get(

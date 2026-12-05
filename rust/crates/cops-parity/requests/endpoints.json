@@ -11,6 +11,8 @@
     {"name": "B2a terminal çıktısı (olmayan oturum, viewport, host=local)", "path": "/api/term/output?name=qqb2ayok&viewport=1&lang=en&host=local", "expect": "local"},
     {"name": "B2a terminal geçmişi (sayı değil: 400)", "path": "/api/term/history?name=qqb2ayok&start=x&end=1", "expect": "local"},
     {"name": "B2a terminal geçmişi (ters aralık)", "path": "/api/term/history?name=qqb2ayok&start=5&end=1", "expect": "local"},
-    {"name": "B2a terminal geçmişi (olmayan oturum)", "path": "/api/term/history?name=qqb2ayok&start=-10&end=0&lang=en", "expect": "local"}
+    {"name": "B2a terminal geçmişi (olmayan oturum)", "path": "/api/term/history?name=qqb2ayok&start=-10&end=0&lang=en", "expect": "local"},
+    {"name": "B4 değnekçi günlüğü", "path": "/api/steward/log?n=5", "expect": "local"},
+    {"name": "B4 kota bekçisi", "path": "/api/steward/quota", "expect": "local"}
   ]
 }

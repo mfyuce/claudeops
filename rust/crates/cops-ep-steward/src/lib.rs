@@ -1,0 +1,103 @@
+//! Dalga 2 İz B4 (ilk dilim): `/api/steward/*` salt okuma GET uçları (web_steward.py `http_get`). Yalnız dosya/DB'ye dayanan,
+//! `cops-steward-core` gerektirmeyen uçlar; sınıflandırma ve eşleme tablosu `docs/rs-ep-steward.md`.
+//!
+//! Her uç `Option` döner: `None` = istek Python'a ([`RouteHook::may_pass`]). Emin olunamayan her durum (bilinmeyen değnekçi
+//! kimliği, bozuk/okunamayan ayar ya da depo, Python'un yan etki (yedek) üreteceği okuma, paritesi sağlanamayan değer)
+//! `None`dır. Yazım YOK: depolar [`StateDocs::into_read_only`] ile okunur.
+//!
+//! Kimlik: `RouteTable::get` (vekil). Çok kullanıcıda (`multi_user`) hiçbir istek üstlenilmez; uzak `host` ve imzalı kimlik
+//! iletimi (`X-Cops-Fwd*`) taşıyan istek de Python'a.
+pub mod log;
+pub mod quota;
+pub mod store;
+
+use cops_auth::authz::{BoxFut, RequestView};
+use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_state::{Json, StateDocs};
+use std::sync::Arc;
+
+/// GET gövdesi okunmaz (istek Python'a bırakılabildiği için de dokunulmaz).
+const BODY_LIMIT: usize = 64 * 1024;
+
+/// Taşınan uçlar.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Endpoint {
+    Log,
+    Quota,
+}
+
+impl Endpoint {
+    pub const ALL: [Endpoint; 2] = [Endpoint::Log, Endpoint::Quota];
+
+    pub fn path(self) -> &'static str {
+        match self {
+            Endpoint::Log => "/api/steward/log",
+            Endpoint::Quota => "/api/steward/quota",
+        }
+    }
+
+    /// Yanıt gövdesi (hep 200) ya da `None` (Python'a). Engelleyen G/Ç yapar.
+    pub fn answer(self, docs: &StateDocs, raw_query: &str) -> Option<Json> {
+        match self {
+            Endpoint::Log => log::answer(docs, raw_query),
+            Endpoint::Quota => quota::answer(docs),
+        }
+    }
+}
+
+pub struct StewardHook {
+    endpoint: Endpoint,
+    docs: Arc<StateDocs>,
+    multi_user: bool,
+}
+
+impl StewardHook {
+    /// `docs` SALT OKUMA kipinde olmalı (değilse panik: R2 ihlali açılışta görünür).
+    pub fn new(endpoint: Endpoint, docs: Arc<StateDocs>, multi_user: bool) -> StewardHook {
+        assert!(
+            docs.is_read_only(),
+            "cops-ep-steward: StateDocs salt okuma kipinde değil"
+        );
+        StewardHook {
+            endpoint,
+            docs,
+            multi_user,
+        }
+    }
+}
+
+impl RouteHook for StewardHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (!self.multi_user
+            && view.method == "GET"
+            && view.path == self.endpoint.path()
+            && cops_ep_state::local_host(&view.raw_query)
+            && !view
+                .headers
+                .iter()
+                .any(|(k, _)| k.to_ascii_lowercase().starts_with("x-cops-fwd")))
+        .then_some(BODY_LIMIT)
+    }
+
+    /// Vekil panel kimlikli kayıtta [`RouteHook::handle_or_pass`]i çağırır; buraya yalnız yanlış kayıtla (`own_auth`) gelinir.
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal error") })
+    }
+
+    fn may_pass(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+        let (docs, endpoint) = (self.docs.clone(), self.endpoint);
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || endpoint.answer(&docs, &view.raw_query))
+                .await
+                .unwrap_or_else(|e| {
+                    eprintln!("copsd: {}: görev düştü: {e}", endpoint.path());
+                    None
+                })
+                .map(|v| cops_ep_state::json_response(&v))
+        })
+    }
+}

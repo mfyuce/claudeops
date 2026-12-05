@@ -267,6 +267,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-steward"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-proxy",
+ "cops-state",
+ "indexmap",
+ "rusqlite",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-term"
 version = "0.1.0"
 dependencies = [
@@ -459,6 +472,7 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-state",
+ "cops-ep-steward",
  "cops-ep-term",
  "cops-metrics",
  "cops-parity",
