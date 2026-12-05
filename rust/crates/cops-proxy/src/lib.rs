@@ -142,6 +142,17 @@ fn strip_hop(h: &mut hyper::HeaderMap, keep_upgrade: bool) {
     }
 }
 
+/// Sayaç için: sorguda yerel olmayan `host` ya da imzalı kimlik iletimi başlığı (`cops-ep-term` bunları üstlenmez).
+fn targets_remote<B>(req: &Request<B>) -> bool {
+    let host = cops_auth::query_param(req.uri().query().unwrap_or(""), "host").unwrap_or_default();
+    let host = host.trim();
+    (!host.is_empty() && host != "local")
+        || req
+            .headers()
+            .keys()
+            .any(|k| k.as_str().starts_with("x-cops-fwd"))
+}
+
 fn is_upgrade(h: &hyper::HeaderMap) -> bool {
     h.get(CONNECTION)
         .and_then(|v| v.to_str().ok())
@@ -1406,6 +1417,7 @@ impl Proxy {
         };
         // Sayaç anahtarı açma hakkı: ön süzgeç kimlik bilgisini silmeden ÖNCE bakılır.
         let authed = self.has_panel_identity(&req, peer);
+        let remote = targets_remote(&req);
         if let Some(f) = &self.forward_filter {
             let strip = gate::forward_check(f.clone(), request_view(&req, peer)).await;
             strip_credentials(req.headers_mut(), &strip);
@@ -1425,6 +1437,7 @@ impl Proxy {
         let outcome = stats::Outcome::Python {
             forced,
             upstream_error: r.extensions().get::<UpstreamError>().is_some(),
+            remote,
         };
         let key = self.stats_key(&method, &path);
         self.stats

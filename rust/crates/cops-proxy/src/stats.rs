@@ -1,5 +1,6 @@
 //! `GET /api/front/stats`: uç başına kaç istek Rust'ta cevaplandı (`local`), kaçı Python'a aktarıldı (`fallback`; içinde
-//! `forced` = `force_proxy` yüzünden, `upstream_error` = Python'a ulaşılamadı). Mount istekleri sayılmaz.
+//! `forced` = `force_proxy` yüzünden, `upstream_error` = Python'a ulaşılamadı, `remote` = istek uzak `host` ya da imzalı kimlik iletimi
+//! taşıyordu; yerel kancalar bunları bilerek üstlenmez). Mount istekleri sayılmaz.
 //!
 //! Anahtarlar istemci denetiminde olduğu için sınırlıdır: sır taşıyabilen yollar (`/q/`, `/readfile/`) ve API dışı yollar ilk
 //! parçaya indirgenir, kimlik benzeri parçalar `*` olur. Yeni anahtarı yalnız Rust'ın cevapladığı (yerel) ya da panel kimliği
@@ -22,6 +23,7 @@ pub struct Counts {
     pub fallback: u64,
     pub forced: u64,
     pub upstream_error: u64,
+    pub remote: u64,
 }
 
 impl Counts {
@@ -31,24 +33,30 @@ impl Counts {
             Outcome::Python {
                 forced,
                 upstream_error,
+                remote,
             } => {
                 self.fallback += 1;
                 self.forced += u64::from(forced);
                 self.upstream_error += u64::from(upstream_error);
+                self.remote += u64::from(remote);
             }
         }
     }
 
     fn json(&self) -> serde_json::Value {
         serde_json::json!({"local": self.local, "fallback": self.fallback, "forced": self.forced,
-            "upstream_error": self.upstream_error})
+            "upstream_error": self.upstream_error, "remote": self.remote})
     }
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Outcome {
     Local,
-    Python { forced: bool, upstream_error: bool },
+    Python {
+        forced: bool,
+        upstream_error: bool,
+        remote: bool,
+    },
 }
 
 #[derive(Default)]
@@ -211,6 +219,7 @@ mod tests {
         let py = Outcome::Python {
             forced: false,
             upstream_error: false,
+            remote: false,
         };
         for i in 0..50 {
             s.record("GET", format!("/api/junk{i}"), 404, py, true);
@@ -232,11 +241,29 @@ mod tests {
     }
 
     #[test]
+    fn remote_forwards_are_counted_apart() {
+        let s = Stats::default();
+        for remote in [true, false, true] {
+            let o = Outcome::Python {
+                forced: false,
+                upstream_error: false,
+                remote,
+            };
+            s.record("GET", "/api/term/output".into(), 200, o, true);
+        }
+        let v = s.snapshot(vec![], vec![]);
+        assert_eq!(v["endpoints"][0]["fallback"], 3);
+        assert_eq!(v["endpoints"][0]["remote"], 2);
+        assert_eq!(v["totals"]["remote"], 2);
+    }
+
+    #[test]
     fn unauthenticated_forwards_cannot_open_keys() {
         let s = Stats::default();
         let py = Outcome::Python {
             forced: false,
             upstream_error: false,
+            remote: false,
         };
         for i in 0..MAX_KEYS + 10 {
             s.record("GET", format!("/api/anon{i}"), 200, py, false);
