@@ -199,7 +199,7 @@ Geri alma: `front_force_proxy`ye `/api/status` + SIGHUP, ya da dosyayı silip re
 
 | Durum | Not |
 |---|---|
-| `web.token` uymuyor / yok | 401'i Python verir; copsd üretmez (`own_auth`) |
+| `web.token` uymuyor / yok | 401'i vekil (copsd) verir (`RouteTable::get`, diğer yerel uçlar gibi) |
 | sorguda `token`, `lang`, `host=local|` dışında bir şey | kaçışlı yazım da dahil |
 | iç dilim alınamadı (gizli yok, 404, süre aşımı 5 sn, 4 MiB üstü) ya da şekli bozuk | anahtar kümesi ve türler tam eşleşmeli |
 | `ok: false` | 30 sn boyunca tarama bile yapılmadan aktarılır: neden kalkınca en geç 30 sn sonra yerel |
@@ -214,7 +214,7 @@ sunucu bugün `copsd-ent`: bu dilim canlıda bu nedenle (ve etkinleştirme dosya
 `ModelSources`, `CostLedger` (ayar dosyası değişince `invalidate`; `with_write_dir`), `ModelUsage`, `LocalState`,
 `RealProbe`. Eşzamanlı istekler tek hesabı paylaşır; engelleyen iş `spawn_blocking`te.
 
-Vekilde yeni sözleşme: `RouteHook::defers/attempt` (yalnız tablo GET'i; `None`, panik, süre aşımı = Python) ve
+Vekilde yeni sözleşme: `main`deki `RouteHook::may_pass/handle_or_pass` (yalnız panel kimlikli tablo GET'i; `None`, panik, süre aşımı = Python) ve
 `cops_proxy::internal_get` (yalnız loopback `/api/_internal/*`).
 
 ### Farklar (bölüm 5-6'dakilere ek)

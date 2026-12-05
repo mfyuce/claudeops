@@ -1,7 +1,7 @@
 //! D2a-3: `GET /api/status`in yerel cevabı = Rust dilimleri + Python iç dilimi (`/api/_internal/status-slice`, TBD#477).
 //!
 //! Kanca YALNIZ cevabı eksiksiz kurabildiğinde üstlenir; aksi her durumda `None` döner ve vekil isteği aynen Python'a
-//! aktarır ([`RouteHook::defers`]). Kimlik reddi de Python'undur (burada 401 üretilmez).
+//! aktarır ([`RouteHook::may_pass`]). Kimliği önce vekil denetler (`RouteTable::get`); kanca token'ı ikinci kez denetler.
 use crate::{
     file_slice, local_slice, root_disk_usage, root_slice, LocalSources, LocalState, ModelUsage,
     RootSources, StatusError,
@@ -502,16 +502,16 @@ impl RouteHook for StatusHook {
             .then_some(0)
     }
 
-    /// Vekil [`RouteHook::attempt`]i çağırır; buraya yalnız yanlış kayıtta gelinir.
+    /// Vekil [`RouteHook::handle_or_pass`]i çağırır; buraya yalnız yanlış kayıtta gelinir.
     fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
         Box::pin(async { RouteResponse::error(500, "internal error") })
     }
 
-    fn defers(&self) -> bool {
+    fn may_pass(&self) -> bool {
         true
     }
 
-    fn attempt(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+    fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async move {
             if !self
                 .shared

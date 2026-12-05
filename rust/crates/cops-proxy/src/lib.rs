@@ -142,6 +142,17 @@ fn strip_hop(h: &mut hyper::HeaderMap, keep_upgrade: bool) {
     }
 }
 
+/// Sayaç için: sorguda yerel olmayan `host` ya da imzalı kimlik iletimi başlığı (`cops-ep-term` bunları üstlenmez).
+fn targets_remote<B>(req: &Request<B>) -> bool {
+    let host = cops_auth::query_param(req.uri().query().unwrap_or(""), "host").unwrap_or_default();
+    let host = host.trim();
+    (!host.is_empty() && host != "local")
+        || req
+            .headers()
+            .keys()
+            .any(|k| k.as_str().starts_with("x-cops-fwd"))
+}
+
 fn is_upgrade(h: &hyper::HeaderMap) -> bool {
     h.get(CONNECTION)
         .and_then(|v| v.to_str().ok())
@@ -838,8 +849,8 @@ impl Proxy {
                 ));
             }
         }
-        if entry.hook.defers() && method == "GET" {
-            return match gate::route_attempt(entry.hook.clone(), view).await {
+        if entry.auth == routes::Auth::Panel && entry.hook.may_pass() {
+            return match gate::pass_call(entry.hook.clone(), view).await {
                 Some(r) => Ok((hook_response(r), entry.pattern)),
                 None => Err(req),
             };
@@ -1015,10 +1026,11 @@ async fn run_hook(
         Err(Some(e)) => Err(e),
         Err(None) => return body_timeout_resp(),
     };
-    hook_response(gate::route_call(hook, gate::RouteRequest { view, body, https }).await)
+    let r = gate::route_call(hook, gate::RouteRequest { view, body, https }).await;
+    hook_response(r)
 }
 
-/// Kancanın yanıtını HTTP yanıtına çevirir.
+/// [`gate::RouteResponse`] -> HTTP yanıtı (geçersiz başlık atlanır).
 fn hook_response(r: gate::RouteResponse) -> Response<Body> {
     let mut b = Response::builder()
         .status(StatusCode::from_u16(r.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR));
@@ -1447,6 +1459,7 @@ impl Proxy {
         };
         // Sayaç anahtarı açma hakkı: ön süzgeç kimlik bilgisini silmeden ÖNCE bakılır.
         let authed = self.has_panel_identity(&req, peer);
+        let remote = targets_remote(&req);
         if let Some(f) = &self.forward_filter {
             let strip = gate::forward_check(f.clone(), request_view(&req, peer)).await;
             strip_credentials(req.headers_mut(), &strip);
@@ -1466,6 +1479,7 @@ impl Proxy {
         let outcome = stats::Outcome::Python {
             forced,
             upstream_error: r.extensions().get::<UpstreamError>().is_some(),
+            remote,
         };
         let key = self.stats_key(&method, &path);
         self.stats

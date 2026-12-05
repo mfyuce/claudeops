@@ -361,3 +361,50 @@ fn bad_registrations_panic() {
     });
     assert!(dup.is_err());
 }
+
+/// `may_pass` kancası: `?ok` ise cevaplar, `?panik` ise panikler, aksi halde Python'a bırakır; `handle` HİÇ çağrılmamalı.
+struct Passing;
+
+impl RouteHook for Passing {
+    fn route(&self, _view: &RequestView) -> Option<usize> {
+        Some(64)
+    }
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(599, "handle çağrıldı") })
+    }
+    fn may_pass(&self) -> bool {
+        true
+    }
+    fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            assert!(view.raw_query != "panik", "kanca paniği (beklenen)");
+            (view.raw_query == "ok").then(|| RouteResponse {
+                status: 200,
+                headers: vec![],
+                body: b"RUST".to_vec(),
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn passing_hook_answers_or_forwards_after_auth() {
+    let mut t = RouteTable::new();
+    t.get("/api/p", Arc::new(Passing));
+    let px = Proxy::with_secret(upstream().await, "onkapi")
+        .with_route_table(t, cops_auth::Token::new(TOKEN));
+    let addr = serve(px).await;
+    let r = call(addr, "GET", "/api/p?ok", &auth()).await;
+    assert_eq!(body(&r), "RUST", "{r}");
+    for q in ["gec", "panik"] {
+        let r = call(addr, "GET", &format!("/api/p?{q}"), &auth()).await;
+        assert!(
+            body(&r).starts_with(&format!("UPSTREAM:GET /api/p?{q} ")),
+            "{r}"
+        );
+        assert!(r.to_lowercase().contains("authorization: bearer"), "{r}");
+    }
+    // kimliksiz istek kancaya da Python'a da gitmez
+    let r = call(addr, "GET", "/api/p?gec", "").await;
+    assert!(r.starts_with("HTTP/1.1 401"), "{r}");
+}

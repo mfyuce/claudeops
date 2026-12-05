@@ -181,9 +181,9 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
         slice: Arc::new(PySlice(w.clone())),
     });
     match hook {
-        // `own_auth`: yetkisiz istek de Python'a gider (401'i o verir)
+        // `get`: kimliği vekil denetler (yetkisiz 401, diğer yerel uçlar gibi); `may_pass` yalnız bu kayıt türünde işler
         Ok(h) => {
-            table.own_auth("GET", cops_ep_status::STATUS_PATH, Arc::new(h));
+            table.get(cops_ep_status::STATUS_PATH, Arc::new(h));
         }
         Err(why) => refuse(why),
     }
@@ -196,6 +196,21 @@ pub fn term_resolver(ctx: &RouteCtx) -> cops_ep_term::resolve::Resolver {
         r.exact_only()
     } else {
         r
+    }
+}
+
+/// B4 (`cops-ep-steward`, `docs/rs-ep-steward.md`): `/api/steward/*` salt okuma dilimi. Çok kullanıcıda hiçbiri istek
+/// üstlenmez (Python cevaplar).
+fn register_steward(table: &mut RouteTable, ctx: &RouteCtx) {
+    for e in cops_ep_steward::Endpoint::ALL {
+        table.get(
+            e.path(),
+            Arc::new(cops_ep_steward::StewardHook::new(
+                e,
+                ctx.state.clone(),
+                ctx.multi_user,
+            )),
+        );
     }
 }
 
@@ -225,6 +240,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     }
     register_term(table, ctx);
     register_status(table, ctx);
+    register_steward(table, ctx);
     let diag =
         cops_ep_state::diag::diag_log_path(&ctx.state_dir, std::env::var_os("CLAUDEOPS_DIAG_LOG"));
     table.get(

@@ -194,22 +194,27 @@ pub trait RouteHook: Send + Sync {
     fn timeout(&self) -> Duration {
         ROUTE_TIMEOUT
     }
-    /// `true` (yalnız rota tablosundaki YAN ETKİSİZ, gövdesiz GET'ler): kanca isteği üstlendikten sonra da Python'a
-    /// bırakabilir. Vekil `handle` yerine [`attempt`](RouteHook::attempt)'i çağırır; gövde okunmaz, istek aynen aktarılır.
-    fn defers(&self) -> bool {
+    /// `true`: kanca isteği üstlendikten SONRA (G/Ç yaparak) "Python cevaplasın" diyebilir; vekil [`handle`] yerine
+    /// [`handle_or_pass`] çağırır. YALNIZ panel kimlikli (`RouteTable::get`) kayıtlarda geçerlidir: gövde okunmaz, istek
+    /// Python'a bayt bayt dokunulmadan gider. Kanca bu yolda hiçbir şey YAZMAMALI (Python aynı isteği baştan işler).
+    ///
+    /// [`handle`]: RouteHook::handle
+    /// [`handle_or_pass`]: RouteHook::handle_or_pass
+    fn may_pass(&self) -> bool {
         false
     }
-    /// `None` = cevabı Python versin.
-    fn attempt(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+    /// `None` = istek Python'a. Yalnız [`may_pass`](RouteHook::may_pass) `true` ise çağrılır.
+    fn handle_or_pass(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async { None })
     }
 }
 
-/// [`RouteHook::attempt`] kancanın süre sınırıyla; panik ya da süre aşımı = `None` (Python'a).
-pub async fn route_attempt(hook: Arc<dyn RouteHook>, view: RequestView) -> Option<RouteResponse> {
-    let deadline = Instant::now() + hook.timeout();
-    let task = tokio::spawn(async move { hook.attempt(view).await });
-    bounded(task, deadline, "route_hook_deferred")
+/// [`RouteHook::handle_or_pass`]i ayrı görevde, kancanın süre sınırıyla çağırır: panik ya da süre aşımı = `None` (salt okuma
+/// yolu: Python'a düşmek güvenli).
+pub async fn pass_call(hook: Arc<dyn RouteHook>, view: RequestView) -> Option<RouteResponse> {
+    let limit = hook.timeout();
+    let task = tokio::spawn(async move { hook.handle_or_pass(view).await });
+    bounded(task, Instant::now() + limit, "route_hook_failed")
         .await
         .flatten()
 }

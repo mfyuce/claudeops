@@ -23,6 +23,11 @@ class MaskText(unittest.TestCase):
         self.check("şifre : AbCdEfGh.", f"şifre : {M}.")
         self.check("sudo parolası: k9#kkkkk", f"sudo parolası: {M}")
 
+    def test_json_escaped_quotes(self):
+        # JSON içine JSON: tırnaklar ters bölüyle kaçışlı (Rust `cops-credmask` ile aynı sonuç).
+        self.check(r'{\"parola\": \"Uydurma123x\"}', r'{\"parola\": \"' + M + r'"}')
+        self.check(r'{\"password\":\"Uydurma123x\"}', r'{\"password\":\"' + M + r'"}')
+
     def test_pwd_user_value(self):
         self.check("ssh pwd deneme Uyd0rmaPw sonra", f"ssh pwd deneme {M} sonra")
 

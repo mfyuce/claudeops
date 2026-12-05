@@ -220,7 +220,11 @@ async fn query_token_and_secret_gates() {
     for path in ["/api/status?host=uzak", "/api/status?fresh=1"] {
         assert_python(&w, path, TOKEN, path).await;
     }
-    assert_python(&w, "/api/status", "yanlis", "yanlış token").await;
+    let (local, head, _) = get(serve(&w).await, "/api/status", "yanlis").await;
+    assert!(
+        local && head.starts_with("http/1.1 401"),
+        "yanlış token: {head}"
+    );
     assert!(w.py.seen.lock().unwrap().is_empty());
     let mut w = world().await;
     w.ctx.status.as_mut().unwrap().front = Arc::new(FrontSecret::fixed(None));
