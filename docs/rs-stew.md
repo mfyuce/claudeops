@@ -1032,9 +1032,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2199 satır)
+### Python testleri (2200 satır)
 
-Test satırı özeti: 2199 satır; doğrudan açık (aşağıda `AÇIK`) 217; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2200 satır; doğrudan açık (aşağıda `AÇIK`) 217; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -1989,6 +1989,7 @@ Test satırı özeti: 2199 satır; doğrudan açık (aşağıda `AÇIK`) 217; pa
 | `test_steward_core_b.RemoteRespawnNoteTest.test_note_reaches_directive` | identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._remote_respawn |
 | `test_steward_core_b.RemoteRespawnNoteTest.test_no_note_keeps_empty_directive` | identity::paths_for_vectors, identity::paths_layout_and_errors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._remote_respawn |
 | `test_steward_cred_mask.MaskText.test_keyword_with_separator` | questions::mask_credentials_vectors, questions::secret_like_vectors |
+| `test_steward_cred_mask.MaskText.test_json_escaped_quotes` | questions::mask_credentials_vectors, questions::secret_like_vectors |
 | `test_steward_cred_mask.MaskText.test_pwd_user_value` | questions::mask_credentials_vectors, questions::secret_like_vectors |
 | `test_steward_cred_mask.MaskText.test_same_user_and_password` | questions::mask_credentials_vectors |
 | `test_steward_cred_mask.MaskText.test_plain_text_untouched` | questions::mask_credentials_vectors, questions::secret_like_vectors |

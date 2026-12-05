@@ -9931,6 +9931,10 @@
 "_mask_credentials",
 "_secret_like"
 ],
+"test_steward_cred_mask.MaskText.test_json_escaped_quotes": [
+"_mask_credentials",
+"_secret_like"
+],
 "test_steward_cred_mask.MaskText.test_keyword_with_separator": [
 "_mask_credentials",
 "_secret_like"
