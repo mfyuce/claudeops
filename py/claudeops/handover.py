@@ -41,7 +41,7 @@ from .providers import CliProvider, get_provider
 from .providers.base import _Switch
 from .providers.claude_provider import jsonl_path_for, live_or_spawn_effort, live_or_spawn_model
 from .settings import load_settings
-from .tmux_backend import is_tmux_backed, tmux_send_keys
+from .tmux_backend import is_tmux_backed, tmux_send_keys, tmux_submit_pending
 
 # 2026-08-25: isim-bazlı hariç-tutma (HO_EXCLUDE_BASES={co,cops,ulaksec}) KALDIRILDI
 # (kullanıcı kararı: "hariç tutulma kısımlarını silelim, UI'ye checkbox ekleyelim") —
@@ -504,9 +504,10 @@ def handover_faz1(
             continue
 
         # ucli tek satır katlaması `provider.prepare_input`te (UcliProvider): burada ayrıca katlanmaz
-        sent = tmux_send_keys(session.name, provider.prepare_input(message), settle_delay=provider.input_settle_delay())
+        payload = provider.prepare_input(message)
+        sent = tmux_send_keys(session.name, payload, settle_delay=provider.input_settle_delay())
 
-        if sent:
+        if sent and tmux_submit_pending(session.name, payload):
             print(" sent (live)")
             summary.results.append(Faz1Result(session.name, "sent"))
             # 2026-09-14 canlı bulgu: wrap-up mesajı ("READY FOR HANDOVER"

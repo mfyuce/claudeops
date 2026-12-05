@@ -273,6 +273,22 @@ def tmux_send_keys(name: str, text: str, settle_delay: float = 0.0, guard: bool 
         return False
 
 
+def tmux_submit_pending(name: str, text: str, tries: int = 3, wait: float = 1.0) -> bool:
+    """Gönderimden sonra metin giriş kutusunda KALDIYSA Enter'ı yeniden bas (1 Ara: yapıştırma işlenirken Enter yutuldu).
+    Yalnız kutudaki metin KENDİ metnimizse (ilk satırın başı ya da "[Pasted text" yer tutucusu) tuş gider: sahibin taslağına,
+    diyaloğa ya da bilinmeyen ekrana Enter basılmaz. False = denemelerden sonra hâlâ gönderilmemiş."""
+    head = next((ln.strip()[:24] for ln in (text or "").splitlines() if ln.strip()), "")
+    for attempt in range(tries + 1):
+        time.sleep(wait)
+        snap = tmux_pane_snapshot(name)
+        box = input_box(snap[1]) if snap else None
+        if box is None or not ("[Pasted text" in box[1] or (head and head in box[1])):
+            return True
+        if attempt < tries:
+            tmux_send_special_key(name, "Enter")
+    return False
+
+
 def _mask_allows(name: str) -> bool:
     """Otomatik enjeksiyon kapısı (TBD#367): yalnız pane'in gizli girdi BEKLEMEDİĞİ KESİNSE True. Ret günlüğe düşer
     (`send_refused_mask`; metin yazılmaz)."""

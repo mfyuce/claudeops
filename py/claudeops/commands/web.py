@@ -95,7 +95,7 @@ from ..providers import PROVIDERS, DEFAULT_CLI, get_provider
 from .. import turns
 from ..discovery import terminal_lost as _terminal_lost, idle_spin as _idle_spin
 from ..tmux_backend import (
-    is_tmux_backed, tmux_has_session, tmux_capture, tmux_capture_range, tmux_client_count, tmux_send_keys, tmux_send_raw,
+    is_tmux_backed, tmux_has_session, tmux_capture, tmux_capture_range, tmux_client_count, tmux_send_keys, tmux_submit_pending, tmux_send_raw,
     tmux_send_special_key, tmux_resize_window, tmux_release_size, tmux_pane_size, tmux_pane_snapshot, pane_is_masked_input, tty_is_masked,
     ALLOWED_SPECIAL_KEYS, strip_ansi,
 )
@@ -3452,10 +3452,11 @@ def _handover(name: str, lang: str = "tr", exact: bool = False, extra: str = "")
         provider.dismiss_stray_dialog(name)
         return _err(lang, "handover_switch_blocked", name=name, reason=downgrade.blocked)
 
-    sent = tmux_send_keys(name, provider.prepare_input(message), settle_delay=provider.input_settle_delay())
+    payload = provider.prepare_input(message)
+    sent = tmux_send_keys(name, payload, settle_delay=provider.input_settle_delay())
 
-    if not sent:
-        diag_log("handover_send_failed", name=name)
+    if not sent or not tmux_submit_pending(name, payload):
+        diag_log("handover_send_failed", name=name, pasted=bool(sent))
         return _err(lang, "handover_send_failed", name=name)
     # handover.py's handover_faz1() already does this (CLI batch path) — the
     # web panel's single-session handover never did (TODO.md 2026-10-06), so a
