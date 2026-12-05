@@ -23,6 +23,14 @@ pub struct Minted {
     pub key: String,
 }
 
+/// py: TBD_FILE_SOURCE. Proje TOBEDECIDED.md'sinden alınan soru (`tbd_questions`, yalnız Python).
+const TBD_FILE_SOURCE: &str = "tbd-file:";
+
+/// Açık dosya sorusu: birleştirme, sınır, özet ve devir notu bunu görmez.
+pub(crate) fn is_open_tbd_file(q: &Question) -> bool {
+    q.status == "open" && q.source.starts_with(TBD_FILE_SOURCE)
+}
+
 /// `add_question_ex`in ne yaptığı.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum AddKind {
@@ -114,8 +122,10 @@ pub fn add_question_ex(
             return Ok(Added { index, kind: AddKind::Reasked, dirty: true });
         }
     }
-    let identical =
-        questions.iter_mut().enumerate().find(|(_, q)| q.status == "open" && q.project == project && q.text == text);
+    let identical = questions
+        .iter_mut()
+        .enumerate()
+        .find(|(_, q)| q.status == "open" && !is_open_tbd_file(q) && q.project == project && q.text == text);
     if let Some((index, q)) = identical {
         if q.routine && !routine {
             q.routine = false;
@@ -126,7 +136,7 @@ pub fn add_question_ex(
     // Benzer AÇIK soru: yenisi açılmaz, sayaç artar. `newer`: birleşen soruda en yeni metin görünür.
     let (mut sim, mut newer) = (None, false);
     if !solo {
-        let pool = || questions.iter().filter(|q| !q.text.starts_with(P_HELD_ANSWER_PREFIX));
+        let pool = || questions.iter().filter(|q| !q.text.starts_with(P_HELD_ANSWER_PREFIX) && !is_open_tbd_file(q));
         let mut hit = find_open_same_ask(pool(), project, &text, now);
         newer = hit.is_some();
         if hit.is_none() {
@@ -152,7 +162,11 @@ pub fn add_question_ex(
         // L7b: proje başına açık soru sınırı; aşılınca en yeni açık soruya "ek" olarak eklenir
         let opened = || {
             questions.iter().enumerate().filter(|(_, q)| {
-                q.status == "open" && q.project == project && !q.routine && !q.text.starts_with(JOB_REQUEST_PREFIX)
+                q.status == "open"
+                    && !is_open_tbd_file(q)
+                    && q.project == project
+                    && !q.routine
+                    && !q.text.starts_with(JOB_REQUEST_PREFIX)
             })
         };
         if opened().count() >= MAX_OPEN_QUESTIONS_PER_PROJECT as usize {

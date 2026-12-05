@@ -3,6 +3,7 @@
 use crate::consts_gen::*;
 use crate::identity::normalize_host;
 use crate::pyc;
+use crate::store::is_open_tbd_file;
 use crate::types::Question;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -62,6 +63,7 @@ pub fn pending_digest_text(questions: &[Question], now: f64, lang: &str, sid: &s
     let qs: Vec<&Question> = questions
         .iter()
         .filter(|q| q.status == "open" && !q.routine && !(q.deferred_until != 0.0 && q.deferred_until > now))
+        .filter(|q| !is_open_tbd_file(q))
         .collect();
     let Some(first) = qs.first() else {
         return String::new();
@@ -205,6 +207,7 @@ pub fn handover_questions_note(questions: &[Question], name: &str, lang: &str, p
     let mut rows: Vec<&Question> = questions
         .iter()
         .filter(|q| q.status == "open" && (keys.contains(q.source.as_str()) || keys.contains(q.project.as_str())))
+        .filter(|q| !is_open_tbd_file(q))
         .collect();
     if rows.is_empty() {
         return String::new();

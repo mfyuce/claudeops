@@ -1436,6 +1436,7 @@ def _unique_question_key(sid: str) -> str:
 
 
 _MAX_DETAIL_CHARS = 6000
+TBD_FILE_SOURCE = "tbd-file:"      # `tbd_questions`: proje TOBEDECIDED.md'sinden alınan soru
 
 
 def add_question_ex(project: str, text: str, source: str = "", options: Any = None, routine: bool = False,
@@ -1448,7 +1449,8 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         raise ValueError("empty question")
     detail = _mask_credentials(str(detail or ""))
     with steward_lock(paths):
-        questions = load_questions(paths)
+        everything = load_questions(paths)
+        questions = [q for q in everything if not (q.status == "open" and q.source.startswith(TBD_FILE_SOURCE))]
         # Oturum yakın zamanda cevaplanmış bir soruyu yeniden sordu: yeni soru açma, cevabı "zaten cevapladım"
         # notuyla yeniden ilet (üst sınırdan sonra gerçekten yeni soru say; sonsuz döngü olmasın).
         is_job = text.startswith(JOB_REQUEST_PREFIX)    # farklı dosyalı iş istekleri Jaccard'da birbirine benzer: kopya/birleştirme sayılmaz
@@ -1461,7 +1463,7 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         if dup is not None and dup.repeats < REASK_MAX_REPEATS:
             dup.repeats += 1
             dup.delivered_at = 0.0
-            save_questions(questions, paths)
+            save_questions(everything, paths)
             return dup, "reasked"
         # Aynı projeden AYNI metinle açık bir soru varsa ikinci kez açma (işaret taraması her
         # tick aynı yanıtı görebilir; motor `seen` ile de korur ama depo kendi başına da dayanıklı olsun).
@@ -1469,7 +1471,7 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
             if q.status == "open" and q.project == project and q.text == text:
                 if q.routine and not routine:      # rutin olarak açılmış soru şimdi sahibe soruluyor: yükselt
                     q.routine = False
-                    save_questions(questions, paths)
+                    save_questions(everything, paths)
                     return q, "promoted"
                 return q, "same"
         # Benzer (aynı olmayan) AÇIK soru: yenisi açılmaz, sayaç artar (devirle gelen yeni oturum öncekinin sorusunu bilmez).
@@ -1507,13 +1509,13 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
             promoted = sim.routine and not routine
             if promoted:
                 sim.routine = False
-            save_questions(questions, paths)
+            save_questions(everything, paths)
             return sim, ("promoted" if promoted else "merged")
         q = Question(id=_new_id("q"), project=project, text=text, created_at=_now(), source=source,
                      options=normalize_options(options), key=_unique_question_key(_pp(paths).sid), routine=bool(routine),
                      detail=str(detail or "")[:_MAX_DETAIL_CHARS])
-        questions.append(q)
-        save_questions(questions, paths)
+        everything.append(q)
+        save_questions(everything, paths)
         return q, "new"
 
 
@@ -1672,7 +1674,8 @@ def pending_digest_slot(now: float, hours: Tuple[int, ...] = PENDING_DIGEST_HOUR
 
 def pending_digest_text(questions: List["Question"], now: float, lang: str = "tr", sid: str = "default") -> str:
     """Açık, işleyiş OLMAYAN sahip sorularının özeti (sayı + en eski yaş + proje başına sayı; ayrı ayrı ntfy yok). Soru yoksa "". SAF."""
-    qs = [q for q in questions if q.status == "open" and not q.routine and not (q.deferred_until and q.deferred_until > now)]
+    qs = [q for q in questions if q.status == "open" and not q.routine and not (q.deferred_until and q.deferred_until > now)
+          and not q.source.startswith(TBD_FILE_SOURCE)]
     if not qs:
         return ""
     oldest = max((now - q.created_at) for q in qs) / 3600.0
@@ -1930,7 +1933,8 @@ def handover_questions_note(questions: List["Question"], name: str, lang: str = 
     Yeni oturum öncekinin sorusunu bilmez ve aynısını yeniden açar (copsdev, 2026-10-24); özet bu soruları taşısın.
     Açık soru yoksa "" (mesaj değişmez)."""
     keys = {name, project} - {""}      # `name` = oturum adı (tarihli olabilir), `project` = kayıtlı proje adı
-    rows = [q for q in questions if q.status == "open" and (q.source in keys or q.project in keys)]
+    rows = [q for q in questions if q.status == "open" and (q.source in keys or q.project in keys)
+            and not q.source.startswith(TBD_FILE_SOURCE)]
     if not rows:
         return ""
     rows.sort(key=lambda q: q.created_at)
