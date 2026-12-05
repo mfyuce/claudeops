@@ -10,8 +10,11 @@ from claudeops import tmux_backend as tb
 class _Proc:
     def __init__(self, pid, script):
         self.pid = pid
-        self.info = {"name": "bash", "uids": mock.Mock(real=__import__("os").getuid())}
+        self.info = {"uids": mock.Mock(real=__import__("os").getuid())}
         self._cmd = ["bash", "-c", script]
+
+    def name(self):
+        return "bash"
 
     def cmdline(self):
         return self._cmd

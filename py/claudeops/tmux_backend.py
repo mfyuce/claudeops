@@ -9,6 +9,7 @@ web CLI plan]]).
 """
 from __future__ import annotations
 import itertools
+import math
 import os
 import re
 import shlex
@@ -563,7 +564,7 @@ def tmux_message(client: str, text: str, ms: int = 4000) -> bool:
     if not session:
         return False
     safe = " ".join(text.replace("#", "##").split())
-    safe = safe.rstrip(";").rstrip() or "…"
+    safe = safe.rstrip("; ") or "…"      # boşluklar yukarıda tek " " oldu
     if safe.startswith("-"):
         safe = " " + safe
     for extra in (["-d", str(int(ms))], []):
@@ -826,9 +827,12 @@ def tmux_ghost_session(name: str, now: Optional[float] = None) -> bool:
         return False
     t = time.time() if now is None else now
     try:
-        created = min(float(x[1]) for x in rows)
+        stamps = [float(x[1]) for x in rows]
     except ValueError:
         return False
+    if not all(math.isfinite(v) for v in stamps + [t]):     # nan/inf yaş kanıtı değil
+        return False
+    created = min(stamps)
     if not all(x[0] in _GHOST_SHELLS for x in rows) or (t - created) < GHOST_MIN_AGE_SECONDS:
         return False
     return all(_pid_childless(x[2]) for x in rows)     # canlı CLI = kabuğun alt süreci; hayalette kabuk yalnız
@@ -923,12 +927,12 @@ def find_outer_bash_pids(name: str) -> List[tuple]:
     )
     found: List[tuple] = []
     me = os.getuid()     # TBD#366 P7: çok kullanıcılı makinede başka kullanıcının aynı adlı penceresi sayılmaz
-    for proc in psutil.process_iter(["pid", "name", "uids"]):
+    for proc in psutil.process_iter(["pid", "uids"]):
         try:
-            if proc.info["name"] != "bash":
-                continue
             uids = proc.info["uids"]
             if uids is None or uids.real != me:
+                continue
+            if proc.name() != "bash":      # UID'den SONRA: uzun adda psutil başkasının cmdline'ını okurdu
                 continue
             cmdline = proc.cmdline()
             if len(cmdline) < 3 or cmdline[1] != "-c":

@@ -268,7 +268,7 @@ impl Tmux {
 }
 
 /// `#` ikilenir (biçim genişletmesi: `#(komut)` kabukta koşardı), boşluklar tekleşir, sondaki `;` atılır (komut
-/// ayıracı), baştaki `-` bayrak olmasın. Python ile aynı sıra (`"a; ;"` -> `"a;"`, tmux bunu `a` gösterir).
+/// ayıracı), baştaki `-` bayrak olmasın. Python ile aynı sıra (`"a; ;"` -> `"a"`).
 fn safe_message(text: &str) -> String {
     let doubled = text.replace('#', "##");
     let joined = doubled
@@ -276,7 +276,7 @@ fn safe_message(text: &str) -> String {
         .filter(|w| !w.is_empty())
         .collect::<Vec<_>>()
         .join(" ");
-    let trimmed = joined.trim_end_matches(';').trim_end_matches(py_isspace);
+    let trimmed = joined.trim_end_matches(|c: char| c == ';' || py_isspace(c));
     let safe = if trimmed.is_empty() { "…" } else { trimmed };
     if safe.starts_with('-') {
         format!(" {safe}")
@@ -298,7 +298,9 @@ mod tests {
     #[test]
     fn message_is_neutralised() {
         assert_eq!(safe_message("a #(rm -rf)\n b;"), "a ##(rm -rf) b");
-        assert_eq!(safe_message("a; ;"), "a;");
+        assert_eq!(safe_message("a; ;"), "a");
+        assert_eq!(safe_message("; ;"), "…");
+        assert_eq!(safe_message("foo ; ; "), "foo");
         assert_eq!(safe_message("-x"), " -x");
         assert_eq!(safe_message(" ;; "), "…");
         assert_eq!(safe_message("foo ;;"), "foo");

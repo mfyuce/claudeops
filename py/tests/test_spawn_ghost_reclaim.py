@@ -25,6 +25,11 @@ class GhostDetectTest(unittest.TestCase):
     def test_old_bare_bash_is_ghost(self):
         self.assertTrue(self._ghost(f"bash\t{NOW - 100:.0f}\t42\n"))
 
+    def test_non_finite_time_is_not_ghost(self):
+        for stamp in ("nan", "inf", "-inf"):
+            self.assertFalse(self._ghost(f"bash\t{stamp}\t42\n"), stamp)
+        self.assertFalse(self._ghost(f"bash\t{NOW - 100:.0f}\t42\nbash\tnan\t43\n"))
+
     def test_live_cli_is_not_ghost(self):
         self.assertFalse(self._ghost(f"claude\t{NOW - 100:.0f}\t42\n"))
 
