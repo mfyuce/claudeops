@@ -13,7 +13,7 @@
 use std::io::Read;
 use std::os::fd::AsRawFd;
 use std::os::unix::process::CommandExt;
-use std::process::{Child, ChildStdout, Command, ExitStatus, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
 /// Öldürülebilecek süreç grubu: yalnız çocuğun KENDİ grubu (`pgid == pid`), asla 0, 1 ya da bizim grubumuz.
@@ -79,7 +79,7 @@ impl Drop for ChildGuard {
 }
 
 /// Boruyu EOF'a ya da son tarihe kadar okur (iş parçacığı yok). Süre dolarsa ya da hata olursa `None`.
-fn read_until(mut pipe: ChildStdout, deadline: Instant) -> Option<Vec<u8>> {
+fn read_until(mut pipe: impl Read + AsRawFd, deadline: Instant) -> Option<Vec<u8>> {
     let mut out = Vec::new();
     let mut chunk = [0u8; 65536];
     loop {
@@ -126,6 +126,19 @@ pub fn run_observed(mut cmd: Command, timeout: Duration, spawned: impl FnOnce(u3
     spawned(child.id());
     let pipe = child.child.stdout.take()?;
     let out = read_until(pipe, deadline)?; // `child` düşer: grup + çocuk kill, wait
+    finish(child, out, deadline)
+}
+
+/// [`run`] gibi, ama stdout atılır, stderr döner.
+pub(crate) fn run_stderr(mut cmd: Command, timeout: Duration) -> Option<(ExitStatus, Vec<u8>)> {
+    let deadline = Instant::now() + timeout;
+    let mut child = ChildGuard::spawn_group(cmd.stdin(Stdio::null()).stdout(Stdio::null()).stderr(Stdio::piped())).ok()?;
+    let pipe = child.child.stderr.take()?;
+    let err = read_until(pipe, deadline)?;
+    finish(child, err, deadline)
+}
+
+fn finish(mut child: ChildGuard, out: Vec<u8>, deadline: Instant) -> Option<(ExitStatus, Vec<u8>)> {
     loop {
         match child.try_wait() {
             Ok(Some(status)) => return Some((status, out)),
@@ -154,6 +167,13 @@ mod tests {
         assert!(run(sh("exec >&-; exec sleep 5"), Duration::from_millis(100)).is_none());
         assert!(t.elapsed() < Duration::from_secs(3));
         assert!(run(Command::new("/nonexistent/x"), Duration::from_secs(1)).is_none());
+    }
+
+    #[test]
+    fn stderr_status_and_timeout() {
+        let (st, err) = run_stderr(sh("echo out; echo bad >&2; exit 1"), Duration::from_secs(5)).unwrap();
+        assert_eq!((st.code(), err.as_slice()), (Some(1), b"bad\n".as_slice()));
+        assert!(run_stderr(sh("exec sleep 5"), Duration::from_millis(100)).is_none());
     }
 
     #[test]

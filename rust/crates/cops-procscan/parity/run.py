@@ -207,6 +207,13 @@ try:
     REPORT["leftovers"] = cmp_rows(py_left, [l1["procs"], l2["procs"]], lambda r: r["pid"], ["name", "cwd"])
     if REPORT["leftovers"]["stable_diffs"]:
         FAIL.append("leftovers")
+    # soket adayları: Python `scan_sockets` canlı dizinde ÇAĞRILMAZ (siler); yalnız Rust çıktısının değişmezleri
+    socks = l2["sockets"]
+    picked = socks["would_delete"] + [o["name"] for o in socks["would_kill"] + socks["orphans"]]
+    REPORT["sockets_rust_only"] = {k: len(v) for k, v in socks.items()}
+    if not all(n.startswith(orphan_watch.SOCKET_PREFIXES) for n in picked) or \
+            not all(o["name"].startswith(orphan_watch.KILLABLE_PREFIXES) for o in socks["would_kill"]):
+        FAIL.append("sockets_rust_only")
     REPORT["scan_rust_diag"] = {k: v for k, v in s1["diag"].items() if v}
     for sec in ("list_json", "scan_sessions"):
         if REPORT[sec]["stable_diffs"]:

@@ -78,6 +78,26 @@ class Sockets(unittest.TestCase):
                 self.assertTrue(os.path.exists(p))
         self.assertFalse(any(c[3] == "kill-server" for c in self.calls))
 
+    def test_probe_and_kill_use_the_listed_socket_root(self):
+        """`tmux -L` $TMUX_TMPDIR altına bakar: ortam başka yeri gösterirse /tmp'deki canlı soket "ölü" görünürdü."""
+        self.mk("cops-usage-copilot-424242", age=7200)
+        roots = []
+
+        def run(argv, **k):
+            roots.append((k.get("env") or os.environ).get("TMUX_TMPDIR"))
+            return types.SimpleNamespace(returncode=0, stdout="", stderr="")
+
+        with mock.patch.dict(os.environ, {"TMUX_TMPDIR": "/nonexistent-elsewhere"}):
+            ow.scan_sockets(now=NOW, sock_dir=self.d, run=run, pid_alive=lambda _p: False)
+        self.assertEqual(roots, [os.path.dirname(self.d)] * 2)
+
+    def test_huge_owner_number_does_not_abort_scan(self):
+        self.mk("cops_e2e_z" + "9" * 30, age=7200)
+        self.mk("cops_e2e_zz123", age=7200)
+        self.alive.update({"cops_e2e_z" + "9" * 30, "cops_e2e_zz123"})
+        r = ow.scan_sockets(now=NOW, sock_dir=self.d, run=self.run_)
+        self.assertNotIn("cops_e2e_z" + "9" * 30, [o["name"] for o in r["orphans"]])
+
     def test_failed_kill_server_keeps_socket(self):
         p = self.mk("cops-usage-copilot-424242", age=7200)
 
