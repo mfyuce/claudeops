@@ -267,6 +267,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-status"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-state",
+ "cops-state",
+ "indexmap",
+ "libc",
+ "rusqlite",
+]
+
+[[package]]
 name = "cops-ep-term"
 version = "0.1.0"
 dependencies = [

@@ -1,6 +1,6 @@
 # rs-ep-status: `/api/status` + `/ws` Rust'a (D2a hazırlığı)
 
-Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı, kod henüz yok. Alan alan döküm salt kod okumasıdır;
+Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; yalnız D2a-1 kodu var (bölüm 5). Alan alan döküm salt kod okumasıdır;
 Rust karşılıklarının davranış eşliği doğrulanmadı.
 
 ## 1. Bugünkü maliyet (canlı, 5 Ara 2026 akşamı, strangler planı bölüm 7)
@@ -56,3 +56,53 @@ ertelenebilir. Çok kullanıcı açıkken (`ent_multi_user`) K3 Rust'a yazılana
 
 D2a-3'te Rust yazmaz. Python yayını ve tick'i sürdüğü sürece yazmalar orada olur; panel yalnız copsd'den okurken ve tick
 kapalıyken (`ctx push`, `agy_sids`) seyrekleşir. D2a-3 kabulünde bu ayrıca denenir.
+
+## 5. D2a-1: `cops-ep-status` (saf dosya/DB alanları)
+
+`rust/crates/cops-ep-status`. copsd'ye BAĞLI DEĞİL, rota kaydı yok. Giriş noktası `file_slice(docs, settings, now, disk)`;
+`docs` salt okuma kipinde olmalı (değilse panik). Parite `tests/parity.rs`: web.py `_status_payload()` geçici
+`CLAUDEOPS_DIR`/`HOME` ile alt süreçte koşar (süreç/ağ/bellek üreticileri sahte), bu alanlar `json.dumps` baytlarıyla
+karşılaştırılır; `time.time` ve `shutil.disk_usage` sabitlenir. Her Rust okumasında dizinin değişmediği denetlenir.
+
+### Python -> Rust eşleme tablosu
+
+Durum: **eş** (aynı sonuç, testle), **fark** (bilinçli), **hata** (Python istisna verir, Rust `StatusError`; bağlayan uç
+isteği Python'a bırakmalı).
+
+| Python davranışı | Rust | Durum |
+|---|---|---|
+| `settings`: `_redact_settings_for_wire(load_settings())` | `redacted_settings(SettingsReader::load())` | eş (bozuk/derin/BOM/vekil şekilleri testli) |
+| `byok`: `{cli: {ENV: bool}}`, sözlük olmayan cli bloğu atılır | aynı; sözlük olmayan `byok` `{}` olur | eş (sızıntı testi) |
+| `_fleet_status` + `closed`/`retired` döngüsü, `fleet_sort` (`lower`, kararlı) | `closed_and_retired` (`Roster::fleet_status`) | eş |
+| `_read_tsv_raw` DB gölgesi yazar | salt okumada yazılmaz | fark (R2) |
+| roster/models UTF-8 değil ya da okunamıyor | `closed` | hata |
+| `labels.definitions` / `assignments` | `label_definitions` / `label_assignments` | eş |
+| `labels.attach` / `key_for` | `attach_labels` / `label_key` | eş (yerel `sessions` satırlarına D2a-2 uygular) |
+| dize olmayan `blueprint` (bozuk kayıt) anahtar olur | yok sayılır | fark (D2a-2'de bakılacak) |
+| `list(PROVIDERS.keys())` | `cli_list` | eş; eklenti sağlayıcı eklerse görünmez (doğrulanmadı) |
+| `HANDOVER_MSG_DEFAULT[_EN]` | `handover_msg.json` (derleme sabiti) | eş (Python metni değişirse parite testi kırılır) |
+| sistem etiketleri `labels.SYSTEM` | `system_labels.json` (derleme sabiti) | eş (aynı) |
+| `_tunnel_info`; UTF-8 olmayan dosya `UnicodeDecodeError` | `tunnel_info` | eş / hata |
+| `_snapshot_info` (`_load_all`: db/dual/files, legacy bellekte) | `snapshot_info` | eş; Python da göçü diske YAZMAZ (yazım yalnız `save_snapshot`) |
+| `sessions`/`mirrors` uzunluğu olmayan değer, legacy UTF-8 değil | `snapshot` | hata |
+| `usage_state.get` + her istisnada sabit özet | `usage_state` | eş |
+| `orch.draft` (`load_draft`), `orch.recent` (`list_runs(5)`) | `orch_draft` / `orch_recent` | eş |
+| bozuk run/taslak belgesinde `<yol>.corrupt` kopyası | yazılmaz | fark (R2) |
+| `orphan_summary` / `disk_summary` | aynı adlar; `statvfs("/")` | eş; sözlük/uzunluk olmayan değer hata |
+| `DEFAULT_DISK_CLEAN` `enabled`/`mode`/`docker` | Rust sabiti | eş (varsayılanlar boş durum testinde) |
+
+Ortak farklar (yalnız bozuk/elle yazılmış dosya): eşlenmemiş vekil kaçışı U+FFFD olur; 512 düzeyden derin JSON bozuk
+sayılır (Python `json.load` daha derinini de okur; `settings.json`da iki taraf da bozuk sayar); UTF-8 olmayan run dosyası
+ADI farklı sıralanabilir.
+
+### Atlananlar
+
+- `orch.active`: aktif koşu kimliği yalnız Python belleğinde (bölüm 2). `file_slice` `orch`ta yalnız `draft`, `recent` verir.
+- `sessions`, `diag`, `config_*`, `dups`, `cli_options`: D2a-2 ve sonrası. `ucli_cost`, `model_usage`, `remote_desktop`,
+  `layout_missing_deps`: bu dilimin kapsamında değil.
+
+### Kabul koşusu (D2a-1)
+
+`~/.cargo-target/rs-state/gate-logs/gate-d2a1.sh`: `cargo test --workspace --no-fail-fast` 1540 geçti, 0 kaldı, 3 yok
+sayıldı; `clippy -D warnings` ve `fmt --check` temiz; dört eşleme `--check` (steward, procscan, review, hosts) temiz.
+`cargo tree -e features -i serde_json -p cops-ep-status`: `preserve_order` yok. Canlı veriyle koşu yapılmadı.

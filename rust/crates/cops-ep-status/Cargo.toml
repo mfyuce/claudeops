@@ -1,0 +1,16 @@
+[package]
+name = "cops-ep-status"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 2 D2a-1: `GET /api/status`in saf dosya/DB alanları (SALT OKUMA). copsd HENÜZ bağlamaz, rota kaydı yok.
+# DIKKAT: `cops-steward-core`a BAĞLANMAZ (serde_json `preserve_order`: docs/rs-b0.md R1).
+[dependencies]
+cops-state = { path = "../cops-state" }
+indexmap = "2"
+libc = "0.2"
+
+[dev-dependencies]
+cops-ep-state = { path = "../cops-ep-state" }
+rusqlite = { version = "0.37", features = ["bundled"] }
