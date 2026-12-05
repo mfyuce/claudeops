@@ -94,6 +94,7 @@ pub static P_PAUSED_SWEEP_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::R
 pub static P_COUNT_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?<![\\w#.,-])\\d+(?=\\s+(?:açık\\s+|open\\s+)?(?:madde|karar|soru|bulgu|dosya|kayıt|item|decision|question|finding|file)\\w*)").expect("_COUNT_RE"));
 pub const SAME_SENTENCE_MIN_SIMILARITY: f64 = 0.4;
 pub const P_MAX_DETAIL_CHARS: i64 = 6000;
+pub const TBD_FILE_SOURCE: &str = "tbd-file:";
 pub const ANSWERED_BY: &[&str] = &["owner_phone", "owner_panel", "owner_cli", "cops", "brain", "motor"];
 pub const ON_BEHALF_PREFIX: &str = "(sahip adına cops) ";
 pub const PENDING_DIGEST_HOURS: &[i64] = &[9, 18];

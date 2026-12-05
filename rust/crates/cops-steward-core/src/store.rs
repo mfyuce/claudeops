@@ -23,9 +23,6 @@ pub struct Minted {
     pub key: String,
 }
 
-/// py: TBD_FILE_SOURCE. Proje TOBEDECIDED.md'sinden alınan soru (`tbd_questions`, yalnız Python).
-const TBD_FILE_SOURCE: &str = "tbd-file:";
-
 /// Açık dosya sorusu: birleştirme, sınır, özet ve devir notu bunu görmez.
 pub(crate) fn is_open_tbd_file(q: &Question) -> bool {
     q.status == "open" && q.source.starts_with(TBD_FILE_SOURCE)

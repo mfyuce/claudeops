@@ -110,11 +110,17 @@ fn neg_max() -> usize {
     usize::try_from(NEG_ANSWER_MAX_CHARS).unwrap_or(0)
 }
 
+/// Cevabın `ON_BEHALF_PREFIX`siz hâli.
+pub(crate) fn bare_answer(text: &str) -> &str {
+    let t = pyc::strip(text);
+    t.strip_prefix(ON_BEHALF_PREFIX).unwrap_or(t)
+}
+
 /// Sahip cevabı KISA ve olumsuz/bekle mi.
 ///
 /// py: is_negative_answer
 pub fn is_negative_answer(text: &str) -> bool {
-    let t = pyc::strip(text);
+    let t = bare_answer(text);
     !t.is_empty() && pyc::len(t) <= neg_max() && ci_search(&NEG_ANSWER_RE, t)
 }
 
@@ -123,7 +129,7 @@ pub fn is_negative_answer(text: &str) -> bool {
 ///
 /// py: is_open_answer
 pub fn is_open_answer(text: &str) -> bool {
-    let all = pyc::collapse_ws(text);
+    let all = pyc::collapse_ws(bare_answer(text));
     let skip = OPT_NUM_RE.as_ref().and_then(|r| r.find(&all).ok().flatten()).map_or(0, |m| m.end());
     let t = all.get(skip..).unwrap_or("");
     let folded = pyc::ci_input(t);

@@ -123,7 +123,7 @@ pub fn tbd_insert_answer(text: &str, qid: &str, q_text: &str, answer: &str, date
 ///
 /// py: answer_has_action
 pub fn answer_has_action(answer: &str) -> bool {
-    let a = pyc::collapse_ws(answer);
+    let a = pyc::collapse_ws(crate::idletext::bare_answer(answer));
     pyc::split_ws(&a).count() >= 4 || pyc::len(&a) >= 40
 }
 
