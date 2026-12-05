@@ -10,6 +10,7 @@
 pub mod digests;
 pub mod log;
 pub mod quota;
+pub mod review;
 pub mod store;
 
 use cops_auth::authz::{BoxFut, RequestView};
@@ -27,14 +28,18 @@ pub enum Endpoint {
     Quota,
     Digests,
     DigestFile,
+    ReviewFindings,
+    ReviewModels,
 }
 
 impl Endpoint {
-    pub const ALL: [Endpoint; 4] = [
+    pub const ALL: [Endpoint; 6] = [
         Endpoint::Log,
         Endpoint::Quota,
         Endpoint::Digests,
         Endpoint::DigestFile,
+        Endpoint::ReviewFindings,
+        Endpoint::ReviewModels,
     ];
 
     pub fn path(self) -> &'static str {
@@ -43,6 +48,8 @@ impl Endpoint {
             Endpoint::Quota => "/api/steward/quota",
             Endpoint::Digests => "/api/steward/digests",
             Endpoint::DigestFile => "/api/steward/digest/file",
+            Endpoint::ReviewFindings => "/api/steward/review/findings",
+            Endpoint::ReviewModels => "/api/steward/review/models",
         }
     }
 
@@ -53,6 +60,8 @@ impl Endpoint {
             Endpoint::Quota => quota::answer(docs),
             Endpoint::Digests => digests::list(docs, raw_query),
             Endpoint::DigestFile => digests::file(docs, raw_query),
+            Endpoint::ReviewFindings => review::findings(docs, raw_query),
+            Endpoint::ReviewModels => review::models(docs, raw_query),
         }
     }
 }

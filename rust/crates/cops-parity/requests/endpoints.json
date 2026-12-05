@@ -16,6 +16,8 @@
     {"name": "B4 kota bekçisi", "path": "/api/steward/quota", "expect": "local"},
     {"name": "B4 özet listesi", "path": "/api/steward/digests", "expect": "local"},
     {"name": "B4 özet dosyası (bozuk ad)", "path": "/api/steward/digest/file?kind=daily&name=x", "expect": "local"},
-    {"name": "B4 özet dosyası (olmayan)", "path": "/api/steward/digest/file?kind=tours&name=tour-1.md", "expect": "local"}
+    {"name": "B4 özet dosyası (olmayan)", "path": "/api/steward/digest/file?kind=tours&name=tour-1.md", "expect": "local"},
+    {"name": "B4 review bulguları (default reviewer değil)", "path": "/api/steward/review/findings", "expect": "local"},
+    {"name": "B4 review model sağlığı (default reviewer değil)", "path": "/api/steward/review/models", "expect": "local"}
   ]
 }

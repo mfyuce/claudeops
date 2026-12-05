@@ -18,5 +18,4 @@ indexmap = "2"
 tokio.workspace = true
 
 [dev-dependencies]
-cops-review-core = { path = "../cops-review-core" }
 rusqlite = { version = "0.37", features = ["bundled"] }
