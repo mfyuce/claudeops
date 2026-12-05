@@ -13,6 +13,9 @@
     {"name": "B2a terminal geçmişi (ters aralık)", "path": "/api/term/history?name=qqb2ayok&start=5&end=1", "expect": "local"},
     {"name": "B2a terminal geçmişi (olmayan oturum)", "path": "/api/term/history?name=qqb2ayok&start=-10&end=0&lang=en", "expect": "local"},
     {"name": "B4 değnekçi günlüğü", "path": "/api/steward/log?n=5", "expect": "local"},
-    {"name": "B4 kota bekçisi", "path": "/api/steward/quota", "expect": "local"}
+    {"name": "B4 kota bekçisi", "path": "/api/steward/quota", "expect": "local"},
+    {"name": "B4 özet listesi", "path": "/api/steward/digests", "expect": "local"},
+    {"name": "B4 özet dosyası (bozuk ad)", "path": "/api/steward/digest/file?kind=daily&name=x", "expect": "local"},
+    {"name": "B4 özet dosyası (olmayan)", "path": "/api/steward/digest/file?kind=tours&name=tour-1.md", "expect": "local"}
   ]
 }

@@ -7,6 +7,7 @@
 //!
 //! Kimlik: `RouteTable::get` (vekil). Çok kullanıcıda (`multi_user`) hiçbir istek üstlenilmez; uzak `host` ve imzalı kimlik
 //! iletimi (`X-Cops-Fwd*`) taşıyan istek de Python'a.
+pub mod digests;
 pub mod log;
 pub mod quota;
 pub mod store;
@@ -24,15 +25,24 @@ const BODY_LIMIT: usize = 64 * 1024;
 pub enum Endpoint {
     Log,
     Quota,
+    Digests,
+    DigestFile,
 }
 
 impl Endpoint {
-    pub const ALL: [Endpoint; 2] = [Endpoint::Log, Endpoint::Quota];
+    pub const ALL: [Endpoint; 4] = [
+        Endpoint::Log,
+        Endpoint::Quota,
+        Endpoint::Digests,
+        Endpoint::DigestFile,
+    ];
 
     pub fn path(self) -> &'static str {
         match self {
             Endpoint::Log => "/api/steward/log",
             Endpoint::Quota => "/api/steward/quota",
+            Endpoint::Digests => "/api/steward/digests",
+            Endpoint::DigestFile => "/api/steward/digest/file",
         }
     }
 
@@ -41,6 +51,8 @@ impl Endpoint {
         match self {
             Endpoint::Log => log::answer(docs, raw_query),
             Endpoint::Quota => quota::answer(docs),
+            Endpoint::Digests => digests::list(docs, raw_query),
+            Endpoint::DigestFile => digests::file(docs, raw_query),
         }
     }
 }
