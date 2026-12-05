@@ -581,6 +581,37 @@ pub fn metrics_handle(
     }
 }
 
+/// Python'un bir iç ucuna (`/api/_internal/*`) loopback GET: ön kapı gizlisiyle. 200 dışı yanıt, gövde `limit`i aşarsa,
+/// süre aşımı, bağlantı hatası ya da gizli yoksa `None`.
+pub async fn internal_get(
+    upstream: SocketAddr,
+    front: &front::FrontSecret,
+    path_and_query: &str,
+    limit: usize,
+    timeout: std::time::Duration,
+) -> Option<Vec<u8>> {
+    if !upstream.ip().is_loopback() || !path_and_query.starts_with("/api/_internal/") {
+        return None;
+    }
+    let secret = HeaderValue::from_str(&front.current()?).ok()?;
+    let client: Client<_, http_body_util::Empty<Bytes>> = Client::builder(TokioExecutor::new())
+        .pool_max_idle_per_host(0)
+        .build_http();
+    let req = Request::get(format!("http://{upstream}{path_and_query}"))
+        .header("x-cops-front", secret)
+        .body(http_body_util::Empty::new())
+        .ok()?;
+    let call = async {
+        let resp = client.request(req).await.ok()?;
+        if resp.status() != StatusCode::OK {
+            return None;
+        }
+        let body = http_body_util::Limited::new(resp.into_body(), limit);
+        Some(body.collect().await.ok()?.to_bytes().to_vec())
+    };
+    tokio::time::timeout(timeout, call).await.ok().flatten()
+}
+
 /// Python `end_headers`taki CSP ile BİREBİR aynı olmalı (py/tests/test_front_internal.py eşitlik testi okur).
 pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
 
@@ -807,6 +838,12 @@ impl Proxy {
                 ));
             }
         }
+        if entry.hook.defers() && method == "GET" {
+            return match gate::route_attempt(entry.hook.clone(), view).await {
+                Some(r) => Ok((hook_response(r), entry.pattern)),
+                None => Err(req),
+            };
+        }
         let r = run_hook(entry.hook.clone(), view, limit, req, peer).await;
         Ok((r, entry.pattern))
     }
@@ -978,7 +1015,11 @@ async fn run_hook(
         Err(Some(e)) => Err(e),
         Err(None) => return body_timeout_resp(),
     };
-    let r = gate::route_call(hook, gate::RouteRequest { view, body, https }).await;
+    hook_response(gate::route_call(hook, gate::RouteRequest { view, body, https }).await)
+}
+
+/// Kancanın yanıtını HTTP yanıtına çevirir.
+fn hook_response(r: gate::RouteResponse) -> Response<Body> {
     let mut b = Response::builder()
         .status(StatusCode::from_u16(r.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR));
     for (k, v) in &r.headers {

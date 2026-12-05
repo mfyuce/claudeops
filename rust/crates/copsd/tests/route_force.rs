@@ -158,19 +158,57 @@ fn ctx() -> (cops_state::TestEnv, copsd::routes::RouteCtx) {
     // B2a terminal uçları: canlı `cops` soketi değil, var olmayan özel soket (istek adsız: tmux'a hiç gidilmez)
     ctx.tmux =
         cops_tmux::Tmux::with_socket(format!("cxrf-{}", std::process::id())).tmpdir(env.root());
+    status_on(&env, &mut ctx);
     (env, ctx)
 }
 
-fn registered() -> RouteTable {
-    let (_env, ctx) = ctx();
+/// D2a-3: etkinleştirme dosyası + sahte Python iç dilimi (ayrı iş parçacığı; test sonuna dek yaşar).
+fn status_on(env: &cops_state::TestEnv, ctx: &mut copsd::routes::RouteCtx) {
+    use std::io::{Read, Write};
+    let root = env.dir().root().to_path_buf();
+    std::fs::write(root.join(cops_ep_status::ACTIVATION_FILE), "").unwrap();
+    let token_file = root.join("web.token");
+    std::fs::write(&token_file, TOKEN).unwrap();
+    std::fs::set_permissions(
+        &token_file,
+        std::os::unix::fs::PermissionsExt::from_mode(0o600),
+    )
+    .unwrap();
+    let ln = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let upstream = ln.local_addr().unwrap();
+    std::thread::spawn(move || {
+        for mut c in ln.incoming().flatten() {
+            let mut buf = [0u8; 8192];
+            let _ = c.read(&mut buf);
+            let _ = write!(
+                c,
+                "HTTP/1.1 200 OK\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{SLICE}",
+                SLICE.len()
+            );
+        }
+    });
+    ctx.status = Some(copsd::routes::StatusWiring {
+        upstream,
+        front: Arc::new(cops_proxy::front::FrontSecret::fixed(Some("s"))),
+        token_file,
+        dist: root.join("repo/py/webui/dist"),
+        env: cops_providers::real::Env::fixed([("PATH", root.to_string_lossy())]),
+    });
+}
+
+const SLICE: &str = r#"{"ok": true, "server_started_at": 1.5, "ext_routes": [], "extras": {}, "build": {}, "orch_active": null, "steward": {}, "stewards": [], "diag": {"skipped": {}, "web_pid": 1, "web_uptime_seconds": 2}}"#;
+
+/// Dönen ortam yaşadıkça durum dizini (token, HOME) durur: kancalar istek anında okur.
+fn registered() -> (cops_state::TestEnv, RouteTable) {
+    let (env, ctx) = ctx();
     let mut t = RouteTable::new();
     copsd::routes::register(&mut t, &ctx);
-    t
+    (env, t)
 }
 
 #[tokio::test]
 async fn every_registered_route_goes_to_python_when_forced() {
-    let t = registered();
+    let (_env, t) = registered();
     let n = check_forced(&t, real_line).await.unwrap();
     assert_eq!(n, t.routes().count());
     println!("copsd kayıtlı rota: {n}");
@@ -257,7 +295,7 @@ const ENDPOINTS: &str = include_str!("../../cops-parity/requests/endpoints.json"
 #[test]
 fn parity_list_matches_registered_routes() {
     let cases = cops_parity::config::parse(ENDPOINTS).unwrap();
-    assert_eq!(parity_gaps(&registered(), &cases), Vec::<String>::new());
+    assert_eq!(parity_gaps(&registered().1, &cases), Vec::<String>::new());
 }
 
 #[test]

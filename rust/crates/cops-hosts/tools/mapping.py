@@ -853,6 +853,8 @@ FILES = {
     "review_remote_run": ("uzak review koşusu", T8),
     "review_20261125_upload_newchat": ("yeni sohbet adı yarışı", T4),
     "review_uzops_p3b": ("tanı günlüğü döndürme ve rustup ortamı", T7),
+    "front_status_slice": ("ön kapı iç durum dilimi ucu (yalnız uzak host kaydı VAR MI sorar; Rust karşı tarafı `cops-ep-status`, "
+                           "`copsd/tests/status_route.rs`)", T4),
     "send_mask_guard": ("parola istemi bilinmiyorken otomatik gönderim koruması (yerel pane + gövdeye `auto` yazan "
                         "çağıranlar; bu crate maske sınamaz, maske `cops-tmux`te)", T2),
     "session_lock": ("oturum kilidi ucu (yerel)", T7),
@@ -1248,6 +1250,7 @@ def load_pins():
 
 
 PIN_DATA = """
+front_status_slice:8:491701a414
 cache_info:12:9f2b8b4e3c
 chat_remote_panel_transport:1:615e199771
 graphical_session:15:f6a11d4c9a

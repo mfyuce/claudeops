@@ -14,6 +14,7 @@ mod local;
 mod model_usage;
 mod periodic;
 mod root;
+mod serve;
 mod usage;
 
 pub use docs::{orch_draft, orch_recent, snapshot_info};
@@ -23,6 +24,10 @@ pub use local::{local_slice, LocalSources, LocalState, MISSING_DIAG_KEYS};
 pub use model_usage::ModelUsage;
 pub use periodic::{disk_summary, orphan_summary, root_disk_usage, DiskUsage};
 pub use root::{root_slice, RootSources};
+pub use serve::{
+    query_is_local, SliceSource, StatusConfig, StatusHook, ACTIVATION_FILE, REFUSAL_TTL,
+    SLICE_PATH, STATUS_PATH,
+};
 pub use usage::usage_state;
 
 use cops_state::roster::{ProjectState, Roster, PROVIDERS};

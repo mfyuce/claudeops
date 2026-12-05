@@ -19,6 +19,9 @@ cops-ep-state = { path = "../cops-ep-state" }
 cops-procscan = { path = "../cops-procscan" }
 # B2a: terminal okuma uçları (`/api/term/output|history` yerel dalı); yazan uç yok.
 cops-ep-term = { path = "../cops-ep-term" }
+# D2a-3: `/api/status` yerel dalı (yalnız etkinleştirme dosyasıyla kaydedilir).
+cops-ep-status = { path = "../cops-ep-status" }
+cops-providers = { path = "../cops-providers" }
 # JSON ondalıkları Python ile aynı okunsun (1 ulp sapma); `preserve_order` AÇILMAZ.
 serde_json = { version = "1", features = ["float_roundtrip"] }
 

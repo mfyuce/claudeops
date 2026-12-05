@@ -1,6 +1,6 @@
 # rs-ep-status: `/api/status` + `/ws` Rust'a (D2a hazırlığı)
 
-Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; D2a-1 (bölüm 5) ve D2a-2 (bölüm 6) kodda. Alan alan döküm salt kod okumasıdır;
+Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; D2a-1 (bölüm 5), D2a-2 (bölüm 6) ve D2a-3 (bölüm 7) kodda. Alan alan döküm salt kod okumasıdır;
 Rust karşılıklarının davranış eşliği doğrulanmadı.
 
 ## 1. Bugünkü maliyet (canlı, 5 Ara 2026 akşamı, strangler planı bölüm 7)
@@ -173,3 +173,65 @@ kendi loopback dinleyicisi. Canlı ucli/agy listesiyle koşulmadı.
 | süreç listesi okunamazsa psutil istisnası | `StatusError` | hata |
 | `windowless` beklenmedik istisnada `null` | her zaman liste (sayısı bilinmeyen oturum girmez) | fark |
 
+
+## 7. D2a-3: `GET /api/status` yerel cevap (`serve.rs`)
+
+Sahip onayı TBD#477: Python'a TEK iç uç `GET /api/_internal/status-slice` (loopback + ön kapı gizlisi; aksi 404; vekil
+dışarıdan `/api/_internal/*`ı zaten 404ler). Verdikleri: `server_started_at`, `ext_routes`, `extras` (eklenti ilanları),
+`build`, `orch_active`, `steward`, `stewards`, `diag.{skipped,web_pid,web_uptime_seconds}`. `running=` sorgu parametreleri
+copsd'nin kendi taramasındaki adlardır (değnekçi `brain.running`; Python ikinci tarama yapmaz). Uzak host verisi uçta yok.
+Yetki/süzgeç kancası takılıysa ya da uzak host kayıtlıysa `{"ok": false, "reason": "authz"|"hosts"}`.
+
+### Etkinleştirme ve geri alma
+
+Rota YALNIZ durum dizininde `front_status_local` dosyası varsa açılışta kaydedilir (dosya + `claudeops-front` restart).
+Ayrıca şart: `--dist <depo>/py/webui/dist`, `HOME`, yerel uç yetki kancası YOK, `--instances` durum dizininde.
+Geri alma: `front_force_proxy`ye `/api/status` + SIGHUP, ya da dosyayı silip restart. Canlıda dosya yok.
+
+### Yerel cevap verilmeyen (Python'a aktarılan) durumlar
+
+| Durum | Not |
+|---|---|
+| `web.token` uymuyor / yok | 401'i Python verir; copsd üretmez (`own_auth`) |
+| sorguda `token`, `lang`, `host=local|` dışında bir şey | kaçışlı yazım da dahil |
+| iç dilim alınamadı (gizli yok, 404, süre aşımı 5 sn, 4 MiB üstü) ya da şekli bozuk | anahtar kümesi ve türler tam eşleşmeli |
+| `ok: false` | 30 sn boyunca tarama bile yapılmadan aktarılır: uzak host silinince en geç 30 sn sonra yerel |
+| `StatusError`, panik, kanca süresi 20 sn | |
+| `front_force_proxy` | |
+
+**copsd-ent**: `EntLocalAuth` her zaman takılı olduğundan rota KAYDEDİLMEZ (`ent_multi_user` kapalıyken de). Canlı ön
+sunucu bugün `copsd-ent`, ayrıca 2 uzak host kayıtlı: bu dilim canlıda iki ayrı nedenle yerel cevap VERMEZ.
+
+### Süreç başına tek örnekler
+
+`ModelSources`, `CostLedger` (ayar dosyası değişince `invalidate`; `with_write_dir`), `ModelUsage`, `LocalState`,
+`RealProbe`. Eşzamanlı istekler tek hesabı paylaşır; engelleyen iş `spawn_blocking`te.
+
+Vekilde yeni sözleşme: `RouteHook::defers/attempt` (yalnız tablo GET'i; `None`, panik, süre aşımı = Python) ve
+`cops_proxy::internal_get` (yalnız loopback `/api/_internal/*`).
+
+### Farklar (bölüm 5-6'dakilere ek)
+
+- Sağlayıcı okumaları ve `layout_missing_deps` copsd sürecinin ortamını/`PATH`ini kullanır; Python servisininkinden farklıysa
+  `cli_options`, ucli seçenekleri ve eksik araç listesi ayrışır. Canlı birimlerin ortamı karşılaştırılmadı.
+- R2: yerel cevapta Python'un durum yolu yazmaları (bölüm 4) olmaz.
+- Python sayaçları (`diag.skipped`) Python'un kendi okumalarını sayar; copsd'nin atladıkları görünmez.
+
+### Parite ve süre (izole koşu)
+
+`unshare -rnpf --mount-proc` (ağ ve süreç ad alanı), geçici `CLAUDEOPS_DIR`/`HOME`/`TMUX_TMPDIR`, eklentiler kapalı,
+periyodik işler kapalı; release `copsd` + Python paneli; 4 oturum satırı (2 çalışan), 1 emekli. Betik
+scratch'te (`e2e/run.py`). `files` ve `db`: anahtar sırası dahil fark yalnız zamana bağlı alanlar
+(`disk_clean.free_bytes`, `model_usage.at`, `diag.web_uptime_seconds`). Dış istemci iç uçtan 404; `hosts.json` yazılınca
+`python` (yalnız `files`).
+
+| p50 / en uzun | Python | copsd |
+|---|---|---|
+| 1 istemci, 30 istek (`files`) | 306 / 313 ms | 305 / 306 ms |
+| 8 istemci, 40 istek (`files`) | 341 / 361 ms | 306 / 307 ms |
+| 1 istemci (`db`) | 307 / 309 ms | 307 / 309 ms |
+| 8 istemci (`db`) | 352 / 373 ms | 307 / 308 ms |
+
+**Bütçe tutmuyor**: iki tarafın süresini de 300 ms CPU örneklemesi (`CPU_SAMPLE`) belirliyor; hedef (5 kat iyi p50) bu
+örnekleme istek içinde kaldıkça olamaz (arka plan örneklemesi ayrı iş). Küçük fikstür: canlı büyüklükte ve CPU
+tüketimiyle ölçülmedi.

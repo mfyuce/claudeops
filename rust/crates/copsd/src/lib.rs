@@ -6,6 +6,7 @@
 //! `--dist <py/webui/dist>`: /assets/* ve /favicon.svg diskten sunulur (yoksa Python'a aktarılır).
 //! `--mounts-file` (varsayılan [`state_dir`]`/derbent/mounts.json`): uygulama mount'ları (`/<id>/` -> yerel derbent loopback portu,
 //! kimlik copsd'de). Dosya yoksa ya da 0600 değilse mount kapalı; 2 sn'de bir değişiklik yoklanır. web.token hazır olana dek mount kapalıdır.
+//! `GET /api/status` yerel cevabı YALNIZ durum dizininde `front_status_local` dosyası varsa (açılışta) kaydedilir.
 //! Yerel/metrik/mount/rota uçları `web.token` (0600, dolu) ilk hazır olunca açılır (sonradan yazılsa da); değeri her istekte
 //! dosyadan okunur (silme/döndürme anında geçerli).
 //! `--token-file` verilmezse `web.token` durum dizininden okunur ([`state_dir`]: `--state-dir`, `CLAUDEOPS_DIR`, `~/.claude/claudeops`).
@@ -252,6 +253,7 @@ where
     warn_unusable_secret(&front);
     let secret = front.current();
     let front_secret = secret.clone().unwrap_or_default();
+    let status_front = front.clone();
     eprintln!(
         "copsd {GIT_SHA}: {listen} -> {up} (gizli: {})",
         if secret.is_some() {
@@ -395,6 +397,13 @@ where
         rctx.tmux = cops_tmux::Tmux::with_socket(sock);
     }
     rctx.multi_user = h.local_auth.is_some();
+    rctx.status = arg("--dist").map(|d| routes::StatusWiring {
+        upstream: up,
+        front: status_front,
+        token_file: tok_path.clone(),
+        dist: d.into(),
+        env: cops_providers::real::Env::process(),
+    });
     routes::register(&mut table, &rctx);
     let proxy = if table.is_empty() {
         proxy

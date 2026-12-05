@@ -194,6 +194,24 @@ pub trait RouteHook: Send + Sync {
     fn timeout(&self) -> Duration {
         ROUTE_TIMEOUT
     }
+    /// `true` (yalnız rota tablosundaki YAN ETKİSİZ, gövdesiz GET'ler): kanca isteği üstlendikten sonra da Python'a
+    /// bırakabilir. Vekil `handle` yerine [`attempt`](RouteHook::attempt)'i çağırır; gövde okunmaz, istek aynen aktarılır.
+    fn defers(&self) -> bool {
+        false
+    }
+    /// `None` = cevabı Python versin.
+    fn attempt(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async { None })
+    }
+}
+
+/// [`RouteHook::attempt`] kancanın süre sınırıyla; panik ya da süre aşımı = `None` (Python'a).
+pub async fn route_attempt(hook: Arc<dyn RouteHook>, view: RequestView) -> Option<RouteResponse> {
+    let deadline = Instant::now() + hook.timeout();
+    let task = tokio::spawn(async move { hook.attempt(view).await });
+    bounded(task, deadline, "route_hook_deferred")
+        .await
+        .flatten()
 }
 
 /// Kancayı ayrı görevde, kancanın süre sınırıyla çağırır: panik = 500, süre aşımı = 503 (Python'a DÜŞÜLMEZ: kanca üstlendiği
