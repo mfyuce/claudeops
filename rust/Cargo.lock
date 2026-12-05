@@ -271,7 +271,9 @@ name = "cops-ep-status"
 version = "0.1.0"
 dependencies = [
  "cops-ep-state",
+ "cops-procscan",
  "cops-state",
+ "cops-tmux",
  "indexmap",
  "libc",
  "rusqlite",

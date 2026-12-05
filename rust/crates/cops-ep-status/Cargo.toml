@@ -4,10 +4,12 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 
-# Dalga 2 D2a-1: `GET /api/status`in saf dosya/DB alanları (SALT OKUMA). copsd HENÜZ bağlamaz, rota kaydı yok.
+# Dalga 2 D2a-1/2: `GET /api/status`in dosya/DB ve yerel süreç alanları (SALT OKUMA). copsd HENÜZ bağlamaz, rota kaydı yok.
 # DIKKAT: `cops-steward-core`a BAĞLANMAZ (serde_json `preserve_order`: docs/rs-b0.md R1).
 [dependencies]
+cops-procscan = { path = "../cops-procscan" }
 cops-state = { path = "../cops-state" }
+cops-tmux = { path = "../cops-tmux" }
 indexmap = "2"
 libc = "0.2"
 

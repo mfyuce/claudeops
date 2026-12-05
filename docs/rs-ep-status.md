@@ -1,6 +1,6 @@
 # rs-ep-status: `/api/status` + `/ws` Rust'a (D2a hazırlığı)
 
-Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; yalnız D2a-1 kodu var (bölüm 5). Alan alan döküm salt kod okumasıdır;
+Dal `rs/state`, taban `main` `3cd02f98`. Canlıya alınmadı; D2a-1 (bölüm 5) ve D2a-2'nin temel alt kümesi (bölüm 6) kodda. Alan alan döküm salt kod okumasıdır;
 Rust karşılıklarının davranış eşliği doğrulanmadı.
 
 ## 1. Bugünkü maliyet (canlı, 5 Ara 2026 akşamı, strangler planı bölüm 7)
@@ -78,7 +78,7 @@ isteği Python'a bırakmalı).
 | roster/models UTF-8 değil ya da okunamıyor | `closed` | hata |
 | `labels.definitions` / `assignments` | `label_definitions` / `label_assignments` | eş |
 | `labels.attach` / `key_for` | `attach_labels` / `label_key` | eş (yerel `sessions` satırlarına D2a-2 uygular) |
-| dize olmayan `blueprint` (bozuk kayıt) anahtar olur | yok sayılır | fark (D2a-2'de bakılacak) |
+| dize olmayan doğru değerli `blueprint` (bozuk kayıt) anahtar olur | `local_slice` hata verir | hata (D2a-2) |
 | `list(PROVIDERS.keys())` | `cli_list` | eş; eklenti sağlayıcı eklerse görünmez (doğrulanmadı) |
 | `HANDOVER_MSG_DEFAULT[_EN]` | `handover_msg.json` (derleme sabiti) | eş (Python metni değişirse parite testi kırılır) |
 | sistem etiketleri `labels.SYSTEM` | `system_labels.json` (derleme sabiti) | eş (aynı) |
@@ -106,3 +106,48 @@ ADI farklı sıralanabilir.
 `~/.cargo-target/rs-state/gate-logs/gate-d2a1.sh`: `cargo test --workspace --no-fail-fast` 1540 geçti, 0 kaldı, 3 yok
 sayıldı; `clippy -D warnings` ve `fmt --check` temiz; dört eşleme `--check` (steward, procscan, review, hosts) temiz.
 `cargo tree -e features -i serde_json -p cops-ep-status`: `preserve_order` yok. Canlı veriyle koşu yapılmadı.
+
+## 6. D2a-2: yerel süreç dilimi (temel alt küme)
+
+`local_slice(sources, scan, state, now, mono)`; copsd'ye BAĞLI DEĞİL. `scan` çağıranın tek `find_sessions` turudur,
+`state` çağrılar arasında yaşar (`history_size` 30 sn önbelleği, boşa dönme başlangıçları). Bloklar (tmux alt süreci).
+
+Alanlar: `config_ok|code|detail`, `dups`, `sessions` (aşağıdaki temel alanlar), `layout_missing_deps`, `diag.orphans|gt|
+windowless|recent_fallback_count|fallback_alert|fallback_alert_window_minutes|dist`.
+
+Satır alanları: `name`, `model`, `cwd`, `cli`, `running`, `pid`, `cpu`, `kind`, `history_size`, `registered`, `instance`,
+`blueprint`, `tmux`, `no_terminal`, `idle_spin` (son ikisi yalnız kayıtsız/instance), `host`, `labels`, `label_key`;
+roster eşlemesi (tam ad, sonra taban ad) ve `fleet_sort` sıralaması.
+
+Parite `tests/local_parity.rs`: sahte `/proc` (Python tarafında psutil `PROCFS_PATH` + `open`/`readlink`/`kill`
+yönlendirmesi), sahte tmux, `files` ve `db` kipleri; `find_sessions` iki dilde de gerçek koddur. CPU yüzdesi iki
+tarafa da elle verilir: **CPU örneklemesinin kendisi bu testte karşılaştırılmaz.** Gerçek süreç/tmux ile koşu yapılmadı.
+
+### Atlananlar (anahtar hiç konmaz; `MISSING_ROW_KEYS`, `MISSING_DIAG_KEYS`)
+
+| alan | neden |
+|---|---|
+| `waiting_for`, `waiting_since` | `owner_dialog.session_waiting`in Rust karşılığı yok |
+| `context` | claude okuyucusu (`context_tokens_for`) ve eşik `cops-steward-core`da / yok; yarım (yalnız claude dışı) üretilmedi |
+| `needs_ho` | 30 sn önbellek + git; sid yokken Python en yeni transkripti tahmin eder, Rust etmez |
+| `busy`, `usage`, `phase`, `failed_turns`, `cache` | `cops-providers` G/Ç bağlaması (`LiveProbe`) ve web katmanındaki ekler (`quota_tokens`, `warn`, `elapsed`, `idle`) ayrı dilim |
+| `usage_total` | arka plan hesabı (ilk çağrı `null`) iş parçacığı sahipliği ister |
+| `live_model`, `live_effort` | `(yol, mtime, boyut)` önbelleği + `LiveProbe`; ayrı dilim |
+| `ucli_flags` | `tools` durum dosyasından (`LiveProbe`); `tools`suz yarım üretilmedi |
+| `diag.skipped`, `web_pid`, `web_uptime_seconds` | Python süreç belleği |
+| `cli_options`, `ucli_cost`, `model_usage`, `remote_desktop` | bu dilimin kapsamında değil (`default_*`, ağ/alt süreç) |
+
+D2a-2'nin kalanı = bu tablodaki satır zenginleştirmeleri.
+
+### Bilinen farklar
+
+| Python | Rust | Durum |
+|---|---|---|
+| `config_detail`li bozuk/okunamayan `~/.claude.json` (`corrupt`, `unreadable`), BOM | istisna metni üretilemez | hata |
+| `find_sessions` `agy_sids` yazabilir; TSV okuması DB gölgesi yazar; satır turu `@cops_ctx` iter | yazılmaz | fark (R2) |
+| `is_tmux_backed`: psutil `parent()` çocuğundan genç "ata"yı (pid yeniden kullanımı) reddeder | `Probe::is_tmux_backed` başlangıç zamanına bakmaz | fark (yalnız yarışta) |
+| boş olmayan nesne-dışı instance kaydı; UTF-8 olmayan `index.html` (bütün istek düşer) | `StatusError` | hata |
+| `diag.log`da yılla başlayan ama `diaglog` biçiminde olmayan `ts` (`fromisoformat` bazılarını kabul eder) | `StatusError` | hata |
+| süreç listesi okunamazsa psutil istisnası | `StatusError` | hata |
+| `windowless` beklenmedik istisnada `null` | her zaman liste (sayısı bilinmeyen oturum girmez) | fark |
+

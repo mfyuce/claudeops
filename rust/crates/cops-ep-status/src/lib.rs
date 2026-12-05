@@ -1,4 +1,5 @@
-//! `GET /api/status`in YALNIZ dosya/DB'den türeyen alanları (web.py `_status_payload`), D2a-1.
+//! `GET /api/status` alanları (web.py `_status_payload`): dosya/DB dilimi (D2a-1, [`file_slice`]) ve yerel süreç dilimi
+//! (D2a-2, [`local_slice`]).
 //!
 //! - Hiçbir şey yazılmaz: durum [`StateDocs::into_read_only`] ile okunur (kip göçü, bozuk dosya yedeği, DB içe aktarma yok).
 //! - Python'un istisna verdiği (yani bütün `/api/status` isteğinin düştüğü) bozuk veri [`StatusError`] olur; bağlayan uç
@@ -8,11 +9,13 @@
 //! Eşleme tablosu ve bilinen farklar: `docs/rs-ep-status.md`.
 mod docs;
 mod labels;
+mod local;
 mod periodic;
 mod usage;
 
 pub use docs::{orch_draft, orch_recent, snapshot_info};
 pub use labels::{attach_labels, label_assignments, label_definitions, label_key};
+pub use local::{local_slice, LocalSources, LocalState, MISSING_DIAG_KEYS, MISSING_ROW_KEYS};
 pub use periodic::{disk_summary, orphan_summary, root_disk_usage, DiskUsage};
 pub use usage::usage_state;
 
