@@ -343,7 +343,7 @@ classes("test_usage_cost_task_end", CORE, "TaskEndNotCountedTest HaikuTierTest")
 classes("test_web_review_runner", _runner, "TestEvren TestCancel TestAgy TestBannerLimit TestBodyless TestProviderErrorNoLesson TestRecover TestDetached")
 tests("test_web_review_runner.TestBannerLimit", CORE, "month_start_helper")
 tests("test_web_review_runner.TestBodyless", CORE, "report_bodyless_rule")
-classes("test_web_review_tick", _runner, "TestReviewerSmalls TestTick TestModelsFailure")
+classes("test_web_review_tick", _runner, "TestReviewerSmalls TestTick TestManualRunSurvivesTick TestModelsFailure")
 
 # Çekirdek testinin sınadığı adlar kaynaktan (`rv.<ad>`) çıkarılır; çıkarılamayan ya da yanıltanlar elle:
 SUBJECT = {

@@ -1032,9 +1032,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2198 satır)
+### Python testleri (2199 satır)
 
-Test satırı özeti: 2198 satır; doğrudan açık (aşağıda `AÇIK`) 217; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2199 satır; doğrudan açık (aşağıda `AÇIK`) 217; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -3235,6 +3235,7 @@ Test satırı özeti: 2198 satır; doğrudan açık (aşağıda `AÇIK`) 217; pa
 | `test_web_review_tick.TestTick.test_drain_finishes_running_job_but_starts_nothing_new` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, web_review.review_tick, web_review.running_keys |
 | `test_web_review_tick.TestTick.test_min_gap_blocks_start` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, web_review.review_tick |
 | `test_web_review_tick.TestTick.test_recover_once_and_missing_cwd_skipped_and_no_targets` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::from_dict_drops_unknown_and_requires, identity::name_rules_edges (+15); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): review.load_history, review.update_pair, web_review.review_tick |
+| `test_web_review_tick.TestManualRunSurvivesTick.test_manual_run_on_disabled_project_is_not_cancelled` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_review` koşucu tick'i: elle koşu havuz iptalinden muaf, iz T8 (`commands/web_review.py`) |
 | `test_web_review_tick.TestModelsFailure.test_current_targets_swallows_errors` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_review.current_targets` model listesi istisnasını yutuyor mu (koşucu tick'i), iz T8 (`commands/web_review.py`) |
 
 <!-- MAP:END -->

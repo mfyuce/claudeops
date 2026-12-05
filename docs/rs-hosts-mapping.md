@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-hosts/src/` altındadır; `tests/...` crate'in e
 | Küme | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|
 | tanım | 372 | 251 | 121 | 0 |
-| test durumu (68 dosya) | 963 | 173 | 790 | 0 |
+| test durumu (68 dosya) | 964 | 173 | 791 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|---|
@@ -1701,7 +1701,8 @@ Yok.
 | `test_web_review_tick.py::TestTick.test_drain_finishes_running_job_but_starts_nothing_new` | 146 | kapsam dışı | yok | reviewer tick. İz: T8 (reviewer) |
 | `test_web_review_tick.py::TestTick.test_min_gap_blocks_start` | 163 | kapsam dışı | yok | reviewer tick. İz: T8 (reviewer) |
 | `test_web_review_tick.py::TestTick.test_recover_once_and_missing_cwd_skipped_and_no_targets` | 173 | kapsam dışı | yok | reviewer tick. İz: T8 (reviewer) |
-| `test_web_review_tick.py::TestModelsFailure.test_current_targets_swallows_errors` | 190 | kapsam dışı | yok | reviewer tick. İz: T8 (reviewer) |
+| `test_web_review_tick.py::TestManualRunSurvivesTick.test_manual_run_on_disabled_project_is_not_cancelled` | 192 | kapsam dışı | yok | reviewer tick. İz: T8 (reviewer) |
+| `test_web_review_tick.py::TestModelsFailure.test_current_targets_swallows_errors` | 214 | kapsam dışı | yok | reviewer tick. İz: T8 (reviewer) |
 
 ### `py/tests/test_web_term_fetch.py`
 
