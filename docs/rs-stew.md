@@ -1030,9 +1030,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2192 satır)
+### Python testleri (2193 satır)
 
-Test satırı özeti: 2192 satır; doğrudan açık (aşağıda `AÇIK`) 212; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2193 satır; doğrudan açık (aşağıda `AÇIK`) 212; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2330,14 +2330,15 @@ Test satırı özeti: 2192 satır; doğrudan açık (aşağıda `AÇIK`) 212; pa
 | `test_steward_loop_guard.LoopGuardTest.test_failing_start_on_absent_session_breaks` | recovery::loop_guard_vectors, recovery::p_loop_sig |
 | `test_steward_loop_guard.LoopGuardTest.test_other_kinds_untouched` | recovery::loop_guard_vectors |
 | `test_steward_loop_guard.LogDedupTest.test_identical_events_within_window_are_suppressed_and_counted` | logdedup::old_subjects_are_evicted_past_the_cap, logdedup::p_log_dedup; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.log_event |
-| `test_steward_main_model.MainSessionModel.test_registered_fable_becomes_sonnet_medium` | prompts::main_session_model_effort_vectors |
-| `test_steward_main_model.MainSessionModel.test_opus_and_empty_on_claude` | prompts::main_session_model_effort_vectors |
+| `test_steward_main_model.MainSessionModel.test_registered_model_and_effort_are_kept` | prompts::main_session_model_effort_vectors |
+| `test_steward_main_model.MainSessionModel.test_only_blank_fields_are_filled` | prompts::main_session_model_effort_vectors |
 | `test_steward_main_model.MainSessionModel.test_non_claude_cli_untouched` | prompts::main_session_model_effort_vectors |
 | `test_steward_main_model.MainSessionModel.test_remote_unknown_cli_only_claude_models` | prompts::main_session_model_effort_vectors |
 | `test_steward_main_model.MainSessionModel.test_non_claude_model_on_claude_cli_untouched` | prompts::main_session_model_effort_vectors |
 | `test_steward_main_model.MainSessionModel.test_no_sonnet_known_is_noop` | prompts::main_session_model_effort_vectors |
 | `test_steward_main_model.MainModelFromSettings.test_empty_setting_gives_sonnet_medium` | identity::paths_for_vectors, identity::paths_layout_and_errors, prompts::main_session_model_effort_vectors, prompts::phase_model_effort_vectors |
-| `test_steward_main_model.MainModelFromSettings.test_setting_wins_and_can_switch_to_opus` | identity::paths_for_vectors, identity::paths_layout_and_errors, prompts::main_session_model_effort_vectors, prompts::phase_model_effort_vectors |
+| `test_steward_main_model.MainModelFromSettings.test_registered_record_wins_over_setting` | identity::paths_for_vectors, identity::paths_layout_and_errors, prompts::main_session_model_effort_vectors, prompts::phase_model_effort_vectors |
+| `test_steward_main_model.MainModelFromSettings.test_setting_fills_blank_model` | identity::paths_for_vectors, identity::paths_layout_and_errors, prompts::main_session_model_effort_vectors, prompts::phase_model_effort_vectors |
 | `test_steward_main_model.MainModelFromSettings.test_invalid_setting_falls_back_to_sonnet` | prompts::main_session_model_effort_vectors, prompts::phase_model_effort_vectors |
 | `test_steward_main_model.MainModelFromSettings.test_no_sonnet_in_list_falls_back_to_provider_default` | identity::paths_for_vectors, identity::paths_layout_and_errors, prompts::main_session_model_effort_vectors, prompts::phase_model_effort_vectors |
 | `test_steward_main_model.RemoteBlankModel.test_blank_model_on_claude_row_sends_main_default` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_steward._remote_cli/_main_model_effort`: uzak host satırından cli okuyup Ayarlar modelini `/api/start`a gönderme (sahte uzak host); uygulama katmanı, saf kural `main_session_model_effort` vektörlerinde, iz T10 |

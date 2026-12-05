@@ -390,10 +390,11 @@ class OneLiveSessionPerProjectTest(_Tmp):
         self.assertEqual([x.name for x in acts if x.kind == "handover"], ["a"])
 
     def test_workspace_claude_md_carries_the_permanent_model_rule(self):
-        for lang, needle in (("tr", "Sonnet 5.5 + medium"), ("en", "Sonnet 5.5 + medium")):
+        for lang, needle in (("tr", "yazılım = Sonnet 5.5 + medium"), ("en", "software = Sonnet 5.5 + medium")):
             text = sw.build_workspace_claude_md("persona", lang=lang)
             self.assertIn(needle, text)
             self.assertIn("Fable", text)
+            self.assertIn("Opus 5.5 + medium", text)
         self.assertEqual(sw.Config().planning_effort, "medium")
         self.assertIn("İSTİSNA", sw.build_workspace_claude_md("p", lang="tr"))
         self.assertIn("EXCEPTION", sw.build_workspace_claude_md("p", lang="en"))

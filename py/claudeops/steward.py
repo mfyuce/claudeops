@@ -2965,9 +2965,9 @@ def build_tour_prompt(items: List[Dict[str, Any]], lang: str = "tr", open_qs: Op
 
 
 MODEL_RULE_TR = (
-    "\n## Model kuralı (sahibin KALICI kararı, 2026-10-20; 2026-11-28 19:2x'te yeniden Sonnet oldu; pazarlık yok)\n"
-    "- Proje ANA oturumu HER ZAMAN Sonnet 5.5 + medium (Ayarlar'daki claude varsayılan modeli doluysa o). `steward_directive`/`steward_restart`/`steward_set_project` ile model/effort verirken "
-    "ana oturumu Fable, Opus ya da high YAPMA; boş bırakma, `claude-sonnet-5-5` + `medium` yaz.\n"
+    "\n## Model kuralı (sahibin KALICI kararı, 2026-10-20; 2026-12-05: işe göre model ve effort; pazarlık yok)\n"
+    "- Proje ANA oturumu İŞE GÖRE: makale/kitap = Opus 5.5 + medium; yazılım = Sonnet 5.5 + medium. Projenin kayıtlı model/effort'u aynen kullanılır; "
+    "boşsa Ayarlar'daki claude varsayılanı + medium. `steward_directive`/`steward_restart` ile model/effort verirken kaydı keyfî ezme; ana oturumu Fable YAPMA.\n"
     "- Ağır iş İŞE GÖRE ALT AJANDA, modeli direktife AÇIK yaz: araştırma/doğrulama/çekme = Sonnet; ilk taslak (bölüm, nesir, analiz) = Opus high "
     "(mekanik kısım: tablo, kaynakça, özet = Opus medium); Fable YALNIZ bitmiş işin son cilası/denetimi (tek geçiş, bir kez okuma).\n"
     "- Aynı anda en fazla 1 Fable ajanı; ajana yalnız gereken dosyaları okut (alt ajan bağlamı cache yazmayı şişirir). "
@@ -3000,9 +3000,9 @@ MODEL_RULE_TR = (
     "alınamaz ya da yorum belirsizse tahmin etme, `steward_ask_user` ile seçenekli yeniden sor.\n"
 )
 MODEL_RULE_EN = (
-    "\n## Model rule (owner's PERMANENT decision, 2026-10-20; back to Sonnet on 2026-11-28 19:2x; not negotiable)\n"
-    "- A project's MAIN session is ALWAYS Sonnet 5.5 + medium (the claude default model in Settings wins when set). When you pass model/effort via `steward_directive`/`steward_restart`/"
-    "`steward_set_project`, never make the main session Fable, Opus or high; never leave it blank, write `claude-sonnet-5-5` + `medium`.\n"
+    "\n## Model rule (owner's PERMANENT decision, 2026-10-20; 2026-12-05: model and effort by task; not negotiable)\n"
+    "- A project's MAIN session follows the task: paper/book = Opus 5.5 + medium; software = Sonnet 5.5 + medium. The project's registered model/effort is used "
+    "as is; when blank, the claude default model in Settings + medium. Do not arbitrarily override the record via `steward_directive`/`steward_restart`; never make the main session Fable.\n"
     "- Heavy work goes to a SUB-AGENT chosen by task, with the model written EXPLICITLY in the directive: research/verification/fetching = Sonnet; "
     "first draft (chapter, prose, analysis) = Opus high (mechanical parts: tables, references, summaries = Opus medium); Fable ONLY for the final "
     "polish/audit of finished work (one pass, read once).\n"
@@ -3151,15 +3151,15 @@ def phase_model_effort(project: Project, cfg: Config) -> Tuple[str, str]:
 
 
 def main_session_model_effort(model: str, effort: str, cli: str, sonnet: str) -> Tuple[str, str]:
-    """Sahip kuralı (18 Kas 2026, "kayıtlı modeli olsa bile değnekçide her zaman sonnet medium"): değnekçinin AÇTIĞI
-    claude ana oturumu kayıtlı/proje modeli ne olursa olsun en yeni Sonnet + `medium`; ağır iş alt ajanda işe göre seçilir.
-    claude dışı cli (ucli/agy/codex...) ve claude ailesinden olmayan model dokunulmadan döner; `sonnet` boşsa (liste yok)
-    davranış değişmez. SAF."""
+    """Sahip kuralı (5 Ara 2026, "işe göre model ve effort"): değnekçinin AÇTIĞI claude ana oturumu KAYITLI model/effort'la
+    açılır; yalnız BOŞ alan doldurulur (model: Ayarlar'daki claude varsayılanı `sonnet`, effort: `medium`). claude dışı cli
+    (ucli/agy/codex...) ve claude ailesinden olmayan model dokunulmadan döner; cli bilinmiyor ve model boşsa ya da `sonnet`
+    boşsa (liste yok) davranış değişmez. SAF."""
     m = (model or "").strip()
     is_claude = cli == "claude" or (not cli and m.lower().startswith("claude"))
     if not is_claude or not sonnet or (m and not m.lower().startswith("claude")):
         return model, effort
-    return sonnet, "medium"
+    return (m or sonnet), ((effort or "").strip() or "medium")
 
 
 SKIP_QUIET_SECONDS = 6 * 3600.0       # beynin `skip` ettiği, durumu DEĞİŞMEYEN idle/review maddesi bu süre tura girmez (TBD#122)

@@ -1,4 +1,5 @@
-"""Sahip kuralı 18 Kas 2026: değnekçinin açtığı claude ana oturumu kayıtlı model ne olursa olsun Sonnet + medium."""
+"""Sahip kuralı 5 Ara 2026 ("işe göre model ve effort"; 18 Kas "her zaman sonnet" kuralının yerine): değnekçinin açtığı
+claude ana oturumu KAYITLI model/effort'la açılır; yalnız boş alan Ayarlar varsayılanı + medium ile doldurulur."""
 import os
 import sys
 import unittest
@@ -15,11 +16,13 @@ OPUS, SONNET = "claude-opus-5-5", "claude-sonnet-5-5"
 
 
 class MainSessionModel(unittest.TestCase):
-    def test_registered_fable_becomes_sonnet_medium(self):
-        self.assertEqual(sw.main_session_model_effort("claude-fable-5-1", "high", "claude", S), (S, "medium"))
+    def test_registered_model_and_effort_are_kept(self):
+        self.assertEqual(sw.main_session_model_effort("claude-opus-5-5", "high", "claude", S), ("claude-opus-5-5", "high"))
+        self.assertEqual(sw.main_session_model_effort("claude-opus-5-5", "high", "", S), ("claude-opus-5-5", "high"))
 
-    def test_opus_and_empty_on_claude(self):
-        self.assertEqual(sw.main_session_model_effort("claude-opus-5-5", "", "claude", S), (S, "medium"))
+    def test_only_blank_fields_are_filled(self):
+        self.assertEqual(sw.main_session_model_effort("claude-opus-5-5", "", "claude", S), ("claude-opus-5-5", "medium"))
+        self.assertEqual(sw.main_session_model_effort("", "high", "claude", S), (S, "high"))
         self.assertEqual(sw.main_session_model_effort("", "", "claude", S), (S, "medium"))
 
     def test_non_claude_cli_untouched(self):
@@ -27,7 +30,7 @@ class MainSessionModel(unittest.TestCase):
         self.assertEqual(sw.main_session_model_effort("", "", "codex", S), ("", ""))
 
     def test_remote_unknown_cli_only_claude_models(self):
-        self.assertEqual(sw.main_session_model_effort("claude-fable-5-1", "high", "", S), (S, "medium"))
+        self.assertEqual(sw.main_session_model_effort("claude-fable-5-1", "", "", S), ("claude-fable-5-1", "medium"))
         self.assertEqual(sw.main_session_model_effort("glm-5.3", "high", "", S), ("glm-5.3", "high"))
         self.assertEqual(sw.main_session_model_effort("", "", "", S), ("", ""))
 
@@ -65,12 +68,16 @@ class MainModelFromSettings(unittest.TestCase):
 
     def test_empty_setting_gives_sonnet_medium(self):
         self.assertEqual(self._main(), ("claude-sonnet-5-5", "medium"))
-        self.assertEqual(self._main(model="claude-fable-5-1", effort="high"), ("claude-sonnet-5-5", "medium"))
-        self.assertEqual(self._main(model="claude-opus-5-5", effort="medium"), ("claude-sonnet-5-5", "medium"))
 
-    def test_setting_wins_and_can_switch_to_opus(self):
+    def test_registered_record_wins_over_setting(self):
+        self.settings.save_settings({"default_model": {"claude": "claude-sonnet-5-5"}})
+        self.assertEqual(self._main(model="claude-opus-5-5", effort="medium"), ("claude-opus-5-5", "medium"))
+        self.assertEqual(self._main(model="claude-fable-5-1", effort="high"), ("claude-fable-5-1", "high"))
+
+    def test_setting_fills_blank_model(self):
         self.settings.save_settings({"default_model": {"claude": "claude-opus-5-5"}})
-        self.assertEqual(self._main(model="claude-sonnet-5-5"), ("claude-opus-5-5", "medium"))
+        self.assertEqual(self._main(), ("claude-opus-5-5", "medium"))
+        self.assertEqual(self._main(effort="high"), ("claude-opus-5-5", "high"))
 
     def test_invalid_setting_falls_back_to_sonnet(self):
         self.settings.save_settings({"default_model": {"claude": "claude-bogus-9"}})
@@ -78,7 +85,7 @@ class MainModelFromSettings(unittest.TestCase):
 
     def test_no_sonnet_in_list_falls_back_to_provider_default(self):
         self.CHOICES = ["claude-haiku-5-5", "claude-opus-5-5"]
-        got = self._main(model="claude-fable-5-1")
+        got = self._main()
         self.assertIn(got[0], self.CHOICES)
         self.assertEqual(got[1], "medium")
 
@@ -110,7 +117,7 @@ class RemoteBlankModel(_Actions):
         self.assertEqual(self.start_body(self.stopped()), (SONNET, "medium"))
 
     def test_blank_model_with_leftover_effort(self):
-        self.assertEqual(self.start_body(self.stopped(), effort="medium"), (SONNET, "medium"))
+        self.assertEqual(self.start_body(self.stopped(), effort="high"), (SONNET, "high"))
 
     def test_settings_can_revert(self):
         settings.save_settings(dict(settings.load_settings(), default_model={"claude": OPUS}))

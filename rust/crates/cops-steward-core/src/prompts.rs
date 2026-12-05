@@ -651,7 +651,8 @@ pub fn phase_model_effort(project: &Project, cfg: &Config) -> (String, String) {
     (pick(&project.model, model), pick(&project.effort, effort))
 }
 
-/// Değnekçinin açtığı claude ana oturumu en yeni Sonnet + `medium`; claude dışı cli/model dokunulmadan döner.
+/// Değnekçinin açtığı claude ana oturumu kayıtlı model/effort'la açılır; yalnız boş alan doldurulur (`sonnet`, `medium`).
+/// claude dışı cli/model dokunulmadan döner.
 ///
 /// py: main_session_model_effort
 pub fn main_session_model_effort(model: &str, effort: &str, cli: &str, sonnet: &str) -> (String, String) {
@@ -661,7 +662,8 @@ pub fn main_session_model_effort(model: &str, effort: &str, cli: &str, sonnet: &
     if !is_claude || sonnet.is_empty() || (!m.is_empty() && !claude_model) {
         return (model.to_string(), effort.to_string());
     }
-    (sonnet.to_string(), "medium".to_string())
+    let effort = pyc::strip(effort);
+    (if m.is_empty() { sonnet } else { m }.to_string(), if effort.is_empty() { "medium" } else { effort }.to_string())
 }
 
 /// Oturum maddesinin DURUM imzası: son asistan metni, projenin fazı, ilgili soruların (kimlik, durum) listesi ve

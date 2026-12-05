@@ -48,13 +48,13 @@ def _sha_text(text):
     return hashlib.sha256(text.encode("utf-8")).hexdigest()
 
 
-# Başlangıçta P5 ÖNCESİ kodla (41428ce) üretilmişti; model kuralı eklemeleriyle bilerek güncellenir (son: 28 Kas 2026 19:2x ana oturum yeniden Sonnet medium) (default yapı değişmemeli ama kural metni değişebilir). Üretilmiş `build_workspace_claude_md` çıktılarının (bayt sayısı, sha256): default CLAUDE.md
+# Başlangıçta P5 ÖNCESİ kodla (41428ce) üretilmişti; model kuralı eklemeleriyle bilerek güncellenir (son: 5 Ara 2026 işe göre model ve effort) (default yapı değişmemeli ama kural metni değişebilir). Üretilmiş `build_workspace_claude_md` çıktılarının (bayt sayısı, sha256): default CLAUDE.md
 # değişmemeli (her beyin açılışında yeniden yazıldığı için fark = gereksiz yeniden yazım). "PERSONA" ve paketlenmiş persona.
 GOLDEN_MD = {
-    ("tr", "PERSONA"): (7223, "048c390e47719793391d36751d6578c53d85e142e152e4251a69bfbd3c9bb492"),
-    ("tr", "BUNDLED"): (12350, "24790e3e8139fe3d4183626b5de2901ac6dbe2c7d6a792f86eec9edffb941e84"),
-    ("en", "PERSONA"): (5690, "40c0417ce952b53bb67e82c1d726e89ad28558e714e5e8753d01a961e7511de1"),
-    ("en", "BUNDLED"): (10817, "8aaca449974fc35e64e1567b4fd95dc5a2c824aa12e09db95a7e5125ba9f6dd6"),
+    ("tr", "PERSONA"): (7255, "23bd5ab7fb73cec0cae7b833c829abbf31034264983ef0e745302a26fb61565f"),
+    ("tr", "BUNDLED"): (12382, "231a7c837075aff059fad62958b27cfa0bc5cb02dd116e54ab7456b0e7766ea3"),
+    ("en", "PERSONA"): (5718, "423edce29ce0a9386744c4cf172968743ee7ce86b5179657cf415039b3acdeaa"),
+    ("en", "BUNDLED"): (10845, "a1263c074748a3304728126301932d1d22d8520d96a20ab1bd9f328316c3d316"),
 }
 
 

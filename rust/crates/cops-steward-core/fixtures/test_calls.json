@@ -23800,7 +23800,12 @@
 "paths_for",
 "phase_model_effort"
 ],
-"test_steward_main_model.MainModelFromSettings.test_setting_wins_and_can_switch_to_opus": [
+"test_steward_main_model.MainModelFromSettings.test_registered_record_wins_over_setting": [
+"main_session_model_effort",
+"paths_for",
+"phase_model_effort"
+],
+"test_steward_main_model.MainModelFromSettings.test_setting_fills_blank_model": [
 "main_session_model_effort",
 "paths_for",
 "phase_model_effort"
@@ -23814,10 +23819,10 @@
 "test_steward_main_model.MainSessionModel.test_non_claude_model_on_claude_cli_untouched": [
 "main_session_model_effort"
 ],
-"test_steward_main_model.MainSessionModel.test_opus_and_empty_on_claude": [
+"test_steward_main_model.MainSessionModel.test_only_blank_fields_are_filled": [
 "main_session_model_effort"
 ],
-"test_steward_main_model.MainSessionModel.test_registered_fable_becomes_sonnet_medium": [
+"test_steward_main_model.MainSessionModel.test_registered_model_and_effort_are_kept": [
 "main_session_model_effort"
 ],
 "test_steward_main_model.MainSessionModel.test_remote_unknown_cli_only_claude_models": [
