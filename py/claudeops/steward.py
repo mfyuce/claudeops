@@ -1053,8 +1053,8 @@ def save_questions(questions: List[Question], paths: Any = None) -> None:
 # (`cops-steward-core::mask`) birebir olsun.
 CRED_MASK = "[parola maskelendi]"
 _CRED_KEY_RE = re.compile(r"(?:^|(?<=[^A-Za-z]))(?:[Pp]ass(?:word|wd)|PASS(?:WORD|WD)|[Pp]wd|PWD|[Pp]arola|PAROLA|[Şş]ifre|ŞİFRE|[Ss]ifre|SIFRE)"
-                          r"[A-Za-zçğıöşüÇĞİÖŞÜ]{0,6}[\"'`]{0,2}[ \t]{0,8}[:=][ \t]{0,8}[\"'`]{0,2}")
-_CRED_PWD_RE = re.compile(r"(?:^|(?<=[^A-Za-z]))(?:pwd|PWD|Pwd)[ \t]{1,8}[^ \t\r\n]{1,64}[ \t]{1,8}[\"'`]{0,2}")
+                          r"[A-Za-zçğıöşüÇĞİÖŞÜ]{0,6}[\\\"'`]{0,2}[ \t]{0,8}[:=][ \t]{0,8}[\\\"'`]{0,2}")
+_CRED_PWD_RE = re.compile(r"(?:^|(?<=[^A-Za-z]))(?:pwd|PWD|Pwd)[ \t]{1,8}[^ \t\r\n]{1,64}[ \t]{1,8}[\\\"'`]{0,2}")
 _CRED_VALUE_RE = re.compile(r"[^ \t\r\n\"'`]{1,129}")
 _CRED_SAME_MARK = "(kullanıcı adı ve parola aynı)"
 _CRED_SYMBOLS = "!@#$%^&*+=?|"
