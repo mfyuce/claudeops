@@ -9,6 +9,7 @@ pub mod notify;
 pub mod orphan;
 pub mod schedule;
 pub mod state;
+pub mod usage_fresh;
 pub mod usage_state;
 
 use cops_state::json::{Json, Map};
