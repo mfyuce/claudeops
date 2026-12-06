@@ -311,3 +311,12 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   (~8-13 dk). `post_d` testi ~2 dk (Python alt süreçleri).
 - **Açık işler:** B4 kalanı sahipsiz: `services` < `review/lessons` < `projects` < `summary` GET'leri (bölüm 11). Açık sahip kararı: TBD#488 (cops'ta). Açık alt ajan,
   süreç, sekme, indirme yok.
+
+## 18. D+ saf kısım: `skip` (rsstew, 6 Ara)
+
+- `post::handle_plus` + `D_PLUS_PATHS` (`/api/steward/skip`): çözücü (`_resolved_local_name`) çağıran tarafından verilir; `copsd`e BAĞLI DEĞİL (C0+C3 sonrası).
+  Şekilsiz `last_directive_at`/`tour_sig`/`skip_seen` Python'a bırakılır (`None`, yazım yok). Python anahtar sırasını küme belirler: takma ad farklıysa
+  yalnız sözlük anlamı eşit sayılır.
+- `tests/post_d.rs`: 13 `skip` senaryosu x 3 kip + `d_plus_ignores_other_paths`; Rust dual okumasında dosyayı DB'ye aynalar, `.lock` ve `diag.log` oluşabilir: parite
+  karşılaştırması bunları yok sayar.
+- **Sıradaki:** `service/add` (`sj.add_service`: `valid_name`, `validate_url` = `urlsplit` eşi, token dosyası `abspath`/`isfile`, `ownership_index` + `reserved_reason`, `ownership_lock`).

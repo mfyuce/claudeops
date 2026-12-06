@@ -5,7 +5,7 @@
 mod common;
 use common::*;
 use cops_ep_state::pyjson;
-use cops_ep_steward::post::{handle, Clock, D_PATHS};
+use cops_ep_steward::post::{handle, handle_plus, Clock, D_PATHS, D_PLUS_PATHS};
 use cops_state::{Backend, Json, StateDocs};
 
 const SETTINGS: &str = r#"{"stewards": {"iso": {}, "rev": {"role": "reviewer"}}}"#;
@@ -531,4 +531,224 @@ fn python_side_is_deterministic() {
         log.contains("\"ts\": \"2027-01-15T08:00:00\", \"event\": \"loop_guard_reset\""),
         "{log}"
     );
+}
+
+// ── D+ (saf kısım): skip ────────────────────────────────────────────────────────────────────────────────────────────────
+
+const PY_PLUS: &str = "import time
+from urllib.parse import parse_qs
+from claudeops import steward as sw
+from claudeops.commands import web_steward as ws
+time.time = lambda: 1800000000.0
+_real = time.strftime
+time.strftime = lambda fmt, t=None: _real(fmt, time.gmtime(1800000000))
+sw._new_id = lambda p: p + '20270115_080000_abcd'
+req = json.loads(sys.stdin.read())
+alias = req['alias']
+ws._resolved_local_name = lambda n, sid='default': alias.get(n, n)
+print(json.dumps(ws.http_post(req['path'], req['body'], parse_qs(req['query']))))";
+
+/// `(senaryo, takma ad eşlemesi)`; takma ad == ad olan senaryolar bayt bayt, farklı olanlar sözlük anlamıyla karşılaştırılır
+/// (Python anahtar sırasını küme belirler).
+type Alias = Vec<(&'static str, &'static str)>;
+
+fn plus_scenarios() -> Vec<(Sc, Alias, bool)> {
+    let sig = r#"{"last_directive_at": {"eski": 5.0}, "tour_sig": {"a": "imza1", "b": "", "c": {"x": 1}}, "x": 1}"#;
+    let mk = |name: &'static str, query: &'static str, body: &'static str, st: &'static str| Sc {
+        name,
+        path: "/api/steward/skip",
+        query,
+        body,
+        files: if st.is_empty() {
+            vec![]
+        } else {
+            vec![("steward/state.json", st)]
+        },
+    };
+    vec![
+        (
+            mk("sk imzasız", "", r#"{"name": "z", "reason": "neden"}"#, sig),
+            vec![],
+            true,
+        ),
+        (mk("sk imzalı", "", r#"{"name": "a"}"#, sig), vec![], true),
+        (
+            mk("sk imza boş", "", r#"{"name": "b", "reason": "r"}"#, sig),
+            vec![],
+            true,
+        ),
+        (
+            mk("sk imza sözlük", "", r#"{"name": " c "}"#, sig),
+            vec![],
+            true,
+        ),
+        (mk("sk durum yok", "", r#"{"name": "n"}"#, ""), vec![], true),
+        (mk("sk ad yok", "", "{}", sig), vec![], true),
+        (
+            mk(
+                "sk kimlik gövde",
+                "",
+                r#"{"name": "n", "steward": "iso"}"#,
+                sig,
+            ),
+            vec![],
+            true,
+        ),
+        (
+            mk("sk kimlik sorgu", "steward=iso", r#"{"name": "n"}"#, sig),
+            vec![],
+            true,
+        ),
+        (
+            mk("sk takma", "", r#"{"name": "a"}"#, sig),
+            vec![("a", "a20270101")],
+            false,
+        ),
+        (
+            mk(
+                "sk bozuk lda",
+                "",
+                r#"{"name": "n"}"#,
+                r#"{"last_directive_at": [1]}"#,
+            ),
+            vec![],
+            true,
+        ),
+        (
+            mk(
+                "sk bozuk imza",
+                "",
+                r#"{"name": "n"}"#,
+                r#"{"tour_sig": ["x"]}"#,
+            ),
+            vec![],
+            true,
+        ),
+        (
+            mk(
+                "sk bozuk seen",
+                "",
+                r#"{"name": "a"}"#,
+                r#"{"tour_sig": {"a": "s"}, "skip_seen": 3}"#,
+            ),
+            vec![],
+            true,
+        ),
+        (
+            mk("sk beyin", "", r#"{"name": "a", "actor": "brain"}"#, sig),
+            vec![],
+            true,
+        ),
+    ]
+}
+
+/// Python'un `TypeError`/`AttributeError` verdiği (500) ve Rust'ın BİLEREK Python'a bıraktığı senaryolar.
+const PLUS_PY_ONLY: [&str; 3] = ["sk bozuk lda", "sk bozuk imza", "sk bozuk seen"];
+
+fn python_plus(e: &Env, b: Backend, sc: &Sc, alias: &[(&str, &str)]) -> String {
+    let al = Json::Object(
+        alias
+            .iter()
+            .map(|(k, v)| (k.to_string(), Json::from(*v)))
+            .collect(),
+    );
+    let req = format!(
+        "{{\"path\": {}, \"query\": {}, \"body\": {}, \"alias\": {}}}",
+        Json::from(sc.path).to_compact(),
+        Json::from(sc.query).to_compact(),
+        sc.body,
+        al.to_compact()
+    );
+    let (ok, out, err) = e.py_try(mode(b), PY_PLUS, &req, &[]);
+    assert!(ok, "python hata:\n{err}");
+    out.trim_end().to_string()
+}
+
+fn rust_plus(e: &Env, b: Backend, sc: &Sc, alias: &[(&str, &str)]) -> Option<String> {
+    let docs = StateDocs::isolated(e.dir(), Some(b), "");
+    let body = Json::parse(sc.body).unwrap();
+    let al: Vec<(String, String)> = alias
+        .iter()
+        .map(|(k, v)| (k.to_string(), v.to_string()))
+        .collect();
+    let resolve = move |_sid: &str, n: &str| {
+        al.iter()
+            .find(|(k, _)| k == n)
+            .map(|(_, v)| v.clone())
+            .unwrap_or_else(|| n.to_string())
+    };
+    handle_plus(&docs, sc.path, sc.query, &body, &clock(), &resolve).map(|v| pyjson::dumps(&v))
+}
+
+#[test]
+fn d_plus_skip_parity_with_python() {
+    assert_eq!(D_PLUS_PATHS, ["/api/steward/skip"]);
+    for b in BACKENDS {
+        for (sc, alias, exact) in plus_scenarios() {
+            let (pe, re) = (fresh(b, &sc), fresh(b, &sc));
+            if PLUS_PY_ONLY.contains(&sc.name) {
+                // kilit dosyası (`.lock`) oluşabilir (içeriksiz); belgeler değişmemeli
+                let strip = |mut m: std::collections::BTreeMap<String, Vec<u8>>| {
+                    m.retain(|k, _| {
+                        !k.ends_with(".lock") && k != "diag.log" && !k.starts_with("claudeops.db")
+                    });
+                    m
+                };
+                let before = strip(snapshot(&re.state).into_iter().collect());
+                let rows_before = state_of(&re, b);
+                assert_eq!(rust_plus(&re, b, &sc, &alias), None, "{b:?} {}", sc.name);
+                let after = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(after, before, "{b:?} {}: yazmamalı", sc.name);
+                let nolock = |v: Vec<(String, Vec<u8>)>| -> Vec<(String, Vec<u8>)> {
+                    v.into_iter()
+                        .filter(|(k, _)| {
+                            !k.ends_with(".lock") && k != "diag.log" && !k.starts_with("db:")
+                        })
+                        .collect()
+                };
+                assert_eq!(
+                    nolock(state_of(&re, b)),
+                    nolock(rows_before),
+                    "{b:?} {}: satırlar",
+                    sc.name
+                );
+                continue;
+            }
+            let py = python_plus(&pe, b, &sc, &alias);
+            let rs = rust_plus(&re, b, &sc, &alias);
+            assert_eq!(rs.as_deref(), Some(py.as_str()), "{b:?} {}: yanıt", sc.name);
+            if exact {
+                assert_eq!(
+                    state_of(&re, b),
+                    state_of(&pe, b),
+                    "{b:?} {}: belgeler",
+                    sc.name
+                );
+            } else {
+                let read = |e: &Env| {
+                    Json::parse(
+                        &std::fs::read_to_string(e.state.join("steward/state.json")).unwrap(),
+                    )
+                    .unwrap()
+                };
+                if b == Backend::Files {
+                    assert_eq!(read(&re), read(&pe), "{b:?} {}: durum", sc.name);
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn d_plus_ignores_other_paths() {
+    let sc = &plus_scenarios()[0].0;
+    let e = fresh(Backend::Files, sc);
+    let docs = StateDocs::isolated(e.dir(), Some(Backend::Files), "");
+    let r = |_: &str, n: &str| n.to_string();
+    for p in D_PATHS {
+        assert_eq!(
+            handle_plus(&docs, p, "", &Json::parse("{}").unwrap(), &clock(), &r),
+            None
+        );
+    }
 }

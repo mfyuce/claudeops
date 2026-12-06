@@ -18,6 +18,10 @@ pub const D_PATHS: [&str; 8] = [
     "/api/steward/panic",
 ];
 
+/// D+ (saf kısım): belge yazar ama dış dünyaya (canlı oturum taraması) bağımlı yollar. [`handle_plus`] çağıranın verdiği
+/// çözücüyü (`web_steward._resolved_local_name`) kullanır. `service/add` sonraki adım.
+pub const D_PLUS_PATHS: [&str; 1] = ["/api/steward/skip"];
+
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
 #[derive(Debug, Clone)]
 pub struct Clock {
@@ -70,6 +74,33 @@ pub fn handle(
         "/api/steward/review/bulk" => cx.review_bulk(data),
         "/api/steward/review/lesson" => cx.review_lesson(data),
         "/api/steward/panic" => cx.panic(data),
+        _ => None,
+    }
+}
+
+/// D+ yolları. `resolve(sid, ad)` = `_resolved_local_name(ad, sid)` (tek canlı yerel oturum adı, yoksa `ad`).
+pub fn handle_plus(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    resolve: &dyn Fn(&str, &str) -> String,
+) -> Option<Json> {
+    if !D_PLUS_PATHS.contains(&path) {
+        return None;
+    }
+    let empty = Map::new();
+    let data = body.as_object().unwrap_or(&empty);
+    let sid = resolve_sid(docs, data, raw_query)?;
+    let cx = Cx {
+        docs,
+        clock,
+        root: store::root(docs, &sid),
+        sid,
+    };
+    match path {
+        "/api/steward/skip" => cx.skip(data, resolve),
         _ => None,
     }
 }
@@ -220,6 +251,56 @@ impl Cx<'_> {
             vec![("keys", keys.clone()), ("source", s("ui"))],
         );
         Some(store::object([("ok", Json::Bool(true)), ("cleared", keys)]))
+    }
+
+    // ── skip (D+) ────────────────────────────────────────────────────────────────
+
+    /// `http_skip`: `last_directive_at[ad, çözülmüş ad] = now`, durum imzası varsa `skip_seen[ad]`. Python'un `TypeError`/
+    /// `AttributeError` vereceği şekilsiz belge `None` (hiçbir şey yazılmadan). Anahtar sırası: Python küme kullanır (sıra
+    /// süreç başına değişir), Rust `ad` sonra çözülmüş ad; sözlük anlamı aynı.
+    fn skip(&self, data: &Map, resolve: &dyn Fn(&str, &str) -> String) -> Option<Json> {
+        let name = pycompat::strip(&text(data, "name")).to_string();
+        let reason = text(data, "reason");
+        {
+            let _l = Self::lock_of(&self.root)?;
+            let path = self.file("state.json");
+            let mut st = self.load_map(&path)?;
+            let mut lda = match st.get("last_directive_at") {
+                None => Map::new(),
+                Some(Json::Object(m)) => m.clone(),
+                Some(_) => return None,
+            };
+            let sig = match st.get("tour_sig") {
+                None | Some(Json::Null) => None,
+                Some(Json::Object(m)) => m.get(&name).cloned(),
+                Some(v) if !v.truthy() => None,
+                Some(_) => return None,
+            };
+            let mut seen = None;
+            if sig.as_ref().is_some_and(Json::truthy) {
+                seen = Some(match st.get("skip_seen") {
+                    None => Map::new(),
+                    Some(Json::Object(m)) => m.clone(),
+                    Some(_) => return None,
+                });
+            }
+            let resolved = resolve(&self.sid, &name);
+            let now = Json::Float(self.clock.now);
+            lda.insert(name.clone(), now.clone());
+            lda.insert(resolved, now.clone());
+            st.insert("last_directive_at".into(), Json::Object(lda));
+            if let (Some(mut m), Some(sig)) = (seen, sig) {
+                m.insert(name.clone(), store::object([("at", now), ("sig", sig)]));
+                st.insert("skip_seen".into(), Json::Object(m));
+            }
+            self.save(&path, &Json::Object(st))?;
+        }
+        self.log(
+            &self.root,
+            "skip",
+            vec![("name", s(&name)), ("reason", s(&reason))],
+        );
+        Some(store::object([("ok", Json::Bool(true))]))
     }
 
     // ── idea ─────────────────────────────────────────────────────────────────────
