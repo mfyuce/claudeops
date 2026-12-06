@@ -52,6 +52,36 @@ pub fn handles(query: &str) -> bool {
 /// created_at, answered_at, answer, answered_by). Varsayılan yalnız açık sorular; `all=1` ya da `since` hepsi.
 /// `since` (epoch sn): `created_at` YA DA `answered_at` bu değerden büyük/eşit olanlar. Hata metni `Err`.
 pub fn questions(db: &Path, query: &str) -> Result<Value, (u16, String)> {
+    questions_with(&|name| read_db_doc(db, name), query)
+}
+
+/// `docs` tablosundan belge gövdesi (salt okunur); `Ok(None)` = belge yok.
+fn read_db_doc(db: &Path, name: &str) -> Result<Option<String>, (u16, String)> {
+    let conn = Connection::open_with_flags(
+        db,
+        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
+    )
+    .map_err(|e| (503, format!("db: {e}")))?;
+    conn.query_row("SELECT body FROM docs WHERE name = ?1", [name], |r| {
+        r.get(0)
+    })
+    .map(Some)
+    .or_else(|e| {
+        if matches!(e, rusqlite::Error::QueryReturnedNoRows) {
+            Ok(None)
+        } else {
+            Err(e)
+        }
+    })
+    .map_err(|e| (503, format!("db: {e}")))
+}
+
+/// Belge okuyucusu: ad -> gövde (`Ok(None)` yok).
+pub type DocRead<'a> = dyn Fn(&str) -> Result<Option<String>, (u16, String)> + 'a;
+
+/// [`questions`] ama belge okuyucusu verilir (`name` = `steward/questions` ya da `steward/stewards/<sid>/questions`):
+/// copsd bunu `store_backend` kipine uyan durum okuyucusuyla (`files`/`dual`te dosya, `db`de DB) besler.
+pub fn questions_with(read: &DocRead<'_>, query: &str) -> Result<Value, (u16, String)> {
     let get = |k: &str| {
         query
             .split('&')
@@ -72,26 +102,7 @@ pub fn questions(db: &Path, query: &str) -> Result<Value, (u16, String)> {
             .parse::<f64>()
             .map_err(|_| (400, "bad since".to_string()))?,
     };
-    let conn = Connection::open_with_flags(
-        db,
-        OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_NO_MUTEX,
-    )
-    .map_err(|e| (503, format!("db: {e}")))?;
-    let body: Option<String> = conn
-        .query_row(
-            "SELECT body FROM docs WHERE name = ?1",
-            [doc_name(&sid)],
-            |r| r.get(0),
-        )
-        .map(Some)
-        .or_else(|e| {
-            if matches!(e, rusqlite::Error::QueryReturnedNoRows) {
-                Ok(None)
-            } else {
-                Err(e)
-            }
-        })
-        .map_err(|e| (503, format!("db: {e}")))?;
+    let body = read(&doc_name(&sid))?;
     let list: Vec<Value> = match body {
         None => vec![],
         Some(b) => serde_json::from_str(&b).map_err(|e| (500, format!("bad doc: {e}")))?,

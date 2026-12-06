@@ -131,3 +131,11 @@ ile izler; `cops-local`ın bayat DB okuması YALNIZ Danış biçiminde kaldı (T
 Python'da kalanlar (süreç/yan etki/model): `projects` (`_project_dict` + kartlar), `services`, `summary`, `review/file|io|lessons`
 (sonraki dilim adayı: `review/file`, `review/io` yol kaçışı + `FILE_MAX_CHARS`), `state`, `list`, `context`, `cards`, `file`,
 `jobs`, `directive/status`, `review/state|live|chat|runs`.
+
+## 9. Danış okuması tekleşti (7 Ara, rs/stew)
+
+`cops-local::questions_with(read, query)` belge okuyucusu alır; copsd `Proxy::with_local_reader` ile `cops_ep_steward::store::load`
+(durum kipi: `files`/`dual`te DOSYA, `db`de DB, şema denetimi, bozuk ayna Python'a) bağlar. Okuyucu varken `claudeops.db` dosyası
+şart değil (`files` kipte DB yoksa Danış ucu da açık). Okunamayan belge Danış'a 503 (Python'a düşmez: biçim farkı). Okuyucusuz
+`cops_local::questions(db, ..)` aynen kaldı (kütüphane testleri). Test: `copsd/tests/danis_docs.rs` (files+bayat DB, files DB'siz,
+dual, db).
