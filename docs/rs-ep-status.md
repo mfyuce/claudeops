@@ -206,8 +206,8 @@ Geri alma: `front_force_proxy`ye `/api/status` + SIGHUP, ya da dosyayı silip re
 | `StatusError`, panik, kanca süresi 20 sn | |
 | `front_force_proxy` | |
 
-**copsd-ent**: `EntLocalAuth` her zaman takılı olduğundan rota KAYDEDİLMEZ (`ent_multi_user` kapalıyken de). Canlı ön
-sunucu bugün `copsd-ent`: bu dilim canlıda bu nedenle (ve etkinleştirme dosyası olmadığı için) yerel cevap VERMEZ.
+**copsd-ent**: `ent_multi_user` kapalıyken `EntLocalAuth` takılmaz, rota KAYDEDİLİR (bölüm 8'de izole ölçüldü; önceki
+"her zaman takılı" cümlesi yanlıştı). Açıkken kaydedilmez. Canlıda yerel cevap, etkinleştirme dosyası olmadığı için YOK.
 
 ### Süreç başına tek örnekler
 
@@ -244,3 +244,34 @@ yalnız zamana bağlı alanlar (`disk_clean.free_bytes`, `model_usage.at`, `diag
 **Bütçe tutmuyor**: iki tarafın süresini de 300 ms CPU örneklemesi (`CPU_SAMPLE`) belirliyor; hedef (5 kat iyi p50) bu
 örnekleme istek içinde kaldıkça olamaz (arka plan örneklemesi ayrı iş). Tek istemcide copsd uzak satırlıda Python'dan
 7-9 ms yavaş (dilim aktarımı + yeniden serileştirme). Yerel oturum sayısı küçük: canlı büyüklükte ölçülmedi.
+
+## 8. CPU örneklemesi istek dışında + canlıya alma öncesi ölçüm (`086fd62a`)
+
+`cpu.rs`: istek son ölçümü kullanır; 1 sn'den eskiyse arka planda (tek uçuş) yenilenir; ilk istek ve 30 sn'den uzun
+aradan sonrası senkron ölçer (300 ms). Yeni açılan süreç bir sonraki yenilemeye dek `0.0`. Python değişmedi.
+Bölüm 7'deki "Bütçe tutmuyor" bu değişiklikten ÖNCEsidir.
+
+İzole koşu (`unshare`, release; 214 satır: 17 çalışan oturum + transkript, 150 kayıtlı proje, 1175 instance kaydı,
+200 dolgu süreci, 2 sahte uzak panel x 22 satır; yanıt 171 KB). Canlı veri DEĞİL (canlı 5 Ara: 196 satır, 160 KB).
+
+| p50 / en uzun (ms) | Python | copsd | oran (p50) |
+|---|---|---|---|
+| `db`, 1 istemci ardışık (n=30) | 356 / 509 | 58 / 354 | 6,1 |
+| `db`, 2 sn aralıklı (n=20) | 364 / 958 | 50 / 298 | 7,3 |
+| `db`, 8 istemci (n=40) | 1327 / 1602 | 55 / 69 | 24 |
+| `files`, 1 istemci ardışık | 362 / 707 | 76 / 561 | 4,8 |
+| `files`, 2 sn aralıklı | 363 / 1430 | 53 / 314 | 6,8 |
+| `files`, 8 istemci | 1487 / 1778 | 63 / 66 | 24 |
+| `copsd-ent`, `db`, 1 istemci | 427 / 1376 | 61 / 315 | 7,0 |
+
+- Canlı kip `db`: 5 kat bütçesi tutuyor. En uzun değer senkron ölçüm / ilk hesap.
+- copsd CPU: istek başına 55-70 ms; boşta 0. RSS 30-32 MB (`copsd-ent` aynı): 20 MB bütçesini AŞIYOR. Canlı
+  `copsd-ent` (eski sürüm, bu rota yok) 42 MB.
+- İkili: `copsd` 6,56 -> 11,15 MB; `copsd-ent` 16,25 -> 19,45 MB (çekirdek `086fd62a`, enterprise `44f790a`).
+- Parite (`cops-parity endpoints.json`, izole): 18/19 geçti; `/api/status` farkı yalnız `sessions.*.cache.age` (zaman,
+  1 sn). Listenin `dynamic` alanlarına eklenmedi.
+- Başsız Chrome copsd üzerinden paneli yükledi (214 satır, 2 uzak host düğmesi).
+- Canlı birim ortamı: `HOME`, `LANG`, `TMUX_TMPDIR`, `CLAUDEOPS_DIR` aynı; `PATH` farklı. Bakılan 15 araçta tek fark
+  `node` (web nvm 20, front `/usr/bin/node`).
+- Yapılmayan: canlı veriyle çift paritesi (etkinleştirme dosyası ve web restart ister).
+- Ölçüm betiği kapanışta takılıyor (sonuçlar yazıldıktan sonra `timeout -s KILL` ile sonlandı); nedeni incelenmedi.

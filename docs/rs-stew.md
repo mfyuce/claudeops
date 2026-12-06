@@ -1033,9 +1033,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2211 satır)
+### Python testleri (2212 satır)
 
-Test satırı özeti: 2211 satır; doğrudan açık (aşağıda `AÇIK`) 223; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2212 satır; doğrudan açık (aşağıda `AÇIK`) 223; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2979,6 +2979,7 @@ Test satırı özeti: 2211 satır; doğrudan açık (aşağıda `AÇIK`) 223; pa
 | `test_steward_tbd387_small.AskGateSummaryTest.test_applied_shadow_record_counted_once` | prompts::p_clip, report::p_ask_gate_lines |
 | `test_steward_tbd_file_questions.Parse.test_three_patterns_only_open` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tbd_questions.open_items`: proje TOBEDECIDED.md ayrıştırma; yalnız Python modülü (tick uygulama katmanı), iz T10 |
 | `test_steward_tbd_file_questions.Parse.test_closed_by_other_line` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tbd_questions.open_items`: proje TOBEDECIDED.md ayrıştırma; yalnız Python modülü (tick uygulama katmanı), iz T10 |
+| `test_steward_tbd_file_questions.Parse.test_owner_approved_item_awaiting_writing_is_not_open` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tbd_questions.open_items`: proje TOBEDECIDED.md ayrıştırma; yalnız Python modülü (tick uygulama katmanı), iz T10 |
 | `test_steward_tbd_file_questions.Parse.test_question_text_starts_with_ref` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tbd_questions.open_items`: proje TOBEDECIDED.md ayrıştırma; yalnız Python modülü (tick uygulama katmanı), iz T10 |
 | `test_steward_tbd_file_questions.Sync.test_once_per_item_silent_and_outside_limits` | AÇIK (taşınmadı ya da kısmen): `tbd_questions.sync` uygulama katmanı (iz T10); açık dosya sorusunu özet/devir/birleştirmeden dışlayan Rust süzgecinin parite vektörü yok |
 | `test_steward_tbd_file_questions.Sync.test_shared_file_asked_once_and_without_recommendation_skipped` | AÇIK (taşınmadı ya da kısmen): `tbd_questions.sync` uygulama katmanı (iz T10); açık dosya sorusunu özet/devir/birleştirmeden dışlayan Rust süzgecinin parite vektörü yok |
