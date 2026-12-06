@@ -4,6 +4,7 @@
 
 pub mod compare;
 pub mod config;
+pub mod effects;
 
 use bytes::Bytes;
 use compare::Diff;
