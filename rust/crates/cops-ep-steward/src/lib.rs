@@ -12,6 +12,7 @@ pub mod lists;
 pub mod log;
 pub mod logwrite;
 pub mod post;
+pub mod posthook;
 pub mod quota;
 pub mod review;
 pub mod reviewfiles;

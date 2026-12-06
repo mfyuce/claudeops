@@ -320,3 +320,13 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 - `tests/post_d.rs`: 13 `skip` senaryosu x 3 kip + `d_plus_ignores_other_paths`; Rust dual okumasında dosyayı DB'ye aynalar, `.lock` ve `diag.log` oluşabilir: parite
   karşılaştırması bunları yok sayar.
 - **Sıradaki:** `service/add` (`sj.add_service`: `valid_name`, `validate_url` = `urlsplit` eşi, token dosyası `abspath`/`isfile`, `ownership_index` + `reserved_reason`, `ownership_lock`).
+
+## 19. C4 copsd'ye bağlandı (rsstew, 6 Ara; C0 `fc521447` + C3 `21b4abef` dala alındı)
+
+- `cops-ep-steward::posthook::StewardPostHook` (`RouteTable::post`, `may_pass_body`) D sınıfı 8 POST yolunu üstlenir; `copsd::routes::register_steward_post`.
+  **VARSAYILAN KAPALI**: durum dizininde `front_steward_post_local` varsa (açılışta bakılır) ve çok kullanıcı değilken kaydedilir. Yazma kipinde AYRI `StateDocs`
+  (copsd `docs`u salt okuma, R2); Python ile aynı `flock`. Yanıt `ok: true` ise `ctx.wake` (`/ws` uyanır).
+- Python'a bırakılanlar: gövde hatası/büyük gövde (>64 KiB), geçersiz JSON, nesne olmayan gövde, `X-Cops-Fwd*`, `post::handle` `None`. Boş gövde = `{}`.
+- Geri dönüş: dosyayı sil + restart, ya da `front_force_proxy`ye `/api/steward/<uç>` + SIGHUP. Canlıya alma copsdev'in (dosyayı o oluşturur).
+- Testler: `copsd/tests/steward_post_route.rs` (6). Kapı: 226 test yeşil, clippy `-D warnings` temiz.
+- Açık: `skip` bağlanmadı (çözücü `_resolved_local_name` için copsd'de canlı oturum taraması yok); `service/add` saf kısmı yazılmadı.
