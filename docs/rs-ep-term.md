@@ -402,7 +402,15 @@ Akış: sekme `/?token=` ile açıldı, Çalışan sekmesinde `qqb2bbr` satırı
 
 ## Kabul koşuları
 
-(kapı sonucu aşağıda, `gate-b2b.sh`)
+Kapı betiği `~/.claude/claudeops/backups/gates/rstmux/gate-b2b.sh` (`gate-b4.sh` kopyası + Python tam paketi; günlükler aynı dizinde
+`b2b-*`; `CARGO_TARGET_DIR=~/.cargo-target/rs-tmux`, `CARGO_INCREMENTAL=0`). Sonuçlar (6 Ara, tek tam koşu, commit `81a0d8e5`):
+
+- `cargo test --workspace --no-fail-fast`: 1593 geçti, 0 kaldı, 3 yok sayıldı. `cargo test -p copsd`: 48 geçti, 0 kaldı, 1 yok sayıldı.
+- `clippy --workspace --all-targets -D warnings` temiz, `fmt --check` temiz.
+- Eşlemeler `--check`: steward, procscan, review, hosts dördü de temiz (Python dosyası değişmedi, eşleme tabloları yeniden üretilmedi).
+- `cargo tree -e features -i serde_json -p copsd`: `preserve_order` 0 satır (R1).
+- `cargo build --release -p copsd`: 11 682 632 bayt (canlıdaki `main` ikilisi 11 135 336; +547 296, `tokio-tungstenite` + WS kodu).
+- Python tam paket (`cd py && python3 -m unittest discover -s tests`): 7105 test, OK (23 atlandı), 601 sn.
 
 ## Canlıya alma ve geri dönüş (cops yapacak)
 
