@@ -240,3 +240,17 @@ yazılan belgeler (dosyalar, `.lock` içeriksiz, `diag.log` yalnız varlık, dua
 `python_side_is_deterministic` (açık) vektörlerin Python tarafını, `unknown_steward_passes_without_writing` Python'a bırakma sözleşmesini
 doğrular. `d_class_parity_with_python` `#[ignore]` ve KIRMIZI (`post::handle` hep `None`): `cargo test -p cops-ep-steward --test post_d -- --ignored`.
 Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, `cops-proxy`ye dokunulmaz.
+
+## 14. C4 kararları (cops, 7 Ara 18:3x; sahip adına)
+
+- **(a) Log tekilleştirme:** eşi `cops-ep-steward` içinde yaşar (`cops-steward-core`a BAĞLANMAZ, B0 kararı sürer). Süreç başına bellek içi
+  küme (Python `_LOG_SEEN` ile aynı anahtar `(log, event, name|project)`, içerik özeti sha1 ilk 16 hane, pencere `LOG_DEDUP_SECONDS`,
+  `LOG_DEDUP_EXEMPT` ve `*denied` olayları hep yazılır, 4000 kayıt sınırı). Python `_log_dedup` ile PARİTE testi (aynı olay dizisi,
+  aynı yazılan/bastırılan satırlar ve `repeated`/`repeated_prev` alanları). Python ve copsd AYRI süreç: süreçler arası tekrar satır
+  olabilir; KABUL (tekilleştirme yalnız günlük gürültüsü içindir, denetim izi değildir).
+- **(b) Özet önbelleği bayatlığı KABUL DEĞİL:** sahip panelde "temizle" deyince eski listeyi görürse "çalışmadı" sanır. Python `list`/`summary`
+  5 sn önbelleği belgenin sürümüne bağlanır (DB kipinde `user_version`/satır sürümü, dosya kipinde `stat` mtime+boyut), ucuz `stat` ile
+  geçersiz kılınır: Rust yazınca bir sonraki okuma tazeler. Bu bir Python `fix:` (yeni uç YOK, Y3'ün istisnası). Olmuyorsa ölç, nedenini
+  yaz, sonra 5 sn tartışılır. Henüz YAPILMADI (bağlam eşiği).
+- **(3)** `service/add` D+ (sahiplik indeksi ister), **(4)** bozuk depo ve bilinmeyen kimlik Python'da kalır: ONAYLI.
+- Kodlama sırası değişmedi: C0 (rstmux) + C3 sonrası; o güne dek `copsd`e bağlama ve `cops-proxy` dokunuşu YOK.
