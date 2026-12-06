@@ -1,0 +1,24 @@
+{
+  "defaults": {"ignore": ["server_started_at"]},
+  "requests": [
+    {"name": "B3a uzak cli durumu", "path": "/api/cli/status?host=yuhem&lang=en", "expect": "local", "dynamic": ["clis"]},
+    {"name": "B3a uzak ucli checks-mode", "path": "/api/ucli/checks-mode?host=yuhem&name=qqb3ayok", "expect": "local"},
+    {"name": "B3a uzak ucli checks", "path": "/api/ucli/checks?host=yuhem", "expect": "local"},
+    {"name": "B3a uzak ucli metrik", "path": "/api/ucli/metrics?host=yuhem&name=qqb3ayok&limit=1", "expect": "local"},
+    {"name": "B3a uzak ucli metrik oturumları", "path": "/api/ucli/metrics/sessions?host=yuhem&since=0", "expect": "local"},
+    {"name": "B3a uzak ucli kıyas", "path": "/api/ucli/compare?host=yuhem&since=0", "expect": "local"},
+    {"name": "B3a uzak oturum kayıtları", "path": "/api/instances?host=yuhem&lang=en", "expect": "local", "unordered": ["instances"]},
+    {"name": "B3a uzak terminal (olmayan oturum, lite)", "path": "/api/term/output?host=yuhem&name=qqb3ayok&lite=1", "expect": "local"},
+    {"name": "B3a uzak terminal (ad yok: 400)", "path": "/api/term/output?host=yuhem&lang=en", "expect": "local"},
+    {"name": "B3a uzak grafik oturum", "path": "/api/session/graphical?host=yuhem", "expect": "local"},
+    {"name": "B3a uzak oturum olguları", "path": "/api/session/facts?host=yuhem&names=qqb3ayok", "expect": "local"},
+    {"name": "B3a uzak terminal geçmişi", "path": "/api/term/history?host=yuhem&name=qqb3ayok&start=-5&end=0", "expect": "local"},
+    {"name": "B3a uzak terminal geçmişi (sayı değil: 400)", "path": "/api/term/history?host=yuhem&name=qqb3ayok&start=x&end=0", "expect": "local"},
+    {"name": "B3a uzak sohbet", "path": "/api/term/chat?host=yuhem&name=qqb3ayok&since=0", "expect": "local"},
+    {"name": "B3a uzak dosya listesi", "path": "/api/files/list?host=yuhem&name=qqb3ayok", "expect": "local"},
+    {"name": "B3a uzak dosya okuma (yol yok: 400)", "path": "/api/files/read?host=yuhem&name=qqb3ayok", "expect": "local"},
+    {"name": "B3a uzak dosya okuma", "path": "/api/files/read?host=yuhem&name=qqb3ayok&path=x", "expect": "local"},
+    {"name": "B3a uzak indirme (olmayan oturum)", "path": "/api/files/download?host=yuhem&name=qqb3ayok&path=x", "expect": "local"},
+    {"name": "B3a kayıtsız host", "path": "/api/files/list?host=qqb3ayokhost&name=x", "expect": "local"}
+  ]
+}
