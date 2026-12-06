@@ -24,8 +24,8 @@ _STARTS = (
     (re.compile(r"^## #(\d+) "), "TBD#{}"),
 )
 _CLOSED_RE = re.compile(r"~~|✅|[Ss]oru yok|SORU YOK|CEVAPLAN|[Cc]evaplandı|\bCevap(?: \(|:)|KAPANDI|Kapandı|\bKARAR\b|DECIDED|\b[Aa]nswered\b|ANSWERED|CLOSED|"
-                        r"Sahip cevabı")
-_ASKS_RE = re.compile(r"Öneri|Recommend")         # öneri yazılmamış madde belirsiz sayılır
+                        r"Sahip cevabı|ONAYLI|[Oo]naylı|ONAYLANDI|[Oo]naylandı|YAZIM BEKL|[Aa]pproved")
+_ASKS_RE = re.compile(r"Öneri|Recommend")         # öneri yazılmamış madde belirsiz sayılır; sahip onayı işaretli madde (ÖNERİ ONAYLI, YAZIM BEKLİYOR) cevaplanmıştır
 
 
 class Item(NamedTuple):

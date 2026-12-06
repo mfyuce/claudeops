@@ -55,6 +55,11 @@ class Parse(unittest.TestCase):
     def test_closed_by_other_line(self):
         self.assertEqual(self.refs(FAIZ + "\n## #47 not\nTBD#46 KAPANDI: eklendi.\n"), [])
 
+    def test_owner_approved_item_awaiting_writing_is_not_open(self):
+        doc = ("1. ONERI ONAYLI (sahip 6 Ara), YAZIM BEKLIYOR: **Sheet cells.** (a) write (b) skip. Recommend: a.\n"
+               "2. **Late final:** (a) accept (b) reject. Recommend: a.\n")
+        self.assertEqual(self.refs(doc), ["madde 2"])
+
     def test_question_text_starts_with_ref(self):
         self.assertTrue(tq.open_items(KULTUR)[1].text.startswith("[TOBEDECIDED Q37] "))
 
