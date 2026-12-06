@@ -383,6 +383,16 @@ where
         mounts,
         token: cops_auth::Token::from_file(&tok_path),
     });
+    // C3: `/ws` Rust'ta ise (`front_ws_local`) Python'a aktarılan başarılı mutasyon POST'ları yayını uyandırır.
+    let wake = std::sync::Arc::new(cops_proxy::gate::Wake::default());
+    let proxy = if state_dir()
+        .join(cops_ep_status::wsstatus::ACTIVATION_FILE)
+        .is_file()
+    {
+        proxy.with_waker(wake.clone())
+    } else {
+        proxy
+    };
     // Kancalar rota tablosundan ÖNCE: yerel uç yetki kancası takılıysa (çok kullanıcı) terminal uçları yalnız tam adı çözer.
     let h = hooks(Ctx {
         upstream: up,
@@ -398,6 +408,7 @@ where
         eprintln!("copsd: tmux soketi: {sock}");
         rctx.tmux = cops_tmux::Tmux::with_socket(sock);
     }
+    rctx.wake = wake;
     rctx.multi_user = h.local_auth.is_some();
     rctx.status = arg("--dist").map(|d| routes::StatusWiring {
         upstream: up,

@@ -361,3 +361,56 @@ impl Gate {
         Decision::Allow(p)
     }
 }
+
+/// C3 (dalga 3): Python'a aktarılan mutasyon POST'u başarılı olunca `/ws` yayınını uyandırır (Python `notify_status_changed`in
+/// dışarıdan karşılığı). Uyandırma yalnız ipucudur: fazladan çağrı yalnız bir yeniden hesap demektir.
+pub trait WakeSink: Send + Sync {
+    fn wake(&self);
+}
+
+/// Birleşen (en çok bir bekleyen) uyandırma; tüketici [`Wake::notified`] ile bekler.
+#[derive(Default, Debug)]
+pub struct Wake(tokio::sync::Notify);
+
+impl Wake {
+    pub async fn notified(&self) {
+        self.0.notified().await;
+    }
+}
+
+impl WakeSink for Wake {
+    fn wake(&self) {
+        self.0.notify_one();
+    }
+}
+
+/// Python'un `_json_notify` çağırmadığı, yüksek frekanslı ya da mutasyon olmayan POST önekleri/yolları: bunlarda gövde
+/// okunmaz, uyandırma yok.
+const NO_WAKE: [&str; 9] = [
+    "/api/term/input",
+    "/api/term/key",
+    "/api/term/raw",
+    "/api/term/resize",
+    "/api/term/set-mode",
+    "/api/ws-ticket",
+    "/api/files/",
+    "/api/metrics/",
+    "/api/layout",
+];
+
+/// Yanıt gövdesi bu sınırı aşarsa (ya da uzunluğu bilinmiyorsa) hiç okunmaz.
+pub const WAKE_BODY_LIMIT: usize = 64 * 1024;
+
+/// Bu POST yolunun yanıtına bakılır mı.
+pub fn wake_path(path: &str) -> bool {
+    path.starts_with("/api/") && !NO_WAKE.iter().any(|p| path.starts_with(p))
+}
+
+/// Gövde üst düzey nesne ve `"ok": true mı (Python `result.get("ok")` doğruluk değeri: yalnız `true` sayılır; sayı/metin
+/// doğruları Python'da da `ok` olurdu ama bu uçlar `bool` yazar).
+pub fn body_is_ok(body: &[u8]) -> bool {
+    matches!(
+        serde_json::from_slice::<serde_json::Value>(body),
+        Ok(serde_json::Value::Object(m)) if m.get("ok") == Some(&serde_json::Value::Bool(true))
+    )
+}

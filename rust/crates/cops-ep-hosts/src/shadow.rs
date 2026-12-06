@@ -9,12 +9,15 @@ use cops_hosts::federation::{Federation, HostSource, Running};
 use cops_hosts::{HostClient, HostRecord};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
 use serde_json::{json, Value};
+use std::collections::HashSet;
 use std::path::Path;
 use std::sync::Arc;
 use std::time::Duration;
 
 pub const SHADOW_FILE: &str = "front_poller_shadow";
 pub const SHADOW_PATH: &str = "/api/front/poller-shadow";
+/// Poller son turu bundan eskiyse uzak satırlar Rust'tan sunulmaz (Python poller 3 sn; takılma eşiği 90 sn, burada sıkı).
+const FRESH: Duration = Duration::from_secs(20);
 
 /// `hosts.json` salt okuma kaynağı; kayıt değişikliği (`promote`) bilerek YOK.
 struct ReadOnlySource(Arc<dyn HostsSource>);
@@ -49,6 +52,31 @@ impl Shadow {
         let fed = Federation::new(Arc::new(client), Arc::new(ReadOnlySource(hosts)));
         let running = fed.start();
         Shadow { fed, running }
+    }
+
+    /// D2a-4: Python `merge_status`ın boş yüke uygulanmışı (`{sessions, closed, retired, hosts}`), YALNIZ Rust önbelleğinden.
+    /// `None` = güvenilmez: poller canlı değil / son tur [`FRESH`]ten eski / kayıtlı bir host henüz hiç yoklanmadı (Python
+    /// cevaplasın). Böylece gölge bozulunca `/api/status` kendiliğinden Python verisine döner.
+    pub fn remote_rows(&self, open_mirrors: &HashSet<String>, by_cwd: bool) -> Option<Value> {
+        let h = self.fed.poller_health(&self.running);
+        if !h.alive || h.age.is_none_or(|a| a > FRESH) {
+            return None;
+        }
+        let hosts = self.fed.source.load();
+        if hosts
+            .iter()
+            .any(|r| self.fed.book.cached(&r.name).is_none())
+        {
+            return None;
+        }
+        let mut payload = serde_json::Map::new();
+        for k in ["sessions", "closed", "retired"] {
+            payload.insert(k.into(), Value::Array(Vec::new()));
+        }
+        self.fed
+            .book
+            .merge_status(&mut payload, &hosts, Some(open_mirrors), by_cwd);
+        Some(Value::Object(payload))
     }
 
     /// Kimlik bilgisiz özet (`full` = oturum/kapalı/emekli satırları da). `sessions_digest` karşılaştırma içindir.
@@ -146,6 +174,7 @@ mod tests {
     use super::*;
     use crate::FixedHosts;
     use cops_hosts::status::HostStatus;
+    use std::collections::HashSet;
 
     #[tokio::test]
     async fn view_has_no_secrets_and_never_writes() {
@@ -173,5 +202,51 @@ mod tests {
         }
         // promote hiçbir şey yapmaz
         ReadOnlySource(Arc::new(FixedHosts(vec![]))).promote("h1", "http://x");
+    }
+
+    #[tokio::test]
+    async fn remote_rows_only_when_fresh_and_complete() {
+        let rec = |n: &str| {
+            HostRecord::from_value(
+                &json!({"name": n, "base_url": "http://127.0.0.1:9", "token": "T"}),
+            )
+            .unwrap()
+        };
+        let shadow = Shadow::start(Arc::new(FixedHosts(vec![rec("h1"), rec("h2")])));
+        let open: HashSet<String> = ["h1:a".to_string()].into();
+        // poller turu bitene dek (age yok) ve h1/h2 önbelleği yokken Python'a bırakılır
+        assert!(shadow.remote_rows(&open, false).is_none());
+        for _ in 0..50 {
+            if shadow.fed.poller_health(&shadow.running).age.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let ok = |name: &str, host: &str| HostStatus {
+            ok: true,
+            sessions: vec![json!({"name": name, "cwd": "/w", "host": host})],
+            closed: vec![json!({"name": "c", "host": host})],
+            cli_list: vec![json!("claude")],
+            build_running: Some("abc".into()),
+            ..HostStatus::default()
+        };
+        shadow.fed.book.record("h1", ok("a", "h1"), 100.0);
+        // h2 hiç yoklanmadı/başarısız önbellekte olabilir: yalnız h1 tam olsa da h2 satırı "not polled yet" ya da hata gösterir;
+        // kaynak YALNIZ tüm kayıtlı hostların önbelleği varsa verilir.
+        if shadow.fed.book.cached("h2").is_none() {
+            assert!(shadow.remote_rows(&open, false).is_none());
+        }
+        shadow.fed.book.record("h2", ok("b", "h2"), 100.0);
+        let v = shadow.remote_rows(&open, false).expect("tam ve taze");
+        let rows = v["sessions"].as_array().unwrap();
+        assert_eq!(rows.len(), 2);
+        assert_eq!(rows[0]["name"], "a");
+        assert_eq!(rows[0]["mirror_open"], true);
+        assert_eq!(rows[1]["mirror_open"], false);
+        assert_eq!(v["closed"].as_array().unwrap().len(), 2);
+        let hosts = v["hosts"].as_array().unwrap();
+        assert_eq!(hosts[0]["name"], "h1");
+        assert_eq!(hosts[0]["build_running"], "abc");
+        assert!(!v.to_string().contains("\"T\""));
     }
 }

@@ -52,6 +52,7 @@ async fn main() {
         path_env: std::env::var_os("PATH"),
         diag_log: std::path::PathBuf::from("/dev/null"),
         slice: Arc::new(Fake(slice.as_bytes().to_vec())),
+        remote: None,
     })
     .map_err(|e| e.to_string())
     .unwrap();

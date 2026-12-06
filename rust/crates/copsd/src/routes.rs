@@ -47,6 +47,68 @@ pub struct RouteCtx {
     pub status: Option<StatusWiring>,
     /// B2b: `/ws/term` + `POST /api/ws-ticket` (yalnız tek kullanıcı kipinde kaydedilir: [`ws_tickets_owned`]).
     pub ws: WsWiring,
+    /// C3: Python yanıtlarından gelen `/ws` uyandırması (vekil [`cops_proxy::Proxy::with_waker`] ile aynı nesne).
+    pub wake: Arc<cops_proxy::gate::Wake>,
+    /// B3b-1: süreç başına TEK gölge yoklayıcı (hem `/api/front/poller-shadow` hem D2a-4 uzak satırları kullanır).
+    pub shadow: Arc<ShadowCell>,
+}
+
+/// Gölge yoklayıcının tembel, tek seferlik kurulumu.
+#[derive(Default)]
+pub struct ShadowCell(std::sync::OnceLock<Option<Arc<cops_ep_hosts::shadow::Shadow>>>);
+
+impl std::fmt::Debug for ShadowCell {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "ShadowCell({})",
+            self.0.get().is_some_and(Option::is_some)
+        )
+    }
+}
+
+/// Gölge yoklayıcı: `front_poller_shadow` varken, tek kullanıcıda ve imzalı iletim dosyaları YOKken (imzacı B3a-2).
+fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
+    ctx.shadow
+        .0
+        .get_or_init(|| {
+            if !cops_ep_hosts::shadow::enabled(&ctx.state_dir) {
+                return None;
+            }
+            if ctx.multi_user {
+                eprintln!("copsd: poller gölgesi kapalı: yerel uç yetki kancası takılı");
+                return None;
+            }
+            if cops_ep_hosts::fwd_present(&ctx.state_dir) {
+                eprintln!(
+                    "copsd: poller gölgesi kapalı: imzalı iletim dosyaları var (imzacı B3a-2)"
+                );
+                return None;
+            }
+            let hosts = Arc::new(cops_ep_hosts::StateHosts {
+                docs: ctx.state.clone(),
+                path: ctx.state_dir.join("hosts.json"),
+            });
+            Some(Arc::new(cops_ep_hosts::shadow::Shadow::start(hosts)))
+        })
+        .clone()
+}
+
+/// [`cops_ep_status::RemoteRows`] bağdaştırıcısı: gölge önbelleğinden `merge_status`.
+struct ShadowRemote(Arc<cops_ep_hosts::shadow::Shadow>);
+
+impl cops_ep_status::RemoteRows for ShadowRemote {
+    fn rows(
+        &self,
+        open_mirrors: &std::collections::HashSet<String>,
+        by_cwd: bool,
+    ) -> Option<cops_state::Map> {
+        let v = self.0.remote_rows(open_mirrors, by_cwd)?;
+        match cops_state::Json::parse(&v.to_string()).ok()? {
+            cops_state::Json::Object(m) => Some(m),
+            _ => None,
+        }
+    }
 }
 
 /// [`RouteCtx::ws`]: bilet deposu (süreç başına TEK; vekil köprüsü de bunu kullanır), panel token dosyası, Python iç portu.
@@ -110,6 +172,8 @@ impl RouteCtx {
             tmux: cops_tmux::Tmux::cops(),
             multi_user: false,
             status: None,
+            wake: Arc::default(),
+            shadow: Arc::default(),
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),
@@ -236,6 +300,17 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
     let (Some(w), Some(home)) = (&ctx.status, ctx.env.home.as_deref()) else {
         return refuse("--dist ya da HOME yok");
     };
+    // D2a-4: uzak satırlar Rust önbelleğinden (yalnız gölge açıkken ve `front_status_remote` varken; taze değilse Python dilimi).
+    let remote: Option<Arc<dyn cops_ep_status::RemoteRows>> = ctx
+        .state_dir
+        .join(cops_ep_status::REMOTE_FILE)
+        .is_file()
+        .then(|| shadow_of(ctx))
+        .flatten()
+        .map(|s| Arc::new(ShadowRemote(s)) as Arc<dyn cops_ep_status::RemoteRows>);
+    if remote.is_some() {
+        eprintln!("copsd: /api/status uzak satırları Rust önbelleğinden (D2a-4)");
+    }
     let hook = cops_ep_status::StatusHook::new(cops_ep_status::StatusConfig {
         docs: ctx.state.clone(),
         home: home.to_string(),
@@ -251,14 +326,52 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
             std::env::var_os("CLAUDEOPS_DIAG_LOG"),
         ),
         slice: Arc::new(PySlice(w.clone())),
+        remote,
     });
     match hook {
         // `get`: kimliği vekil denetler (yetkisiz 401, diğer yerel uçlar gibi); `may_pass` yalnız bu kayıt türünde işler
         Ok(h) => {
-            table.get(cops_ep_status::STATUS_PATH, Arc::new(h));
+            let h = Arc::new(h);
+            table.get(cops_ep_status::STATUS_PATH, h.clone());
+            register_status_ws(table, ctx, h);
         }
         Err(why) => refuse(why),
     }
+}
+
+/// D2a-5: `GET /ws` (fleet durum yayını). YALNIZ [`cops_ep_status::wsstatus::ACTIVATION_FILE`] varken (açılışta bakılır) ve
+/// çok kullanıcıda DEĞİLKEN (K3 süzgeci Rust'ta yok). Yayın gövdesi `/api/status` kancasının AYNI hesabıdır (eşzamanlı istekler
+/// tek hesabı paylaşır); C3 uyandırması `ctx.wake` (vekil Python yanıtlarından besler).
+fn register_status_ws(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+    status: Arc<cops_ep_status::StatusHook>,
+) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_status::wsstatus::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    if !ws_tickets_owned(ctx) {
+        return eprintln!("copsd: /ws Python'da: yerel uç yetki kancası takılı");
+    }
+    let mut cfg = cops_ep_term::ws::WsCfg::new(
+        cops_ep_term::Term::new(Box::new(cops_ep_term::NoSessions), ctx.tmux.clone()),
+        ctx.ws.tickets.clone(),
+        cops_auth::Token::from_file(&ctx.ws.token_file),
+    );
+    cfg.python = ctx.ws.python.clone();
+    table.ws(
+        cops_ep_status::wsstatus::WS_PATH,
+        Arc::new(cops_ep_status::wsstatus::WsStatusHook::new(
+            Arc::new(cfg),
+            status,
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: /ws (D2a-5) Rust'ta");
 }
 
 /// C1 (`index::IndexHook`): `GET /` panel index.html. `--dist` yokken ya da çok kullanıcıda (yetki kancası takılı: Python
@@ -323,7 +436,6 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
         }),
         state_dir: ctx.state_dir.clone(),
     });
-    register_poller_shadow(table, ctx, cfg.hosts.clone());
     for ep in cops_ep_hosts::Endpoint::ALL {
         let hook = Arc::new(cops_ep_hosts::RemoteHook::new(ep, cfg.clone()));
         if ep.has_local_hook() {
@@ -338,21 +450,9 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
     );
 }
 
-/// B3b-1: gölge yoklayıcı (`docs/rs-ep-status.md` §13). YALNIZ `front_poller_shadow` varken; yazmaz, Python poller sürer.
-fn register_poller_shadow(
-    table: &mut RouteTable,
-    ctx: &RouteCtx,
-    hosts: Arc<dyn cops_ep_hosts::HostsSource>,
-) {
-    if !cops_ep_hosts::shadow::enabled(&ctx.state_dir) {
-        return;
-    }
-    if cops_ep_hosts::fwd_present(&ctx.state_dir) {
-        return eprintln!(
-            "copsd: poller gölgesi kapalı: imzalı iletim dosyaları var (imzacı B3a-2)"
-        );
-    }
-    let shadow = Arc::new(cops_ep_hosts::shadow::Shadow::start(hosts));
+/// B3b-1: gölge yoklayıcının görünüm ucu (`docs/rs-ep-status.md` §13). Yazmaz, Python poller sürer.
+fn register_poller_shadow(table: &mut RouteTable, ctx: &RouteCtx) {
+    let Some(shadow) = shadow_of(ctx) else { return };
     table.get(
         cops_ep_hosts::shadow::SHADOW_PATH,
         Arc::new(cops_ep_hosts::shadow::ShadowHook::new(shadow)),
@@ -399,4 +499,5 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         Arc::new(cops_ep_state::DiagLogHook::new(diag)),
     );
     register_hosts(table, ctx);
+    register_poller_shadow(table, ctx);
 }

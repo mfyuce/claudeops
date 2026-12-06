@@ -997,3 +997,22 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 | `_db_stamp`, `_FALLBACKS` (statedocs.py), `Store._doc_stamp`, `_db_cache` (instances.py) | statedocs.rs::{db_stamp, DbStamp, State.fallbacks}, store.rs::doc_stamp, instances.rs::load_db | parity_instances.rs::load_db_cache_follows_row_stamp; statedocs.rs::db_stamp_refused_when_dirty_or_not_db | tamam |
 | `_consumed_path`, `_consumed`, `_mark_consumed` (ucli_approval.py), `_run_resume` (ucli_client.py), `test_ucli_approval_consumed.py` (3) | | | kapsam dışı: ucli onay kaydı bu izin modülü değil |
 | `test_state_instances_db_version_cache.py` (5) | instances.rs::load_db | isabet, değişim, sil+yaz, düşen okuma, kopya: load_db_cache_follows_row_stamp; kirli ayna: db_stamp_refused_when_dirty_or_not_db | tamam |
+
+## Devir 6 Ara 20:00 (rsstate, bağlam 333K)
+
+**Bitenler** (hepsi `rs/state`, iki remote'ta; canlıya alma copsdev'de):
+- `7f466fe9` RSS düzeltmesi: `/api/status` `periodic_state.json`ı akıtarak okur (`topkeys.rs`), VmHWM 142 -> 31 MB, RssAnon 122 -> 16 MB (`docs/rs-ep-status.md` §12).
+- `cddbed1a` B3b-0 ölçüm + B3b-1 gölge yoklayıcı (`front_poller_shadow`, `/api/front/poller-shadow`, `scripts/poller-shadow-compare.py`), serde_json `float_roundtrip` (1 ULP kayması) (§13).
+- Son commit (bu devirle birlikte): D2a-4 (`front_status_remote`, `RemoteRows`, `Shadow::remote_rows`), D2a-5 (`front_ws_local`, `cops-ep-status::wsstatus`, `tests/ws_status.rs`), C3 (`cops-proxy` `Proxy::with_waker`, `gate::{Wake, WakeSink}`, `tests/wake_bridge.rs`). Üçü de KODDA, canlıda KAPALI (§14). **D2a-5 B3b-2'ye bağlı DEĞİL** (neden §14 başı): B3b-2'nin 24 saatlik gözlemi D2a-5/C3'ü bekletmez.
+
+**Sıradaki iş (sırayla):**
+1. copsdev birleştirir (TODO'da madde var) ve §14.4 canlı kabulünü yapar: önce `front_poller_shadow` >= 24 sa + `scripts/poller-shadow-compare.py`, sonra `front_status_remote`, sonra `front_ws_local` (başsız tarayıcı, `POST /api/edit` sonrası <= 1 sn, 8 sekme CPU/RSS).
+2. Gölge 24 sa tutarlıysa B3b-2: Python poller kapanır, `hosts.json` tek yazarı copsd (adres terfisi dahil), Python `get_cached` iç uçtan okur (§9.2 madde 3). Başlamadan `origin/main`i al.
+3. C6a (rsproc'a verildi, bende DEĞİL). C3'ü rsstew (C4) ve rsprov (C5a) kullanır: birleşme sonrası `ctx.wake` / `with_waker`.
+4. Açık küçük: `/ws` için 8 sekme CPU/RSS ölçümü ve telefon genişliği yapılmadı; kalan 16 MB `RssAnon` kalem dökümü ölçülmedi (`examples/rss_probe.rs`); `periodic_state.json` 19,5 MB (`chat_backup.manifest`) Python tarafında ayrı dosyaya taşınmalı (TODO'da).
+
+**Bekleyenler:** copsdev birleştirme + canlı kabul; sahip kararı gerektiren yok. B3b-2 gölgenin 24 sa gözlemine bağlı.
+
+**Yasaklar / tuzaklar:** `pkill` yok (arka plan beklemesinde `pgrep -f` kendini eşler: `Monitor` + kapının kendi `.out` satırına bak); canlı sürece/`hosts.json`a yazma yok (gölge salt okuma); Python'a yeni kod yok (commit-gate); `register_status` bloğunu düzenlerken `register_index`i silme (bir kez düştü, geri eklendi); derleme `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, hedef `~/.cargo-target/rs-state`, iş bitince sil; disk %92-93'te yeni derleme yok.
+
+**Kapı:** `~/.cargo-target/rs-state/gate-logs/gate-c3.sh` (fmt, clippy `-D warnings`, `cargo test --workspace --no-fail-fast`, dört eşleme denetimi); hedef dizin silinince betik de gider (içerik: bu satırlar `cargo fmt --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace --no-fail-fast; python3 -I .../map.py --check` x4, bkz. `rs-ep-status.md` kapı notları). Ölçüm araçları: `cops-ep-status/examples/rss_probe.rs`, `cops-ep-hosts/examples/shadow_probe.rs` (canlı durum dizinini SALT okur).

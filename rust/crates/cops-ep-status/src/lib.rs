@@ -18,6 +18,7 @@ mod root;
 mod serve;
 mod topkeys;
 mod usage;
+pub mod wsstatus;
 
 pub use docs::{orch_draft, orch_recent, snapshot_info};
 pub use enrich::context_threshold;
@@ -27,8 +28,8 @@ pub use model_usage::ModelUsage;
 pub use periodic::{disk_summary, orphan_summary, root_disk_usage, DiskUsage};
 pub use root::{root_slice, RootSources};
 pub use serve::{
-    query_is_local, SliceSource, StatusConfig, StatusHook, ACTIVATION_FILE, REFUSAL_TTL,
-    SLICE_PATH, STATUS_PATH,
+    query_is_local, RemoteRows, SliceSource, StatusConfig, StatusHook, ACTIVATION_FILE,
+    REFUSAL_TTL, REMOTE_FILE, SLICE_PATH, STATUS_PATH,
 };
 pub use usage::usage_state;
 

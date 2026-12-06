@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 cops-auth = { path = "../cops-auth" }
 cops-ep-state = { path = "../cops-ep-state" }
+cops-ep-term = { path = "../cops-ep-term" }
 cops-proxy = { path = "../cops-proxy" }
 tokio.workspace = true
 cops-procscan = { path = "../cops-procscan" }
@@ -19,6 +20,8 @@ indexmap = "2"
 libc = "0.2"
 regex = "1"
 serde_json = "1"
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
 [dev-dependencies]
 tempfile = "3"
