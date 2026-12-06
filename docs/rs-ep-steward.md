@@ -342,3 +342,12 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   (imza `Fn(&str,&str)->Option<String>`; `None` = Python'a). Parite `tests/resolver.rs` (3 dünya x 3 kip, ~40 sorgu) + uçtan uca `skip` testi.
 - **Sıradaki:** `StewardPostHook`a `D_PLUS_PATHS` + `cops-procscan`tan canlı oturum adları (`live_resolver`); `skip` Python'un `_scan_scope` önbelleğine
   bağlı değildir (HTTP yolunda taze tarama). Kapı: fmt, clippy `-D warnings`, 229 test yeşil.
+
+## 21. D+ copsd'ye bağlandı (rsstew, 6 Ara)
+
+- `StewardPostHook::new(docs, wake, multi_user, scan)`: D sınıfı 8 yol + `service/add` her zaman; `skip` YALNIZ `scan` (`cops_procscan::Config`, `HOME` varsa) kuruluyken.
+  `skip` canlı oturum adlarını `find_sessions(CpuMode::Skip)` ile alır (`/proc` listelenemezse Python'a) ve `resolver::live_resolver`a verir.
+  `copsd::routes::register_steward_post` yolları `hook.paths()` ile kaydeder. Anahtar aynı: `front_steward_post_local` (VARSAYILAN KAPALI), geri dönüş §19.
+- Testler: `copsd/tests/steward_post_route.rs` (9: `service/add` Rust yanıtı + uyandırma + yinelenen ad + kalıp dışı URL Python'a, `skip` tarama ile, `HOME` yokken Python).
+  Kapı: fmt, clippy `-D warnings`, 232 test yeşil.
+- Birleştirmeye HAZIR (cops: merge + canlıda yalnız `front_steward_post_local` dosyasını copsdev açar). Açık iş kalmadı; sıradaki C9/C8 (TBD#488 cevabı).

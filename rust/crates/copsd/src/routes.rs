@@ -435,18 +435,24 @@ fn register_steward_post(table: &mut RouteTable, ctx: &RouteCtx) {
         StateDocs::new(StateDir::at(&ctx.state_dir))
             .with_logger(|m| eprintln!("copsd: statedocs {m}")),
     );
+    // `skip` canlı oturum çözücüsü (`find_sessions`) ister: `HOME` yoksa süreç taraması kurulamaz, `skip` Python'da kalır.
+    let scan = ctx
+        .env
+        .home
+        .as_deref()
+        .filter(|h| !h.is_empty())
+        .map(|h| cops_procscan::Config::for_dirs(std::path::Path::new(h), &ctx.state_dir));
     let hook = Arc::new(cops_ep_steward::posthook::StewardPostHook::new(
         docs,
         ctx.wake.clone(),
         ctx.multi_user,
+        scan,
     ));
-    for p in cops_ep_steward::posthook::StewardPostHook::paths() {
+    let paths = hook.paths();
+    for p in paths.iter().copied() {
         table.post(p, hook.clone());
     }
-    eprintln!(
-        "copsd: steward POST (C4) açık: {} uç",
-        cops_ep_steward::posthook::StewardPostHook::paths().len()
-    );
+    eprintln!("copsd: steward POST (C4) açık: {} uç", paths.len());
 }
 
 /// B3a-1 (`cops-ep-hosts`, `docs/rs-ep-hosts.md`): uzak `host` taşıyan GET okumaları (`GET_HOST_ROUTED_PATHS`) ve

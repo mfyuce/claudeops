@@ -7,8 +7,10 @@
 //! iletimi, [`crate::post::handle`] `None`. Yazan her yanıttan (`ok: true`) SONRA `/ws` yayını uyandırılır (Python
 //! `_json_notify`/`notify_status_changed` karşılığı; `ctx.wake`). `StateDocs` YAZMA kipindedir (copsd'nin salt okuma `docs`undan
 //! ayrı nesne); Python ile aynı `flock` dosyasını (`<kök>/.lock`) kullanır.
-use crate::post::{handle, Clock, D_PATHS};
+use crate::post::{handle, handle_plus, Clock, D_PATHS, D_PLUS_PATHS};
+use crate::resolver::live_resolver;
 use cops_auth::authz::{BoxFut, RequestView};
+use cops_procscan::{find_sessions, Config, CpuMode};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_state::{pytime, Json, StateDocs};
 use std::sync::Arc;
@@ -19,15 +21,25 @@ pub const ACTIVATION_FILE: &str = "front_steward_post_local";
 /// Python `MAX_JSON_BODY_BYTES` (2 MiB) altında: daha büyük gövde Python'a gider.
 const BODY_LIMIT: usize = 64 * 1024;
 
+/// `skip` yolu (canlı oturum çözücüsü ister: süreç taraması olmadan kaydedilmez).
+const SKIP: &str = "/api/steward/skip";
+
 pub struct StewardPostHook {
     docs: Arc<StateDocs>,
     wake: Arc<dyn WakeSink>,
     multi_user: bool,
+    /// Süreç taraması (`find_sessions(measure_cpu=False)`) yapılandırması; `None` = `skip` Python'da.
+    scan: Option<Config>,
 }
 
 impl StewardPostHook {
     /// `docs` YAZMA kipinde olmalıdır (salt okumaysa panik: yanlış bağlama açılışta görünür).
-    pub fn new(docs: Arc<StateDocs>, wake: Arc<dyn WakeSink>, multi_user: bool) -> StewardPostHook {
+    pub fn new(
+        docs: Arc<StateDocs>,
+        wake: Arc<dyn WakeSink>,
+        multi_user: bool,
+        scan: Option<Config>,
+    ) -> StewardPostHook {
         assert!(
             !docs.is_read_only(),
             "cops-ep-steward: POST kancası için StateDocs yazma kipinde olmalı"
@@ -36,12 +48,23 @@ impl StewardPostHook {
             docs,
             wake,
             multi_user,
+            scan,
         }
     }
 
-    /// Kancanın üstlendiği yollar (kayıt için).
-    pub fn paths() -> &'static [&'static str] {
-        &D_PATHS
+    fn handles(&self, path: &str) -> bool {
+        D_PATHS.contains(&path)
+            || (D_PLUS_PATHS.contains(&path) && (path != SKIP || self.scan.is_some()))
+    }
+
+    /// Kancanın üstlendiği yollar (kayıt için): D sınıfı + `service/add`; `skip` yalnız süreç taraması kuruluysa.
+    pub fn paths(&self) -> Vec<&'static str> {
+        D_PATHS
+            .iter()
+            .chain(D_PLUS_PATHS.iter())
+            .copied()
+            .filter(|p| *p != SKIP || self.scan.is_some())
+            .collect()
     }
 }
 
@@ -71,7 +94,7 @@ impl RouteHook for StewardPostHook {
     fn route(&self, view: &RequestView) -> Option<usize> {
         (!self.multi_user
             && view.method == "POST"
-            && D_PATHS.contains(&view.path.as_str())
+            && self.handles(&view.path)
             && !view
                 .headers
                 .iter()
@@ -89,7 +112,7 @@ impl RouteHook for StewardPostHook {
     }
 
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
-        let (docs, wake) = (self.docs.clone(), self.wake.clone());
+        let (docs, wake, scan) = (self.docs.clone(), self.wake.clone(), self.scan.clone());
         Box::pin(async move {
             let raw = req.body.ok()?;
             let body = if raw.is_empty() {
@@ -104,7 +127,22 @@ impl RouteHook for StewardPostHook {
             let (path, query) = (req.view.path.clone(), req.view.raw_query.clone());
             let out = tokio::task::spawn_blocking(move || {
                 let clock = clock_now()?;
-                handle(&docs, &path, &query, &body, &clock)
+                if D_PATHS.contains(&path.as_str()) {
+                    return handle(&docs, &path, &query, &body, &clock);
+                }
+                // D+: `skip` canlı oturum adlarını ister (`_scan`); tarama düşerse (`/proc` listelenemedi) Python'a
+                let live: Vec<String> = match &scan {
+                    Some(cfg) => {
+                        let s = find_sessions(cfg, CpuMode::Skip);
+                        if s.diag.proc_root_error.is_some() {
+                            return None;
+                        }
+                        s.sessions.into_iter().map(|x| x.name).collect()
+                    }
+                    None => Vec::new(),
+                };
+                let resolve = live_resolver(&docs, &live);
+                handle_plus(&docs, &path, &query, &body, &clock, &resolve)
             })
             .await
             .unwrap_or_else(|e| {

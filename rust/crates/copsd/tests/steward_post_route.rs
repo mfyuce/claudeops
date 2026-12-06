@@ -47,6 +47,9 @@ async fn world(active: bool, multi_user: bool) -> World {
     let root = env.dir().root().to_path_buf();
     let mut ctx = RouteCtx::new(root.clone(), env.dir().db(), env.dir().instances_json());
     ctx.multi_user = multi_user;
+    let home = env.root().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    ctx.env.home = Some(home.to_string_lossy().into_owned());
     std::fs::write(root.join("settings.json"), r#"{"stewards": {"iso": {}}}"#).unwrap();
     std::fs::create_dir_all(root.join("steward")).unwrap();
     std::fs::write(
@@ -158,7 +161,7 @@ async fn bad_bodies_other_paths_unauthorized_and_force_go_elsewhere() {
         assert_eq!(body, "PYTHON", "{b}: {head}");
     }
     // D dışı yol (bağlı değil)
-    let (head, body) = post(a, "/api/steward/skip", r#"{"name": "n"}"#, true).await;
+    let (head, body) = post(a, "/api/steward/answer", r#"{"name": "n"}"#, true).await;
     assert_eq!(body, "PYTHON", "{head}");
     // yetkisiz: vekil 401 (gövde okunmaz, hiçbir şey yazılmaz)
     let (head, _) = post(a, PATH, "{}", false).await;
@@ -180,4 +183,67 @@ async fn multi_user_goes_to_python() {
     let (head, body) = post(serve(&w, None).await, PATH, "{}", true).await;
     assert_eq!(body, "PYTHON", "{head}");
     assert!(state(&w).contains("loop_guard"));
+}
+
+fn services(w: &World) -> String {
+    std::fs::read_to_string(w.env.dir().root().join("steward/services.json")).unwrap_or_default()
+}
+
+#[tokio::test]
+async fn service_add_is_answered_by_rust_and_wakes() {
+    let w = world(true, false).await;
+    let tok = w.env.root().join("tok");
+    std::fs::write(&tok, "x").unwrap();
+    std::fs::set_permissions(&tok, std::os::unix::fs::PermissionsExt::from_mode(0o600)).unwrap();
+    let body = format!(
+        r#"{{"name": "svc", "url": "http://127.0.0.1:9/", "token_file": "{}"}}"#,
+        tok.display()
+    );
+    let a = serve(&w, None).await;
+    let (_h, out) = post(a, "/api/steward/service/add", &body, true).await;
+    assert_eq!(out, r#"{"ok": true, "warning": ""}"#);
+    assert!(services(&w).contains(r#""svc""#), "{}", services(&w));
+    assert!(woke(&w).await);
+    // aynı ad ikinci kez: Rust yanıtı (ok:false), uyandırma yok
+    let (_h, out) = post(a, "/api/steward/service/add", &body, true).await;
+    assert!(
+        out.contains(r#"\u0131tl\u0131"#) && out.contains("svc"),
+        "{out}"
+    );
+    assert!(!woke(&w).await);
+    // kalıp dışı URL: Python
+    let bad = body.replace("http://127.0.0.1:9/", "ftp://x");
+    let (_h, out) = post(a, "/api/steward/service/add", &bad, true).await;
+    assert_eq!(out, "PYTHON");
+}
+
+#[tokio::test]
+async fn skip_resolves_through_process_scan() {
+    let w = world(true, false).await;
+    let a = serve(&w, None).await;
+    let (_h, out) = post(
+        a,
+        "/api/steward/skip",
+        r#"{"name": "zzznoexist", "reason": "r"}"#,
+        true,
+    )
+    .await;
+    assert_eq!(out, r#"{"ok": true}"#);
+    assert!(state(&w).contains("zzznoexist"), "{}", state(&w));
+    assert!(woke(&w).await);
+}
+
+#[tokio::test]
+async fn skip_without_home_stays_in_python() {
+    let mut w = world(true, false).await;
+    w.ctx.env.home = None;
+    let (_h, out) = post(
+        serve(&w, None).await,
+        "/api/steward/skip",
+        r#"{"name": "n"}"#,
+        true,
+    )
+    .await;
+    assert_eq!(out, "PYTHON");
+    assert!(!state(&w).contains("last_directive_at"));
 }
