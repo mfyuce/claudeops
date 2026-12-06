@@ -5,7 +5,7 @@ edition.workspace = true
 license.workspace = true
 
 # Dalga 2 İz B2a: terminal OKUMA uçları (`GET /api/term/output`, `GET /api/term/history`), yalnız yerel pane. copsd bağlar.
-# Yazan uç (`/api/term/input|key|raw|resize`), `/ws/term` ve bilet deposu bu crate'te YOK (B2b, sahip onayı).
+# B2b (TBD#480): `/ws/term` yerel dalı + `POST /api/ws-ticket` (`src/ws.rs`). Yazan uç (`/api/term/input|key|raw|resize`) YOK.
 # DIKKAT: `cops-steward-core`a BAĞLANMAZ (serde_json `preserve_order` copsd ikilisine yayılır: docs/rs-b0.md R1).
 [dependencies]
 cops-auth = { path = "../cops-auth" }
@@ -16,6 +16,9 @@ cops-tmux = { path = "../cops-tmux" }
 cops-ep-state = { path = "../cops-ep-state" }
 regex = { version = "1", default-features = false, features = ["std", "perf", "unicode-perl"] } # copsd boyutu (R-B2a-5): yalnız \s/\d; (?i) ya da \p{..} eklenirse özellik ekle
 tokio.workspace = true
+# B2b: `/ws/term` çerçevelemesi (el sıkışmayı cops-proxy yükseltir; yalnız `derive_accept_key` için `handshake`).
+tokio-tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
+futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
 [dev-dependencies]
 tempfile = "3"

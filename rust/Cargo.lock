@@ -310,9 +310,11 @@ dependencies = [
  "cops-proxy",
  "cops-state",
  "cops-tmux",
+ "futures-util",
  "regex",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
