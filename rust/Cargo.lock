@@ -279,6 +279,8 @@ dependencies = [
 name = "cops-ep-session"
 version = "0.1.0"
 dependencies = [
+ "cops-ep-registry",
+ "cops-ep-term",
  "cops-state",
 ]
 

@@ -21,8 +21,11 @@ dizisi için aynı çağrı günlüğü, bayt bayt. Python kehaneti (`probe.py`)
 | `/api/close` | `_close_project` | çalışan (öldür + `models.tsv` yorumu), durmuş, zaten kapalı, emekli, tanımsız, belirsiz |
 | `/api/retire` süreç kolu | `_retire` | çalışan, belirsiz, zaten emekli |
 
-Test durumu: `session_plans_match_python` (`#[ignore]`, KIRMIZI), `oracle_vectors_pin_python_behaviour` ve `oracle_kills_only_resolved_targets` YEŞİL
-(kehanet ana kararları ve "yalnız çözülmüş hedef öldürülür" güvenliğini sabitler).
+Test durumu (6 Ara 20:xx): `session_plans_match_python` YEŞİL (25/25 vektör, yanıt + ÇAĞRI SIRASI + roster/models bayt bayt Python ile eşit; `#[ignore]` kalktı),
+`oracle_vectors_pin_python_behaviour` ve `oracle_kills_only_resolved_targets` YEŞİL. `plan_start/stop/close/retire` yazıldı; copsd'ye BAĞLI DEĞİL.
+Hedef çözümü `cops-ep-term::resolve::find_for_action_with` (kopya yok; `ScanProbe` yalnız tarama + `instances.json` kaydı verir).
+`Ctx` yeni alanlar: `display` (detect_display), `resolved_model` (resolved_model_for). Sınanmayan: kayıtlı instance kolu (`_stop_instance`, kodda var, vektörü yok),
+`cli_opts`, çok kullanıcı kipi (`base_fallback=false` çağıranda ayrı bağlanmalı), çalışırken `_recheck_targets` yarışı (uygulayıcıda).
 
 ## 3. Hedef çözümü: yeniden yazma, ortak kullan
 

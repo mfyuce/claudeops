@@ -4173,3 +4173,7 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 **Yasaklar:** canlı servis restart/deploy copsdev'in; `Python`a yeni özellik yok (yalnız hata düzeltmesi); `pkill`/süreç ağacıyla öldürme yok, kill yalnız tam çözülmüş hedef; başka izlerin dallarına yazma yok; onay satırını ajan yazmaz; commit/MR metnine `Claude-Session:` yazılmaz; paylaşımlı `~/.cargo-target/debug` ve başka izlerin hedeflerine dokunma.
 
 **Derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, hedef yalnız `~/.cargo-target/rs-prov`, iş bitince sil; disk %92 (%93'ü geçerse yeni derleme başlatma). `cargo test -p cops-cli --test install_script` yük altında dakikalarca sürer (içeride `cargo install`). Test yarışmaları/bekleme: foreground `sleep` engelli, `tail -f | grep -m1` ya da arka plan döngüsü kullan; "^test exit" kalıbı `test exit_code_...` satırını yakalar, `^test exit [0-9]+$` kullan.
+
+## 6 Ara 20:xx (devir sonrası, rs-prov): C5b/C5c saf kısım YEŞİL
+- `cops-ep-session` planlayıcıları (`plan_start/stop/close/retire`) yazıldı; `session_plans_match_python` 25/25 yeşil (ilk koşuda). Hedef çözümü `cops-ep-term` ile ortak. `-p cops-ep-registry -p cops-ep-term -p cops-ep-session` testleri yeşil, clippy `-D warnings` + fmt temiz.
+- Kalan: uygulayıcı (spawn/kill/trust/guard/bekleme), handover/compact/`ho:true`/`new_chat`/`adopt` vektörleri, instance kolu vektörü; copsd bağı C0+C3 + C5a 7 gün temiz sonrası.

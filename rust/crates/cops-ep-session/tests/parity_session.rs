@@ -191,8 +191,10 @@ fn rust_side(v: &V) -> Json {
         docs: &docs,
         lang: v.lang,
         running: &running,
+        display: ":0",
         default_model: &dm,
         default_effort: &de,
+        resolved_model: &|_, stored| stored.to_string(),
     };
     let body = Json::parse(v.body).unwrap();
     let plan: Plan = match v.call {
@@ -201,7 +203,7 @@ fn rust_side(v: &V) -> Json {
         "close" => plan_close(&ctx, &body),
         _ => plan_retire(&ctx, &body),
     };
-    assert!(plan.implemented, "{}: iskelet (kırmızı)", v.tag);
+    assert!(plan.implemented, "{}: planlayıcı uygulanmadı", v.tag);
     snapshot(&e, &plan.reply, plan.calls.iter().map(fmt_call).collect())
 }
 
@@ -224,7 +226,6 @@ fn oracle(v: &V) -> Json {
 }
 
 #[test]
-#[ignore = "C5b/C5c iskelet: kırmızı, bağ yok"]
 fn session_plans_match_python() {
     let mut bad = Vec::new();
     for v in vectors() {
