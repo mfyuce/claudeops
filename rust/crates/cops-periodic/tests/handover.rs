@@ -120,7 +120,7 @@ fn handover_steps_never_double_run_and_end_state_is_rust_only() {
 fn handback_steps_never_double_run_and_end_state_is_python_only() {
     for stop in 1..=3u8 {
         let (_d, dir, st) = setup(None);
-        handover(&dir, &st, "host_probe").unwrap();
+        handover_upto(&dir, &st, "host_probe", 3).unwrap();
         handback_upto(&dir, &st, "host_probe", stop).unwrap();
         let (p, r) = sim(&dir, &st, "host_probe");
         match stop {
@@ -130,7 +130,7 @@ fn handback_steps_never_double_run_and_end_state_is_python_only() {
         }
     }
     let (_d, dir, st) = setup(None);
-    handover(&dir, &st, "model_watch").unwrap();
+    handover_upto(&dir, &st, "model_watch", 3).unwrap();
     handback(&dir, &st, "model_watch").unwrap();
     assert!(st.owners().unwrap().is_empty());
 }
@@ -170,7 +170,7 @@ fn real_python_agrees_after_handover_and_other_jobs_untouched() {
 #[test]
 fn enabled_off_before_handover_stays_off_everywhere() {
     let (_d, dir, st) = setup(Some(r#"{"jobs":{"usage_refresh":{"enabled":"off"}}}"#));
-    handover(&dir, &st, "usage_refresh").unwrap();
+    handover_upto(&dir, &st, "usage_refresh", 3).unwrap();
     let (p, r) = sim(&dir, &st, "usage_refresh");
     assert_eq!((p, r), (0, 0), "kapalı iş devirle açılmaz");
     handback(&dir, &st, "usage_refresh").unwrap();
@@ -190,6 +190,10 @@ fn only_the_quartet_and_no_double_handover() {
             "{j}"
         );
     }
+    assert!(matches!(
+        handover(&dir, &st, "host_probe"),
+        Err(HandoverError::NotReady(_))
+    ));
     handover(&dir, &st, "orphan_watch").unwrap();
     assert_eq!(
         handover(&dir, &st, "orphan_watch"),
@@ -218,7 +222,7 @@ fn corrupt_config_refuses_without_writing() {
 fn rust_enabled_toggle_via_api_keeps_file_marker() {
     use cops_periodic::api::{overview, post, Ctx, Reply};
     let (_d, dir, st) = setup(None);
-    handover(&dir, &st, "host_probe").unwrap();
+    handover_upto(&dir, &st, "host_probe", 3).unwrap();
     let c = Ctx {
         dir: &dir,
         state: &st,

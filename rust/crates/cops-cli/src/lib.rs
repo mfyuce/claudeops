@@ -16,6 +16,7 @@ pub mod db_cmd;
 pub mod delegate;
 pub mod front;
 pub mod list;
+pub mod periodic_cmd;
 pub mod pyenv;
 pub mod routing_cmd;
 pub mod selfcmd;
@@ -54,6 +55,8 @@ pub enum Simple {
     RoutingShow,
     /// `db [status]`, `db export [--out ABS]`
     Db(db_cmd::DbArgs),
+    /// `periodic handover|handback|owners|rust-run` (C7; yalnız Rust'ta)
+    Periodic(periodic_cmd::PeriodicArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -107,6 +110,16 @@ pub fn route(args: &[OsString]) -> Route {
             match strs.and_then(|v| db_cmd::parse(&v)) {
                 Some(d) => Route::Simple(Simple::Db(d)),
                 None => Route::Delegate("db: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("periodic") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| periodic_cmd::parse(&v)) {
+                Some(p) => Route::Simple(Simple::Periodic(p)),
+                None => Route::Delegate("periodic: Python alt komutu"),
             }
         }
         Some("routing") if args.len() == 2 && args[1] == "show" => {

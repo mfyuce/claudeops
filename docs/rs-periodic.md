@@ -41,3 +41,15 @@ Devirli işte `enabled` değerinin doğruluk kaynağı Rust kaydıdır; `POST se
 **Kanıt (`tests/handover.rs`):** 24 saat x dakika dakika benzetim, her adım ve çökme noktasında `python_due && rust_due` hiç doğru olmaz;
 Python tarafı gerçek `periodic.is_due` ile de denetlenir; geri almada uçlar; kapalı iş devirle açılmaz; yalnız dörtlü; bozuk dosyaya yazılmaz.
 Henüz tetikleyen yüzey yok (kütüphane: `handover::{handover,handback}`); CLI/panel düğmesi ve işi gerçekten koşturan Rust yürütücüsü sonraki dilim.
+
+## Dilim 5: `orphan_watch` Rust yürütücüsü + `cops periodic handover` (canlıda DEVREDİLMEDİ)
+- `orphan.rs`: tarama `cops-procscan` (`scan_sockets/scan_procs/scan_cpu_hogs`); eylemler: ölü soket dosyası silme, kendi `cops-usage-*` sunucusunu `kill-server` + silme
+  (kapanmazsa `orphans`a düşer), hiçbir süreç öldürülmez. Saf `assemble` (anahtarlar, `notified`, `detail`, ileti, TEK bildirim) Python `run_orphan_watch` ile parite testli
+  (`tests/orphan.rs`, Python `check/scan_cpu_hogs/notify_phone` sahtelenerek).
+- `exec.rs`: `run_job` (Python `run_job` sözleşmesi: `last_start/last_end/last_ok/fail_streak/last_msg/last_notify`, `periodic_light.lock` flock, 6 sa hata bildirimi),
+  durum DB'ye VE `periodic_state.json`a (yalnız o anahtar) yazılır: `/api/status` `orphan_summary` ve Python okuyucuları bozulmaz. Metrik `metrics.db`ye doğrudan (`job.orphan_watch` ms/ok).
+  `READY=[orphan_watch]`: yürütücüsü olmayan iş devredilemez (`NotReady`), yoksa HİÇ koşmazdı. `tick`: devirli + `rust_due` işleri koşturur.
+- `notify.rs`: ntfy `curl -K -` (topic/gövde argv'de YOK). Rust'ta HTTP istemcisi olmadığı için; `ntfy_topic.txt` yoksa sessiz.
+- copsd: durum dizininde `front_periodic_exec` varsa 60 sn'de bir `tick` (devir kaydı yoksa hiçbir şey yapmaz). Dosya yokken `cops periodic handover` REDDEDER.
+- CLI (`cops-rs periodic ...`, yalnız Rust): `handover <iş>`, `handback <iş>`, `owners`, `rust-run <iş> [--apply]` (devirli iş; planı yazmaz). `list/run/set/add/rm` Python'da kalır.
+- Bilinen farklar: hata durumunda Python `scan_cpu_hogs` istisnasında örnek tablosunu sıfırlar, Rust eski tabloyu korur; tarama hata metni Rust'ta `io::ErrorKind` adıdır.

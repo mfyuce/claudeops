@@ -195,6 +195,14 @@ fn run_simple(c: &Simple) -> Option<i32> {
             );
             0
         }
+        Simple::Periodic(pa) => {
+            let (code, o, e) = cops_cli::periodic_cmd::run(pa, &roots.claudeops_dir);
+            buf.extend_from_slice(o.as_bytes());
+            if !e.is_empty() {
+                eprint!("{e}");
+            }
+            code
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {

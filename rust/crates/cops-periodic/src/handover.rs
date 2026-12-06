@@ -18,6 +18,8 @@ pub const HANDOVER_JOBS: [&str; 4] = ["orphan_watch", "host_probe", "model_watch
 #[derive(Debug, PartialEq)]
 pub enum HandoverError {
     NotAllowed(String),
+    /// Dörtlüde ama Rust yürütücüsü henüz yok (devredilirse iş HİÇ koşmaz).
+    NotReady(String),
     AlreadyOwned,
     NotOwned,
     Io(String),
@@ -26,6 +28,7 @@ impl std::fmt::Display for HandoverError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         match self {
             HandoverError::NotAllowed(n) => write!(f, "{n} devredilemez"),
+            HandoverError::NotReady(n) => write!(f, "{n}: Rust yürütücüsü henüz yok"),
             HandoverError::AlreadyOwned => write!(f, "iş zaten Rust'ta"),
             HandoverError::NotOwned => write!(f, "iş Rust'ta değil"),
             HandoverError::Io(e) => write!(f, "{e}"),
@@ -82,6 +85,9 @@ fn py_enabled(raw: &Map, job: &str) -> Json {
 }
 
 pub fn handover(dir: &StateDir, st: &State, job: &str) -> Result<(), HandoverError> {
+    if HANDOVER_JOBS.contains(&job) && !crate::exec::READY.contains(&job) {
+        return Err(HandoverError::NotReady(job.into()));
+    }
     handover_upto(dir, st, job, 3)
 }
 

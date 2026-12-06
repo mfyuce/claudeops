@@ -20,6 +20,7 @@ cops-proxy = { path = "../cops-proxy" }
 cops-auth = { path = "../cops-auth" }
 cops-procscan = { path = "../cops-procscan" }
 cops-state = { path = "../cops-state" }
+cops-periodic = { path = "../cops-periodic" }
 cops-review-core = { path = "../cops-review-core" }
 libc = "0.2"
 serde_json = "1"

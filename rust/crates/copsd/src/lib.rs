@@ -348,6 +348,30 @@ where
             }
         });
     }
+    // C7 (cops-periodic, docs/rs-periodic.md): devredilmiş periyodik işlerin Rust zamanlayıcısı. YALNIZ durum dizininde
+    // `front_periodic_exec` varsa (açılışta bakılır) başlar; devir kaydı yoksa her dakika hiçbir şey yapmaz.
+    if state_dir().join("front_periodic_exec").is_file() {
+        let sd = state_dir();
+        eprintln!("copsd: periyodik iş zamanlayıcısı açık (devredilmiş işler)");
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                let sd = sd.clone();
+                let r = tokio::task::spawn_blocking(move || {
+                    let dir = cops_state::StateDir::at(&sd);
+                    let st = cops_periodic::state::State::open(&dir.join("periodic.db")).ok()?;
+                    let now = cops_state::now();
+                    Some(cops_periodic::exec::tick(&dir, &st, now))
+                })
+                .await;
+                if let Ok(Some(ran)) = r {
+                    if !ran.is_empty() {
+                        eprintln!("copsd: periyodik iş koştu: {}", ran.join(", "));
+                    }
+                }
+            }
+        });
+    }
     let proxy = match store {
         Some(store) => {
             if tok_ready {

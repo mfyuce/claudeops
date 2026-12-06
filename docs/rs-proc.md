@@ -274,3 +274,24 @@ Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`).
 **Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık HOME/CLAUDEOPS_DIR); token argv'ye girmez; byok/gizli değer log'a ve yanıta girmez, maske gerçek anahtarı ezmez; Python'a özellik yazma (yalnız hata düzeltmesi, ayrı `fix` commit'i; `feat` commit'i `py/` altında `.py` büyütemez); yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; `disk_clean`/git yazan işler dörtlüden sonra; Fable cila yok; commit'e `Claude-Session` satırı YAZILMAZ; `docs/rust-*.md` (-prv) public repoya add edilmez (blanket `git add -A` yok, açık yol).
 
 **Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc`. `cargo fmt --all --check`, `cargo clippy -p <crate> --all-targets -- -D warnings` (clippy hatasıyla commit etme: `&&` zinciri), `cargo test --no-fail-fast -p <crate>`; `cops-cli` py_parity ~4 dk arka planda. İş bitince `rm -rf ~/.cargo-target/rs-proc`; disk %92-93'te yeni derleme yok. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote.
+
+## Devir 6 Ara 21:00 (rsproc, Sonnet 5.5 -> yeni rsproc)
+
+Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`). Planlar `docs/rust-wave3-plan.md`, `docs/rs-periodic.md` (dilim 1-5), `docs/rs-cli.md`.
+
+**Bitenler (sha):**
+- Önceki devirden: CLI-1, C0 `d9762050`, C6a `86cc310d` + Python düzeltmesi `a5bfa3b2`, C7 dilim 1 `cedd4552`.
+- C7 dilim 2 `122805de`: `cops-periodic::state` (`periodic.db` iş durumu, Python `periodic_state.json`'dan bir kez içe alma).
+- C7 dilim 3+4 `7a1d6a2d`: `/api/periodic` GET+POST Rust'ta (Python ile bayt parite, `data/defaults.json` sürüklenme testi, `front_periodic_local` ile açılır) ve iş başına devir mekanizması (çift koşu yok kanıtı, varsayılan kapalı).
+- C7 dilim 5 (bu devir notunun işlendiği commit, `git log -1`): `orphan_watch` Rust yürütücüsü (`orphan.rs`, `exec.rs`, `notify.rs`), copsd 60 sn zamanlayıcı (`front_periodic_exec`), `cops-rs periodic handover|handback|owners|rust-run`. Kapı: `cops-periodic`, `cops-ep-periodic`, `copsd`, `cops-cli` tam testleri (py_parity dahil) YEŞİL, clippy `-D warnings` temiz.
+- Hiçbiri canlıda değil, hiçbir iş devredilmedi.
+
+**Sıradaki iş:** (1) dörtlünün kalanı için Rust yürütücüsü: `host_probe`, `model_watch`, `usage_refresh` (her biri `exec::READY`'ye eklenir, Python işi `periodic.py` `run_*` ile parite; `tick` zaten READY'ye bakar). (2) `periodic list` Rust'ta (`defaults.json` hazır). (3) `stuck` ayrı iş. (4) git yazanlar (`chat_backup`, `memory_prv`) ve en son `disk_clean`. (5) GET `running_since` farkı (Python `_RUNNING` Rust'tan görünmez) canlıya almada elle denenecek.
+
+**cops'un ana TODO.md'ye ekleyeceği maddeler (iz yazmaz):**
+- copsdev: rs/proc son sha'yı birleştir (C7 dilim 2-5). Anahtarlar KAPALI: `front_periodic_local` (`/api/periodic`), `front_periodic_exec` (Rust zamanlayıcı). Canlıya alma sırası: önce `front_periodic_local` + GET'te `running_since` farkına elle bak; sonra `front_periodic_exec` + copsd restart; en son `cops periodic handover orphan_watch` (geri alma `handback`).
+- rsproc: host_probe/model_watch/usage_refresh yürütücüleri; `periodic list`; `stuck`.
+
+**Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık dizin; `run_job_with(sock_dir)` gerçek `/tmp/tmux-<uid>`a dokunmasın); token/ntfy topic argv'ye girmez; hiçbir süreç öldürülmez (yalnız kendi `cops-usage-*` tmux sunucusu); Python'a özellik yazma (yalnız `fix`); yürütücüsü olmayan iş devredilmez; ana `TODO.md`/`TOBEDECIDED.md`'ye YAZMA (izin penceresi kilitliyor): maddeleri raporda ver; yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; Fable cila yok; commit'e `Claude-Session` satırı YAZILMAZ; `docs/rust-*.md` (-prv) public repoya add edilmez (açık yol).
+
+**Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc`. `cargo fmt --all`, `cargo clippy -p <crate> --all-targets -- -D warnings`, `cargo test --no-fail-fast -p cops-periodic -p cops-ep-periodic -p copsd -p cops-cli` (~5 dk; tek seferde tek derleme). İş bitince `rm -rf ~/.cargo-target/rs-proc` (silmeden önce `/proc/*/environ` `CARGO_TARGET_DIR` bak). Disk %92-93. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote.

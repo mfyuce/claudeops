@@ -28,6 +28,7 @@ cops-ep-steward = { path = "../cops-ep-steward" }
 cops-ep-hosts = { path = "../cops-ep-hosts" }
 cops-ep-settings = { path = "../cops-ep-settings" }
 cops-ep-periodic = { path = "../cops-ep-periodic" }
+cops-periodic = { path = "../cops-periodic" }
 cops-hosts = { path = "../cops-hosts" }
 # JSON ondalıkları Python ile aynı okunsun (1 ulp sapma); `preserve_order` AÇILMAZ.
 serde_json = { version = "1", features = ["float_roundtrip"] }

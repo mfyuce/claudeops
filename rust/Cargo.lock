@@ -237,6 +237,7 @@ name = "cops-cli"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-periodic",
  "cops-procscan",
  "cops-proxy",
  "cops-review-core",
@@ -416,6 +417,8 @@ dependencies = [
 name = "cops-periodic"
 version = "0.1.0"
 dependencies = [
+ "cops-metrics",
+ "cops-procscan",
  "cops-state",
  "indexmap",
  "libc",
@@ -557,6 +560,7 @@ dependencies = [
  "cops-hosts",
  "cops-metrics",
  "cops-parity",
+ "cops-periodic",
  "cops-procscan",
  "cops-progress",
  "cops-providers",
