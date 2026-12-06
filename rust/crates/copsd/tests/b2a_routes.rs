@@ -82,31 +82,50 @@ fn table(ctx: &RouteCtx) -> RouteTable {
 }
 
 #[test]
-fn b2a_routes_registered_read_only_with_python_action() {
+fn term_routes_read_and_c2_write_with_python_actions() {
     let env = TestEnv::new().unwrap();
     let t = table(&ctx(&env, private(&env)));
-    let term: Vec<_> = t
+    let mut term: Vec<_> = t
         .routes()
         .filter(|(_, p)| p.starts_with("/api/term/"))
         .collect();
+    term.sort_unstable();
     assert_eq!(
         term,
-        vec![("GET", "/api/term/history"), ("GET", "/api/term/output")],
-        "`/api/term/` altında yalnız iki okuma ucu (force_proxy öneki yazan uca dokunmaz: yazan uç tabloda yok)"
+        vec![
+            ("GET", "/api/term/history"),
+            ("GET", "/api/term/output"),
+            // C2: yazan beş uç, tek aile (hepsi `term.write`)
+            ("POST", "/api/term/input"),
+            ("POST", "/api/term/key"),
+            ("POST", "/api/term/raw"),
+            ("POST", "/api/term/resize"),
+            ("POST", "/api/term/set-mode"),
+        ],
+        "`/api/term/` altında iki okuma + beş yazma ucu"
     );
-    for (_, p) in term {
-        assert_eq!(cops_auth::authz::action_for("GET", p), "term.read");
+    assert_eq!(term.len(), 7, "{term:?}");
+    for (m, p) in term {
+        let action = if m == "GET" {
+            "term.read"
+        } else {
+            "term.write"
+        };
+        assert_eq!(cops_auth::authz::action_for(m, p), action, "{m} {p}");
     }
-    // yazan uçlar Python'un eylemleriyle; tabloda değiller
-    for w in [
-        "/api/term/input",
-        "/api/term/key",
-        "/api/term/raw",
-        "/api/term/resize",
-    ] {
-        assert_eq!(cops_auth::authz::action_for("POST", w), "term.write");
-        assert!(!t.routes().any(|(_, p)| p == w));
-    }
+}
+
+#[test]
+fn c2_write_routes_not_registered_in_multi_user_mode() {
+    let env = TestEnv::new().unwrap();
+    let mut c = ctx(&env, private(&env));
+    c.multi_user = true;
+    let t = table(&c);
+    assert!(
+        !t.routes()
+            .any(|(m, p)| m == "POST" && p.starts_with("/api/term/")),
+        "çok kullanıcıda yazma uçları Python'da kalmalı"
+    );
 }
 
 #[test]

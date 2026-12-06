@@ -439,3 +439,32 @@ Kapı betiği `~/.claude/claudeops/backups/gates/rstmux/gate-b2b.sh` (`gate-b4.s
 - tmux 3.0a (yuhem): yeni tmux komutu yok (B2a okuma yolu), denenmedi.
 - Telefon genişliği ve gerçek tünel (cloudflared) üzerinden WS: denenmedi.
 - `notify_term_activity` farkının (en çok 0,2 sn) panelde hissedilip hissedilmediği ölçülmedi.
+
+## C2: terminal yazma uçları (dalga 3, yerel dal)
+
+`POST /api/term/input|key|raw|resize|set-mode` (`cops-ep-term/src/write.rs`), `RouteTable::post` (panel kimliği vekilde, C0) +
+`may_pass_body`. Tek kullanıcı kipinde kaydedilir; çok kullanıcıda Python (yetki gövdedeki ada bağlı, kişiye bağlı kimlik Rust'ta
+yok, plan Y5). Beşi tek aile: `front_force_proxy` önekleri `/api/term/input`, `/api/term/key`, `/api/term/raw`,
+`/api/term/resize`, `/api/term/set-mode` + SIGHUP geri alır (Y1).
+
+| Uç | Rust | Python'a bırakılan |
+|---|---|---|
+| input | insanın yazdığı (`MaskGuard::UserTyped`, `guard=False` ile aynı), `prepare_input` + `input_settle_delay` | `auto:true` (maske kapısı + `open_dialog_reason` Python'da), `exact:true` |
+| key | `ALLOWED_SPECIAL_KEYS`, `invalid_key` | |
+| raw | 8192 karakter sınırı, `-r` ham yapıştırma (`-S` sürüm yoklaması `cops-tmux`te) | |
+| resize | tam sayı 20-500 / 5-200, istemci bağlıysa `resize_attached`, `release` | |
+| set-mode | `cyclable_modes` yalnız claude, BTab döngüsü (8 basış, 0,6 sn) | |
+
+Her uçta Python'a bırakılanlar: gövde nesne/UTF-8 değil, `host` yerel değil, `name`/`text`/`data`/`key`/`mode` metin değil, imzalı
+iletim başlığı (`X-Cops-Fwd*`). Bırakılan istek AYNI gövdeyle Python'a gider (C0 tampon). 2 MiB aşımı Python gibi 400.
+
+tmux kuralları ve sınayan test (`tests/write_tmux.rs`, gerçek yalıtılmış tmux): hedef tam ad (`a` yokken `ab`ye yazılmaz); `;` ile
+biten, Unicode, boş metin (yalın Enter), 64 KiB; metin/veri argv'ye girmez (argv günlüğü sarmalayıcısı: `load-buffer`, sır yok);
+maskeli pane'de insan girdisi gider, `auto` Python'a; `input_id` tekrar teslimi (başarısızda kayıt bırakılır). Y6 kuru koşu
+(`tests/write_parity.rs`): ~60 istek Python işleyicilerine (çözüm sabit, aynı test soketi) ve Rust'a verilir; JSON yanıtları ve
+pane'in aldığı baytlar bayt bayt eşit.
+
+`term_dedup`: Rust'ın tablosu Python'unkinden AYRI (TTL 300 sn, 4096 kayıt). SIGHUP devrinde iki tablo arasında istemci yeniden
+teslimi aynı tuşu iki kez yazabilir: pencere = devir anı + yeniden deneme süresi; kabul edilen risk. Uyandırma: yazma sonrası
+`Term::notify_activity` Rust `/ws/term` döngülerini hemen yoklatır (Python'un 3 sn'lik hızlı yoklama patlaması YOK: sonraki
+yoklamalar 200 ms'lik normal ritimde). `interval`li (mirror) `/ws/term` hâlâ Python'da: C2b.

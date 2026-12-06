@@ -147,6 +147,16 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_t
         cops_ep_term::HISTORY_PATH,
         Arc::new(cops_ep_term::HistoryHook(term.clone())),
     );
+    // C2: yazma uçları (`/api/term/input|key|raw|resize|set-mode`), yalnız tek kullanıcıda: çok kullanıcıda yetki gövdedeki ada
+    // bağlı ve kişiye bağlı kimlik Rust'ta yok (plan Y5), Python cevaplar. Beşi tek aile: `front_force_proxy` + SIGHUP ile birlikte döner.
+    if !ctx.multi_user {
+        for path in cops_ep_term::write::PATHS {
+            table.post(
+                path,
+                Arc::new(cops_ep_term::write::WriteHook::new(term.clone(), path)),
+            );
+        }
+    }
     Some(term)
 }
 
