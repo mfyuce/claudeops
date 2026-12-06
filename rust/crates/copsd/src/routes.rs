@@ -286,6 +286,41 @@ fn register_steward(table: &mut RouteTable, ctx: &RouteCtx) {
     }
 }
 
+/// B3a-1 (`cops-ep-hosts`, `docs/rs-ep-hosts.md`): uzak `host` taşıyan GET okumaları (`GET_HOST_ROUTED_PATHS`) ve
+/// `/api/files/download`. YALNIZ durum dizininde [`cops_ep_hosts::ACTIVATION_FILE`] varsa (açılışta bakılır) ve yerel uç
+/// yetki kancası takılı DEĞİLKEN (tek kullanıcı; giden istek `LEGACY` adına) kaydedilir. Yerel dalı olan uçlarda (B1/B2a)
+/// ikinci aday: yerel kanca önce sorulur, bu yüzden [`register`]in SONUNDA çağrılır. Çekirdekte imzalayıcı yok
+/// (`HostClient::signer = None`); enterprise imzalı iletim dosyaları varken kanca isteği Python'a bırakır.
+pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx.state_dir.join(cops_ep_hosts::ACTIVATION_FILE).is_file() {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: uzak host vekili Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let cfg = Arc::new(cops_ep_hosts::RemoteCfg {
+        client: Arc::new(cops_hosts::HostClient::default()),
+        hosts: Arc::new(cops_ep_hosts::StateHosts {
+            docs: ctx.state.clone(),
+            path: ctx.state_dir.join("hosts.json"),
+        }),
+        state_dir: ctx.state_dir.clone(),
+    });
+    for ep in cops_ep_hosts::Endpoint::ALL {
+        let hook = Arc::new(cops_ep_hosts::RemoteHook::new(ep, cfg.clone()));
+        if ep.has_local_hook() {
+            table.get_also(ep.path(), hook);
+        } else {
+            table.get(ep.path(), hook);
+        }
+    }
+    eprintln!(
+        "copsd: uzak host vekili (B3a-1) açık: {} uç",
+        cops_ep_hosts::Endpoint::ALL.len()
+    );
+}
+
 /// Çekirdek rota tablosu (Dalga 2 izleri satırlarını buraya ekler).
 ///
 /// B1 (`cops-ep-state`, `docs/rs-ep-state.md`): `GET /api/instances` (yalnız yerel `host`; uzak istek Python'a) ve
@@ -320,4 +355,5 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         cops_ep_state::DIAG_LOG_PATH,
         Arc::new(cops_ep_state::DiagLogHook::new(diag)),
     );
+    register_hosts(table, ctx);
 }

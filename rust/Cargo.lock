@@ -509,10 +509,12 @@ name = "copsd"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-hosts",
  "cops-ep-state",
  "cops-ep-status",
  "cops-ep-steward",
  "cops-ep-term",
+ "cops-hosts",
  "cops-metrics",
  "cops-parity",
  "cops-procscan",
