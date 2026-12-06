@@ -489,9 +489,14 @@ fn unknowable_inputs_are_errors() {
             "{body:?}"
         );
     }
-    for (file, body, field) in [
-        ("dist", &b"\xff"[..], "diag"),
-        ("instances", br#"{"instances": {"x": 5}}"#, "sessions"),
+}
+
+/// D2a-2: eskiden `/api/status`u düşüren UTF-8 olmayan `index.html` ve nesne olmayan instances kaydı artık yutulur.
+#[test]
+fn formerly_fatal_inputs_are_tolerated() {
+    for (file, body) in [
+        ("dist", &b"\xff"[..]),
+        ("instances", br#"{"instances": {"x": 5}}"#),
     ] {
         let w = World::new();
         w.proc(100, 1, &claude("x"), "/w", "/dev/pts/1");
@@ -499,8 +504,7 @@ fn unknowable_inputs_are_errors() {
             "dist" => std::fs::write(w.dist.join("index.html"), body).unwrap(),
             _ => w.e.write("instances.json", body),
         }
-        assert_eq!(w.rust(Backend::Files, &[NOW]).unwrap_err().field, field);
-        assert!(!w.python("files", &[NOW]).0, "Python hata vermedi: {file}");
+        w.assert_same(Backend::Files, &[NOW]);
     }
 }
 

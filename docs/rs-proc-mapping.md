@@ -11,8 +11,8 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
-| tanım | 634 | 170 | 464 | 0 |
-| test durumu (164 dosya) | 2086 | 131 | 1955 | 0 |
+| tanım | 636 | 170 | 466 | 0 |
+| test durumu (165 dosya) | 2094 | 131 | 1963 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -31,7 +31,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | `providers/shell_provider.py` | KISMİ | 14 | 6 | 8 | 0 |
 | `providers/ucli_provider.py` | KISMİ | 90 | 10 | 80 | 0 |
 | `commands/usage.py` | KISMİ | 9 | 0 | 9 | 0 |
-| `model_usage.py` | KISMİ | 14 | 2 | 12 | 0 |
+| `model_usage.py` | KISMİ | 16 | 2 | 14 | 0 |
 | `orphan_watch.py` | KISMİ | 19 | 17 | 2 | 0 |
 | `paths.py` | KISMİ | 28 | 9 | 19 | 0 |
 | `commands/web.py` | seçili | 7 | 3 | 4 | 0 |
@@ -685,20 +685,22 @@ Yok.
 
 | Python | Tür:satır | Durum | Rust | Parite testi | Not / gerekçe ve iz |
 |---|---|---|---|---|---|
-| `model_usage.py::PROJECTS_DIR` | sabit:15 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::WINDOW_MINUTES` | sabit:16 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::CACHE_SECONDS` | sabit:17 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_BLOCK` | sabit:18 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_FAMILIES` | sabit:19 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
-| `model_usage.py::_lock` | sabit:21 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_state` | sabit:22 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_family` | işlev:25 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
-| `model_usage.py::_iter_recent_lines` | işlev:33 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_sub_effort` | işlev:78 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_row_turn` | işlev:87 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::scan` | işlev:113 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_refresh` | işlev:176 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::summary` | işlev:185 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::PROJECTS_DIR` | sabit:16 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::label_noise` | işlev:19 | kapsam dışı | yok | yok | Fable etiket öneki ev dizininden türer (Rust eşi `cops-ep-status` `model_usage.rs::label_noise`). İz: T7 (periyodik+kullanım) |
+| `model_usage.py::label_noise::re1` | regex:22 | kapsam dışı | yok | yok | Fable etiket öneki ev dizininden türer (Rust eşi `cops-ep-status` `model_usage.rs::label_noise`). İz: T7 (periyodik+kullanım) |
+| `model_usage.py::WINDOW_MINUTES` | sabit:23 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::CACHE_SECONDS` | sabit:24 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_BLOCK` | sabit:25 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_FAMILIES` | sabit:26 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
+| `model_usage.py::_lock` | sabit:28 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_state` | sabit:29 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_family` | işlev:32 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
+| `model_usage.py::_iter_recent_lines` | işlev:40 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_sub_effort` | işlev:85 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_row_turn` | işlev:94 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::scan` | işlev:120 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_refresh` | işlev:184 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::summary` | işlev:193 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
 
 ### `py/claudeops/orphan_watch.py`
 
@@ -2021,6 +2023,19 @@ Yok.
 | `test_statedocs_writers.py::WritersShadowTests.test_ready_docs_db_only_in_db_mode` | 47 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
 | `test_statedocs_writers.py::WritersShadowTests.test_mocked_writer_never_touches_db_or_file` | 53 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
 | `test_statedocs_writers.py::WritersShadowTests.test_instances_shadow` | 63 | kapsam dışı | yok | durum dosyası/DB deposu ve durum dizini. İz: W0-a durum (rs/state) |
+
+### `py/tests/test_status_corrupt_data.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_tunnel_url_not_utf8` | 18 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_legacy_snapshot_not_utf8` | 23 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_snapshot_info_wrong_types` | 29 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_periodic_summaries_wrong_types` | 35 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_dist_index_not_utf8` | 43 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_non_object_instance_record_dropped_for_readers` | 47 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_fable_label_noise_from_home` | 55 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
+| `test_status_corrupt_data.py::CorruptStatusDataTest.test_redaction_strips_userinfo_and_ntfy_topic` | 58 | kapsam dışı | yok | bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri). İz: T7 (periyodik+kullanım) |
 
 ### `py/tests/test_steward_api_recovery.py`
 

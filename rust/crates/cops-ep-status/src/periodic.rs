@@ -1,6 +1,6 @@
 //! `periodic.orphan_summary` / `disk_summary`: `periodic.json` ve `periodic_state.json` (düz dosyalar). Tarama yapılmaz.
 use crate::docs::py_len;
-use crate::{err, load_json, object, StatusError};
+use crate::{load_json, object, StatusError};
 use cops_state::{pycompat, Json, StateDocs};
 
 /// `periodic._OFF_WORDS` (settings'inkinden farklı küme).
@@ -37,15 +37,13 @@ pub fn root_disk_usage() -> Option<DiskUsage> {
     })
 }
 
-/// `x.get(key) or {}`; sonuç üzerinde `.get` çağrılacağı için doğru değerli sözlük olmayan hata.
-fn dict_or_empty(parent: &Json, key: &str, field: &'static str) -> Result<Json, StatusError> {
-    match parent.get(key) {
-        Some(v) if v.truthy() => match v {
-            Json::Object(_) => Ok(v.clone()),
-            _ => Err(err(field, "sözlük değil")),
-        },
-        _ => Ok(Json::object()),
-    }
+/// `_dict_of(parent.get(key))` (periodic.py): sözlük değilse boş sözlük (bozuk durum `/api/status`u düşürmez).
+#[allow(clippy::unnecessary_wraps)] // çağıranlar `Result` bekliyor; hata artık yok
+fn dict_or_empty(parent: &Json, key: &str, _field: &'static str) -> Result<Json, StatusError> {
+    Ok(match parent.get(key) {
+        Some(v @ Json::Object(_)) => v.clone(),
+        _ => Json::object(),
+    })
 }
 
 /// `load_state()`: sözlük değilse boş.
@@ -65,7 +63,7 @@ pub fn orphan_summary(docs: &StateDocs) -> Result<Json, StatusError> {
     let st = dict_or_empty(&load_state(docs), F, F)?;
     let detail = dict_or_empty(&st, "detail", F)?;
     let sockets = dict_or_empty(&detail, "sockets", F)?;
-    let count = |v: &Json, k| py_len(v.get(k), F).map(Json::Int);
+    let count = |v: &Json, k| Ok::<_, StatusError>(Json::Int(py_len(v.get(k), F)?));
     Ok(object([
         ("servers", count(&sockets, "orphans")?),
         ("procs", count(&detail, "procs")?),

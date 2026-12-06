@@ -19,7 +19,7 @@ def check_dist(dist: Optional[str] = None) -> Dict[str, object]:
     try:
         with open(index, encoding="utf-8") as f:
             text = f.read()
-    except OSError:
+    except (OSError, UnicodeDecodeError):      # UTF-8 olmayan index.html /api/status'u düşürmesin (D2a-2)
         return {"ok": False, "missing": ["index.html"], "reason": "index.html okunamadı"}
     missing = [r for r in referenced_assets(text) if not os.path.isfile(os.path.join(dist, r))]
     return {"ok": not missing, "missing": missing, "reason": "" if not missing else "bundle dosyası eksik"}

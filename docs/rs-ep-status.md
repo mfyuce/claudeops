@@ -275,3 +275,60 @@ Bölüm 7'deki "Bütçe tutmuyor" bu değişiklikten ÖNCEsidir.
   `node` (web nvm 20, front `/usr/bin/node`).
 - Yapılmayan: canlı veriyle çift paritesi (etkinleştirme dosyası ve web restart ister).
 - Ölçüm betiği kapanışta takılıyor (sonuçlar yazıldıktan sonra `timeout -s KILL` ile sonlandı); nedeni incelenmedi.
+
+## 9. Tasarım notu: B3b (poller sahipliği) ve D2a-4/5 (`/ws` yayını)
+
+Durum: sahip onayı var (TBD#480); sıra **B3a'dan sonra** (`rs/tmux`, terminal yazma/oturum kontrolü). Uygulama B3a `main`e
+girmeden başlamaz. Bu bölüm yalnız plandır; kod yok.
+
+### 9.1 Neden bu sıra
+- B3b (uzak yoklama sahibi) ve `/ws` yayını aynı veriye dayanır: `web_hosts._cache`. Önce yoklamayı taşımadan yayını taşırsak
+  copsd her 2 sn Python'dan iç uç ile veri çeker (şimdiki melez), kazanç yarım kalır.
+- B3a önce, çünkü uzak oturum aksiyonları (`proxy_action`, terminal girdisi) aynı host havuzunu ve kimlik imzalamayı kullanır;
+  iki izin aynı dosyada (`web_hosts.rs` eşi) çalışması çakışma getirir.
+
+### 9.2 Adımlar (her biri ayrı commit, kapı yeşil, kendi geri dönüş anahtarı)
+1. **B3b-0 ölçüm**: şimdiki poller maliyeti (iki host, `fetch_remote_status` süresi, push tier oranı), `hosts.json` yazar
+   sayısı. Çıktı: bütçe (poller CPU/RSS, `_cache` yaş dağılımı).
+2. **B3b-1 salt okuma Rust yoklayıcı (gölge)**: copsd uzak hostları kendi önbelleğine çeker, Python poller SÜRER; iki önbellek
+   karşılaştırılır (`cache.age` hariç eşit olmalı). Yazan yok. Anahtar: `<durum dizini>/front_poller_shadow`.
+3. **B3b-2 sahiplik devri**: Python poller kapanır (`poller_owner=rust` dosyası), Python `web_hosts.get_cached` iç uçtan
+   (`/api/_internal/hosts-cache`, loopback + gizli) okur; steward/orch/`/api/hosts` tüketicileri değişmez. `hosts.json`ın tek
+   yazarı copsd. Push tier (WS/gRPC tüketici) ve H3 `_push_seq` yarış kuralı Rust'ta aynen taşınır.
+4. **D2a-4 uzak birleştirme**: `/api/status` uzak satırları copsd'nin kendi önbelleğinden birleştirir (`status-slice` artık
+   uzak alan taşımaz). Python tarafında `merge_status` yalnız iç uca hizmet verir.
+5. **D2a-5 `/ws`**: copsd `/ws` bağlantılarını kabul eder (şimdi vekil), yayın döngüsü 2 sn + `notify_status_changed` uyandırması.
+   Uyandırma kanalı: Python POST sonrası copsd'ye `POST /api/_internal/status-wake` (loopback + gizli); kanal koparsa 2 sn
+   döngü yeter. Çok kullanıcı kipinde (K3 süzgeci) `/ws` Python'da kalır.
+
+### 9.3 Görünür değişiklikler (sahibe)
+- Uzak host yoklamasını yapan süreç değişir; hosts.json'a yazan süreç değişir.
+- Açık panel sekmeleri `/ws` taşınırken bir kez yeniden bağlanır (otomatik).
+- Aksi davranış değişmez; uzak host satırlarının yaşı (`cache.age`) yoklama sıklığı kadar oynar.
+
+### 9.4 Ölçüm (her adımda, canlıdan önce izole)
+- `/api/status` p50 ve CPU (şimdiki: Python 356 ms, copsd 58 ms).
+- `/ws` 8 sekme: yayın CPU (Python tick payı bu işte ilk kez ölçülür), RSS, ilk kare gecikmesi.
+- Poller: tur süresi, hata sayacı, `hosts.json` yazım sayısı, iki host kesintisinde davranış.
+- copsd RSS bütçesi 20 MB; şimdi 30-32 MB (bkz. bölüm 10); yeni özellik bunu daha da büyütmemeli.
+
+### 9.5 Geri dönüş
+- Her adımın kendi anahtarı: `front_poller_shadow` sil → gölge kapanır; `poller_owner` sil + web restart → Python poller geri
+  gelir; `front_status_local` sil → `/api/status` Python'a döner; `/ws` için `front_force_proxy`. Hiçbiri veri taşımaz,
+  `hosts.json` yalnız tek yazarlıdır (geçiş anında yazar değişimi kilit altında: eski yazar kapandı kanıtı beklenir).
+- Python tarafı kodu silinmez; kaldırma ancak 24 saat sorunsuz canlı + sahip onayı sonrası.
+
+### 9.6 Açık noktalar
+- `_status_payload` gRPC akışı ve steward tick'inde de çağrılıyor; `/ws` taşınsa da Python bunları sürer (bölüm 2, madde 4).
+  Bunların da Rust'a taşınması ayrı iş; kazanç ölçümü 9.4'te.
+- Uzak host kimlik imzası (`web_hosts._signed_headers`) Rust eşi B3a ile gelir; B3b ondan yararlanır.
+
+## 10. copsd RSS: 28 MB nereden (ölçüm, 6 Ara)
+
+İzole koşu (214 satır, 100 istek sonrası, `copsd` release 11,1 MB): `VmRSS` 28,1 MB = `RssAnon` 18,0 MB + `RssFile` 10,0 MB; 11 iş parçacığı.
+- `RssFile` ikilinin kendi sayfaları (paylaşılır, sayfa önbelleğinden gelir); yığın büyüklüğüyle ilgisi yok. 20 MB bütçesi
+  `VmRSS` olarak okunursa aşılır, `RssAnon` olarak okunursa (18 MB) tutar.
+- `MALLOC_ARENA_MAX=2` fark etmedi (28,0 MB): bellek arena parçalanması değil. 
+- Anon 18 MB'ın baskın kalemleri (ölçülmedi, sıralı varsayım): 171 KB yanıtın JSON ağacı ve tamponları, model kullanımı taraması,
+  tokio/hyper tamponları. Daha dar bir dökümü gerekirse `heaptrack` ile ayrı iş.
+- Karar için sahip sorusu: bütçe `VmRSS` mi `RssAnon` mu. Öneri: `RssAnon` (dosya sayfaları çekirdek tarafından geri alınabilir).
