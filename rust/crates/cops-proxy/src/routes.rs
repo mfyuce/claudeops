@@ -5,7 +5,7 @@
 //! Eşleşme: tam yol önekten, uzun önek kısadan önce. Aday kancanın [`RouteHook::route`]'u `None` dönerse sıradaki adaya, o da
 //! yoksa eski kancaya / Python'a geçilir. Yol HAM karşılaştırılır (yüzde çözme yok).
 
-use crate::gate::{RouteHook, UpgradeHook};
+use crate::gate::{RouteHook, StreamHook, UpgradeHook};
 use std::sync::Arc;
 
 /// Kaydın kimlik kuralı.
@@ -22,6 +22,7 @@ pub(crate) enum Auth {
 pub(crate) enum Hook {
     Route(Arc<dyn RouteHook>),
     Upgrade(Arc<dyn UpgradeHook>),
+    Stream(Arc<dyn StreamHook>),
 }
 
 #[derive(Clone)]
@@ -101,6 +102,12 @@ impl RouteTable {
     /// listesi için sıradan bir `GET` kaydıdır.
     pub fn ws(&mut self, pattern: &'static str, hook: Arc<dyn UpgradeHook>) -> &mut Self {
         self.add("GET", pattern, Auth::Own, Hook::Upgrade(hook))
+    }
+
+    /// Akışlı gövdeli `POST <desen>` (büyük yükleme): kimlik vekilde (Panel), gövde [`StreamHook`]e parça parça akar
+    /// (tamponlanmaz). `LocalAuth::decide_body` ÇAĞRILMAZ (gövde okunmaz): çok kullanıcıda kayıt edilmemeli.
+    pub fn stream_post(&mut self, pattern: &'static str, hook: Arc<dyn StreamHook>) -> &mut Self {
+        self.add("POST", pattern, Auth::Panel, Hook::Stream(hook))
     }
 
     fn add(

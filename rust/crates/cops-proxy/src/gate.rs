@@ -496,3 +496,45 @@ pub fn body_is_ok(body: &[u8]) -> bool {
         Ok(serde_json::Value::Object(m)) if m.get("ok") == Some(&serde_json::Value::Bool(true))
     )
 }
+
+/// C6d-sonrası (TBD#483 s.2): AKIŞLI gövde kancası (büyük yükleme). Gövde TAMPONLANMAZ: parça parça [`BodySink`]e verilir.
+/// Karar gövdeden ÖNCE verilir ([`StreamHook::start`]): `Pass` ise istek Python'a bayt bayt, gövde okunmamış gider.
+pub trait StreamHook: Send + Sync {
+    /// Her istekte: G/Ç YOK, yan etkisiz. `true` = bu istek kancanındır.
+    fn route(&self, view: &RequestView) -> bool;
+    /// Gövdeden önce karar (G/Ç yapabilir; yalnız okur, kalıcı iz bırakmaz).
+    fn start(&self, view: RequestView) -> BoxFut<'_, StreamStart>;
+    /// İki gövde parçası arasında beklenen en uzun sessizlik (Python `BODY_READ_TIMEOUT`).
+    fn idle_timeout(&self) -> Duration {
+        Duration::from_secs(60)
+    }
+}
+
+pub enum StreamStart {
+    /// Python cevaplasın (gövde okunmadan, aynen iletilir).
+    Pass,
+    /// Gövde okunmadan bu yanıt (bağlantı kapanır).
+    Respond(RouteResponse),
+    /// Gövdeyi bu alıcıya akıt.
+    Sink(Box<dyn BodySink>),
+}
+
+pub trait BodySink: Send {
+    /// Sıradaki parça. `Err` = yazma durdu, yanıt bu (kalan gövde okunmaz, [`finish`](BodySink::finish) `false` ile çağrılır).
+    fn write(&mut self, chunk: bytes::Bytes) -> BoxFut<'_, Result<(), RouteResponse>>;
+    /// Gövde bitti (`complete`) ya da kesildi/zaman aşımı/yazma hatası (`false`): temizlik + son yanıt.
+    fn finish(self: Box<Self>, complete: bool) -> BoxFut<'static, RouteResponse>;
+}
+
+/// [`StreamHook::start`]i ayrı görevde, 10 sn sınırıyla çağırır: panik ya da süre aşımı = `Pass` (gövde henüz okunmadı, Python güvenli).
+pub async fn stream_start_call(hook: Arc<dyn StreamHook>, view: RequestView) -> StreamStart {
+    let mut task = tokio::spawn(async move { hook.start(view).await });
+    match timeout_at(Instant::now() + Duration::from_secs(10), &mut task).await {
+        Ok(Ok(s)) => s,
+        _ => {
+            task.abort();
+            diag("stream_hook_failed", "start");
+            StreamStart::Pass
+        }
+    }
+}

@@ -269,12 +269,14 @@ dependencies = [
 name = "cops-ep-files"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-state",
  "cops-ep-term",
  "cops-procscan",
  "cops-proxy",
  "cops-state",
+ "libc",
  "serde_json",
  "tempfile",
  "tokio",

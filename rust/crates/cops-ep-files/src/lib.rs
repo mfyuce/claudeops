@@ -3,6 +3,10 @@ pub mod headers;
 pub mod hooks;
 pub mod resolve;
 pub mod ticket;
+pub mod upload;
 
 /// Durum dizininde bu dosya varsa (açılışta) C6b uçları Rust'ta kaydedilir; yoksa Python (varsayılan KAPALI).
 pub const ACTIVATION_FILE: &str = "front_files_local";
+
+/// `POST /api/files/upload` (akışlı) ayrı anahtar: durum dizininde bu dosya varsa kaydedilir (varsayılan KAPALI).
+pub const UPLOAD_ACTIVATION_FILE: &str = "front_upload_local";

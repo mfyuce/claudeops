@@ -91,7 +91,7 @@ impl FilesCfg {
 }
 
 /// `os.path.normpath(os.path.abspath(p))` (sözcüksel).
-fn normpath(p: &str) -> String {
+pub(crate) fn normpath(p: &str) -> String {
     let mut out = PathBuf::from("/");
     for c in Path::new(p).components() {
         match c {
