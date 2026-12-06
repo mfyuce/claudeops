@@ -237,3 +237,16 @@ cargo workspace `--no-fail-fast` 0 (1614 geçti, 0 kaldı, 3 yok sayıldı), cop
 eşleme `--check` 0 (stew, proc, rev, hosts), `preserve_order` 0, release 0: copsd 12 571 328 bayt (B2b 11 682 632: +888 696,
 `cops-hosts` + `cops-ep-hosts`; çoğu tonic/rustls). Python tam paket 0 (dal `origin/main` farkında `py/` olduğu için koştu;
 bu iz Python'a dokunmadı).
+
+## 17. Canlı açıldı (6 Ara 17:4x, copsdev, çekirdek `5c7918e9`, copsd-ent `44f790a`)
+
+`fwd_keys.json`/`ent_fwd_policy` yok; `front_hosts_local` oluşturuldu + yalnız `claudeops-front` restart. `front_status_local` YOK
+(D2a `/api/status` RSS yüzünden kapalı, bkz. rs-ep-status §11); §11 madde 1'deki "24 saat D2a" şartı bu yüzden karşılanmadı,
+B3a uçları `/api/status`'tan bağımsız.
+- Parite (canlı çift, `host=yuhem`): `cli/status`, `ucli/checks`, `ucli/metrics`, `session/graphical`, `instances`,
+  `term/output?lite=1`, `files/list`, `term/history`, `session/facts` JSON olarak eşit (`facts` yalnız `started_age_s`
+  zaman farkı). `host=ulak_31` (`instances`, `cli/status`, `ucli/checks`) ve geçersiz host eşit. Bayt sırası farkı yok (JSON).
+- Hız aynı bantta (88-190 ms, Python 87-185 ms); `copsd-ent` RSS 12,7 MB.
+- Sayaç: `/api/front/stats` bu uçlarda `local` artıyor, `fallback` 0. `route_hook_failed`/panik 0 (5 dk).
+- Yapılmayanlar: Chrome masaüstü/telefon paneli ile elle gözlem, uzaktan imzalı iletim (fwd dosyası yok), 24 saatlik gözlem.
+- Geri dönüş: `rm ~/.claude/claudeops/front_hosts_local` (restart gerekmez, kanca her istekte bakar); ya da `copsd-ent.prev`.

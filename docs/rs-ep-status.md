@@ -332,3 +332,15 @@ girmeden başlamaz. Bu bölüm yalnız plandır; kod yok.
 - Anon 18 MB'ın baskın kalemleri (ölçülmedi, sıralı varsayım): 171 KB yanıtın JSON ağacı ve tamponları, model kullanımı taraması,
   tokio/hyper tamponları. Daha dar bir dökümü gerekirse `heaptrack` ile ayrı iş.
 - Karar için sahip sorusu: bütçe `VmRSS` mi `RssAnon` mu. Öneri: `RssAnon` (dosya sayfaları çekirdek tarafından geri alınabilir).
+
+## 11. Canlı açma denemesi (6 Ara 17:3x, copsdev, çekirdek `5c7918e9`): AÇILMADI, geri alındı
+
+`front_status_local` + front restart ile canlıda (194 oturum) açıldı, ölçüldü, dosya silinip front yeniden başlatıldı.
+- Parite (8765 Rust / 28765 Python, JSON yapısal): 35 fark, hepsi zamana bağlı (`sessions.*.cache.age`, `sessions.*.cpu`
+  örnekleme, `model_usage` sayaçları, `disk_clean.free_bytes`, `*uptime*`, `usage_state.*.age_secs`). Başka fark yok.
+- Hız: Rust p50 ~190 ms (ilk istek 2,4 sn, soğuk), Python 1,0-1,3 sn (yaklaşık 5-6 kat). Bütçe tutuyor.
+- **RSS tutmadı**: `copsd-ent` 9-19 MB iken açılınca VmRSS 142-146 MB (RssAnon 130 MB), yük altında artmıyor (VmHWM 157 MB).
+  Bütçe 20 MB (RssAnon bile 130 MB). Nedeni incelenmedi (şüphe: 157 KB yanıtın `serde_json::Value` ağaçları + dilim aktarımı).
+- Karar (sahip kuralı "RSS tutmazsa açma"): kapalı bırakıldı. Açmak için önce RSS nedeni bulunmalı (kendi kopya sayısı, akış
+  yazımı) ya da sahip bütçeyi `VmRSS` 150 MB'a gevşetmeli (Python panel 700+ MB; net kazanç var, TBD).
+- Geri dönüş anahtarı: `~/.claude/claudeops/front_status_local` (yoksa kapalı) + `claudeops-front` restart.
