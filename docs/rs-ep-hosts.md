@@ -135,7 +135,9 @@ Rust karşılığı: `rust/crates/cops-ep-hosts/src/plan.rs` (`Endpoint::plan`),
 ## 8. Bilinen farklar (Python'dan)
 
 1. Yanıt JSON anahtar SIRASI: `cops-hosts` `serde_json::Value` ile ayrıştırır (preserve_order KAPALI, R1): Rust sıralı
-   anahtar yazar, Python uzağın sırasını korur. İstemci (`JSON.parse`) etkilenmez; `cops-parity` nesneleri sırasız kıyaslar.
+   anahtar yazar, Python uzağın sırasını korur. `cops-hosts`in kendi ürettiği hata gövdeleri (`unknown_host`,
+   `host_unreachable`, imza reddi) de `json!` ile kurulduğu için sıralı (`{"code": .., "error": .., "ok": false}`); Python
+   `{"ok": false, "error": .., "code": ..}`. §4'teki "aynı" içerik içindir. İstemci (`JSON.parse`) etkilenmez; `cops-parity` nesneleri sırasız kıyaslar.
    Bayt paritesi gerekirse `cops-hosts`a ham bayt dönen okuma yolu eklenir (öneri, bu turda yok).
 2. Uzak yanıtta `NaN`/`Infinity` ya da i64/u64 dışı tam sayı: Rust `host_unreachable` ya da yuvarlama (serde), Python kabul.
 3. Zaman aşımı adım başı + mutlak tavan 600 sn (`cops-hosts`); kanca süre sınırı JSON 60 sn, indirme 420 sn. Sınır aşılırsa
@@ -196,6 +198,42 @@ Kontrol listesi, sırayla (cops/copsdev yapar; bu iz deploy ETMEZ):
   kanca Python'a bırakır.
 - `to_lite`ın uzaktan gelen hata gövdelerinde Python'la aynı davrandığı yalnız B2a parite testlerinin kapsadığı kadar.
 
-## 14. Kod ve testler (hazırlık)
+## 14. Uygulama (hazırlık kodu, canlıya çıkmaz)
 
-Bu bölüm kod yazıldıktan sonra dolduruldu, bkz. aşağıdaki "Uygulama" bölümü.
+| Parça | Yer | Not |
+|---|---|---|
+| İkinci aday kaydı | `cops-proxy/src/routes.rs` `RouteTable::get_also` | aynı GET desende yerel kancadan SONRA sorulur; `get`in yinelenen kayıt paniği aynen; farklı kimlik kuralına ikinci aday panikler |
+| Uç planı | `cops-ep-hosts/src/plan.rs` `Endpoint::{ALL, path, plan, raw, has_local_hook}`, `tag_instances`, `path_required` | §3 tablosu; saf |
+| Kanca | `cops-ep-hosts/src/lib.rs` `RemoteHook` (`may_pass`), `RemoteCfg::defer`, `StateHosts`, `FixedHosts` | `cops-hosts::HostClient` üstünde; `LEGACY` adına; JSON 60 sn, indirme 420 sn |
+| Kayıt | `copsd/src/routes.rs` `register_hosts` (`register` sonunda) | yalnız `front_hosts_local` dosyası + tek kullanıcı; `HostClient::default()` (imzalayıcı yok) |
+| Parite istekleri | `cops-parity/requests/b3a-remote.json` | canlı çift için (uzak `host=yuhem`, olmayan oturum `qqb3ayok`); `endpoints.json`a GİRMEZ (orada kayıtsız rota = kırmızı) |
+
+Testler:
+- `cops-ep-hosts/tests/plan.rs` (8): her ucun sorgusu/dedup/sonradan işlemi; Python `int()` uyumu; uç listesi `web_hosts.py`
+  kaynağından ve `cops-hosts::consts`tan okunup kıyaslanır; `path_required` metni `web.py`dan okunur.
+- `cops-ep-hosts/tests/fake_remote.rs` (6, ağsız: gerçek `Proxy` + sahte uzak + sahte Python): hata gövdeleri ve kodları (§4:
+  unknown_host 200, host_unreachable 200, JSON değil, uzak 404 aynen, 400'ler, 401, imza reddi 502, indirme 502); uzağa giden
+  sorgu (istemcinin `host`/`token`/fazlası gitmez, kayıtlı token gider); eski uzaktan `lite`; `instances` etiketi; İKİ GERÇEK
+  İSTEMCİ eşzamanlı aynı okuma (uzağa tek istek; ilkinde `busy`, sonra son başarılı yanıt); indirme başlık/gövde/durum;
+  takılı imzalayıcının başlığı (`owner` = Python `LEGACY.uid`); şalterler (fwd başlığı, fwd dosyaları, etkinleştirme
+  dosyası silinmesi, `force_proxy` yeniden yükleme) ve `/api/front/stats` (`local` 3, `remote` 5, `forced` 1).
+- `copsd/tests/b3a_routes.rs` (4): dosyasız tablo BİREBİR aynı (sıra dahil), dosyayla +15 kayıt, çok kullanıcıda 0, dizin
+  "dosya" sayılmaz; yerel kanca önce; her B3a rotası `b3a-remote.json`da; İKİLİ: sahte uzak + kapalı Python portu,
+  `force_proxy` + SIGHUP uç bazında Python'a verir ve geri alır, dosya silinince restart'sız Python, süreç yaşar, stats.
+- `cops-proxy/tests/route_table.rs`: `second_candidate_on_same_pattern_is_asked_in_order` + kötü kayıt paniği.
+
+## 15. D2a canlı olunca yapılacaklar (kısa liste)
+
+1. §11 sırası: D2a 24 saat temiz -> `main` + copsd-ent rev + yalnız front restart (dosya YOK, davranış aynı) -> fwd dosyası
+   yok mu -> B1 kalıbıyla (önce `front_force_proxy` önekleri, sonra dosya + restart, parite 0 farkla önekler silinir + HUP)
+   `front_hosts_local` açılır -> gözlem -> geri dönüş `rm front_hosts_local`. Ortak üç yolun (`/api/instances`,
+   `/api/term/output|history`) önekleri B2a/B1 yerel dalını da Python'a verir: parite sırasında bunu bilerek kısa tut.
+2. Bayt paritesi istenirse `cops-hosts`a ham bayt okuma yolu (§8.1) ayrı iş.
+3. B3a-2/B3a-3 sahip cevabına bağlı (§12).
+
+## 16. Kapı sonuçları (6 Ara, `gate-b3a.sh`, günlükler `~/.claude/claudeops/backups/gates/rstmux/b3a-*`)
+
+cargo workspace `--no-fail-fast` 0 (1614 geçti, 0 kaldı, 3 yok sayıldı), copsd 0 (52), clippy `-D warnings` 0, fmt 0, dört
+eşleme `--check` 0 (stew, proc, rev, hosts), `preserve_order` 0, release 0: copsd 12 571 328 bayt (B2b 11 682 632: +888 696,
+`cops-hosts` + `cops-ep-hosts`; çoğu tonic/rustls). Python tam paket 0 (dal `origin/main` farkında `py/` olduğu için koştu;
+bu iz Python'a dokunmadı).
