@@ -452,3 +452,11 @@ Python dilimindeki `remote`tan gelir (bugünkü gibi). Gölge verisi (D2a-4) yal
 2. `front_status_remote`: `/api/status` Rust yanıtı ile Python yanıtı karşılaştırması (yalnız zamana bağlı alanlar farklı).
 3. `front_ws_local`: başsız tarayıcı (CDP) + `/ws` istemcisi: ilk kare, `POST /api/edit` sonrası <= 1 sn, 8 sekmede copsd CPU/RSS,
    telefon genişliği; sekme kapanınca dinleyici düşer (`/api/front/stats`).
+
+### 14.5 Canlı deneme notu (6 Ara 21:18, copsdev, çekirdek `42a0e278`): `front_poller_shadow` AÇILAMADI
+
+`front_poller_shadow` oluşturulup front yeniden başlatılınca `copsd-ent` açılışta PANİK etti ve ~12 sn kapalı kaldı:
+`cops-proxy/src/routes.rs:138 rota: ayrılmış yol "/api/front/poller-shadow"` (kayıt kuralı `api/front/*` ve `api/_internal*` yollarını
+ayırıyor; gölge uç bu önekte). Dosya silinip front yeniden başlatıldı (`/api/status` 200, tünel 401, geri dönüş doğrulandı).
+Birim/entegrasyon testleri anahtar KAPALI kurulumla koştuğu için yakalamadı: anahtar AÇIK kayıt testi eksik. Düzeltme rsstate'te
+(uç yolu ya da ayrılmış önek kuralı + anahtar açık kayıt testi). 24 saatlik gözlem saati BAŞLAMADI.
