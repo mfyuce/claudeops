@@ -522,6 +522,7 @@ DEFS["commands/usage.py"] = [
 
 DEFS["model_usage.py"] = [
     ok("_FAMILIES _family", "usage.rs::family", "G:usage_totals_two_calls P:usage_real"),
+    oos("label_noise label_noise::re1", "Fable etiket öneki ev dizininden türer (Rust eşi `cops-ep-status` `model_usage.rs::label_noise`)", T7),
     oos("PROJECTS_DIR WINDOW_MINUTES CACHE_SECONDS _BLOCK _lock _state _iter_recent_lines _sub_effort _row_turn scan _refresh "
         "summary", "son 60 dakika model kullanım çubuğu", T7),
 ]
@@ -993,6 +994,7 @@ _HIST = "sohbet geçmişi"
 _STEW = "değnekçi mantığı (crate işlevleri yalnız sahte/fikstür)"
 _PATHS = "durum dosyası/DB deposu ve durum dizini"
 FILES = {
+    "status_corrupt_data": ("bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri)", T7),
     "agy_binary_resolution": ("agy ikili yolu ve alıntılama", SAG),
     "agy_compaction_view": (_HIST, CHAT),
     "agy_last_exchange": (_HIST, CHAT),
@@ -1523,6 +1525,7 @@ def load_pins():
 
 
 PIN_DATA = """
+status_corrupt_data:8:9dac2560d9
 agy_binary_resolution:2:aa240fa19e
 base_name_authz:5:0ea2b237ac
 agy_compaction_view:1:704b29a853

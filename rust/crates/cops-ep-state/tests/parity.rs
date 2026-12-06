@@ -237,8 +237,11 @@ fn broken_inputs() {
 /// Python'un istisna verdiği (yanıt yazmadığı) kayıtlar: Rust hata döner (uç 500).
 #[test]
 fn python_exceptions_are_errors() {
+    // nesne olmayan kayıt (`{"a": 5}`) artık istisna değil: salt okuyucudan atılır (D2a-2)
+    let e = Env::new();
+    e.write("instances.json", r#"{"version": 1, "instances": {"a": 5}}"#);
+    assert_same(&e, Backend::Files, &[]);
     for (inst, want) in [
-        (r#"{"a": 5}"#, "NotDict"),
         (
             r#"{"a": {"created_at": 1}, "b": {"created_at": "x"}}"#,
             "SortType",
