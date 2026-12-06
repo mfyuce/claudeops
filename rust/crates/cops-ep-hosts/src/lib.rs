@@ -11,6 +11,7 @@
 //! - Yazım YOK (R2): hosts belgesi salt okuma, Rust kendi durumuna dokunmaz. Python'un bellek durumundan (R3) hiçbir şey
 //!   taşınmaz: bağlantı havuzu ve dedup önbelleği ayrı, poller/kademe/devre kesici Python'da.
 pub mod plan;
+pub mod shadow;
 
 pub use plan::{Endpoint, Plan, Post};
 

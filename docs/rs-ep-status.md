@@ -372,3 +372,37 @@ Sahip: bellek bütçesi `VmRSS` 150 MB; `/api/status` ŞİMDİ açılsın, rssta
   dosya açık bırakıldı). Başsız Chrome paneli yükledi (HTML+script), oturum satırı sayımı yapılmadı.
 - Sonra çekirdek `6fbefd9c` (rs/stew + rs/prov) ile yeniden dağıtımda dosya kaldı (VmRSS ilk dakikada 92 MB).
 - Geri dönüş: `rm ~/.claude/claudeops/front_status_local` + `claudeops-front` restart.
+
+## 13. B3b-0 ölçüm ve B3b-1 gölge yoklayıcı (6 Ara 18:5x-19:3x, rsstate)
+
+### 13.1 B3b-0: şimdiki poller maliyeti (canlı, salt okuma; iki host: yuhem, ulak_31)
+- Kademe: ikisi de **ws** (gRPC yok). Push kare aralığı ort. 2,3-2,5 sn, kare boyu 25,6 KB (yuhem, 17 oturum) ve 31,9 KB
+  (ulak_31, 24 oturum). Python kare başına `_parse_ws_status_frame` + `_finalize_remote_result` CPU 0,76-0,86 ms
+  => iki host için toplam ~0,7 ms/sn (**çekirdeğin %0,07'si**). `_record_poll_result` 0,05 ms. Poller CPU'su ihmal edilebilir:
+  B3b'nin kazancı CPU değil, `/api/status` uzak birleştirmesi ve `/ws` yayınını Rust'a taşımanın ön koşulu olması.
+- REST yedeği (WS düşünce): `/api/status` tek istek 0,6-0,9 sn (loopback yönlendirmeli tünel), 25-32 KB; host'lar eşzamanlı.
+- `_cache` verisi: host başına ~30 KB JSON (iki host ~60 KB). RSS etkisi ihmal edilebilir.
+- `hosts.json` yazarları: yalnız kullanıcı eylemleri (`add/update/remove`, `hosts.py:377,411,422`) ve adres terfisi
+  (`promote_base_url`, kalıcı yazım). Poller kendiliğinden yazmıyor (dosya mtime'ı saatlerce eski). Tek yazar kuralı B3b-2'de
+  terfi yazımını Rust'a verirken önem kazanır.
+- Bütçe önerisi (B3b-2 için): poller RSS <= 6 MB `RssAnon`, CPU <= %0,2; `cache.age` tabanı push aralığı (2,5 sn).
+
+### 13.2 B3b-1: gölge (`cops-ep-hosts::shadow`, `copsd` `register_poller_shadow`)
+- Anahtar: `<durum dizini>/front_poller_shadow` (açılışta bakılır; kapatmak = dosyayı sil + front restart). `front_hosts_local`
+  kaydı açıkken ve imzalı iletim dosyaları (`fwd_keys.json`, `ent_fwd_policy`) YOKken kurulur.
+- Rust `cops-hosts::Federation`ı (REST + WS/gRPC push + kademe yoklayıcı) kendi `StatusBook`una yazar. YAZMAZ: `promote` ve
+  `note_switch` boş, `hosts.json` salt okuma. Python poller aynen sürer (uzak panellere ikinci bir `/ws` istemcisi bağlanır).
+- Görünüm: `GET /api/front/poller-shadow[?full=1]` (panel kimlikli; token/adres içermez): host başına `ok/error/tier/fail_streak/
+  last_ok_at/last_try_at/build_running/counts`, `full=1` satırları da verir. `poller.{alive,age_secs,restarts}`.
+- Ölçüm (`examples/shadow_probe.rs`, 25 sn, canlı hosts.json): iki host da `ws`, `ok`; satır sayıları Python ile aynı
+  (17/4/2 ve 24/2/0). `full=1` karşılaştırması (Python `/api/status` `sessions/closed/retired` host satırları, `cache.age`/`cpu`
+  hariç): `closed`/`retired` birebir; `sessions` yalnız `mirror_open` farkı (Python `merge_status`ın birleştirme anında
+  eklediği yerel alan, poller verisi değil); `cli_list`/`cli_options` eşit; `disk_clean`/`orphan_watch` yalnız canlı
+  kayma (`free_bytes`).
+- Süreç: RssAnon 3,7 MB, VmRSS 10 MB (probe, 25 sn; poller + 2 WS).
+- **Bulgu (düzeltildi):** `orphan_watch.last_end` Python 1796572203.3721395, Rust ...397 (1 ULP): serde_json varsayılan ayrıştırıcısı
+  `float_roundtrip` olmadan kayıyor. `cops-hosts` ve `cops-ep-hosts` serde_json'a `float_roundtrip` eklendi; test
+  `status::float_roundtrip` önce kırmızı (bit farkı), sonra yeşil. Özellik copsd ikilisine yayılır (hızlı yol yalnız yavaşlar,
+  davranış doğru).
+- Kabul (B3b-2'ye geçmeden): canlıda en az 24 saat gölge açık; `/api/front/poller-shadow?full=1` ile Python `/api/status`
+  karşılaştırması (betik: `scripts/poller-shadow-compare.py`) tutarsa; panik/`poller_restarts` 0; RssAnon <= 6 MB artış.

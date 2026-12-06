@@ -323,6 +323,7 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
         }),
         state_dir: ctx.state_dir.clone(),
     });
+    register_poller_shadow(table, ctx, cfg.hosts.clone());
     for ep in cops_ep_hosts::Endpoint::ALL {
         let hook = Arc::new(cops_ep_hosts::RemoteHook::new(ep, cfg.clone()));
         if ep.has_local_hook() {
@@ -334,6 +335,31 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!(
         "copsd: uzak host vekili (B3a-1) açık: {} uç",
         cops_ep_hosts::Endpoint::ALL.len()
+    );
+}
+
+/// B3b-1: gölge yoklayıcı (`docs/rs-ep-status.md` §13). YALNIZ `front_poller_shadow` varken; yazmaz, Python poller sürer.
+fn register_poller_shadow(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+    hosts: Arc<dyn cops_ep_hosts::HostsSource>,
+) {
+    if !cops_ep_hosts::shadow::enabled(&ctx.state_dir) {
+        return;
+    }
+    if cops_ep_hosts::fwd_present(&ctx.state_dir) {
+        return eprintln!(
+            "copsd: poller gölgesi kapalı: imzalı iletim dosyaları var (imzacı B3a-2)"
+        );
+    }
+    let shadow = Arc::new(cops_ep_hosts::shadow::Shadow::start(hosts));
+    table.get(
+        cops_ep_hosts::shadow::SHADOW_PATH,
+        Arc::new(cops_ep_hosts::shadow::ShadowHook::new(shadow)),
+    );
+    eprintln!(
+        "copsd: poller gölgesi (B3b-1) açık: {}",
+        cops_ep_hosts::shadow::SHADOW_PATH
     );
 }
 
