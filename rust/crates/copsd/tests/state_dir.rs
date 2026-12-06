@@ -177,8 +177,8 @@ fn endpoints_open_when_token_appears_after_start() {
     assert_eq!(status(port, named), Some(200));
     assert_eq!(status(port, names), Some(401));
     assert_eq!(status(port, "/uyg/"), Some(401));
-    // DB henüz yok: yerel soru ucu kapalı; oluşunca açılır
-    assert_eq!(status(port, local), Some(502));
+    // B4: `questions` rota tablosundan (durum belgesi okuması) cevaplanır, DB dosyası şart değil: yetkisiz = 401
+    assert_eq!(status(port, local), Some(401));
     std::fs::File::create(state.0.join("claudeops.db")).unwrap();
     assert_eq!(status(port, local), Some(401));
 

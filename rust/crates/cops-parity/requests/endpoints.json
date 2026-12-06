@@ -1,6 +1,7 @@
 {
   "defaults": {"ignore": ["server_started_at"]},
   "requests": [
+    {"name": "C1 panel kökü (index.html, başlıklar dahil)", "path": "/", "expect": "local", "headers": ["content-type", "cache-control", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"]},
     {"name": "B1 oturum kayıtları (yerel)", "path": "/api/instances", "expect": "local"},
     {"name": "B1 oturum kayıtları (host=local)", "path": "/api/instances?host=local&lang=en", "expect": "local"},
     {"name": "B1 oturum kayıtları (boş host)", "path": "/api/instances?host=", "expect": "local"},
@@ -20,6 +21,11 @@
     {"name": "B4 özet dosyası (olmayan)", "path": "/api/steward/digest/file?kind=tours&name=tour-1.md", "expect": "local"},
     {"name": "B4 review bulguları (default reviewer değil)", "path": "/api/steward/review/findings", "expect": "local"},
     {"name": "B4 review model sağlığı (default reviewer değil)", "path": "/api/steward/review/models", "expect": "local"},
+    {"name": "B4 sorular (panel biçimi)", "path": "/api/steward/questions?status=all", "expect": "local"},
+    {"name": "B4 fikirler", "path": "/api/steward/ideas?status=all", "expect": "local"},
+    {"name": "B4 kart (olmayan)", "path": "/api/steward/card?name=qqb4yok", "expect": "local"},
+    {"name": "B4 review dosyası (default reviewer değil)", "path": "/api/steward/review/file?path=x.md", "expect": "local"},
+    {"name": "B4 review io (default reviewer değil)", "path": "/api/steward/review/io?path=x.io.jsonl", "expect": "local"},
     {"name": "B2b WS terminal el sıkışması (ad yok: 400)", "path": "/ws/term?lang=en", "request_headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="}, "expect": "local"},
     {"name": "B2b WS terminal el sıkışması (boş ad, host=local: 400)", "path": "/ws/term?name=%20&host=local", "request_headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="}, "expect": "local"},
     {"name": "B2b WS bileti (bilet rastgele)", "method": "POST", "path": "/api/ws-ticket", "dynamic": ["ticket"], "side_effect_free": true, "expect": "local"}

@@ -11,7 +11,10 @@ use std::path::PathBuf;
 const HEALTH: (f64, i64, f64) = (7.0, 5, 0.25);
 
 /// `_reviewer_cfg`: `Ok(kök)` = reviewer kimliği, `Err(yanıt)` = Python'un red yanıtı.
-fn reviewer(docs: &StateDocs, raw_query: &str) -> Option<Result<(String, PathBuf), Json>> {
+pub(crate) fn reviewer(
+    docs: &StateDocs,
+    raw_query: &str,
+) -> Option<Result<(String, PathBuf), Json>> {
     let sid = store::sid(docs, raw_query)?;
     Some(if is_reviewer(docs, &sid)? {
         let root = store::root(docs, &sid);

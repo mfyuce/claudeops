@@ -362,3 +362,13 @@ ile: zirve yığının %100'ü `periodic::load_state` -> `statedocs::read_file` 
 - Kök neden Python tarafında da var: `chat_backup.manifest` durum belgesine yazılmamalı (18 MB; Python her `load_state` çağrısında
   okur). Ayrı iş (TODO: copsdev/Python `periodic` manifest'i ayrı dosyaya).
 - Açık kalan: kalan 16 MB `RssAnon` kalem dökümü ölçülmedi (B3b başlarken `rss_probe` ile bakılacak).
+
+### 11.1 Karar ve canlı açılış (6 Ara 17:2x-18:2x, sahip kararı, copsdev)
+
+Sahip: bellek bütçesi `VmRSS` 150 MB; `/api/status` ŞİMDİ açılsın, rsstate paralelde belleği düşürecek.
+- `front_status_local` oluşturuldu + front restart (17:2x). Parite canlı çift: yalnız zamana/canlı etkinliğe bağlı alanlar
+  (Python'un kendi iki çağrısı arasında da fark çıkıyor). `/api/front/stats` `/api/status` `local` artıyor, `fallback` 0.
+- 10 dk gözlem: panik/`route_hook_failed` 0; VmRSS 138 -> 155,7 MB'ta durdu (bütçe 150 MB'ı ~6 MB aşıyor, sahibe bildirildi,
+  dosya açık bırakıldı). Başsız Chrome paneli yükledi (HTML+script), oturum satırı sayımı yapılmadı.
+- Sonra çekirdek `6fbefd9c` (rs/stew + rs/prov) ile yeniden dağıtımda dosya kaldı (VmRSS ilk dakikada 92 MB).
+- Geri dönüş: `rm ~/.claude/claudeops/front_status_local` + `claudeops-front` restart.
