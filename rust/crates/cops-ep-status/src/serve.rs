@@ -34,6 +34,8 @@ pub const STATUS_PATH: &str = "/api/status";
 pub const SLICE_PATH: &str = "/api/_internal/status-slice";
 /// Durum dizinindeki etkinleştirme dosyası: yoksa copsd rotayı KAYDETMEZ.
 pub const ACTIVATION_FILE: &str = "front_status_local";
+/// D2a-4: bu dosya da varsa (ve gölge yoklayıcı taze ise) uzak satırlar Rust önbelleğinden gelir.
+pub const REMOTE_FILE: &str = "front_status_remote";
 /// Python "ok: false" (yetki kancası, uzak kısım üretilemedi) dedikten sonra bu süre boyunca tarama bile yapılmadan aktarılır.
 pub const REFUSAL_TTL: Duration = Duration::from_secs(30);
 const REMOTE_ROWS: [&str; 3] = ["sessions", "closed", "retired"];
@@ -55,6 +57,13 @@ pub trait SliceSource: Send + Sync {
     fn fetch(&self, path_and_query: String) -> BoxFut<'_, Option<Vec<u8>>>;
 }
 
+/// D2a-4: uzak host satırlarının Rust kaynağı (B3b-1 gölge yoklayıcısı). `None` = Python dilimindeki `remote` kullanılır
+/// (poller henüz tam değil, kaynak kapalı ...). Dönüş `{sessions, closed, retired, hosts}` (Python `merge_status` boş yüke).
+pub trait RemoteRows: Send + Sync {
+    /// `open_mirrors` = `"host:ad"` kümesi (fleet taramasının aynı turu), `by_cwd` = `fleet_sort == "cwd"`.
+    fn rows(&self, open_mirrors: &std::collections::HashSet<String>, by_cwd: bool) -> Option<Map>;
+}
+
 /// Kancanın sabit girdileri.
 pub struct StatusConfig {
     /// Salt okuma kipinde.
@@ -71,6 +80,8 @@ pub struct StatusConfig {
     pub path_env: Option<OsString>,
     pub diag_log: PathBuf,
     pub slice: Arc<dyn SliceSource>,
+    /// D2a-4: verilirse (ve `Some` dönerse) uzak satırlar Python diliminden değil buradan gelir.
+    pub remote: Option<Arc<dyn RemoteRows>>,
 }
 
 /// Başlatma kapısı değildir: yalnız okuyan uç hiçbir başlatma payı ayırmaz.
@@ -400,7 +411,7 @@ impl Shared {
             eprintln!("copsd: /api/status Python'a: iç dilim alınamadı");
             return None;
         };
-        let py = match parse_slice(&body) {
+        let mut py = match parse_slice(&body) {
             Ok(Ok(m)) => m,
             Ok(Err(())) => {
                 *lock(&self.refused) = Some(Instant::now());
@@ -411,6 +422,18 @@ impl Shared {
                 return None;
             }
         };
+        if let Some(remote) = &self.cfg.remote {
+            let by_cwd = self
+                .settings
+                .load()
+                .get("fleet_sort")
+                .and_then(Json::as_str)
+                == Some("cwd");
+            let open: std::collections::HashSet<String> = scan.mirrors.keys().cloned().collect();
+            if let Some(rows) = remote.rows(&open, by_cwd) {
+                py.insert("remote".into(), Json::Object(rows));
+            }
+        }
         let me = self.clone();
         match tokio::task::spawn_blocking(move || me.build(&scan, py)).await {
             Ok(Ok(v)) => Some(Arc::new(v)),
@@ -483,7 +506,7 @@ impl StatusHook {
         })
     }
 
-    async fn body(&self) -> Body {
+    pub(crate) async fn body(&self) -> Body {
         if lock(&self.shared.refused).is_some_and(|at| at.elapsed() < REFUSAL_TTL) {
             return None;
         }

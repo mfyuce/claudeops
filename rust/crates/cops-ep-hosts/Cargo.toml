@@ -14,6 +14,6 @@ cops-state = { path = "../cops-state" }
 cops-hosts = { path = "../cops-hosts" }
 cops-ep-state = { path = "../cops-ep-state" }
 cops-ep-term = { path = "../cops-ep-term" }
-serde_json = "1"
+serde_json = { version = "1", features = ["float_roundtrip"] }
 tokio.workspace = true
 

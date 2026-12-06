@@ -367,3 +367,23 @@ impl StatusBook {
         payload.insert("hosts".into(), host_rows.into());
     }
 }
+
+#[cfg(test)]
+mod float_roundtrip {
+    /// Python `json.loads` + `dumps` değeri aynen geri verir; serde_json'un varsayılan (hızlı) ayrıştırıcısı bazı
+    /// ondalıklarda 1 ULP kayar (canlıda `orphan_watch.last_end` Rust/Python farkı, 6 Ara B3b-1). `float_roundtrip` şart.
+    #[test]
+    fn wire_floats_survive_exactly() {
+        for t in [
+            "1796572203.3721395",
+            "1796572636.639727",
+            "0.1",
+            "1e-7",
+            "123456789.123456789",
+        ] {
+            let v: serde_json::Value = serde_json::from_str(t).unwrap();
+            let want: f64 = t.parse().unwrap();
+            assert_eq!(v.as_f64().unwrap().to_bits(), want.to_bits(), "{t}");
+        }
+    }
+}
