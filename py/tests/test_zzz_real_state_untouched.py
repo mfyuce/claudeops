@@ -37,10 +37,42 @@ _SETTINGS_BEFORE = _sha(_SETTINGS)
 _DIAG_SIZE_BEFORE = _size(_DIAG)
 
 
+def _leaked(added):
+    """Eklenen diag.log baytlarında test izi var mı. Canlı süreç meşru bir `cops` durdurması yazabilir: gerçek durdurma aynı
+    saniyede gerçek pid'li (>1) bir `kill_step` satırı bırakır; o saniyedeki `name=cops` satırları sızıntı sayılmaz.
+    Test sahtesi (`guard`/`base_guard` işaretli ya da pid'siz kill_step) her durumda sızıntıdır."""
+    import json
+    live_secs = set()
+    rows = []
+    for line in added.splitlines():
+        try:
+            o = json.loads(line)
+        except ValueError:
+            rows.append((None, line, False))
+            continue
+        rows.append((o.get("ts"), line, True))
+        if o.get("event") == "kill_step" and o.get("name") == "cops" and isinstance(o.get("pid"), int) and o["pid"] > 1:
+            live_secs.add(o.get("ts"))
+    for ts, line, ok in rows:
+        if re.search(rb"base_guard|[\"']guard[\"']", line):
+            return True
+        if _LEAK.search(line) and not (ok and ts in live_secs):
+            return True
+    return False
+
+
 class RealStateUntouched(unittest.TestCase):
     def test_leak_pattern_ignores_live_usage_sessions(self):
         self.assertIsNone(_LEAK.search(b'{"name": "cops-usage-copilot-1"}'))
         self.assertIsNotNone(_LEAK.search(b'{"event": "stop_end", "name": "cops"}'))
+
+    def test_live_stop_sequence_is_not_a_leak(self):
+        live = (b'{"ts": "2026-12-06T18:02:59", "event": "kill_step", "name": "cops", "pid": 3465887, "step": "done", "result": "clean"}\n'
+                b'{"ts": "2026-12-06T18:02:59", "event": "stop_end", "name": "cops", "results": ["clean"]}\n')
+        self.assertFalse(_leaked(live))
+        self.assertTrue(_leaked(b'{"ts": "2026-12-06T18:02:59", "event": "stop_end", "name": "cops", "results": ["clean"]}\n'))
+        self.assertTrue(_leaked(b'{"ts": "2026-12-06T18:02:59", "event": "stop_end", "name": "cops", "guard": true}\n'
+                                b'{"ts": "2026-12-06T18:02:59", "event": "kill_step", "name": "cops", "pid": 0}\n'))
 
     def test_real_settings_json_unchanged(self):
         self.assertEqual(_SETTINGS_BEFORE, _sha(_SETTINGS), "test gerçek ~/.claude/claudeops/settings.json'u değiştirdi")
@@ -52,7 +84,7 @@ class RealStateUntouched(unittest.TestCase):
         with open(_DIAG, "rb") as f:
             f.seek(_DIAG_SIZE_BEFORE)
             added = f.read()
-        self.assertIsNone(_LEAK.search(added), "test gerçek diag.log'a sahte olay yazdı")
+        self.assertFalse(_leaked(added), "test gerçek diag.log'a sahte olay yazdı")
 
     def test_diag_env_does_not_point_at_real_log(self):
         # İzolasyon bayrağı: conftest/steward_testlib diag yolunu geçici dizine alır (gerçek yola değil).
