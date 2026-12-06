@@ -96,8 +96,8 @@ fn gen(seed: u64, n: usize) -> (String, Vec<serde_json::Value>) {
     for _ in 0..n {
         let now = base + r.next() % 60_000_000;
         let now_f = now as f64 + (r.next() % 1000) as f64 / 1000.0;
-        if r.next() % 2 == 0 {
-            let expr = if r.next() % 12 == 0 {
+        if r.next().is_multiple_of(2) {
+            let expr = if r.next().is_multiple_of(12) {
                 (*r.pick(&[
                     "",
                     "   ",
@@ -136,7 +136,7 @@ fn gen(seed: u64, n: usize) -> (String, Vec<serde_json::Value>) {
                 ])
                 .clone();
             let mut cfg = serde_json::Map::new();
-            if r.next() % 8 != 0 {
+            if !r.next().is_multiple_of(8) {
                 cfg.insert("enabled".into(), enabled);
             }
             let sched = r
@@ -150,7 +150,7 @@ fn gen(seed: u64, n: usize) -> (String, Vec<serde_json::Value>) {
                     json!("bad cron"),
                 ])
                 .clone();
-            if r.next() % 3 == 0 {
+            if r.next().is_multiple_of(3) {
                 cfg.insert("schedule".into(), sched);
             }
             for (k, pool) in [
@@ -189,7 +189,7 @@ fn gen(seed: u64, n: usize) -> (String, Vec<serde_json::Value>) {
                 ("hot_pct", vec![json!(0), json!(50), json!(95), json!("90")]),
                 ("hot_interval_hours", vec![json!(0), json!(1), json!(6)]),
             ] {
-                if r.next() % 2 == 0 {
+                if r.next().is_multiple_of(2) {
                     cfg.insert(k.into(), r.pick(&pool).clone());
                 }
             }
@@ -200,7 +200,7 @@ fn gen(seed: u64, n: usize) -> (String, Vec<serde_json::Value>) {
                 2 => json!(now_f - (r.next() % 3600) as f64),
                 _ => json!(0),
             };
-            if r.next() % 5 != 0 {
+            if !r.next().is_multiple_of(5) {
                 st.insert("last_start".into(), ls);
             }
             for (k, pool) in [
@@ -230,7 +230,7 @@ fn gen(seed: u64, n: usize) -> (String, Vec<serde_json::Value>) {
                     ],
                 ),
             ] {
-                if r.next() % 3 != 0 {
+                if !r.next().is_multiple_of(3) {
                     st.insert(k.into(), r.pick(&pool).clone());
                 }
             }
@@ -267,14 +267,11 @@ fn check(tz: &str, seed: u64, n: usize, min_handled: f64) {
     let want = run_python(tz, &text);
     let (mut handled, mut deviations) = (0usize, Vec::new());
     for (c, w) in cases.iter().zip(&want) {
-        match rust_case(c) {
-            Ok(b) => {
-                handled += 1;
-                if w != &serde_json::Value::Bool(b) {
-                    deviations.push(format!("{c} -> python {w}, rust {b}"));
-                }
+        if let Ok(b) = rust_case(c) {
+            handled += 1;
+            if w != &serde_json::Value::Bool(b) {
+                deviations.push(format!("{c} -> python {w}, rust {b}"));
             }
-            Err(Unsupported) => {}
         }
         if w == "ERR" {
             assert!(
