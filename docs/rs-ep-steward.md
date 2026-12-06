@@ -289,3 +289,25 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   kilit zaman aşımı, yazım hatası, `TypeError` verecek kayıt, `steward` alanı dize değilse. `resend` kimlikler arasında yarıda kesilirse
   Python yeniden dener (sayaç `resent` düşük çıkabilir; kabul).
 - Kalan: `copsd`e bağlama (C0 `RouteTable::post` + C3), D+ (`skip`, `service/add`), C9, C8.
+
+## 17. Devir 6 Ara 20:00 (rsstew, bağlam ~263K → yeni rsstew)
+
+- **Dal:** `rs/stew`, iki remote'ta (`origin`, `gitlab`) birleşik; canlıya alınmış hiçbir şey bu oturumun değil. Son iş: C4 saf kısım `f4ea4e74`
+  (bölüm 16), öncesi Python `fix:` `1fbd0f64` (özet önbelleği belge sürümüne bağlı) + DB kipi testi `3df0afff`, C8/C9 belgeleri `db2d58ad`/`f4875ee2`.
+- **Biten:** D sınıfı 8 POST (`post::handle`, `tests/post_d.rs` 45 senaryo x 3 kip yeşil), `logwrite.rs` (`log_event` + `LogDedup`, `tests/logdedup.rs`).
+  Tam Python suite 7120 test OK. C8 tasarımı `docs/rs-c8-steward-engine-design.md` (çift yazar ve `_DELIVERIES` iddiaları kodla doğrulandı),
+  C9 kapsamı `docs/rs-c9-review-runner-scope.md`. K1-K4 sahibe TBD#488 olarak yazıldı (cops).
+- **Sıradaki:**
+  - (a) D+ saf kısım: `skip` (ilk; `cops-procscan` + `World` eşi gerekir) ve `service/add` (sahiplik indeksi `ownership_index`, `validate_url`,
+    token dosyası `abspath/isfile`). Önce kırmızı Python parite vektörleri (`post_d.rs` kalıbı), sonra `post::handle`e ekle, `D_PATHS` dışında ayrı liste.
+  - (b) `copsd`e bağlama YALNIZ C0 (`RouteTable::post`, rstmux) + C3 birleşince: `post::handle` + `LogDedup` süreç geneli örneği; `StateDocs` yazma kipinde,
+    `StewardHook` şimdilik GET ve salt okuma (`new` panik eder), POST için ayrı kanca gerekir.
+  - (c) Sonra C9, C8 (K1-K4 cevabı gelince; tasarım belgede).
+- **Yasaklar:** C0 birleşmeden `cops-proxy`ye dokunma; `copsd`e bağlama C0+C3 öncesi YOK; `cops-steward-core`u `copsd`ye bağlama (B0); ana checkout'a ve
+  başka izlerin dallarına yazma; `TODO.md` ana TODO'ya symlink: YALNIZ `>>` ile ekle; onay satırını (APPROVAL) ajan YAZMAZ; yeni `.py` büyütme yok (Rust).
+- **Kapı/derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=~/.cargo-target/rs-stew`; iş bitince
+  `rm -rf ~/.cargo-target/rs-stew`; disk %93'ü geçerse yeni derleme başlatma (şu an %93, 71 GB boş). `cargo test -p cops-ep-steward -p copsd -p cops-proxy
+  -p cops-local -p cops-parity --no-fail-fast`, `cargo clippy ... --all-targets`, `cargo fmt`. Python tam suite `cd py && python3 -m unittest discover -s tests`
+  (~8-13 dk). `post_d` testi ~2 dk (Python alt süreçleri).
+- **Açık işler:** B4 kalanı sahipsiz: `services` < `review/lessons` < `projects` < `summary` GET'leri (bölüm 11). Açık sahip kararı: TBD#488 (cops'ta). Açık alt ajan,
+  süreç, sekme, indirme yok.
