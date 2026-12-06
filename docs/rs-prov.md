@@ -4177,3 +4177,20 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 ## 6 Ara 20:xx (devir sonrası, rs-prov): C5b/C5c saf kısım YEŞİL
 - `cops-ep-session` planlayıcıları (`plan_start/stop/close/retire`) yazıldı; `session_plans_match_python` 25/25 yeşil (ilk koşuda). Hedef çözümü `cops-ep-term` ile ortak. `-p cops-ep-registry -p cops-ep-term -p cops-ep-session` testleri yeşil, clippy `-D warnings` + fmt temiz.
 - Kalan: uygulayıcı (spawn/kill/trust/guard/bekleme), handover/compact/`ho:true`/`new_chat`/`adopt` vektörleri, instance kolu vektörü; copsd bağı C0+C3 + C5a 7 gün temiz sonrası.
+
+## Devir 6 Ara 21:00 (rs-prov, bağlam ~316K)
+
+**Bitenler (`rs/prov`, iki remote):**
+- `1ff1f330` C5b/C5c planlayıcılar (start/stop/close/retire + handover/compact/new-chat/adopt, 54 vektör Python ile eşit); `e9d0f9c8` ilk dört.
+- `cfbc6446`, `73671e78` C0 (`fc521447`) + C3 (`21b4abef`) dala alındı.
+- `a395f101` C5a bağı: `copsd/src/registry_hook.rs`, etkinleştirme dosyası `front_registry_write` (varsayılan KAPALI), geri dönüş `front_force_proxy` + SIGHUP, `ok` sonrası `ctx.wake`; `tests/c5a_registry.rs` 2/2.
+- Bu devir commit'i: `tests/c5a_e2e.rs` GERÇEK `copsd` ikilisiyle yalıtılmış geçici dizinde (rastgele loopback portu, kapalı upstream, canlı dizin/8765/28765 YOK) register/edit/labels, Python `_fleet_status` ile birlikte çalışma, force_proxy+SIGHUP geri dönüşü, uzak host Python'a (502), bozuk JSON: YEŞİL. (Not: POST kanca yanıtlarında `x-cops-served` başlığı YOK; Python'a aktarılanı durum kodu 502 ayırır.)
+- Kapı: `cargo test -p copsd` hepsi yeşil, clippy `-p copsd -p cops-ep-registry -p cops-ep-session --all-targets -D warnings` + fmt temiz (a395f101 ağacında); tam `--workspace` ve Python paketi koşulmadı.
+
+**Sıradaki iş:** (1) bitti (uçtan uca). (2) C5b UYGULAYICI tasarımı + kırmızı testler BAŞLANMADI: `docs/rs-ep-session.md`ya §8: spawn/kill yalnız özel tmux soketi + sahte CLI, gerçek oturuma ASLA dokunma, kapatma yalnız `kill.py` kuralları (tam çözülmüş hedef, SIGTERM + 10 sn, `pkill`/süreç ağacı yok); `Call` günlüğünü çalıştıran uygulayıcı, `_recheck_targets` kilit içinde, `_wait_stable` 5 sn, `EARLY_DEATH_SECONDS`, güven diyaloğu, `mark_started`/`forget_instance` geri alma, adopt kaydını açılıştan SONRA yazma. Sonra copsd bağı (C5a 7 gün temiz olmadan YOK).
+
+**cops'un TODO'ya ekleyeceği maddeler:** rs/prov bu devir commit'i birleştirilsin (c5a_e2e); enterprise bağlanırken K5 olay yükü istek adını taşımalı; C5b uygulayıcı tasarımı + kırmızı testler; retire/reactivate bağı C5b/C5c ile.
+
+**Yasaklar:** canlı servis/dizin/port (8765, 28765) ve gerçek oturumlar; `pkill`; Python'a yeni özellik; ana `TODO.md`/`TOBEDECIDED.md`'ye yazma (cops yazar); onay satırını yazma; başka izlerin dalları; `Claude-Session:` satırı.
+
+**Derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, hedef `~/.cargo-target/rs-prov`, tek derleme, iş bitince sil; disk %93 (68 GB).
