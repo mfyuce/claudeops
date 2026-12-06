@@ -10,6 +10,7 @@
 )]
 
 pub mod argp;
+pub mod config_cmd;
 pub mod delegate;
 pub mod front;
 pub mod list;
@@ -27,8 +28,17 @@ pub enum Route {
     List(argp::ListArgs),
     /// `self`
     SelfCmd,
+    /// CLI-1 salt okur komutlar (docs/rust-cli-inventory.md); koşucu `main.rs`. Rust "devret" derse Python'a gider.
+    Simple(Simple),
     /// Python'a (neden tanı içindir)
     Delegate(&'static str),
+}
+
+/// CLI-1 komutları (yalnız tam bilinen argüman biçimi; gerisi Python'a).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Simple {
+    /// `config`
+    Config,
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -44,6 +54,7 @@ pub fn route(args: &[OsString]) -> Route {
         },
         // bash `cmd_self` yalnız $1'e bakar: fazladan argüman yok sayılır.
         Some("self") => Route::SelfCmd,
+        Some("config") if args.len() == 1 => Route::Simple(Simple::Config),
         _ => Route::Delegate("Rust'ta yok"),
     }
 }
@@ -60,6 +71,7 @@ mod tests {
     fn routing() {
         assert!(matches!(r(&["front", "status"]), Route::Front(_)));
         assert_eq!(r(&["self", "x"]), Route::SelfCmd);
+        assert_eq!(r(&["config"]), Route::Simple(Simple::Config));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [
@@ -67,6 +79,8 @@ mod tests {
             &["list", "-h"],
             &["ls", "x"],
             &["List"],
+            &["config", "-h"],
+            &["config", "x"],
             &["--version"],
             &["-h"],
             &["front"],

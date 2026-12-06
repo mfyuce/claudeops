@@ -7,7 +7,7 @@
 use cops_cli::delegate::{self, Locate, EXIT_DELEGATE};
 use cops_cli::front::{self, net::RealNet, systemctl::RealSystemctl, Ctx, Paths, Timing};
 use cops_cli::pyenv::Roots;
-use cops_cli::{list, route, selfcmd, Route};
+use cops_cli::{config_cmd, list, route, selfcmd, Route, Simple};
 use cops_state::{StateDir, StateDocs};
 use std::ffi::OsString;
 use std::io::Write;
@@ -118,6 +118,30 @@ fn run_list(la: &cops_cli::argp::ListArgs) -> Option<i32> {
     }
 }
 
+/// CLI-1 salt okur komutlar: `None` = Python'a devret (hiçbir şey yazılmadı).
+fn run_simple(c: &Simple) -> Option<i32> {
+    let roots = Roots::from_env().ok()?;
+    roots.check_absolute().ok()?;
+    let mut buf = Vec::new();
+    let code = match c {
+        Simple::Config => {
+            let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
+            match config_cmd::run(&p, &mut buf).ok()? {
+                config_cmd::Outcome::Done(c) => c,
+                config_cmd::Outcome::Delegate => return None,
+            }
+        }
+    };
+    let mut out = std::io::stdout().lock();
+    match out.write_all(&buf).and_then(|()| out.flush()) {
+        Ok(()) => Some(code),
+        Err(err) => {
+            eprintln!("cops-rs: çıktı yazılamadı: {err}");
+            Some(1)
+        }
+    }
+}
+
 fn run_self() -> i32 {
     let roots = match Roots::from_env() {
         Ok(r) => r,
@@ -160,5 +184,9 @@ fn main() {
             None => run_delegate(&args),
         },
         Route::SelfCmd => exit(run_self()),
+        Route::Simple(c) => match run_simple(&c) {
+            Some(code) => exit(code),
+            None => run_delegate(&args),
+        },
     }
 }
