@@ -254,6 +254,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-hosts"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-ep-term",
+ "cops-hosts",
+ "cops-proxy",
+ "cops-state",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-state"
 version = "0.1.0"
 dependencies = [
