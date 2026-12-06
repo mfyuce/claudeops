@@ -5,7 +5,7 @@ use crate::store::{self, unsafe_number};
 use cops_state::{Json, Map, StateDocs};
 
 /// Dataclass alanı: ad, varsayılan (`None` = zorunlu). Sıra = `dataclasses.asdict` sırası.
-type Field = (&'static str, Option<fn() -> Json>);
+pub(crate) type Field = (&'static str, Option<fn() -> Json>);
 
 fn s() -> Json {
     Json::from("")
@@ -55,7 +55,7 @@ const QUESTION: &[Field] = &[
 ];
 
 /// `steward.Idea`.
-const IDEA: &[Field] = &[
+pub(crate) const IDEA: &[Field] = &[
     ("id", None),
     ("text", None),
     ("created_at", None),
@@ -67,7 +67,7 @@ const IDEA: &[Field] = &[
 ];
 
 /// `[ _from_dict(cls, d) for d in raw if isinstance(d, dict) and d.get("id") ]` + `asdict`. `None` = Python'a.
-fn records(raw: Option<Json>, fields: &[Field]) -> Option<Vec<Map>> {
+pub(crate) fn records(raw: Option<Json>, fields: &[Field]) -> Option<Vec<Map>> {
     let Some(Json::Array(items)) = raw else {
         return Some(vec![]); // belge yok ya da liste değil: `[]`
     };

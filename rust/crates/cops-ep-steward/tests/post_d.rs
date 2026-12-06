@@ -1,6 +1,5 @@
-//! C4 HAZIRLIK (kırmızı testler): D sınıfı 8 POST ucunun Rust eşi, gerçek `web_steward.http_post` ile aynı istek dizisinde
-//! BAYT BAYT parite (yanıt + yazılan belgeler + günlük + dual/db satırları). Uygulama yok (`post::handle` hep `None`) ve `copsd`e
-//! bağlı değil: testler `#[ignore]`; kırmızıyı görmek için `cargo test -p cops-ep-steward --test post_d -- --ignored`.
+//! C4: D sınıfı 8 POST ucunun Rust eşi, gerçek `web_steward.http_post` ile aynı istek dizisinde BAYT BAYT parite (yanıt +
+//! yazılan belgeler + günlük + dual/db satırları). `copsd`e henüz bağlı değil (C0+C3 sonrası).
 //! Python ve Rust AYNI başlangıç belgeleriyle iki ayrı yalıtılmış dizinde koşar; saat/kimlik sabit (Python'da `time.time`,
 //! `time.strftime`, `steward._new_id` yamalanır, Rust `post::Clock` alır).
 mod common;
@@ -459,9 +458,8 @@ fn every_d_path_has_scenarios() {
     }
 }
 
-/// KIRMIZI: uygulama yok. C0+C3 sonrası `#[ignore]` kalkar.
+/// D sınıfı 8 yol, 45 senaryo x 3 depo kipi: Rust yanıtı ve yazılan belgeler Python ile bayt bayt aynı.
 #[test]
-#[ignore = "C4: C0+C3 sonrası; Rust uygulaması yok (post::handle hep None)"]
 fn d_class_parity_with_python() {
     for b in BACKENDS {
         for sc in scenarios() {

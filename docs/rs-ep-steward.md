@@ -278,3 +278,14 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   (~8 dk). `post_d` Python tarafı testi ~60 sn.
 - **Açık işler:** B4 kalanı sahipsiz: `services` < `review/lessons` < `projects` < `summary` GET'leri (bölüm 11). `copsdev` birleştirme maddesi
   TODO'da. Açık sahip kararı yok. Açık alt ajan, süreç, sekme, indirme yok.
+
+## 16. C4 saf kısım yazıldı (7 Ara, rs/stew; `copsd`e BAĞLI DEĞİL)
+
+- `cops-ep-steward::post::handle` D sınıfı 8 yolu uyguluyor; `tests/post_d.rs` 45 senaryo x files/dual/db yeşil (`#[ignore]` kalktı). Python
+  `steward_lock` ile aynı `<kök>/.lock` dosyasında `flock` (10 sn; alınamazsa `None`), yazım `StateDocs::write` (dosya 0600, dual/db satırı).
+- `logwrite.rs`: `log_event` eşi (satır biçimi, `log.jsonl.lock` 2 sn, DB `log` akışı) + `LogDedup` (Python `_log_dedup` paritesi,
+  `tests/logdedup.rs`). İçerik özeti sha1 DEĞİL, kanonik dizgenin 64 bit özeti (yalnız süreç içi eşitlik; dışarı çıkmaz).
+- Sapmalar/`None` kuralları: bozuk depo (kilit dosyası bile yaratılmadan), sözlük olmayan bulgu deposu, `i64` dışı/sonlu olmayan sayı,
+  kilit zaman aşımı, yazım hatası, `TypeError` verecek kayıt, `steward` alanı dize değilse. `resend` kimlikler arasında yarıda kesilirse
+  Python yeniden dener (sayaç `resent` düşük çıkabilir; kabul).
+- Kalan: `copsd`e bağlama (C0 `RouteTable::post` + C3), D+ (`skip`, `service/add`), C9, C8.
