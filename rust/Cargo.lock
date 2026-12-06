@@ -239,6 +239,7 @@ dependencies = [
  "cops-auth",
  "cops-procscan",
  "cops-proxy",
+ "cops-review-core",
  "cops-state",
  "libc",
  "rusqlite",

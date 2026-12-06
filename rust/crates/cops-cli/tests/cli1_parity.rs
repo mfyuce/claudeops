@@ -103,3 +103,122 @@ fn parity_cache() {
     let (p, r) = both(&sb2, &["cache"]);
     same(&p, &r, "projects yok");
 }
+
+fn urow(t_ms: u64, model_ev: &str, usage: &str) -> String {
+    format!("{{\"t\":{t_ms}{model_ev},\"usage\":{{{usage}}}}}\n")
+}
+
+fn now_ms() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as u64
+}
+
+#[test]
+fn parity_ucli_cost() {
+    let sb = Sandbox::new();
+    let shared = sb.home().join(".claude/claudeops/ucli_usage");
+    let own = sb.state().join("ucli_usage");
+    std::fs::create_dir_all(&shared).unwrap();
+    std::fs::create_dir_all(&own).unwrap();
+    let n = now_ms();
+    let m = |min: u64| n - min * 60_000;
+    let task = |model: &str| {
+        format!(
+            "{{\"t\":{},\"event\":\"task_start\",\"model\":\"{model}\"}}\n",
+            m(30)
+        )
+    };
+    let mut a = task("claude-sonnet-5-5");
+    a += &urow(m(5), "", "\"input_tokens\":1000,\"output_tokens\":500,\"cache_read_input_tokens\":20000,\"cache_creation_input_tokens\":3000");
+    a += &urow(
+        m(20),
+        "",
+        "\"prompt_tokens\":9000,\"completion_tokens\":700,\"cached_tokens\":4000",
+    );
+    a += &urow(1, "", "\"input_tokens\":999999"); // eski: pencereye girmez
+    a += "\n";
+    a += &urow(m(2), ",\"event\":\"task_end\"", "\"input_tokens\":5"); // task_end sayılmaz
+    std::fs::write(shared.join("kodcu-a.jsonl"), a).unwrap();
+    let mut b = task("claude-haiku-5-5");
+    b += &urow(m(3), "", "\"input_tokens\":150000,\"output_tokens\":10");
+    b += &urow(m(1), "", "\"input_tokens\":7,\"output_tokens\":3");
+    std::fs::write(own.join("kodcu-b.jsonl"), b).unwrap();
+    // aynı ad iki dizinde: toplanır
+    std::fs::write(
+        own.join("kodcu-a.jsonl"),
+        urow(m(4), "", "\"input_tokens\":2000,\"output_tokens\":100"),
+    )
+    .unwrap();
+    std::fs::write(
+        shared.join("ünlü-ad.jsonl"),
+        urow(m(6), "", "\"output_tokens\":1234"),
+    )
+    .unwrap();
+    std::fs::write(shared.join("sifir.jsonl"), "").unwrap();
+    std::fs::write(shared.join("notjsonl.txt"), "x").unwrap();
+    // eski dosya: mtime eşiği altında
+    let old = std::fs::File::options()
+        .write(true)
+        .open({
+            let p = shared.join("eski.jsonl");
+            std::fs::write(&p, urow(m(1), "", "\"input_tokens\":5")).unwrap();
+            p
+        })
+        .unwrap();
+    old.set_modified(std::time::SystemTime::now() - std::time::Duration::from_secs(3 * 86400))
+        .unwrap();
+    for args in [
+        &["ucli-cost"][..],
+        &["ucli-cost", "--json"],
+        &["ucli-cost", "--by-session"],
+        &["ucli-cost", "--window", "10"],
+        &["ucli-cost", "--window", "10", "--json", "--by-session"],
+        &["ucli-cost", "--window", "0"],
+        &["ucli-cost", "--window", "0", "--json"],
+        &["ucli-cost", "--window", "1.5", "--by-session"],
+        &["ucli-cost", "--window", "-5"],
+        &["ucli-cost", "--window=10"],
+        &["ucli-cost", "--wind", "10"],
+        &["ucli-cost", "-h"],
+    ] {
+        let (p, r) = both(&sb, args);
+        same(&p, &r, &format!("{args:?}"));
+    }
+    let r = sb.run(&bin(), ["ucli-cost", "--by-session"]);
+    let o = String::from_utf8_lossy(&r.stdout);
+    assert!(o.contains("kodcu-a") && o.contains("ünlü-ad"), "{o}");
+    // bozuk kayıt / NaN: Rust devreder, çıktı aynı
+    std::fs::write(
+        shared.join("bozuk.jsonl"),
+        "{\"t\":NaN,\"usage\":{}}\nbozuk\n",
+    )
+    .unwrap();
+    let (p, r) = both(&sb, &["ucli-cost", "--json"]);
+    same(&p, &r, "bozuk satır");
+    // durum dizini = ortak dizin
+    let sb2 = Sandbox::new();
+    let shared2 = sb2.home().join(".claude/claudeops/ucli_usage");
+    std::fs::create_dir_all(&shared2).unwrap();
+    std::fs::write(
+        shared2.join("x.jsonl"),
+        urow(m(1), "", "\"output_tokens\":4000"),
+    )
+    .unwrap();
+    let c = |args: &[&str]| {
+        let run = |prog: &std::path::Path| {
+            let mut cmd = sb2.cmd(prog);
+            cmd.env("CLAUDEOPS_DIR", sb2.home().join(".claude/claudeops"))
+                .args(args);
+            cmd.output().unwrap()
+        };
+        same(&run(&py_cops()), &run(&bin()), &format!("{args:?}"));
+    };
+    c(&["ucli-cost", "--json"]);
+    c(&["ucli-cost", "--by-session"]);
+    // dizin yok
+    let sb3 = Sandbox::new();
+    let (p, r) = both(&sb3, &["ucli-cost", "--json"]);
+    same(&p, &r, "dizin yok");
+}

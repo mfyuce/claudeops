@@ -17,6 +17,7 @@ pub mod front;
 pub mod list;
 pub mod pyenv;
 pub mod selfcmd;
+pub mod ucli_cost_cmd;
 pub mod usage_cmd;
 
 use std::ffi::OsString;
@@ -45,6 +46,8 @@ pub enum Simple {
     Cache(cache_cmd::CacheArgs),
     /// `usage [ad...] [--json] [--top N]` (yalnız varsayılan kip)
     Usage(usage_cmd::UsageArgs),
+    /// `ucli-cost [--json] [--window DK] [--by-session]`
+    UcliCost(ucli_cost_cmd::CostArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -78,6 +81,16 @@ pub fn route(args: &[OsString]) -> Route {
             match strs.and_then(|v| usage_cmd::parse(&v)) {
                 Some(u) => Route::Simple(Simple::Usage(u)),
                 None => Route::Delegate("usage: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("ucli-cost") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| ucli_cost_cmd::parse(&v)) {
+                Some(c) => Route::Simple(Simple::UcliCost(c)),
+                None => Route::Delegate("ucli-cost: Rust'un bilmediği argüman biçimi"),
             }
         }
         Some("config") if args.len() == 1 => Route::Simple(Simple::Config),

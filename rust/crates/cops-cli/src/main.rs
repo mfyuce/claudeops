@@ -152,6 +152,19 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             0
         }
+        Simple::UcliCost(ca) => {
+            let dirs = cops_cli::ucli_cost_cmd::read_dirs(&roots.home, &roots.claudeops_dir)?;
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            buf.extend_from_slice(
+                cops_cli::ucli_cost_cmd::run(ca, &dirs, now)
+                    .ok()?
+                    .as_bytes(),
+            );
+            0
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {

@@ -42,7 +42,7 @@ fn plain_int(v: &str) -> Option<i64> {
     v.parse().ok()
 }
 
-fn plain_days(v: &str) -> Option<f64> {
+pub(crate) fn plain_days(v: &str) -> Option<f64> {
     let (i, f) = v.split_once('.').unwrap_or((v, ""));
     let digits = |s: &str| s.bytes().all(|b| b.is_ascii_digit());
     if i.is_empty() || i.len() > 6 || f.len() > 6 || !digits(i) || !digits(f) || v.ends_with('.') {
@@ -415,7 +415,7 @@ fn median(v: &[f64]) -> f64 {
 }
 
 /// Python `f"{x:g}"` (yalnız [`plain_days`] aralığı).
-fn fmt_g(v: f64) -> String {
+pub(crate) fn fmt_g(v: f64) -> String {
     if v == 0.0 {
         return "0".into();
     }
