@@ -5,7 +5,7 @@
 //! Eşleşme: tam yol önekten, uzun önek kısadan önce. Aday kancanın [`RouteHook::route`]'u `None` dönerse sıradaki adaya, o da
 //! yoksa eski kancaya / Python'a geçilir. Yol HAM karşılaştırılır (yüzde çözme yok).
 
-use crate::gate::RouteHook;
+use crate::gate::{RouteHook, UpgradeHook};
 use std::sync::Arc;
 
 /// Kaydın kimlik kuralı.
@@ -17,13 +17,20 @@ pub(crate) enum Auth {
     Own,
 }
 
+/// Kaydın kancası: tamponlu yanıt ya da (B2b, R6) WS yükseltmesi.
+#[derive(Clone)]
+pub(crate) enum Hook {
+    Route(Arc<dyn RouteHook>),
+    Upgrade(Arc<dyn UpgradeHook>),
+}
+
 #[derive(Clone)]
 pub(crate) struct Entry {
     pub(crate) method: &'static str,
     /// Kayıttaki yazım (`/api/files/*` ya da `/api/files/list`); sayaç anahtarı da budur.
     pub(crate) pattern: &'static str,
     pub(crate) auth: Auth,
-    pub(crate) hook: Arc<dyn RouteHook>,
+    pub(crate) hook: Hook,
 }
 
 impl Entry {
@@ -62,7 +69,7 @@ impl RouteTable {
     /// `LocalAuth` "izin" derse kanca KİMİN sorduğunu bilmez: kullanıcıya göre süzülmesi gereken veri (çok kullanıcı kipi) için
     /// [`RouteTable::own_auth`] kullanılır ya da `LocalAuth` o yolu yalnız yöneticiye açar.
     pub fn get(&mut self, pattern: &'static str, hook: Arc<dyn RouteHook>) -> &mut Self {
-        self.add("GET", pattern, Auth::Panel, hook)
+        self.add("GET", pattern, Auth::Panel, Hook::Route(hook))
     }
 
     /// Kimliği kancanın KENDİSİNİN denetlediği kayıt (yazma yöntemleri yalnız buradan: yetki kaynağı gövdede olabilir).
@@ -72,7 +79,13 @@ impl RouteTable {
         pattern: &'static str,
         hook: Arc<dyn RouteHook>,
     ) -> &mut Self {
-        self.add(method, pattern, Auth::Own, hook)
+        self.add(method, pattern, Auth::Own, Hook::Route(hook))
+    }
+
+    /// B2b (R6): `GET <desen>` WS yükseltmesi ([`UpgradeHook`]); kimlik kancanın (`Auth::Own`). Sayaç, `force_proxy` ve parite
+    /// listesi için sıradan bir `GET` kaydıdır.
+    pub fn ws(&mut self, pattern: &'static str, hook: Arc<dyn UpgradeHook>) -> &mut Self {
+        self.add("GET", pattern, Auth::Own, Hook::Upgrade(hook))
     }
 
     fn add(
@@ -80,7 +93,7 @@ impl RouteTable {
         method: &'static str,
         pattern: &'static str,
         auth: Auth,
-        hook: Arc<dyn RouteHook>,
+        hook: Hook,
     ) -> &mut Self {
         assert!(
             OWN_METHODS.contains(&method),

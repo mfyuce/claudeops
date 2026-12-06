@@ -209,6 +209,60 @@ pub trait RouteHook: Send + Sync {
     }
 }
 
+/// B2b (R6): yükseltilmiş bağlantının G/Ç'si (WS çerçevelemesi kancanın işi).
+pub type WsIo = hyper_util::rt::TokioIo<hyper::upgrade::Upgraded>;
+
+/// Kabul edilmiş WS bağlantısının ömrü; vekil 101'i yazdıktan sonra ayrı görevde çağırır. Bağlantı kapanınca döner.
+pub trait WsSession: Send {
+    fn run(self: Box<Self>, io: WsIo) -> BoxFut<'static, ()>;
+}
+
+/// [`UpgradeHook::prepare`] kararı.
+pub enum Upgrade {
+    /// Yükseltme yok: düz HTTP yanıtı (401, 400 ...).
+    Respond(RouteResponse),
+    /// 101 Switching Protocols + `headers` (`Upgrade`, `Connection`, `Sec-WebSocket-Accept` kancanın), sonra `session`.
+    Accept {
+        headers: Vec<(String, String)>,
+        session: Box<dyn WsSession>,
+    },
+}
+
+/// [`UpgradeHook::prepare`] süre sınırı (kimlik + bilet tüketimi; Python iç ucuna en çok bir çağrı).
+pub const UPGRADE_PREPARE_TIMEOUT: Duration = Duration::from_secs(10);
+
+/// B2b (R6): yükseltme alabilen yerel uç (`RouteTable::ws`). [`RouteResponse`] tamponlu olduğundan WS rota tablosunun
+/// [`RouteHook`]'u ile cevaplanamaz. Kimlik ve yetki tamamen kancanın işi (bilet ya da token; `LocalAuth` SORULMAZ): kanca
+/// yalnız `LocalAuth` takılı DEĞİLKEN kaydedilmeli (copsd `routes::register`).
+pub trait UpgradeHook: Send + Sync {
+    /// Her istekte: G/Ç YOK, yan etkisiz. `true` = bu istek kancanındır (geçerli bir WS el sıkışması olmalı; değilse
+    /// Python cevaplar).
+    fn route(&self, view: &RequestView) -> bool;
+    /// Kimlik, doğrulama, el sıkışma; G/Ç yapabilir. Üstlenilen istek Python'a DÖNMEZ (bilet tüketilmiş olabilir).
+    fn prepare(&self, view: RequestView) -> BoxFut<'_, Upgrade>;
+    fn timeout(&self) -> Duration {
+        UPGRADE_PREPARE_TIMEOUT
+    }
+}
+
+/// [`UpgradeHook::prepare`]i ayrı görevde, süre sınırıyla çağırır: panik = 500, süre aşımı = 503 (Python'a düşülmez).
+pub async fn upgrade_call(hook: Arc<dyn UpgradeHook>, view: RequestView) -> Upgrade {
+    let limit = hook.timeout();
+    let mut task = tokio::spawn(async move { hook.prepare(view).await });
+    match timeout_at(Instant::now() + limit, &mut task).await {
+        Ok(Ok(u)) => u,
+        Ok(Err(e)) => {
+            diag("upgrade_hook_failed", &e.to_string());
+            Upgrade::Respond(RouteResponse::error(500, "internal error"))
+        }
+        Err(_) => {
+            task.abort();
+            diag("upgrade_hook_failed", "timeout");
+            Upgrade::Respond(RouteResponse::error(503, "timeout"))
+        }
+    }
+}
+
 /// [`RouteHook::handle_or_pass`]i ayrı görevde, kancanın süre sınırıyla çağırır: panik ya da süre aşımı = `None` (salt okuma
 /// yolu: Python'a düşmek güvenli).
 pub async fn pass_call(hook: Arc<dyn RouteHook>, view: RequestView) -> Option<RouteResponse> {

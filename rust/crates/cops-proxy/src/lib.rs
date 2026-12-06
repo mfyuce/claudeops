@@ -13,6 +13,7 @@ pub mod mount;
 pub mod resources;
 pub mod routes;
 pub mod stats;
+pub mod ws_ticket;
 
 use bytes::Bytes;
 use http_body_util::{combinators::BoxBody, BodyExt};
@@ -122,6 +123,7 @@ pub struct Proxy {
     local_auth: Option<Arc<dyn gate::LocalAuth>>,
     routes: Option<Arc<dyn gate::RouteHook>>,
     forward_filter: Option<Arc<dyn gate::ForwardFilter>>,
+    ws_tickets: Option<(Arc<ws_ticket::TicketStore>, cops_auth::Token)>,
     mounts: Option<MountCfg>,
     metrics: Option<MetricsCfg>,
     local: Option<LocalCfg>,
@@ -623,6 +625,39 @@ pub async fn internal_get(
     tokio::time::timeout(timeout, call).await.ok().flatten()
 }
 
+/// [`internal_get`]in JSON POST karşılığı (B2b: `/api/_internal/ws-ticket/consume`). Aynı kurallar: yalnız loopback upstream,
+/// yalnız `/api/_internal/`, ön kapı gizlisi yoksa çağrı yapılmaz; 200 dışı, süre aşımı, sınır aşımı = `None`.
+pub async fn internal_post(
+    upstream: SocketAddr,
+    front: &front::FrontSecret,
+    path: &str,
+    body: Vec<u8>,
+    limit: usize,
+    timeout: std::time::Duration,
+) -> Option<Vec<u8>> {
+    if !upstream.ip().is_loopback() || !path.starts_with("/api/_internal/") {
+        return None;
+    }
+    let secret = HeaderValue::from_str(&front.current()?).ok()?;
+    let client: Client<_, http_body_util::Full<Bytes>> = Client::builder(TokioExecutor::new())
+        .pool_max_idle_per_host(0)
+        .build_http();
+    let req = Request::post(format!("http://{upstream}{path}"))
+        .header("x-cops-front", secret)
+        .header(CONTENT_TYPE, "application/json")
+        .body(http_body_util::Full::new(Bytes::from(body)))
+        .ok()?;
+    let call = async {
+        let resp = client.request(req).await.ok()?;
+        if resp.status() != StatusCode::OK {
+            return None;
+        }
+        let body = http_body_util::Limited::new(resp.into_body(), limit);
+        Some(body.collect().await.ok()?.to_bytes().to_vec())
+    };
+    tokio::time::timeout(timeout, call).await.ok().flatten()
+}
+
 /// Python `end_headers`taki CSP ile BİREBİR aynı olmalı (py/tests/test_front_internal.py eşitlik testi okur).
 pub const CSP: &str = "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'";
 
@@ -714,6 +749,7 @@ impl Proxy {
             local_auth: None,
             routes: None,
             forward_filter: None,
+            ws_tickets: None,
             mounts: None,
             metrics: None,
             local: None,
@@ -824,9 +860,19 @@ impl Proxy {
         let (method, path) = (view.method.clone(), view.path.clone());
         let claimed = table
             .candidates(&method, &path)
-            .find_map(|e| e.hook.route(&view).map(|limit| (e, limit)));
+            .find_map(|e| match &e.hook {
+                routes::Hook::Route(h) => h.route(&view).map(|limit| (e, limit)),
+                routes::Hook::Upgrade(u) => u.route(&view).then_some((e, 0)),
+            });
         let Some((entry, limit)) = claimed else {
             return Err(req);
+        };
+        let hook = match &entry.hook {
+            routes::Hook::Route(h) => h.clone(),
+            routes::Hook::Upgrade(u) => {
+                // Kimlik kancanın (`Auth::Own`): bilet ya da token; `LocalAuth` sorulmaz (kayıt yalnız tek kullanıcıda).
+                return Ok((upgrade_response(u.clone(), view, req).await, entry.pattern));
+            }
         };
         if entry.auth == routes::Auth::Panel {
             let auth = req
@@ -849,14 +895,67 @@ impl Proxy {
                 ));
             }
         }
-        if entry.auth == routes::Auth::Panel && entry.hook.may_pass() {
-            return match gate::pass_call(entry.hook.clone(), view).await {
+        if entry.auth == routes::Auth::Panel && hook.may_pass() {
+            return match gate::pass_call(hook, view).await {
                 Some(r) => Ok((hook_response(r), entry.pattern)),
                 None => Err(req),
             };
         }
-        let r = run_hook(entry.hook.clone(), view, limit, req, peer).await;
+        let r = run_hook(hook, view, limit, req, peer).await;
         Ok((r, entry.pattern))
+    }
+
+    /// B2b: WS bilet deposunu tak. Takılınca `GET /ws` ve `/ws/term` isteği Python'a aktarılırken `?ticket=` bu depoda
+    /// aranır: geçerliyse (ve bağlı kimlik `token`ın o anki kimliğiyse) bilet tüketilir ve upstream isteğe `Authorization:
+    /// Bearer <web.token>` eklenir (Python `_authorized_ws` -> `_authorized` kabul eder); depoda yoksa istek DOKUNULMADAN gider
+    /// (bileti Python vermiş olabilir, kendi deposunda tüketir). YALNIZ tek kullanıcı kipinde takılmalı (copsd). Proxy
+    /// paylaşılmışsa değişmeden döner.
+    pub fn with_ws_tickets(
+        self: Arc<Self>,
+        tickets: Arc<ws_ticket::TicketStore>,
+        token: cops_auth::Token,
+    ) -> Arc<Self> {
+        match Arc::try_unwrap(self) {
+            Ok(me) => Arc::new(Proxy {
+                ws_tickets: Some((tickets, token)),
+                ..me
+            }),
+            Err(me) => {
+                eprintln!("copsd: with_ws_tickets: vekil paylaşılmış, bilet deposu takılmadı");
+                me
+            }
+        }
+    }
+
+    /// Aktarılan WS el sıkışmasındaki Rust biletini Python'un anlayacağı kimliğe çevirir (bkz. [`Proxy::with_ws_tickets`]).
+    /// `true`: geçerli Rust bileti köprülendi (istek panel kimliği taşıyor sayılır: sayaç anahtarı açabilir).
+    fn bridge_ws_ticket<B>(&self, req: &mut Request<B>) -> bool {
+        let Some((store, token)) = &self.ws_tickets else {
+            return false;
+        };
+        if req.method() != hyper::Method::GET || !matches!(req.uri().path(), "/ws" | "/ws/term") {
+            return false;
+        }
+        let Some(t) = cops_auth::query_param(req.uri().query().unwrap_or(""), "ticket") else {
+            return false;
+        };
+        let snap = token.snapshot();
+        match store.consume(&t, std::time::Instant::now()) {
+            ws_ticket::Consumed::Valid(id)
+                if snap.cookie_value().as_deref() == Some(id.as_str()) =>
+            {
+                if let Some(v) = snap
+                    .bearer_value()
+                    .and_then(|b| HeaderValue::from_str(&b).ok())
+                {
+                    req.headers_mut().insert(AUTHORIZATION, v);
+                    return true;
+                }
+                false
+            }
+            // Süresi dolmuş, kimliği değişmiş: Python da bilet bulamayacağı için 401 verir (bilet tüketildi).
+            _ => false,
+        }
     }
 
     /// Çoklu rota tablosunu tak; `token` panel kimlikli kayıtlar içindir. Proxy paylaşılmışsa değişmeden döner.
@@ -1028,6 +1127,32 @@ async fn run_hook(
     };
     let r = gate::route_call(hook, gate::RouteRequest { view, body, https }).await;
     hook_response(r)
+}
+
+/// B2b (R6): yükseltme kancası. `Respond` düz yanıt; `Accept` 101 + kanca başlıkları, oturum yükseltme tamamlanınca ayrı
+/// görevde koşar (bağlantı kapanana dek).
+async fn upgrade_response(
+    hook: Arc<dyn gate::UpgradeHook>,
+    view: cops_auth::authz::RequestView,
+    mut req: Request<Incoming>,
+) -> Response<Body> {
+    match gate::upgrade_call(hook, view).await {
+        gate::Upgrade::Respond(r) => hook_response(r),
+        gate::Upgrade::Accept { headers, session } => {
+            let on = hyper::upgrade::on(&mut req);
+            tokio::spawn(async move {
+                match on.await {
+                    Ok(up) => session.run(TokioIo::new(up)).await,
+                    Err(e) => eprintln!("copsd: ws yükseltme tamamlanmadı: {e}"),
+                }
+            });
+            hook_response(gate::RouteResponse {
+                status: 101,
+                headers,
+                body: Vec::new(),
+            })
+        }
+    }
 }
 
 /// [`gate::RouteResponse`] -> HTTP yanıtı (geçersiz başlık atlanır).
@@ -1250,6 +1375,7 @@ impl Proxy {
             local_auth: None,
             routes: None,
             forward_filter: None,
+            ws_tickets: None,
             mounts: None,
             metrics: None,
             local: None,
@@ -1464,6 +1590,7 @@ impl Proxy {
             let strip = gate::forward_check(f.clone(), request_view(&req, peer)).await;
             strip_credentials(req.headers_mut(), &strip);
         }
+        let bridged = self.bridge_ws_ticket(&mut req);
         // Gizli her istekte o anki değerle (döndürme/silme anında etkili); yoksa başlık eklenmez (Python da güvenmez).
         let sec = self.front.as_ref().and_then(|f| f.current());
         prepare_forward_headers(req.headers_mut(), peer, sec.as_deref());
@@ -1482,8 +1609,13 @@ impl Proxy {
             remote,
         };
         let key = self.stats_key(&method, &path);
-        self.stats
-            .record(&method, key, r.status().as_u16(), outcome, authed);
+        self.stats.record(
+            &method,
+            key,
+            r.status().as_u16(),
+            outcome,
+            authed || bridged,
+        );
         Ok(mark_served(r, asked, "python"))
     }
 

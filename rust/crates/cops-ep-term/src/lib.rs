@@ -17,6 +17,7 @@ pub mod frame;
 pub mod lite;
 pub mod mode;
 pub mod resolve;
+pub mod ws;
 
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
@@ -69,6 +70,24 @@ impl Probe for SysProbe {
 
     fn has_session(&self, name: &str) -> bool {
         self.tmux.has_session(name).unwrap_or(false)
+    }
+}
+
+/// Hiç oturum görmeyen [`Probe`] (terminale dokunmayan bağlamlar ve testler için).
+pub struct NoSessions;
+
+impl Probe for NoSessions {
+    fn sessions(&self) -> Result<Vec<Live>, String> {
+        Ok(vec![])
+    }
+    fn registered(&self, _: &str) -> bool {
+        false
+    }
+    fn tmux_backed(&self, _: u32) -> bool {
+        false
+    }
+    fn has_session(&self, _: &str) -> bool {
+        false
     }
 }
 

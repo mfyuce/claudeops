@@ -234,3 +234,59 @@ sys.stdout.write(json.dumps(out))
         .collect();
     assert_eq!(rs, chars("space"));
 }
+
+/// B2b: `/ws/term` lite karesi bağlantı başına memo'lu (`to_lite(payload, memo)`, satır satır tarama). Aynı memo'yla art arda
+/// gelen kareler (tekrar eden, değişen, satırları bölen bitmemiş OSC) Python ile bayt bayt aynı.
+#[test]
+fn memo_lite_sequence_matches_python() {
+    let env = Env::new();
+    let mut texts = corpus();
+    texts.truncate(120);
+    let mut seq: Vec<String> = Vec::new();
+    for (i, t) in texts.iter().enumerate() {
+        seq.push(t.clone());
+        if i % 3 == 0 {
+            seq.push(t.clone()); // aynı metin: memo'dan
+        }
+        if i % 5 == 0 {
+            seq.push(format!("{t}\nhttps://ek.test/{i} ./ek/{i}")); // bir satır eklenmiş
+        }
+    }
+    // OSC satırı bölüp sonraki satırda BEL ile biter: tam metin taraması aradaki URL'yi yutar, satır taraması yutmaz.
+    seq.push("\x1b]8;;https://osc.test\nhttps://alt.test /yol/a\x07 son\n".into());
+    seq.push("önce\n\x1b]0;baslik\nhttps://sonra.test ./b\x07\n".into());
+    let input = pyjson::dumps(&lite::strs(seq.clone()));
+    let py = env.py(
+        None,
+        r#"
+from claudeops.commands import web_term_lite as L
+memo = {}
+out = []
+for t in json.loads(sys.stdin.read()):
+    out.append(json.dumps(L.to_lite({"ok": True, "text": t, "cols": 80, "rows": 3, "masked": False, "mode": None}, memo)))
+sys.stdout.write(json.dumps(out))
+"#,
+        &input,
+    );
+    let py = Json::parse(&py).unwrap();
+    let py = py.as_array().unwrap();
+    let mut memo = lite::LiteMemo::default();
+    let mut differs_from_memoless = 0;
+    for (i, t) in seq.iter().enumerate() {
+        let f = || {
+            lite::obj(vec![
+                ("ok", Json::Bool(true)),
+                ("text", Json::Str(t.clone())),
+                ("cols", Json::Int(80)),
+                ("rows", Json::Int(3)),
+                ("masked", Json::Bool(false)),
+                ("mode", Json::Null),
+            ])
+        };
+        let got = pyjson::dumps(&lite::to_lite_memo(f(), &mut memo));
+        assert_eq!(got, py[i].as_str().unwrap(), "kare {i}: {t:?}");
+        differs_from_memoless += usize::from(got != pyjson::dumps(&lite::to_lite(f())));
+    }
+    // bitmemiş OSC örnekleri memo'suz yoldan gerçekten farklı (sınanan sapma boş değil)
+    assert!(differs_from_memoless >= 1, "OSC sapması sınanmadı");
+}

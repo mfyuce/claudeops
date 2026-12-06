@@ -45,6 +45,28 @@ pub struct RouteCtx {
     pub multi_user: bool,
     /// D2a-3: `/api/status` yerel dalının vekilden gelen girdileri; `None` = uç kaydedilmez.
     pub status: Option<StatusWiring>,
+    /// B2b: `/ws/term` + `POST /api/ws-ticket` (yalnız tek kullanıcı kipinde kaydedilir: [`ws_tickets_owned`]).
+    pub ws: WsWiring,
+}
+
+/// [`RouteCtx::ws`]: bilet deposu (süreç başına TEK; vekil köprüsü de bunu kullanır), panel token dosyası, Python iç portu.
+#[derive(Clone)]
+pub struct WsWiring {
+    pub tickets: Arc<cops_proxy::ws_ticket::TicketStore>,
+    pub token_file: PathBuf,
+    /// Python'un verdiği biletleri tüketmek için iç uç (`/api/_internal/ws-ticket/consume`); `None` = yalnız Rust biletleri.
+    pub python: Option<(SocketAddr, Arc<FrontSecret>)>,
+}
+
+impl std::fmt::Debug for WsWiring {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "WsWiring({}, python={:?})",
+            self.token_file.display(),
+            self.python.as_ref().map(|p| p.0)
+        )
+    }
 }
 
 /// [`RouteCtx::status`]: Python iç portu, ön kapı gizlisi, panel token dosyası, `--dist` ve ortam.
@@ -88,6 +110,11 @@ impl RouteCtx {
             tmux: cops_tmux::Tmux::cops(),
             multi_user: false,
             status: None,
+            ws: WsWiring {
+                tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
+                token_file: state_dir.join("web.token"),
+                python: None,
+            },
             state_dir,
             db,
             instances,
@@ -98,10 +125,10 @@ impl RouteCtx {
 /// B2a (`cops-ep-term`, `docs/rs-ep-term.md`): `GET /api/term/output` ve `GET /api/term/history`, yalnız yerel pane (uzak
 /// `host` ve imzalı iletim başlığı Python'a). `HOME` yoksa (süreç taraması kurulamaz, Python parola veritabanına düşer)
 /// KAYDEDİLMEZ. İki uç tek çözüm önbelleğini paylaşır (Python'da da öyle).
-fn register_term(table: &mut RouteTable, ctx: &RouteCtx) {
+fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_term::Term>> {
     let Some(home) = ctx.env.home.as_deref().filter(|h| !h.is_empty()) else {
         eprintln!("copsd: /api/term/ Python'da: HOME yok");
-        return;
+        return None;
     };
     let term = cops_ep_term::Term::with_resolver(
         Box::new(cops_ep_term::SysProbe {
@@ -118,7 +145,52 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) {
     );
     table.get(
         cops_ep_term::HISTORY_PATH,
-        Arc::new(cops_ep_term::HistoryHook(term)),
+        Arc::new(cops_ep_term::HistoryHook(term.clone())),
+    );
+    Some(term)
+}
+
+/// B2b: WS bileti Rust'ta mı doğar (tek sahip). Çok kullanıcıda (yerel uç yetki kancası takılı) bilet kişiye bağlıdır ve
+/// kimliği Rust bilemez (`LocalAuth` yalnız karar döner): bilet de `/ws/term` de Python'da kalır, vekil köprüsü takılmaz.
+pub fn ws_tickets_owned(ctx: &RouteCtx) -> bool {
+    !ctx.multi_user
+}
+
+/// B2b (`cops-ep-term::ws`, `docs/rs-ep-term.md` "B2b"): `POST /api/ws-ticket` (bilet deposu) ve `GET /ws/term` yerel dalı
+/// (`term` yoksa, yani `HOME` yoksa yalnız bilet ucu). Yalnız [`ws_tickets_owned`].
+fn register_ws(table: &mut RouteTable, ctx: &RouteCtx, term: Option<Arc<cops_ep_term::Term>>) {
+    if !ws_tickets_owned(ctx) {
+        eprintln!("copsd: /ws/term ve /api/ws-ticket Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let mk = |term: Arc<cops_ep_term::Term>| {
+        let mut c = cops_ep_term::ws::WsCfg::new(
+            term,
+            ctx.ws.tickets.clone(),
+            cops_auth::Token::from_file(&ctx.ws.token_file),
+        );
+        c.python = ctx.ws.python.clone();
+        Arc::new(c)
+    };
+    let cfg = match term {
+        Some(t) => {
+            let cfg = mk(t);
+            table.ws(
+                cops_ep_term::ws::WS_TERM_PATH,
+                Arc::new(cops_ep_term::ws::WsTermHook(cfg.clone())),
+            );
+            cfg
+        }
+        // Bilet ucu terminale dokunmaz: kullanılmayan bir bağlam yeter.
+        None => mk(cops_ep_term::Term::new(
+            Box::new(cops_ep_term::NoSessions),
+            ctx.tmux.clone(),
+        )),
+    };
+    table.own_auth(
+        "POST",
+        cops_ep_term::ws::WS_TICKET_PATH,
+        Arc::new(cops_ep_term::ws::TicketHook(cfg)),
     );
 }
 
@@ -238,7 +310,8 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             ctx.instances.display()
         );
     }
-    register_term(table, ctx);
+    let term = register_term(table, ctx);
+    register_ws(table, ctx, term);
     register_status(table, ctx);
     register_steward(table, ctx);
     let diag =

@@ -254,6 +254,7 @@ where
     let secret = front.current();
     let front_secret = secret.clone().unwrap_or_default();
     let status_front = front.clone();
+    let ws_front = front.clone();
     eprintln!(
         "copsd {GIT_SHA}: {listen} -> {up} (gizli: {})",
         if secret.is_some() {
@@ -404,7 +405,18 @@ where
         dist: d.into(),
         env: cops_providers::real::Env::process(),
     });
+    rctx.ws.token_file = tok_path.clone();
+    rctx.ws.python = Some((up, ws_front));
     routes::register(&mut table, &rctx);
+    // B2b: bilet Rust'ta doğuyorsa Python'a aktarılan `/ws`, `/ws/term` el sıkışmasındaki Rust bileti köprülenir.
+    let proxy = if routes::ws_tickets_owned(&rctx) {
+        proxy.with_ws_tickets(
+            rctx.ws.tickets.clone(),
+            cops_auth::Token::from_file(&tok_path),
+        )
+    } else {
+        proxy
+    };
     let proxy = if table.is_empty() {
         proxy
     } else {
