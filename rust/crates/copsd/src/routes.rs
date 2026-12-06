@@ -261,6 +261,22 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
     }
 }
 
+/// C1 (`index::IndexHook`): `GET /` panel index.html. `--dist` yokken ya da çok kullanıcıda (yetki kancası takılı: Python
+/// 302 ile giriş sayfasına yönlendirir) KAYDEDİLMEZ.
+fn register_index(table: &mut RouteTable, ctx: &RouteCtx) {
+    if ctx.multi_user {
+        return;
+    }
+    let Some(w) = &ctx.status else {
+        eprintln!("copsd: GET / Python'da: --dist yok");
+        return;
+    };
+    table.get(
+        crate::index::ROOT_PATH,
+        Arc::new(crate::index::IndexHook::new(w.dist.clone())),
+    );
+}
+
 /// Terminal uçlarının çözüm önbelleği: çok kullanıcıda yalnız tam ad ([`RouteCtx::multi_user`]).
 pub fn term_resolver(ctx: &RouteCtx) -> cops_ep_term::resolve::Resolver {
     let r = cops_ep_term::resolve::Resolver::default();
@@ -349,6 +365,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_ws(table, ctx, term);
     register_status(table, ctx);
     register_steward(table, ctx);
+    register_index(table, ctx);
     let diag =
         cops_ep_state::diag::diag_log_path(&ctx.state_dir, std::env::var_os("CLAUDEOPS_DIAG_LOG"));
     table.get(

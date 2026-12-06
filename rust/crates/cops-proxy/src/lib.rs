@@ -125,6 +125,7 @@ pub struct Proxy {
     stats_cfg: Option<StatsCfg>,
     local_auth: Option<Arc<dyn gate::LocalAuth>>,
     routes: Option<Arc<dyn gate::RouteHook>>,
+    event_sink: Option<Arc<dyn gate::EventSink>>,
     forward_filter: Option<Arc<dyn gate::ForwardFilter>>,
     ws_tickets: Option<(Arc<ws_ticket::TicketStore>, cops_auth::Token)>,
     mounts: Option<MountCfg>,
@@ -135,7 +136,7 @@ pub struct Proxy {
     dist: Option<std::path::PathBuf>,
     front: Option<Arc<front::FrontSecret>>,
     version: Option<String>,
-    client: Client<HttpConnector, Incoming>,
+    client: Client<HttpConnector, Body>,
 }
 
 fn strip_hop(h: &mut hyper::HeaderMap, keep_upgrade: bool) {
@@ -327,6 +328,16 @@ pub fn request_view<B>(req: &Request<B>, peer: SocketAddr) -> cops_auth::authz::
         client_ip: ip,
         peer_loopback: ip.is_loopback(),
     }
+}
+
+/// Gövdesi okunmamış yazma isteğine verilen erken ret: bağlantı kapanır (okunmamış gövde keep-alive'da sonraki isteğin başına
+/// karışmasın; CLAUDE.md Keep-alive kuralı).
+fn close_if_unread(mut r: Response<Body>, method: &str) -> Response<Body> {
+    if method != "GET" && method != "HEAD" {
+        r.headers_mut()
+            .insert(CONNECTION, HeaderValue::from_static("close"));
+    }
+    r
 }
 
 fn forbidden() -> Response<Body> {
@@ -752,6 +763,7 @@ impl Proxy {
             stats_cfg: None,
             local_auth: None,
             routes: None,
+            event_sink: None,
             forward_filter: None,
             ws_tickets: None,
             mounts: None,
@@ -848,9 +860,9 @@ impl Proxy {
     #[allow(clippy::result_large_err)]
     async fn try_routes(
         &self,
-        req: Request<Incoming>,
+        req: Request<Body>,
         peer: SocketAddr,
-    ) -> Result<Response<Body>, Request<Incoming>> {
+    ) -> Result<Response<Body>, Request<Body>> {
         let Some(hook) = &self.routes else {
             return Err(req);
         };
@@ -865,9 +877,9 @@ impl Proxy {
     #[allow(clippy::result_large_err)]
     async fn try_table(
         &self,
-        req: Request<Incoming>,
+        req: Request<Body>,
         peer: SocketAddr,
-    ) -> Result<(Response<Body>, &'static str), Request<Incoming>> {
+    ) -> Result<(Response<Body>, &'static str), Request<Body>> {
         let Some((table, token)) = self.open_table() else {
             return Err(req);
         };
@@ -898,17 +910,31 @@ impl Proxy {
                 gate::LocalVerdict::Default => token.authorized(&view.raw_query, auth),
                 gate::LocalVerdict::Allow => true,
                 gate::LocalVerdict::Unauthorized => false,
-                gate::LocalVerdict::Forbidden => return Ok((forbidden(), entry.pattern)),
+                gate::LocalVerdict::Forbidden => {
+                    return Ok((close_if_unread(forbidden(), &method), entry.pattern))
+                }
             };
+            if !ok && hook.pass_unauthorized() {
+                return Err(req);
+            }
             if !ok {
                 return Ok((
-                    json_resp(
-                        StatusCode::UNAUTHORIZED,
-                        serde_json::json!({"ok": false, "error": "unauthorized"}),
+                    close_if_unread(
+                        json_resp(
+                            StatusCode::UNAUTHORIZED,
+                            serde_json::json!({"ok": false, "error": "unauthorized"}),
+                        ),
+                        &method,
                     ),
                     entry.pattern,
                 ));
             }
+        }
+        if entry.auth == routes::Auth::Panel && method == "POST" {
+            let r = self
+                .post_entry(hook, view, limit, req, peer, entry.pattern)
+                .await?;
+            return Ok((r, entry.pattern));
         }
         if entry.auth == routes::Auth::Panel && hook.may_pass() {
             return match gate::pass_call(hook, view).await {
@@ -918,6 +944,88 @@ impl Proxy {
         }
         let r = run_hook(hook, view, limit, req, peer).await;
         Ok((r, entry.pattern))
+    }
+
+    /// C0: panel kimlikli POST kaydı. Kimlik `try_table`da denetlendi; burada sıra: gövde (sınırlı, süreli) -> `decide_body` ->
+    /// kanca (-> `None` ise tamponlu gövdeyle Python) -> K5 olayı -> yanıt. Kimliksiz istek buraya gelmez (gövde okunmaz).
+    /// `Err` = istek Python'a (gövde tamponlandıysa aynı baytlarla yeniden kurulmuş).
+    #[allow(clippy::result_large_err)]
+    async fn post_entry(
+        &self,
+        hook: Arc<dyn gate::RouteHook>,
+        view: cops_auth::authz::RequestView,
+        limit: usize,
+        req: Request<Body>,
+        peer: SocketAddr,
+        _pattern: &'static str,
+    ) -> Result<Response<Body>, Request<Body>> {
+        let https = client_https(req.headers(), peer);
+        let (parts, inbody) = req.into_parts();
+        // Süre aşımı / erken kopan gövde: Python gibi 408 + bağlantı kapanır (kanca çağrılmaz).
+        let body = match read_body_limited(inbody, limit, hook.body_timeout()).await {
+            Ok(b) => Ok(b),
+            Err(Some(e)) => Err(e),
+            Err(None) => return Ok(body_timeout_resp()),
+        };
+        if let (Some(h), Ok(b)) = (&self.local_auth, &body) {
+            match gate::local_decide_body(h.clone(), view.clone(), b.clone()).await {
+                gate::LocalVerdict::Default | gate::LocalVerdict::Allow => {}
+                gate::LocalVerdict::Unauthorized => {
+                    return Ok(json_resp(
+                        StatusCode::UNAUTHORIZED,
+                        serde_json::json!({"ok": false, "error": "unauthorized"}),
+                    ))
+                }
+                gate::LocalVerdict::Forbidden => return Ok(forbidden()),
+            }
+        }
+        let rr = gate::RouteRequest {
+            view: view.clone(),
+            body: body.clone(),
+            https,
+        };
+        let resp = if hook.may_pass_body() {
+            match gate::pass_body_call(hook.clone(), rr).await {
+                Some(r) => r,
+                None => {
+                    // Python'a: tamponlu gövde aynen. Sınırı aşan gövde okunmadığı için yeniden iletilemez (kesik gövde yazma
+                    // yapardı): 413.
+                    return match body {
+                        Ok(b) => {
+                            let full = http_body_util::Full::new(b).map_err(|n| match n {}).boxed();
+                            Err(Request::from_parts(parts, full))
+                        }
+                        Err(_) => Ok(hook_response(gate::RouteResponse::error(
+                            413,
+                            "request too large",
+                        ))),
+                    };
+                }
+            }
+        } else {
+            gate::route_call(hook.clone(), rr).await
+        };
+        if resp.status < 400 {
+            if let (Some(sink), Some(ev)) = (&self.event_sink, hook.event_for(&view, &resp)) {
+                gate::emit_event(sink.as_ref(), &ev);
+            }
+        }
+        Ok(hook_response(resp))
+    }
+
+    /// C0: K5 olay alıcısını tak (copsd-ent). Yalnız panel kimlikli POST kayıtlarının `RouteHook::event_for` olayları alıcıya
+    /// gider; yanıttan önce, yalnız `status < 400`.
+    pub fn with_event_sink(self: Arc<Self>, sink: Arc<dyn gate::EventSink>) -> Arc<Self> {
+        match Arc::try_unwrap(self) {
+            Ok(me) => Arc::new(Proxy {
+                event_sink: Some(sink),
+                ..me
+            }),
+            Err(me) => {
+                eprintln!("copsd: with_event_sink: vekil paylaşılmış, alıcı takılmadı");
+                me
+            }
+        }
     }
 
     /// B2b: WS bilet deposunu tak. Takılınca `GET /ws` ve `/ws/term` isteği Python'a aktarılırken `?ticket=` bu depoda
@@ -1058,14 +1166,14 @@ impl Proxy {
         self: &Arc<Self>,
         req: Request<Incoming>,
         peer: SocketAddr,
-    ) -> Result<(Response<Body>, String), Request<Incoming>> {
+    ) -> Result<(Response<Body>, String), Request<Body>> {
         let key = stats::normalize(req.uri().path());
         if let Some(r) = self.try_static(&req) {
             return Ok((r, key));
         }
         let req = match self.try_metrics(req, peer).await {
             Ok(r) => return Ok((r, key)),
-            Err(r) => r,
+            Err(r) => r.map(|b| b.boxed()),
         };
         let req = match self.try_table(req, peer).await {
             Ok((r, pattern)) => return Ok((r, pattern.to_string())),
@@ -1129,7 +1237,7 @@ async fn run_hook(
     hook: Arc<dyn gate::RouteHook>,
     view: cops_auth::authz::RequestView,
     limit: usize,
-    req: Request<Incoming>,
+    req: Request<Body>,
     peer: SocketAddr,
 ) -> Response<Body> {
     let https = client_https(req.headers(), peer);
@@ -1149,7 +1257,7 @@ async fn run_hook(
 async fn upgrade_response(
     hook: Arc<dyn gate::UpgradeHook>,
     view: cops_auth::authz::RequestView,
-    mut req: Request<Incoming>,
+    mut req: Request<Body>,
 ) -> Response<Body> {
     match gate::upgrade_call(hook, view).await {
         gate::Upgrade::Respond(r) => hook_response(r),
@@ -1331,7 +1439,7 @@ impl Proxy {
     /// Yerel uç eşleşirse yanıt döner (kimlik DENETİMİ dahil); eşleşmezse None = Python'a aktar.
     async fn try_local(
         self: &Arc<Self>,
-        req: &Request<Incoming>,
+        req: &Request<Body>,
         peer: SocketAddr,
     ) -> Option<Response<Body>> {
         if req.method() != hyper::Method::GET || req.uri().path() != "/api/steward/questions" {
@@ -1395,6 +1503,7 @@ impl Proxy {
             stats_cfg: None,
             local_auth: None,
             routes: None,
+            event_sink: None,
             forward_filter: None,
             ws_tickets: None,
             mounts: None,
@@ -1588,7 +1697,7 @@ impl Proxy {
         let path = req.uri().path().to_string();
         let forced = self.force.as_ref().is_some_and(|f| f.matches(&path));
         let mut req = if forced {
-            req
+            req.map(|b| b.boxed())
         } else {
             match self.answer_locally(req, peer).await {
                 Ok((mut r, key)) => {
@@ -1645,7 +1754,7 @@ impl Proxy {
     /// Kimlik/başlık kararlarını çağıran verir; `pq` upstream'e gidecek yol + sorgu.
     async fn forward(
         &self,
-        mut req: Request<Incoming>,
+        mut req: Request<Body>,
         target: SocketAddr,
         pq: &str,
     ) -> Response<Body> {
@@ -1889,7 +1998,7 @@ impl Proxy {
             req.headers_mut().remove(ACCEPT_ENCODING);
         }
         let public = req.uri().path().to_string();
-        let mut resp = self.forward(req, target, &pq).await;
+        let mut resp = self.forward(req.map(|b| b.boxed()), target, &pq).await;
         if let Some(id) = doc_id {
             let (r, href) = base_href::inspect(resp).await;
             resp = r;

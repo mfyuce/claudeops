@@ -74,6 +74,45 @@ pub enum LocalVerdict {
 /// Yerel uç kimlik/yetki kancası. Çağrı [`local_decide`] ile süre sınırlı ve panik korumalıdır.
 pub trait LocalAuth: Send + Sync {
     fn decide<'a>(&'a self, view: &'a RequestView) -> BoxFut<'a, LocalVerdict>;
+    /// C0: gövdeli (POST) panel kayıtlarında gövde ayrıştıktan SONRA ikinci kapı (Python `_gate` sırası: kimlik -> gövde ->
+    /// yetki; kaynaklar gövdede olabilir). `Default` = ek itirazı yok (varsayılan); `Unauthorized`/`Forbidden` isteği keser.
+    /// [`decide`](LocalAuth::decide) bu isteğe `Allow` demiş olmalıdır; burası yalnız daraltabilir, genişletemez.
+    fn decide_body<'a>(
+        &'a self,
+        _view: &'a RequestView,
+        _body: &'a [u8],
+    ) -> BoxFut<'a, LocalVerdict> {
+        Box::pin(async { LocalVerdict::Default })
+    }
+}
+
+/// [`LocalAuth::decide_body`]'yi [`local_decide`] ile aynı korumalarla çağırır (panik/süre aşımı = 401).
+pub async fn local_decide_body(
+    hook: Arc<dyn LocalAuth>,
+    view: RequestView,
+    body: bytes::Bytes,
+) -> LocalVerdict {
+    let task = tokio::spawn(async move { hook.decide_body(&view, &body).await });
+    bounded(
+        task,
+        Instant::now() + DECISION_TIMEOUT,
+        "authz_local_body_hook_failed",
+    )
+    .await
+    .unwrap_or(LocalVerdict::Unauthorized)
+}
+
+/// K5 olayı (enterprise `EVENT_PATHS`: register, new-chat, close, stop, retire, adopt, edit, reactivate). Yanıt göndermeden
+/// ÖNCE [`EventSink`]e verilir (Python sırası).
+#[derive(Debug, Clone, PartialEq)]
+pub struct RouteEvent {
+    pub name: String,
+    pub payload: serde_json::Value,
+}
+
+/// Olay alıcısı (copsd-ent uygular; çekirdekte takılı değil). Engellemez; panik yutulur ve günlüğe yazılır.
+pub trait EventSink: Send + Sync {
+    fn emit(&self, ev: &RouteEvent);
 }
 
 /// Kancayı ayrı görevde, [`DECISION_TIMEOUT`] sınırıyla çağırır: panik ya da süre aşımı = 401 (fail-closed).
@@ -203,9 +242,31 @@ pub trait RouteHook: Send + Sync {
     fn may_pass(&self) -> bool {
         false
     }
+    /// `true`: panel kimlikli (`RouteTable::get`) kayıtta kimlik denetimi BAŞARISIZ olursa vekil JSON 401 üretmez, isteği
+    /// Python'a aktarır (Python'un 401 sayfası/302'si aynen kalır; örn. kök `/`). Varsayılan `false`.
+    fn pass_unauthorized(&self) -> bool {
+        false
+    }
     /// `None` = istek Python'a. Yalnız [`may_pass`](RouteHook::may_pass) `true` ise çağrılır.
     fn handle_or_pass(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async { None })
+    }
+    /// C0: gövdeli (POST) panel kayıtları için [`may_pass`](RouteHook::may_pass)'in karşılığı. `true` ise vekil gövdeyi
+    /// ([`route`](RouteHook::route) sınırıyla) TAMPONLAR, kimlik + gövde sonrası kapıyı geçirir, [`handle_or_pass_body`]'yi
+    /// çağırır; `None` dönerse aynı gövde Python'a yeniden iletilir (bayt bayt). Kanca `None` yolunda hiçbir şey YAZMAMALI.
+    /// Sınır aşımı ya da gövde hatası kancaya `Err` olarak gider (kanca `Some(hata)` ya da `None` seçer).
+    ///
+    /// [`handle_or_pass_body`]: RouteHook::handle_or_pass_body
+    fn may_pass_body(&self) -> bool {
+        false
+    }
+    fn handle_or_pass_body(&self, _req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async { None })
+    }
+    /// C0: bu istek/yanıt çifti için K5 olayı (varsa). Yalnız `status < 400` yanıtlarda ve vekilde [`EventSink`] takılıysa
+    /// çağrılır; G/Ç yok, engellemez.
+    fn event_for(&self, _view: &RequestView, _resp: &RouteResponse) -> Option<RouteEvent> {
+        None
     }
 }
 
@@ -271,6 +332,32 @@ pub async fn pass_call(hook: Arc<dyn RouteHook>, view: RequestView) -> Option<Ro
     bounded(task, Instant::now() + limit, "route_hook_failed")
         .await
         .flatten()
+}
+
+/// [`RouteHook::handle_or_pass_body`]'yi çağırır. Yazan uç olduğu için [`pass_call`]'dan FARKLI: panik = 500, süre aşımı = 503
+/// (Python'a DÜŞÜLMEZ; kanca yan etkiyi yarıda bırakmış olabilir, aynı isteği Python'un yeniden işlemesi çift yazım olurdu).
+pub async fn pass_body_call(hook: Arc<dyn RouteHook>, req: RouteRequest) -> Option<RouteResponse> {
+    let limit = hook.timeout();
+    let mut task = tokio::spawn(async move { hook.handle_or_pass_body(req).await });
+    match timeout_at(Instant::now() + limit, &mut task).await {
+        Ok(Ok(r)) => r,
+        Ok(Err(e)) => {
+            diag("route_hook_failed", &e.to_string());
+            Some(RouteResponse::error(500, "internal error"))
+        }
+        Err(_) => {
+            task.abort();
+            diag("route_hook_failed", "timeout");
+            Some(RouteResponse::error(503, "timeout"))
+        }
+    }
+}
+
+/// Olayı alıcıya verir; alıcı panikleyebilir, istek yanıtı etkilenmez.
+pub fn emit_event(sink: &dyn EventSink, ev: &RouteEvent) {
+    if catch_unwind(AssertUnwindSafe(|| sink.emit(ev))).is_err() {
+        diag("route_event_sink_failed", &ev.name);
+    }
 }
 
 /// Kancayı ayrı görevde, kancanın süre sınırıyla çağırır: panik = 500, süre aşımı = 503 (Python'a DÜŞÜLMEZ: kanca üstlendiği

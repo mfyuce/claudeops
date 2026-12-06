@@ -203,6 +203,13 @@ fn status_on(env: &cops_state::TestEnv, ctx: &mut copsd::routes::RouteCtx) {
         dist: root.join("repo/py/webui/dist"),
         env: cops_providers::real::Env::fixed([("PATH", root.to_string_lossy())]),
     });
+    // C1: `GET /` index.html okunabilirse Rust'ta cevaplanır (yoksa Python'a bırakır, denetim boş olurdu)
+    std::fs::create_dir_all(root.join("repo/py/webui/dist")).unwrap();
+    std::fs::write(
+        root.join("repo/py/webui/dist/index.html"),
+        "<html>c1</html>",
+    )
+    .unwrap();
 }
 
 const SLICE: &str = r#"{"ok": true, "server_started_at": 1.5, "ext_routes": [], "extras": {}, "build": {}, "orch_active": null, "steward": {}, "stewards": [], "diag": {"skipped": {}, "web_pid": 1, "web_uptime_seconds": 2}, "remote": {"hosts": [], "sessions": [], "closed": [], "retired": []}}"#;
