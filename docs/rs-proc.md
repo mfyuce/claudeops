@@ -299,3 +299,14 @@ Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`).
 ## Devir notu 7 Ara (rsproc) — C7 dilim 6 `563c4358`
 Bitti: `model_watch` + `host_probe` Rust yürütücüleri (`exec::Hooks`, bağlar `copsd/src/periodic_hooks.rs`), `periodic list` Rust'ta (bayt parite), READY = orphan_watch, model_watch, host_probe. Kapı: clippy `-D warnings` + cops-periodic/cops-ep-periodic/cops-cli/copsd tam testleri YEŞİL. Canlıda DEĞİL, anahtarlar kapalı. Ayrıntı `docs/rs-periodic.md` dilim 6.
 Sıradaki: `usage_refresh` (U1 usage_state, U2 oturumsuz alt süreç, U3 TUI, U4 api_balance; plan dilim 6 sonunda), `stuck`, git yazanlar, en son `disk_clean`. Canlıya alırken `cops-rs periodic rust-run` CLI'dan bağsız çalışmaz (bağlar copsd'de): devri copsd üzerinden dene, ilk koşuyu `model_catalog.json`/`host_probe.json` farkıyla doğrula.
+
+## Devir 6 Ara 23:50 (rsproc) — sahip "ilerletme dursun" (kota %96)
+Süren iş yok. Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote. Kod ucu `e39e1be7` (bu not ayrı commit).
+
+**Bitenler:** C7 dilim 6 `563c4358` (`model_watch`, `host_probe` yürütücüleri + copsd bağları `periodic_hooks.rs`, `periodic list` Rust'ta); dilim 7 U1 `eddd8ae8` (`usage_state`), U2 `5ca8c5d2` (`usage_fresh`), U4 `e39e1be7` (`api_balance`). Hepsi canlıda DEĞİL, anahtarlar KAPALI, hiçbir iş devredilmedi. READY = `orphan_watch`, `model_watch`, `host_probe`. Son kapı: `cops-periodic` clippy `-D warnings` + tüm testler yeşil; `cops-cli`/`copsd` tam testleri dilim 6'da yeşildi, sonrasında o crate'ler değişmedi.
+
+**Sıradaki:** (1) U3 TUI yolu (Python `_usage_fresh_tui`/`_usage_fresh_tui_run`/`usage_tui_sweep`; `cops-tmux`, güven diyaloğu, 30 dk TTL; YALNIZ yalıtık sahte CLI ve kendi tmux soketiyle dene). (2) Orkestratör (`_usage_all` + `usage_refresh` + `auth_backoff`), `Hooks` bağı copsd'de (`usage_fresh::Reader` için `cops-providers` + `cops-tmux::strip_ansi`; maliyet durumu `ucli_cost` karşılığı), sonra `usage_refresh` READY'ye. `CurlNet` gerçek ağda DENENMEDİ. (3) `stuck`. (4) git yazanlar, en son `disk_clean`. Ayrıntı `docs/rs-periodic.md`.
+
+**Dikkat:** `origin/main` `docs/rust-*.md` dosyalarını izliyor; bu worktree'deki aynı adlı izlenmeyen kopyalar `git merge origin/main`i durduruyor (dokunulmadı, `main` merge edilmedi). Kopyaların `main`de izlenmesinin bilerek olup olmadığına cops bakmalı.
+
+**Yasaklar/kapı:** "Devir 6 Ara 21:00" bölümündeki gibi. Derleme hedefi `~/.cargo-target/rs-proc` silindi.
