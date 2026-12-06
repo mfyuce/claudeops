@@ -282,6 +282,24 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-registry"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "indexmap",
+]
+
+[[package]]
+name = "cops-ep-session"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-registry",
+ "cops-ep-term",
+ "cops-procscan",
+ "cops-state",
+]
+
+[[package]]
 name = "cops-ep-settings"
 version = "0.1.0"
 dependencies = [
@@ -557,6 +575,7 @@ dependencies = [
  "cops-auth",
  "cops-ep-hosts",
  "cops-ep-periodic",
+ "cops-ep-registry",
  "cops-ep-settings",
  "cops-ep-state",
  "cops-ep-status",

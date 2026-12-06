@@ -546,6 +546,15 @@ Her dilim ayrı dal ve ayrı birleştirme; her biri tek başına teslim edilebil
 | R2 | **Güvenlik review turu 2** (yazma yolları, içe alma, ayna, lisans) | A6b | aynı | 1 gün |
 | A7 | Sahiplik, `host_acl`, kota, denetim görünümü, fwd doğrulayıcı Rust'a; `0002` göçü; iç uçların kaldırılması | D3 (oturum yaşam döngüsü), D2b (WS biletleri) | vekil fallback'te auth kaynaklı Python çağrısı 0; iç uçlar silinmiş | belirsiz; D3 envanteriyle verilir |
 
+**A7 spawn kancası şartları** (TODO'dan taşındı, 29 Kas; `ca8c06f3` kalanı, TBD#349 (a), TBD#416 S3). Python karşılığı
+`auth/service.py::{spawn_hook, _unattended_owner}`; Rust'ta henüz yalnız arayüz var (`cops-providers::hooks::SpawnHooks`).
+- `_unattended_owner` kuralı korunur: kimliksiz spawn'da sahiplik doğrulanamıyorsa (belge, `sessions` bölümü, kayıt bozuk
+  ya da sahip tanınan kullanıcı değil) ret.
+- `users` belgesi bozuksa admin sahipli oturum da kimliksiz açılmaz (test: enterprise `9b388a3`).
+- Belge/bölüm bozukluğu ile tek kayıt bozukluğu AYRI neden kodu döner (Python'da ikisi de `ownership_corrupt`; panel
+  iletisi `spawnRefused.ts` buna göre ayrılır: tek kaydı yeniden atama onarır, belge elle onarılır).
+- Kuru koşuda retler aynıdır, kanca hiçbir şey yazmaz (enterprise `b2779d1`, `tests/test_spawn_dry_run.py`).
+
 A0-R2 toplamı: yaklaşık 24,5 gün (tahmin, ölçüm değil). Canlıda açma (`ent_multi_user=on` ve `ent_auth_rust=on`) bu dilimlerin hiçbirinin parçası DEĞİL; sahip kararı.
 
 ## 10. Geri dönüş

@@ -460,6 +460,30 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
     );
 }
 
+/// C5a (`registry_hook`): `POST /api/register|edit|labels`. YALNIZ durum dizininde [`crate::registry_hook::ACTIVATION_FILE`] varsa
+/// (açılışta bakılır; varsayılan KAPALI). Geri dönüş `front_force_proxy` + SIGHUP.
+fn register_registry(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(crate::registry_hook::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    let Some(h) = crate::registry_hook::RegistryHook::new(ctx) else {
+        return;
+    };
+    let h = Arc::new(h);
+    for p in [
+        crate::registry_hook::REGISTER_PATH,
+        crate::registry_hook::EDIT_PATH,
+        crate::registry_hook::LABELS_PATH,
+    ] {
+        table.post(p, h.clone());
+    }
+    eprintln!("copsd: /api/register|edit|labels (C5a) Rust'ta");
+}
+
 /// B3b-1: gölge yoklayıcının görünüm ucu (`docs/rs-ep-status.md` §13). Yazmaz, Python poller sürer.
 fn register_poller_shadow(table: &mut RouteTable, ctx: &RouteCtx) {
     let Some(shadow) = shadow_of(ctx) else { return };
@@ -561,4 +585,5 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     );
     register_hosts(table, ctx);
     register_poller_shadow(table, ctx);
+    register_registry(table, ctx);
 }
