@@ -3,11 +3,13 @@
 Çalıştırma: python3 -m unittest discover -s py/tests"""
 import os
 import sys
+import dataclasses
 import unittest
+from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from steward_testlib import _Tmp  # noqa: E402
-from claudeops import steward as sw  # noqa: E402
+from claudeops import steward as sw, store as S  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
 
@@ -42,6 +44,30 @@ class SummaryStampTest(_Tmp):
         v1 = ws.summary()
         self._bump(sw.paths_for("default").ideas)
         self.assertIsNot(ws.summary(), v1)
+
+
+class SummaryStampDbTest(_Tmp):
+    """`db` kipi: belge DB satırında; Rust yazımı yalnız satır sürümünü değiştirir (dosya aynası eski kalır)."""
+
+    def setUp(self):
+        super().setUp()
+        self.st = S.Store(os.path.join(self.dir.name, "t.db"))
+        self.addCleanup(self.st.close)
+        for p in (mock.patch.object(S, "default_store", lambda: self.st),
+                  mock.patch("claudeops.paths.CLAUDEOPS_DIR", self.dir.name),
+                  mock.patch.dict(os.environ, {"CLAUDEOPS_STORE_BACKEND": "db"})):
+            p.start()
+            self.addCleanup(p.stop)
+        ws._reset_contexts()
+        ws.invalidate_summary()
+
+    def test_db_row_write_refreshes_cache_without_invalidate(self):
+        sw.add_idea("ilk", source="t")
+        self.assertEqual(ws.summary()["ideas_new"], 1)
+        cur = self.st.get_doc("steward/ideas")
+        second = dict(cur[0], id="x2", text="ikinci")
+        self.st.set_doc("steward/ideas", cur + [second])       # dış yazım: dosya aynasına DOKUNMAZ
+        self.assertEqual(ws.summary()["ideas_new"], 2)
 
 
 if __name__ == "__main__":
