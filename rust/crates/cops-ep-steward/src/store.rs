@@ -90,3 +90,14 @@ pub fn object<const N: usize>(fields: [(&str, Json); N]) -> Json {
 pub fn error(e: &str) -> Json {
     object([("ok", Json::Bool(false)), ("error", Json::from(e))])
 }
+
+/// Python'un farklı yazacağı sayı var mı (`i64` dışı, NaN/Inf: `1e400` Python'da `inf` olur ve `NaN`/`Infinity` yazılır).
+pub fn unsafe_number(v: &Json) -> bool {
+    match v {
+        Json::Float(f) => !f.is_finite(),
+        Json::BigInt(_) => true,
+        Json::Array(a) => a.iter().any(unsafe_number),
+        Json::Object(m) => m.values().any(unsafe_number),
+        _ => false,
+    }
+}
