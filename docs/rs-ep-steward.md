@@ -150,3 +150,12 @@ yarım son satır sonraya, `reset`. Python'a bırakılanlar: 64 MiB üstü dosya
 `\n` dışında böldüğü karakter (`\r`, `\x0b`, `\x0c`, `\x1c-\x1e`, `\x85`, `\u2028/9`) taşıyan pencere, NaN/Infinity/eşlenmemiş
 vekil kaçışı/derin iç içelik/`i64` dışı sayı içeren satır. Python'un da reddedeceği bozuk satır Rust'ta ham (`raw`) olay olur.
 `review/chat` (aynı dosya + `io_to_messages` + canlı koşu durumu) ve `review/live` süreç belleğine dayandığı için Python'da.
+
+## 11. Üçüncü dilim değerlendirmesi: kalan dosya/DB tabanlı GET'ler (7 Ara)
+
+Taşınmadı (her biri ayrı bir Python modülünün/modelin Rust eşini ister, parite maliyeti getirisini aşıyor; panel sıkça yoklamıyor):
+- `projects`: `Project` dataclass (`normalize_host`, `PHASES`, `coerce_bool`) + `card_one_liner` + `load_cards`; `state` ile aynı proje sözlüğü.
+- `services`: `steward_jobs` (`load_services`, `token_file_path/warning`, `is_open`, tüm kimliklerin işleri) + token dosyası izin metni.
+- `review/lessons`: `steward_lessons` (`read_lessons`, `lesson_rows`, `target_project`) + tüm kimliklerin `state`i.
+- `summary`: `summary_text` (günlük özet, `orphan_summary`).
+Hepsi `cops-steward-core`/yeni crate ile ayrı iz işi (sahip kararı gerekmez; sıra: `services` < `review/lessons` < `projects`).
