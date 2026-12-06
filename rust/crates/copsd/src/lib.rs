@@ -20,6 +20,7 @@
 //! kimlik/yetki kancası ([`cops_proxy::gate::LocalAuth`]), [`run_with_hooks`] ile ek olarak vekillenen istek ön süzgeci
 //! ([`cops_proxy::gate::ForwardFilter`]) ve Rust'ın kendisinin cevapladığı uçlar ([`cops_proxy::gate::RouteHook`], ör. enterprise
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
+pub mod index;
 pub mod routes;
 pub mod state;
 
@@ -409,6 +410,18 @@ where
     rctx.ws.python = Some((up, ws_front));
     routes::register(&mut table, &rctx);
     // B2b: bilet Rust'ta doğuyorsa Python'a aktarılan `/ws`, `/ws/term` el sıkışmasındaki Rust bileti köprülenir.
+    // Danış soru okuması `store_backend` kipine uyar (`files`/`dual`te dosya doğruluk kaynağı): bayat DB dönmez.
+    let proxy = {
+        let docs = rctx.state.clone();
+        proxy.with_local_reader(Arc::new(move |name: &str| {
+            let path = docs.dir().join(format!("{name}.json"));
+            match cops_ep_steward::store::load(&docs, &path) {
+                Some(Some(v)) => Ok(Some(v.to_compact())),
+                Some(None) => Ok(None),
+                None => Err(format!("{name}: durum belgesi okunamadı")),
+            }
+        }))
+    };
     let proxy = if routes::ws_tickets_owned(&rctx) {
         proxy.with_ws_tickets(
             rctx.ws.tickets.clone(),

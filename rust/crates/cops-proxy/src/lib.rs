@@ -45,6 +45,9 @@ const HOP: [&str; 7] = [
 // Upstream bağlantı HAVUZU KAPALI (pool_max_idle_per_host(0)): Python bazı POST uçlarında gövdeyi okumadan yanıtlıyor (ör. /api/ws-ticket),
 // artık baytlar keep-alive bağlantıda sonraki isteğin başına yapışırdı ('{}GET' -> 501). Loopback'te yeni bağlantı maliyeti ihmal edilebilir.
 /// Rust'un kendi cevapladığı yerel uçların bağımlılıkları (yoksa tüm istekler Python'a gider).
+/// Danış soru belgesi okuyucusu: belge adı (`steward/questions`...) -> gövde (`Ok(None)` yok; `Err` okunamadı).
+pub type DocReader = Arc<dyn Fn(&str) -> Result<Option<String>, String> + Send + Sync>;
+
 pub struct LocalCfg {
     pub token: cops_auth::Token,
     pub db: std::path::PathBuf,
@@ -128,6 +131,7 @@ pub struct Proxy {
     mounts: Option<MountCfg>,
     metrics: Option<MetricsCfg>,
     local: Option<LocalCfg>,
+    local_reader: Option<DocReader>,
     upstream: SocketAddr,
     dist: Option<std::path::PathBuf>,
     front: Option<Arc<front::FrontSecret>>,
@@ -765,6 +769,7 @@ impl Proxy {
             mounts: None,
             metrics: None,
             local: None,
+            local_reader: None,
             upstream,
             dist: None,
             front: None,
@@ -788,6 +793,16 @@ impl Proxy {
         let me = Arc::try_unwrap(self).ok().expect("tek sahip");
         Arc::new(Proxy {
             local: Some(local),
+            ..me
+        })
+    }
+
+    /// Danış soru okumasını `store_backend` kipine uyan belge okuyucusuna bağla (verilmezse `claudeops.db` doğrudan okunur ve
+    /// `files`/`dual` kipte bayat olabilir). Okuyucu varken DB dosyası şart değildir.
+    pub fn with_local_reader(self: Arc<Self>, reader: DocReader) -> Arc<Self> {
+        let me = Arc::try_unwrap(self).ok().expect("tek sahip");
+        Arc::new(Proxy {
+            local_reader: Some(reader),
             ..me
         })
     }
@@ -899,6 +914,9 @@ impl Proxy {
                     return Ok((close_if_unread(forbidden(), &method), entry.pattern))
                 }
             };
+            if !ok && hook.pass_unauthorized() {
+                return Err(req);
+            }
             if !ok {
                 return Ok((
                     close_if_unread(
@@ -1309,8 +1327,9 @@ impl Proxy {
 
     fn open_local(&self) -> Option<&LocalCfg> {
         self.local.as_ref().filter(|l| {
-            self.local_latch
-                .check("yerel uç", || !l.token.is_empty() && l.db.exists())
+            self.local_latch.check("yerel uç", || {
+                !l.token.is_empty() && (self.local_reader.is_some() || l.db.exists())
+            })
         })
     }
 
@@ -1448,7 +1467,12 @@ impl Proxy {
             ));
         }
         let db = local.db.clone();
-        let out = tokio::task::spawn_blocking(move || cops_local::questions(&db, &query)).await;
+        let reader = self.local_reader.clone();
+        let out = tokio::task::spawn_blocking(move || match reader {
+            Some(r) => cops_local::questions_with(&|name| r(name).map_err(|e| (503, e)), &query),
+            None => cops_local::questions(&db, &query),
+        })
+        .await;
         Some(match out {
             Ok(Ok(v)) => json_resp(StatusCode::OK, v),
             Ok(Err((code, m))) => json_resp(
@@ -1485,6 +1509,7 @@ impl Proxy {
             mounts: None,
             metrics: None,
             local: None,
+            local_reader: None,
             upstream,
             dist: None,
             front: Some(Arc::new(front::FrontSecret::fixed(Some(secret)))),

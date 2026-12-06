@@ -344,3 +344,13 @@ girmeden başlamaz. Bu bölüm yalnız plandır; kod yok.
 - Karar (sahip kuralı "RSS tutmazsa açma"): kapalı bırakıldı. Açmak için önce RSS nedeni bulunmalı (kendi kopya sayısı, akış
   yazımı) ya da sahip bütçeyi `VmRSS` 150 MB'a gevşetmeli (Python panel 700+ MB; net kazanç var, TBD).
 - Geri dönüş anahtarı: `~/.claude/claudeops/front_status_local` (yoksa kapalı) + `claudeops-front` restart.
+
+### 11.1 Karar ve canlı açılış (6 Ara 17:2x-18:2x, sahip kararı, copsdev)
+
+Sahip: bellek bütçesi `VmRSS` 150 MB; `/api/status` ŞİMDİ açılsın, rsstate paralelde belleği düşürecek.
+- `front_status_local` oluşturuldu + front restart (17:2x). Parite canlı çift: yalnız zamana/canlı etkinliğe bağlı alanlar
+  (Python'un kendi iki çağrısı arasında da fark çıkıyor). `/api/front/stats` `/api/status` `local` artıyor, `fallback` 0.
+- 10 dk gözlem: panik/`route_hook_failed` 0; VmRSS 138 -> 155,7 MB'ta durdu (bütçe 150 MB'ı ~6 MB aşıyor, sahibe bildirildi,
+  dosya açık bırakıldı). Başsız Chrome paneli yükledi (HTML+script), oturum satırı sayımı yapılmadı.
+- Sonra çekirdek `6fbefd9c` (rs/stew + rs/prov) ile yeniden dağıtımda dosya kaldı (VmRSS ilk dakikada 92 MB).
+- Geri dönüş: `rm ~/.claude/claudeops/front_status_local` + `claudeops-front` restart.

@@ -8,9 +8,11 @@
 //! Kimlik: `RouteTable::get` (vekil). Çok kullanıcıda (`multi_user`) hiçbir istek üstlenilmez; uzak `host` ve imzalı kimlik
 //! iletimi (`X-Cops-Fwd*`) taşıyan istek de Python'a.
 pub mod digests;
+pub mod lists;
 pub mod log;
 pub mod quota;
 pub mod review;
+pub mod reviewfiles;
 pub mod store;
 
 use cops_auth::authz::{BoxFut, RequestView};
@@ -30,16 +32,26 @@ pub enum Endpoint {
     DigestFile,
     ReviewFindings,
     ReviewModels,
+    Questions,
+    Ideas,
+    Card,
+    ReviewFile,
+    ReviewIo,
 }
 
 impl Endpoint {
-    pub const ALL: [Endpoint; 6] = [
+    pub const ALL: [Endpoint; 11] = [
         Endpoint::Log,
         Endpoint::Quota,
         Endpoint::Digests,
         Endpoint::DigestFile,
         Endpoint::ReviewFindings,
         Endpoint::ReviewModels,
+        Endpoint::Questions,
+        Endpoint::Ideas,
+        Endpoint::Card,
+        Endpoint::ReviewFile,
+        Endpoint::ReviewIo,
     ];
 
     pub fn path(self) -> &'static str {
@@ -50,6 +62,11 @@ impl Endpoint {
             Endpoint::DigestFile => "/api/steward/digest/file",
             Endpoint::ReviewFindings => "/api/steward/review/findings",
             Endpoint::ReviewModels => "/api/steward/review/models",
+            Endpoint::Questions => "/api/steward/questions",
+            Endpoint::Ideas => "/api/steward/ideas",
+            Endpoint::Card => "/api/steward/card",
+            Endpoint::ReviewFile => "/api/steward/review/file",
+            Endpoint::ReviewIo => "/api/steward/review/io",
         }
     }
 
@@ -62,6 +79,11 @@ impl Endpoint {
             Endpoint::DigestFile => digests::file(docs, raw_query),
             Endpoint::ReviewFindings => review::findings(docs, raw_query),
             Endpoint::ReviewModels => review::models(docs, raw_query),
+            Endpoint::Questions => lists::questions(docs, raw_query),
+            Endpoint::Ideas => lists::ideas(docs, raw_query),
+            Endpoint::Card => lists::card(docs, raw_query),
+            Endpoint::ReviewFile => reviewfiles::file(docs, raw_query),
+            Endpoint::ReviewIo => reviewfiles::io(docs, raw_query),
         }
     }
 }
