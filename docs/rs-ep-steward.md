@@ -23,8 +23,8 @@ Python'da kalmalı), **yan etki** (GET yazıyor/tetikliyor).
 | `summary` | dosya | `http_summary` 3573 -> `summary_text`: log, soru/fikir, state, `orphan_summary` | kaldı: günlük özet üretimi steward çekirdeği |
 | `card` | dosya | `http_card` 8371: `load_card` (+ `load_projects`) | **taşındı** (yalnız `default` kimlik; başka kimlikte proje sahipliği için Python) |
 | `services` | dosya | `http_services` 8760: `services.json`, iş kayıtları, token dosyası `stat` | kaldı: aday değildi (token yolu/izin metni) |
-| `review/file` | dosya | `read_review_file` 2626: `reviews/` altı dosya | kaldı: aday değildi |
-| `review/io` | dosya | `read_io` 719: `reviews/` altı `.io.jsonl` | kaldı: aday değildi |
+| `review/file` | dosya | `read_review_file` 2626: `reviews/` altı dosya | **taşındı** (7 Ara, `reviewfiles.rs`) |
+| `review/io` | dosya | `read_io` 719: `reviews/` altı `.io.jsonl` | **taşındı** (7 Ara, `reviewfiles.rs`) |
 | `review/lessons` | dosya | `http_review_lessons` 8871: `sl.read_lessons` + tüm kimliklerin `state`i | kaldı: `steward_lessons` taşınmadı |
 | `jobs` | yan etki | `http_jobs` 8478: `refresh=1` yoklar ve yazar (`_refresh_jobs_bounded` 8451), `kinds=1` ağ isteği; düz okuma dosya | kaldı |
 | `directive/status` | yan etki | `http_directive_status` 7678: bellek `_DELIVERIES` (7633); `_deliveries_load` `queued` kaydı `failed` yapar | Python |
@@ -139,3 +139,14 @@ Python'da kalanlar (süreç/yan etki/model): `projects` (`_project_dict` + kartl
 şart değil (`files` kipte DB yoksa Danış ucu da açık). Okunamayan belge Danış'a 503 (Python'a düşmez: biçim farkı). Okuyucusuz
 `cops_local::questions(db, ..)` aynen kaldı (kütüphane testleri). Test: `copsd/tests/danis_docs.rs` (files+bayat DB, files DB'siz,
 dual, db).
+
+## 10. `review/file`, `review/io` (7 Ara, rs/stew)
+
+`reviewfiles.rs`; testler `tests/reviewfiles.rs` (files/dual/db, gerçek `http_get` ile bayt bayt). Yol denetimi Python ile aynı:
+`cops_state::paths::realpath` (CPython `posixpath`), `..` bileşeni (`\` `/` sayılır), NUL, mutlak yol, sembolik bağ kaçışı (içeri bağ
+okunur, dışarı bağ `path outside reviews`), dizin/olmayan = `not found`. `file`: metin kipi (`\r\n`/`\r` -> `\n`), `errors="replace"`,
+200000 KARAKTER sınırı + `truncated`. `io`: `offset` Python `int()` kuralı, pencere son 512 KiB, pencere satır ortasında başlamaz,
+yarım son satır sonraya, `reset`. Python'a bırakılanlar: 64 MiB üstü dosya, okurken boyutu değişen dosya, `str.splitlines()`in
+`\n` dışında böldüğü karakter (`\r`, `\x0b`, `\x0c`, `\x1c-\x1e`, `\x85`, `\u2028/9`) taşıyan pencere, NaN/Infinity/eşlenmemiş
+vekil kaçışı/derin iç içelik/`i64` dışı sayı içeren satır. Python'un da reddedeceği bozuk satır Rust'ta ham (`raw`) olay olur.
+`review/chat` (aynı dosya + `io_to_messages` + canlı koşu durumu) ve `review/live` süreç belleğine dayandığı için Python'da.

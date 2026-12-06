@@ -1,7 +1,7 @@
 //! `GET /api/steward/{questions,ideas,card}` (web_steward.py `http_questions` / `http_ideas` / `http_card`): `steward.py`
 //! `load_questions`/`load_ideas`/`load_card` + `dataclasses.asdict`. Python'a bırakma: zorunlu alanı eksik kayıt
 //! (`TypeError`), `i64` dışı/sonlu olmayan sayı, bozuk/eşlenmemiş depo, bilinmeyen kimlik.
-use crate::store;
+use crate::store::{self, unsafe_number};
 use cops_state::{Json, Map, StateDocs};
 
 /// Dataclass alanı: ad, varsayılan (`None` = zorunlu). Sıra = `dataclasses.asdict` sırası.
@@ -66,17 +66,6 @@ const IDEA: &[Field] = &[
     ("reason", Some(s)),
 ];
 
-/// Python'un farklı yazacağı sayı var mı (`i64` dışı, NaN/Inf: `1e400` Python'da `inf` olur ve `NaN`/`Infinity` yazılır).
-fn unsafe_number(v: &Json) -> bool {
-    match v {
-        Json::Float(f) => !f.is_finite(),
-        Json::BigInt(_) => true,
-        Json::Array(a) => a.iter().any(unsafe_number),
-        Json::Object(m) => m.values().any(unsafe_number),
-        _ => false,
-    }
-}
-
 /// `[ _from_dict(cls, d) for d in raw if isinstance(d, dict) and d.get("id") ]` + `asdict`. `None` = Python'a.
 fn records(raw: Option<Json>, fields: &[Field]) -> Option<Vec<Map>> {
     let Some(Json::Array(items)) = raw else {
@@ -107,12 +96,16 @@ fn records(raw: Option<Json>, fields: &[Field]) -> Option<Vec<Map>> {
 fn wrap(key: &str, rows: Vec<Map>) -> Json {
     store::object([
         ("ok", Json::Bool(true)),
-        (key, Json::Array(rows.into_iter().map(Json::Object).collect())),
+        (
+            key,
+            Json::Array(rows.into_iter().map(Json::Object).collect()),
+        ),
     ])
 }
 
 fn status_is(row: &Map, want: &str) -> bool {
-    row.get("status").is_some_and(|v| v.py_eq(&Json::from(want)))
+    row.get("status")
+        .is_some_and(|v| v.py_eq(&Json::from(want)))
 }
 
 pub fn questions(docs: &StateDocs, raw_query: &str) -> Option<Json> {
@@ -146,7 +139,11 @@ pub fn card(docs: &StateDocs, raw_query: &str) -> Option<Json> {
     if sid != "default" {
         return None; // `name not in load_projects(sid)`: proje sahipliği Python'da
     }
-    let path = docs.dir().join("steward").join("cards").join(format!("{name}.json"));
+    let path = docs
+        .dir()
+        .join("steward")
+        .join("cards")
+        .join(format!("{name}.json"));
     match store::load(docs, &path)? {
         Some(c @ Json::Object(_)) => {
             if unsafe_number(&c) {

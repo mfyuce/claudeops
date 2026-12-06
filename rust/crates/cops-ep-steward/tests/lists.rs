@@ -22,14 +22,32 @@ fn questions_parity() {
         e.write("settings.json", SETTINGS);
         assert_same(&e, b, Questions, &["", "status=all", "steward=iso"]); // belge yok
         e.write("steward/questions.json", QUESTIONS);
-        e.write("steward/stewards/iso/questions.json", r#"[{"id": "i1", "project": "p", "text": "x", "created_at": 2}]"#);
+        e.write(
+            "steward/stewards/iso/questions.json",
+            r#"[{"id": "i1", "project": "p", "text": "x", "created_at": 2}]"#,
+        );
         let out = assert_same(
             &e,
             b,
             Questions,
-            &["", "status=open", "status=answered", "status=all", "status=bos&x=1", "status=", "status=%20open", "steward=iso", "steward=iso&status=all", "status=answered&status=open"],
+            &[
+                "",
+                "status=open",
+                "status=answered",
+                "status=all",
+                "status=bos&x=1",
+                "status=",
+                "status=%20open",
+                "steward=iso",
+                "steward=iso&status=all",
+                "status=answered&status=open",
+            ],
         );
-        assert!(out[0].contains("q1") && !out[0].contains("q2"), "{}", out[0]);
+        assert!(
+            out[0].contains("q1") && !out[0].contains("q2"),
+            "{}",
+            out[0]
+        );
     }
 }
 
@@ -41,7 +59,10 @@ fn questions_passes_to_python() {
     // zorunlu alan eksik: Python TypeError
     e.write("steward/questions.json", r#"[{"id": "q", "text": "t"}]"#);
     assert_eq!(rust(&e, Backend::Files, Questions, ""), None);
-    e.write("steward/questions.json", r#"[{"id": "q", "project": "", "text": "t", "created_at": 1e400}]"#);
+    e.write(
+        "steward/questions.json",
+        r#"[{"id": "q", "project": "", "text": "t", "created_at": 1e400}]"#,
+    );
     assert_eq!(rust(&e, Backend::Files, Questions, ""), None);
     e.write("steward/questions.json", "{bozuk");
     assert_eq!(rust(&e, Backend::Files, Questions, ""), None);
@@ -59,7 +80,20 @@ fn ideas_parity() {
                 {"id": "i3", "text": "c", "created_at": 3, "status": "project", "project": "p", "source": "s"}, [1], {"text": "no id", "created_at": 1}]"#,
         );
         e.write("steward/stewards/iso/ideas.json", "{}");
-        let out = assert_same(&e, b, Ideas, &["", "status=all", "status=dropped", "status=project", "status=yok", "status=", "steward=iso"]);
+        let out = assert_same(
+            &e,
+            b,
+            Ideas,
+            &[
+                "",
+                "status=all",
+                "status=dropped",
+                "status=project",
+                "status=yok",
+                "status=",
+                "steward=iso",
+            ],
+        );
         assert!(out[0].contains("i1") && !out[0].contains("i2"));
     }
     let e = env(Backend::Files);
@@ -72,11 +106,38 @@ fn card_parity() {
     for b in BACKENDS {
         let e = env(b);
         e.write("settings.json", SETTINGS);
-        assert_same(&e, b, Card, &["", "name=yok", "name=Bad", "name=a%0A", "name=a--b", "name=%20x%20", "name=../x"]);
-        e.write("steward/cards/proj-a.json", r#"{"next_step": "ç", "n": 1.0, "blockers": []}"#);
+        assert_same(
+            &e,
+            b,
+            Card,
+            &[
+                "",
+                "name=yok",
+                "name=Bad",
+                "name=a%0A",
+                "name=a--b",
+                "name=%20x%20",
+                "name=../x",
+            ],
+        );
+        e.write(
+            "steward/cards/proj-a.json",
+            r#"{"next_step": "ç", "n": 1.0, "blockers": []}"#,
+        );
         e.write("steward/cards/liste.json", "[1]");
         e.write("steward/cards/x_1.json", "5");
-        let out = assert_same(&e, b, Card, &["name=proj-a", "name=%20proj-a%20", "name=liste", "name=x_1", "name=proj-a&name=x"]);
+        let out = assert_same(
+            &e,
+            b,
+            Card,
+            &[
+                "name=proj-a",
+                "name=%20proj-a%20",
+                "name=liste",
+                "name=x_1",
+                "name=proj-a&name=x",
+            ],
+        );
         assert!(out[0].contains("next_step"));
     }
     // başka kimlik: proje sahipliği Python'da
