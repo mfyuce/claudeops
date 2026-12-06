@@ -5952,11 +5952,12 @@ def _mark_reviewer_tick(sid: str, now: Optional[float] = None) -> None:
     (12 Kas), burada düşürülür. Hata döngüyü düşürmez."""
     try:
         paths = sw.paths_for(sid)
-        st = sw.load_state(paths)
-        st["last_tick"] = time.time() if now is None else now
-        for k in ("pending_items", "pending_list", "blocked_tours"):
-            st.pop(k, None)
-        sw.save_state(st, paths)
+        with sw.steward_lock(paths):      # oku-değiştir-yaz kilit altında: aynı anda yazılan alan (loop_guard...) ezilmesin
+            st = sw.load_state(paths)
+            st["last_tick"] = time.time() if now is None else now
+            for k in ("pending_items", "pending_list", "blocked_tours"):
+                st.pop(k, None)
+            sw.save_state(st, paths)
     except Exception as e:
         sw.log_event("reviewer_mark_tick_failed", paths=sid, error=repr(e)[:200])
 
