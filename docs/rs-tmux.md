@@ -936,3 +936,8 @@ Denenmeyen: Rust yolu canlı CLI ekranında; Ctrl+Space; panelden uçtan uca (`/
 **Sirada:** C6d (`/ws/desktop`, `/desktop/*.js`, `/api/desktop/start|stop`; akis kancasi), B3a-2 (copsdev rev yukseltmesinden sonra). Canliya alma (S1 kurali): copsdev kapisi + `front_files_local` + copsd restart, uzak tarayicida yeni bilet acilisi elle sinanmali (eski cerez 401'i gizler).
 **Bilinen farklar:** 64 KiB ustu bilet govdesi 413 (Python 400); mimetypes kucuk tablo; claude disi sade oturumlarda ek kok yok; roster/yedek oturum, uzak host, belirsiz ad Python'da.
 **Disk:** hedef `~/.cargo-target/rs-tmux` silindi.
+
+## Devir 6 Ara 22:0x (rstmux, ucuncu not; ustundekilerin YERINE gecer)
+**Biten:** C2b `f08fcc4e`, C6b `2f21479b`, C6d (bu commit; `cops-ep-desktop`: `/desktop/viewer.js|gestures.js` + `/ws/desktop` ham bayt koprusu; `/api/desktop/start|stop` Python'da kalir; belge `docs/rs-ep-desktop.md`; anahtar `front_desktop_local`, VARSAYILAN KAPALI). Kapi: clippy -D warnings temiz, `cargo test --workspace` 1684 gecti 0 hata, uc esleme `--check` temiz.
+**Sirada:** B3a-2 (copsdev'in enterprise rev yukseltmesi sonrasi; imzaci). Baska is yok; C6b/C6d acilisi cops: anahtar dosyasi + copsd restart + tarayicida elle deneme (Uzak Masaustu sekmesi: video, dokunma/jest; Dosyalar "Reader'da oku" taze tarayici).
+**Disk:** hedef `~/.cargo-target/rs-tmux` silindi.

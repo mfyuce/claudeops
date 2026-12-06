@@ -255,6 +255,46 @@ fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
     );
 }
 
+/// C6d (`docs/rs-ep-desktop.md`): `GET /desktop/viewer.js|gestures.js` + `/ws/desktop` (uzakgoz ham bayt köprüsü). YALNIZ durum
+/// dizininde [`cops_ep_desktop::ACTIVATION_FILE`] varsa, tek kullanıcıda kaydedilir (varsayılan KAPALI). `/api/desktop/start|stop`
+/// Python'da kalır (süreç sahibi).
+fn register_desktop(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_desktop::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    if ctx.multi_user {
+        return eprintln!("copsd: /ws/desktop Python'da: yerel uç yetki kancası takılı");
+    }
+    let daemon = cops_ep_desktop::daemon_from_files(
+        ctx.state_dir.clone(),
+        std::path::PathBuf::from("/proc"),
+    );
+    for (path, asset) in [
+        (cops_ep_desktop::VIEWER_PATH, "viewer.js"),
+        (cops_ep_desktop::GESTURES_PATH, "gestures.js"),
+    ] {
+        table.get(
+            path,
+            Arc::new(cops_ep_desktop::AssetHook {
+                daemon: daemon.clone(),
+                path,
+                asset,
+            }),
+        );
+    }
+    table.ws(
+        cops_ep_desktop::WS_PATH,
+        Arc::new(cops_ep_desktop::WsDesktopHook {
+            token: cops_auth::Token::from_file(&ctx.ws.token_file),
+            daemon,
+        }),
+    );
+}
+
 /// D2a-3 (`docs/rs-ep-status.md`): `GET /api/status`. YALNIZ durum dizininde [`cops_ep_status::ACTIVATION_FILE`] varsa
 /// (açılışta bakılır) kaydedilir. Yetki kancası takılıyken (çok kullanıcı; K3 süzgeci Rust'ta yok), `--dist`/`HOME` yokken
 /// ya da `--instances` durum dizini dışındayken KAYDEDİLMEZ.
@@ -405,6 +445,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_ws(table, ctx, term);
     register_status(table, ctx);
     register_files(table, ctx);
+    register_desktop(table, ctx);
     register_steward(table, ctx);
     register_index(table, ctx);
     let diag =

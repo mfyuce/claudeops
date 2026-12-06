@@ -254,6 +254,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-desktop"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-ep-term",
+ "cops-proxy",
+ "cops-state",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-files"
 version = "0.1.0"
 dependencies = [
@@ -526,6 +538,7 @@ name = "copsd"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-desktop",
  "cops-ep-files",
  "cops-ep-hosts",
  "cops-ep-state",

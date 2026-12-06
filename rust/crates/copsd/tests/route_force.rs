@@ -177,6 +177,7 @@ fn status_on(env: &cops_state::TestEnv, ctx: &mut copsd::routes::RouteCtx) {
     let root = env.dir().root().to_path_buf();
     std::fs::write(root.join(cops_ep_status::ACTIVATION_FILE), "").unwrap();
     std::fs::write(root.join(cops_ep_files::ACTIVATION_FILE), "").unwrap(); // C6b
+    std::fs::write(root.join(cops_ep_desktop::ACTIVATION_FILE), "").unwrap(); // C6d
     let token_file = root.join("web.token");
     std::fs::write(&token_file, TOKEN).unwrap();
     std::fs::set_permissions(

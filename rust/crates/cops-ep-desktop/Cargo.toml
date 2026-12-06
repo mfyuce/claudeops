@@ -1,0 +1,15 @@
+[package]
+name = "cops-ep-desktop"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 İz C6d: uzak masaüstü (uzakgoz) AKIŞ vekilleri: `GET /desktop/viewer.js|gestures.js`, `/ws/desktop` (ham bayt köprüsü).
+# `/api/desktop/start|stop` Python'da kalır (süreç sahibi + yalnız kill.py kuralı).
+[dependencies]
+cops-auth = { path = "../cops-auth" }
+cops-proxy = { path = "../cops-proxy" }
+cops-ep-term = { path = "../cops-ep-term" }
+cops-ep-state = { path = "../cops-ep-state" }
+cops-state = { path = "../cops-state" }
+tokio.workspace = true
