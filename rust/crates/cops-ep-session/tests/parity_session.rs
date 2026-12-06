@@ -4,7 +4,10 @@
 //! `#[ignore]`: iskelet `implemented=false`. Kırmızıyı görmek: `cargo test -p cops-ep-session -- --ignored`.
 mod common;
 use common::Env;
-use cops_ep_session::{plan_close, plan_retire, plan_start, plan_stop, Call, Ctx, Plan, Proc};
+use cops_ep_session::{
+    plan_adopt, plan_close, plan_compact, plan_handover, plan_new_chat, plan_retire, plan_start,
+    plan_stop, Call, Ctx, Plan, Proc,
+};
 use cops_state::{Backend, Json};
 
 const PROBE: &str = include_str!("probe.py");
@@ -115,6 +118,142 @@ fn vectors() -> Vec<V> {
             running: &[A2, A3],
             ..v("close-belirsiz", "close", r#"{"name":"acik"}"#)
         },
+        // handover
+        V {
+            running: &[A],
+            ..v("ho-ok", "handover", r#"{"name":"acik"}"#)
+        },
+        V {
+            running: &[A],
+            lang: "en",
+            ..v(
+                "ho-en-extra",
+                "handover",
+                r#"{"name":"acik","extra":"soru 1"}"#,
+            )
+        },
+        v("ho-calismiyor", "handover", r#"{"name":"acik"}"#),
+        V {
+            running: &[A2, A3],
+            ..v("ho-belirsiz", "handover", r#"{"name":"acik"}"#)
+        },
+        V {
+            running: &[A2],
+            ..v(
+                "ho-exact-taban-reddedilir",
+                "handover",
+                r#"{"name":"acik","exact":true}"#,
+            )
+        },
+        V {
+            running: &[A2],
+            ..v("ho-tek-taban-cozulmus-ad", "handover", r#"{"name":"acik"}"#)
+        },
+        V {
+            running: &[("acik", "acik", 999, "/tmp", "claude")],
+            ..v("ho-tmuxsuz", "handover", r#"{"name":"acik"}"#)
+        },
+        V {
+            running: &[("acik", "acik", 100, "/tmp", "shell")],
+            ..v("ho-konusma-yok", "handover", r#"{"name":"acik"}"#)
+        },
+        V {
+            running: &[("acik", "acik", 777, "/tmp", "claude")],
+            ..v("ho-diyalog-acik", "handover", r#"{"name":"acik"}"#)
+        },
+        V {
+            running: &[("acik", "acik", 100, "/tmp", "ucli")],
+            ..v(
+                "ho-ucli-satir-birlestirir",
+                "handover",
+                r#"{"name":"acik","extra":"x"}"#,
+            )
+        },
+        // compact
+        V {
+            running: &[A],
+            ..v("cp-ok", "compact", r#"{"name":"acik"}"#)
+        },
+        v("cp-calismiyor", "compact", r#"{"name":"acik"}"#),
+        V {
+            running: &[A2, A3],
+            ..v("cp-belirsiz", "compact", r#"{"name":"acik"}"#)
+        },
+        V {
+            running: &[("kapali", "kapali", 103, "/tmp", "codex")],
+            ..v("cp-cli-desteklemiyor", "compact", r#"{"name":"kapali"}"#)
+        },
+        V {
+            running: &[("zzz", "zzz", 104, "/nojsonl", "claude")],
+            ..v("cp-jsonl-yok", "compact", r#"{"name":"zzz"}"#)
+        },
+        // new-chat
+        v("nc-ok", "newchat", r#"{"name":"acik"}"#),
+        V {
+            running: &[A2],
+            ..v("nc-adas-var-sonek", "newchat", r#"{"name":"acik"}"#)
+        },
+        v("nc-kayitsiz", "newchat", r#"{"name":"yok"}"#),
+        v(
+            "nc-secenekler-cli-degisir",
+            "newchat",
+            r#"{"name":"acik","cli":"codex","permission_mode":"plan","effort":"high"}"#,
+        ),
+        v(
+            "nc-kapali-blueprint",
+            "newchat",
+            r#"{"name":"kapali","model":"mx"}"#,
+        ),
+        // adopt
+        V {
+            running: &[A],
+            ..v("ad-ayni-ad", "adopt", r#"{"old_name":"acik"}"#)
+        },
+        V {
+            running: &[("zzz", "zzz", 104, "/tmp", "claude")],
+            ..v(
+                "ad-yeni-ad-roster-yazar",
+                "adopt",
+                r#"{"old_name":"zzz","new_name":"yeni","model":"mx"}"#,
+            )
+        },
+        V {
+            running: &[A],
+            ..v(
+                "ad-gecersiz-ad",
+                "adopt",
+                r#"{"old_name":"acik","new_name":"Yeni!"}"#,
+            )
+        },
+        v(
+            "ad-calismiyor",
+            "adopt",
+            r#"{"old_name":"acik","new_name":"x"}"#,
+        ),
+        V {
+            running: &[A2, A3],
+            ..v(
+                "ad-belirsiz",
+                "adopt",
+                r#"{"old_name":"acik","new_name":"x"}"#,
+            )
+        },
+        V {
+            running: &[A],
+            ..v(
+                "ad-ad-kullanimda",
+                "adopt",
+                r#"{"old_name":"acik","new_name":"kapali"}"#,
+            )
+        },
+        V {
+            running: &[("zzz", "zzz", 104, "/tmp", "codex")],
+            ..v(
+                "ad-codex-modu",
+                "adopt",
+                r#"{"old_name":"zzz","new_name":"yeni2","effort":"high"}"#,
+            )
+        },
         // C5c retire (süreç kolu)
         V {
             running: &[A],
@@ -142,6 +281,8 @@ fn running_of(v: &V) -> Vec<Proc> {
             pid: *pid,
             cwd: cwd.to_string(),
             cli: cli.to_string(),
+            sid: String::new(),
+            model: "m".into(),
         })
         .collect()
 }
@@ -162,6 +303,7 @@ fn fmt_call(c: &Call) -> String {
         }
         Call::Kill { pid, name } => format!("kill|pid={pid}|name={name}"),
         Call::ParentClosed(n) => format!("parent_closed|{n}"),
+        Call::SendKeys { name, text } => format!("send|{name}|{text}"),
     }
 }
 
@@ -178,6 +320,25 @@ fn snapshot(e: &Env, reply: &Json, calls: Vec<String>) -> Json {
     );
     m.insert("roster".into(), rd("roster.tsv"));
     m.insert("models".into(), rd("models.tsv"));
+    m.insert(
+        "instances".into(),
+        match std::fs::read_to_string(e.state.join("instances.json")) {
+            Ok(t) => {
+                let mut d = Json::parse(&t).unwrap();
+                if let Json::Object(top) = &mut d {
+                    if let Some(Json::Object(items)) = top.get_mut("instances") {
+                        for v in items.values_mut() {
+                            if let Json::Object(o) = v {
+                                o.insert("created_at".into(), Json::Int(0));
+                            }
+                        }
+                    }
+                }
+                d
+            }
+            Err(_) => Json::Null,
+        },
+    );
     Json::Object(m)
 }
 
@@ -195,12 +356,53 @@ fn rust_side(v: &V) -> Json {
         default_model: &dm,
         default_effort: &de,
         resolved_model: &|_, stored| stored.to_string(),
+        today: "20261206",
+        tmux_backed: &|pid| pid != 999,
+        has_conversation: &|cli| cli != "shell",
+        open_dialog: &|p| {
+            if p.pid == 777 {
+                "session:x".into()
+            } else {
+                String::new()
+            }
+        },
+        compact_command: &|cli| (cli == "claude").then(|| "/compact".to_string()),
+        has_jsonl: &|cwd, _| cwd != "/nojsonl",
+        first_permission_mode: &|cli| {
+            match cli {
+                "ucli" => "read-only",
+                _ => "auto",
+            }
+            .to_string()
+        },
+        prepare_input: &|cli, t| {
+            if cli == "ucli" {
+                t.split_whitespace().collect::<Vec<_>>().join(" ")
+            } else {
+                t.to_string()
+            }
+        },
+        handover_message: &|lang| {
+            if lang == "en" {
+                "HO-EN".into()
+            } else {
+                "HO-TR".into()
+            }
+        },
     };
     let body = Json::parse(v.body).unwrap();
     let plan: Plan = match v.call {
         "start" => plan_start(&ctx, &body),
         "stop" => plan_stop(&ctx, &body),
         "close" => plan_close(&ctx, &body),
+        "handover" => plan_handover(
+            &ctx,
+            &body,
+            body.get("extra").and_then(Json::as_str).unwrap_or(""),
+        ),
+        "compact" => plan_compact(&ctx, &body),
+        "newchat" => plan_new_chat(&ctx, &body),
+        "adopt" => plan_adopt(&ctx, &body),
         _ => plan_retire(&ctx, &body),
     };
     assert!(plan.implemented, "{}: planlayıcı uygulanmadı", v.tag);

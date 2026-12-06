@@ -55,3 +55,15 @@ o çıkarmayı yapmaz.
 
 Alt adım başına `front_force_proxy` öneki + SIGHUP (C5b: `/api/start,/api/new-chat,/api/adopt`; C5c: `/api/stop,/api/close,/api/handover,/api/compact`).
 Sahibe görünür: EVET (S5, S6). C5b ve C5c için C5a 7 gün temiz olmadan bağlanmaz.
+
+## 7. İkinci kısım (6 Ara): handover, compact, new-chat, adopt planlayıcıları
+
+`plan_handover(ctx, body, extra)`, `plan_compact`, `plan_new_chat`, `plan_adopt` (`src/ops.rs`); `session_plans_match_python` 25 + 29 = 54 vektör YEŞİL
+(handover 10, compact 5, new-chat 5, adopt 7 + önceki 25 + 2). Yeni `Call::SendKeys{name,text}` (`text` = `provider.prepare_input(mesaj)`; ucli boşlukları tek aralığa indirir).
+`Proc` + `sid`, `model`; `Ctx` + `today`, `tmux_backed`, `has_conversation`, `open_dialog`, `compact_command`, `has_jsonl`, `first_permission_mode`, `prepare_input`, `handover_message`
+(hepsi sağlayıcı/ortam bilgisi çağırandan; planlayıcı saf). Kayıt yazımları planlayıcıda: new-chat `Instances::record(origin new_chat)`, adopt (açılış başarılı varsayımıyla)
+instance `origin adopt` ya da iki TSV satırı. `created_at` karşılaştırmada sıfırlanır.
+Uygulayıcıya kalan: `apply_handover_downgrades` (`downgrade.blocked`), `tmux_submit_pending`, `dismiss_stray_dialog`, compact bekleme (180 sn), adopt kuru-çalıştırma sonrası komut
+kurulumu (`preview_only`), öldürme sonrası 6 sn bekleme + `_recheck_targets`, açılış doğrulaması; new-chat açılış başarısızsa `forget_instance`; adopt açılış başarısızsa kaydı YAZMA
+(planlayıcı kaydı önden yazıyor: uygulayıcı planı çağrılardan SONRA kesinleştirecek şekilde bölmeli ya da kaydı geri almalı: bağlama öncesi karar).
+Sınanmadı: kayıtlı-instance kaynaklı new-chat (`_new_chat_source` instance kolu, kodda var), türev adlı blueprint çıkarımı, `cli_opts`, `resolved_model` sağlayıcı yenilemesi, çok kullanıcı kipi.

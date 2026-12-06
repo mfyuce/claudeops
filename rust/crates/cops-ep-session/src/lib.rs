@@ -8,13 +8,17 @@ use cops_state::roster::{ProjectState, Roster, Tsv, PROVIDERS};
 use cops_state::{pycompat, Json, Map, StateDocs};
 
 /// Taramadan canlı süreç (`find_sessions(measure_cpu=False)` alanlarının kullanılanı).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Proc {
     pub name: String,
     pub base: String,
     pub pid: u32,
     pub cwd: String,
     pub cli: String,
+    /// Canlı sürecin transkript kimliği (`Session.sid`; boş olabilir).
+    pub sid: String,
+    /// Canlı sürecin argv'sinden model (`Session.model`).
+    pub model: String,
 }
 
 /// Uygulayıcının SIRAYLA yapacağı yan etki (Y6 çağrı günlüğü: iki dilde aynı sıra).
@@ -26,6 +30,8 @@ pub enum Call {
     Kill { pid: u32, name: String },
     /// `web_agents.parent_closed(ad)` (ucli çocuk ajanları).
     ParentClosed(String),
+    /// `tmux_send_keys(name, payload)` + `tmux_submit_pending` (handover/compact mesajı; `payload` = `provider.prepare_input(mesaj)`).
+    SendKeys { name: String, text: String },
 }
 
 pub struct Ctx<'a> {
@@ -39,6 +45,24 @@ pub struct Ctx<'a> {
     pub default_effort: &'a dyn Fn(&str) -> String,
     /// `resolved_model_for(get_provider(cli), stored)` (kayıtlı model sağlayıcıca tazelenir).
     pub resolved_model: &'a dyn Fn(&str, &str) -> String,
+    /// Yerel takvim günü `%Y%m%d` (`_generate_new_chat_name`).
+    pub today: &'a str,
+    /// `is_tmux_backed(pid)`.
+    pub tmux_backed: &'a dyn Fn(u32) -> bool,
+    /// `get_provider(cli).has_conversation()`.
+    pub has_conversation: &'a dyn Fn(&str) -> bool,
+    /// `open_dialog_reason(cli, cwd, sid, pid)` ("" = diyalog yok).
+    pub open_dialog: &'a dyn Fn(&Proc) -> String,
+    /// `get_provider(cli).compact_command()`.
+    pub compact_command: &'a dyn Fn(&str) -> Option<String>,
+    /// `jsonl_path_for(cwd, sid)` bir dosya veriyor mu.
+    pub has_jsonl: &'a dyn Fn(&str, &str) -> bool,
+    /// `get_provider(cli).permission_modes()[0]`.
+    pub first_permission_mode: &'a dyn Fn(&str) -> String,
+    /// `get_provider(cli).prepare_input(metin)`.
+    pub prepare_input: &'a dyn Fn(&str, &str) -> String,
+    /// `HANDOVER_MSG_DEFAULT` / `_EN` (lang'a göre).
+    pub handover_message: &'a dyn Fn(&str) -> String,
 }
 
 /// Planlayıcı çıktısı: sırayla yapılacak çağrılar + (başarı varsayımıyla) yanıt. Dosya yazımları (TSV `#`) planlayıcıda YAPILIR
@@ -51,19 +75,22 @@ pub struct Plan {
 }
 
 impl Plan {
-    fn done(reply: Json, calls: Vec<Call>) -> Plan {
+    pub(crate) fn done(reply: Json, calls: Vec<Call>) -> Plan {
         Plan {
             calls,
             reply,
             implemented: true,
         }
     }
-    fn stop(reply: Json) -> Plan {
+    pub(crate) fn stop(reply: Json) -> Plan {
         Plan::done(reply, vec![])
     }
 }
 
-fn obj(pairs: Vec<(&str, Json)>) -> Json {
+mod ops;
+pub use ops::{plan_adopt, plan_compact, plan_handover, plan_new_chat};
+
+pub(crate) fn obj(pairs: Vec<(&str, Json)>) -> Json {
     let mut m = Map::new();
     for (k, v) in pairs {
         m.insert(k.into(), v);
@@ -71,11 +98,11 @@ fn obj(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(m)
 }
 
-fn ok() -> Json {
+pub(crate) fn ok() -> Json {
     obj(vec![("ok", Json::Bool(true))])
 }
 
-fn io_err(e: impl std::fmt::Display) -> Plan {
+pub(crate) fn io_err(e: impl std::fmt::Display) -> Plan {
     Plan::stop(obj(vec![
         ("ok", Json::Bool(false)),
         ("error", Json::from(format!("io: {e}"))),
@@ -83,7 +110,7 @@ fn io_err(e: impl std::fmt::Display) -> Plan {
 }
 
 /// `_err(lang, key, **kw)`.
-fn err(c: &Ctx, key: &str, args: &[(&str, &str)]) -> Json {
+pub(crate) fn err(c: &Ctx, key: &str, args: &[(&str, &str)]) -> Json {
     cops_ep_registry::err::err(c.lang, key, args).unwrap_or_else(|e| {
         obj(vec![
             ("ok", Json::Bool(false)),
@@ -93,7 +120,7 @@ fn err(c: &Ctx, key: &str, args: &[(&str, &str)]) -> Json {
 }
 
 /// `str(data.get(key, ""))`, ardından `.strip()` için çağıran `pycompat::strip` kullanır.
-fn field(body: &Json, key: &str) -> String {
+pub(crate) fn field(body: &Json, key: &str) -> String {
     match body.get(key) {
         None => String::new(),
         Some(Json::Str(s)) => s.clone(),
@@ -101,7 +128,7 @@ fn field(body: &Json, key: &str) -> String {
     }
 }
 
-fn flag(body: &Json, key: &str) -> bool {
+pub(crate) fn flag(body: &Json, key: &str) -> bool {
     match body.get(key) {
         None | Some(Json::Null) | Some(Json::Bool(false)) => false,
         Some(Json::Bool(true)) => true,
@@ -112,7 +139,7 @@ fn flag(body: &Json, key: &str) -> bool {
     }
 }
 
-fn pyb(b: bool) -> String {
+pub(crate) fn pyb(b: bool) -> String {
     if b { "True" } else { "False" }.to_string()
 }
 
@@ -147,7 +174,7 @@ impl Probe for ScanProbe<'_> {
 
 /// `_find_running_for_action(name)`. Çok kullanıcı kipinde (taban ad düşüşü yok) çağıran `base_fallback=false` ile ayrı çağırmalı;
 /// planlayıcılar tek kullanıcı davranışını (Python varsayılanı) planlar.
-fn resolve(c: &Ctx, name: &str) -> Found {
+pub(crate) fn resolve(c: &Ctx, name: &str) -> Found {
     find_for_action_with(
         &ScanProbe {
             docs: c.docs,
@@ -159,7 +186,7 @@ fn resolve(c: &Ctx, name: &str) -> Found {
     .unwrap_or(Found::None)
 }
 
-fn candidates(procs: &[Live]) -> String {
+pub(crate) fn candidates(procs: &[Live]) -> String {
     procs
         .iter()
         .map(|s| s.name.as_str())
@@ -168,7 +195,7 @@ fn candidates(procs: &[Live]) -> String {
 }
 
 /// Çözülen hedeflerin (pid, ad) listesi; `Err` = belirsiz.
-fn targets(f: &Found) -> Vec<Live> {
+pub(crate) fn targets(f: &Found) -> Vec<Live> {
     match f {
         Found::Exact(v) => v.clone(),
         Found::UniqueBase(s) => vec![s.clone()],
@@ -176,7 +203,7 @@ fn targets(f: &Found) -> Vec<Live> {
     }
 }
 
-fn kills(procs: &[Live], parent_closed: bool) -> Vec<Call> {
+pub(crate) fn kills(procs: &[Live], parent_closed: bool) -> Vec<Call> {
     let mut v: Vec<Call> = procs
         .iter()
         .map(|s| Call::Kill {
@@ -270,7 +297,7 @@ pub fn plan_start(c: &Ctx, body: &Json) -> Plan {
 }
 
 /// Hedef çözümü + belirsizlik hatası; `Ok(hedefler)` (boş olabilir) ya da `Err(hata yanıtı)`.
-fn resolve_targets(c: &Ctx, name: &str) -> Result<Vec<Live>, Json> {
+pub(crate) fn resolve_targets(c: &Ctx, name: &str) -> Result<Vec<Live>, Json> {
     match resolve(c, name) {
         Found::Ambiguous(p) => Err(err(
             c,

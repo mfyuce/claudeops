@@ -11,3 +11,4 @@ license.workspace = true
 cops-state = { path = "../cops-state" }
 cops-ep-registry = { path = "../cops-ep-registry" } # `err::err` (web.ERR kataloğu)
 cops-ep-term = { path = "../cops-ep-term" }         # `resolve::find_for_action_with` (öldürme çözümü tek kopya)
+cops-procscan = { path = "../cops-procscan" }       # `session::base_name` (Python `Session.base`)
