@@ -167,6 +167,16 @@ impl Token {
         self.value().raw.is_empty()
     }
 
+    /// B2b: `Authorization` başlığı değeri (`Bearer <token>`); token boşsa None. YALNIZ loopback Python'a aktarılan isteğe
+    /// konur (Rust WS biletini Python'un tanıdığı kimliğe çevirmek için); günlüğe, URL'ye, argv'ye YAZILMAZ.
+    pub fn bearer_value(&self) -> Option<String> {
+        let v = self.value();
+        if v.raw.is_empty() {
+            return None;
+        }
+        Some(format!("Bearer {}", String::from_utf8_lossy(&v.raw)))
+    }
+
     /// `cops_ext` çerez değeri (Python `extensions.cookie_value`); token boşsa None.
     pub fn cookie_value(&self) -> Option<String> {
         Some(self.value().into_owned().cookie).filter(|c| !c.is_empty())
