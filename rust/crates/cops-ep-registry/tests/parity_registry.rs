@@ -1,7 +1,6 @@
-//! C5a KIRMIZI testler (iskelet; bağ C0+C3 sonrası): her vektör aynı başlangıç dosyalarıyla Python kehanetini (gerçek
+//! C5a KIRMIZI testler (yeşil; copsd bağı C0+C3 sonrası): her vektör aynı başlangıç dosyalarıyla Python kehanetini (gerçek
 //! `web._edit_project` vb., tarama/sağlayıcı yamalı) ve Rust işlevini koşar; yanıt gövdesi + roster.tsv + models.tsv +
-//! labels.json bayt bayt eşit olmalı. `#[ignore]`: iskelet `501` döner; C5a yazılınca `--ignored` kaldırılır.
-//! Çalıştırma (kırmızıyı görmek): `cargo test -p cops-ep-registry -- --ignored`.
+//! labels.json bayt bayt eşit olmalı. İskelet aşamasında kırmızıydı (`501`); C5a saf kodu yazılınca yeşile döndü (6 Ara).
 mod common;
 use common::Env;
 use cops_ep_registry::{edit, labels, reactivate_toggle, register, retire_idle, Ctx, Reply};
@@ -143,6 +142,96 @@ fn vectors() -> Vec<V> {
         v("reactivate-zaten-aktif", "reactivate", r#"{"name":"acik"}"#),
         v("reactivate-tanimsiz", "reactivate", r#"{"name":"yok"}"#),
         // labels
+        // ek kenar vakaları (yeşil çevirme turu)
+        v(
+            "reg-bosluklu-ad-ve-dizin",
+            "register",
+            r#"{"name":" yeni ","cwd":" /tmp "}"#,
+        ),
+        v(
+            "reg-model-sayi",
+            "register",
+            r#"{"name":"yeni","cwd":"/tmp","model":5}"#,
+        ),
+        V {
+            roster: "name\tcwd\tmodel\tcli\nacik\t/tmp\tm1\tclaude\nacik\t/tmp/hist\tm9\tcodex\n",
+            models: "name\tmodel\nacik\tm1\n",
+            ..v(
+                "edit-yinelenen-satir",
+                "edit",
+                r#"{"name":"acik","new_name":"acik","new_cwd":"/tmp/hist","new_model":"zz"}"#,
+            )
+        },
+        v(
+            "edit-bos-dizin",
+            "edit",
+            r#"{"name":"acik","new_name":"acik","new_cwd":"  "}"#,
+        ),
+        v(
+            "edit-gecersiz-yeni-ad",
+            "edit",
+            r#"{"name":"acik","new_name":"Acik","new_cwd":"/tmp"}"#,
+        ),
+        v("lab-ad-sayi", "labels", r#"{"name":5,"add":["a"]}"#),
+        v(
+            "lab-define-bosluklu-renk",
+            "labels",
+            r##"{"define":{"name":"mavi","color":"  #00FF00 ","desc":"d"}}"##,
+        ),
+        V {
+            labels: Some(
+                r##"{"version":1,"defs":{"BÜYÜK":{"color":"#000000"},"stuck":{"color":"#000000"},"ok":{"color":"#112233"},"bozuk":5},"assign":{"acik":["ok","BÜYÜK",3,"x"],"":["a"],"bos":[],"z":"str"}}"##,
+            ),
+            ..v(
+                "lab-bozuk-dosya-ayiklanir",
+                "labels",
+                r#"{"name":"yeni","add":["ok"]}"#,
+            )
+        },
+        V {
+            labels: Some(
+                r#"{"version":1,"defs":{"a1":{},"b1":{}},"assign":{"p":["a1","b1","a2","a3","a4","a5","a6","a7","a8","a9","a10","a11","a12","a13","a14","a15","a16","a17","a18","a19","a20","a21","a22","a23"]}}"#,
+            ),
+            ..v(
+                "lab-projede-24-sinir",
+                "labels",
+                r#"{"name":"p","add":["yeni1"]}"#,
+            )
+        },
+        V {
+            labels: Some(r#"{"version":1,"defs":{"a1":{}},"assign":{"p":["a1"]}}"#),
+            ..v(
+                "lab-silinen-tanim-projeden-cikar",
+                "labels",
+                r#"{"delete":"a1"}"#,
+            )
+        },
+        v(
+            "lab-ayni-ekle-cikar-cikar-kazanir",
+            "labels",
+            r#"{"name":"acik","add":["x1","x1"],"remove":["x1"]}"#,
+        ),
+        v(
+            "lab-add-sifir",
+            "labels",
+            r#"{"name":"acik","add":0,"remove":null}"#,
+        ),
+        v("lab-body-bos", "labels", r#"{}"#),
+        V {
+            labels: Some(
+                r#"{"version":1,"defs":{"d0":{},"d1":{},"d2":{},"d3":{},"d4":{},"d5":{},"d6":{},"d7":{},"d8":{},"d9":{},"d10":{},"d11":{},"d12":{},"d13":{},"d14":{},"d15":{},"d16":{},"d17":{},"d18":{},"d19":{},"d20":{},"d21":{},"d22":{},"d23":{},"d24":{},"d25":{},"d26":{},"d27":{},"d28":{},"d29":{},"d30":{},"d31":{},"d32":{},"d33":{},"d34":{},"d35":{},"d36":{},"d37":{},"d38":{},"d39":{},"d40":{},"d41":{},"d42":{},"d43":{},"d44":{},"d45":{},"d46":{},"d47":{},"d48":{},"d49":{},"d50":{},"d51":{},"d52":{},"d53":{},"d54":{},"d55":{},"d56":{},"d57":{},"d58":{},"d59":{},"d60":{},"d61":{},"d62":{},"d63":{}},"assign":{}}"#,
+            ),
+            ..v(
+                "lab-64-tanim-siniri",
+                "labels",
+                r#"{"name":"p","add":["yeni1"]}"#,
+            )
+        },
+        v(
+            "lab-desc-250",
+            "labels",
+            r#"{"define":{"name":"uzun","desc":"şşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşşş"}}"#,
+        ),
         v(
             "lab-ekle-otomatik-tanim",
             "labels",
@@ -265,7 +354,6 @@ fn oracle(v: &V) -> Json {
 }
 
 #[test]
-#[ignore = "C5a iskelet: kırmızı, C0+C3 birleşince açılır"]
 fn registry_writes_match_python() {
     let mut bad = Vec::new();
     for v in vectors() {
@@ -290,7 +378,6 @@ fn registry_writes_match_python() {
 
 /// Süreç çalışırken `retire` Rust'ta yazmaz (öldürme C5c): Python'a devir.
 #[test]
-#[ignore = "C5a iskelet"]
 fn retire_with_running_process_defers_to_python() {
     let v = V {
         running: &[("acik", "acik")],
@@ -314,7 +401,6 @@ fn retire_with_running_process_defers_to_python() {
 
 /// Başarı yanıtları K5 olayını taşır (`authz.EVENT_PATHS`): register=created, edit=renamed, retire=retired, reactivate=reactivated.
 #[test]
-#[ignore = "C5a iskelet"]
 fn success_replies_carry_k5_events() {
     for (tag, want) in [
         ("reg-ok", "created"),
@@ -379,6 +465,20 @@ fn oracle_vectors_pin_python_behaviour() {
     assert!(
         !code("lab-gecersiz-ad").0 && !code("lab-define-sistem").0 && !code("lab-liste-degil").0
     );
+    let err_of = |tag: &str| {
+        let v = vectors().into_iter().find(|x| x.tag == tag).unwrap();
+        oracle(&v)
+            .get("r")
+            .and_then(|r| r.get("error"))
+            .and_then(Json::as_str)
+            .unwrap_or("")
+            .to_string()
+    };
+    assert_eq!(err_of("lab-projede-24-sinir"), "projede çok fazla etiket");
+    assert_eq!(err_of("lab-64-tanim-siniri"), "çok fazla etiket tanımı");
+    assert_eq!(err_of("lab-body-bos"), "proje adı boş");
+    assert_eq!(err_of("lab-add-sifir"), "");
+    assert!(code("edit-yinelenen-satir").0 && code("edit-bos-dizin").1 == "dir_not_found");
     for v in vectors() {
         oracle(&v); // hiçbiri Python istisnası vermez
     }

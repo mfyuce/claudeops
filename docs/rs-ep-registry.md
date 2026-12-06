@@ -1,7 +1,7 @@
-# rs-ep-registry: C5a kayıt yazımı (tasarım + kırmızı testler; kod C0 + C3 sonrası)
+# rs-ep-registry: C5a kayıt yazımı (saf uç kodu YAZILDI, copsd'ye BAĞLI DEĞİL)
 
 Dal `rs/prov`, 6 Ara 2026. Plan: `docs/rust-wave3-plan.md` C5a (sahip onayı TBD#486 S4). Bu belge salt kod okumasıdır; Rust davranışı henüz yok.
-İskelet crate: `rust/crates/cops-ep-registry` (her işlev `501`/`None`), testler `tests/parity_registry.rs`.
+Crate: `rust/crates/cops-ep-registry` (6 Ara: `register`, `edit`, `retire_idle`, `reactivate_toggle`, `labels` yazıldı; kırmızı testler yeşile döndü). Bağ (copsd rotası, authz kapısı, K5 olay yayını, `/ws` uyandırma, `front_force_proxy`) C0 + C3 sonrası ayrı iş; bağ yokken canlı davranış DEĞİŞMEZ.
 
 ## 1. Kapsam düzeltmesi (plana göre)
 
@@ -52,16 +52,19 @@ Canlıya bağlanacak yalnız `/api/register`, `/api/edit`, `/api/labels`.
 - Python arka plan yazarları (`web_steward` kayıt/etiket otomasyonu: `labels.auto_remove`, `_register_project` çağıranları) `labels.json`a
   yazmaya DEVAM eder; kilit (`file_lock`) iki tarafta ortak mı: SINANDI (6 Ara): `labels.py` `file_lock(labels.json)` = `FileLock::acquire(labels.json)` (`labels.json.lock`, aynı `flock`). `cops-state/tests/lock_e2e.rs` `labels_json_python_and_rust_writers_do_not_lose_updates` iki süreçli yarış (Python 20 + Rust 20 güncelleme, kayıp yok); kilitsiz Rust yazarı kaybeder (`labels_race_without_lock_loses_updates`). Rust yazıcı `FileLock::acquire` ŞART.
 
-## 5. Kırmızı testler (bu dalda)
+## 5. Testler (yeşil, 6 Ara)
 
-`tests/parity_registry.rs`: 27 vektör, aynı başlangıç dosyalarıyla Python kehaneti (gerçek `web._register_project/_edit_project/_retire/
+`tests/parity_registry.rs`: 42 vektör, aynı başlangıç dosyalarıyla Python kehaneti (gerçek `web._register_project/_edit_project/_retire/
 _reactivate_and_start`, `labels.api_action`; tarama, sağlayıcı ve `_start` yamalı) ve Rust işlevi; yanıt gövdesi + `roster.tsv` + `models.tsv` +
-`labels.json` bayt bayt eşit olmalı.
-- `registry_writes_match_python` (`#[ignore]`, KIRMIZI: iskelet 501), `success_replies_carry_k5_events` (`#[ignore]`, kırmızı),
-  `retire_with_running_process_defers_to_python` (`#[ignore]`; iskelet `None` döndüğü için TESADÜFEN geçer, gerçek yazım gelince anlam kazanır).
-- `oracle_vectors_pin_python_behaviour` YEŞİL: kehanet her vektörde çalışır ve Python kararlarını (hata kodları, ok/ok değil) sabitler.
-- Vektörler ŞUNLARI KAPSAMAZ: gerçek `find_sessions` taraması, gerçek sağlayıcı `resolve_resume_id`, `instances` yeniden adlandırma (`rename_blueprint`),
-  eşzamanlı iki kayıt yarışı, bozuk/sekmeli roster satırı, `name` başlık satırı adı. Kod yazılırken eklenecek.
+`labels.json` bayt bayt eşit. Önce kırmızıydı (iskelet 501), kod yazılınca ilk koşuda 27/27, sonra kenar vakaları eklenip 42/42 yeşil
+(24 etiket sınırı, 64 tanım sınırı, 250 harflik açıklama kesimi, bozuk `labels.json` ayıklama, sayı olan `name`, yinelenen roster satırı,
+boşluklu ad/dizin/renk). Ayrıca `err_drift.rs` (ERR kataloğu), `labels_consts.rs` (sistem etiketleri ve sınırlar), kilit yarışı
+(`cops-state/tests/lock_e2e.rs`).
+
+Bilinen sınırlar (vektörlerde YOK): gerçek `find_sessions` taraması ve `resolve_resume_id` (çağıranda; testte sahte), `name` başlık satırı adı,
+iç içe/dizi/nesne değerli `name` (Python `str(dict)` biçimi `pycompat::repr` ile aynı mı BAKILMADI), eşzamanlı iki kayıt yarışı (yalnız labels
+yarışı sınandı), çok kullanıcı (`has_authorizer`) tam-ad kuralı (`retire_idle` yalnız sahipsiz modda eşdeğer; çok kullanıcıda süreç varsa zaten
+Python'a devreder, süreç yoksa aynı yazım). `retire_idle` belirsiz ad ve süreç varken HER ZAMAN `None` (Python'un `ambiguous_name` yanıtını Python verir).
 
 ## 6. Geri dönüş ve onay
 
