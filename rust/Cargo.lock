@@ -401,6 +401,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-periodic"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "libc",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-procscan"
 version = "0.1.0"
 dependencies = [

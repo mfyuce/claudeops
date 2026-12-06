@@ -253,3 +253,5 @@ CLI-1 listesinin kalanı bitti, her biri Python'a bayt eşitliği testiyle (`tes
 etkinleştirme dosyası, çok kullanıcıda kayıtsız) + `endpoints.json` iki satır. Ayrıntı ve devir kuralları `docs/rs-ep-settings.md`.
 Python hata düzeltmesi: byok bool maske yankısı gerçek anahtarı ezmesin (`py/tests/test_settings_byok_mask_echo.py`).
 **Sıradaki:** C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`); C6a canlıya copsdev S1 ile.
+
+**C7 dilim 1 (aynı oturum):** `rust/crates/cops-periodic` `schedule.rs` (`parse_cron`/`cron_due`/`is_due` saf, Python'a 10 000 girdilik parite, üç saat dilimi); canlı etkisi YOK. Ayrıntı ve sıradaki dilimler `docs/rs-periodic.md`. Dörtlünün kendisi (durum tablosu + `/api/periodic` + iş başına devir) sonraki oturum işi.
