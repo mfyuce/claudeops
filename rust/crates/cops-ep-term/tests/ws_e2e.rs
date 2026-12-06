@@ -681,3 +681,47 @@ async fn silent_client_is_pinged_then_dropped() {
     }
     ws.send(Message::Ping(Vec::new().into())).await.unwrap();
 }
+
+/// C2b: `interval`li (mirror) bağlantı Rust'ta: ekran değişimi seyrek aralıkta görünür, girdi uyandırması beklemeyi böler.
+#[tokio::test(flavor = "multi_thread", worker_threads = 4)]
+async fn interval_connection_polls_slowly_and_wakes_on_input() {
+    let r = rig(Duration::from_secs(30)).await;
+    let name = r.n("b");
+    let t = ticket(r.addr).await;
+    let mut ws = connect(&r.url(&format!("name={name}&lite=1&interval=3&ticket={t}")))
+        .await
+        .expect("101 (interval Rust'ta)");
+    assert!(next_text(&mut ws, Duration::from_secs(10)).await.is_some());
+    // Ekran değişir; uyandırma yok: en çok ~3 sn + pay içinde görünür (hızlı yoklama olsaydı 0,2 sn).
+    r.srv
+        .raw(&["send-keys", "-t", &format!("={name}:"), "SLOW1", ""]);
+    let t0 = Instant::now();
+    assert!(
+        wait_frame(&mut ws, Duration::from_secs(8), |m| m.contains("SLOW1"))
+            .await
+            .is_some(),
+        "SLOW1 görünmedi"
+    );
+    assert!(
+        t0.elapsed() >= Duration::from_millis(600),
+        "interval=3 iken hızlı yoklamış: {:?}",
+        t0.elapsed()
+    );
+    // Girdi uyandırması: bekleme bölünür, hemen yoklanır.
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    r.srv
+        .raw(&["send-keys", "-t", &format!("={name}:"), "WAKE1", ""]);
+    r.cfg.term.notify_activity();
+    let t1 = Instant::now();
+    assert!(
+        wait_frame(&mut ws, Duration::from_secs(8), |m| m.contains("WAKE1"))
+            .await
+            .is_some(),
+        "WAKE1 görünmedi"
+    );
+    assert!(
+        t1.elapsed() < Duration::from_millis(1500),
+        "uyandırma bekleyişi bölmedi: {:?}",
+        t1.elapsed()
+    );
+}
