@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 cops-auth = { path = "../cops-auth" }
 cops-proxy = { path = "../cops-proxy" }
+cops-procscan = { path = "../cops-procscan" }
 cops-state = { path = "../cops-state" }
 cops-ep-state = { path = "../cops-ep-state" }
 # yalnız `redact` ve model sağlığı (saf işlevler); depo yükleyicisi KULLANILMAZ (bozukta yedek yazar)

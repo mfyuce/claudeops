@@ -672,17 +672,22 @@ fn rust_plus(e: &Env, b: Backend, sc: &Sc, alias: &[(&str, &str)]) -> Option<Str
         .map(|(k, v)| (k.to_string(), v.to_string()))
         .collect();
     let resolve = move |_sid: &str, n: &str| {
-        al.iter()
-            .find(|(k, _)| k == n)
-            .map(|(_, v)| v.clone())
-            .unwrap_or_else(|| n.to_string())
+        Some(
+            al.iter()
+                .find(|(k, _)| k == n)
+                .map(|(_, v)| v.clone())
+                .unwrap_or_else(|| n.to_string()),
+        )
     };
     handle_plus(&docs, sc.path, sc.query, &body, &clock(), &resolve).map(|v| pyjson::dumps(&v))
 }
 
 #[test]
 fn d_plus_skip_parity_with_python() {
-    assert_eq!(D_PLUS_PATHS, ["/api/steward/skip"]);
+    assert_eq!(
+        D_PLUS_PATHS,
+        ["/api/steward/skip", "/api/steward/service/add"]
+    );
     for b in BACKENDS {
         for (sc, alias, exact) in plus_scenarios() {
             let (pe, re) = (fresh(b, &sc), fresh(b, &sc));
@@ -744,7 +749,7 @@ fn d_plus_ignores_other_paths() {
     let sc = &plus_scenarios()[0].0;
     let e = fresh(Backend::Files, sc);
     let docs = StateDocs::isolated(e.dir(), Some(Backend::Files), "");
-    let r = |_: &str, n: &str| n.to_string();
+    let r = |_: &str, n: &str| Some(n.to_string());
     for p in D_PATHS {
         assert_eq!(
             handle_plus(&docs, p, "", &Json::parse("{}").unwrap(), &clock(), &r),
@@ -752,3 +757,328 @@ fn d_plus_ignores_other_paths() {
         );
     }
 }
+
+// ── D+ (saf kısım): service/add ─────────────────────────────────────────────────────────────────────────────────────────
+
+/// Rust'ın BİLEREK Python'a bıraktığı senaryolar (URL kalıbı dışı, göreli/özel token yolu): Python karar verir.
+const SVC_PY_ONLY: [&str; 8] = [
+    "sa ftp",
+    "sa kullanici bilgisi",
+    "sa sorgu",
+    "sa ipv6",
+    "sa sema yok",
+    "sa goreli token",
+    "sa cift egik",
+    "sa ~kullanici",
+];
+
+fn svc_scenarios(tok: &str) -> Vec<(Sc, bool)> {
+    let leak = |s: String| -> &'static str { Box::leak(s.into_boxed_str()) };
+    let (t600, t644) = (format!("{tok}/tok600"), format!("{tok}/tok644"));
+    let body = |name: &str, extra: &str| -> &'static str {
+        leak(format!(
+            r#"{{"name": {}, "url": "http://127.0.0.1:8080/", "token_file": {}{extra}}}"#,
+            Json::from(name).to_compact(),
+            Json::from(t600.as_str()).to_compact()
+        ))
+    };
+    let raw = |s: String| -> &'static str { leak(s) };
+    let tj = |p: &str| Json::from(p).to_compact();
+    let svcs = r#"{"var": {"url": "http://x", "match": "prefix"}, "Bad": {"a": 1}, "kısa": {}, "ex": {"match": "exact"}, "num": 5}"#;
+    let projects = r#"{"oiso": {"phase": "planned"}, "bad name": {}, "notdict": 3, "ortak": {}}"#;
+    let iso = r#"{"ortak": {}, "isoproj": {}}"#;
+    let mk =
+        |name: &'static str, body: &'static str, files: Vec<(&'static str, &'static str)>| Sc {
+            name,
+            path: "/api/steward/service/add",
+            query: "",
+            body,
+            files,
+        };
+    let full = || {
+        vec![
+            ("steward/services.json", svcs),
+            ("steward/projects.json", projects),
+            ("steward/stewards/iso/projects.json", iso),
+            ("steward/stewards/rev/projects.json", r#"{"revproj": {}}"#),
+        ]
+    };
+    vec![
+        (mk("sa temel", body("varaka", ""), vec![]), false),
+        (
+            mk(
+                "sa mevcut kayitlar",
+                body("yeni", r#", "label": "Etiket", "match": "exact""#),
+                full(),
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa izinli token",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "https://h.example:8443/api/v1//", "token_file": {}}}"#,
+                    tj(&t644)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa buyuk harf sema",
+                raw(format!(
+                    r#"{{"name": " svc ", "url": " HTTP://Host:80 ", "token_file": {}, "label": "L"}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa yol normallesir",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://h/p", "token_file": {}}}"#,
+                    tj(&format!("{tok}/alt/../tok600"))
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (mk("sa gecersiz ad", body("Bad", ""), vec![]), false),
+        (mk("sa cift tire", body("a--b", ""), vec![]), false),
+        (
+            mk(
+                "sa sayi ad",
+                raw(format!(
+                    r#"{{"name": 5, "url": "http://h", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa ad yok",
+                raw(format!(
+                    r#"{{"url": "http://h", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk("sa kotu match", body("svc", r#", "match": "x""#), vec![]),
+            false,
+        ),
+        (
+            mk(
+                "sa token yok",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://h", "token_file": {}}}"#,
+                    tj(&format!("{tok}/yok"))
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa token bos",
+                raw(r#"{"name": "svc", "url": "http://h"}"#.into()),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa token dizin",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://h", "token_file": {}}}"#,
+                    tj(tok)
+                )),
+                vec![],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa ev dizini",
+                raw(r#"{"name": "svc", "url": "http://h", "token_file": "~/__yok__/t"}"#.into()),
+                vec![],
+            ),
+            false,
+        ),
+        (mk("sa zaten kayitli", body("var", ""), full()), false),
+        (mk("sa beyin adi", body("degnekci", ""), vec![]), false),
+        (mk("sa beyin oneki", body("deg", ""), vec![]), false),
+        (
+            mk("sa beyin uzantisi", body("degnekci_iso", ""), full()),
+            false,
+        ),
+        (mk("sa servis oneki", body("varaka", ""), full()), false),
+        (mk("sa servis exact bos", body("exakt", ""), full()), false),
+        (
+            mk("sa exact servis kapsam disi", body("exx", ""), full()),
+            false,
+        ),
+        (mk("sa proje cakisma", body("oiso", ""), full()), false),
+        (mk("sa proje onek", body("oi", ""), full()), false),
+        (
+            mk(
+                "sa proje onek exact",
+                body("oi", r#", "match": "exact""#),
+                full(),
+            ),
+            false,
+        ),
+        (mk("sa ortak proje", body("ortak", ""), full()), false),
+        (mk("sa ortak onek", body("ort", ""), full()), false),
+        (
+            mk("sa reviewer projesi sayilmaz", body("revproj", ""), full()),
+            false,
+        ),
+        (
+            mk("sa beyin", body("svc", r#", "actor": "brain""#), vec![]),
+            false,
+        ),
+        (
+            mk(
+                "sa services liste",
+                body("svc", ""),
+                vec![("steward/services.json", "[1]")],
+            ),
+            false,
+        ),
+        (
+            mk(
+                "sa ftp",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "ftp://h", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            true,
+        ),
+        (
+            mk(
+                "sa kullanici bilgisi",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://u:p@h", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            true,
+        ),
+        (
+            mk(
+                "sa sorgu",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://h?q=1", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            true,
+        ),
+        (
+            mk(
+                "sa ipv6",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "http://[::1]:80", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            true,
+        ),
+        (
+            mk(
+                "sa sema yok",
+                raw(format!(
+                    r#"{{"name": "svc", "url": "host:80", "token_file": {}}}"#,
+                    tj(&t600)
+                )),
+                vec![],
+            ),
+            true,
+        ),
+        (
+            mk(
+                "sa goreli token",
+                raw(r#"{"name": "svc", "url": "http://h", "token_file": "tok"}"#.into()),
+                vec![],
+            ),
+            true,
+        ),
+        (
+            mk(
+                "sa cift egik",
+                raw(r#"{"name": "svc", "url": "http://h", "token_file": "//etc/hostname"}"#.into()),
+                vec![],
+            ),
+            true,
+        ),
+        (
+            mk(
+                "sa ~kullanici",
+                raw(r#"{"name": "svc", "url": "http://h", "token_file": "~root/x"}"#.into()),
+                vec![],
+            ),
+            true,
+        ),
+    ]
+}
+
+/// Üç kipte, gerçek `http_post` ile bayt bayt: yanıt, services.json, günlük, dual/db satırları.
+#[test]
+fn d_plus_service_add_parity_with_python() {
+    use std::os::unix::fs::PermissionsExt;
+    let tok = std::env::temp_dir().join(format!("svcadd-parity-{}", std::process::id()));
+    std::fs::create_dir_all(&tok).unwrap();
+    for (n, m) in [("tok600", 0o600), ("tok644", 0o644)] {
+        std::fs::write(tok.join(n), "x").unwrap();
+        std::fs::set_permissions(tok.join(n), std::fs::Permissions::from_mode(m)).unwrap();
+    }
+    let tok_s = tok.to_string_lossy().into_owned();
+    for b in BACKENDS {
+        for (sc, py_only) in svc_scenarios(&tok_s) {
+            let (pe, re) = (fresh(b, &sc), fresh(b, &sc));
+            if py_only {
+                assert!(
+                    PY_ONLY_CHECK.contains(&sc.name) || SVC_PY_ONLY.contains(&sc.name),
+                    "{}",
+                    sc.name
+                );
+                let strip = |mut m: std::collections::BTreeMap<String, Vec<u8>>| {
+                    m.retain(|k, _| {
+                        !k.ends_with(".lock") && k != "diag.log" && !k.starts_with("claudeops.db")
+                    });
+                    m
+                };
+                let before = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(rust_plus(&re, b, &sc, &[]), None, "{b:?} {}", sc.name);
+                let after = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(after, before, "{b:?} {}: yazmamalı", sc.name);
+                continue;
+            }
+            let py = python_plus(&pe, b, &sc, &[]);
+            let rs = rust_plus(&re, b, &sc, &[]);
+            assert_eq!(rs.as_deref(), Some(py.as_str()), "{b:?} {}: yanıt", sc.name);
+            assert_eq!(
+                state_of(&re, b),
+                state_of(&pe, b),
+                "{b:?} {}: belgeler",
+                sc.name
+            );
+        }
+    }
+    std::fs::remove_dir_all(&tok).unwrap();
+}
+
+const PY_ONLY_CHECK: [&str; 0] = [];

@@ -425,6 +425,46 @@ fn register_steward(table: &mut RouteTable, ctx: &RouteCtx) {
     }
 }
 
+/// C4 (`cops-ep-steward::posthook`): D sınıfı `/api/steward/*` POST uçları. VARSAYILAN KAPALI: YALNIZ durum dizininde
+/// [`cops_ep_steward::posthook::ACTIVATION_FILE`] varsa (açılışta bakılır) ve çok kullanıcı kipinde DEĞİLKEN kaydedilir. Yazım
+/// kipinde AYRI bir `StateDocs` (copsd'nin `docs`u salt okumadır, R2); yazımdan sonra `/ws` yayını `ctx.wake` ile uyandırılır.
+/// Geri dönüş: dosyayı sil + restart, ya da `front_force_proxy`ye `/api/steward/<uç>` + SIGHUP.
+fn register_steward_post(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_steward::posthook::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: steward POST Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let docs = Arc::new(
+        StateDocs::new(StateDir::at(&ctx.state_dir))
+            .with_logger(|m| eprintln!("copsd: statedocs {m}")),
+    );
+    // `skip` canlı oturum çözücüsü (`find_sessions`) ister: `HOME` yoksa süreç taraması kurulamaz, `skip` Python'da kalır.
+    let scan = ctx
+        .env
+        .home
+        .as_deref()
+        .filter(|h| !h.is_empty())
+        .map(|h| cops_procscan::Config::for_dirs(std::path::Path::new(h), &ctx.state_dir));
+    let hook = Arc::new(cops_ep_steward::posthook::StewardPostHook::new(
+        docs,
+        ctx.wake.clone(),
+        ctx.multi_user,
+        scan,
+    ));
+    let paths = hook.paths();
+    for p in paths.iter().copied() {
+        table.post(p, hook.clone());
+    }
+    eprintln!("copsd: steward POST (C4) açık: {} uç", paths.len());
+}
+
 /// B3a-1 (`cops-ep-hosts`, `docs/rs-ep-hosts.md`): uzak `host` taşıyan GET okumaları (`GET_HOST_ROUTED_PATHS`) ve
 /// `/api/files/download`. YALNIZ durum dizininde [`cops_ep_hosts::ACTIVATION_FILE`] varsa (açılışta bakılır) ve yerel uç
 /// yetki kancası takılı DEĞİLKEN (tek kullanıcı; giden istek `LEGACY` adına) kaydedilir. Yerel dalı olan uçlarda (B1/B2a)
@@ -574,6 +614,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_ws(table, ctx, term);
     register_status(table, ctx);
     register_steward(table, ctx);
+    register_steward_post(table, ctx);
     register_index(table, ctx);
     register_settings(table, ctx);
     register_periodic(table, ctx);

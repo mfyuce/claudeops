@@ -354,6 +354,7 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-state",
+ "cops-procscan",
  "cops-proxy",
  "cops-review-core",
  "cops-state",
