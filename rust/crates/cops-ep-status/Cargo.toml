@@ -24,5 +24,6 @@ tokio-tungstenite = { version = "0.29", default-features = false, features = ["h
 futures-util = { version = "0.3", default-features = false, features = ["sink", "std"] }
 
 [dev-dependencies]
+copsd = { path = "../copsd" }
 tempfile = "3"
 rusqlite = { version = "0.37", features = ["bundled"] }

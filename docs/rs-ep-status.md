@@ -452,3 +452,30 @@ Python dilimindeki `remote`tan gelir (bugünkü gibi). Gölge verisi (D2a-4) yal
 2. `front_status_remote`: `/api/status` Rust yanıtı ile Python yanıtı karşılaştırması (yalnız zamana bağlı alanlar farklı).
 3. `front_ws_local`: başsız tarayıcı (CDP) + `/ws` istemcisi: ilk kare, `POST /api/edit` sonrası <= 1 sn, 8 sekmede copsd CPU/RSS,
    telefon genişliği; sekme kapanınca dinleyici düşer (`/api/front/stats`).
+
+## 15. `/ws` yük ölçümü, telefon genişliği, kalan RssAnon dökümü (6 Ara 20:xx, rsstate)
+
+Araçlar (canlıya dokunmaz; gerçek durum dizinini SALT okur, sahte Python dilimi): `cops-ep-status/examples/ws_load.rs`
+(`serve <sn>`: gerçek vekil + gerçek `WsStatusHook` + gerçek `StatusHook` yükü, her 10 sn CPU/RSS; `client <port> <n> <sn>`:
+ayrı süreçte n WS istemcisi; `UPSTREAM=<adres>` sahte Python yerine statik panel; `DUMP_FIRST=<yol>` ilk kareyi yazar) ve
+`rss_probe.rs`. Her ikisi `copsd::tune_malloc()` çağırır (ham ölçüm: `COPS_PROBE_RAW_MALLOC=1`).
+
+**8 sekme (release, 55 sn, canlı veri 120 KB/kare):** ortalama CPU %7,8 (tek çekirdeğin), VmRSS 26 MB, RssAnon 15,5 MB,
+VmHWM 27,9 MB. **1 sekme:** CPU %7,6, VmRSS 21 MB. Sonuç: maliyet sekme sayısından BAĞIMSIZ (tek paylaşılan yayıncı; sekme başına
+yalnız en son kare tamponu); 2 sn tick'te yük hesabı ~150 ms/tick (hepsi `StatusHook` yükü: süreç taraması + belge okuma),
+Python'un aynı hesabıyla kıyas yapılmadı (bütçe 150 MB VmRSS'in çok altında). Kare başına 8 sekme x ~120 KB = ~1 MB / 3 sn
+(değişim olduğunda; 55 sn'de 19 kare/istemci). İyileştirme adayı (yapılmadı): hesabı yalnız girdi dosyaları/`/proc` imzası
+değişince yenilemek; bugün gereksiz.
+
+**Telefon genişliği (başsız Chrome, CDP, 390x844 mobil emülasyonu; veri YALNIZ `/ws`'ten, HTTP `/api/status` boş):**
+`innerWidth` = `scrollWidth` = 390 (yatay taşma yok), 21/156 çalışan, sekmeler ve eylem düğmeleri sarılıyor, tablo satırları
+görünüyor. 1280 genişlikte `scrollWidth` 1265 (taşma yok). Kozmetik (Python'dan gelen, Rust'tan bağımsız): "Fable last 60 min"
+satırı 390'da `…` ile kesiliyor.
+
+**Kalan RssAnon dökümü:** veri değil, glibc çok-arena parçalanması. `rss_probe` (4 istek): RssAnon 17,7 MB; `MALLOC_ARENA_MAX=1`
+9,6; `MALLOC_ARENA_MAX=2` + `MALLOC_TRIM_THRESHOLD_=65536` 9,7-10 MB. İlk istek +14,6 MB (ağaçlar + arena sayfaları), sonrası artmıyor.
+**Düzeltme:** `copsd::tune_malloc()` (`process_prelude`, iş parçacıklarından önce): `mallopt(M_ARENA_MAX, 2)` +
+`mallopt(M_TRIM_THRESHOLD, 64 KiB)`; ortam değişkeni açıkça verilmişse dokunmaz. Süreç içi ölçüm (mallopt, ortam değil): RssAnon
+17,7 -> 10-14 MB (ortam değişkeni kadar iyi değil: `mallopt` ilk arenalardan sonra çağrılıyor; ek kazanç için systemd drop-in
+`Environment=MALLOC_ARENA_MAX=2` mümkün, sahip kararı gerekmez ama canlıya copsdev alır). Canlıya etki: copsd yeniden
+başlatılınca (davranış değişmez, yalnız bellek).
