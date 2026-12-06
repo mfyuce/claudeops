@@ -227,7 +227,7 @@ Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`).
 **Bitenler (sha):**
 - C1 `GET /` copsd'de yerel: `167a6a62` (cops-proxy `RouteHook::pass_unauthorized`, `front_force_proxy` `=/` tam eşleşme, `copsd/src/index.rs`). copsdev birleştirecek; TODO.md'de madde + masaüstü "Loading…" notu (canlıda yeniden bakılacak).
 - C11 envanter: `3d60a88e`, sahip kararlarıyla `899be589` (memory-backup aynen; watch/layout/winact taşınacak, CLI-6'da; soru yok).
-- CLI-1 `config`: `9bbd5ab9`. `usage` (varsayılan kip): `ee1224f2`. `cache`: bu devir commit'i (aşağıdaki HO sha'sı dahil; kod `cache_cmd.rs`, parite `cli1_parity::parity_cache`).
+- CLI-1 `config`: `9bbd5ab9`. `usage` (varsayılan kip): `ee1224f2`. `cache`: `e1bf0e19` (kod `cache_cmd.rs`, parite `cli1_parity::parity_cache`).
 
 **Sıradaki CLI-1 (bu sırayla, her biri Python'a bayt eşit parite testiyle):** `ucli-cost` (`ucli_cost.py` 528 satır: `rate_by_session`, `per_session_usd`; önce okuma), `routing show` (Ayarlar `routing_guidance_text`/`routing_guidance` + paketlenmiş `py/claudeops/data/routing.md` yolu = Python `BUNDLED_PATH`; `sync` Python'da kalır), `db status|export` (`--drift`, `import`, `migrate-to-pg`, `materialize` Python'da kalır; `cops-state` var).
 **Bekleyenler:** `periodic list` C7'ye (iş varsayılanları Python `JOBS`'ta, kopyalamak parite riski); `stuck` AYRI iş (meşgul tespiti, sahip diyaloğu, 4 sağlayıcının son-mesaj rolü; envantere yazıldı). C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`) C0 (rstmux) + C6a (rsstate) gelince.
@@ -237,3 +237,12 @@ Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`).
 **Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık HOME/CLAUDEOPS_DIR); token argv'ye girmez; Python'a özellik yazma (yalnız hata düzeltmesi); `feat` commit'i `py/` altında `.py` büyütemez; yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; Fable cila yok; Claude-Session satırı commit'e YAZILMAZ.
 
 **Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc` (her çağrıda; kabuk durumu kalmaz). `cargo fmt --all`, `cargo clippy -p cops-cli --all-targets -- -D warnings`, `cargo test --no-fail-fast -p cops-cli` (py_parity ~2 dk, arka planda koş). İş bitince `rm -rf ~/.cargo-target/rs-proc`; disk %92-93'te yeni derleme yok. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote, TODO.md'ye copsdev birleştirme maddesi (S1: parite + başsız tarayıcı + geri dönüşü olan adım sormadan canlıya).
+
+## Devir 6 Ara akşam (rsproc, yeni oturum): CLI-1 TAMAM
+
+CLI-1 listesinin kalanı bitti, her biri Python'a bayt eşitliği testiyle (`tests/cli1_parity.rs`), eşleme satırları `docs/rs-cli.md`:
+- `ucli-cost`: `2ea59fd1` (`ucli_cost_cmd.rs`; fiyat/satır mantığı `cops-review-core::report::usage_cost_usd`, yeni kopya YOK). Tuzaklar: boş sözlükte Python `sum` int 0 döner (JSON `0`); `rv.usage_cost_usd` atlanan kaydı `diag.log`a yazar, Rust yazmaz: `badrec::set_sink` bayrağı görülürse komut Python'a devredilir; komut çarpanı ayardan DEĞİL sabit 1,6.
+- `routing show`: `36f9580e` (`routing_cmd.rs`; paketlenmiş yol = başlatıcının gerçek yolu `/claudeops/data/routing.md`; metin kipi okuma `\r\n` -> `\n`; Python `str.strip` U+001C..1F'i de boşluk sayar).
+- `db status|export`: bu devrin son commit'i (`db_cmd.rs`; `cops_state::Store::open_read_only`, DB yok/şema != 2 ise Python oluşturur/göç eder, devir; `export` dosyası `exported` dışında bayt eşit).
+
+**Kalan:** `periodic list` C7'ye, `stuck` ayrı iş (meşgul tespiti). C7 yan etkisiz dörtlüsü C0 (rstmux) + C6a (rsstate) gelince. CLI-2 (yazan komutlar) envanterden: önce `docs/rust-cli-inventory.md` (-prv) sıra, yıkıcı komutlar C2/C5 canlı olmadan başlama.

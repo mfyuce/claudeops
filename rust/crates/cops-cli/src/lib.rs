@@ -12,6 +12,7 @@
 pub mod argp;
 pub mod cache_cmd;
 pub mod config_cmd;
+pub mod db_cmd;
 pub mod delegate;
 pub mod front;
 pub mod list;
@@ -51,6 +52,8 @@ pub enum Simple {
     UcliCost(ucli_cost_cmd::CostArgs),
     /// `routing show`
     RoutingShow,
+    /// `db [status]`, `db export [--out ABS]`
+    Db(db_cmd::DbArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -94,6 +97,16 @@ pub fn route(args: &[OsString]) -> Route {
             match strs.and_then(|v| ucli_cost_cmd::parse(&v)) {
                 Some(c) => Route::Simple(Simple::UcliCost(c)),
                 None => Route::Delegate("ucli-cost: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("db") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| db_cmd::parse(&v)) {
+                Some(d) => Route::Simple(Simple::Db(d)),
+                None => Route::Delegate("db: Rust'un bilmediği argüman biçimi"),
             }
         }
         Some("routing") if args.len() == 2 && args[1] == "show" => {

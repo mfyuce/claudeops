@@ -165,6 +165,22 @@ fn run_simple(c: &Simple) -> Option<i32> {
             );
             0
         }
+        Simple::Db(da) => {
+            let url = std::env::var("CLAUDEOPS_DB_URL").ok();
+            if std::env::var_os("CLAUDEOPS_DB_URL").is_some() && url.is_none() {
+                return None;
+            }
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            let text = cops_cli::db_cmd::run(da, &roots.claudeops_dir, url.as_deref(), &|| {
+                cops_cli::db_cmd::local_stamp(now)
+            })
+            .ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            0
+        }
         Simple::RoutingShow => {
             let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
             let bundled = std::fs::canonicalize(py.py_dir()?)

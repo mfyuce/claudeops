@@ -275,3 +275,109 @@ fn parity_routing_show() {
         same(&p, &r, &format!("{args:?}"));
     }
 }
+
+fn seed_db(sb: &Sandbox) {
+    let py = repo().join("py");
+    let code = r##"
+import sys
+sys.path.insert(0, sys.argv[1])
+from claudeops import store
+s = store.Store(sys.argv[2] + "/claudeops.db")
+s.set_doc("hosts", {"a": 1, "b": [1.5, None, True], "ü": "türkçe   \"q\""})
+s.set_doc("steward/cfg", {"mode": "act", "n": 3, "x": 1e-7, "big": 12345678901234567890})
+s.set_doc("zz", [])
+s.append_log("diag", {"k": "v", "t": 0.1})
+s.append_log("diag", {"k": "w", "t": 1e22})
+s.append_log("steward/log", {"é": 1})
+s.replace_tsv("roster.tsv", "# c\nname\tcli\nx\ty\n")
+s.replace_tsv("models.tsv", "a\tb\n")
+"##;
+    let o = std::process::Command::new("python3")
+        .args(["-c", code])
+        .arg(&py)
+        .arg(sb.state())
+        .env("CLAUDEOPS_DIR", sb.state())
+        .env("HOME", sb.home())
+        .output()
+        .unwrap();
+    assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+}
+
+#[test]
+fn parity_db_status_export() {
+    let sb = Sandbox::new();
+    // DB yok: Python oluşturur, Rust devreder (çıktı aynı)
+    let (p, r) = both(&sb, &["db", "status"]);
+    same(&p, &r, "db yok");
+    seed_db(&sb);
+    for args in [
+        &["db"][..],
+        &["db", "status"],
+        &["db", "status", "--drift"],
+        &["db", "-h"],
+        &["db", "status", "x"],
+    ] {
+        let (p, r) = both(&sb, args);
+        same(&p, &r, &format!("{args:?}"));
+    }
+    let r = sb.run(&bin(), ["db", "status"]);
+    let o = String::from_utf8_lossy(&r.stdout);
+    assert!(
+        o.contains("belge: 3  tsv dosyası: ['models.tsv', 'roster.tsv']  günlük akışı: 2"),
+        "{o}"
+    );
+    // dışa aktarım: aynı veri, `exported` dışında bayt eşit
+    let (pf, rf) = (sb.t.path().join("p.json"), sb.t.path().join("r.json"));
+    let p = sb.run(&py_cops(), ["db", "export", "--out", pf.to_str().unwrap()]);
+    let r = sb.run(&bin(), ["db", "export", "--out", rf.to_str().unwrap()]);
+    assert_eq!(p.status.code(), Some(0));
+    assert_eq!(r.status.code(), Some(0));
+    let norm = |o: &std::process::Output, f: &std::path::Path| {
+        String::from_utf8_lossy(&o.stdout).replace(f.to_str().unwrap(), "<F>")
+    };
+    assert_eq!(norm(&p, &pf), norm(&r, &rf));
+    let strip = |f: &std::path::Path| {
+        std::fs::read_to_string(f)
+            .unwrap()
+            .lines()
+            .filter(|l| !l.trim_start().starts_with("\"exported\""))
+            .collect::<Vec<_>>()
+            .join("\n")
+    };
+    assert_eq!(strip(&pf), strip(&rf));
+    use std::os::unix::fs::PermissionsExt;
+    assert_eq!(
+        std::fs::metadata(&rf).unwrap().permissions().mode() & 0o777,
+        0o600
+    );
+    // varsayılan yol: backups/db-export-<tarih>.json
+    let r = sb.run(&bin(), ["db", "export"]);
+    let o = String::from_utf8_lossy(&r.stdout);
+    assert!(
+        o.starts_with(&format!(
+            "yazıldı: {}/backups/db-export-",
+            sb.state().display()
+        )),
+        "{o}"
+    );
+    assert!(o.contains("belge=3 tsv=2 akış=2"), "{o}");
+    // göreli --out Python'a gider (py/ dizinine göre)
+    let rel = format!("zz-rel-{}.json", std::process::id());
+    let (p, r) = both(&sb, &["db", "export", "--out", &rel]);
+    same(&p, &r, "göreli out");
+    let _ = std::fs::remove_file(repo().join("py").join(&rel));
+    // DB URL dolu: devir
+    let o = sb
+        .cmd(&bin())
+        .env("CLAUDEOPS_DB_URL", "sqlite:///x")
+        .args(["db", "status"])
+        .output()
+        .unwrap();
+    let q = sb
+        .cmd(&py_cops())
+        .env("CLAUDEOPS_DB_URL", "sqlite:///x")
+        .args(["db", "status"])
+        .output()
+        .unwrap();
+    same(&q, &o, "db url");
+}
