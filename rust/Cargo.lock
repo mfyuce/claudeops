@@ -269,6 +269,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-periodic"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-periodic",
+ "cops-proxy",
+ "cops-state",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-settings"
 version = "0.1.0"
 dependencies = [
@@ -405,6 +417,7 @@ name = "cops-periodic"
 version = "0.1.0"
 dependencies = [
  "cops-state",
+ "indexmap",
  "libc",
  "rusqlite",
  "serde_json",
@@ -535,6 +548,7 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-hosts",
+ "cops-ep-periodic",
  "cops-ep-settings",
  "cops-ep-state",
  "cops-ep-status",

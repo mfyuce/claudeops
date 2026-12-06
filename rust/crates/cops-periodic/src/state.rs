@@ -8,13 +8,17 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Mutex;
 
-const MIGRATIONS: [&str; 1] = ["
+const MIGRATIONS: [&str; 2] = [
+    "
 CREATE TABLE job_state(
   name TEXT PRIMARY KEY,
   entry_json TEXT NOT NULL,
   updated REAL NOT NULL);
 CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
-"];
+",
+    // C7 dilim 4: iş başına devir kaydı. Satır VAR = iş Rust'ın (Python o işi koşmaz); `enabled_json` Rust'ın kendi `enabled` değeri.
+    "CREATE TABLE owner(job TEXT PRIMARY KEY, enabled_json TEXT NOT NULL, since REAL NOT NULL);",
+];
 
 #[derive(Debug)]
 pub struct StateError(pub String);
@@ -102,6 +106,33 @@ impl State {
             }
         }
         Ok(out)
+    }
+
+    /// Devredilmiş işler -> Rust'ın `enabled` değeri.
+    pub fn owners(&self) -> R<crate::config::Owners> {
+        let c = self.c();
+        let mut st = c.prepare("SELECT job, enabled_json FROM owner ORDER BY job")?;
+        let rows = st.query_map([], |r| Ok((r.get::<_, String>(0)?, r.get::<_, String>(1)?)))?;
+        let mut out = crate::config::Owners::new();
+        for row in rows {
+            let (j, e) = row?;
+            out.insert(j, Json::parse(&e).unwrap_or(Json::Str("off".into())));
+        }
+        Ok(out)
+    }
+
+    /// Devir kaydını yazar/günceller (`enabled` Rust'ın değeri).
+    pub fn set_owner(&self, job: &str, enabled: &Json) -> R<()> {
+        self.c().execute(
+            "INSERT INTO owner(job, enabled_json, since) VALUES(?1, ?2, ?3)
+             ON CONFLICT(job) DO UPDATE SET enabled_json=excluded.enabled_json",
+            params![job, enabled.to_compact(), cops_state::now()],
+        )?;
+        Ok(())
+    }
+
+    pub fn clear_owner(&self, job: &str) -> R<bool> {
+        Ok(self.c().execute("DELETE FROM owner WHERE job=?1", [job])? > 0)
     }
 
     /// Yalnız bu işin girdisini yazar (diğerlerine dokunmaz; Python `_save_job_state` ile aynı sözleşme).

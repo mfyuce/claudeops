@@ -1,0 +1,100 @@
+{
+ "jobs": {
+  "disk_clean": {
+   "enabled": "on",
+   "schedule": "",
+   "start": "04:40",
+   "interval_hours": 6,
+   "hot_pct": 90,
+   "hot_interval_hours": 1,
+   "mode": "on",
+   "cargo": "on",
+   "cargo_idle_days": 14,
+   "cargo_roots": [
+    "~/.cargo-target*",
+    "~/work/projects"
+   ],
+   "cargo_sweep": "dry",
+   "scratch_cargo_idle_days": 1,
+   "scratch": "on",
+   "scratch_idle_days": 3,
+   "docker": "off"
+  },
+  "chat_backup": {
+   "enabled": "off",
+   "schedule": "",
+   "start": "03:30",
+   "interval_hours": 24,
+   "repo_dir": "~/work/projects/tmp/copschats-prv",
+   "repo_name": "copschats-prv",
+   "repos": {
+    "claude": "",
+    "codex": "~/work/projects/tmp/copschats-codex-prv",
+    "gemini": "~/work/projects/tmp/copschats-gemini-prv"
+   },
+   "raw_remote": "gdrive:chat-raw",
+   "dump_db": true,
+   "sources": [
+    "local"
+   ],
+   "remote_pull": {},
+   "remote_tgz_keep": 3,
+   "remote_tgz_prune": "dry",
+   "max_file_mb": 50,
+   "retry_hours": 1,
+   "max_repo_mb": 8000
+  },
+  "memory_prv": {
+   "enabled": "off",
+   "schedule": "",
+   "start": "04:10",
+   "interval_hours": 24
+  },
+  "usage_refresh": {
+   "enabled": "on",
+   "schedule": "",
+   "start": "00:00",
+   "interval_hours": 0.08333333333333333
+  },
+  "model_watch": {
+   "enabled": "on",
+   "schedule": "",
+   "start": "05:30",
+   "interval_hours": 24
+  },
+  "host_probe": {
+   "enabled": "on",
+   "schedule": "",
+   "start": "00:00",
+   "interval_hours": 0.05
+  },
+  "orphan_watch": {
+   "enabled": "on",
+   "schedule": "",
+   "start": "00:00",
+   "interval_hours": 0.2
+  }
+ },
+ "custom": {
+  "name": "",
+  "kind": "command",
+  "enabled": "off",
+  "schedule": "",
+  "start": "03:30",
+  "interval_hours": 24,
+  "command": "",
+  "prompt": "",
+  "cli": "claude",
+  "model": "",
+  "effort": "low",
+  "cwd": "",
+  "timeout_s": 900,
+  "skip_when_quota_blocked": "on"
+ },
+ "light": [
+  "host_probe",
+  "model_watch",
+  "orphan_watch",
+  "usage_refresh"
+ ]
+}

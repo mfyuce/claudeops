@@ -18,3 +18,26 @@ Test kendini sınar: `RETRY_MAX` ya da gün/haftagünü kuralı bozulunca kırm�
 3. Yan etkisiz dörtlü, iş başına devir: `orphan_watch` (`cops-procscan` Rust'ta var), `host_probe`, `model_watch`, `usage_refresh`.
    Devir = Python'da işi `enabled=false` + Rust'ın kendi kaydında açık (Y3). İki zamanlayıcı aynı dakikada aynı işi koşmasın (Y1).
 4. Git yazanlar (`chat_backup`, `memory_prv`), en son `disk_clean`.
+
+## Dilim 3: `/api/periodic` GET + POST Rust'ta (canlıda DEĞİL)
+Kod `cops-periodic` (`config.rs` saf ayar mantığı, `api.rs` uç gövdesi) + `cops-ep-periodic` (vekil kancası) + `copsd` `register_periodic`.
+Etkinleştirme: durum dizininde `front_periodic_local` dosyası (açılışta bakılır; yoksa/çok kullanıcıda kaydedilmez). Geri dönüş: dosyayı sil + copsd restart.
+- GET = `periodic.overview`; POST `add|set|remove` = `api_action`. `run` ve Rust'ın kesin bilmediği her biçim (`Fail::Pass`: `float("1e3")`,
+  `str(liste)`, dict olmayan `fields`, bozuk `periodic.json`, repr kaçışı gerektiren `KeyError` metni, geçersiz JSON) Python'a gider, o yolda DOSYAYA DOKUNULMAZ.
+- **Varsayılanlar sürüklenme testli:** `data/defaults.json` Python `JOBS`/`CUSTOM_DEFAULTS`/`LIGHT_JOBS`'tan üretildi; `tests/config_parity.rs`
+  `defaults_match_python_no_drift` Python değişince kırılır (yeniden üret: `py` içinden `json.dumps` ile, test mesajı yolu söyler).
+- **Parite:** `post_matches_python_bytes` 4 tohum x 47 gövde + 6 Pass: yanıt gövdesi, durum kodu ve `periodic.json` BAYT eşit. Test kendini sınar
+  (hata metni bozulunca kırmızı, elle denendi). `overview_matches_python` (due hariç; zamana bağlı).
+- **Bilinen fark:** `running_since` Rust'ta hep `null` (Python `_RUNNING` süreç içi tablosu görünmez). Panelde koşan işin dönen göstergesi
+  Rust GET aktifken görünmez; canlıya alırken elle bakılmalı. Kilit Python `file_lock(periodic.json)` ile AYNI dosyada (`periodic.json.lock`).
+
+## Dilim 4: iş başına devir (`handover.rs`, varsayılan KAPALI)
+Devir kaydı `periodic.db` `owner` tablosu (satır yok = hiçbir iş Rust'ın; `rust_due` hep `false`). Yalnız `orphan_watch`, `host_probe`,
+`model_watch`, `usage_refresh` devredilir. Adımlar (her ara durumda en çok BİR taraf koşar):
+- devir: (1) Rust kaydı `enabled=off` açılır (Python sürer) -> (2) `periodic.json` işi `enabled="off"` (kilit altında, Python durur) -> (3) Rust kaydı özgün `enabled` değerini alır.
+- geri alma: (1) Rust `off` -> (2) Python `enabled` = Rust'ın değeri -> (3) kayıt silinir.
+Çökme/arıza ara adımda kalırsa iş KAÇAR (iki taraf kapalı), asla çift koşmaz. Devirde `periodic_state.json` bir kez içe alınır.
+Devirli işte `enabled` değerinin doğruluk kaynağı Rust kaydıdır; `POST set enabled` kaydı yazar, dosyadaki `off` devir işareti olarak kalır.
+**Kanıt (`tests/handover.rs`):** 24 saat x dakika dakika benzetim, her adım ve çökme noktasında `python_due && rust_due` hiç doğru olmaz;
+Python tarafı gerçek `periodic.is_due` ile de denetlenir; geri almada uçlar; kapalı iş devirle açılmaz; yalnız dörtlü; bozuk dosyaya yazılmaz.
+Henüz tetikleyen yüzey yok (kütüphane: `handover::{handover,handback}`); CLI/panel düğmesi ve işi gerçekten koşturan Rust yürütücüsü sonraki dilim.

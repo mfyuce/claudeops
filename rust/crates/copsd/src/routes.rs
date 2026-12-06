@@ -365,6 +365,27 @@ fn register_settings(table: &mut RouteTable, ctx: &RouteCtx) {
     table.post(cops_ep_settings::merge::BYOK_PATH, hook);
 }
 
+/// C7 (`cops-ep-periodic`, `docs/rs-periodic.md`): `GET`/`POST /api/periodic`. YALNIZ durum dizininde
+/// [`cops_ep_periodic::ACTIVATION_FILE`] varsa (açılışta bakılır) ve çok kullanıcı kipinde DEĞİLKEN kaydedilir.
+fn register_periodic(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_periodic::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: /api/periodic Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let hook: Arc<dyn cops_proxy::gate::RouteHook> = Arc::new(cops_ep_periodic::PeriodicHook::new(
+        StateDir::at(&ctx.state_dir),
+    ));
+    table.get(cops_ep_periodic::PERIODIC_PATH, hook.clone());
+    table.post(cops_ep_periodic::PERIODIC_PATH, hook);
+}
+
 /// Çekirdek rota tablosu (Dalga 2 izleri satırlarını buraya ekler).
 ///
 /// B1 (`cops-ep-state`, `docs/rs-ep-state.md`): `GET /api/instances` (yalnız yerel `host`; uzak istek Python'a) ve
@@ -395,6 +416,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_steward(table, ctx);
     register_index(table, ctx);
     register_settings(table, ctx);
+    register_periodic(table, ctx);
     let diag =
         cops_ep_state::diag::diag_log_path(&ctx.state_dir, std::env::var_os("CLAUDEOPS_DIAG_LOG"));
     table.get(

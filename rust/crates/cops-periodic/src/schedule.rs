@@ -225,12 +225,12 @@ pub fn epoch_from_wall(w: Wall) -> R<f64> {
 
 // ---- Python değer yorumu ---------------------------------------------------------------------------------------
 
-fn truthy(v: Option<&Json>) -> bool {
+pub(crate) fn truthy(v: Option<&Json>) -> bool {
     v.is_some_and(Json::truthy)
 }
 
 /// `float(x)` yalnız Int/Float/Bool ve düz ondalık metin; başkası `Unsupported`.
-fn pyfloat(v: &Json) -> R<f64> {
+pub(crate) fn pyfloat(v: &Json) -> R<f64> {
     match v {
         Json::Int(i) => Ok(*i as f64),
         Json::Float(f) if f.is_finite() => Ok(*f),
@@ -261,7 +261,7 @@ fn float_or(v: Option<&Json>, default: f64) -> R<f64> {
 }
 
 /// `periodic._is_on(v)`: `str(v).strip().lower()` kapalı sözcüklerde değilse açık.
-fn is_on(v: Option<&Json>) -> R<bool> {
+pub(crate) fn is_on(v: Option<&Json>) -> R<bool> {
     const OFF: [&str; 10] = [
         "off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", "",
     ];
