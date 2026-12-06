@@ -159,3 +159,53 @@ Taşınmadı (her biri ayrı bir Python modülünün/modelin Rust eşini ister, 
 - `review/lessons`: `steward_lessons` (`read_lessons`, `lesson_rows`, `target_project`) + tüm kimliklerin `state`i.
 - `summary`: `summary_text` (günlük özet, `orphan_summary`).
 Hepsi `cops-steward-core`/yeni crate ile ayrı iz işi (sahip kararı gerekmez; sıra: `services` < `review/lessons` < `projects`).
+
+## 12. C4 sınıflaması: `/api/steward/*` POST 41 yol (7 Ara, rs/stew; kod YOK)
+
+Plan `docs/rust-wave3-plan.md` C4 "ilk iş". Yöntem: `web_steward.POST_PATHS` işleyicilerinden çağrı grafiği (4 düzey) çıkarıldı,
+motor işaretleri arandı (`ctx`, `_DELIVERIES`, `_CARD_LOCK`, iş parçacığı, tmux gönderimi, ntfy, varaka, uzak host, süreç
+tarama, `save_settings`), kısa işleyiciler elle okundu. Sınıflar: **D** = yalnız `steward/*` belgesi/dosyası, motor belleğine
+dokunmaz; **D+** = D + canlı oturum/sahiplik çözümü (`cops-procscan`, roster, `World`); **A** = `settings.json` yazımı (ayar yazma
+ailesi Rust'a geçince; C4'ün değil); **M** = motor (iş parçacığı, teslim, tmux, ntfy, uzak); **X** = dış/uzak yan etki.
+
+| Yol | Sınıf | Kanıt / yazdığı yer | Not |
+|---|---|---|---|
+| `loop-reset` | D | `state.json` (`steward_lock(sid)` altında oku-değiştir-yaz) + `log_event` | `_human_only` kapısı |
+| `idea` | D | `ideas.json` (`update_idea`/`add_idea`, `steward_lock`), `load_projects` okuma | |
+| `job/ack` | D | jobs belgesi (`mark_delivered`, `steward_lock`) | `find_job` okuma |
+| `service/add` | D | makine geneli servis kaydı (`ownership_lock`) | token değeri yok, yalnız yol; izin uyarı metni Python eşi |
+| `service/rm` | D | servis kaydı + TÜM kimliklerin işlerini okur (`http_services`) | |
+| `review/finding` | D | `web_review.decide` (`findings.json`; iş parçacığı/ağ yok) | `_reviewer_cfg` |
+| `review/bulk` | D | `web_review.bulk_decide` (`findings.json`) | |
+| `review/lesson` | D | `ucli-lessons.md` + alıcı `state` | `_reviewer_cfg` |
+| `skip` | D+ | `state.json` (`last_directive_at`, `skip_seen`) AMA anahtar `_resolved_local_name`: `_live_sessions` -> `_scan` (canlı süreç taraması) + `_world`/sahiplik indeksi + instance `blueprint` | 7 fallback ile en sık; çözüm Rust'ta `cops-procscan` + `World` eşi ister |
+| `note` | D+ | `upsert_project` (`projects.json`, `ownership_lock` + `steward_lock`), `valid_name` | sahiplik kuralı (başka kimlik) |
+| `project/remove` | D+ | `remove_project` (`projects.json`, sahiplik) | |
+| `identity/transfer` | D+ | iki kimliğin `projects.json`u + `_project_for_session` (canlı oturum) | |
+| `config`, `quota`, `enable` | A | `save_settings` (`settings.json`) + `log_event` | ayar yazma ailesi; `actor=brain` reddi ve alan doğrulama tabloları Python eşi |
+| `review/exclude` | A | `save_settings({"stewards": {sid: {"review_excluded"}}})` | |
+| `identity/create`, `identity/remove` | A | `settings.json` + kimlik dizini (`.removed/` taşıma) + (remove) süreç taraması | |
+| `panic` | D | `steward/PANIC` dosyası (`set_panic`) | motor her tick'te okur; küçük |
+| `review/pool` | M | `web_review.pool_action`: `running_keys` (bellek `_JOBS`), `cancel_all`/`_killpg`, uzak proje | C9 |
+| `review/where` | X | `web_review.set_where`: `remote_projects` | C9 |
+| `review/run`, `review/cancel`, `review/verify` | M | koşucu iş parçacığı, `_JOBS`, proje oturumuna teslim, süreç öldürme | C9 |
+| `review/export` | X | proje `TODO.md`/`TOBEDECIDED.md`/`RTODO.md` yazımı + git + uzak `files/write` | C9 |
+| `idea/export` | X | proje dosyalarına yazım + uzak | C8 |
+| `project` (upsert) | M | host doğrulama (uzak), roster/model, ntfy, iş parçacığı | |
+| `register`, `ask`, `answer` | M | tmux teslimi, ntfy, `_DELIVERIES`, uzak yazım, iş parçacığı (`answer` 55 işlev) | |
+| `directive`, `restart`, `stop`, `handover`, `brain`, `up`, `shutdown`, `tick`, `tour`, `cards/refresh`, `job/submit` | M | `ctx`, `_DELIVERIES`, `_CARD_LOCK`, tmux/spawn, varaka, iş parçacığı | C8 |
+
+Sayım: D 9 (`panic` dahil), D+ 4, A 6, M ve X 22. **C4 kapsamı (motor dışı, belge)**: D'nin 9'u önce; D+ dört uç sahiplik ve canlı
+oturum çözümü Rust'ta tamamlanınca (`skip` ilk).
+
+**Motorla yarış kanıtı (plan C4 kabul koşulu).** `state.json` yazarları Python'da (43 `save_state`) hep `steward_lock` =
+`fcntl.flock(LOCK_EX)` (`<kimlik>/.lock`, `StewardPaths.lock`) altında okur-değiştirir-yazar; HTTP işleyicileri de aynı. Rust
+`cops-state::FileLock` da `flock` (yeniden girilebilir). Aynı kilit dosyasını alan Rust yazımı, Python motorunun yazdığı
+bayttan farklı bir okuma-değiştir-yaz yarışı doğurmaz; motorun kilit DIŞINDA `load_state` tutup sonradan `save_state` ettiği yer
+(var mı, grep ile 43 yerin tek tek taranması) YAPILMADI: C4'e başlarken ilk iş. Bellekte yaşayan alanlar (`ctx.recent`, `ctx.idle_why`,
+`_DELIVERIES`) `state.json`da değildir ve D sınıfı uçlar bunlara dokunmaz.
+
+**Önkoşullar (kodlamayı engelleyen):** C0 (`RouteTable::post`, gövde/yetki sırası, K5 olayı) ve C3 (yayın uyandırma) henüz yok
+(`cops-proxy::routes` yalnız `get`). Bu belge C0'a kadar kodsuz kalır. C0 gelince sıra: `loop-reset`, `idea`, `job/ack`,
+`service/add|rm`, `review/finding|bulk|lesson`, `panic`; her uç için "Rust yazdı, Python okudu" + "Python yazdı, Rust okudu" +
+`flock` çekişme testi + Y6 kuru koşu. `/api/steward/state` motorla (S3).
