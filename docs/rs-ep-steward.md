@@ -251,7 +251,7 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 - **(b) Özet önbelleği bayatlığı KABUL DEĞİL:** sahip panelde "temizle" deyince eski listeyi görürse "çalışmadı" sanır. Python `list`/`summary`
   5 sn önbelleği belgenin sürümüne bağlanır (DB kipinde `user_version`/satır sürümü, dosya kipinde `stat` mtime+boyut), ucuz `stat` ile
   geçersiz kılınır: Rust yazınca bir sonraki okuma tazeler. Bu bir Python `fix:` (yeni uç YOK, Y3'ün istisnası). Olmuyorsa ölç, nedenini
-  yaz, sonra 5 sn tartışılır. Henüz YAPILMADI (bağlam eşiği).
+  yaz, sonra 5 sn tartışılır. YAPILDI (7 Ara, Python `fix:`): `web_steward._docs_stamp` projects/ideas/questions/state damgasını (DB `_db_stamp`, dosya mtime_ns+boyut) önbelleğe yazar, değişince 5 sn beklenmez; test `test_steward_summary_stamp.py`.
 - **(3)** `service/add` D+ (sahiplik indeksi ister), **(4)** bozuk depo ve bilinmeyen kimlik Python'da kalır: ONAYLI.
 - Kodlama sırası değişmedi: C0 (rstmux) + C3 sonrası; o güne dek `copsd`e bağlama ve `cops-proxy` dokunuşu YOK.
 

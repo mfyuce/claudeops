@@ -6094,6 +6094,20 @@ def start_loop() -> None:
 _SUMMARY_TTL = 5.0
 
 
+def _docs_stamp(paths: Any) -> tuple:
+    """Özetin okuduğu dört belgenin sürüm damgası: DB'de satır sürümü, dosyada (mtime_ns, boyut). Başka süreç (Rust `copsd`)
+    belgeyi yazınca damga değişir ve `invalidate_summary()` çağrılmasa da 5 sn önbelleği düşer (rs-ep-steward bölüm 14b)."""
+    from .. import statedocs
+    out = []
+    for path in (paths.projects, paths.ideas, paths.questions, paths.state):
+        try:
+            db = statedocs._db_stamp(statedocs.name_for(path), path) if statedocs._db_ok(path) else None
+        except Exception:
+            db = None
+        out.append((db, statedocs._sig(path)))
+    return tuple(out)
+
+
 def summary(running_names: Optional[set] = None, sid: str = "default") -> Dict[str, Any]:
     """`/api/status`'a giden HAFİF alan (`orch` gibi local-only). ~2 sn'lik WS/poll cadence'ine bindiği için
     5 sn önbellekli (kimlik başına); `running_names` verilirse (status payload'ın kendi taraması) ayrıca proc taranmaz.
@@ -6102,7 +6116,8 @@ def summary(running_names: Optional[set] = None, sid: str = "default") -> Dict[s
     cache = ctx.summary_cache
     now = time.monotonic()
     hit = cache["value"]
-    if hit is not None and cache["until"] > now:
+    stamp = _docs_stamp(ctx.paths)
+    if hit is not None and cache["until"] > now and cache.get("stamp") == stamp:
         return hit
     cfg = steward_config(sid)
     paths = ctx.paths
@@ -6131,7 +6146,7 @@ def summary(running_names: Optional[set] = None, sid: str = "default") -> Dict[s
     loops = sw.loop_paused(state, time.time())
     if loops:
         value["loop_paused"] = loops
-    cache.update(until=now + _SUMMARY_TTL, value=value)
+    cache.update(until=now + _SUMMARY_TTL, value=value, stamp=stamp)
     return value
 
 
