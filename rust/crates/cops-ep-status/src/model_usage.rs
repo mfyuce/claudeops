@@ -5,9 +5,10 @@ use cops_providers::bg_work::{iso_epoch, Zone};
 use cops_providers::pyjson::Py;
 use cops_state::{Json, Map};
 use indexmap::IndexMap;
-use std::collections::HashSet;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::io::{Read as _, Seek as _, SeekFrom};
+use std::os::unix::fs::MetadataExt as _;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::UNIX_EPOCH;
@@ -27,7 +28,17 @@ struct State {
     at: f64,
     value: Option<Json>,
     running: bool,
+    /// Dosya imzası (ino, boyut, mtime ns) değişmediyse önceki turlar yeniden kullanılır (girdi imzası önbelleği).
+    files: Files,
 }
+
+/// Bir transkriptin önceki taramadaki turları (kimlik anahtarı birleştirilmiş, her turun en yeni satır zamanı `ts`).
+struct Cached {
+    sig: (u64, u64, i64, i64),
+    turns: Vec<Turn>,
+}
+
+type Files = HashMap<PathBuf, Cached>;
 
 /// Süreç başına tek örnek; klonlar aynı önbelleği paylaşır.
 #[derive(Clone)]
@@ -57,12 +68,14 @@ impl ModelUsage {
         if now - state.at >= CACHE_SECONDS && !state.running {
             state.running = true;
             let this = self.clone();
+            let mut files = std::mem::take(&mut state.files);
             let spawned = std::thread::Builder::new()
                 .name("model-usage".into())
                 .spawn(move || {
-                    let value = scan(&this.projects, now, this.zone);
+                    let value = scan(&this.projects, now, this.zone, &mut files);
                     let mut state = lock(&this.state);
-                    (state.value, state.at, state.running) = (Some(value), now, false);
+                    (state.value, state.at, state.running, state.files) =
+                        (Some(value), now, false, files);
                 });
             if spawned.is_err() {
                 state.running = false;
@@ -160,6 +173,8 @@ fn recent_lines(
 
 #[derive(Clone, Copy)]
 struct Turn {
+    /// Turun en yeni satırının zamanı (epoch sn); kayan pencere için yeniden süzmede kullanılır.
+    ts: f64,
     family: &'static str,
     fresh: i64,
     read: i64,
@@ -186,7 +201,8 @@ fn row_turn(raw: &[u8], cutoff: f64, zone: Zone) -> Option<(Option<String>, Turn
     if r.get("type").and_then(Py::as_str) != Some("assistant") {
         return None;
     }
-    if iso_epoch(r.get("timestamp")?, zone)? < cutoff {
+    let ts = iso_epoch(r.get("timestamp")?, zone)?;
+    if ts < cutoff {
         return None;
     }
     let model = match m?.get("model") {
@@ -219,6 +235,7 @@ fn row_turn(raw: &[u8], cutoff: f64, zone: Zone) -> Option<(Option<String>, Turn
     Some((
         key,
         Turn {
+            ts,
             family,
             fresh,
             read,
@@ -285,7 +302,7 @@ fn label_noise(projects: &Path) -> String {
     format!("{encoded}-work-")
 }
 
-fn scan(projects: &Path, now: f64, zone: Zone) -> Json {
+fn scan(projects: &Path, now: f64, zone: Zone, cache: &mut Files) -> Json {
     let cutoff = now - (WINDOW_MINUTES * 60) as f64;
     let mut families: IndexMap<&str, Sum> = IndexMap::new();
     let mut efforts: IndexMap<String, Sum> = IndexMap::new();
@@ -294,15 +311,20 @@ fn scan(projects: &Path, now: f64, zone: Zone) -> Json {
     let noise = label_noise(projects);
     let mut paths = Vec::new();
     transcripts(projects, 0, &mut paths);
+    let mut kept: Files = HashMap::new();
     for path in paths {
-        let fresh_enough = std::fs::metadata(&path)
-            .and_then(|m| m.modified())
-            .ok()
+        let meta = std::fs::metadata(&path).ok();
+        let fresh_enough = meta
+            .as_ref()
+            .and_then(|m| m.modified().ok())
             .and_then(|m| m.duration_since(UNIX_EPOCH).ok())
             .is_some_and(|m| m.as_secs_f64() >= cutoff);
         if !fresh_enough || !path.is_file() {
             continue;
         }
+        let sig = meta
+            .as_ref()
+            .map(|m| (m.ino(), m.len(), m.mtime(), m.mtime_nsec()));
         let is_sub = path.to_string_lossy().contains("/subagents/");
         let project = path
             .strip_prefix(projects)
@@ -315,28 +337,57 @@ fn scan(projects: &Path, now: f64, zone: Zone) -> Json {
         } else {
             String::new()
         };
-        let mut turns: IndexMap<String, Turn> = IndexMap::new();
-        let read = recent_lines(&path, cutoff, zone, &mut |raw| {
-            if !raw.windows(7).any(|w| w == b"\"usage\"") {
-                return;
+        // İmza aynıysa dosya yeniden okunmaz: önceki turlar kayan pencereye göre süzülür (cutoff yalnız ileri gider).
+        let reuse = match (cache.remove(&path), sig) {
+            (Some(c), Some(sig)) if c.sig == sig => Some(c),
+            _ => None,
+        };
+        let turn_list: Vec<Turn> = if let Some(c) = reuse {
+            let live: Vec<Turn> = c.turns.iter().copied().filter(|t| t.ts >= cutoff).collect();
+            kept.insert(
+                path.clone(),
+                Cached {
+                    sig: c.sig,
+                    turns: c.turns,
+                },
+            );
+            live
+        } else {
+            let mut turns: IndexMap<String, Turn> = IndexMap::new();
+            let read = recent_lines(&path, cutoff, zone, &mut |raw| {
+                if !raw.windows(7).any(|w| w == b"\"usage\"") {
+                    return;
+                }
+                let Some((key, turn)) = row_turn(raw, cutoff, zone) else {
+                    return;
+                };
+                let key = key.unwrap_or_else(|| format!("row\0{}", turns.len()));
+                turns
+                    .entry(key)
+                    .and_modify(|p| {
+                        p.ts = p.ts.max(turn.ts);
+                        p.fresh = p.fresh.max(turn.fresh);
+                        p.read = p.read.max(turn.read);
+                        p.out = p.out.max(turn.out);
+                    })
+                    .or_insert(turn);
+            });
+            if read.is_err() {
+                continue;
             }
-            let Some((key, turn)) = row_turn(raw, cutoff, zone) else {
-                return;
-            };
-            let key = key.unwrap_or_else(|| format!("row\0{}", turns.len()));
-            turns
-                .entry(key)
-                .and_modify(|p| {
-                    p.fresh = p.fresh.max(turn.fresh);
-                    p.read = p.read.max(turn.read);
-                    p.out = p.out.max(turn.out);
-                })
-                .or_insert(turn);
-        });
-        if read.is_err() {
-            continue;
-        }
-        for t in turns.values() {
+            let list: Vec<Turn> = turns.into_values().collect();
+            if let Some(sig) = sig {
+                kept.insert(
+                    path.clone(),
+                    Cached {
+                        sig,
+                        turns: list.clone(),
+                    },
+                );
+            }
+            list
+        };
+        for t in &turn_list {
             families.entry(t.family).or_default().add(t);
             if !effort.is_empty() {
                 efforts
@@ -358,6 +409,7 @@ fn scan(projects: &Path, now: f64, zone: Zone) -> Json {
             }
         }
     }
+    *cache = kept;
     let weight = |s: &Sum| s.read.saturating_add(s.fresh.saturating_mul(12));
     let mut top: Vec<(String, Sum)> = fable.into_iter().collect();
     top.sort_by_key(|(_, s)| std::cmp::Reverse(weight(s)));
@@ -396,4 +448,86 @@ fn scan(projects: &Path, now: f64, zone: Zone) -> Json {
         ),
         ("fable_agents", Json::Int(agents.len() as i64)),
     ])
+}
+
+#[cfg(test)]
+mod cache_tests {
+    use super::*;
+    use std::io::Write as _;
+
+    fn line(ts: &str, id: &str, out: i64) -> String {
+        format!(
+            "{{\"type\":\"assistant\",\"timestamp\":\"{ts}\",\"requestId\":\"r-{id}\",\"message\":{{\"id\":\"m-{id}\",\"model\":\"claude-sonnet-5-5\",\"usage\":{{\"input_tokens\":1,\"output_tokens\":{out}}}}}}}\n"
+        )
+    }
+
+    fn out_tokens(v: &Json) -> i64 {
+        v.get("families")
+            .and_then(|f| f.get("sonnet"))
+            .and_then(|s| s.get("out"))
+            .and_then(Json::as_i64)
+            .unwrap_or(-1)
+    }
+
+    /// Önbellekli tarama, her seferinde sıfırdan taramayla AYNI sonucu verir; imza aynıysa dosya yeniden okunmaz.
+    #[test]
+    fn cached_scan_equals_fresh_scan_and_skips_unchanged_files() {
+        let d = tempfile::tempdir().unwrap();
+        let proj = d.path().join("p");
+        std::fs::create_dir_all(&proj).unwrap();
+        let f = proj.join("a.jsonl");
+        let (t_old, t_new) = ("2026-12-06T10:00:00", "2026-12-06T10:50:00");
+        std::fs::write(
+            &f,
+            format!("{}{}", line(t_old, "1", 5), line(t_new, "2", 7)),
+        )
+        .unwrap();
+        let ts_new = iso_epoch(&Py::Str(t_new.into()), Zone::Local).unwrap();
+        let fresh = |now: f64| scan(d.path(), now, Zone::Local, &mut Files::new());
+        let mut cache = Files::new();
+
+        let now1 = ts_new + 60.0; // ikisi de pencerede
+        let a = scan(d.path(), now1, Zone::Local, &mut cache);
+        assert_eq!((out_tokens(&a), cache.len()), (12, 1));
+
+        // Aynı imza: yeniden okunmadığının kanıtı = dosya içeriği imza bozulmadan DEĞİŞİNCE sonuç değişmez.
+        let meta = std::fs::metadata(&f).unwrap();
+        let (mt, len) = (meta.modified().unwrap(), meta.len());
+        std::fs::write(&f, "x".repeat(len as usize)).unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&f)
+            .unwrap()
+            .set_modified(mt)
+            .unwrap();
+        // inode aynı kaldı (aynı dosya yeniden yazıldı), boyut ve mtime aynı => imza aynı
+        let b = scan(d.path(), now1, Zone::Local, &mut cache);
+        assert_eq!(out_tokens(&b), 12, "imza aynıyken dosya yeniden okunmamalı");
+
+        // Pencere kayar: cutoff 10:05'e gelir, 10:00 turu düşer; önbellek yolu, sıfırdan taramayla aynı sonucu verir.
+        // (Gerçek dosya sıfırdan taramada artık bozuk: karşılaştırma için içeriği geri yaz, imzayı koru.)
+        std::fs::write(
+            &f,
+            format!("{}{}", line(t_old, "1", 5), line(t_new, "2", 7)),
+        )
+        .unwrap();
+        std::fs::File::options()
+            .write(true)
+            .open(&f)
+            .unwrap()
+            .set_modified(mt)
+            .unwrap();
+        let now2 = ts_new + 15.0 * 60.0;
+        let c = scan(d.path(), now2, Zone::Local, &mut cache);
+        assert_eq!(out_tokens(&c), 7);
+        assert_eq!(format!("{c:?}"), format!("{:?}", fresh(now2)));
+
+        // Büyüyen dosya (imza değişir) yeniden okunur.
+        let mut fh = std::fs::OpenOptions::new().append(true).open(&f).unwrap();
+        fh.write_all(line(t_new, "3", 100).as_bytes()).unwrap();
+        drop(fh);
+        let e = scan(d.path(), now1, Zone::Local, &mut cache);
+        assert_eq!(out_tokens(&e), 112);
+        assert_eq!(format!("{e:?}"), format!("{:?}", fresh(now1)));
+    }
 }

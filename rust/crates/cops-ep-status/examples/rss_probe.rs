@@ -33,8 +33,19 @@ impl SliceSource for Fake {
     }
 }
 
-#[tokio::main]
-async fn main() {
+fn main() {
+    // copsd ile aynı ayar: ham ölçüm için COPS_PROBE_RAW_MALLOC=1
+    if std::env::var_os("COPS_PROBE_RAW_MALLOC").is_none() {
+        copsd::tune_malloc();
+    }
+    tokio::runtime::Builder::new_multi_thread()
+        .enable_all()
+        .build()
+        .unwrap()
+        .block_on(run());
+}
+
+async fn run() {
     let home = std::env::var("HOME").unwrap();
     let state_dir = std::path::PathBuf::from(format!("{home}/.claude/claudeops"));
     let slice = r#"{"ok":true,"server_started_at":1.0,"ext_routes":[],"extras":{},"build":{},"orch_active":null,"steward":{},"stewards":[],"diag":{"skipped":{},"web_pid":1,"web_uptime_seconds":1},"remote":{"sessions":[],"closed":[],"retired":[],"hosts":[]}}"#;

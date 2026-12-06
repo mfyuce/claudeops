@@ -77,7 +77,25 @@ pub fn process_prelude(name: &str, version_line: &str) -> Option<ExitCode> {
     if !dropped.is_empty() {
         eprintln!("{name}: PATH'ten güvenilmeyen girdiler atıldı: {dropped:?}");
     }
+    tune_malloc();
     None
+}
+
+/// glibc arena sayısını sınırla ve bırakılan belleği hızla iade et (D2a RSS: çok iş parçacıklı çalışma zamanında her iş
+/// parçacığı kendi arenasını açar, `/api/status` yükü 18,4 MB `RssAnon` bırakıyordu; `MALLOC_ARENA_MAX=2` + trim eşiği
+/// 64 KiB ile 9,7 MB, ölçüm `docs/rs-ep-status.md` §15). Kullanıcı ortam değişkeniyle açıkça ayarladıysa dokunulmaz.
+/// İş parçacıkları açılmadan ÖNCE çağrılmalı.
+pub fn tune_malloc() {
+    #[cfg(all(target_os = "linux", target_env = "gnu"))]
+    // SAFETY: `mallopt` tek iş parçacıklı başlangıçta çağrılır; yalnız küresel ayar sayılarını değiştirir.
+    unsafe {
+        if std::env::var_os("MALLOC_ARENA_MAX").is_none() {
+            libc::mallopt(libc::M_ARENA_MAX, 2);
+        }
+        if std::env::var_os("MALLOC_TRIM_THRESHOLD_").is_none() {
+            libc::mallopt(libc::M_TRIM_THRESHOLD, 64 * 1024);
+        }
+    }
 }
 
 /// Komut satırında `name` bayrağının değeri.

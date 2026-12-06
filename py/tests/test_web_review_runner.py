@@ -89,6 +89,13 @@ class Base(NoRealReviewMixin, unittest.TestCase):
         pe = mock.patch.object(up, "reasoning_effort_for", lambda model, level: None if model == "gemma-4-31b" else level)
         pe.start()
         self.addCleanup(pe.stop)
+        # Bu testler dayanıklılığı (fsync) değil koşucunun mantığını sınar. Gerçek fsync, ağır disk yazımı altında (cargo
+        # derlemesi, paralel test) saniyelerce takılır; bir koşu ~15 fsync yapar, `ev` iş thread'ini 10 sn bekleyip sessizce
+        # dönünce kayıt `running` kalıyordu (test_no_findings_report_recovered_from_stream). fsync'in kendisi
+        # test_atomic_json_fd_dirsync.py'de sınanır.
+        pf = mock.patch("os.fsync", lambda fd: None)
+        pf.start()
+        self.addCleanup(pf.stop)
 
     def tearDown(self):
         if wr._REVIEW_LOCK.locked():
@@ -108,6 +115,7 @@ class Base(NoRealReviewMixin, unittest.TestCase):
         self.assertFalse(res.get("busy"), f"run_job meşgul döndü (sızan genel durum?): {res}")
         if res.get("thread"):
             res["thread"].join(10)
+            self.assertFalse(res["thread"].is_alive(), "iş thread'i 10 sn içinde bitmedi (kayıt `running` kalır)")
         return res
 
     def pair(self, t):

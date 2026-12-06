@@ -453,10 +453,57 @@ Python dilimindeki `remote`tan gelir (bugünkü gibi). Gölge verisi (D2a-4) yal
 3. `front_ws_local`: başsız tarayıcı (CDP) + `/ws` istemcisi: ilk kare, `POST /api/edit` sonrası <= 1 sn, 8 sekmede copsd CPU/RSS,
    telefon genişliği; sekme kapanınca dinleyici düşer (`/api/front/stats`).
 
-### 14.5 Canlı deneme notu (6 Ara 21:18, copsdev, çekirdek `42a0e278`): `front_poller_shadow` AÇILAMADI
+### 14.4a Canlı deneme notu (6 Ara 21:18, copsdev, çekirdek `42a0e278`): `front_poller_shadow` AÇILAMADI
 
 `front_poller_shadow` oluşturulup front yeniden başlatılınca `copsd-ent` açılışta PANİK etti ve ~12 sn kapalı kaldı:
 `cops-proxy/src/routes.rs:138 rota: ayrılmış yol "/api/front/poller-shadow"` (kayıt kuralı `api/front/*` ve `api/_internal*` yollarını
 ayırıyor; gölge uç bu önekte). Dosya silinip front yeniden başlatıldı (`/api/status` 200, tünel 401, geri dönüş doğrulandı).
 Birim/entegrasyon testleri anahtar KAPALI kurulumla koştuğu için yakalamadı: anahtar AÇIK kayıt testi eksik. Düzeltme rsstate'te
 (uç yolu ya da ayrılmış önek kuralı + anahtar açık kayıt testi). 24 saatlik gözlem saati BAŞLAMADI.
+
+## 15. `/ws` yük ölçümü, telefon genişliği, kalan RssAnon dökümü (6 Ara 20:xx, rsstate)
+
+Araçlar (canlıya dokunmaz; gerçek durum dizinini SALT okur, sahte Python dilimi): `cops-ep-status/examples/ws_load.rs`
+(`serve <sn>`: gerçek vekil + gerçek `WsStatusHook` + gerçek `StatusHook` yükü, her 10 sn CPU/RSS; `client <port> <n> <sn>`:
+ayrı süreçte n WS istemcisi; `UPSTREAM=<adres>` sahte Python yerine statik panel; `DUMP_FIRST=<yol>` ilk kareyi yazar) ve
+`rss_probe.rs`. Her ikisi `copsd::tune_malloc()` çağırır (ham ölçüm: `COPS_PROBE_RAW_MALLOC=1`).
+
+**8 sekme (release, 55 sn, canlı veri 120 KB/kare):** ortalama CPU %7,8 (tek çekirdeğin), VmRSS 26 MB, RssAnon 15,5 MB,
+VmHWM 27,9 MB. **1 sekme:** CPU %7,6, VmRSS 21 MB. Sonuç: maliyet sekme sayısından BAĞIMSIZ (tek paylaşılan yayıncı; sekme başına
+yalnız en son kare tamponu); 2 sn tick'te yük hesabı ~150 ms/tick (hepsi `StatusHook` yükü: süreç taraması + belge okuma),
+Python'un aynı hesabıyla kıyas yapılmadı (bütçe 150 MB VmRSS'in çok altında). Kare başına 8 sekme x ~120 KB = ~1 MB / 3 sn
+(değişim olduğunda; 55 sn'de 19 kare/istemci). İyileştirme adayı (yapılmadı): hesabı yalnız girdi dosyaları/`/proc` imzası
+değişince yenilemek; bugün gereksiz.
+
+**Telefon genişliği (başsız Chrome, CDP, 390x844 mobil emülasyonu; veri YALNIZ `/ws`'ten, HTTP `/api/status` boş):**
+`innerWidth` = `scrollWidth` = 390 (yatay taşma yok), 21/156 çalışan, sekmeler ve eylem düğmeleri sarılıyor, tablo satırları
+görünüyor. 1280 genişlikte `scrollWidth` 1265 (taşma yok). Kozmetik (Python'dan gelen, Rust'tan bağımsız): "Fable last 60 min"
+satırı 390'da `…` ile kesiliyor.
+
+**Kalan RssAnon dökümü:** veri değil, glibc çok-arena parçalanması. `rss_probe` (4 istek): RssAnon 17,7 MB; `MALLOC_ARENA_MAX=1`
+9,6; `MALLOC_ARENA_MAX=2` + `MALLOC_TRIM_THRESHOLD_=65536` 9,7-10 MB. İlk istek +14,6 MB (ağaçlar + arena sayfaları), sonrası artmıyor.
+**Düzeltme:** `copsd::tune_malloc()` (`process_prelude`, iş parçacıklarından önce): `mallopt(M_ARENA_MAX, 2)` +
+`mallopt(M_TRIM_THRESHOLD, 64 KiB)`; ortam değişkeni açıkça verilmişse dokunmaz. Süreç içi ölçüm (mallopt, ortam değil): RssAnon
+17,7 -> 10-14 MB (ortam değişkeni kadar iyi değil: `mallopt` ilk arenalardan sonra çağrılıyor; ek kazanç için systemd drop-in
+`Environment=MALLOC_ARENA_MAX=2` mümkün, sahip kararı gerekmez ama canlıya copsdev alır). Canlıya etki: copsd yeniden
+başlatılınca (davranış değişmez, yalnız bellek).
+
+## 16. `/ws` CPU: ağır aşama bulundu ve girdi imzasına bağlandı (6 Ara 21:xx, rsstate)
+
+Ölçüm (`perf record -g`, sembollü release, `ws_load`; `strace -f -c` ile süreç sayımı): 8 sekmede %7,8 CPU'nun iki bileşeni var.
+- **Sürekli taban (~%7, her 2 sn tick):** `/proc` taraması (`procfs::read_at` ~%14 öz süre), tmux (tick başına ~5 çağrı), oturum başına
+  `needs_ho` git sinyalleri (30 sn TTL, tick başına ~20 git süreci ortalama; Python `_needs_ho_cached` ile aynı TTL). Bunlar CANLI
+  durum (süreç/tmux/git) olduğundan dosya imzasına bağlanamaz; Python'la parite için TTL'ler aynen kalır. `copsd` kendi CPU'sunu
+  sayar, git/tmux alt süreçlerinin CPU'su ayrıca (ölçüme dahil değil).
+- **60 sn'de bir patlama (öz sürenin ~%30'u):** `model_usage::scan` (her 60 sn arka planda, son 60 dk transkriptlerini SONDAN okuyup
+  her satırda `"usage"` arar; 21 oturumun transkriptleri). Eski ölçüm: o 10 sn diliminde %27 / %26 (taban %7).
+- **Düzeltme (`model_usage.rs`):** dosya imzası (ino, boyut, mtime ns) değişmediyse o transkriptin turları yeniden okunmaz; turlar
+  kayan pencereye göre `ts >= cutoff` ile süzülür (cutoff yalnız ileri gider; turun `ts`i birleşmiş satırların en yenisi). Büyüyen
+  dosya baştan okunur; yeni dosya/silinen dosya doğal. Test: `cached_scan_equals_fresh_scan_and_skips_unchanged_files` (önbellekli sonuç
+  = sıfırdan tarama sonucu; imza aynıyken içerik değişse de okunmaz; pencere kayınca eski tur düşer; büyüyen dosya yeniden okunur).
+- **A/B (aynı makine, 1 sekme, 130 sn, 10 sn dilimleri; tarama dilimi):** eski 27,4 / 26,2 %; yeni 40,6 (soğuk ilk tarama) -> 12,8 -> 3,5 %
+  (patlama yok). Taban dilimleri ikisinde de ~%7 (makine yükü ortalama 6-18 olduğundan ortalamalar gürültülü: 10,2/12,8 eski, 11,1/9,5 yeni).
+  Beklenen kazanç ~ tarama maliyeti / 60 sn ~ %2-3 çekirdek.
+- **Yapılmayan (neden):** tick hesabının tamamını "girdi imzası"na bağlamak mümkün değil; girdilerin çoğu süreç/tmux/git/Python dilimi
+  (canlı). Dosya kaynaklı tek ağır girdi `model_usage` idi. Sıradaki aday: `needs_ho` git çağrılarını `.git` imzasına (HEAD/index mtime) bağlamak
+  (oturum başına ~6 git süreci / 30 sn); Python paritesini bozar, ayrı karar.

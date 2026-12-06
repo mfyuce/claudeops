@@ -1016,3 +1016,12 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 **Yasaklar / tuzaklar:** `pkill` yok (arka plan beklemesinde `pgrep -f` kendini eşler: `Monitor` + kapının kendi `.out` satırına bak); canlı sürece/`hosts.json`a yazma yok (gölge salt okuma); Python'a yeni kod yok (commit-gate); `register_status` bloğunu düzenlerken `register_index`i silme (bir kez düştü, geri eklendi); derleme `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, hedef `~/.cargo-target/rs-state`, iş bitince sil; disk %92-93'te yeni derleme yok.
 
 **Kapı:** `~/.cargo-target/rs-state/gate-logs/gate-c3.sh` (fmt, clippy `-D warnings`, `cargo test --workspace --no-fail-fast`, dört eşleme denetimi); hedef dizin silinince betik de gider (içerik: bu satırlar `cargo fmt --check; cargo clippy --workspace --all-targets -- -D warnings; cargo test --workspace --no-fail-fast; python3 -I .../map.py --check` x4, bkz. `rs-ep-status.md` kapı notları). Ölçüm araçları: `cops-ep-status/examples/rss_probe.rs`, `cops-ep-hosts/examples/shadow_probe.rs` (canlı durum dizinini SALT okur).
+
+## Devir 6 Ara 21:xx (rsstate, yeni oturum, `da09e07b`)
+- Yapıldı: madde 4'ün açık küçükleri kapandı (`docs/rs-ep-status.md` §15): `/ws` 8 sekme CPU %7,8 / VmRSS 26 MB (sekme sayısından bağımsız, maliyet 2 sn tick yük hesabı), telefon 390 genişlik taşmasız (veri yalnız `/ws`'ten, CDP), kalan RssAnon = glibc arena parçalanması -> `copsd::tune_malloc()` (17,7 -> 10-14 MB; ortam değişkeni `MALLOC_ARENA_MAX=2` ile 9,7). Canlıya etki copsd restart'ında; davranış değişmez.
+- Kapı: fmt + clippy temiz; test: tek düşen `test_review_io_history ... recovered_from_stream` (Python, yük altında zamanlama; tek başına 3/3 geçti, Python'a dokunulmadı).
+- Sıradaki: aynı (madde 1-3); B3b-2 gölge 24 sa gözlemi. İstenirse: `/ws` hesabını girdi imzasına bağlayıp ~%7,6 CPU'yu düşürme (yapılmadı).
+
+## Devir notu yenileme 6 Ara 21:3x (rsstate, `38594310`)
+- Bitti: test kök neden düzeltmesi `e76639b6` (gerçek `fsync` yük altında takılıyor; `Base.setUp` `os.fsync`'i no-op yapar, `ev` thread bitmediyse net hata) ve `/ws` CPU `38594310` (`model_usage` dosya imzası önbelleği; §16). Kapı: fmt + clippy + `-p cops-ep-status -p copsd` 100 test yeşil; tam workspace kapısı son koşuda yalnız o Python testi düşmüştü (düzeltildi, tam koşu yenilenmedi).
+- Açık: taban %7 (proc/tmux/git, canlı durum) imzaya bağlanamaz; aday `needs_ho` git çağrılarını `.git` imzasına bağlamak (Python paritesini bozar, karar). B3b-2 gölge gözlemi sürüyor.
