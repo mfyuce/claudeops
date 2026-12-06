@@ -214,7 +214,7 @@ bayttan farklı bir okuma-değiştir-yaz yarışı doğurmaz; motorun kilit DIŞ
 
 **Kilit taraması** (AST: `web_steward.py`, `steward.py`, `steward_jobs.py`, `steward_quota.py`, `web_review.py`, `review.py`; her `save_state`
 çağrısı için "`steward_lock` bloğu içinde mi, blok aynı bloğun içinde `load_state` ile yeniden okuyor mu"):
-- 43 `save_state` çağrısından 40'ı `with steward_lock(...)` bloğunda VE blok içinde yeniden okuyor (kilit dışı ilk `load_state` sonradan
+- `web_steward.py`deki `save_state` çağrılarından (şablonlar dahil 43 metin eşleşmesi) biri dışında hepsi `with steward_lock(...)` bloğunda VE blok içinde yeniden okuyor (kilit dışı ilk `load_state` sonradan
   kilit içinde tazelendiği için güvenli: ör. `_tick_once_inner`, `_apply`, `run_tour`, `_give_directive_impl`, `shutdown_tick`).
 - 2 çağrı (`steward._clear_project_state`, `_drop_no_work_record`) bloksuz ama belgelerine göre ÇAĞIRAN kilidi tutar (yeniden girişli);
   çağıranlar elle doğrulandı, kilit altında.
@@ -234,7 +234,7 @@ alanlar (`ctx.recent`, `ctx.idle_why`, `_DELIVERIES`, `_LOG_SEEN`) belgede deği
 5. Bozuk depo (`*.corrupt-<ts>` yedeği + `diag.log`) ve bilinmeyen kimlik Python'da kalır (Rust `None`, hiçbir şey yazmaz): vektörlerde
    `PY_ONLY`.
 
-**Hazır vektörler** (`cops-ep-steward/tests/post_d.rs`, 8 yol, 44 senaryo, files/dual/db): her senaryo iki yalıtılmış dizinde, Python
+**Hazır vektörler** (`cops-ep-steward/tests/post_d.rs`, 8 yol, 0 senaryo, files/dual/db): her senaryo iki yalıtılmış dizinde, Python
 (`http_post`, `time.time`/`strftime`/`_new_id` sabit) ve Rust (`post::handle(docs, path, query, body, Clock)`) için koşar; yanıt ve
 yazılan belgeler (dosyalar, `.lock` içeriksiz, `diag.log` yalnız varlık, dual/db `docs` satırları) bayt bayt karşılaştırılır.
 `python_side_is_deterministic` (açık) vektörlerin Python tarafını, `unknown_steward_passes_without_writing` Python'a bırakma sözleşmesini
