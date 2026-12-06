@@ -209,3 +209,34 @@ bayttan farklı bir okuma-değiştir-yaz yarışı doğurmaz; motorun kilit DIŞ
 (`cops-proxy::routes` yalnız `get`). Bu belge C0'a kadar kodsuz kalır. C0 gelince sıra: `loop-reset`, `idea`, `job/ack`,
 `service/add|rm`, `review/finding|bulk|lesson`, `panic`; her uç için "Rust yazdı, Python okudu" + "Python yazdı, Rust okudu" +
 `flock` çekişme testi + Y6 kuru koşu. `/api/steward/state` motorla (S3).
+
+## 13. C4 hazırlığı (7 Ara, rs/stew): kilit taraması ve kırmızı vektörler
+
+**Kilit taraması** (AST: `web_steward.py`, `steward.py`, `steward_jobs.py`, `steward_quota.py`, `web_review.py`, `review.py`; her `save_state`
+çağrısı için "`steward_lock` bloğu içinde mi, blok aynı bloğun içinde `load_state` ile yeniden okuyor mu"):
+- 43 `save_state` çağrısından 40'ı `with steward_lock(...)` bloğunda VE blok içinde yeniden okuyor (kilit dışı ilk `load_state` sonradan
+  kilit içinde tazelendiği için güvenli: ör. `_tick_once_inner`, `_apply`, `run_tour`, `_give_directive_impl`, `shutdown_tick`).
+- 2 çağrı (`steward._clear_project_state`, `_drop_no_work_record`) bloksuz ama belgelerine göre ÇAĞIRAN kilidi tutar (yeniden girişli);
+  çağıranlar elle doğrulandı, kilit altında.
+- **1 gerçek bulgu:** `web_steward._mark_reviewer_tick` kilitsiz oku-değiştir-yaz yapıyordu (reviewer kimliklerinin `state.json`u): Rust
+  ya da HTTP işleyicisi aynı anda `loop_guard`/`lessons_*` yazarsa ezilirdi. DÜZELTİLDİ (`fdb6b634`, Python `fix:`, kırmızı-yeşil test).
+Sonuç: motor `state.json`u kilit altında okur-değiştirir-yazar; aynı `flock` dosyasını alan Rust yazımı güvenli (Y1/Y2). Bellekte yaşayan
+alanlar (`ctx.recent`, `ctx.idle_why`, `_DELIVERIES`, `_LOG_SEEN`) belgede değildir.
+
+**Tasarım bulguları (kodlamadan önce karar gerekir)**
+1. `log_event` süreç belleğinde tekilleştirir (`_LOG_SEEN`, 15 dk, içerik özeti): Rust'ın yazdığı satırı Python bilmez ve tersi;
+   ikisi aynı olayı yazarsa tekrar satır çıkar (zararsız, denetim izi). Rust `logdedup` eşi `cops-steward-core`da var ama B0 kararıyla
+   `copsd`e BAĞLANMAZ (`preserve_order`): ya `cops-ep-steward` kendi küçük eşini taşır ya B0 yeniden açılır (sahip kararı, C4 kodundan önce).
+2. `log_event` ayrıca `statedocs.mirror_log` ile DB'ye yansıtır (db/dual kipte).
+3. Python işleyicileri bitince `invalidate_summary()` çağırır (`list`/`summary` 5 sn önbelleği). Rust'a geçen POST bunu çağıramaz:
+   `GET /api/steward/list` en çok 5 sn bayat kalır (yayın uyandırma C3 ile aynı sınıf; kabul edilebilir mi, karar gerekir).
+4. `service/add` D değil D+: `ownership_index` (rezerve ad + proje çakışması), `validate_url`, token dosyası `abspath/isfile`. `D_PATHS` 8 yol.
+5. Bozuk depo (`*.corrupt-<ts>` yedeği + `diag.log`) ve bilinmeyen kimlik Python'da kalır (Rust `None`, hiçbir şey yazmaz): vektörlerde
+   `PY_ONLY`.
+
+**Hazır vektörler** (`cops-ep-steward/tests/post_d.rs`, 8 yol, 44 senaryo, files/dual/db): her senaryo iki yalıtılmış dizinde, Python
+(`http_post`, `time.time`/`strftime`/`_new_id` sabit) ve Rust (`post::handle(docs, path, query, body, Clock)`) için koşar; yanıt ve
+yazılan belgeler (dosyalar, `.lock` içeriksiz, `diag.log` yalnız varlık, dual/db `docs` satırları) bayt bayt karşılaştırılır.
+`python_side_is_deterministic` (açık) vektörlerin Python tarafını, `unknown_steward_passes_without_writing` Python'a bırakma sözleşmesini
+doğrular. `d_class_parity_with_python` `#[ignore]` ve KIRMIZI (`post::handle` hep `None`): `cargo test -p cops-ep-steward --test post_d -- --ignored`.
+Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, `cops-proxy`ye dokunulmaz.
