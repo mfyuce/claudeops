@@ -20,7 +20,7 @@ pub const D_PATHS: [&str; 8] = [
 
 /// D+ (saf kısım): belge yazar ama dış dünyaya (canlı oturum taraması) bağımlı yollar. [`handle_plus`] çağıranın verdiği
 /// çözücüyü (`web_steward._resolved_local_name`) kullanır. `service/add` sonraki adım.
-pub const D_PLUS_PATHS: [&str; 1] = ["/api/steward/skip"];
+pub const D_PLUS_PATHS: [&str; 2] = ["/api/steward/skip", "/api/steward/service/add"];
 
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
 #[derive(Debug, Clone)]
@@ -36,6 +36,7 @@ pub struct Clock {
 use crate::lists::{records, IDEA};
 use crate::logwrite::log_event;
 use crate::store;
+use cops_ep_state::badge::{valid_custom_id, valid_name, BRAIN_PREFIX};
 use cops_state::fsutil::FileLock;
 use cops_state::{pycompat, Json, Map, StateDocs};
 use std::path::{Path, PathBuf};
@@ -85,7 +86,7 @@ pub fn handle_plus(
     raw_query: &str,
     body: &Json,
     clock: &Clock,
-    resolve: &dyn Fn(&str, &str) -> String,
+    resolve: &dyn Fn(&str, &str) -> Option<String>,
 ) -> Option<Json> {
     if !D_PLUS_PATHS.contains(&path) {
         return None;
@@ -101,6 +102,7 @@ pub fn handle_plus(
     };
     match path {
         "/api/steward/skip" => cx.skip(data, resolve),
+        "/api/steward/service/add" => cx.service_add(data),
         _ => None,
     }
 }
@@ -258,7 +260,7 @@ impl Cx<'_> {
     /// `http_skip`: `last_directive_at[ad, çözülmüş ad] = now`, durum imzası varsa `skip_seen[ad]`. Python'un `TypeError`/
     /// `AttributeError` vereceği şekilsiz belge `None` (hiçbir şey yazılmadan). Anahtar sırası: Python küme kullanır (sıra
     /// süreç başına değişir), Rust `ad` sonra çözülmüş ad; sözlük anlamı aynı.
-    fn skip(&self, data: &Map, resolve: &dyn Fn(&str, &str) -> String) -> Option<Json> {
+    fn skip(&self, data: &Map, resolve: &dyn Fn(&str, &str) -> Option<String>) -> Option<Json> {
         let name = pycompat::strip(&text(data, "name")).to_string();
         let reason = text(data, "reason");
         {
@@ -284,7 +286,7 @@ impl Cx<'_> {
                     Some(_) => return None,
                 });
             }
-            let resolved = resolve(&self.sid, &name);
+            let resolved = resolve(&self.sid, &name)?;
             let now = Json::Float(self.clock.now);
             lda.insert(name.clone(), now.clone());
             lda.insert(resolved, now.clone());
@@ -301,6 +303,207 @@ impl Cx<'_> {
             vec![("name", s(&name)), ("reason", s(&reason))],
         );
         Some(store::object([("ok", Json::Bool(true))]))
+    }
+
+    // ── service/add (D+) ─────────────────────────────────────────────────────────
+
+    /// `http_service_add` -> `steward_jobs.add_service`. Sahiplik kilidi altında `services.json` + proje adı çakışması.
+    /// Emin olunamayan her durum `None` (yazım yok): kalıp dışı URL (`urlsplit` eşi yalnız düz http(s) için), göreli/özel
+    /// token yolu, kilit zaman aşımı, bozuk/eşlenmemiş belge.
+    fn service_add(&self, data: &Map) -> Option<Json> {
+        if let Some(d) = brain(data, "register a service") {
+            return Some(d);
+        }
+        let raw_name = text(data, "name");
+        let name = pycompat::strip(&raw_name).to_string();
+        if !valid_name(&name) {
+            return Some(store::error(&format!(
+                "geçersiz servis adı {} (küçük harf/rakam/_, harfle başlar)",
+                pycompat::repr_str(&name)
+            )));
+        }
+        let mut mtch = text(data, "match");
+        if mtch.is_empty() {
+            mtch = "prefix".into();
+        }
+        if mtch != "prefix" && mtch != "exact" {
+            return Some(store::error("match 'prefix' ya da 'exact' olmalı"));
+        }
+        let url = plain_url(&text(data, "url"))?;
+        let token_file = text(data, "token_file");
+        let tf = if token_file.is_empty() {
+            None
+        } else {
+            Some(abs_token(&token_file)?)
+        };
+        let tf = match tf {
+            Some(tf) if std::fs::metadata(&tf).is_ok_and(|m| m.is_file()) => tf,
+            _ => {
+                return Some(store::error(&format!(
+                    "token dosyası bulunamadı: {}",
+                    pycompat::repr_str(&token_file)
+                )))
+            }
+        };
+        let label = text(data, "label");
+        let svc_path = self.docs.dir().join("steward/services.json");
+        {
+            let lock = self.docs.dir().join("steward/.ownership.lock");
+            let _l = FileLock::exclusive_within(&lock, LOCK_WAIT).ok()?;
+            let raw = self.load(&svc_path)?;
+            let raw_map = match &raw {
+                Some(Json::Object(m)) => m.clone(),
+                _ => Map::new(),
+            };
+            let mut svcs: Map = raw_map
+                .iter()
+                .filter(|(n, v)| valid_name(n) && v.as_object().is_some())
+                .map(|(n, v)| (n.clone(), v.clone()))
+                .collect();
+            if svcs.contains_key(&name) {
+                return Some(store::error(&format!(
+                    "servis {} zaten kayıtlı (önce: steward service rm {name})",
+                    pycompat::repr_str(&name)
+                )));
+            }
+            // `ownership_index(fresh=True)`: kimlik başına proje adları (reviewer boş), beyin adları, servisler
+            let steward_dir = self.docs.dir().join("steward");
+            let reviewers = reviewer_ids(&store::settings(self.docs)?);
+            let mut by_sid: std::collections::BTreeMap<String, Vec<String>> = Default::default();
+            for sid in discover_ids(&steward_dir) {
+                let names = if reviewers.contains(&sid) {
+                    Vec::new()
+                } else {
+                    let path = if sid == "default" {
+                        steward_dir.join("projects.json")
+                    } else {
+                        steward_dir
+                            .join("stewards")
+                            .join(&sid)
+                            .join("projects.json")
+                    };
+                    self.project_names(&path)?
+                };
+                by_sid.insert(sid, names);
+            }
+            let mut brains: std::collections::BTreeSet<String> = by_sid
+                .keys()
+                .map(|s| {
+                    if s == "default" {
+                        BRAIN_PREFIX.to_string()
+                    } else {
+                        format!("{BRAIN_PREFIX}_{s}")
+                    }
+                })
+                .collect();
+            brains.insert(BRAIN_PREFIX.to_string());
+            for b in &brains {
+                if name == *b || b.starts_with(&name) || name.starts_with(b.as_str()) {
+                    return Some(store::error(&format!(
+                        "ad {} rezerve (brain name {b})",
+                        pycompat::repr_str(&name)
+                    )));
+                }
+            }
+            for (s, rec) in raw_map.iter().filter(|(n, _)| valid_name(n)) {
+                let exact = rec
+                    .as_object()
+                    .and_then(|m| m.get("match"))
+                    .is_some_and(|v| v.as_str() == Some("exact"));
+                if name == *s || (!exact && name.starts_with(s.as_str())) {
+                    return Some(store::error(&format!(
+                        "ad {} rezerve (service {s})",
+                        pycompat::repr_str(&name)
+                    )));
+                }
+            }
+            let mut seen: indexmap::IndexMap<&str, Vec<&str>> = Default::default();
+            for (sid, names) in &by_sid {
+                for n in names {
+                    let l = seen.entry(n.as_str()).or_default();
+                    if !l.contains(&sid.as_str()) {
+                        l.push(sid);
+                    }
+                }
+            }
+            let hit = |p: &str| p == name || (mtch != "exact" && p.starts_with(name.as_str()));
+            let mut owners: Vec<&str> = seen
+                .iter()
+                .filter(|(p, s)| s.len() == 1 && hit(p))
+                .map(|(p, _)| *p)
+                .collect();
+            owners.sort_unstable();
+            let mut conflicts: Vec<&str> = seen
+                .iter()
+                .filter(|(p, s)| s.len() > 1 && hit(p))
+                .map(|(p, _)| *p)
+                .collect();
+            conflicts.sort_unstable();
+            owners.extend(conflicts);
+            if !owners.is_empty() {
+                let shown: Vec<&str> = owners.into_iter().take(5).collect();
+                return Some(store::error(&format!(
+                    "ad {} mevcut projeyle çakışır: {}",
+                    pycompat::repr_str(&name),
+                    shown.join(", ")
+                )));
+            }
+            let mut auth = Map::new();
+            auth.insert("kind".into(), s("bearer"));
+            auth.insert("token_file".into(), s(&tf));
+            let mut rec = Map::new();
+            rec.insert("url".into(), s(&url));
+            rec.insert("auth".into(), Json::Object(auth));
+            rec.insert("match".into(), s(&mtch));
+            rec.insert(
+                "label".into(),
+                s(if label.is_empty() { &name } else { &label }),
+            );
+            rec.insert("watch".into(), Json::Bool(true));
+            rec.insert("passive".into(), Json::Bool(true));
+            rec.insert("added_at".into(), Json::Float(self.clock.now));
+            svcs.insert(name.clone(), Json::Object(rec));
+            self.save(&svc_path, &Json::Object(svcs))?;
+        }
+        let default_root = store::root(self.docs, "default");
+        self.log(
+            &default_root,
+            "service_add",
+            vec![("name", s(&raw_name)), ("source", s("ui"))],
+        );
+        let warning = match std::fs::metadata(&tf) {
+            Ok(m) => {
+                use std::os::unix::fs::PermissionsExt;
+                let mode = m.permissions().mode() & 0o777;
+                if mode & 0o077 != 0 {
+                    format!(
+                        "token dosyası 0o{mode:o} izinli (başkaları okuyabilir): chmod 600 {tf}"
+                    )
+                } else {
+                    String::new()
+                }
+            }
+            Err(_) => String::new(),
+        };
+        Some(store::object([
+            ("ok", Json::Bool(true)),
+            ("warning", Json::from(warning.as_str())),
+        ]))
+    }
+
+    /// `_project_meta(path)[0]`: dosya VARSA (`os.stat`) nesne değerli ve `valid_name` anahtarlar; `None` = Python'a.
+    fn project_names(&self, path: &Path) -> Option<Vec<String>> {
+        if std::fs::metadata(path).is_err() {
+            return Some(Vec::new());
+        }
+        Some(match self.load(path)? {
+            Some(Json::Object(m)) => m
+                .iter()
+                .filter(|(n, d)| valid_name(n) && d.as_object().is_some())
+                .map(|(n, _)| n.clone())
+                .collect(),
+            _ => Vec::new(),
+        })
     }
 
     // ── idea ─────────────────────────────────────────────────────────────────────
@@ -841,4 +1044,121 @@ impl Cx<'_> {
             ("panic", Json::Bool(flag.exists())),
         ]))
     }
+}
+
+/// `validate_url` (`urlsplit` eşi) YALNIZ düz biçim için: `http(s)://host[:port][/yol]`, host `[A-Za-z0-9.-]+`, yol
+/// `[A-Za-z0-9._~%/+-]*`. Kullanıcı bilgisi/sorgu/parça/IPv6/boşluk/şema hatası gibi her kalıp dışı girdi `None` (Python karar verir).
+fn plain_url(url: &str) -> Option<String> {
+    let u = pycompat::strip(url);
+    let (scheme, rest) = u.split_once("://")?;
+    if !(scheme.eq_ignore_ascii_case("http") || scheme.eq_ignore_ascii_case("https")) {
+        return None;
+    }
+    let (netloc, path) = match rest.find('/') {
+        Some(i) => rest.split_at(i),
+        None => (rest, ""),
+    };
+    let (host, port) = match netloc.split_once(':') {
+        Some((h, p)) => (h, Some(p)),
+        None => (netloc, None),
+    };
+    if host.is_empty()
+        || !host
+            .bytes()
+            .all(|b| b.is_ascii_alphanumeric() || b == b'.' || b == b'-')
+    {
+        return None;
+    }
+    if let Some(p) = port {
+        if p.is_empty() || p.len() > 5 || !p.bytes().all(|b| b.is_ascii_digit()) {
+            return None;
+        }
+    }
+    if !path
+        .bytes()
+        .all(|b| b.is_ascii_alphanumeric() || b"._~%/+-".contains(&b))
+    {
+        return None;
+    }
+    Some(format!(
+        "{}://{}{}",
+        scheme.to_ascii_lowercase(),
+        netloc,
+        path.trim_end_matches('/')
+    ))
+}
+
+/// `os.path.abspath(os.path.expanduser(p))` YALNIZ mutlak sonuç için (`~`/`~/` = `HOME`, sonra sözcüksel `normpath`).
+/// Göreli sonuç (çalışma dizinine bağlı), `~kullanıcı`, `HOME` yok ve tam iki `/` ile başlayan yol `None` (Python'a).
+fn abs_token(p: &str) -> Option<String> {
+    let expanded = if let Some(rest) = p.strip_prefix('~') {
+        if !(rest.is_empty() || rest.starts_with('/')) {
+            return None;
+        }
+        let home = std::env::var("HOME").ok()?;
+        let joined = format!("{}{}", home.trim_end_matches('/'), rest);
+        if joined.is_empty() {
+            "/".to_string()
+        } else {
+            joined
+        }
+    } else {
+        p.to_string()
+    };
+    if !expanded.starts_with('/') || (expanded.starts_with("//") && !expanded.starts_with("///")) {
+        return None;
+    }
+    let mut parts: Vec<&str> = Vec::new();
+    for c in expanded.split('/') {
+        match c {
+            "" | "." => {}
+            ".." => {
+                parts.pop();
+            }
+            c => parts.push(c),
+        }
+    }
+    Some(format!("/{}", parts.join("/")))
+}
+
+/// `reviewer_ids()`: ayarda `stewards.<sid>.role` (kırpılmış) `reviewer` olan geçerli özel kimlikler.
+pub(crate) fn reviewer_ids(
+    settings: &cops_state::settings::Settings,
+) -> std::collections::BTreeSet<String> {
+    settings
+        .get("stewards")
+        .and_then(Json::as_object)
+        .map(|m| {
+            m.iter()
+                .filter(|(k, v)| {
+                    valid_custom_id(k)
+                        && v.as_object()
+                            .and_then(|b| b.get("role"))
+                            .and_then(Json::as_str)
+                            .is_some_and(|r| pycompat::strip(r) == "reviewer")
+                })
+                .map(|(k, _)| k.clone())
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
+/// `discover_steward_ids()`: `default` + `steward/stewards/` altındaki `[a-z]+` adlı DİZİNLER (sıralı).
+pub(crate) fn discover_ids(steward_dir: &Path) -> Vec<String> {
+    let mut ids: Vec<String> = std::fs::read_dir(steward_dir.join("stewards"))
+        .map(|rd| {
+            rd.filter_map(Result::ok)
+                .filter_map(|e| e.file_name().to_str().map(String::from))
+                .filter(|e| {
+                    e != "default"
+                        && !e.is_empty()
+                        && e.bytes().all(|b| b.is_ascii_lowercase())
+                        && steward_dir.join("stewards").join(e).is_dir()
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    ids.sort();
+    ids.insert(0, "default".into());
+    ids
 }

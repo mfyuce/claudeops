@@ -330,3 +330,15 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 - Geri dönüş: dosyayı sil + restart, ya da `front_force_proxy`ye `/api/steward/<uç>` + SIGHUP. Canlıya alma copsdev'in (dosyayı o oluşturur).
 - Testler: `copsd/tests/steward_post_route.rs` (6). Kapı: 226 test yeşil, clippy `-D warnings` temiz.
 - Açık: `skip` bağlanmadı (çözücü `_resolved_local_name` için copsd'de canlı oturum taraması yok); `service/add` saf kısmı yazılmadı.
+
+## 20. D+ `service/add` + `skip` çözücüsü (rsstew, 6 Ara)
+
+- `post::handle_plus` artık `/api/steward/service/add` da işler (`D_PLUS_PATHS` 2 yol). Parite: `tests/post_d.rs` `d_plus_service_add_parity_with_python`
+  (38 senaryo x 3 kip, gerçek `http_post`, token dosyaları ortak geçici dizinde). Python'a bırakılanlar: kalıp dışı URL (`urlsplit` eşi yalnız düz
+  `http(s)://host[:port][/yol]`), göreli/`~kullanıcı`/`//` token yolu, kilit zaman aşımı, bozuk belge. Sahiplik: `steward/.ownership.lock` altında
+  `services.json` + proje adı çakışması (`discover_ids` + `reviewer_ids` + `project_names`, `cops-steward-core` OLMADAN).
+- `resolver.rs`: `resolved_local_name(docs, sid, ad, canlı)` = `_resolved_local_name` (World `resolve`/`session_class`/`is_manual`, `ownership_index`,
+  instance blueprint'i, `Session.base`); SALT OKUR; canlı oturum adları (`_scan`) ÇAĞIRANDAN. `live_resolver` = `handle_plus` çözücüsü
+  (imza `Fn(&str,&str)->Option<String>`; `None` = Python'a). Parite `tests/resolver.rs` (3 dünya x 3 kip, ~40 sorgu) + uçtan uca `skip` testi.
+- **Sıradaki:** `StewardPostHook`a `D_PLUS_PATHS` + `cops-procscan`tan canlı oturum adları (`live_resolver`); `skip` Python'un `_scan_scope` önbelleğine
+  bağlı değildir (HTTP yolunda taze tarama). Kapı: fmt, clippy `-D warnings`, 229 test yeşil.

@@ -14,6 +14,7 @@ pub mod logwrite;
 pub mod post;
 pub mod posthook;
 pub mod quota;
+pub mod resolver;
 pub mod review;
 pub mod reviewfiles;
 pub mod store;
