@@ -72,6 +72,13 @@ impl RouteTable {
         self.add("GET", pattern, Auth::Panel, Hook::Route(hook))
     }
 
+    /// `GET <desen>` İKİNCİ aday: aynı desende kayıt varsa ondan SONRA sorulur (örn. yerel dal + uzak `host` dalı, B3a);
+    /// yoksa [`RouteTable::get`] gibi. Kimlik vekilde (aynı desendeki adaylar aynı kimlik kuralında olmalı). Yanlışlıkla iki
+    /// kez [`RouteTable::get`] yazmayı yakalayan denetim aynen durur.
+    pub fn get_also(&mut self, pattern: &'static str, hook: Arc<dyn RouteHook>) -> &mut Self {
+        self.insert("GET", pattern, Auth::Panel, Hook::Route(hook), true)
+    }
+
     /// Kimliği kancanın KENDİSİNİN denetlediği kayıt (yazma yöntemleri yalnız buradan: yetki kaynağı gövdede olabilir).
     pub fn own_auth(
         &mut self,
@@ -95,6 +102,17 @@ impl RouteTable {
         auth: Auth,
         hook: Hook,
     ) -> &mut Self {
+        self.insert(method, pattern, auth, hook, false)
+    }
+
+    fn insert(
+        &mut self,
+        method: &'static str,
+        pattern: &'static str,
+        auth: Auth,
+        hook: Hook,
+        also: bool,
+    ) -> &mut Self {
         assert!(
             OWN_METHODS.contains(&method),
             "rota: bilinmeyen yöntem {method:?} ({pattern})"
@@ -113,11 +131,20 @@ impl RouteTable {
             "rota: ayrılmış yol {pattern:?}"
         );
         assert!(
-            !self
+            also || !self
                 .entries
                 .iter()
                 .any(|e| e.method == method && e.pattern == pattern),
             "rota: yinelenen kayıt {method} {pattern}"
+        );
+        assert!(
+            !also
+                || self
+                    .entries
+                    .iter()
+                    .filter(|e| e.method == method && e.pattern == pattern)
+                    .all(|e| e.auth == auth),
+            "rota: ikinci aday farklı kimlik kuralıyla {method} {pattern}"
         );
         let entry = Entry {
             method,
