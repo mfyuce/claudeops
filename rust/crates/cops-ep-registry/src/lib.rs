@@ -1,6 +1,7 @@
 //! C5a kayıt yazımı: roster.tsv/models.tsv + labels.json yazan uçların saf çekirdeği (HTTP bağı C0 sonrası).
 //! İSKELET (6 Ara rs-prov): her işlev `NOT_IMPLEMENTED` döner; `tests/parity_registry.rs` Python kehaneti ile kırmızıdır.
 //! Sözleşme ve eşleme tablosu: docs/rs-ep-registry.md.
+pub mod err;
 use cops_state::{Json, StateDocs};
 
 /// Uç yanıtı: HTTP durumu + gövde + (varsa) K5 olay adı (`authz.EVENT_PATHS`; başarıda yanıttan ÖNCE yayılır).

@@ -104,3 +104,88 @@ fn roster_and_instances_locks_shared() {
     release(c);
     assert!(t.join().unwrap() >= Duration::from_millis(400));
 }
+
+/// `labels.json`: Python `labels.update` (kilit `file_lock(labels.json)`) ile Rust yazarı (okuma-değiştirme-yazma
+/// `FileLock::acquire(labels.json)` altında) EŞZAMANLI koşar; iki süreç de kendi etiketlerini 20'şer kez ekler. Kilit
+/// ortaksa 40 tanım ve iki projenin 20'şer etiketi kalır; ortak değilse güncellemeler kaybolur (C5a: Rust yazarı).
+fn labels_race(rust_locks: bool) -> (usize, usize, usize) {
+    use cops_state::fsutil::atomic_write_json;
+    use cops_state::{Json, Map};
+    let e = Env::new();
+    let path = e.state.join("labels.json");
+    let mut child = e
+        .command(
+            "files",
+            "from claudeops import labels as L\nprint('hazir', flush=True)\nsys.stdin.readline()\n\
+             for i in range(20):\n    assert L.update('pa', add=['py%d' % i])['ok']\n",
+        )
+        .spawn()
+        .unwrap();
+    BufReader::new(child.stdout.as_mut().unwrap())
+        .read_line(&mut String::new())
+        .unwrap();
+    child.stdin.as_mut().unwrap().write_all(b"go\n").unwrap();
+    for i in 0..20 {
+        let _g = rust_locks.then(|| FileLock::acquire(&path).unwrap());
+        let mut doc = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|s| Json::parse(&s).ok())
+            .unwrap_or_else(|| Json::parse(r#"{"version":1,"defs":{},"assign":{}}"#).unwrap());
+        let Json::Object(m) = &mut doc else { panic!() };
+        let name = format!("rs{i}");
+        let mut defs = m
+            .get("defs")
+            .and_then(Json::as_object)
+            .cloned()
+            .unwrap_or_default();
+        defs.insert(
+            name.clone(),
+            Json::parse(r##"{"color":"#6b7280","desc":""}"##).unwrap(),
+        );
+        let mut assign = m
+            .get("assign")
+            .and_then(Json::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let mut cur: Vec<Json> = assign
+            .get("pb")
+            .and_then(Json::as_array)
+            .map(<[Json]>::to_vec)
+            .unwrap_or_default();
+        cur.push(Json::from(name));
+        assign.insert("pb".into(), Json::Array(cur));
+        m.insert("defs".into(), Json::Object(defs));
+        m.insert("assign".into(), Json::Object(assign));
+        atomic_write_json(&path, &doc, Some(0o600)).unwrap();
+        std::thread::sleep(Duration::from_millis(3));
+    }
+    release(child);
+    let d = Json::parse(&std::fs::read_to_string(&path).unwrap()).unwrap();
+    let n = |k: &str, p: Option<&str>| -> usize {
+        let o: &Map = d.get(k).and_then(Json::as_object).unwrap();
+        match p {
+            None => o.len(),
+            Some(p) => o.get(p).and_then(Json::as_array).map_or(0, <[Json]>::len),
+        }
+    };
+    (
+        n("defs", None),
+        n("assign", Some("pa")),
+        n("assign", Some("pb")),
+    )
+}
+
+#[test]
+fn labels_json_python_and_rust_writers_do_not_lose_updates() {
+    assert_eq!(labels_race(true), (40, 20, 20));
+}
+
+/// Kanıt: kilitsiz Rust yazarı güncelleme kaybeder (testin duyarlılığı; yarış olasılıksal, birkaç tur denenir).
+#[test]
+fn labels_race_without_lock_loses_updates() {
+    let lost = (0..5).any(|_| labels_race(false) != (40, 20, 20));
+    assert!(
+        lost,
+        "kilitsiz yarışta kayıp görülmedi: test yarışı yakalamıyor"
+    );
+}
