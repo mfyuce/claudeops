@@ -222,3 +222,56 @@ fn parity_ucli_cost() {
     let (p, r) = both(&sb3, &["ucli-cost", "--json"]);
     same(&p, &r, "dizin yok");
 }
+
+#[test]
+fn parity_routing_show() {
+    let sb = Sandbox::new();
+    let (p, r) = both(&sb, &["routing", "show"]);
+    same(&p, &r, "ayar dosyası yok");
+    assert_eq!(r.status.code(), Some(0));
+    let o = String::from_utf8_lossy(&r.stdout);
+    assert!(o.starts_with("yönerge: AÇIK  kaynak: /"), "{o}");
+    let f = sb.state().join("settings.json");
+    let bytes: &[&[u8]] = &[
+        b"{}",
+        b"{\"routing_guidance\": \"off\"}",
+        b"{\"routing_guidance\": \" KAPALI \"}",
+        b"{\"routing_guidance\": \"Hay\xc4\xb1r\"}",
+        b"{\"routing_guidance\": \"on\", \"routing_guidance_text\": \"  \\u00a0 \"}",
+        b"{\"routing_guidance_text\": \"\\u001c  Kendi metnim\\r\\nikinci satir\\u2003 \\n\"}",
+        b"{\"routing_guidance_text\": \"T\xc3\xbcrk\xc3\xa7e \\u00e7\\u015f\"}",
+        b"{\"routing_guidance_text\": null, \"routing_guidance\": null}",
+        b"{\"routing_guidance_text\": 0, \"routing_guidance\": \"yes\"}",
+        b"{\"routing_guidance_text\": [], \"x\": 1}",
+        b"{\"routing_guidance\": true}",
+        b"{\"routing_guidance_text\": 5}",
+        b"{\"routing_guidance\": 0}",
+        b"{\"routing_guidance_text\": \"a\", \"routing_guidance_text\": \"b\"}",
+        b"[1]",
+        b"",
+        b"{",
+        b"{\"a\": NaN}",
+        b"\xef\xbb\xbf{}",
+        b"\xff",
+        b"{\"routing_guidance_text\": \"\\ud800\"}",
+    ];
+    for b in bytes {
+        std::fs::write(&f, b).unwrap();
+        let (p, r) = both(&sb, &["routing", "show"]);
+        same(&p, &r, &format!("{:?}", String::from_utf8_lossy(b)));
+    }
+    std::fs::remove_file(&f).unwrap();
+    // settings dizin: okunamaz
+    std::fs::create_dir(&f).unwrap();
+    let (p, r) = both(&sb, &["routing", "show"]);
+    same(&p, &r, "settings.json dizin");
+    for args in [
+        &["routing"][..],
+        &["routing", "show", "x"],
+        &["routing", "sh"],
+        &["routing", "-h"],
+    ] {
+        let (p, r) = both(&sb, args);
+        same(&p, &r, &format!("{args:?}"));
+    }
+}

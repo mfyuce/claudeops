@@ -165,6 +165,20 @@ fn run_simple(c: &Simple) -> Option<i32> {
             );
             0
         }
+        Simple::RoutingShow => {
+            let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
+            let bundled = std::fs::canonicalize(py.py_dir()?)
+                .ok()?
+                .join("claudeops/data/routing.md");
+            let settings =
+                PathBuf::from(cops_cli::pyenv::join(&roots.claudeops_dir, "settings.json"));
+            buf.extend_from_slice(
+                cops_cli::routing_cmd::run(&settings, &bundled)
+                    .ok()?
+                    .as_bytes(),
+            );
+            0
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {

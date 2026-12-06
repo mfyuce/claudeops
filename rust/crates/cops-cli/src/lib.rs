@@ -16,6 +16,7 @@ pub mod delegate;
 pub mod front;
 pub mod list;
 pub mod pyenv;
+pub mod routing_cmd;
 pub mod selfcmd;
 pub mod ucli_cost_cmd;
 pub mod usage_cmd;
@@ -48,6 +49,8 @@ pub enum Simple {
     Usage(usage_cmd::UsageArgs),
     /// `ucli-cost [--json] [--window DK] [--by-session]`
     UcliCost(ucli_cost_cmd::CostArgs),
+    /// `routing show`
+    RoutingShow,
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -92,6 +95,9 @@ pub fn route(args: &[OsString]) -> Route {
                 Some(c) => Route::Simple(Simple::UcliCost(c)),
                 None => Route::Delegate("ucli-cost: Rust'un bilmediği argüman biçimi"),
             }
+        }
+        Some("routing") if args.len() == 2 && args[1] == "show" => {
+            Route::Simple(Simple::RoutingShow)
         }
         Some("config") if args.len() == 1 => Route::Simple(Simple::Config),
         _ => Route::Delegate("Rust'ta yok"),
