@@ -4153,3 +4153,23 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 | `TruncatedFooter.test_ellipsis_in_conversation_is_not_a_cut_footer` (py/tests/test_tbd399_live_switch.py) | `parity_tui` `g4-dar-konusma` | TAŞINDI |
 | `TruncatedFooter.test_draft_wins_over_cut_footer` (py/tests/test_tbd399_live_switch.py) | `parity_tui` `g4-dar-taslak-` | TAŞINDI |
 
+
+## Devir 6 Ara 20:00 (rs-prov, bağlam ~305K)
+
+**Bitenler (`rs/prov`, iki remote):**
+- `8e2d6e49` B5: `scripts/cops-rs-install.sh` sınandı (`cops-cli/tests/install_script.rs`: kurulan cops-rs + `bin/cops-py` bağı `list`/`front status`'ta `py/cops` ile aynı, bağ kalkınca 125, göreli durum dizini reddi). Betik `00a1c50b`dan beri `main`de; B5 copsdev kapısında (`6fbefd9c`).
+- `c3807506` C5a tasarımı (`docs/rs-ep-registry.md`) + `cops-ep-registry` iskeleti + kırmızı Python-kehanet testleri.
+- `ce63100c` `labels.json` kilidi (Python `file_lock` = Rust `FileLock::acquire`, iki süreçli yarış testi `cops-state/tests/lock_e2e.rs`, kilitsiz yazar kaybeder), ERR kataloğu Rust'ta (`err_catalog.json`, 84 anahtar, `err_drift.rs`), `Instances::rename_blueprint` zaten parite testli.
+- `af788e69` C5b/C5c tasarımı (`docs/rs-ep-session.md`) + `cops-ep-session` planlayıcı iskeleti, 25 vektörlü kırmızı test (`session_plans_match_python`, `#[ignore]`).
+- `f8112b9f` C5a SAF kod: `register`, `edit`, `retire_idle`, `reactivate_toggle`, `labels`; 42 vektör Python ile bayt bayt eşit. copsd'ye BAĞLI DEĞİL.
+- TODO 404 (`front on/off` drop-in yolları) bayattı, kapatıldı (`af626644` zaten systemctl yollarından okuyor).
+
+**Kapı:** `1706f064` ağacında `cargo test --workspace --no-fail-fast` 1648/0/6, clippy `--workspace --all-targets -D warnings` + fmt temiz, eşleme denetimleri (hosts, rs-proc `--strict`, steward `map.py`, rev `map_table.py`) temiz. Sonraki commit'ler yalnız yeni crate/belge: `-p cops-ep-registry -p cops-ep-session -p cops-state` 156/0/1. Tam çalışma alanı son ağaçta yeniden koşulmadı; Python tam paketi koşulmadı.
+
+**Sıradaki iş:** C0 (rstmux `d9762050`) + C3 (rsstate) birleşince C5a'yı copsd'ye bağla: rota, authz kapısı (gövde ayrıştıktan SONRA; `labels` ajan token'ına 403), K5 olayı yanıttan ÖNCE, `/ws` uyandırma, `front_force_proxy` öneki (`/api/register,/api/edit,/api/labels`) + SIGHUP; uzak `host` dalı Python'da kalır. Bağlamadan önce `origin/main`i al. Sonra C5b/C5c: planlayıcıyı (`cops-ep-session`) yaz, hedef çözümü `cops-ep-term::resolve::find_for_action` ile (kopya yazma), Y6 çağrı günlüğü parite testlerini yeşile çevir; uygulayıcı (spawn/kill/trust/guard/bekleme) ayrı iş.
+
+**Bekleyenler:** C0+C3 birleşimi (copsdev/rsstate); C5b/C5c için C5a'nın 7 gün temiz çalışması (plan); `/api/context` yazma kısmı SINIFLANMADI; handover/compact/`ho:true`/`new_chat`/`adopt`/snapshot vektörleri yok; `retire`/`reactivate` uçları C5c/C5b ile birlikte bağlanır (retire süreç öldürür, reactivate başlatır). Sınanmayanlar: dizi/nesne değerli `name` (`str()` biçimi), eşzamanlı iki kayıt yarışı, gerçek `find_sessions`/`resolve_resume_id`. TODO'da açık: cops birleştirme satırı (`f8112b9f`), C5a bağ maddesi.
+
+**Yasaklar:** canlı servis restart/deploy copsdev'in; `Python`a yeni özellik yok (yalnız hata düzeltmesi); `pkill`/süreç ağacıyla öldürme yok, kill yalnız tam çözülmüş hedef; başka izlerin dallarına yazma yok; onay satırını ajan yazmaz; commit/MR metnine `Claude-Session:` yazılmaz; paylaşımlı `~/.cargo-target/debug` ve başka izlerin hedeflerine dokunma.
+
+**Derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, hedef yalnız `~/.cargo-target/rs-prov`, iş bitince sil; disk %92 (%93'ü geçerse yeni derleme başlatma). `cargo test -p cops-cli --test install_script` yük altında dakikalarca sürer (içeride `cargo install`). Test yarışmaları/bekleme: foreground `sleep` engelli, `tail -f | grep -m1` ya da arka plan döngüsü kullan; "^test exit" kalıbı `test exit_code_...` satırını yakalar, `^test exit [0-9]+$` kullan.
