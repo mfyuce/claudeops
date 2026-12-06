@@ -1025,3 +1025,10 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 ## Devir notu yenileme 6 Ara 21:3x (rsstate, `38594310`)
 - Bitti: test kök neden düzeltmesi `e76639b6` (gerçek `fsync` yük altında takılıyor; `Base.setUp` `os.fsync`'i no-op yapar, `ev` thread bitmediyse net hata) ve `/ws` CPU `38594310` (`model_usage` dosya imzası önbelleği; §16). Kapı: fmt + clippy + `-p cops-ep-status -p copsd` 100 test yeşil; tam workspace kapısı son koşuda yalnız o Python testi düşmüştü (düzeltildi, tam koşu yenilenmedi).
 - Açık: taban %7 (proc/tmux/git, canlı durum) imzaya bağlanamaz; aday `needs_ho` git çağrılarını `.git` imzasına bağlamak (Python paritesini bozar, karar). B3b-2 gölge gözlemi sürüyor.
+
+## HO 6 Ara 23:4x (rsstate; sahip: kota %96, ilerletme dursun)
+- Süren iş YOK, alt ajan yok, yarım dosya yok. `~/.cargo-target/rs-state` silindi. Yeni oturum cops açar.
+- `rs/state` iki remote'ta. Birleştirilecekler: `da09e07b` (`tune_malloc`), `e76639b6` (Python test düzeltmesi), `38594310` (`model_usage` imza önbelleği); D2a-4/5 + C3 durumu için 20:00 devri. Canlıya alma cops/copsdev'de.
+- Kapı: son koşu fmt + clippy temiz, `cargo test -p cops-ep-status -p copsd` 100 geçti; `e76639b6`/`38594310` sonrası TAM workspace testi koşulmadı (birleştirmede koşulmalı).
+- Sıradaki: (1) `front_poller_shadow` canlıda 24 sa + `scripts/poller-shadow-compare.py` tutarlıysa B3b-2 (önce `origin/main`i al); (2) §14.4 canlı kabul; (3) copsd restart sonrası VmRSS/CPU yeniden ölç.
+- cops'un ekleyeceği TODO maddeleri: `chat_backup.manifest` ayrı dosyaya (Python); `needs_ho` git çağrılarını `.git` imzasına bağlama (parite kararı); `tune_malloc` + `model_usage` canlı ölçümü.
