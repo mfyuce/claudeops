@@ -1,0 +1,19 @@
+[package]
+name = "cops-ep-hosts"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 2 İz B3a (docs/rs-ep-hosts.md): uzak `host` GET okuma uçları + dosya indirme vekili (`cops-hosts` üstünde). copsd
+# YALNIZ etkinleştirme dosyasıyla bağlar. POST/yükleme YOK (tasarım §2). Rust kendi durumuna YAZMAZ (R2).
+# DIKKAT: `cops-steward-core`a BAĞLANMAZ (serde_json `preserve_order` copsd ikilisine yayılır: docs/rs-b0.md R1).
+[dependencies]
+cops-auth = { path = "../cops-auth" }
+cops-proxy = { path = "../cops-proxy" }
+cops-state = { path = "../cops-state" }
+cops-hosts = { path = "../cops-hosts" }
+cops-ep-state = { path = "../cops-ep-state" }
+cops-ep-term = { path = "../cops-ep-term" }
+serde_json = "1"
+tokio.workspace = true
+

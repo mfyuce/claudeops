@@ -70,12 +70,49 @@ pub(crate) fn load_json(path: &Path) -> Option<Json> {
     }
 }
 
+/// web.py `_strip_url_userinfo`: `^<şema>://<...>@` önekindeki kullanıcı:parola atılır (yetki bölümü `/?#`e dek).
+fn strip_url_userinfo(url: &str) -> String {
+    let Some((scheme, rest)) = url.split_once("://") else {
+        return url.to_string();
+    };
+    let mut chars = scheme.chars();
+    let valid_scheme = chars.next().is_some_and(|c| c.is_ascii_alphabetic())
+        && chars.all(|c| c.is_ascii_alphanumeric() || matches!(c, '+' | '.' | '-'));
+    if !valid_scheme {
+        return url.to_string();
+    }
+    let end = rest.find(['/', '?', '#']).unwrap_or(rest.len());
+    match rest[..end].rfind('@') {
+        Some(at) => format!("{scheme}://{}", &rest[at + 1..]),
+        None => url.to_string(),
+    }
+}
+
 /// web.py `_redact_settings_for_wire`. `byok` yalnız `{cli: {ENV: bool}}` olarak çıkar; beklenmedik her şekil (nesne
 /// olmayan `byok` ya da cli bloğu) ATILIR.
 pub fn redacted_settings(settings: &Settings) -> Json {
     let mut out = settings.as_map().clone();
-    let services = normalize_ucli_services(out.get("ucli_services"));
+    let services = normalize_ucli_services(out.get("ucli_services"))
+        .into_iter()
+        .map(|mut svc| {
+            if let Some(Json::Str(ep)) = svc.as_object_mut().and_then(|m| m.get_mut("endpoint")) {
+                *ep = strip_url_userinfo(ep);
+            }
+            svc
+        })
+        .collect();
     out.insert("ucli_services".into(), Json::Array(services));
+    if let Some(Json::Str(ep)) = out.get_mut("ucli_endpoint") {
+        *ep = strip_url_userinfo(ep);
+    }
+    if let Some(Json::Object(stewards)) = out.get_mut("stewards") {
+        for cfg in stewards.values_mut() {
+            let Json::Object(cfg) = cfg else { continue };
+            if let Some(topic) = cfg.shift_remove("ntfy_topic") {
+                cfg.insert("ntfy_topic_set".into(), Json::Bool(topic.truthy()));
+            }
+        }
+    }
     if let Some(byok) = out.get_mut("byok") {
         let mut clean = Map::new();
         for (cli, envs) in byok.as_object().into_iter().flatten() {
@@ -150,7 +187,10 @@ pub fn tunnel_info(docs: &StateDocs) -> Result<Json, StatusError> {
     let read = |name: &str| match std::fs::read(docs.dir().join(name)) {
         Err(_) => Ok(Json::Null),
         Ok(raw) => {
-            let text = String::from_utf8(raw).map_err(|_| err("tunnel", "UTF-8 değil"))?;
+            // UTF-8 olmayan dosya Python'da `UnicodeDecodeError` -> None (D2a-1)
+            let Ok(text) = String::from_utf8(raw) else {
+                return Ok(Json::Null);
+            };
             let text = text.replace("\r\n", "\n").replace('\r', "\n");
             let text = pycompat::strip(&text);
             Ok(if text.is_empty() {

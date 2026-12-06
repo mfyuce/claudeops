@@ -20,10 +20,6 @@ const MAX_LINE_BYTES: u64 = 64 * 1024 * 1024;
 const MAX_DEPTH: usize = 64;
 const META_MAX_BYTES: u64 = 1 << 20;
 const FAMILIES: [&str; 4] = ["fable", "opus", "sonnet", "haiku"];
-const LABEL_NOISE: [&str; 2] = [
-    "-home-fatihyuce-work-",
-    "academic-yeterlilik2-belge-backups-",
-];
 const LABEL_CHARS: usize = 34;
 
 #[derive(Default)]
@@ -277,12 +273,25 @@ impl Sum {
 }
 
 /// `scan(now=now)`.
+/// `model_usage.label_noise`: proje dizin adındaki ev dizini öneki (`~/.claude/projects`ten türer).
+fn label_noise(projects: &Path) -> String {
+    let home = projects.parent().and_then(Path::parent).unwrap_or(projects);
+    let encoded: String = home
+        .to_string_lossy()
+        .trim_end_matches('/')
+        .chars()
+        .map(|c| if c.is_ascii_alphanumeric() { c } else { '-' })
+        .collect();
+    format!("{encoded}-work-")
+}
+
 fn scan(projects: &Path, now: f64, zone: Zone) -> Json {
     let cutoff = now - (WINDOW_MINUTES * 60) as f64;
     let mut families: IndexMap<&str, Sum> = IndexMap::new();
     let mut efforts: IndexMap<String, Sum> = IndexMap::new();
     let mut fable: IndexMap<String, Sum> = IndexMap::new();
     let mut agents: HashSet<PathBuf> = HashSet::new();
+    let noise = label_noise(projects);
     let mut paths = Vec::new();
     transcripts(projects, 0, &mut paths);
     for path in paths {
@@ -339,9 +348,7 @@ fn scan(projects: &Path, now: f64, zone: Zone) -> Json {
                 if is_sub {
                     agents.insert(path.clone());
                 }
-                let mut label = LABEL_NOISE
-                    .iter()
-                    .fold(project.clone(), |s, n| s.replace(n, ""));
+                let mut label = project.replace(&noise, "");
                 let skip = label.chars().count().saturating_sub(LABEL_CHARS);
                 label = label.chars().skip(skip).collect();
                 if is_sub {
