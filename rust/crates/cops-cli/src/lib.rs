@@ -16,6 +16,7 @@ pub mod front;
 pub mod list;
 pub mod pyenv;
 pub mod selfcmd;
+pub mod usage_cmd;
 
 use std::ffi::OsString;
 
@@ -39,6 +40,8 @@ pub enum Route {
 pub enum Simple {
     /// `config`
     Config,
+    /// `usage [ad...] [--json] [--top N]` (yalnız varsayılan kip)
+    Usage(usage_cmd::UsageArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -54,6 +57,16 @@ pub fn route(args: &[OsString]) -> Route {
         },
         // bash `cmd_self` yalnız $1'e bakar: fazladan argüman yok sayılır.
         Some("self") => Route::SelfCmd,
+        Some("usage") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| usage_cmd::parse(&v)) {
+                Some(u) => Route::Simple(Simple::Usage(u)),
+                None => Route::Delegate("usage: Rust'un bilmediği argüman biçimi"),
+            }
+        }
         Some("config") if args.len() == 1 => Route::Simple(Simple::Config),
         _ => Route::Delegate("Rust'ta yok"),
     }
@@ -72,6 +85,11 @@ mod tests {
         assert!(matches!(r(&["front", "status"]), Route::Front(_)));
         assert_eq!(r(&["self", "x"]), Route::SelfCmd);
         assert_eq!(r(&["config"]), Route::Simple(Simple::Config));
+        assert!(matches!(
+            r(&["usage", "a", "--json"]),
+            Route::Simple(Simple::Usage(_))
+        ));
+        assert!(matches!(r(&["usage", "--day"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [

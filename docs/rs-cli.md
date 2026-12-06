@@ -451,3 +451,12 @@ metni değişti (Python artık çözmüyor); gerisi belge yorumu ve test.
 | 20 (H21) | `plan_only_changes_nothing`, `parity_front_on_plans` |
 
 `rust/Cargo.lock` commit'siz (izin verilen yollar dışında; `cargo build` yeniden üretir).
+
+## CLI-1 (dalga 3, rs/proc; plan `docs/rust-cli-inventory.md`)
+
+Salt okur komutlar `Route::Simple` ile Rust'a geçer; Rust "kesin" bilmediği her durumda `delegate` (Python aynı argv ile kendi kararını verir).
+
+| Python | Rust | test | durum |
+|---|---|---|---|
+| `commands/config.py` + `config.validate_config` | `src/config_cmd.rs` | birim 3, `cli1_parity::parity_config` (yok/geçerli/6 bozuk biçim/`-h`) | karşılandı: yalnız `not_found` ve geçerli JSON Rust'ta; bozuk/okunamayan Python'a (serde_json Python'dan SIKI, JSONDecodeError metni Python'un) |
+| `commands/usage.py` varsayılan kip | `src/usage_cmd.rs` (`cops_procscan::usage`) | birim 4, `usage_bin` (Python ile bayt eşitliği: tablo, `--json`, `--top`, alt ajan, bozuk satır, transkripti olmayan oturum) | karşılandı; `--day`/`--account`, tanınmayan argüman, claude oturumunda sid yok, `--json`da birden çok model ailesi Python'a devredilir |

@@ -7,7 +7,7 @@
 use cops_cli::delegate::{self, Locate, EXIT_DELEGATE};
 use cops_cli::front::{self, net::RealNet, systemctl::RealSystemctl, Ctx, Paths, Timing};
 use cops_cli::pyenv::Roots;
-use cops_cli::{config_cmd, list, route, selfcmd, Route, Simple};
+use cops_cli::{config_cmd, list, route, selfcmd, usage_cmd, Route, Simple};
 use cops_state::{StateDir, StateDocs};
 use std::ffi::OsString;
 use std::io::Write;
@@ -124,6 +124,25 @@ fn run_simple(c: &Simple) -> Option<i32> {
     roots.check_absolute().ok()?;
     let mut buf = Vec::new();
     let code = match c {
+        Simple::Usage(ua) => {
+            let cfg = cops_procscan::Config::from_env()?;
+            let docs = StateDocs::new(StateDir::at(cfg.agy_sids.parent()?));
+            if list::agy_mirror_reason(&docs, &cfg.agy_sids).is_some() {
+                return None;
+            }
+            let scan = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip);
+            if list::delegate_reason(&scan).is_some() {
+                return None;
+            }
+            let mut reader = cops_procscan::usage::UsageReader::default();
+            let text = usage_cmd::run(ua, &scan.sessions, |s| {
+                let p = cops_procscan::transcript::jsonl_path_for(&cfg, &s.cwd, s.sid.as_deref())?;
+                reader.usage_for_path(&p)
+            })
+            .ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            0
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {
