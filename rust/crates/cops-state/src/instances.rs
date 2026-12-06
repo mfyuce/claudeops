@@ -311,7 +311,11 @@ impl<'a> Instances<'a> {
     fn load_uncached(&self) -> Option<Map> {
         match self.read_strict() {
             Ok(Json::Object(mut d)) => match d.swap_remove("instances") {
-                Some(Json::Object(m)) => Some(m),
+                // `instances._readable`: nesne olmayan kayıt salt okuyucudan atılır (yazıcılar ham veriyi korur)
+                Some(Json::Object(mut m)) => {
+                    m.retain(|_, v| matches!(v, Json::Object(_)));
+                    Some(m)
+                }
                 _ => None,
             },
             _ => None,

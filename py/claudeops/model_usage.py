@@ -7,12 +7,19 @@ iş parçacığında yenilenir: `/api/status` hiç beklemez, ilk çağrıda `Non
 import glob
 import json
 import os
+import re
 import threading
 import time
 from datetime import datetime
 from typing import Any, Dict, Optional
 
 PROJECTS_DIR = os.path.expanduser("~/.claude/projects")
+
+
+def label_noise(projects_dir: str) -> str:
+    """Proje dizin adındaki ev dizini öneki (`-home-<kullanıcı>-work-`): `~/.claude/projects`in ev dizininden türer (sabit değil)."""
+    home = os.path.dirname(os.path.dirname(projects_dir.rstrip("/")))
+    return re.sub(r"[^A-Za-z0-9]", "-", home) + "-work-"
 WINDOW_MINUTES = 60
 CACHE_SECONDS = 60
 _BLOCK = 1 << 20          # 1 MiB'lık bloklarla sondan oku
@@ -118,6 +125,7 @@ def scan(minutes: int = WINDOW_MINUTES, now: Optional[float] = None) -> Dict[str
     fam: Dict[str, Dict[str, int]] = {}
     fable: Dict[str, Dict[str, Any]] = {}
     efforts: Dict[str, Dict[str, int]] = {}      # "<aile>/<effort>" → sayaçlar (yalnız effort'u bilinen alt ajanlar)
+    noise = label_noise(PROJECTS_DIR)
     fable_agents: set = set()                    # penceredeki Fable alt ajan transkriptleri ("en çok 1 Fable ajanı" denetimi)
     for path in glob.glob(os.path.join(PROJECTS_DIR, "**", "*.jsonl"), recursive=True):
         try:
@@ -160,7 +168,7 @@ def scan(minutes: int = WINDOW_MINUTES, now: Optional[float] = None) -> Dict[str
                 if f == "fable" and is_sub:
                     fable_agents.add(path)
                 if f == "fable":
-                    label = proj.replace("-home-fatihyuce-work-", "").replace("academic-yeterlilik2-belge-backups-", "")[-34:]
+                    label = proj.replace(noise, "")[-34:]
                     label += " (alt ajan)" if is_sub else ""
                     b = fable.setdefault(label, {"label": label, "calls": 0, "fresh": 0, "read": 0})
                     b["calls"] += 1

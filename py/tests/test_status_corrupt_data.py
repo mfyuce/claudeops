@@ -6,7 +6,7 @@ import unittest
 from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
-from claudeops import periodic, snapshot  # noqa: E402
+from claudeops import dist_check, instances, model_usage, periodic, snapshot  # noqa: E402
 from claudeops.commands import web  # noqa: E402
 
 
@@ -39,6 +39,21 @@ class CorruptStatusDataTest(unittest.TestCase):
                 o = periodic.orphan_summary()
                 periodic.disk_summary()
             self.assertEqual((o["servers"], o["procs"], o["hogs"]), (0, 0, 0))
+
+    def test_dist_index_not_utf8(self):
+        open(os.path.join(self.d, "index.html"), "wb").write(b"\xff\xfe")
+        self.assertEqual(dist_check.check_dist(self.d), {"ok": False, "missing": ["index.html"], "reason": "index.html okunamadı"})
+
+    def test_non_object_instance_record_dropped_for_readers(self):
+        p = os.path.join(self.d, "instances.json")
+        open(p, "w").write('{"version": 1, "instances": {"a": 5, "b": {"cwd": "/x"}, "c": [1]}}')
+        with mock.patch.object(instances, "INSTANCES_JSON", p), mock.patch.object(instances, "_cache_key", None):
+            self.assertEqual(list(instances.view_instances()), ["b"])
+            self.assertEqual(len(instances.read_strict()["instances"]), 3)      # yazıcı ham veriyi korur
+        instances._cache_key = None
+
+    def test_fable_label_noise_from_home(self):
+        self.assertEqual(model_usage.label_noise("/home/biri.x/.claude/projects"), "-home-biri-x-work-")
 
     def test_redaction_strips_userinfo_and_ntfy_topic(self):
         out = web._redact_settings_for_wire({
