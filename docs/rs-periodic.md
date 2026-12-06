@@ -12,7 +12,7 @@ Parite (`tests/parity.rs`): tek Python süreci, sabit tohumlu 10 000 rastgele gi
 Test kendini sınar: `RETRY_MAX` ya da gün/haftagünü kuralı bozulunca kırmızı (elle denendi).
 
 ## Sıradaki dilimler (plan `docs/rust-wave3-plan.md` C7)
-1. Durum: Rust'ta yeni SQLite tablosu (yeni özellik DB kuralı); Python `periodic_state` belgesi devir anında bir kez içe alınır.
+1. DONE (dilim 2, `state.rs`): `periodic.db` (WAL, 0600, `user_version` göçü) `job_state(name, entry_json, updated)`; `put` yalnız o işin satırını yazar (Python `_save_job_state` sözleşmesi); `import_python_once` `periodic_state.json`'u BİR KEZ alır (işaret `meta.imported_py`, var olan Rust satırını ezmez, bilinmeyen alanları korur, dosya yok/bozuksa işaret koymaz). Henüz çağrılmıyor, canlı etkisi yok.
 2. `/api/periodic` GET+POST Rust'a (panel tek doğruyu Rust'tan okusun; yazan uç, C0 kancası). Python `JOBS` bilgisi derleme sabiti +
    parite (iş varsayılanlarını kopyalamak parite riski: `periodic list` buna bağlı).
 3. Yan etkisiz dörtlü, iş başına devir: `orphan_watch` (`cops-procscan` Rust'ta var), `host_probe`, `model_watch`, `usage_refresh`.

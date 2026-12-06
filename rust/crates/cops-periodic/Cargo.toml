@@ -8,6 +8,7 @@ license.workspace = true
 [dependencies]
 cops-state = { path = "../cops-state" }
 libc = "0.2"
+rusqlite = { version = "0.37", features = ["bundled"] }
 
 [dev-dependencies]
 serde_json = "1"
