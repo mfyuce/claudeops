@@ -283,6 +283,7 @@ dependencies = [
  "cops-ep-term",
  "cops-procscan",
  "cops-state",
+ "libc",
 ]
 
 [[package]]
