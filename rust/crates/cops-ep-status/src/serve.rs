@@ -2,6 +2,7 @@
 //!
 //! Kanca YALNIZ cevabı eksiksiz kurabildiğinde üstlenir; aksi her durumda `None` döner ve vekil isteği aynen Python'a
 //! aktarır ([`RouteHook::may_pass`]). Kimliği önce vekil denetler (`RouteTable::get`); kanca token'ı ikinci kez denetler.
+use crate::cpu::CpuCache;
 use crate::{
     file_slice, local_slice, root_disk_usage, root_slice, LocalSources, LocalState, ModelUsage,
     RootSources, StatusError,
@@ -96,6 +97,7 @@ struct Shared {
     cost: CostLedger,
     usage: ModelUsage,
     local: Mutex<LocalState>,
+    cpu: CpuCache,
     /// Son görülen ayar nesnesi: değişince `cost` önbelleği düşer.
     seen_settings: Mutex<Option<Arc<Settings>>>,
     refused: Mutex<Option<Instant>>,
@@ -377,10 +379,13 @@ impl Shared {
     /// Tek hesap turu; `None` = Python cevaplasın.
     async fn compute(self: Arc<Self>) -> Body {
         let me = self.clone();
-        let scan =
-            tokio::task::spawn_blocking(move || find_sessions(&me.cfg.procs, CpuMode::Sleep))
-                .await
-                .ok()?;
+        let scan = tokio::task::spawn_blocking(move || {
+            let mut scan = find_sessions(&me.cfg.procs, CpuMode::Skip);
+            me.cpu.apply(&me.cfg.procs, &mut scan.sessions);
+            scan
+        })
+        .await
+        .ok()?;
         let query: Vec<String> = scan
             .sessions
             .iter()
@@ -466,6 +471,7 @@ impl StatusHook {
             models,
             cost,
             local: Mutex::default(),
+            cpu: CpuCache::default(),
             seen_settings: Mutex::default(),
             refused: Mutex::default(),
             start: Instant::now(),
