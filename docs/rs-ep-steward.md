@@ -234,7 +234,7 @@ alanlar (`ctx.recent`, `ctx.idle_why`, `_DELIVERIES`, `_LOG_SEEN`) belgede deği
 5. Bozuk depo (`*.corrupt-<ts>` yedeği + `diag.log`) ve bilinmeyen kimlik Python'da kalır (Rust `None`, hiçbir şey yazmaz): vektörlerde
    `PY_ONLY`.
 
-**Hazır vektörler** (`cops-ep-steward/tests/post_d.rs`, 8 yol, 0 senaryo, files/dual/db): her senaryo iki yalıtılmış dizinde, Python
+**Hazır vektörler** (`cops-ep-steward/tests/post_d.rs`, 8 yol, 45 senaryo, files/dual/db): her senaryo iki yalıtılmış dizinde, Python
 (`http_post`, `time.time`/`strftime`/`_new_id` sabit) ve Rust (`post::handle(docs, path, query, body, Clock)`) için koşar; yanıt ve
 yazılan belgeler (dosyalar, `.lock` içeriksiz, `diag.log` yalnız varlık, dual/db `docs` satırları) bayt bayt karşılaştırılır.
 `python_side_is_deterministic` (açık) vektörlerin Python tarafını, `unknown_steward_passes_without_writing` Python'a bırakma sözleşmesini
