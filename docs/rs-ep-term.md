@@ -261,3 +261,173 @@ Karar: salt OKUMA açılışı daha yeni sürümü kabul eder, YAZMA açılış�
   + `regex` Unicode tabloları + `cops-ep-term` olası) ayrıştırılmadı. RSS ölçülmedi.
 - Ölçüm sırasında (27 Kas 23:35:54) `~/.cargo-target` altındaki `rs-*` hedef dizinleri (B1 kapı günlükleri dahil) bu işin
   dışında silindi; ölçümdeki copsd silinmeden önce başlamıştı, sonuçlar etkilenmedi; ikili ve kapı yeniden üretildi.
+
+# B2b: `/ws/term` yerel dalı ve WS bilet deposu (TBD#480, 6 Ara)
+
+Dal `rs/tmux`, taban `main` `1797e834`. Sahip onayı TBD#480 ("B2b EVET, parite + başsız tarayıcı denemesiyle canlıya"). Plan:
+`docs/rust-wave2-plan.md` R6, B2b, §4; ders 2.8 (`docs/rust-lessons-from-python.md`). Canlıya ALINMADI (servis, `8765`/`28765`,
+`~/.claude/claudeops`, sahibin tmux sunucusu dokunulmadı); canlıya alma cops işi (aşağıda).
+
+## Tasarım
+
+### R6: yükseltme alabilen kanca
+
+`RouteResponse` tamponludur (`gate.rs`), `RouteHook::handle` bağlantıya erişemez; WS rota tablosundan bu türle cevaplanamaz.
+Yeni tür `gate::UpgradeHook` (`route`: G/Ç'siz, yan etkisiz üstlenme; `prepare`: kimlik + doğrulama + el sıkışma, G/Ç yapabilir) ve
+karar `gate::Upgrade` (`Respond(RouteResponse)` ya da `Accept { headers, session }`). Kayıt `RouteTable::ws(desen, kanca)`: tabloda
+sıradan bir `GET` satırıdır, bu yüzden `force_proxy`, `/api/front/stats` sayaçları, parite listesi denetimi ve `route_force`
+yardımcısı aynen çalışır. Vekil (`lib.rs` `try_table` -> `upgrade_response`): `prepare` ayrı görevde, 10 sn sınırla (`upgrade_call`:
+panik 500, süre aşımı 503, Python'a düşülmez: kanca bileti tüketmiş olabilir); `Accept` ise `hyper::upgrade::on` alınır, 101 +
+kancanın başlıkları yazılır, oturum (`WsSession::run`) yükseltme tamamlanınca ayrı görevde bağlantı kapanana dek koşar. Kimlik
+`Auth::Own`: `LocalAuth` SORULMAZ, kanca bilet ya da token denetler. Bu yüzden `ws` kaydı yalnız `LocalAuth` takılı değilken yapılır
+(aşağıda "çok kullanıcı").
+
+### Bilet deposu: tek sahip
+
+Python'da bilet (`ws_ticket.py`) `POST /api/ws-ticket` ile doğar, `/ws` (durum yayını) ve `/ws/term` el sıkışmasında tüketilir
+(`_authorized_ws`; çok kullanıcıda `_principal`). Panel her (yeniden) bağlanmada yeni bilet alır (`wsAuthQS`), alamazsa `?token=`e
+düşer. `/ws` bu dalgada Python'da kalır; bilet deposu Rust'a geçince Python'a giden el sıkışmalar da Rust biletini taşır.
+
+Kural: bilet YALNIZ onu veren depoda yaşar ve her tüketim onu siler; "kim verir" o anda `POST /api/ws-ticket`i kimin cevapladığıdır
+(tek bir istek tek yere gider, iki depo aynı bileti asla tutmaz). Tüketen taraf önce kendi deposuna, bulamazsa ötekine bakar:
+
+| `POST /api/ws-ticket` | El sıkışma | Tüketim |
+|---|---|---|
+| Rust (`ws_ticket::TicketStore`) | `/ws/term` Rust | Rust deposu (bulunamazsa Python iç ucu, bkz. alt satır) |
+| Rust | `/ws` ya da Python'a giden `/ws/term` (uzak `host`, `interval`, `force_proxy`) | vekil köprüsü (`Proxy::with_ws_tickets`): Rust deposunda geçerliyse silinir ve upstream isteğe `Authorization: Bearer <web.token>` eklenir; Python `_authorized_ws` biletini bulamaz, `_authorized()` Bearer'ı kabul eder (tek kullanıcıda ikisi de `LEGACY`) |
+| Python (`force_proxy` `/api/ws-ticket`) | `/ws/term` Rust | Rust deposunda yok -> `POST /api/_internal/ws-ticket/consume` (ön kapı gizlisi, `front.ws_ticket_consume`, tek atomik çağrı); geçerli + kimliksiz ya da `legacy` kabul, kişiye bağlı RED |
+| Python | Python'a giden | köprü bileti Rust deposunda bulamaz, istek DOKUNULMADAN gider, Python kendi deposunda tüketir |
+
+Tek kullanım iki depoda da korunur: köprü ve Rust WS kendi deposunda bulduğu bileti siler (geçersiz/süresi dolmuşu da); Python'a
+yalnız Rust deposunda olmayan bilet sorulur ve Python da siler. `force_proxy` değişiminde (SIGHUP) açık sekme kırılmaz: Python'un
+verdiği ama henüz kullanılmamış bilet Rust WS'te iç uçtan tüketilir; Rust'ın verdiği bilet Python'a giden istekte köprülenir.
+Süreç yeniden başlarsa o sürecin biletleri düşer (Python'da da öyle); panel yeni bilet alır.
+
+Kimlik: Rust bileti, alındığı andaki `web.token`un çerez özetine (`Token::cookie_value`, HMAC) bağlanır; tüketimde o anki token'ın
+özetiyle karşılaştırılır. Token döndürülünce eski token'la alınmış bilet RED (Python tek kullanıcıda kimliksiz bilet tutar ve kabul
+eder: fark, kapalı yön, en çok 30 sn'lik pencere). Token'ın kendisi depoda tutulmaz; köprünün eklediği `Authorization` yalnız
+loopback Python'a giden istekte, günlüğe/URL'ye/argv'ye yazılmaz (`Token::bearer_value`).
+
+Çok kullanıcı (`LocalAuth` takılı = `RouteCtx.multi_user`; copsd-ent `ent_multi_user` açıkken): `/ws/term` ve `/api/ws-ticket`
+KAYDEDİLMEZ, köprü TAKILMAZ (`routes::ws_tickets_owned`); bilet de WS de Python'da (tek sahip Python). Gerekçe: Python bileti
+`Principal`e bağlar ve el sıkışmada o kimliği geri verir (K3 süzgeci `_cur_principal` okur); `LocalAuth::decide` yalnız karar döner,
+kimliği vermez: Rust ne bileti kişiye bağlayabilir ne de Python'a kimliği taşıyabilir (Python'a yeni kimlik başlığı = Python'a yeni
+özellik, yasak). SAHİBE (ileride): çok kullanıcıda da Rust'ın sahiplenmesi için enterprise `LocalAuth`a "kim" döndüren bir yöntem
+(çekirdekte varsayılanlı trait yöntemi) ve Python'a imzalı kimlik aktarımı gerekir; bugün gerek yok (`ent_multi_user` kapalı).
+
+### Tuş girişi ve yazan mesajlar
+
+Python `/ws/term` istemciden gelen mesajı İŞLEMEZ: `_reader_loop` gelen baytları yalnız protokole verir ve olayları atar (Ping'e
+Pong, Close'a yanıt kütüphanenin işi); tuş/metin/boyut `POST /api/term/input|key|raw|resize` REST uçlarıyla gider (Python, bu
+dalgada YOK). Panel tarafı da öyle: `useTermOutput.ts` yalnız `onMessage` dinler, `send` çağrısı yok (`grep` ile bakıldı;
+`cops watch` aynı). Yani "yazan WS mesajı" diye bir yol yok; Rust oturumu da gelen mesajı yalnız canlılık sayar. Yazan yol açılmadı.
+
+Tek bağ: Python'un girdi uçları yazdıktan sonra `web_ws.notify_term_activity(name)` ile AYNI süreçteki `/ws/term` döngülerini uyandırır
+(hemen bir yoklama + 3 sn hızlı yoklama). Rust döngüsüne bu uyandırma ulaşmaz. Veriler: varsayılan döngü zaten 0,2 sn'de bir yoklar,
+uyandırmanın kazancı en çok 0,2 sn'lik bir bekleyişi atlamaktır (hızlı yoklama da 0,2 sn: değişmez). `interval` verilmiş (mirror,
+0,3-5 sn) bağlantıda ise kayıp büyük olurdu (yankı `interval` kadar gecikir). Karar: `interval` parametresi olan istek Python'a gider
+(`WsTermHook::route`), varsayılan sıklıkta Rust; yazdıktan sonraki yankı Rust'ta en çok 0,2 sn geç görünebilir (fark, ölçülmedi:
+panel REST yedeği 3 sn'de bir zaten çeker). Uyandırmayı Rust'a taşımanın yolu girdi uçlarının Rust'a geçmesidir (bu dalga dışı).
+
+## Python -> Rust eşleme tablosu (B2b)
+
+| Python davranışı | Rust | Durum |
+|---|---|---|
+| `do_GET` sırası: kimlik (`_authorized_ws`) -> `_gate` (tek kullanıcıda yok) -> `name` boş 400 -> `_ws_accept` | `route()` önce el sıkışma geçerliliğine bakar (geçersizse Python), sonra `prepare`: kimlik -> ad -> 101 | eş / Python |
+| `_authorized_ws`: `ws_ticket.consume(ticket)` YA DA `_authorized()` (`?token=`, Bearer) | `ws::ws_authorized`: Rust deposu, yoksa Python iç ucu, sonra `Token::authorized` | eş (+ kimlik bağı farkı, yukarıda) |
+| `_unauthorized()` 401 `UNAUTHORIZED_HTML`, `text/html; charset=utf-8` | `ws::unauthorized` | eş (bayt, `tickets_are_single_use_bound_and_expire`) |
+| ad yok -> 400 `_err(lang, "name_required")` | aynı (bilet tüketilmiş olur, Python'da da) | eş |
+| websockets `accept`: `Connection` içinde `upgrade`, tek `Upgrade: websocket`, tek `Sec-WebSocket-Version: 13`, tek ve katı base64 16 baytlık anahtar; aksi 4xx | `ws::handshake_key`; geçersizse `route()` `None` -> Python reddeder | eş / Python (birim) |
+| 101 başlıkları: `Date`, `Upgrade`, `Connection`, `Sec-WebSocket-Accept`; uzantı yok (`ServerProtocol()`) | aynı + `harden` başlıkları (+ istenirse `x-cops-served`) | fark (tarayıcıya etkisiz) |
+| `host` yerel değil, `X-Cops-Fwd*` | Python | Python |
+| `interval` verilmiş | Python (yukarıda) | Python |
+| `_term_fetch_fn` yerel: `_term_output(name, lang[, viewport])`, `lite` ise `to_lite(.., memo)` | `frame::term_output` + `lite::to_lite_memo` (satır satır tarama) | eş (ilk kare 16 durumda bayt bayt; memo dizisi parite testi) |
+| `_encode_term`: `json.dumps({"type": "term", "data": ..})` | `ws::encode_term` (`pyjson`) | eş |
+| `_term_poll_loop`: anahtar (ok, text, cols, rows, error, history_size, alternate_screen, masked, mode, urls, paths) değişince ya da 30 sn'de bir yolla; 0,2 sn eksi yoklama süresi bekle; `fetch_fn` istisnası tick'i atlar | aynı (`dedup_key`, `HEARTBEAT`, `POLL`); süreç tablosu hatası tick'i atlar, bağlantı başına bir kez günlüğe | eş (birim + e2e) |
+| `_reader_loop`: 30 sn sessizlikte Ping, ardından 30 sn daha hiçbir bayt yoksa kapat (Close yollamadan) | aynı (`IDLE`); bağlantı düşürülür | eş (`silent_client_is_pinged_then_dropped`, süre 400 ms'ye indirilmiş) |
+| gelen mesaj sınırı `max_size` 1 MiB (aşan: Close 1009) | `max_message_size`/`max_frame_size` 1 MiB (aşan: bağlantı düşer) | fark (küçük; panel mesaj yollamaz) |
+| `notify_term_activity` uyandırması | yok | fark (yukarıda) |
+| çözüm önbelleği REST ile ortak (`_term_resolve_for_output`) | Rust WS, Rust REST uçlarıyla aynı `Term` önbelleğini paylaşır; Python'un önbelleği ayrı | eş (Rust içinde) / R3 |
+| `POST /api/ws-ticket`: `_authorized()` yoksa 401 HTML; `{"ok": true, "ticket": token_urlsafe(24), "ttl": 30}`; gövde okunmaz | `ws::TicketHook` (`own_auth`), gövde en çok 64 KiB okunup atılır | eş (`ticket()` yardımcısı bayt sırasını denetler) |
+| `ws_ticket`: 30 sn, tek kullanım, `MAX_PENDING` 256 (önce süresi dolanlar, sonra en erken bitecek), bellekte | `cops_proxy::ws_ticket` | eş (birim) |
+| çok kullanıcı: bilet `Principal`e bağlı | kayıt yok, Python | Python |
+
+## Testler
+
+- `cops-proxy` birim (`ws_ticket.rs`): biçim (32 karakter base64url, Python `urlsafe_b64encode` vektörleri), tek kullanım, tam 30 sn'de
+  geçersiz, süresi dolanın da tüketilmesi, 256 sınırı ve süpürme.
+- `cops-ep-term` birim (`ws.rs`): el sıkışma denetimi (eksik/yanlış başlık, iki anahtar, bozuk base64), uzak/imzalı/`interval`/
+  yükseltmesiz istek Python'a, kare kodlaması ve tekilleştirme anahtarı.
+- `cops-ep-term/tests/pure_parity.rs::memo_lite_sequence_matches_python`: 170+ karelik dizi (tekrar, satır ekleme, satırları bölen
+  bitmemiş OSC) Python `to_lite(.., memo)` ile bayt bayt; memo'suz yoldan gerçekten ayrışan örnek var.
+- `cops-ep-term/tests/ws_e2e.rs` (gerçek vekil + gerçek tmux yalıtılmış soket + gerçek istemciler, ağsız):
+  - `first_frames_match_python_byte_for_byte`: 16 durum (4 ad x 4 lang/lite/viewport) ilk kare Python `_term_fetch_fn` +
+    `_encode_term` ile bayt bayt (ok tam, ok lite, `not_running`).
+  - `two_real_clients_one_closes_the_other_keeps_streaming` (ders 2.8): Rust istemcisi + Python `websockets` istemcisi (ping 0,3 sn,
+    zaman aşımı 0,6 sn) aynı pane'de, ikisi de kendi biletiyle; değişikliği ikisi görür, Rust istemcisi kapanınca Python istemcisi
+    ping'leri yanıtlanarak yeni kareyi alır.
+  - `tickets_are_single_use_bound_and_expire`: kimliksiz 401 (HTML bayt), bilet ucu token ister, ikinci kullanım 401, ad yok 400 +
+    bilet tüketildi, süresi dolmuş 401, başka kimliğe bağlı 401, token döndürülünce eski bilet 401 + yeni token geçer, Python bileti
+    (iç uç) kimliksiz geçer, kişiye bağlı ve geçersiz 401; Rust deposunda bulunan bilet Python'a sorulmaz; depo boşalır.
+  - `force_proxy_bridge_and_stats`: `/ws/term` + `/api/ws-ticket` önekleri: istekler Python'a, geçerli Rust bileti köprülenir
+    (upstream `Authorization: Bearer`), tüketilmiş bilet köprülenmez, `/ws` de köprülenir; liste boşalınca yerel; `/api/front/stats`
+    `/ws/term` local/forced, `/ws` fallback (bilet panel kimliği sayılır), `/api/ws-ticket` local/forced.
+  - `silent_client_is_pinged_then_dropped`: sessiz ham istemciye Ping (0x89 0x00), sonra bağlantı kapanır; Pong veren istemci açık.
+  - Mutasyon: kimlik denetimi kaldırılınca ve köprü `Authorization` eklemeyince ilgili iki test kırmızı (geri alındı).
+- copsd: `tests/b2b_ws.rs` (ikili düzeyinde: bilet + WS yerel 101 ve ilk kare, ikinci kullanım 401, `front_force_proxy`
+  `/ws/term` + `/api/ws-ticket` + SIGHUP ile ikisi Python'a (502), dosya silinip SIGHUP ile yerel, süreç yaşar, sayaçlar;
+  çok kullanıcıda iki uç kayıtsız; `HOME` yoksa yalnız bilet ucu), `tests/route_force.rs` (kayıtlı 13 rotanın her biri önekle
+  Python'a; WS kaydı için el sıkışma başlıklı istek), parite listesi `cops-parity/requests/endpoints.json` (+3 istek: WS ad yok
+  400 iki biçim, `POST /api/ws-ticket` `dynamic: ticket`).
+
+## Başsız tarayıcı denemesi (6 Ara, yalıtılmış)
+
+Kurulum (betikler scratch `br/`: `run.sh`, `panel.py`, `ticker.py`, `cdp.mjs`): geçici `CLAUDEOPS_DIR`/`HOME`/`TMUX_TMPDIR`, özel tmux
+soketi (`cxbr<pid>`), sahte claude oturumu `qqb2bbr` (saniyede bir satır yazar), worktree Python paneli (`tmux_backend.TMUX_SOCKET`
+özel sokete yamalı; periyodik işler, değnekçi döngüsü, uzak yoklayıcı, model tazeleme, ucli metrik örnekleyici KAPALI) iç port
+28901, debug copsd 28900 (`--dist py/webui/dist`, `--tmux-socket`), kendi profilli başsız Chrome (CDP 28909), Node 24 CDP betiği.
+`unshare -rn` denendi: kullanıcı ad alanında `/usr/bin` sahibi `nobody` göründüğü için copsd `secure_path_environ` PATH'in tamamını
+attı (tmux bulunamadı, kare `term_session_gone`); bu yüzden ad alanısız, yalnız loopback portlarla koşuldu (panelin dışarı
+konuşan işleri kapalıydı). Canlı panele, `-L cops` soketine, `~/.claude/claudeops`a dokunulmadı; başlatılan süreçler sonda kapatıldı.
+
+Akış: sekme `/?token=` ile açıldı, Çalışan sekmesinde `qqb2bbr` satırının "terminal" düğmesine basıldı. Sonuç (son koşu):
+- `/ws/term`: 101, bilet ile (`ticket=`), 6 sn'de 6 kare (ekran her saniye değişiyor), ekranda `tick 00025`. `/ws` (durum) Python'a
+  gitti, Rust bileti köprülendi: 101, kareler geldi.
+- copsd SIGTERM, 3 sn kapalı: sekme bu sürede iki kez denedi (bilet alınamadığı için `?token=` ile, bağlanamadı).
+- copsd yeniden açıldı: sekme KENDİLİĞİNDEN yeniden bağlandı; ilk kare copsd açılışından 3,16 sn sonra (geri çekilme bekleyişi; önceki
+  iki koşuda 1,33 ve 1,81 sn), yeni bağlantı yine biletli 101, 3 sn'de 4 kare; ekran `tick 00034`e ilerledi. `/ws` da yeniden bağlandı
+  (1,77 sn).
+- Yeni copsd'nin sayaçları: `GET /ws/term` local 1, `POST /api/ws-ticket` local 2, `GET /ws` fallback 1, `GET /api/term/output`
+  local 2 (panelin REST yedeği).
+
+## Kabul koşuları
+
+(kapı sonucu aşağıda, `gate-b2b.sh`)
+
+## Canlıya alma ve geri dönüş (cops yapacak)
+
+1. ÖNCE önekleri Python'a sabitle: `~/.claude/claudeops/front_force_proxy` dosyasına `/ws/term` ve `/api/ws-ticket` satırları,
+   `kill -HUP <ön sunucu pid>` (restart yok). Önek `/ws/term` yalnız tabloda kayıtlı WS yolunu etkiler; `/ws` (durum) zaten Python.
+2. `main`e birleştir; ön sunucu `copsd-ent` olduğundan çekirdek rev'i enterprise'ta iki `Cargo.toml`da yükselt, `copsd-ent` derle +
+   `bin/copsd-ent` kur, `bin/copsd` geri dönüşü de güncelle (enterprise `docs/DEPLOY.md`), YALNIZ `claudeops-front.service` restart
+   (açık sekmeler bir kez yeniden bağlanır: ölçüldü, 1-3 sn). Günlükte `yerel uç ... GET /ws/term` ve `POST /api/ws-ticket` satırları;
+   `ent_multi_user` kapalı olduğu için "Python'da: yerel uç yetki kancası takılı" satırı OLMAMALI.
+3. Önekler duruyorken canlı çift paritesi (`cops-parity ... endpoints.json`; WS istekleri iki yanda da Python).
+4. Önekleri sil + SIGHUP. Elle: panelde terminal aç (sessiz bir oturum), `/api/front/stats` `GET /ws/term` `local` ve
+   `POST /api/ws-ticket` `local` artmalı, `GET /ws` satırı `fallback` saymalı (köprü). Telefon genişliğinde terminal; `cops watch`
+   mirror'ı (`interval`li: Python'da kalır) değişmemeli.
+5. 24 saat: `upgrade_hook_failed`, `ws yükseltme tamamlanmadı`, `/ws/term: kare alınamadı` satırları yok/az.
+- Geri dönüş (uç bazında): iki satırı `front_force_proxy`ye geri yaz + SIGHUP; açık Rust WS bağlantıları sürer (yeni bağlantılar
+  Python'a), Rust'ın verdiği ama kullanılmamış bilet köprüyle Python'da geçer. Tam geri dönüş: önceki ikili + front restart.
+- `ent_fwd_mode=require` açık noktası (B2a "Kimlik kararı") `/ws/term` için de geçerli: o kipte bir host'ta önekler kalmalı.
+
+## Doğrulanmayanlar (B2b)
+
+- Canlı çift paritesi, canlı sayaçlar, 24 saatlik günlük (canlıya dokunulmadı).
+- copsd-ent derlemesi ve `run_auth_on.py`/`run_auth_shadow.py` e2e: enterprise okunmadı/derlenmedi. Çekirdek API'si genişledi
+  (`RouteCtx.ws` alanı, `RouteTable::ws`, `gate::UpgradeHook`, `Proxy::with_ws_tickets`, `Token::bearer_value`), kaldırılan/değişen
+  imza yok; `RouteCtx`i copsd-ent kurmuyor (B2a notu). copsd-ent `ent_multi_user` kapalıyken `local_auth` takmıyorsa Rust bilet sahibi
+  olur (koddan beklenen; copsd-ent'te denetlenmedi).
+- tmux 3.0a (yuhem): yeni tmux komutu yok (B2a okuma yolu), denenmedi.
+- Telefon genişliği ve gerçek tünel (cloudflared) üzerinden WS: denenmedi.
+- `notify_term_activity` farkının (en çok 0,2 sn) panelde hissedilip hissedilmediği ölçülmedi.
