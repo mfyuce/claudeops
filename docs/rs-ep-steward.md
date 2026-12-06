@@ -18,10 +18,10 @@ Python'da kalmalı), **yan etki** (GET yazıyor/tetikliyor).
 | `review/findings` | dosya | `http_review_findings` 8866 -> `list_findings` 2649: `rv.load_findings` | **taşındı** |
 | `review/models` | dosya | `http_review_models` 9072: `rv.load_history` + `model_health` + ayar | **taşındı** |
 | `projects` | dosya | `http_projects` 6241: `load_projects` + `load_cards` | kaldı: `Project` dataclass zorlaması (`_from_dict`) steward modelinde |
-| `questions` | dosya | `http_questions` 6246: `load_questions` | kaldı: `Question` modeli; Danış biçimi (`all`/`since`) zaten `cops-local`da |
-| `ideas` | dosya | `http_ideas` 6255: `load_ideas` | kaldı: `Idea` modeli |
+| `questions` | dosya | `http_questions` 6258: `load_questions` + `asdict` | **taşındı** (7 Ara, `lists.rs`); Danış biçimi (`all`/`since`) hâlâ `cops-local` (önce `try_local`) |
+| `ideas` | dosya | `http_ideas` 6267: `load_ideas` + `asdict` | **taşındı** (7 Ara, `lists.rs`) |
 | `summary` | dosya | `http_summary` 3573 -> `summary_text`: log, soru/fikir, state, `orphan_summary` | kaldı: günlük özet üretimi steward çekirdeği |
-| `card` | dosya | `http_card` 8359: `load_card` (+ `load_projects`) | kaldı: aday değildi |
+| `card` | dosya | `http_card` 8371: `load_card` (+ `load_projects`) | **taşındı** (yalnız `default` kimlik; başka kimlikte proje sahipliği için Python) |
 | `services` | dosya | `http_services` 8760: `services.json`, iş kayıtları, token dosyası `stat` | kaldı: aday değildi (token yolu/izin metni) |
 | `review/file` | dosya | `read_review_file` 2626: `reviews/` altı dosya | kaldı: aday değildi |
 | `review/io` | dosya | `read_io` 719: `reviews/` altı `.io.jsonl` | kaldı: aday değildi |
@@ -116,3 +116,18 @@ parite (`cops-parity/requests/endpoints.json`, 8 yeni istek); önekleri sil. Can
 - Canlı çift paritesi, canlı veriyle koşu, `/api/front/stats` sayaçları.
 - `copsd-ent` derlemesi (trait'e varsayılanlı iki yöntem eklendi) ve enterprise e2e.
 - Panelin (tarayıcı) Değnekçi sekmesi.
+
+## 8. İkinci dilim (7 Ara, rs/stew): `questions`, `ideas`, `card`
+
+`cops-ep-steward/src/lists.rs`; testler `tests/lists.rs` (files/dual/db, gerçek `http_get` ile bayt bayt). `Question`/`Idea`
+dataclass alanları sırayla yazılır: eksik alan varsayılanı alır, bilinmeyen alan düşer; ZORUNLU alan (`project`/`text`/
+`created_at`, fikirde `text`/`created_at`) eksikse Python `TypeError` verir, Rust Python'a bırakır. `id` yok/yanlış kayıt atlanır.
+Sonlu olmayan/`i64` dışı sayı, bozuk depo, bilinmeyen kimlik: Python'a. `card`: kartlar kimlikler arasında ORTAK
+(`steward/cards/`); `steward=<başka>` Python'a (sahiplik `load_projects(sid)`).
+Davranış notu: `GET /api/steward/questions` DB dosyası olmadan da rota tablosundan cevaplanır (Danış `all`/`since` biçimi
+`cops-proxy::try_local` ile önce işlenir, değişmedi). `questions` ve `ideas` `statedocs` kipini (files/dual/db) `store::load`
+ile izler; `cops-local`ın bayat DB okuması YALNIZ Danış biçiminde kaldı (TODO B4 maddesi açık: Danış biçimi de `store::load`a).
+
+Python'da kalanlar (süreç/yan etki/model): `projects` (`_project_dict` + kartlar), `services`, `summary`, `review/file|io|lessons`
+(sonraki dilim adayı: `review/file`, `review/io` yol kaçışı + `FILE_MAX_CHARS`), `state`, `list`, `context`, `cards`, `file`,
+`jobs`, `directive/status`, `review/state|live|chat|runs`.
