@@ -73,9 +73,18 @@ fn tmp(tag: &str) -> Tmp {
 
 async fn call(addr: SocketAddr, method: &str, path: &str) -> String {
     let mut s = TcpStream::connect(addr).await.unwrap();
+    // B2b: WS kaydı yalnız geçerli el sıkışmayı üstlenir (`Connection: Upgrade, close`: 101 dışı yanıtta bağlantı kapanır).
+    let (conn, ws) = if path.starts_with("/ws/") {
+        (
+            "Upgrade, close",
+            "Upgrade: websocket\r\nSec-WebSocket-Version: 13\r\nSec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\n",
+        )
+    } else {
+        ("close", "")
+    };
     let req = format!(
         "{method} {path} HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {TOKEN}\r\nX-Cops-Parity: 1\r\n\
-         Content-Length: 0\r\nConnection: close\r\n\r\n"
+         Content-Length: 0\r\n{ws}Connection: {conn}\r\n\r\n"
     );
     s.write_all(req.as_bytes()).await.unwrap();
     let mut out = Vec::new();
