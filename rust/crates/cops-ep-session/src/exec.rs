@@ -2,8 +2,12 @@
 //! `tests/executor.rs` (`#[ignore]`, sahte `Host` + sahte saat, gerçek süreç/tmux/canlı dizin YOK).
 //! Planlayıcı (`Plan`) kararı verir, bu katman `Call` günlüğünü Python `_start/_stop`un yan etki sırasıyla çalıştırır.
 //! Gerçek `Host` copsd bağında yazılır (cops-providers `real::start::start_locked`, `GuardLock`, `ProcScan`); burada yalnız sözleşme.
+use crate::obj;
 use crate::{Call, Plan, Proc};
 use cops_state::Json;
+
+const LOCK_SECS: f64 = 60.0;
+const EARLY_DEATH_SECS: &str = "10";
 
 /// `kill_session_and_parent` sonucu (`KillResult`).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -57,6 +61,10 @@ pub trait Host {
     /// Adopt kaydı: yalnız açılış BAŞARILI olunca (planlayıcı kaydı önden yazıyor; bağda bölünür).
     fn commit_record(&self, name: &str);
     fn log(&self, event: &str);
+    /// `inst_mod.get_instance(name) is not None` (taban düşüşünden çıkarır).
+    fn registered(&self, _name: &str) -> bool {
+        false
+    }
 }
 
 /// Uygulayıcı yanıtı: planlayıcının başarı yanıtı + uygulama sonucu.
@@ -65,23 +73,207 @@ pub struct Applied {
     pub reply: Json,
 }
 
-/// `Call::Spawn` günlüğünü çalıştırır (`web._start` kilitli çekirdek). `plan.reply` başarı varsayımıdır; `kind` spawn'dan gelir.
-/// `rec_is_instance`: kayıt instance ise `mark_started` çağrılır. Hata yolları: kilit zaman aşımı, `Refused`, `NoProc`, `DiedEarly`,
-/// güven `unregistered`.
-pub fn apply_start(_h: &dyn Host, _lang: &str, _plan: &Plan, _rec_is_instance: bool) -> Applied {
-    unimplemented!("C5b uygulayıcı: docs/rs-ep-session.md §8")
+fn pair<'a>(a: &'a [(String, String)], k: &str) -> &'a str {
+    a.iter()
+        .find(|(x, _)| x == k)
+        .map(|(_, v)| v.as_str())
+        .unwrap_or("")
 }
 
-/// `Call::Kill` günlüğü: kilit İÇİNDE `_recheck_targets` (yeniden çözüm; `exact` ve belirsizleşme = HİÇBİR ŞEY öldürülmez),
-/// yalnız yeniden çözülen pid'ler, sonra `parent_closed`.
-pub fn apply_stop(_h: &dyn Host, _lang: &str, _plan: &Plan, _name: &str, _exact: bool) -> Applied {
-    unimplemented!("C5c uygulayıcı: docs/rs-ep-session.md §8")
+fn fail(msg: &str) -> Json {
+    obj(vec![("ok", Json::Bool(false)), ("error", Json::from(msg))])
 }
 
-/// new-chat: açılış başarısızsa `forget_instance`; adopt: önce eski oturum kill (+6 sn, recheck), açılış başarılıysa `commit_record`.
-pub fn apply_reopen(_h: &dyn Host, _lang: &str, _plan: &Plan, _adopt: bool) -> Applied {
-    unimplemented!("C5b new-chat/adopt uygulayıcı: docs/rs-ep-session.md §8")
+fn spawn_args(plan: &Plan) -> Option<&[(String, String)]> {
+    plan.calls.iter().find_map(|c| match c {
+        Call::Spawn(a) => Some(a.as_slice()),
+        _ => None,
+    })
 }
 
-#[allow(dead_code)]
-fn _kinds(_: &Call) {}
+/// Kilitli açılış (Python `_start` `with guard_lock` bloğu + sonrası). `Ok(kind)` yalnız `Opened::Yes`; `Err` hazır yanıt.
+fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String, Json> {
+    let name = pair(a, "name");
+    let cli = pair(a, "cli");
+    if let Err(m) = h.lock(LOCK_SECS) {
+        return Err(fail(&m));
+    }
+    let kind = match h.spawn(a) {
+        Ok(k) => k,
+        Err(e) => {
+            let out = match e {
+                SpawnErr::Refused(j) => {
+                    h.log("start_refused");
+                    h.release_quota(name);
+                    j
+                }
+                SpawnErr::Other(m) => fail(&m),
+            };
+            h.unlock();
+            return Err(out);
+        }
+    };
+    let trust = if cli == "claude" {
+        h.trust(name, !pair(a, "cwd").is_empty())
+    } else {
+        "none".to_string()
+    };
+    let opened = h.wait_open(name);
+    h.unlock();
+    let e = |k: &str, extra: &[(&str, &str)]| {
+        let mut args = vec![("name", name), ("kind", kind.as_str())];
+        args.extend_from_slice(extra);
+        crate::err_in(lang, k, &args)
+    };
+    if trust == "unregistered" {
+        return Err(e("start_trust_unregistered", &[]));
+    }
+    match opened {
+        Opened::DiedEarly => {
+            h.release_quota(name);
+            Err(e("start_died_early", &[("secs", EARLY_DEATH_SECS)]))
+        }
+        Opened::NoProc => {
+            h.release_quota(name);
+            Err(e("start_no_proc", &[]))
+        }
+        Opened::Yes => Ok(kind.clone()),
+    }
+}
+
+fn kind_reply(kind: &str) -> Json {
+    obj(vec![("ok", Json::Bool(true)), ("kind", Json::from(kind))])
+}
+
+/// `Call::Spawn` günlüğünü çalıştırır (`web._start` kilitli çekirdeği). `rec_is_instance`: başarıda `mark_started`.
+pub fn apply_start(h: &dyn Host, lang: &str, plan: &Plan, rec_is_instance: bool) -> Applied {
+    let Some(a) = spawn_args(plan) else {
+        return Applied {
+            reply: plan.reply.clone(),
+        };
+    };
+    let reply = match run_spawn(h, lang, a) {
+        Ok(kind) => {
+            if rec_is_instance {
+                h.mark_started(
+                    pair(a, "name"),
+                    pair(a, "cli"),
+                    pair(a, "model"),
+                    pair(a, "permission_mode"),
+                    pair(a, "effort"),
+                );
+            }
+            kind_reply(&kind)
+        }
+        Err(j) => j,
+    };
+    Applied { reply }
+}
+
+/// Kilit İÇİ yeniden çözüm (`_recheck_targets`): `None` = belirsiz ya da (`exact` iken) tam ad yok: HİÇBİR şey öldürülmez.
+fn recheck(h: &dyn Host, name: &str, exact: bool) -> Option<Vec<Proc>> {
+    let now = h.scan();
+    let ex: Vec<Proc> = now.iter().filter(|p| p.name == name).cloned().collect();
+    if !ex.is_empty() {
+        return Some(ex);
+    }
+    if exact {
+        return None;
+    }
+    let base: Vec<Proc> = now
+        .into_iter()
+        .filter(|p| p.base == name && !h.registered(&p.name))
+        .collect();
+    if base.len() > 1 {
+        None
+    } else {
+        Some(base)
+    }
+}
+
+fn kill_word(r: KillResult) -> &'static str {
+    match r {
+        KillResult::Clean => "clean",
+        KillResult::Forced => "forced",
+        KillResult::AlreadyDead => "already_dead",
+    }
+}
+
+/// `_stop` kilitli kısmı: kilit içi yeniden çözüm, yalnız yeniden çözülen pid'ler `kill`, kilit sonrası `parent_closed`.
+pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool) -> Applied {
+    if let Err(m) = h.lock(LOCK_SECS) {
+        return Applied { reply: fail(&m) };
+    }
+    let Some(procs) = recheck(h, name, exact) else {
+        h.unlock();
+        let cands: Vec<String> = plan
+            .calls
+            .iter()
+            .filter_map(|c| {
+                if let Call::Kill { name, .. } = c {
+                    Some(name.clone())
+                } else {
+                    None
+                }
+            })
+            .collect();
+        return Applied {
+            reply: crate::err_in(
+                lang,
+                "ambiguous_name",
+                &[("name", name), ("candidates", &cands.join(", "))],
+            ),
+        };
+    };
+    let results: Vec<Json> = procs
+        .iter()
+        .map(|p| Json::from(kill_word(h.kill(p.pid, &p.name))))
+        .collect();
+    h.unlock();
+    for p in &procs {
+        h.parent_closed(&p.name);
+    }
+    Applied {
+        reply: obj(vec![
+            ("ok", Json::Bool(true)),
+            ("result", Json::Array(results)),
+        ]),
+    }
+}
+
+/// new-chat/adopt: adopt'ta eski oturum yalnız taramada AYNI ad+pid ile görünüyorsa öldürülür; açılış başarısızsa new-chat
+/// `forget_instance`, adopt kaydı YAZMAZ; adopt başarıda `commit_record`.
+pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, adopt: bool) -> Applied {
+    let Some(a) = spawn_args(plan) else {
+        return Applied {
+            reply: plan.reply.clone(),
+        };
+    };
+    let name = pair(a, "name");
+    if adopt {
+        let now = h.scan();
+        for c in &plan.calls {
+            if let Call::Kill { pid, name: n } = c {
+                if now.iter().any(|p| p.pid == *pid && &p.name == n) {
+                    h.kill(*pid, n);
+                }
+            }
+        }
+    }
+    match run_spawn(h, lang, a) {
+        Ok(kind) => {
+            if adopt {
+                h.commit_record(name);
+            }
+            Applied {
+                reply: kind_reply(&kind),
+            }
+        }
+        Err(j) => {
+            if !adopt {
+                h.forget_instance(name);
+            }
+            Applied { reply: j }
+        }
+    }
+}

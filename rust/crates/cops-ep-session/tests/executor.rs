@@ -1,5 +1,5 @@
 //! C5b/C5c UYGULAYICI kırmızı testleri (sahte `Host`, sahte saat; GERÇEK süreç/tmux/canlı dizin/8765/28765 YOK).
-//! `#[ignore]`: `apply_*` henüz `unimplemented!`. Kırmızıyı görmek: `cargo test -p cops-ep-session --test executor -- --ignored`.
+//! 6 Ara: uygulayıcı yazıldı, testler YEŞİL.
 //! Sözleşme: docs/rs-ep-session.md §8. Python karşılığı: web.py `_start` (2214), `_stop` (2332), `_recheck_targets` (525).
 use cops_ep_session::{
     apply_reopen, apply_start, apply_stop, Call, Host, KillResult, Opened, Plan, Proc, SpawnErr,
@@ -148,7 +148,6 @@ fn is_ok(j: &Json) -> bool {
 // ---- C5b start ----
 
 #[test]
-#[ignore]
 fn start_ok_sirasi_kilit_spawn_guven_bekle_mark_started_kilit_bosalir() {
     let h = Fake::new();
     let r = apply_start(&h, "tr", &spawn_plan("acik", "claude"), true).reply;
@@ -169,7 +168,6 @@ fn start_ok_sirasi_kilit_spawn_guven_bekle_mark_started_kilit_bosalir() {
 }
 
 #[test]
-#[ignore]
 fn guven_diyalogu_yalniz_claude_icin() {
     let h = Fake::new();
     let _ = apply_start(&h, "tr", &spawn_plan("x", "codex"), false);
@@ -177,7 +175,6 @@ fn guven_diyalogu_yalniz_claude_icin() {
 }
 
 #[test]
-#[ignore]
 fn blueprint_baslatmada_mark_started_yok() {
     let h = Fake::new();
     let _ = apply_start(&h, "tr", &spawn_plan("acik", "claude"), false);
@@ -185,7 +182,6 @@ fn blueprint_baslatmada_mark_started_yok() {
 }
 
 #[test]
-#[ignore]
 fn kilit_zaman_asimi_spawn_denenmez() {
     let mut h = Fake::new();
     h.lock_err = Some("guard lock timeout".into());
@@ -196,7 +192,6 @@ fn kilit_zaman_asimi_spawn_denenmez() {
 }
 
 #[test]
-#[ignore]
 fn spawn_reddi_kota_geri_verilir_ve_kilit_birakilir() {
     let h = Fake::new();
     *h.spawn.borrow_mut() = Err(SpawnErr::Refused(
@@ -216,7 +211,6 @@ fn spawn_reddi_kota_geri_verilir_ve_kilit_birakilir() {
 }
 
 #[test]
-#[ignore]
 fn belirmeyen_oturum_no_proc_kota_geri_mark_started_yok() {
     let mut h = Fake::new();
     h.open = Opened::NoProc;
@@ -229,7 +223,6 @@ fn belirmeyen_oturum_no_proc_kota_geri_mark_started_yok() {
 }
 
 #[test]
-#[ignore]
 fn erken_olum_ayri_hata_ve_kota_geri() {
     let mut h = Fake::new();
     h.open = Opened::DiedEarly;
@@ -249,7 +242,6 @@ fn erken_olum_ayri_hata_ve_kota_geri() {
 }
 
 #[test]
-#[ignore]
 fn guven_kayitsiz_ozel_hata_kota_dokunulmaz() {
     let mut h = Fake::new();
     h.trust = "unregistered".into();
@@ -279,7 +271,6 @@ fn stop_plan(pids: &[(&str, u32)]) -> Plan {
 }
 
 #[test]
-#[ignore]
 fn stop_kilit_icinde_yeniden_cozer_ve_yalniz_cozulen_pid_olur() {
     let h = Fake::new();
     // planlama anında pid 100; kilit içinde AYNI adla pid 200 (yeniden kullanım): 100 ÖLDÜRÜLMEZ, 200 öldürülür
@@ -294,7 +285,6 @@ fn stop_kilit_icinde_yeniden_cozer_ve_yalniz_cozulen_pid_olur() {
 }
 
 #[test]
-#[ignore]
 fn stop_hedef_gitmisse_kimse_olmez_ok_bos_sonuc() {
     let h = Fake::new(); // scan boş
     let r = apply_stop(&h, "tr", &stop_plan(&[("acik", 100)]), "acik", false).reply;
@@ -303,7 +293,6 @@ fn stop_hedef_gitmisse_kimse_olmez_ok_bos_sonuc() {
 }
 
 #[test]
-#[ignore]
 fn stop_belirsizlesirse_hicbir_sey_olmez() {
     let h = Fake::new();
     // iki taban adaşı: ne tam ad ne tek taban => ambiguous
@@ -325,7 +314,6 @@ fn stop_belirsizlesirse_hicbir_sey_olmez() {
 }
 
 #[test]
-#[ignore]
 fn stop_exact_tam_ad_degilse_kill_yok() {
     let h = Fake::new();
     *h.scans.borrow_mut() = vec![vec![{
@@ -339,7 +327,6 @@ fn stop_exact_tam_ad_degilse_kill_yok() {
 }
 
 #[test]
-#[ignore]
 fn stop_kilit_zaman_asimi_kill_yok() {
     let mut h = Fake::new();
     h.lock_err = Some("guard lock timeout".into());
@@ -351,7 +338,6 @@ fn stop_kilit_zaman_asimi_kill_yok() {
 // ---- new-chat / adopt ----
 
 #[test]
-#[ignore]
 fn new_chat_acilis_basarisiz_forget_instance() {
     let mut h = Fake::new();
     h.open = Opened::NoProc;
@@ -361,7 +347,6 @@ fn new_chat_acilis_basarisiz_forget_instance() {
 }
 
 #[test]
-#[ignore]
 fn adopt_kayit_yalniz_acilistan_sonra_yazilir() {
     let ok = Fake::new();
     let _ = apply_reopen(&ok, "tr", &spawn_plan("acik", "claude"), true);

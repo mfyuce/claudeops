@@ -115,7 +115,12 @@ pub(crate) fn io_err(e: impl std::fmt::Display) -> Plan {
 
 /// `_err(lang, key, **kw)`.
 pub(crate) fn err(c: &Ctx, key: &str, args: &[(&str, &str)]) -> Json {
-    cops_ep_registry::err::err(c.lang, key, args).unwrap_or_else(|e| {
+    err_in(c.lang, key, args)
+}
+
+/// `_err` dil adıyla (uygulayıcı `Ctx` taşımaz).
+pub(crate) fn err_in(lang: &str, key: &str, args: &[(&str, &str)]) -> Json {
+    cops_ep_registry::err::err(lang, key, args).unwrap_or_else(|e| {
         obj(vec![
             ("ok", Json::Bool(false)),
             ("error", Json::from(format!("{e:?}"))),
