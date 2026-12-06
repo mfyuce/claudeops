@@ -255,3 +255,22 @@ Python hata düzeltmesi: byok bool maske yankısı gerçek anahtarı ezmesin (`p
 **Sıradaki:** C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`); C6a canlıya copsdev S1 ile.
 
 **C7 dilim 1 (aynı oturum):** `rust/crates/cops-periodic` `schedule.rs` (`parse_cron`/`cron_due`/`is_due` saf, Python'a 10 000 girdilik parite, üç saat dilimi); canlı etkisi YOK. Ayrıntı ve sıradaki dilimler `docs/rs-periodic.md`. Dörtlünün kendisi (durum tablosu + `/api/periodic` + iş başına devir) sonraki oturum işi.
+
+## Devir 6 Ara 20:00 (rsproc, Sonnet 5.5 -> yeni rsproc)
+
+Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`). Planlar `docs/rust-wave3-plan.md`, `docs/rust-cli-inventory.md` (-prv, ana checkout).
+
+**Bitenler (sha):**
+- CLI-1 tamam: `cache` `e1bf0e19`, `ucli-cost` `2ea59fd1`, `routing show` `36f9580e`, `db status|export` `d583668a` (parite `tests/cli1_parity.rs`, eşleme `docs/rs-cli.md`).
+- C0 `d9762050` birleşik (`1bee029a`).
+- C6a ayar yazımı `86cc310d` (`cops-ep-settings`, etkinleştirme `front_settings_local`, `docs/rs-ep-settings.md`); Python düzeltmesi `a5bfa3b2` (byok bool maske yankısı gerçek anahtarı ezmesin).
+- C7 dilim 1 zamanlama çekirdeği `cedd4552` + clippy düzeltmesi `2776ff98` (`cops-periodic`, canlı etkisi yok, `docs/rs-periodic.md`).
+- Hiçbiri canlıda değil: copsdev birleştirme maddesi TODO.md'de (2776ff98).
+
+**Sıradaki iş:** C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`): önce Rust'ta SQLite durum tablosu (Python `periodic_state` devir anında bir kez içe alınır), sonra `/api/periodic` GET+POST Rust'a (C0 kancası), sonra iş başına devir (Python'da `enabled=false` + Rust kaydı açık; aynı dakikada çift koşu olmasın). Sıra ve riskler `docs/rs-periodic.md`.
+
+**Bekleyenler:** `periodic list` C7'ye (iş varsayılanları Python `JOBS`'ta); `stuck` ayrı iş (meşgul tespiti, sahip diyaloğu, 4 sağlayıcı son-mesaj rolü); C6a canlıda "ayar değiştir -> gecikmeli yansıma" elle denenecek (Rust'ın Python `notify_status_changed` kanalı yok, en geç 30 sn); Python tam paket ve `cops-cli` tam kapısı C6a/C7 sonrası yeniden koşulmadı (copsdev birleştirmede koşar).
+
+**Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık HOME/CLAUDEOPS_DIR); token argv'ye girmez; byok/gizli değer log'a ve yanıta girmez, maske gerçek anahtarı ezmez; Python'a özellik yazma (yalnız hata düzeltmesi, ayrı `fix` commit'i; `feat` commit'i `py/` altında `.py` büyütemez); yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; `disk_clean`/git yazan işler dörtlüden sonra; Fable cila yok; commit'e `Claude-Session` satırı YAZILMAZ; `docs/rust-*.md` (-prv) public repoya add edilmez (blanket `git add -A` yok, açık yol).
+
+**Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc`. `cargo fmt --all --check`, `cargo clippy -p <crate> --all-targets -- -D warnings` (clippy hatasıyla commit etme: `&&` zinciri), `cargo test --no-fail-fast -p <crate>`; `cops-cli` py_parity ~4 dk arka planda. İş bitince `rm -rf ~/.cargo-target/rs-proc`; disk %92-93'te yeni derleme yok. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote.
