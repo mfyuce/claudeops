@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 636 | 170 | 466 | 0 |
-| test durumu (165 dosya) | 2094 | 131 | 1963 | 0 |
+| test durumu (166 dosya) | 2099 | 131 | 1968 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -2637,6 +2637,16 @@ Yok.
 | `test_steward_remote_facts.py::TestClient.test_facts_missing_for_a_session_falls_back_to_term_chat` | 261 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür) ve uzak olgu ucu. İz: T10 (değnekçi); T5 (federasyon) |
 | `test_steward_remote_facts.py::TestClient.test_old_host_keeps_a1_behavior` | 267 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür) ve uzak olgu ucu. İz: T10 (değnekçi); T5 (federasyon) |
 | `test_steward_remote_facts.py::TestClient.test_enriched_view_clears_subagent_unknown` | 274 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür) ve uzak olgu ucu. İz: T10 (değnekçi); T5 (federasyon) |
+
+### `py/tests/test_steward_summary_stamp.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_steward_summary_stamp.py::SummaryStampTest.test_external_ideas_write_refreshes_cache` | 27 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_summary_stamp.py::SummaryStampTest.test_external_questions_write_refreshes_cache` | 33 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_summary_stamp.py::SummaryStampTest.test_unchanged_docs_keep_cache` | 38 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_summary_stamp.py::SummaryStampTest.test_mtime_change_alone_refreshes` | 42 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
+| `test_steward_summary_stamp.py::SummaryStampDbTest.test_db_row_write_refreshes_cache_without_invalidate` | 64 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi) |
 
 ### `py/tests/test_steward_ucli_idle.py`
 

@@ -1087,6 +1087,7 @@ FILES = {
     "steward_job_gate_and_qcap": (_STEW, T10),
     "steward_main_model": (_STEW, T10),
     "steward_manual_adopt": (_STEW, T10),
+    "steward_summary_stamp": (_STEW, T10),
     "steward_open_dialog": (_STEW, f"{T10}; {T1}"),
     "steward_owned": (_STEW, T10),
     "steward_remote_facts": (_STEW + " ve uzak olgu ucu", f"{T10}; {T5}"),
@@ -1612,6 +1613,7 @@ steward_http:55:d144bd3c53
 steward_job_gate_and_qcap:17:3a0173c206
 steward_main_model:18:294486bc99
 steward_manual_adopt:52:ede91faa89
+steward_summary_stamp:5:1c6041bfc5
 steward_open_dialog:16:cb4f15474e
 steward_owned:17:c39a25372d
 steward_remote_facts:19:8999b83aa6

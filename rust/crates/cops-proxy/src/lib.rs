@@ -127,6 +127,7 @@ pub struct Proxy {
     routes: Option<Arc<dyn gate::RouteHook>>,
     event_sink: Option<Arc<dyn gate::EventSink>>,
     forward_filter: Option<Arc<dyn gate::ForwardFilter>>,
+    waker: Option<Arc<dyn gate::WakeSink>>,
     ws_tickets: Option<(Arc<ws_ticket::TicketStore>, cops_auth::Token)>,
     mounts: Option<MountCfg>,
     metrics: Option<MetricsCfg>,
@@ -765,6 +766,7 @@ impl Proxy {
             routes: None,
             event_sink: None,
             forward_filter: None,
+            waker: None,
             ws_tickets: None,
             mounts: None,
             metrics: None,
@@ -837,6 +839,57 @@ impl Proxy {
                 me
             }
         }
+    }
+
+    /// C3: Python'a aktarılan başarılı mutasyon POST'larında `/ws` yayınını uyandır (bkz. [`gate::WakeSink`]). Proxy paylaşılmışsa
+    /// değişmeden döner ve günlüğe yazar.
+    pub fn with_waker(self: Arc<Self>, w: Arc<dyn gate::WakeSink>) -> Arc<Self> {
+        match Arc::try_unwrap(self) {
+            Ok(me) => Arc::new(Proxy {
+                waker: Some(w),
+                ..me
+            }),
+            Err(me) => {
+                eprintln!("copsd: with_waker: vekil paylaşılmış, uyandırıcı takılmadı");
+                me
+            }
+        }
+    }
+
+    /// C3: uygun Python yanıtını (POST, 200, JSON, gövde <= [`gate::WAKE_BODY_LIMIT`] ve uzunluğu başlıkta) tamponlayıp `ok`
+    /// değerine bakar; gövde istemciye AYNEN gider. Diğer her yanıt dokunulmadan (akışlı) geçer.
+    async fn wake_after(&self, method: &str, path: &str, r: Response<Body>) -> Response<Body> {
+        let Some(w) = &self.waker else { return r };
+        let json = r
+            .headers()
+            .get(CONTENT_TYPE)
+            .and_then(|v| v.to_str().ok())
+            .is_some_and(|v| v.to_ascii_lowercase().starts_with("application/json"));
+        let len = r
+            .headers()
+            .get(CONTENT_LENGTH)
+            .and_then(|v| v.to_str().ok())
+            .and_then(|v| v.parse::<usize>().ok());
+        if method != "POST"
+            || r.status() != StatusCode::OK
+            || !json
+            || !len.is_some_and(|l| l <= gate::WAKE_BODY_LIMIT)
+            || !gate::wake_path(path)
+        {
+            return r;
+        }
+        let (parts, body) = r.into_parts();
+        let bytes = match body.collect().await {
+            Ok(c) => c.to_bytes(),
+            Err(e) => return err(StatusCode::BAD_GATEWAY, &format!("upstream: {e}")),
+        };
+        if gate::body_is_ok(&bytes) {
+            w.wake();
+        }
+        let full = http_body_util::Full::new(bytes)
+            .map_err(|n| match n {})
+            .boxed();
+        Response::from_parts(parts, full)
     }
 
     /// Rust'ın kendisinin cevapladığı uç kancasını tak (enterprise `/api/auth/*`, A6b-2; [`gate::RouteHook`]). Takılmazsa ya da
@@ -1507,6 +1560,7 @@ impl Proxy {
             routes: None,
             event_sink: None,
             forward_filter: None,
+            waker: None,
             ws_tickets: None,
             mounts: None,
             metrics: None,
@@ -1733,6 +1787,7 @@ impl Proxy {
             .map(|p| p.as_str().to_string())
             .unwrap_or_else(|| "/".into());
         let mut r = self.forward(req, self.upstream, &pq).await;
+        r = self.wake_after(&method, &path, r).await;
         if r.extensions().get::<Generated>().is_some() {
             harden(r.headers_mut());
         }

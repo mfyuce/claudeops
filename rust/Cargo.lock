@@ -313,11 +313,13 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-state",
+ "cops-ep-term",
  "cops-procscan",
  "cops-providers",
  "cops-proxy",
  "cops-state",
  "cops-tmux",
+ "futures-util",
  "indexmap",
  "libc",
  "regex",
@@ -325,6 +327,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tokio-tungstenite",
 ]
 
 [[package]]
