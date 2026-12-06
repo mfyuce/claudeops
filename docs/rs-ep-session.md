@@ -101,3 +101,11 @@ Saat: `Clock` sahte (5 sn kesintisiz, 10 sn erken ölüm, 25 sn bekleme, 60 sn k
 **Sınırlar / sıra:** (a) trust diyaloğu + kill Rust portu (rs/proc ya da rs/tmux ile çakışmamak için cops'a danışılır); (b) `Plan.record`
 bölünmesi; (c) copsd bağı: `front_force_proxy` önekleri §6, C5a 7 gün temiz olmadan YOK. Testler 15 (start 8, stop 5, reopen 2);
 hepsi `#[ignore]` kırmızı, uygulayıcı yazılınca kalkar.
+
+## 9. Kapanış parçaları (6 Ara 22:xx): trust, kill, adopt, geri alma
+
+- `trust.rs` (Python `trust_dialog.handle` portu; `TrustIo` enjekte; Python ile aynı örnek metinlerde `is_trust_dialog/yes_option/yes_moves` aynı sonuç) ve `kill.rs` (`kill_session`, `kill_session_and_parent`; `Os` + `Env` arkasında). Gerçek `LibcOs` sinyalden HEMEN önce `ProcFs::verify` (starttime + uid) ister; clippy.toml yasağına tek gerekçeli `allow`. `Env` (tmux `kill-session -t =ad`, dış pencereler, `bg_pid`, `tmux_backed`) copsd bağında uygulanır: hedefler hep TAM ad.
+- Python farkı: `AccessDenied` kaçışı (temizlik sonrası çağırana fırlatma) Rust'ta `already_dead`e çevrilir; çağıran bunu yutuyordu zaten.
+- `Plan.undo` (`Undo::Instance|Roster`): `plan_adopt` kaydı önden yazmaya DEVAM eder (dosya parite testleri bayt bayt), açılış başarısızsa `apply_adopt` geri alır (`forget_instance` / `forget_roster_rows`), başarıda `commit_record`. Python kaydı açılıştan sonra yazar: gözlenen son durum aynı.
+- `apply_adopt(host, lang, plan, old_name)`: kuru çalıştırma `Spawn` (eski oturum ölmeden, pay her durumda geri) -> `lock` -> kilit içi `_recheck_targets(old_name)` (belirsiz/boş = hiçbir şey ölmez) -> kill -> herhangi biri `already_dead` değilse 6 sn -> gerçek spawn -> `wait_stable` (adopt'ta erken-ölüm izleme YOK, Python gibi) -> `unlock`.
+- TBD#490: `start_trust_unregistered` kota farkı. Testler: `executor` 19, `kill_trust` 10, parity 3; clippy `-D warnings` + fmt temiz.

@@ -2,7 +2,8 @@
 //! 6 Ara: uygulayıcı yazıldı, testler YEŞİL.
 //! Sözleşme: docs/rs-ep-session.md §8. Python karşılığı: web.py `_start` (2214), `_stop` (2332), `_recheck_targets` (525).
 use cops_ep_session::{
-    apply_reopen, apply_start, apply_stop, Call, Host, KillResult, Opened, Plan, Proc, SpawnErr,
+    apply_adopt, apply_reopen, apply_start, apply_stop, Call, Host, KillResult, Opened, Plan, Proc,
+    SpawnErr, Undo,
 };
 use cops_state::Json;
 use std::cell::RefCell;
@@ -94,6 +95,12 @@ impl Host for Fake {
     fn log(&self, e: &str) {
         self.l(format!("diag {e}"));
     }
+    fn sleep(&self, secs: f64) {
+        self.l(format!("sleep {secs}"));
+    }
+    fn forget_roster_rows(&self, n: &str) {
+        self.l(format!("forget_rows {n}"));
+    }
 }
 
 fn kv(k: &str, v: &str) -> (String, String) {
@@ -116,6 +123,7 @@ fn spawn_plan(name: &str, cli: &str) -> Plan {
         ])],
         reply: serde_json_ok(),
         implemented: true,
+        undo: None,
     }
 }
 
@@ -267,6 +275,7 @@ fn stop_plan(pids: &[(&str, u32)]) -> Plan {
         calls,
         reply: Json::parse(r#"{"ok":true,"result":["clean"]}"#).unwrap(),
         implemented: true,
+        undo: None,
     }
 }
 
@@ -346,19 +355,124 @@ fn new_chat_acilis_basarisiz_forget_instance() {
     assert!(h.log().contains(&"forget acik20261206".to_string()));
 }
 
-#[test]
-fn adopt_kayit_yalniz_acilistan_sonra_yazilir() {
-    let ok = Fake::new();
-    let _ = apply_reopen(&ok, "tr", &spawn_plan("acik", "claude"), true);
-    let l = ok.log();
-    let (c, w) = (
-        l.iter().position(|x| x == "commit acik"),
-        l.iter().position(|x| x == "wait acik"),
-    );
-    assert!(c.is_some() && c > w, "commit açılıştan SONRA: {l:?}");
+fn adopt_plan(undo: Option<Undo>) -> Plan {
+    let mut dry = match &spawn_plan("acik", "claude").calls[0] {
+        Call::Spawn(a) => a.clone(),
+        _ => unreachable!(),
+    };
+    let real = dry.clone();
+    dry.push(kv("dry_run", "True"));
+    Plan {
+        calls: vec![
+            Call::Spawn(dry),
+            Call::Kill {
+                pid: 100,
+                name: "acik".into(),
+            },
+            Call::Spawn(real),
+        ],
+        reply: Json::parse(r#"{"ok":true,"kind":"new","new_name":"acik"}"#).unwrap(),
+        implemented: true,
+        undo,
+    }
+}
 
-    let mut bad = Fake::new();
-    bad.open = Opened::DiedEarly;
-    let _ = apply_reopen(&bad, "tr", &spawn_plan("acik", "claude"), true);
-    assert!(!bad.log().iter().any(|x| x.starts_with("commit")));
+#[test]
+fn adopt_ok_sirasi_kuru_kilit_recheck_oldur_6sn_ac_bekle_kayit() {
+    let h = Fake::new();
+    *h.scans.borrow_mut() = vec![vec![p("acik", 100)]];
+    let r = apply_adopt(
+        &h,
+        "tr",
+        &adopt_plan(Some(Undo::Instance("acik".into()))),
+        "acik",
+    )
+    .reply;
+    assert!(is_ok(&r));
+    assert_eq!(s(&r, "new_name"), "acik");
+    assert_eq!(
+        h.log(),
+        [
+            "spawn acik",
+            "release acik",
+            "lock 60",
+            "kill 100 acik",
+            "sleep 6",
+            "spawn acik",
+            "wait acik",
+            "unlock",
+            "commit acik"
+        ]
+    );
+}
+
+#[test]
+fn adopt_eski_oturum_gittiyse_hicbir_sey_olmaz_kayit_geri_alinir() {
+    let h = Fake::new(); // scan boş
+    let r = apply_adopt(
+        &h,
+        "tr",
+        &adopt_plan(Some(Undo::Roster("acik".into()))),
+        "acik",
+    )
+    .reply;
+    assert!(!is_ok(&r));
+    let l = h.log();
+    assert!(
+        !l.iter()
+            .any(|x| x.starts_with("kill") || x.starts_with("sleep")),
+        "{l:?}"
+    );
+    assert_eq!(
+        l.iter().filter(|x| x.starts_with("spawn")).count(),
+        1,
+        "yalnız kuru çalıştırma: {l:?}"
+    );
+    assert!(l.contains(&"forget_rows acik".to_string()));
+    assert!(l.contains(&"unlock".to_string()));
+}
+
+#[test]
+fn adopt_kuru_calistirma_reddedilirse_eski_oturum_olmez() {
+    let h = Fake::new();
+    *h.spawn.borrow_mut() = Err(SpawnErr::Refused(
+        Json::parse(r#"{"ok":false,"error":"tavan"}"#).unwrap(),
+    ));
+    let r = apply_adopt(&h, "tr", &adopt_plan(None), "acik").reply;
+    assert_eq!(s(&r, "error"), "tavan");
+    let l = h.log();
+    assert!(
+        !l.iter()
+            .any(|x| x.starts_with("lock") || x.starts_with("kill")),
+        "{l:?}"
+    );
+    assert!(l.contains(&"release acik".to_string()));
+}
+
+#[test]
+fn adopt_acilmazsa_kayit_geri_alinir_commit_yok() {
+    let mut h = Fake::new();
+    h.open = Opened::NoProc;
+    *h.scans.borrow_mut() = vec![vec![p("acik", 100)]];
+    let r = apply_adopt(
+        &h,
+        "tr",
+        &adopt_plan(Some(Undo::Instance("acik".into()))),
+        "acik",
+    )
+    .reply;
+    assert!(!is_ok(&r));
+    let l = h.log();
+    assert!(l.contains(&"forget acik".to_string()), "{l:?}");
+    assert!(!l.iter().any(|x| x.starts_with("commit")));
+    assert_eq!(l.iter().filter(|x| *x == "unlock").count(), 1);
+}
+
+#[test]
+fn adopt_kilit_zaman_asimi_kill_yok() {
+    let mut h = Fake::new();
+    h.lock_err = Some("guard lock timeout".into());
+    let r = apply_adopt(&h, "tr", &adopt_plan(None), "acik").reply;
+    assert_eq!(s(&r, "error"), "guard lock timeout");
+    assert!(!h.log().iter().any(|x| x.starts_with("kill")));
 }

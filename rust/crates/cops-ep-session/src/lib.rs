@@ -72,6 +72,18 @@ pub struct Plan {
     pub calls: Vec<Call>,
     pub reply: Json,
     pub implemented: bool,
+    /// Planlayıcının önden yazdığı kaydın geri alma tarifi (adopt: Python kaydı açılıştan SONRA yazar; açılış başarısızsa
+    /// uygulayıcı geri alır, böylece dosya bayt-eşliği korunur ama başarısız açılış kayıt bırakmaz).
+    pub undo: Option<Undo>,
+}
+
+/// Önden yazılan kaydın geri alınışı.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Undo {
+    /// `Instances` kaydı (`forget_instance`).
+    Instance(String),
+    /// roster.tsv + models.tsv'ye eklenen iki satır.
+    Roster(String),
 }
 
 impl Plan {
@@ -80,6 +92,7 @@ impl Plan {
             calls,
             reply,
             implemented: true,
+            undo: None,
         }
     }
     pub(crate) fn stop(reply: Json) -> Plan {
@@ -88,9 +101,11 @@ impl Plan {
 }
 
 mod exec;
+pub mod kill;
 mod ops;
+pub mod trust;
 pub use exec::{
-    apply_reopen, apply_start, apply_stop, Applied, Host, KillResult, Opened, SpawnErr,
+    apply_adopt, apply_reopen, apply_start, apply_stop, Applied, Host, KillResult, Opened, SpawnErr,
 };
 pub use ops::{plan_adopt, plan_compact, plan_handover, plan_new_chat};
 
@@ -365,6 +380,7 @@ fn stop_instance(c: &Ctx, name: &str) -> Plan {
 }
 
 /// Close/retire ortak başı: `Ok(hedefler)` ya da erken yanıt.
+#[allow(clippy::result_large_err)] // Plan (undo alanıyla) büyük; Err yolu nadir, kutulamak çağıranları bozar
 fn lifecycle(c: &Ctx, name: &str, retire: bool) -> Result<Vec<Live>, Plan> {
     let fleet = Roster::new(c.docs).fleet_status().map_err(io_err)?;
     let Some(info) = fleet.get(name) else {
