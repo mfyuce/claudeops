@@ -322,9 +322,11 @@ dependencies = [
 name = "cops-ep-term"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-state",
  "cops-procscan",
+ "cops-providers",
  "cops-proxy",
  "cops-state",
  "cops-tmux",

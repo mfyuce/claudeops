@@ -377,6 +377,8 @@ impl WsSession for TermSession {
                             live.last_rx = Instant::now();
                         }
                         _ = tokio::time::sleep_until(deadline) => break,
+                        // C2: yazma ucu girdiyi pane'e iletti: bekleme süresini doldurmadan hemen yokla
+                        _ = cfg.term.activity().notified() => break,
                     }
                 }
             }

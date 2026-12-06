@@ -17,6 +17,7 @@ pub mod frame;
 pub mod lite;
 pub mod mode;
 pub mod resolve;
+pub mod write;
 pub mod ws;
 
 use cops_auth::authz::{BoxFut, RequestView};
@@ -96,20 +97,35 @@ pub struct Term {
     probe: Box<dyn Probe>,
     tmux: Tmux,
     cache: Resolver,
+    /// C2: `input_id` tekrar-teslim tablosu (yazma uçları).
+    dedup: write::Dedup,
+    /// C2: yazma sonrası `/ws/term` döngülerini bekleme süresini doldurmadan uyandırır (Python `notify_term_activity`).
+    activity: tokio::sync::Notify,
 }
 
 impl Term {
     pub fn new(probe: Box<dyn Probe>, tmux: Tmux) -> Arc<Term> {
-        Arc::new(Term {
-            probe,
-            tmux,
-            cache: Resolver::default(),
-        })
+        Term::with_resolver(probe, tmux, Resolver::default())
     }
 
     /// Önbellek süresi testler için.
     pub fn with_resolver(probe: Box<dyn Probe>, tmux: Tmux, cache: Resolver) -> Arc<Term> {
-        Arc::new(Term { probe, tmux, cache })
+        Arc::new(Term {
+            probe,
+            tmux,
+            cache,
+            dedup: write::Dedup::default(),
+            activity: tokio::sync::Notify::new(),
+        })
+    }
+
+    /// Girdi pane'e gitti: izleyen `/ws/term` döngüleri hemen yoklasın.
+    pub fn notify_activity(&self) {
+        self.activity.notify_waiters();
+    }
+
+    pub fn activity(&self) -> &tokio::sync::Notify {
+        &self.activity
     }
 
     pub fn tmux(&self) -> &Tmux {

@@ -915,3 +915,18 @@ Denenmeyen: Rust yolu canlı CLI ekranında; Ctrl+Space; panelden uçtan uca (`/
 1. Birleştirme SONRASI (copsd bu crate'i kullanınca, bu dalda yapılamaz): `set_swallow_hook` copsd günlüğüne bağlanmalı (yoksa yutulan hatalar stderr'e, yani servis günlüğüne gider).
 2. Rust'a taşınan otomatik göndericiler (değnekçi `_send`, devir, compact, orkestrasyon) `MaskUnknown`u "send failed"ten ayrı göstermeli (T10/T4). `cops-providers` `Pane` (canlı model/effort geçişi, başıboş diyalog) YAPILDI; henüz taşınmayan göndericiler için açık.
 3. Canlıya alırken: web restart + uzak deploy (eski sürümdeki uzak panel `auto` alanını yok sayar). yuhem tmux 3.0a'da ham tuş yolu canlı denenmedi (yalnız kaynak okundu): deploy sonrası panelden o host'ta bir oturuma yazıp Backspace/Esc/ok/Ctrl-C bak.
+
+## Devir 6 Ara (rstmux, bağlam 307K)
+
+**Bitenler (dal `rs/tmux`, iki remote: `origin`, `gitlab`)**
+- C0 `d9762050`: `RouteTable::post`, `LocalAuth::decide_body`, `may_pass_body`/`handle_or_pass_body` (gövde tamponlu Python'a yeniden iletim), `event_for` + `EventSink` (K5), `cops-parity` yan etki karşılaştırıcısı (`effects.rs`). Canlı davranış değişmez.
+- C2 `17ae9eca`: `POST /api/term/input|key|raw|resize|set-mode` yerel dal, tek kullanıcı (`cops-ep-term/src/write.rs`), `/ws/term` uyandırması, `endpoints.json`a 14 parite isteği, `docs/rs-ep-term.md` C2 bölümü. Kapı: fmt, clippy `-D warnings`, `cargo test --workspace` (185 sonuç, 0 hata, yeniden koşuyla doğrulandı), dört eşleme `--check` temiz. Y6 kuru koşu (`tests/write_parity.rs`) Python ile bayt bayt eşit.
+- TODO'ya copsdev birleştirme maddesi eklendi (ana checkout `TODO.md`).
+
+**Sıradaki (plan `docs/rust-wave3-plan.md` §3-4)**: B3a-2 (copsdev'in enterprise rev yükseltmesine bağlı, imzacı), C2b (`interval`li mirror `/ws/term` Rust'a), C6b (dosyalar: `/api/files/ticket`, `/readfile/<bilet>`, `/api/files/upload`), C6d (`/ws/desktop`, `/desktop/*.js`, `/api/desktop/start|stop`). Önce `git fetch --all`, `origin/main`i al.
+
+**Bilinen eksikler**: tmux 3.0a'da Y6 koşulmadı (yalnız 3.2a); `set-mode` BTab döngüsünün başarı yolu gerçek claude TUI ile sınanmadı (yalnız hata dalları paritede); `auto:true` ve `exact:true` Python'da (`open_dialog_reason` Rust'ta yok); `term_dedup` SIGHUP devrinde iki tablo arası çift yazım penceresi (kabul edilen risk); Rust `/ws/term` Python'un 3 sn hızlı yoklama patlamasını yapmaz; C0'ın enterprise `EventSink` uygulaması ve copsd-ent e2e (`run_auth_on/shadow`) copsdev rev yükseltmesini bekliyor; canlıda başsız tarayıcı yazma + yankı ve telefon genişliği denetimi henüz yok (S2 ilk açılışı sahibin açık sekmesinde).
+
+**Yasaklar**: `py/**` (Y3), canlı servis restart'ı ve `~/.claude/claudeops/bin` (copsdev), başka izin crate'i, `cops-proxy/**` C0 dışında, `pkill`, PID/süreç ağacıyla öldürme, gerçek filo tmux soketine (`-L cops`) test isteği, onay satırı yazmak. Test kodunda `\;` için Bash aracı değil Write/Edit kullan.
+
+**Kapı/derleme**: `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_TARGET_DIR=~/.cargo-target/rs-tmux`; kapı = `cargo fmt --all`, `cargo clippy --workspace --all-targets -- -D warnings`, `cargo test --workspace --no-fail-fast`, dört eşleme (`cops-steward-core/parity/map.py`, `cops-procscan/parity/mapping.py`, `cops-review-core/tests/py/map_table.py <rev-report>`, `cops-hosts/tools/mapping.py`, hepsi `--check`); günlükler hedef dizin altında, `/tmp` dışında. Aynı kapı betiğini iki kez PARALEL başlatma (günlükler ezilir). Çalışma bitince hedef silinir (disk %92-93); %93'te yeni derleme yok. Hedef şu an silindi.
