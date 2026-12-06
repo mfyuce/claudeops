@@ -345,6 +345,24 @@ girmeden başlamaz. Bu bölüm yalnız plandır; kod yok.
   yazımı) ya da sahip bütçeyi `VmRSS` 150 MB'a gevşetmeli (Python panel 700+ MB; net kazanç var, TBD).
 - Geri dönüş anahtarı: `~/.claude/claudeops/front_status_local` (yoksa kapalı) + `claudeops-front` restart.
 
+## 12. RSS nedeni bulundu ve giderildi (6 Ara 17:5x, rsstate)
+
+Ölçüm: `rust/crates/cops-ep-status/examples/rss_probe.rs` (gerçek durum dizinini SALT okur, sahte Python dilimiyle
+`StatusHook`u 4 kez koşar; `DIST=<repo>/py/webui/dist`). Bulgu `valgrind --tool=massif` (`CARGO_PROFILE_RELEASE_STRIP=false`)
+ile: zirve yığının %100'ü `periodic::load_state` -> `statedocs::read_file` (19,5 MB dosya baytı) + `Json::parse` ağacı.
+- **Neden:** `periodic_state.json` canlıda 19,5 MB; 18,4 MB'ı `chat_backup.manifest` (başka işin kaydı). `/api/status` yalnız
+  `orphan_watch` + `disk_clean` ister ama `orphan_summary` ve `disk_summary` belgeyi İKİ KEZ, tamamını ağaca çeviriyordu
+  (istek başına ~60 MB ağaç + 19 MB bayt, x2). glibc arenaları serbest bırakılan belleği süreçte tuttuğu için `RssAnon` düşmüyordu.
+- **Düzeltme:** `topkeys.rs` dosyayı 64 KB parçalarla akıtır, istenmeyen üst düzey değerleri ağaç kurmadan atlar, yalnız
+  istenenleri `Json::parse_lossy` ile okur; sonuç dosya imzasına (ino, mtime, boyut) göre önbelleklenir. Akış yolu yapıyı
+  doğrulayamazsa (yok/yarım/UTF-8 değil/üst düzey nesne değil) ESKİ tam ayrıştırmaya düşer. Bilinen fark: ATLANAN değerin iç
+  sözdizimi (`nul` gibi) doğrulanmaz; Python yazıcısı geçerli JSON yazdığı için kabul edildi.
+- **Sonuç (aynı ölçüm, release):** VmHWM 142,7 MB -> 30,8 MB; kararlı `VmRSS` 130,7 -> 25,0 MB; `RssAnon` 121,9 -> 16,2 MB
+  (20 MB `RssAnon` bütçesi TUTUYOR; `VmRSS` 20 MB'ın üstünde: dosya sayfaları 8,8 MB, ikili 11 MB). 4 istekte artış yok.
+- Kök neden Python tarafında da var: `chat_backup.manifest` durum belgesine yazılmamalı (18 MB; Python her `load_state` çağrısında
+  okur). Ayrı iş (TODO: copsdev/Python `periodic` manifest'i ayrı dosyaya).
+- Açık kalan: kalan 16 MB `RssAnon` kalem dökümü ölçülmedi (B3b başlarken `rss_probe` ile bakılacak).
+
 ### 11.1 Karar ve canlı açılış (6 Ara 17:2x-18:2x, sahip kararı, copsdev)
 
 Sahip: bellek bütçesi `VmRSS` 150 MB; `/api/status` ŞİMDİ açılsın, rsstate paralelde belleği düşürecek.
@@ -354,3 +372,83 @@ Sahip: bellek bütçesi `VmRSS` 150 MB; `/api/status` ŞİMDİ açılsın, rssta
   dosya açık bırakıldı). Başsız Chrome paneli yükledi (HTML+script), oturum satırı sayımı yapılmadı.
 - Sonra çekirdek `6fbefd9c` (rs/stew + rs/prov) ile yeniden dağıtımda dosya kaldı (VmRSS ilk dakikada 92 MB).
 - Geri dönüş: `rm ~/.claude/claudeops/front_status_local` + `claudeops-front` restart.
+
+## 13. B3b-0 ölçüm ve B3b-1 gölge yoklayıcı (6 Ara 18:5x-19:3x, rsstate)
+
+### 13.1 B3b-0: şimdiki poller maliyeti (canlı, salt okuma; iki host: yuhem, ulak_31)
+- Kademe: ikisi de **ws** (gRPC yok). Push kare aralığı ort. 2,3-2,5 sn, kare boyu 25,6 KB (yuhem, 17 oturum) ve 31,9 KB
+  (ulak_31, 24 oturum). Python kare başına `_parse_ws_status_frame` + `_finalize_remote_result` CPU 0,76-0,86 ms
+  => iki host için toplam ~0,7 ms/sn (**çekirdeğin %0,07'si**). `_record_poll_result` 0,05 ms. Poller CPU'su ihmal edilebilir:
+  B3b'nin kazancı CPU değil, `/api/status` uzak birleştirmesi ve `/ws` yayınını Rust'a taşımanın ön koşulu olması.
+- REST yedeği (WS düşünce): `/api/status` tek istek 0,6-0,9 sn (loopback yönlendirmeli tünel), 25-32 KB; host'lar eşzamanlı.
+- `_cache` verisi: host başına ~30 KB JSON (iki host ~60 KB). RSS etkisi ihmal edilebilir.
+- `hosts.json` yazarları: yalnız kullanıcı eylemleri (`add/update/remove`, `hosts.py:377,411,422`) ve adres terfisi
+  (`promote_base_url`, kalıcı yazım). Poller kendiliğinden yazmıyor (dosya mtime'ı saatlerce eski). Tek yazar kuralı B3b-2'de
+  terfi yazımını Rust'a verirken önem kazanır.
+- Bütçe önerisi (B3b-2 için): poller RSS <= 6 MB `RssAnon`, CPU <= %0,2; `cache.age` tabanı push aralığı (2,5 sn).
+
+### 13.2 B3b-1: gölge (`cops-ep-hosts::shadow`, `copsd` `register_poller_shadow`)
+- Anahtar: `<durum dizini>/front_poller_shadow` (açılışta bakılır; kapatmak = dosyayı sil + front restart). `front_hosts_local`
+  kaydı açıkken ve imzalı iletim dosyaları (`fwd_keys.json`, `ent_fwd_policy`) YOKken kurulur.
+- Rust `cops-hosts::Federation`ı (REST + WS/gRPC push + kademe yoklayıcı) kendi `StatusBook`una yazar. YAZMAZ: `promote` ve
+  `note_switch` boş, `hosts.json` salt okuma. Python poller aynen sürer (uzak panellere ikinci bir `/ws` istemcisi bağlanır).
+- Görünüm: `GET /api/front/poller-shadow[?full=1]` (panel kimlikli; token/adres içermez): host başına `ok/error/tier/fail_streak/
+  last_ok_at/last_try_at/build_running/counts`, `full=1` satırları da verir. `poller.{alive,age_secs,restarts}`.
+- Ölçüm (`examples/shadow_probe.rs`, 25 sn, canlı hosts.json): iki host da `ws`, `ok`; satır sayıları Python ile aynı
+  (17/4/2 ve 24/2/0). `full=1` karşılaştırması (Python `/api/status` `sessions/closed/retired` host satırları, `cache.age`/`cpu`
+  hariç): `closed`/`retired` birebir; `sessions` yalnız `mirror_open` farkı (Python `merge_status`ın birleştirme anında
+  eklediği yerel alan, poller verisi değil); `cli_list`/`cli_options` eşit; `disk_clean`/`orphan_watch` yalnız canlı
+  kayma (`free_bytes`).
+- Süreç: RssAnon 3,7 MB, VmRSS 10 MB (probe, 25 sn; poller + 2 WS).
+- **Bulgu (düzeltildi):** `orphan_watch.last_end` Python 1796572203.3721395, Rust ...397 (1 ULP): serde_json varsayılan ayrıştırıcısı
+  `float_roundtrip` olmadan kayıyor. `cops-hosts` ve `cops-ep-hosts` serde_json'a `float_roundtrip` eklendi; test
+  `status::float_roundtrip` önce kırmızı (bit farkı), sonra yeşil. Özellik copsd ikilisine yayılır (hızlı yol yalnız yavaşlar,
+  davranış doğru).
+- Kabul (B3b-2'ye geçmeden): canlıda en az 24 saat gölge açık; `/api/front/poller-shadow?full=1` ile Python `/api/status`
+  karşılaştırması (betik: `scripts/poller-shadow-compare.py`) tutarsa; panik/`poller_restarts` 0; RssAnon <= 6 MB artış.
+
+## 14. D2a-4 / D2a-5 / C3 (6 Ara 19:5x-21:xx, rsstate; hepsi kodda, canlıda KAPALI)
+
+**D2a-5, B3b-2'ye bağlı DEĞİL.** `/ws` kare gövdesi `/api/status` gövdesinin AYNISIDIR (canlı doğrulama: Python `/ws` ilk karesi ile
+`/api/status` aynı anahtar kümesi, aynı sıra, aynı boyut). Rust `/ws`, `/api/status` kancasının hesabını paylaşır; uzak satırlar
+Python dilimindeki `remote`tan gelir (bugünkü gibi). Gölge verisi (D2a-4) yalnız bir iyileştirmedir, `/ws` için ön koşul değil. B3b-2
+(poller sahipliği) `hosts.json` yazarını ve uzak yoklamanın tek sahibini değiştirir; `/ws` bundan etkilenmez. Sonuç: B3b-2'nin
+24 saatlik gözlemi D2a-5/C3'ü BEKLETMEZ.
+
+### 14.1 D2a-4: uzak satırlar Rust önbelleğinden
+- Anahtar: `<durum dizini>/front_status_remote` (açılışta; `front_poller_shadow` da şart, `front_status_local` zaten şart).
+- `StatusConfig::remote: Option<Arc<dyn RemoteRows>>`; kaynak `Shadow::remote_rows` = `cops-hosts::StatusBook::merge_status`
+  (Python `web_hosts.merge_status`ın aynası, parite haritası `cops-hosts/tools/mapping.py`) boş yüke uygulanmış hâli.
+  `mirror_open` için fleet taramasının `"host:ad"` kümesi, sıralama için `fleet_sort` kullanılır.
+- Güvenli düşüş: poller canlı değil, son tur 20 sn'den eski ya da kayıtlı bir host'un önbelleği yoksa `None` => Python diliminin
+  `remote` değeri kullanılır (gölge bozulunca `/api/status` kendiliğinden Python verisine döner). Python dilimi hâlâ çağrılır
+  (Python'a yeni kod eklenmedi, Y3); uzak kısmı yoksayılır.
+
+### 14.2 D2a-5: `GET /ws` Rust'ta (`cops-ep-status::wsstatus`)
+- Anahtar: `<durum dizini>/front_ws_local` (açılışta; çok kullanıcıda kayıtlanmaz). Geri dönüş: dosyayı sil + front restart, ya da
+  `front_force_proxy`a `/ws` + SIGHUP. Açık sekmeler bir kez otomatik yeniden bağlanır.
+- Python ile birebir sözleşme: tek paylaşılan yayıncı görevi, 2 sn tick, YALNIZ dinleyici varken hesap; `_comparable` (cpu,
+  `diag.web_uptime_seconds`, `diag.gt.uptime_seconds` hariç, anahtar sıralı); değişmediyse 30 sn heartbeat; yeni bağlantı kendi
+  anlık karesini alır (Python gibi yayıncının ilk turu bir kez daha iter); yavaş istemci yalnız en SON kareyi görür (watch kanalı);
+  ilk sessizlikte ping, ikincisinde kapanış (`WsCfg::idle`); kimlik: bilet (Rust deposu, yoksa Python iç ucu) ya da `web.token`.
+  İmzalı iletim başlığı (`X-Cops-Fwd*`) varsa Python'a bırakılır.
+- Test (`tests/ws_status.rs`, gerçek vekil + gerçek WS istemcileri): yetkisiz reddi, ilk kare bayt bayt, değişimde <= 1 tick,
+  değişmeyende sessizlik, iki istemci (biri ayrılınca öteki sürer), dinleyicisiz hesap YOK, `_comparable` kuralı.
+
+### 14.3 C3: uyandırma köprüsü (`cops-proxy`, `Proxy::with_waker`)
+- Python'a aktarılan `POST` yanıtı `200` + `application/json` + `Content-Length <= 64 KiB` ve gövde `{"ok": true, ...}` ise
+  yayıncı uyandırılır (gövde istemciye aynen gider; akışlı ya da büyük yanıtlar dokunulmadan geçer). Python `_json_notify` yalnız
+  listelenmiş uçlarda bildirir; burada `/api/*` POST'larından yüksek frekanslı/mutasyon olmayanlar (`/api/term/input|key|raw|
+  resize|set-mode`, `/api/ws-ticket`, `/api/files/*`, `/api/metrics/*`, `/api/layout`) hariç hepsi uyandırır: fazladan uyandırma
+  yalnız bir yeniden hesap demektir, yanlış veri üretmez; yayıncı uyandırmaları en çok 300 ms'de bir işler ve birleştirir.
+- Yalnız `front_ws_local` varken bağlanır (aksi hâlde vekil davranışı değişmez). Kabul testi: `POST /api/edit` sonrası `/ws`
+  istemcisi <= 1 sn'de yeni durumu alır (`ws_status.rs`).
+- Ters yön (Rust POST -> Python `/ws`) gerekmez: `/ws` Rust'ta iken Python yayıncısının dinleyicisi kalmaz.
+- Python'un arka plan iş parçacıklarının tetiklediği uyandırmalar (poller, steward tick) Rust yayıncısının 2 sn tick'iyle karşılanır
+  (bugün Python `notify_status_changed` çağrıları: `web.py` 2509 ve 6325/6426 civarı; hepsi POST yolunda ya da 2 sn tick içinde).
+
+### 14.4 Canlı kabul (copsdev; hepsi geri alınabilir, dosya sil + front restart)
+1. `front_poller_shadow` açık, `scripts/poller-shadow-compare.py` tutarlı (>= 24 sa, bkz. §13).
+2. `front_status_remote`: `/api/status` Rust yanıtı ile Python yanıtı karşılaştırması (yalnız zamana bağlı alanlar farklı).
+3. `front_ws_local`: başsız tarayıcı (CDP) + `/ws` istemcisi: ilk kare, `POST /api/edit` sonrası <= 1 sn, 8 sekmede copsd CPU/RSS,
+   telefon genişliği; sekme kapanınca dinleyici düşer (`/api/front/stats`).
