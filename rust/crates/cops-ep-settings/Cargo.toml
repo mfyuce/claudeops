@@ -1,0 +1,18 @@
+[package]
+name = "cops-ep-settings"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 C6a: `POST /api/settings` ve `POST /api/settings/byok` (yazan uçlar). copsd bağlar; etkinleştirme dosyası yoksa kaydedilmez.
+# Rust'ın kesin bilmediği her yama gövdesiyle Python'a bırakılır (`may_pass_body`).
+[dependencies]
+cops-auth = { path = "../cops-auth" }
+cops-proxy = { path = "../cops-proxy" }
+cops-state = { path = "../cops-state" }
+cops-ep-state = { path = "../cops-ep-state" }
+cops-ep-status = { path = "../cops-ep-status" }
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -246,3 +246,10 @@ CLI-1 listesinin kalanı bitti, her biri Python'a bayt eşitliği testiyle (`tes
 - `db status|export`: bu devrin son commit'i (`db_cmd.rs`; `cops_state::Store::open_read_only`, DB yok/şema != 2 ise Python oluşturur/göç eder, devir; `export` dosyası `exported` dışında bayt eşit).
 
 **Kalan:** `periodic list` C7'ye, `stuck` ayrı iş (meşgul tespiti). C7 yan etkisiz dörtlüsü C0 (rstmux) + C6a (rsstate) gelince. CLI-2 (yazan komutlar) envanterden: önce `docs/rust-cli-inventory.md` (-prv) sıra, yıkıcı komutlar C2/C5 canlı olmadan başlama.
+
+## C6a (rsproc, 6 Ara akşam): ayar yazımı kodda, canlıda DEĞİL
+
+`rs/proc` C0 `d9762050` birleşik (merge `1bee029a`). `rust/crates/cops-ep-settings` + `copsd` kaydı (`front_settings_local`
+etkinleştirme dosyası, çok kullanıcıda kayıtsız) + `endpoints.json` iki satır. Ayrıntı ve devir kuralları `docs/rs-ep-settings.md`.
+Python hata düzeltmesi: byok bool maske yankısı gerçek anahtarı ezmesin (`py/tests/test_settings_byok_mask_echo.py`).
+**Sıradaki:** C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`); C6a canlıya copsdev S1 ile.

@@ -7,6 +7,7 @@
 //! `--mounts-file` (varsayılan [`state_dir`]`/derbent/mounts.json`): uygulama mount'ları (`/<id>/` -> yerel derbent loopback portu,
 //! kimlik copsd'de). Dosya yoksa ya da 0600 değilse mount kapalı; 2 sn'de bir değişiklik yoklanır. web.token hazır olana dek mount kapalıdır.
 //! `GET /api/status` yerel cevabı YALNIZ durum dizininde `front_status_local` dosyası varsa (açılışta) kaydedilir.
+//! `POST /api/settings` ve `/api/settings/byok` (C6a) yalnız `front_settings_local` dosyası varsa kaydedilir.
 //! Yerel/metrik/mount/rota uçları `web.token` (0600, dolu) ilk hazır olunca açılır (sonradan yazılsa da); değeri her istekte
 //! dosyadan okunur (silme/döndürme anında geçerli).
 //! `--token-file` verilmezse `web.token` durum dizininden okunur ([`state_dir`]: `--state-dir`, `CLAUDEOPS_DIR`, `~/.claude/claudeops`).

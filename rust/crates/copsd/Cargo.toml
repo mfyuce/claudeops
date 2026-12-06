@@ -26,6 +26,7 @@ cops-providers = { path = "../cops-providers" }
 cops-ep-steward = { path = "../cops-ep-steward" }
 # B3a-1: uzak `host` GET okuma + indirme vekili (yalnız etkinleştirme dosyasıyla kaydedilir; docs/rs-ep-hosts.md).
 cops-ep-hosts = { path = "../cops-ep-hosts" }
+cops-ep-settings = { path = "../cops-ep-settings" }
 cops-hosts = { path = "../cops-hosts" }
 # JSON ondalıkları Python ile aynı okunsun (1 ulp sapma); `preserve_order` AÇILMAZ.
 serde_json = { version = "1", features = ["float_roundtrip"] }
