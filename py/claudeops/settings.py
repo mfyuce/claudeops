@@ -481,6 +481,8 @@ def _save_settings_locked(patch: Dict[str, Any]) -> Dict[str, Any]:
                 target = dict(merged_byok.get(cli_name) or {})
                 for env_name, env_val in envs.items():
                     env_name = str(env_name)
+                    if isinstance(env_val, bool):
+                        continue    # `/api/settings` yanıtının bool maskesi ({ENV: true}) geri gelirse gerçek anahtar `"True"` ile ezilmesin
                     if not env_val:
                         target.pop(env_name, None)
                         continue
