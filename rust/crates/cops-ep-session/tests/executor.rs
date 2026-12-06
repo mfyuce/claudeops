@@ -250,13 +250,13 @@ fn erken_olum_ayri_hata_ve_kota_geri() {
 }
 
 #[test]
-fn guven_kayitsiz_ozel_hata_kota_dokunulmaz() {
+fn guven_kayitsiz_ozel_hata_kota_geri_verilir() {
     let mut h = Fake::new();
     h.trust = "unregistered".into();
     let r = apply_start(&h, "tr", &spawn_plan("acik", "claude"), true).reply;
     assert!(!is_ok(&r));
-    // Python: `trust == "unregistered"` kilit bloğundan SONRA döner; bekleme yine çalışmıştır, kota geri verilmez.
-    assert!(!h.log().iter().any(|x| x.starts_with("release")));
+    // TBD#490 (sahip kararı): Python bu yolda `release` çağırmıyordu (hata); Rust çağırır, Python düzeltmesi copsdev'de.
+    assert!(h.log().contains(&"release acik".to_string()));
     assert!(!h.log().iter().any(|x| x.starts_with("mark_started")));
 }
 

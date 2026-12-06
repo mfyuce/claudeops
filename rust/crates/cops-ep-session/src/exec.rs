@@ -134,6 +134,7 @@ fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String,
         crate::err_in(lang, k, &args)
     };
     if trust == "unregistered" {
+        h.release_quota(name); // TBD#490 (sahip): hata yolunda başlatma payı geri verilir (Python düzeltmesi copsdev'de)
         return Err(e("start_trust_unregistered", &[]));
     }
     match opened {

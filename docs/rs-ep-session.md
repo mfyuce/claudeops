@@ -108,4 +108,4 @@ hepsi `#[ignore]` kırmızı, uygulayıcı yazılınca kalkar.
 - Python farkı: `AccessDenied` kaçışı (temizlik sonrası çağırana fırlatma) Rust'ta `already_dead`e çevrilir; çağıran bunu yutuyordu zaten.
 - `Plan.undo` (`Undo::Instance|Roster`): `plan_adopt` kaydı önden yazmaya DEVAM eder (dosya parite testleri bayt bayt), açılış başarısızsa `apply_adopt` geri alır (`forget_instance` / `forget_roster_rows`), başarıda `commit_record`. Python kaydı açılıştan sonra yazar: gözlenen son durum aynı.
 - `apply_adopt(host, lang, plan, old_name)`: kuru çalıştırma `Spawn` (eski oturum ölmeden, pay her durumda geri) -> `lock` -> kilit içi `_recheck_targets(old_name)` (belirsiz/boş = hiçbir şey ölmez) -> kill -> herhangi biri `already_dead` değilse 6 sn -> gerçek spawn -> `wait_stable` (adopt'ta erken-ölüm izleme YOK, Python gibi) -> `unlock`.
-- TBD#490: `start_trust_unregistered` kota farkı. Testler: `executor` 19, `kill_trust` 10, parity 3; clippy `-D warnings` + fmt temiz.
+- TBD#490 (sahip: (a)): `start_trust_unregistered` yolunda Rust kotayı geri verir; Python düzeltmesi copsdev'de. Testler: `executor` 19, `kill_trust` 10, parity 3; clippy `-D warnings` + fmt temiz.

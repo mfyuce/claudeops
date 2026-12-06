@@ -4204,3 +4204,4 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 ## 6 Ara 22:xx: trust + kill portu, adopt uygulayıcı, Plan.undo
 - `trust.rs`, `kill.rs` (gerçek `LibcOs` ProcFs::verify kapılı), `apply_adopt` (kuru koşu, kilit içi recheck, 6 sn bekleme, geri alma), `Plan.undo`. Testler 32 yeşil (executor 19, kill_trust 10, parity 3), clippy/fmt temiz, `signal_hygiene` yeşil. rs/proc ve rs/tmux dosyalarına girilmedi (yalnız yeni dosyalar + cops-ep-session). TBD#490 yazıldı.
 - cops'a: gerçek `Host` + `kill::Env` (tmux `=ad`, dış pencereler) bağı kaldı; `c5a_e2e` (14cf9e6d) birleşmeye hazır; copsd bağı C5a 7 gün temizden sonra.
+- TBD#490 sahip kararı: `apply_start` `start_trust_unregistered` yolunda `release_quota` çağırır (test çevrildi). Python `web._start` düzeltmesi copsdev'e hata maddesi (cops TODO'ya yazar).
