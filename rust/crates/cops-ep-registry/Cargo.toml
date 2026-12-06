@@ -1,0 +1,11 @@
+[package]
+name = "cops-ep-registry"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 C5a: kayıt yazımı (`/api/register|edit|retire|reactivate|labels`; süreç AÇMAZ/KAPATMAZ). İSKELET: davranış yok,
+# kırmızı testler `#[ignore]`lı (C0 + C3 birleşince bağlanır). Tasarım: docs/rs-ep-registry.md.
+[dependencies]
+cops-state = { path = "../cops-state" }
+indexmap = "2"

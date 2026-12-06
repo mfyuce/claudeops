@@ -268,6 +268,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-registry"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "indexmap",
+]
+
+[[package]]
 name = "cops-ep-state"
 version = "0.1.0"
 dependencies = [
