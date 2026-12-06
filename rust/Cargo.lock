@@ -237,8 +237,10 @@ name = "cops-cli"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-periodic",
  "cops-procscan",
  "cops-proxy",
+ "cops-review-core",
  "cops-state",
  "libc",
  "rusqlite",
@@ -264,6 +266,31 @@ dependencies = [
  "cops-proxy",
  "cops-state",
  "serde_json",
+ "tokio",
+]
+
+[[package]]
+name = "cops-ep-periodic"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-periodic",
+ "cops-proxy",
+ "cops-state",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "cops-ep-settings"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-ep-status",
+ "cops-proxy",
+ "cops-state",
+ "tempfile",
  "tokio",
 ]
 
@@ -392,6 +419,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-periodic"
+version = "0.1.0"
+dependencies = [
+ "cops-metrics",
+ "cops-procscan",
+ "cops-state",
+ "indexmap",
+ "libc",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-procscan"
 version = "0.1.0"
 dependencies = [
@@ -515,6 +556,8 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-hosts",
+ "cops-ep-periodic",
+ "cops-ep-settings",
  "cops-ep-state",
  "cops-ep-status",
  "cops-ep-steward",
@@ -522,6 +565,7 @@ dependencies = [
  "cops-hosts",
  "cops-metrics",
  "cops-parity",
+ "cops-periodic",
  "cops-procscan",
  "cops-progress",
  "cops-providers",

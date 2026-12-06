@@ -7,6 +7,7 @@
 //! `--mounts-file` (varsayılan [`state_dir`]`/derbent/mounts.json`): uygulama mount'ları (`/<id>/` -> yerel derbent loopback portu,
 //! kimlik copsd'de). Dosya yoksa ya da 0600 değilse mount kapalı; 2 sn'de bir değişiklik yoklanır. web.token hazır olana dek mount kapalıdır.
 //! `GET /api/status` yerel cevabı YALNIZ durum dizininde `front_status_local` dosyası varsa (açılışta) kaydedilir.
+//! `POST /api/settings` ve `/api/settings/byok` (C6a) yalnız `front_settings_local` dosyası varsa kaydedilir.
 //! Yerel/metrik/mount/rota uçları `web.token` (0600, dolu) ilk hazır olunca açılır (sonradan yazılsa da); değeri her istekte
 //! dosyadan okunur (silme/döndürme anında geçerli).
 //! `--token-file` verilmezse `web.token` durum dizininden okunur ([`state_dir`]: `--state-dir`, `CLAUDEOPS_DIR`, `~/.claude/claudeops`).
@@ -21,6 +22,7 @@
 //! ([`cops_proxy::gate::ForwardFilter`]) ve Rust'ın kendisinin cevapladığı uçlar ([`cops_proxy::gate::RouteHook`], ör. enterprise
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
 pub mod index;
+pub mod periodic_hooks;
 pub mod routes;
 pub mod state;
 
@@ -344,6 +346,34 @@ where
                     _ => {}
                 }
                 tokio::time::sleep(std::time::Duration::from_secs(3600)).await;
+            }
+        });
+    }
+    // C7 (cops-periodic, docs/rs-periodic.md): devredilmiş periyodik işlerin Rust zamanlayıcısı. YALNIZ durum dizininde
+    // `front_periodic_exec` varsa (açılışta bakılır) başlar; devir kaydı yoksa her dakika hiçbir şey yapmaz.
+    if state_dir().join("front_periodic_exec").is_file() {
+        let sd = state_dir();
+        eprintln!("copsd: periyodik iş zamanlayıcısı açık (devredilmiş işler)");
+        let home = std::env::var("HOME").unwrap_or_default();
+        let dist = arg("--dist").map(std::path::PathBuf::from);
+        let hooks = std::sync::Arc::new(periodic_hooks::hooks(&sd, &home, dist.as_deref()));
+        tokio::spawn(async move {
+            loop {
+                tokio::time::sleep(std::time::Duration::from_secs(60)).await;
+                let sd = sd.clone();
+                let hooks = hooks.clone();
+                let r = tokio::task::spawn_blocking(move || {
+                    let dir = cops_state::StateDir::at(&sd);
+                    let st = cops_periodic::state::State::open(&dir.join("periodic.db")).ok()?;
+                    let now = cops_state::now();
+                    Some(cops_periodic::exec::tick_with(&dir, &st, now, &hooks))
+                })
+                .await;
+                if let Ok(Some(ran)) = r {
+                    if !ran.is_empty() {
+                        eprintln!("copsd: periyodik iş koştu: {}", ran.join(", "));
+                    }
+                }
             }
         });
     }

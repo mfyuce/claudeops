@@ -1,0 +1,28 @@
+//! Dalga 3 C7: periyodik işler (`docs/rs-periodic.md`). İlk dilim [`schedule`]: Python `periodic.py` zamanlama kuralları.
+pub mod api;
+pub mod config;
+pub mod exec;
+pub mod handover;
+pub mod host_probe;
+pub mod model_watch;
+pub mod notify;
+pub mod orphan;
+pub mod schedule;
+pub mod state;
+pub mod usage_state;
+
+use cops_state::json::{Json, Map};
+
+/// Python `periodic_state.json` (`load_state`: sözlük değilse/bozuksa `{}`). Dosya var ama Rust ayrıştıramıyorsa `Unsupported`.
+pub fn state_json(dir: &cops_state::StateDir) -> Result<Map, schedule::Unsupported> {
+    match std::fs::read_to_string(dir.join("periodic_state.json")) {
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => Ok(Map::new()),
+        Err(_) => Ok(Map::new()),
+        Ok(t) => match Json::parse(&t) {
+            Ok(Json::Object(m)) => Ok(m),
+            Ok(_) => Ok(Map::new()),
+            Err(_) if t.trim().is_empty() => Ok(Map::new()),
+            Err(_) => Err(schedule::Unsupported),
+        },
+    }
+}

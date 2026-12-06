@@ -7,7 +7,7 @@
 use cops_cli::delegate::{self, Locate, EXIT_DELEGATE};
 use cops_cli::front::{self, net::RealNet, systemctl::RealSystemctl, Ctx, Paths, Timing};
 use cops_cli::pyenv::Roots;
-use cops_cli::{list, route, selfcmd, Route};
+use cops_cli::{cache_cmd, config_cmd, list, route, selfcmd, usage_cmd, Route, Simple};
 use cops_state::{StateDir, StateDocs};
 use std::ffi::OsString;
 use std::io::Write;
@@ -118,6 +118,113 @@ fn run_list(la: &cops_cli::argp::ListArgs) -> Option<i32> {
     }
 }
 
+/// CLI-1 salt okur komutlar: `None` = Python'a devret (hiçbir şey yazılmadı).
+fn run_simple(c: &Simple) -> Option<i32> {
+    let roots = Roots::from_env().ok()?;
+    roots.check_absolute().ok()?;
+    let mut buf = Vec::new();
+    let code = match c {
+        Simple::Cache(ca) => {
+            let projects = PathBuf::from(cops_cli::pyenv::join(&roots.claude_dir(), "projects"));
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            buf.extend_from_slice(cache_cmd::run(ca, &projects, now).ok()?.as_bytes());
+            0
+        }
+        Simple::Usage(ua) => {
+            let cfg = cops_procscan::Config::from_env()?;
+            let docs = StateDocs::new(StateDir::at(cfg.agy_sids.parent()?));
+            if list::agy_mirror_reason(&docs, &cfg.agy_sids).is_some() {
+                return None;
+            }
+            let scan = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip);
+            if list::delegate_reason(&scan).is_some() {
+                return None;
+            }
+            let mut reader = cops_procscan::usage::UsageReader::default();
+            let text = usage_cmd::run(ua, &scan.sessions, |s| {
+                let p = cops_procscan::transcript::jsonl_path_for(&cfg, &s.cwd, s.sid.as_deref())?;
+                reader.usage_for_path(&p)
+            })
+            .ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            0
+        }
+        Simple::UcliCost(ca) => {
+            let dirs = cops_cli::ucli_cost_cmd::read_dirs(&roots.home, &roots.claudeops_dir)?;
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            buf.extend_from_slice(
+                cops_cli::ucli_cost_cmd::run(ca, &dirs, now)
+                    .ok()?
+                    .as_bytes(),
+            );
+            0
+        }
+        Simple::Db(da) => {
+            let url = std::env::var("CLAUDEOPS_DB_URL").ok();
+            if std::env::var_os("CLAUDEOPS_DB_URL").is_some() && url.is_none() {
+                return None;
+            }
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            let text = cops_cli::db_cmd::run(da, &roots.claudeops_dir, url.as_deref(), &|| {
+                cops_cli::db_cmd::local_stamp(now)
+            })
+            .ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            0
+        }
+        Simple::RoutingShow => {
+            let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
+            let bundled = std::fs::canonicalize(py.py_dir()?)
+                .ok()?
+                .join("claudeops/data/routing.md");
+            let settings =
+                PathBuf::from(cops_cli::pyenv::join(&roots.claudeops_dir, "settings.json"));
+            buf.extend_from_slice(
+                cops_cli::routing_cmd::run(&settings, &bundled)
+                    .ok()?
+                    .as_bytes(),
+            );
+            0
+        }
+        Simple::Periodic(cops_cli::periodic_cmd::PeriodicArgs::List) => {
+            buf.extend_from_slice(cops_cli::periodic_cmd::list(&roots.claudeops_dir)?.as_bytes());
+            0
+        }
+        Simple::Periodic(pa) => {
+            let (code, o, e) = cops_cli::periodic_cmd::run(pa, &roots.claudeops_dir);
+            buf.extend_from_slice(o.as_bytes());
+            if !e.is_empty() {
+                eprint!("{e}");
+            }
+            code
+        }
+        Simple::Config => {
+            let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
+            match config_cmd::run(&p, &mut buf).ok()? {
+                config_cmd::Outcome::Done(c) => c,
+                config_cmd::Outcome::Delegate => return None,
+            }
+        }
+    };
+    let mut out = std::io::stdout().lock();
+    match out.write_all(&buf).and_then(|()| out.flush()) {
+        Ok(()) => Some(code),
+        Err(err) => {
+            eprintln!("cops-rs: çıktı yazılamadı: {err}");
+            Some(1)
+        }
+    }
+}
+
 fn run_self() -> i32 {
     let roots = match Roots::from_env() {
         Ok(r) => r,
@@ -160,5 +267,9 @@ fn main() {
             None => run_delegate(&args),
         },
         Route::SelfCmd => exit(run_self()),
+        Route::Simple(c) => match run_simple(&c) {
+            Some(code) => exit(code),
+            None => run_delegate(&args),
+        },
     }
 }

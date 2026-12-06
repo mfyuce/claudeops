@@ -10,16 +10,23 @@
 )]
 
 pub mod argp;
+pub mod cache_cmd;
+pub mod config_cmd;
+pub mod db_cmd;
 pub mod delegate;
 pub mod front;
 pub mod list;
+pub mod periodic_cmd;
 pub mod pyenv;
+pub mod routing_cmd;
 pub mod selfcmd;
+pub mod ucli_cost_cmd;
+pub mod usage_cmd;
 
 use std::ffi::OsString;
 
 /// Yönlendirme kararı.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Route {
     /// `front ...`
     Front(argp::FrontArgs),
@@ -27,8 +34,29 @@ pub enum Route {
     List(argp::ListArgs),
     /// `self`
     SelfCmd,
+    /// CLI-1 salt okur komutlar (docs/rust-cli-inventory.md); koşucu `main.rs`. Rust "devret" derse Python'a gider.
+    Simple(Simple),
     /// Python'a (neden tanı içindir)
     Delegate(&'static str),
+}
+
+/// CLI-1 komutları (yalnız tam bilinen argüman biçimi; gerisi Python'a).
+#[derive(Debug, Clone, PartialEq)]
+pub enum Simple {
+    /// `config`
+    Config,
+    /// `cache [--days N] [--top K] [--ttl SEC] [--project T] [--exclude-remote]`
+    Cache(cache_cmd::CacheArgs),
+    /// `usage [ad...] [--json] [--top N]` (yalnız varsayılan kip)
+    Usage(usage_cmd::UsageArgs),
+    /// `ucli-cost [--json] [--window DK] [--by-session]`
+    UcliCost(ucli_cost_cmd::CostArgs),
+    /// `routing show`
+    RoutingShow,
+    /// `db [status]`, `db export [--out ABS]`
+    Db(db_cmd::DbArgs),
+    /// `periodic handover|handback|owners|rust-run` (C7; yalnız Rust'ta)
+    Periodic(periodic_cmd::PeriodicArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -44,6 +72,60 @@ pub fn route(args: &[OsString]) -> Route {
         },
         // bash `cmd_self` yalnız $1'e bakar: fazladan argüman yok sayılır.
         Some("self") => Route::SelfCmd,
+        Some("cache") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| cache_cmd::parse(&v)) {
+                Some(c) => Route::Simple(Simple::Cache(c)),
+                None => Route::Delegate("cache: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("usage") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| usage_cmd::parse(&v)) {
+                Some(u) => Route::Simple(Simple::Usage(u)),
+                None => Route::Delegate("usage: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("ucli-cost") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| ucli_cost_cmd::parse(&v)) {
+                Some(c) => Route::Simple(Simple::UcliCost(c)),
+                None => Route::Delegate("ucli-cost: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("db") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| db_cmd::parse(&v)) {
+                Some(d) => Route::Simple(Simple::Db(d)),
+                None => Route::Delegate("db: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("periodic") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| periodic_cmd::parse(&v)) {
+                Some(p) => Route::Simple(Simple::Periodic(p)),
+                None => Route::Delegate("periodic: Python alt komutu"),
+            }
+        }
+        Some("routing") if args.len() == 2 && args[1] == "show" => {
+            Route::Simple(Simple::RoutingShow)
+        }
+        Some("config") if args.len() == 1 => Route::Simple(Simple::Config),
         _ => Route::Delegate("Rust'ta yok"),
     }
 }
@@ -60,6 +142,12 @@ mod tests {
     fn routing() {
         assert!(matches!(r(&["front", "status"]), Route::Front(_)));
         assert_eq!(r(&["self", "x"]), Route::SelfCmd);
+        assert_eq!(r(&["config"]), Route::Simple(Simple::Config));
+        assert!(matches!(
+            r(&["usage", "a", "--json"]),
+            Route::Simple(Simple::Usage(_))
+        ));
+        assert!(matches!(r(&["usage", "--day"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [
@@ -67,6 +155,8 @@ mod tests {
             &["list", "-h"],
             &["ls", "x"],
             &["List"],
+            &["config", "-h"],
+            &["config", "x"],
             &["--version"],
             &["-h"],
             &["front"],

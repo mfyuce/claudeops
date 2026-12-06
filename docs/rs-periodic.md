@@ -1,0 +1,65 @@
+# rs-periodic: C7 periyodik işler Rust zamanlayıcıya (dilim 1: saf zamanlama çekirdeği)
+
+Dal `rs/proc`. Kod `rust/crates/cops-periodic` (`schedule.rs`). CANLI ETKİSİ YOK: hiçbir yerden çağrılmıyor.
+
+## Bu dilim
+Python `periodic.py` `parse_cron`, `cron_match`, `cron_due`, `is_due` (+ `_hot_hours`, `_is_on`) Rust'ta, saf ve enjekte saatli
+(`now` epoch, `Env.disk_used_pct`). Python'un `float(...)`/`int(...)`/`str(...)` yorumunun Rust'ın bilmediği biçimleri
+`Unsupported` verir (çağıran Python'a bırakır; Python orada çoğu kez istisna fırlatır). DST boşluğu/belirsizliği de `Unsupported`.
+
+Parite (`tests/parity.rs`): tek Python süreci, sabit tohumlu 10 000 rastgele girdi (cron ve is_due), üç saat dilimi
+(`Europe/Istanbul`, `UTC`, `America/New_York`). Kural: Rust `Ok` ise Python ile aynı; Python istisna verirse Rust `Err`.
+Test kendini sınar: `RETRY_MAX` ya da gün/haftagünü kuralı bozulunca kırmızı (elle denendi).
+
+## Sıradaki dilimler (plan `docs/rust-wave3-plan.md` C7)
+1. DONE (dilim 2, `state.rs`): `periodic.db` (WAL, 0600, `user_version` göçü) `job_state(name, entry_json, updated)`; `put` yalnız o işin satırını yazar (Python `_save_job_state` sözleşmesi); `import_python_once` `periodic_state.json`'u BİR KEZ alır (işaret `meta.imported_py`, var olan Rust satırını ezmez, bilinmeyen alanları korur, dosya yok/bozuksa işaret koymaz). Henüz çağrılmıyor, canlı etkisi yok.
+2. `/api/periodic` GET+POST Rust'a (panel tek doğruyu Rust'tan okusun; yazan uç, C0 kancası). Python `JOBS` bilgisi derleme sabiti +
+   parite (iş varsayılanlarını kopyalamak parite riski: `periodic list` buna bağlı).
+3. Yan etkisiz dörtlü, iş başına devir: `orphan_watch` (`cops-procscan` Rust'ta var), `host_probe`, `model_watch`, `usage_refresh`.
+   Devir = Python'da işi `enabled=false` + Rust'ın kendi kaydında açık (Y3). İki zamanlayıcı aynı dakikada aynı işi koşmasın (Y1).
+4. Git yazanlar (`chat_backup`, `memory_prv`), en son `disk_clean`.
+
+## Dilim 3: `/api/periodic` GET + POST Rust'ta (canlıda DEĞİL)
+Kod `cops-periodic` (`config.rs` saf ayar mantığı, `api.rs` uç gövdesi) + `cops-ep-periodic` (vekil kancası) + `copsd` `register_periodic`.
+Etkinleştirme: durum dizininde `front_periodic_local` dosyası (açılışta bakılır; yoksa/çok kullanıcıda kaydedilmez). Geri dönüş: dosyayı sil + copsd restart.
+- GET = `periodic.overview`; POST `add|set|remove` = `api_action`. `run` ve Rust'ın kesin bilmediği her biçim (`Fail::Pass`: `float("1e3")`,
+  `str(liste)`, dict olmayan `fields`, bozuk `periodic.json`, repr kaçışı gerektiren `KeyError` metni, geçersiz JSON) Python'a gider, o yolda DOSYAYA DOKUNULMAZ.
+- **Varsayılanlar sürüklenme testli:** `data/defaults.json` Python `JOBS`/`CUSTOM_DEFAULTS`/`LIGHT_JOBS`'tan üretildi; `tests/config_parity.rs`
+  `defaults_match_python_no_drift` Python değişince kırılır (yeniden üret: `py` içinden `json.dumps` ile, test mesajı yolu söyler).
+- **Parite:** `post_matches_python_bytes` 4 tohum x 47 gövde + 6 Pass: yanıt gövdesi, durum kodu ve `periodic.json` BAYT eşit. Test kendini sınar
+  (hata metni bozulunca kırmızı, elle denendi). `overview_matches_python` (due hariç; zamana bağlı).
+- **Bilinen fark:** `running_since` Rust'ta hep `null` (Python `_RUNNING` süreç içi tablosu görünmez). Panelde koşan işin dönen göstergesi
+  Rust GET aktifken görünmez; canlıya alırken elle bakılmalı. Kilit Python `file_lock(periodic.json)` ile AYNI dosyada (`periodic.json.lock`).
+
+## Dilim 4: iş başına devir (`handover.rs`, varsayılan KAPALI)
+Devir kaydı `periodic.db` `owner` tablosu (satır yok = hiçbir iş Rust'ın; `rust_due` hep `false`). Yalnız `orphan_watch`, `host_probe`,
+`model_watch`, `usage_refresh` devredilir. Adımlar (her ara durumda en çok BİR taraf koşar):
+- devir: (1) Rust kaydı `enabled=off` açılır (Python sürer) -> (2) `periodic.json` işi `enabled="off"` (kilit altında, Python durur) -> (3) Rust kaydı özgün `enabled` değerini alır.
+- geri alma: (1) Rust `off` -> (2) Python `enabled` = Rust'ın değeri -> (3) kayıt silinir.
+Çökme/arıza ara adımda kalırsa iş KAÇAR (iki taraf kapalı), asla çift koşmaz. Devirde `periodic_state.json` bir kez içe alınır.
+Devirli işte `enabled` değerinin doğruluk kaynağı Rust kaydıdır; `POST set enabled` kaydı yazar, dosyadaki `off` devir işareti olarak kalır.
+**Kanıt (`tests/handover.rs`):** 24 saat x dakika dakika benzetim, her adım ve çökme noktasında `python_due && rust_due` hiç doğru olmaz;
+Python tarafı gerçek `periodic.is_due` ile de denetlenir; geri almada uçlar; kapalı iş devirle açılmaz; yalnız dörtlü; bozuk dosyaya yazılmaz.
+Henüz tetikleyen yüzey yok (kütüphane: `handover::{handover,handback}`); CLI/panel düğmesi ve işi gerçekten koşturan Rust yürütücüsü sonraki dilim.
+
+## Dilim 5: `orphan_watch` Rust yürütücüsü + `cops periodic handover` (canlıda DEVREDİLMEDİ)
+- `orphan.rs`: tarama `cops-procscan` (`scan_sockets/scan_procs/scan_cpu_hogs`); eylemler: ölü soket dosyası silme, kendi `cops-usage-*` sunucusunu `kill-server` + silme
+  (kapanmazsa `orphans`a düşer), hiçbir süreç öldürülmez. Saf `assemble` (anahtarlar, `notified`, `detail`, ileti, TEK bildirim) Python `run_orphan_watch` ile parite testli
+  (`tests/orphan.rs`, Python `check/scan_cpu_hogs/notify_phone` sahtelenerek).
+- `exec.rs`: `run_job` (Python `run_job` sözleşmesi: `last_start/last_end/last_ok/fail_streak/last_msg/last_notify`, `periodic_light.lock` flock, 6 sa hata bildirimi),
+  durum DB'ye VE `periodic_state.json`a (yalnız o anahtar) yazılır: `/api/status` `orphan_summary` ve Python okuyucuları bozulmaz. Metrik `metrics.db`ye doğrudan (`job.orphan_watch` ms/ok).
+  `READY=[orphan_watch]`: yürütücüsü olmayan iş devredilemez (`NotReady`), yoksa HİÇ koşmazdı. `tick`: devirli + `rust_due` işleri koşturur.
+- `notify.rs`: ntfy `curl -K -` (topic/gövde argv'de YOK). Rust'ta HTTP istemcisi olmadığı için; `ntfy_topic.txt` yoksa sessiz.
+- copsd: durum dizininde `front_periodic_exec` varsa 60 sn'de bir `tick` (devir kaydı yoksa hiçbir şey yapmaz). Dosya yokken `cops periodic handover` REDDEDER.
+- CLI (`cops-rs periodic ...`, yalnız Rust): `handover <iş>`, `handback <iş>`, `owners`, `rust-run <iş> [--apply]` (devirli iş; planı yazmaz). `list/run/set/add/rm` Python'da kalır.
+- Bilinen farklar: hata durumunda Python `scan_cpu_hogs` istisnasında örnek tablosunu sıfırlar, Rust eski tabloyu korur; tarama hata metni Rust'ta `io::ErrorKind` adıdır.
+
+## Dilim 6: `model_watch` + `host_probe` yürütücüleri, `periodic list` (canlıda DEVREDİLMEDİ)
+- **Bağlar (`exec::Hooks`)**: `cops-periodic` HTTP/sağlayıcı bağımlılığı taşımaz (cops-cli de onu çeker). Dış dünyaya dokunan parça `Hooks` ile gelir; bağ yoksa iş `NotReady` verir (sessizce boş koşmaz). Gerçek bağlar `copsd/src/periodic_hooks.rs`: `model_fetch` = `cops-providers` `ModelSources::catalog` + `Providers::model_choices` (Python `provider.model_choices()` ile aynı kaynak), `host_probe` = `cops-hosts` `HostClient::proxy_get` (önce `/api/session/facts?names=`, 404 ise `/api/status`; 3 sn). Bağlar `--dist`ten (depo kökü) kurulur; copsd `tick_with` ile verir. `cops-rs periodic rust-run model_watch|host_probe` CLI'dan bağsız: "bağı yok" der, copsd içinde koşar.
+- **model_watch** (`model_watch.rs`): `compare` saf (Python ile aynı yeni/kaybolan/taban çizgisi/boş-tarama kuralları), `model_catalog.json` 0600, `ucli` canlı listesinden `instances` `model_gone` (cops-state `mark_models_gone`). Parite `tests/model_watch.rs` (15 senaryo: taban, yeni, kaybolan, boş sağlayıcı, bozuk dosya, sözlük olmayan kayıt = Python istisnası -> Rust `ok=false`). Fark: Python `models` sözlüğü küme sırasıyla yazılır (rastgele), Rust sıralı; içerik aynı.
+- **host_probe** (`host_probe.rs`): `record`/`candidates`/`run_probe` Python ile aynı; host'lar paralel (en çok 8), bir host'un adresleri sıralı, 4 deneme; `avg_ms`/`ms` Python `round` gibi YARIDAN ÇİFTE (`py_round`). Parite `tests/host_probe.rs` iki tur (aynı depo dosyası üstünde birikim, kaybolan host/adres düşer, yarı-çift yuvarlama). Fark: host sırası Python'da iş parçacığı tamamlanma sırası, Rust'ta liste sırası.
+- **periodic list** (`cops-cli periodic_cmd::list`): Rust'ta salt okur, Python çıktısıyla BAYT eşit (`tests/periodic_list.rs`); durum DB'si açmaz/oluşturmaz (`State::open_memory`), kesin bilmediği biçimde (bozuk durum dosyası, sayısal olmayan `interval_hours`) Python'a devreder.
+- **usage_refresh YOK** (dilim 7+): `usage_state` (set_all/auth_backoff, file_lock), `_usage_fresh` (alt süreç, zaman aşımı, transkript temizliği), `_usage_fresh_tui` (ayrı tmux, güven diyaloğu, TTL 30 dk), `api_balance` (4 hizmet, byok anahtarları) ve auth_backoff birlikte taşınmadan devredilemez. Önerilen sıra: U1 `usage_state` + parite, U2 oturumsuz alt süreç yolu (ayrıştırıcılar `cops-providers/usage.rs`te var), U3 TUI yolu (`cops-tmux` + güven diyaloğu), U4 `api_balance`.
+
+## Dilim 7 / U1: `usage_state` (Rust, canlıda DEĞİL)
+`cops-periodic::usage_state`: `set_all` (kilit `usage_state.json.lock`, 0600, okunamayan sağlayıcı eski başarılı değeri/`ok_at`'ı ezmez, `stale_data`) ve `auth_backoff` Python ile parite (`tests/usage_state.rs`, 4 adımlı dizi: dosya + backoff kümesi). Çağıran yok; `usage_refresh` HÂLÂ devredilemez (READY'de değil). Kalan: U2 oturumsuz alt süreç (`usage_fresh_argv`/`parse_fresh_usage`/`usage_auth_missing` `cops-providers/usage.rs`te var; eksik: süreç koşturma + zaman aşımı + transkript temizliği + `CLAUDE*` ortam süzgeci, bağ `Hooks`ta), U3 TUI (`cops-tmux` + güven diyaloğu + 30 dk TTL), U4 `api_balance`. `stuck` ayrı.

@@ -168,6 +168,8 @@ fn ctx() -> (cops_state::TestEnv, copsd::routes::RouteCtx) {
     ctx.tmux =
         cops_tmux::Tmux::with_socket(format!("cxrf-{}", std::process::id())).tmpdir(env.root());
     status_on(&env, &mut ctx);
+    // C6a ayar yazımı: etkinleştirme dosyası
+    std::fs::write(env.dir().root().join(cops_ep_settings::ACTIVATION_FILE), "").unwrap();
     (env, ctx)
 }
 

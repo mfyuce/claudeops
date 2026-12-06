@@ -219,3 +219,83 @@ T = `tests/fake_proc.rs`, R = `tests/real_proc.rs`, C = `tests/child_lifecycle.r
 | H20 gözlemlenebilirlik | KISMİ | sayaçlar var, log yayını çağıranda |
 | H21 ölçüm | karşılandı | sayılar ölçümle |
 | H10-H13, H15, H18, H19 | uygulanmaz | uzak host, dağıtım, sır, yetki, vekil, HTTP/WS, faz mantığı bu crate'te yok |
+
+## Devir 6 Ara (rsproc, Sonnet 5.5 -> yeni rsproc)
+
+Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`). Dalga 3 planı `docs/rust-wave3-plan.md`, CLI envanteri `docs/rust-cli-inventory.md` (ikisi `-prv`, ana checkout'ta; `git --git-dir=$HOME/.claudeops-docs.git --work-tree=.` ile yalnız AÇIK yolla add).
+
+**Bitenler (sha):**
+- C1 `GET /` copsd'de yerel: `167a6a62` (cops-proxy `RouteHook::pass_unauthorized`, `front_force_proxy` `=/` tam eşleşme, `copsd/src/index.rs`). copsdev birleştirecek; TODO.md'de madde + masaüstü "Loading…" notu (canlıda yeniden bakılacak).
+- C11 envanter: `3d60a88e`, sahip kararlarıyla `899be589` (memory-backup aynen; watch/layout/winact taşınacak, CLI-6'da; soru yok).
+- CLI-1 `config`: `9bbd5ab9`. `usage` (varsayılan kip): `ee1224f2`. `cache`: `e1bf0e19` (kod `cache_cmd.rs`, parite `cli1_parity::parity_cache`).
+
+**Sıradaki CLI-1 (bu sırayla, her biri Python'a bayt eşit parite testiyle):** `ucli-cost` (`ucli_cost.py` 528 satır: `rate_by_session`, `per_session_usd`; önce okuma), `routing show` (Ayarlar `routing_guidance_text`/`routing_guidance` + paketlenmiş `py/claudeops/data/routing.md` yolu = Python `BUNDLED_PATH`; `sync` Python'da kalır), `db status|export` (`--drift`, `import`, `migrate-to-pg`, `materialize` Python'da kalır; `cops-state` var).
+**Bekleyenler:** `periodic list` C7'ye (iş varsayılanları Python `JOBS`'ta, kopyalamak parite riski); `stuck` AYRI iş (meşgul tespiti, sahip diyaloğu, 4 sağlayıcının son-mesaj rolü; envantere yazıldı). C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`) C0 (rstmux) + C6a (rsstate) gelince.
+
+**Kalıp (yeni komut ekleme):** `src/<ad>_cmd.rs` (saf `parse(&[String]) -> Option<Args>` + `run(...) -> Result<String,&str>`; `Err` = Python'a devret, HİÇBİR ŞEY yazılmadan), `lib.rs` `Simple` enum + `route`, `main.rs` `run_simple`. Rust "kesin" bilmediği her şeyi (kısaltılmış bayrak, `--x=y`, bilinmeyen biçim, Python'un farklı davranacağı veri) devreder. Parite: `tests/cli1_parity.rs` (Sandbox, `both()`, `same()`); süreç gerektiren komutlarda `tests/usage_bin.rs` kalıbı (sahte `claude` bash süreci + `seed_agy` + `serial()`). JSON anahtar SIRASI: serde_json bu derlemede sıralıdır, Python sırasını elle yaz. Python `%g`, `round`, `sorted` kararlılığı, dilim `[:top]` negatif gibi tuzaklara birim test yaz.
+
+**Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık HOME/CLAUDEOPS_DIR); token argv'ye girmez; Python'a özellik yazma (yalnız hata düzeltmesi); `feat` commit'i `py/` altında `.py` büyütemez; yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; Fable cila yok; Claude-Session satırı commit'e YAZILMAZ.
+
+**Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc` (her çağrıda; kabuk durumu kalmaz). `cargo fmt --all`, `cargo clippy -p cops-cli --all-targets -- -D warnings`, `cargo test --no-fail-fast -p cops-cli` (py_parity ~2 dk, arka planda koş). İş bitince `rm -rf ~/.cargo-target/rs-proc`; disk %92-93'te yeni derleme yok. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote, TODO.md'ye copsdev birleştirme maddesi (S1: parite + başsız tarayıcı + geri dönüşü olan adım sormadan canlıya).
+
+## Devir 6 Ara akşam (rsproc, yeni oturum): CLI-1 TAMAM
+
+CLI-1 listesinin kalanı bitti, her biri Python'a bayt eşitliği testiyle (`tests/cli1_parity.rs`), eşleme satırları `docs/rs-cli.md`:
+- `ucli-cost`: `2ea59fd1` (`ucli_cost_cmd.rs`; fiyat/satır mantığı `cops-review-core::report::usage_cost_usd`, yeni kopya YOK). Tuzaklar: boş sözlükte Python `sum` int 0 döner (JSON `0`); `rv.usage_cost_usd` atlanan kaydı `diag.log`a yazar, Rust yazmaz: `badrec::set_sink` bayrağı görülürse komut Python'a devredilir; komut çarpanı ayardan DEĞİL sabit 1,6.
+- `routing show`: `36f9580e` (`routing_cmd.rs`; paketlenmiş yol = başlatıcının gerçek yolu `/claudeops/data/routing.md`; metin kipi okuma `\r\n` -> `\n`; Python `str.strip` U+001C..1F'i de boşluk sayar).
+- `db status|export`: bu devrin son commit'i (`db_cmd.rs`; `cops_state::Store::open_read_only`, DB yok/şema != 2 ise Python oluşturur/göç eder, devir; `export` dosyası `exported` dışında bayt eşit).
+
+**Kalan:** `periodic list` C7'ye, `stuck` ayrı iş (meşgul tespiti). C7 yan etkisiz dörtlüsü C0 (rstmux) + C6a (rsstate) gelince. CLI-2 (yazan komutlar) envanterden: önce `docs/rust-cli-inventory.md` (-prv) sıra, yıkıcı komutlar C2/C5 canlı olmadan başlama.
+
+## C6a (rsproc, 6 Ara akşam): ayar yazımı kodda, canlıda DEĞİL
+
+`rs/proc` C0 `d9762050` birleşik (merge `1bee029a`). `rust/crates/cops-ep-settings` + `copsd` kaydı (`front_settings_local`
+etkinleştirme dosyası, çok kullanıcıda kayıtsız) + `endpoints.json` iki satır. Ayrıntı ve devir kuralları `docs/rs-ep-settings.md`.
+Python hata düzeltmesi: byok bool maske yankısı gerçek anahtarı ezmesin (`py/tests/test_settings_byok_mask_echo.py`).
+**Sıradaki:** C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`); C6a canlıya copsdev S1 ile.
+
+**C7 dilim 1 (aynı oturum):** `rust/crates/cops-periodic` `schedule.rs` (`parse_cron`/`cron_due`/`is_due` saf, Python'a 10 000 girdilik parite, üç saat dilimi); canlı etkisi YOK. Ayrıntı ve sıradaki dilimler `docs/rs-periodic.md`. Dörtlünün kendisi (durum tablosu + `/api/periodic` + iş başına devir) sonraki oturum işi.
+
+## Devir 6 Ara 20:00 (rsproc, Sonnet 5.5 -> yeni rsproc)
+
+Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`). Planlar `docs/rust-wave3-plan.md`, `docs/rust-cli-inventory.md` (-prv, ana checkout).
+
+**Bitenler (sha):**
+- CLI-1 tamam: `cache` `e1bf0e19`, `ucli-cost` `2ea59fd1`, `routing show` `36f9580e`, `db status|export` `d583668a` (parite `tests/cli1_parity.rs`, eşleme `docs/rs-cli.md`).
+- C0 `d9762050` birleşik (`1bee029a`).
+- C6a ayar yazımı `86cc310d` (`cops-ep-settings`, etkinleştirme `front_settings_local`, `docs/rs-ep-settings.md`); Python düzeltmesi `a5bfa3b2` (byok bool maske yankısı gerçek anahtarı ezmesin).
+- C7 dilim 1 zamanlama çekirdeği `cedd4552` + clippy düzeltmesi `2776ff98` (`cops-periodic`, canlı etkisi yok, `docs/rs-periodic.md`).
+- Hiçbiri canlıda değil: copsdev birleştirme maddesi TODO.md'de (2776ff98).
+
+**Sıradaki iş:** C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`): önce Rust'ta SQLite durum tablosu (Python `periodic_state` devir anında bir kez içe alınır), sonra `/api/periodic` GET+POST Rust'a (C0 kancası), sonra iş başına devir (Python'da `enabled=false` + Rust kaydı açık; aynı dakikada çift koşu olmasın). Sıra ve riskler `docs/rs-periodic.md`.
+
+**Bekleyenler:** `periodic list` C7'ye (iş varsayılanları Python `JOBS`'ta); `stuck` ayrı iş (meşgul tespiti, sahip diyaloğu, 4 sağlayıcı son-mesaj rolü); C6a canlıda "ayar değiştir -> gecikmeli yansıma" elle denenecek (Rust'ın Python `notify_status_changed` kanalı yok, en geç 30 sn); Python tam paket ve `cops-cli` tam kapısı C6a/C7 sonrası yeniden koşulmadı (copsdev birleştirmede koşar).
+
+**Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık HOME/CLAUDEOPS_DIR); token argv'ye girmez; byok/gizli değer log'a ve yanıta girmez, maske gerçek anahtarı ezmez; Python'a özellik yazma (yalnız hata düzeltmesi, ayrı `fix` commit'i; `feat` commit'i `py/` altında `.py` büyütemez); yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; `disk_clean`/git yazan işler dörtlüden sonra; Fable cila yok; commit'e `Claude-Session` satırı YAZILMAZ; `docs/rust-*.md` (-prv) public repoya add edilmez (blanket `git add -A` yok, açık yol).
+
+**Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc`. `cargo fmt --all --check`, `cargo clippy -p <crate> --all-targets -- -D warnings` (clippy hatasıyla commit etme: `&&` zinciri), `cargo test --no-fail-fast -p <crate>`; `cops-cli` py_parity ~4 dk arka planda. İş bitince `rm -rf ~/.cargo-target/rs-proc`; disk %92-93'te yeni derleme yok. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote.
+
+## Devir 6 Ara 21:00 (rsproc, Sonnet 5.5 -> yeni rsproc)
+
+Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`). Planlar `docs/rust-wave3-plan.md`, `docs/rs-periodic.md` (dilim 1-5), `docs/rs-cli.md`.
+
+**Bitenler (sha):**
+- Önceki devirden: CLI-1, C0 `d9762050`, C6a `86cc310d` + Python düzeltmesi `a5bfa3b2`, C7 dilim 1 `cedd4552`.
+- C7 dilim 2 `122805de`: `cops-periodic::state` (`periodic.db` iş durumu, Python `periodic_state.json`'dan bir kez içe alma).
+- C7 dilim 3+4 `7a1d6a2d`: `/api/periodic` GET+POST Rust'ta (Python ile bayt parite, `data/defaults.json` sürüklenme testi, `front_periodic_local` ile açılır) ve iş başına devir mekanizması (çift koşu yok kanıtı, varsayılan kapalı).
+- C7 dilim 5 (bu devir notunun işlendiği commit, `git log -1`): `orphan_watch` Rust yürütücüsü (`orphan.rs`, `exec.rs`, `notify.rs`), copsd 60 sn zamanlayıcı (`front_periodic_exec`), `cops-rs periodic handover|handback|owners|rust-run`. Kapı: `cops-periodic`, `cops-ep-periodic`, `copsd`, `cops-cli` tam testleri (py_parity dahil) YEŞİL, clippy `-D warnings` temiz.
+- Hiçbiri canlıda değil, hiçbir iş devredilmedi.
+
+**Sıradaki iş:** (1) dörtlünün kalanı için Rust yürütücüsü: `host_probe`, `model_watch`, `usage_refresh` (her biri `exec::READY`'ye eklenir, Python işi `periodic.py` `run_*` ile parite; `tick` zaten READY'ye bakar). (2) `periodic list` Rust'ta (`defaults.json` hazır). (3) `stuck` ayrı iş. (4) git yazanlar (`chat_backup`, `memory_prv`) ve en son `disk_clean`. (5) GET `running_since` farkı (Python `_RUNNING` Rust'tan görünmez) canlıya almada elle denenecek.
+
+**cops'un ana TODO.md'ye ekleyeceği maddeler (iz yazmaz):**
+- copsdev: rs/proc son sha'yı birleştir (C7 dilim 2-5). Anahtarlar KAPALI: `front_periodic_local` (`/api/periodic`), `front_periodic_exec` (Rust zamanlayıcı). Canlıya alma sırası: önce `front_periodic_local` + GET'te `running_since` farkına elle bak; sonra `front_periodic_exec` + copsd restart; en son `cops periodic handover orphan_watch` (geri alma `handback`).
+- rsproc: host_probe/model_watch/usage_refresh yürütücüleri; `periodic list`; `stuck`.
+
+**Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık dizin; `run_job_with(sock_dir)` gerçek `/tmp/tmux-<uid>`a dokunmasın); token/ntfy topic argv'ye girmez; hiçbir süreç öldürülmez (yalnız kendi `cops-usage-*` tmux sunucusu); Python'a özellik yazma (yalnız `fix`); yürütücüsü olmayan iş devredilmez; ana `TODO.md`/`TOBEDECIDED.md`'ye YAZMA (izin penceresi kilitliyor): maddeleri raporda ver; yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; Fable cila yok; commit'e `Claude-Session` satırı YAZILMAZ; `docs/rust-*.md` (-prv) public repoya add edilmez (açık yol).
+
+**Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc`. `cargo fmt --all`, `cargo clippy -p <crate> --all-targets -- -D warnings`, `cargo test --no-fail-fast -p cops-periodic -p cops-ep-periodic -p copsd -p cops-cli` (~5 dk; tek seferde tek derleme). İş bitince `rm -rf ~/.cargo-target/rs-proc` (silmeden önce `/proc/*/environ` `CARGO_TARGET_DIR` bak). Disk %92-93. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote.
+
+## Devir notu 7 Ara (rsproc) — C7 dilim 6 `563c4358`
+Bitti: `model_watch` + `host_probe` Rust yürütücüleri (`exec::Hooks`, bağlar `copsd/src/periodic_hooks.rs`), `periodic list` Rust'ta (bayt parite), READY = orphan_watch, model_watch, host_probe. Kapı: clippy `-D warnings` + cops-periodic/cops-ep-periodic/cops-cli/copsd tam testleri YEŞİL. Canlıda DEĞİL, anahtarlar kapalı. Ayrıntı `docs/rs-periodic.md` dilim 6.
+Sıradaki: `usage_refresh` (U1 usage_state, U2 oturumsuz alt süreç, U3 TUI, U4 api_balance; plan dilim 6 sonunda), `stuck`, git yazanlar, en son `disk_clean`. Canlıya alırken `cops-rs periodic rust-run` CLI'dan bağsız çalışmaz (bağlar copsd'de): devri copsd üzerinden dene, ilk koşuyu `model_catalog.json`/`host_probe.json` farkıyla doğrula.
