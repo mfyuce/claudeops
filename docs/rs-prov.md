@@ -4205,3 +4205,13 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - `trust.rs`, `kill.rs` (gerçek `LibcOs` ProcFs::verify kapılı), `apply_adopt` (kuru koşu, kilit içi recheck, 6 sn bekleme, geri alma), `Plan.undo`. Testler 32 yeşil (executor 19, kill_trust 10, parity 3), clippy/fmt temiz, `signal_hygiene` yeşil. rs/proc ve rs/tmux dosyalarına girilmedi (yalnız yeni dosyalar + cops-ep-session). TBD#490 yazıldı.
 - cops'a: gerçek `Host` + `kill::Env` (tmux `=ad`, dış pencereler) bağı kaldı; `c5a_e2e` (14cf9e6d) birleşmeye hazır; copsd bağı C5a 7 gün temizden sonra.
 - TBD#490 sahip kararı: `apply_start` `start_trust_unregistered` yolunda `release_quota` çağırır (test çevrildi). Python `web._start` düzeltmesi copsdev'e hata maddesi (cops TODO'ya yazar).
+
+## Devir 6 Ara 23:4x (rs-prov; sahip: ilerletme dursun, kota %96, oturumu cops kapatır)
+
+**Durum:** süren iş yok; kod `5ce37fab`e kadar commit'li ve iki remote'ta. Hedef dizini silindi. Hiçbir anahtar açılmadı, copsd bağı yok, canlı dizin/port/oturum kullanılmadı.
+
+**Bu oturumda bitenler:** C5b/C5c uygulayıcı (`apply_start/stop/reopen/adopt`, `Plan.undo`), `trust.rs` + `kill.rs` portu (`LibcOs` `ProcFs::verify` kapılı), TBD#490 Rust düzeltmesi. `cops-ep-session`: executor 19 + kill_trust 10 + parity 3 yeşil, clippy `-D warnings` + fmt temiz; tam workspace ve Python paketi KOŞULMADI. Tasarım `docs/rs-ep-session.md` §8-§9.
+
+**Sıradaki (yeni iş cops/sahip açınca):** (1) gerçek `Host` + `kill::Env` bağı (`cops-providers::real::start::start_locked`, `GuardLock`, tmux `kill-session -t =ad`, dış pencereler, `bg_pid`, `tmux_backed`); cops'un dosya çakışması onayı bekleniyor, testler yalnız özel tmux soketi + sahte CLI. (2) copsd bağı: C5a 7 gün temiz olmadan YOK; `front_force_proxy` önekleri `rs-ep-session.md` §6.
+
+**cops'un TODO'ya yazacağı:** Python `web._start` `trust == "unregistered"` yolunda `ucli_cost.release(name)` yok (copsdev hata düzeltmesi + test, TBD#490); `c5a_e2e` (`14cf9e6d`) ve rs/prov birleştirmesi; enterprise bağında K5 olay yükü istek adını taşımalı.
