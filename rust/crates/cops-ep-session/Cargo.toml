@@ -1,0 +1,11 @@
+[package]
+name = "cops-ep-session"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 C5b (açılış) + C5c (kapatma): oturum yaşam döngüsü yazan uçların KARAR çekirdeği. İSKELET: davranış yok, kırmızı
+# testler `#[ignore]`lı; bağ yok (C0 + C3 + C5a 7 gün temiz). Tasarım: docs/rs-ep-session.md. Hedef çözümü
+# `cops-ep-term::resolve::find_for_action` ile AYNI olmalı (kopya yazma: bağımlılık ya da ortak çıkarma, doc §3).
+[dependencies]
+cops-state = { path = "../cops-state" }

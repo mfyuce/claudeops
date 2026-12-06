@@ -276,6 +276,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-session"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+]
+
+[[package]]
 name = "cops-ep-state"
 version = "0.1.0"
 dependencies = [
