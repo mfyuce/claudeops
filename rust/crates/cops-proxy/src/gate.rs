@@ -203,6 +203,11 @@ pub trait RouteHook: Send + Sync {
     fn may_pass(&self) -> bool {
         false
     }
+    /// `true`: panel kimlikli (`RouteTable::get`) kayıtta kimlik denetimi BAŞARISIZ olursa vekil JSON 401 üretmez, isteği
+    /// Python'a aktarır (Python'un 401 sayfası/302'si aynen kalır; örn. kök `/`). Varsayılan `false`.
+    fn pass_unauthorized(&self) -> bool {
+        false
+    }
     /// `None` = istek Python'a. Yalnız [`may_pass`](RouteHook::may_pass) `true` ise çağrılır.
     fn handle_or_pass(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async { None })
