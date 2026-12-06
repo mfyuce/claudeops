@@ -74,7 +74,7 @@ kimliklerde `passive_scan` 5294 (STEWARD-* işaretlerini soru/fikir olarak kayde
 | `_QUOTA` | 5521 | makine | EVET, `steward/quota` belgesi (`_quota_save`/`_quota_restore` ~5601-5635) | geri yüklenir |
 | `_COST_WATCH`, `_DISK_WATCH` | 5837, 5899 | makine/gün | HAYIR | günlük uyarı bir kez daha olabilir |
 | `_JOB_RED_SEEN`, `_JOB_KINDS_CACHE`, `_JOB_NOTE_SENT` | 6936-6953 | süreç | HAYIR | "STEWARD-JOB yalnız servis içindir" notu oturuma bir kez daha |
-| `_DELIVERIES` | 7661-7716 | MAKİNE (did anahtarlı, kimlik yok) | EVET, `steward/deliveries` belgesi TEK dosya | `queued` olan `failed/restart_lost` olur (`_deliveries_load` 7667) |
+| `_DELIVERIES` (DOĞRULANDI: `_deliveries_save` 7686 bütün sözlüğü `steward/deliveries` belgesine yazar, `_deliveries_load` 7667 yalnız ilk erişimde okur; iki süreçte son yazan kazanır) | 7661-7716 | MAKİNE (did anahtarlı, kimlik yok) | EVET, `steward/deliveries` belgesi TEK dosya | `queued` olan `failed/restart_lost` olur (`_deliveries_load` 7667) |
 | `_DID_DONE` (istemci `_did` yinelenme ayıklama, 256) | 7869-7870 | (sid, did) | HAYIR | aynı `_did` ile yeniden deneyen istemci direktifi bir kez daha gönderebilir |
 | `_JOBS_REFRESH_INFLIGHT` | 8475-8476 | kimlik | HAYIR | etkilenmez |
 
@@ -198,8 +198,8 @@ Python'dan Rust'a devirde Python'un belleğinde olup aktarılamayanlar (Python b
 
 ### 3.2 Python tarafında gereken değişiklik
 
-Bugünkü `steward off -s <sid>` YETMEZ: kapalı kimlikte de Python `shutdown_tick` (6022), `passive_scan` (6029-6036,
-`plan_markers` + `_apply` ile soru/fikir yazar) ve `_persist_retry_step` (6065, uzak cevap yazar) koşar. Rust aynı
+Bugünkü `steward off -s <sid>` YETMEZ (kodla DOĞRULANDI, 7 Ara: `tick_round` 6022-6036, `jobs_fast_step` 6065): kapalı kimlikte de Python `shutdown_tick` (çağrı 6026; yalnız state'te bitmemiş `shutdown` kaydı varsa iş yapar, yoksa `None` döner), `passive_scan` (6029-6036; reviewer olmayan kapalı kimlikte; `default` dışında projesi yoksa hemen döner;
+`plan_markers` + `_apply` ile soru/fikir yazar) ve `_persist_retry_step` (6065, `if not cfg.enabled` denetiminden ÖNCE çağrılır; yalnız vadesi gelmiş `persist_retry` girdisi varken uzak cevap yazar) koşar. Rust aynı
 kimliği yönetirken bunlar ikinci yazar olur (çift soru, çift uzak yazım). Bu yüzden 3.1'deki kapı Python'a eklenmeli:
 yeni uç yok, yalnız mevcut girişlere bayrak + kilit denetimi. Bu yeni davranıştır: commit-gate `Python-exception:
 TBD#<n>` ister, onay satırını ajan YAZMAZ (karar K1).

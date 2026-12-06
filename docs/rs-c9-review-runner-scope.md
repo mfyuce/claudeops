@@ -38,8 +38,9 @@ Durum: kapsam, kod yok. Dal `rs/stew`, 6 Ara 2026. Plan: `docs/rust-wave3-plan.m
 
 - C5b: plan böyle diyor; ancak yerel koşucu tmux oturumu AÇMAZ (`review_tick` docstring 2263: "Oturum AÇMAZ", süreç
   `popen`le). C5b gerçekten yalnız uzak sürücü için gerekir ve o da uzak panelin `/api/start`ını çağırır (yerel C5b değil).
-  Öneri: bağımlılık "yerel kol için yok, uzak kol için B3b uzak POST" diye düzeltilsin (doğrulanmadı: `run_job`un ucli
-  yolunda başka spawn olup olmadığı tam okunmadı).
+  Öneri: bağımlılık "yerel kol için yok, uzak kol için B3b uzak POST" diye düzeltilsin (DOĞRULANDI 7 Ara, `web_review.run_job` 1489-1660: uzak kol 1519-1525 `RemoteReviewProc` ile uzak ucli oturumu
+  (G/Ç `review_remote_run.py` sürücüsünde: `/api/start`, `term/input`, `term/chat`); yerel ucli kolu 1526-1598 `evren_argv` ile
+  `popen`, ayrıca agy 1621, claude 1600, codex ve copilot kolları da yalnız `popen`. Yerel koşuda tmux/oturum açma YOK).
 - C6c: ucli alt süreci ve ucli istemcisi (anahtar `byok.ucli`, `ucli_key_<hizmet>`). C4 (D sınıfı bulgu uçları) önce.
 
 ## Kurallar
