@@ -1,8 +1,11 @@
 //! Grup 3 paritesi: boşta kararlarının metin okuyucuları.
 use crate::harness::{as_set, by_name, parity, Case};
 use cops_steward_core::idletext::*;
+use cops_steward_core::inserts::answer_has_action;
 use cops_steward_core::types::{Config, Project, Question};
 use serde_json::json;
+
+const ON_BEHALF: &str = "(sahip adına cops) ";
 
 fn text(c: &Case, name: &str) -> String {
     c.opt::<String>(name).unwrap_or_default()
@@ -62,3 +65,19 @@ parity!("stated_next_work", stated_next_work_vectors, |c| stated_next_work(&text
 parity!("owner_wait", owner_wait_vectors, |c| owner_wait(&text(c, "text")));
 parity!("_done_at_line_end", p_done_at_line_end, |c| done_at_line_end(&text(c, "line")));
 parity!("idle_finish_marker", idle_finish_marker_vectors, |c| idle_finish_marker(&text(c, "text")));
+
+/// py: test_steward_on_behalf_hold.OnBehalf.test_hold_is_negative_and_not_an_action
+#[test]
+fn on_behalf_hold_is_negative_and_not_an_action() {
+    for a in ["Paused kalsın", "hayır", "bekle"] {
+        let t = format!("{ON_BEHALF}{a}");
+        assert!(is_negative_answer(&t) && !is_open_answer(&t) && !answer_has_action(&t), "{t}");
+    }
+}
+
+/// py: test_steward_on_behalf_hold.OnBehalf.test_open_and_instruction_unchanged
+#[test]
+fn on_behalf_open_and_instruction_unchanged() {
+    assert!(is_open_answer(&format!("{ON_BEHALF}Aç")));
+    assert!(answer_has_action(&format!("{ON_BEHALF}yuhem adımını atla, açılınca yap")));
+}

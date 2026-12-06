@@ -1,8 +1,8 @@
 //! Oturum yaşam döngüsü: kabuk komut parçaları, doğrudan açma, hayalet tespiti, kapatma.
 
 use std::env;
-use std::ffi::OsString;
-use std::os::unix::fs::PermissionsExt;
+use std::ffi::{CString, OsStr, OsString};
+use std::os::unix::ffi::OsStrExt;
 use std::path::{Path, PathBuf};
 use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -29,16 +29,27 @@ pub fn shell_quote(s: &str) -> String {
 /// Python `tmux_available`: `PATH`te çalıştırılabilir `tmux` var mı.
 pub fn tmux_available() -> bool {
     let path = env::var_os("PATH").unwrap_or_else(|| "/bin:/usr/bin".into());
-    env::split_paths(&path).any(|dir| {
+    executable_on_path(&path, "tmux")
+}
+
+/// Python `shutil.which`: boş `PATH`te arama yok; çalıştırılabilirlik BU sürecin `access(X_OK)` sonucudur.
+fn executable_on_path(path: &OsStr, program: &str) -> bool {
+    if path.is_empty() {
+        return false;
+    }
+    env::split_paths(path).any(|dir| {
         // Boş `PATH` elemanı çalışma dizinidir.
         let dir = if dir.as_os_str().is_empty() {
             PathBuf::from(".")
         } else {
             dir
         };
-        dir.join("tmux")
-            .metadata()
-            .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+        let file = dir.join(program);
+        let Ok(c_path) = CString::new(file.as_os_str().as_bytes()) else {
+            return false;
+        };
+        // SAFETY: NUL ile biten geçerli dizge; yan etkisiz sorgu.
+        file.is_file() && unsafe { libc::access(c_path.as_ptr(), libc::X_OK) } == 0
     })
 }
 
@@ -202,6 +213,9 @@ impl Tmux {
 
 /// `komut\toluşma\tpid` satırlarından hayalet kararı.
 fn ghost_rows(out: &str, now: f64, childless: impl Fn(&str) -> bool) -> bool {
+    if !now.is_finite() {
+        return false;
+    }
     let rows: Vec<Vec<&str>> = py_splitlines(out)
         .into_iter()
         .filter(|l| !py_strip(l).is_empty())
@@ -216,7 +230,10 @@ fn ghost_rows(out: &str, now: f64, childless: impl Fn(&str) -> bool) -> bool {
         let Ok(created) = row[1].trim().parse::<f64>() else {
             return false;
         };
-        // Python `min`: ilk değerle başlar (NaN davranışı aynı kalsın).
+        // `nan`/`inf` yaş kanıtı değildir: belirsizlik `false`.
+        if !created.is_finite() {
+            return false;
+        }
         if i == 0 || created < oldest {
             oldest = created;
         }
@@ -253,6 +270,34 @@ mod tests {
     #[test]
     fn old_bare_bash_is_ghost() {
         assert!(ghost("bash\t999900\t42\n", true));
+    }
+
+    #[test]
+    fn non_finite_time_is_not_ghost() {
+        for created in ["nan", "inf", "-inf"] {
+            assert!(!ghost(&format!("bash\t{created}\t42\n"), true), "{created}");
+        }
+        assert!(!ghost("bash\t999900\t42\nbash\tnan\t43\n", true));
+        assert!(!ghost_rows("bash\t999900\t42\n", f64::NAN, |_| true));
+        assert!(!ghost_rows("bash\t999900\t42\n", f64::INFINITY, |_| true));
+    }
+
+    #[test]
+    fn which_matches_python_on_empty_path_and_permissions() {
+        use std::os::unix::fs::PermissionsExt;
+        // Boş `PATH`: çalışma dizinindeki dosya aranmaz (cwd = crate dizini, `Cargo.toml` var).
+        assert!(!executable_on_path(OsStr::new(""), "Cargo.toml"));
+        assert!(executable_on_path(OsStr::new("/bin:/usr/bin"), "sh"));
+        let dir = std::env::temp_dir().join(format!("cops-tmux-which-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let file = dir.join("tmux");
+        std::fs::write(&file, "").unwrap();
+        // Yalnız "diğerleri" çalıştırabilir: sahibi olan bu süreç çalıştıramaz (root hariç).
+        std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o601)).unwrap();
+        let found = executable_on_path(dir.as_os_str(), "tmux");
+        std::fs::remove_dir_all(&dir).unwrap();
+        // SAFETY: yan etkisiz sistem sorgusu.
+        assert_eq!(found, unsafe { libc::getuid() } == 0);
     }
 
     #[test]

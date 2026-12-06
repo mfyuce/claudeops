@@ -241,7 +241,8 @@ fn scan_outer_bash(needles: &[String], uid: u32) -> Vec<OuterBash> {
         .into_iter()
         .filter_map(|pid| {
             let st = stat(pid)?;
-            if name(pid, &st) != "bash" || real_uid(pid)? != uid {
+            // Önce UID: `name()` uzun adda `cmdline` okur. "bash" 15 karakterden kısadır, `comm` yeter.
+            if real_uid(pid)? != uid || st.comm != "bash" {
                 return None;
             }
             let script = bash_script(pid)?;

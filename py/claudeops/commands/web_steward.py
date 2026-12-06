@@ -39,6 +39,7 @@ from .. import instances as inst_mod
 from .. import labels
 from .. import review as rv
 from .. import steward as sw
+from .. import tbd_questions as tbd_q
 from .. import steward_ask
 from .. import extensions
 from .. import steward_jobs as sj
@@ -3457,7 +3458,7 @@ def run_tour(items: Optional[List[Dict[str, Any]]] = None, force: bool = False,
     if sw.is_generic(cfg):      # generic: her proje maddesine otonom/karar-gerekir iş listesi (beyin karar-gerekiri ATLAR)
         for it in enriched:
             _attach_backlog(it, projects)
-    prompt = sw.build_tour_prompt(enriched, lang=cfg.lang, open_qs=sw.open_questions(paths=paths), now=time.time())
+    prompt = sw.build_tour_prompt(enriched, lang=cfg.lang, open_qs=tbd_q.engine_view(sw.open_questions(paths=paths)), now=time.time())
     try:
         message, tour_file = sw.tour_delivery(prompt, paths.workspace, time.time(), cfg.lang)
     except OSError:
@@ -4589,7 +4590,7 @@ def _consume_fresh_start(project: str, sid: str) -> bool:
 def _has_question_of(paths: Any) -> Callable[[str], bool]:
     """Projenin KAYITLI açık sorusu ya da iletilmemiş cevabı var mı (hata = True: dürtme gitmez)."""
     try:
-        have = {q.project for q in sw.load_questions(paths) if q.status == "open"}
+        have = {q.project for q in tbd_q.engine_view(sw.load_questions(paths)) if q.status == "open"}
         have |= {q.project for q in sw.undelivered_answers(paths=paths) if not q.undeliverable}
     except Exception:
         return lambda _p: True
@@ -4603,7 +4604,7 @@ def _close_ctx(cfg: sw.Config, paths: Any) -> Dict[str, Any]:
     adayı), jobs {proje} (açık ya da sonucu iletilmemiş varaka işi)."""
     ctx: Dict[str, Any] = {"open_q": set(), "open_q_since": {}, "answer_pending": {}, "review": {}, "jobs": set(), "errors": []}
     try:
-        for q in sw.load_questions(paths):
+        for q in tbd_q.engine_view(sw.load_questions(paths)):
             if q.status == "open":
                 ctx["open_q"].add(q.project)
                 # proje başına EN YENİ açık sorunun zamanı: tüm açık sorular en az o kadar eskidir (nowork.aged_q)
@@ -4790,6 +4791,16 @@ def _open_tbd_of(projects: Dict[str, sw.Project]) -> Callable[[str], Optional[in
         except OSError:
             return None
     return count
+
+
+def _sync_tbd_questions(projects: Dict[str, sw.Project], paths: Any) -> None:
+    """Yerel projelerin TOBEDECIDED.md'sindeki açık sahip soruları soru listesine (`tbd_questions`). Hata tick'i düşürmez."""
+    try:
+        n = tbd_q.sync(list(projects), lambda name: _doc_text_of(projects, name, "TOBEDECIDED.md"), paths)
+        if n:
+            sw.log_event("tbd_questions_added", paths=paths, count=n)
+    except Exception as e:
+        diag_log("tbd_questions_sync_failed", error=repr(e))
 
 
 def _advance_candidates(cfg: sw.Config) -> List[Dict[str, Any]]:
@@ -5116,6 +5127,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
             world = _maintain_owned(views, projects, world, paths, sid, t0)     # L2: izlenen oturum kaydı (+ tek seferlik tohum)
             world = _maintain_manual_adopt(views, projects, world, paths, sid, t0, cfg)  # boşta + açık iş: sormadan benimse (sahip 29 Kas)
             world = _maintain_manual_hold(views, projects, world, paths, sid, t0, cfg)   # L2: bayat kayıt -> sahibe "izleyeyim mi?"
+            _sync_tbd_questions(projects, paths)          # kaybolan sorular: proje TOBEDECIDED.md -> soru listesi (observe'da da)
             _check_outcomes(cfg, views, paths, t0)        # L5: önceki tick'lerin eylemleri gerçekten sonuç verdi mi
             if sw.load_state(paths).get("act_journal"):
                 _replay_journal(cfg, projects, world, paths, sid)      # önceki tick yarıda kaldı: bekleyen kayıt eylemleri
@@ -5124,7 +5136,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
             with sw.steward_lock(paths):     # state RMW atomik (CLI süreci de aynı dosyaya yazar)
                 prev_state = sw.load_state(paths)
                 actions, new_state = sw.plan_tick(views, planning, prev_state, cfg, t0,
-                                                  sw.load_questions(paths), sw.load_ideas(paths), world=world,
+                                                  tbd_q.engine_view(sw.load_questions(paths)), sw.load_ideas(paths), world=world,
                                                   open_work=_open_work_of(projects), open_tbd=_open_tbd_of(projects),
                                                   claim_check=_claim_check_of(projects), todo_sha=_todo_sha_of(projects),
                                                   open_work_real=_open_work_of(projects, skip_cila=True),
@@ -5143,7 +5155,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                 actions = actions + lesson_actions  # reviewer'ın ucli dersleri -> ucli projesinin oturumu (iş iletimiyle aynı yol)
                 kw_actions, kw_state = skw.plan_keepwarm(views, planning, new_state, cfg, t0, actions, world,
                                                               open_work=_open_work_gated_of(projects),
-                                                              owner_projects={q.project for q in sw.open_questions(paths=paths) if not q.routine},
+                                                              owner_projects={q.project for q in tbd_q.engine_view(sw.open_questions(paths=paths)) if not q.routine},
                                                               answer_pending={q.project for q in sw.undelivered_answers(paths=paths) if not q.undeliverable})
                 if kw_actions:
                     new_state = kw_state       # keepwarm kaydı (dry'da da): aynı boşta dönemi için tekrar yazılmaz
@@ -5200,7 +5212,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                 actions, dry, new_state = sw.observe_filter(actions, cfg.mode, new_state, t0)
                 actions, new_state = sw.loop_guard(actions, views, new_state, t0)     # L4: hedefte değişiklik yokken tekrar eden eylem durur
                 try:        # "neden ilerlemiyor" (panel proje satırı): motorun bu tick'teki kararlarıyla aynı koşullar; hata tick'i düşürmez
-                    ctx.idle_why = {"at": t0, "by": sw.explain_idle_all(views, planning, dict(new_state, dialog_stuck=dict(_DIALOG_STUCK), send_fail=dict(_SEND_FAILS)), cfg, t0, sw.load_questions(paths), actions,
+                    ctx.idle_why = {"at": t0, "by": sw.explain_idle_all(views, planning, dict(new_state, dialog_stuck=dict(_DIALOG_STUCK), send_fail=dict(_SEND_FAILS)), cfg, t0, tbd_q.engine_view(sw.load_questions(paths)), actions,
                                                                          world, open_work=_open_work_gated_of(projects), owner_todo=_owner_todo_of(projects))}
                 except Exception as e_why:
                     diag_log("steward_explain_idle_failed", sid=sid, error=repr(e_why))

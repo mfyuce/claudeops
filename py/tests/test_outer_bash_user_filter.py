@@ -45,6 +45,15 @@ class FallbackScanUserTests(unittest.TestCase):
         with mock.patch.object(tb.os, "getuid", lambda: other):
             self.assertEqual(tb.find_outer_bash_pids(self.name), [])
 
+    def test_another_users_process_name_is_never_read(self):
+        """`name()` uzun adda cmdline okur: UID süzgecinden önce çağrılmaz."""
+        def boom():
+            raise AssertionError("yabancı süreç okundu")
+        foreign = mock.Mock(info={"uids": mock.Mock(real=os.getuid() + 4242)}, name=boom, cmdline=boom)
+        foreign.name = boom
+        with mock.patch("psutil.process_iter", lambda attrs: [foreign] if "name" not in attrs else self.fail(attrs)):
+            self.assertEqual(tb.find_outer_bash_pids(self.name), [])
+
 
 if __name__ == "__main__":
     unittest.main()
