@@ -824,9 +824,19 @@ impl Proxy {
         let (method, path) = (view.method.clone(), view.path.clone());
         let claimed = table
             .candidates(&method, &path)
-            .find_map(|e| e.hook.route(&view).map(|limit| (e, limit)));
+            .find_map(|e| match &e.hook {
+                routes::Hook::Route(h) => h.route(&view).map(|limit| (e, limit)),
+                routes::Hook::Upgrade(u) => u.route(&view).then_some((e, 0)),
+            });
         let Some((entry, limit)) = claimed else {
             return Err(req);
+        };
+        let hook = match &entry.hook {
+            routes::Hook::Route(h) => h.clone(),
+            routes::Hook::Upgrade(u) => {
+                // Kimlik kancanın (`Auth::Own`): bilet ya da token; `LocalAuth` sorulmaz (kayıt yalnız tek kullanıcıda).
+                return Ok((upgrade_response(u.clone(), view, req).await, entry.pattern));
+            }
         };
         if entry.auth == routes::Auth::Panel {
             let auth = req
@@ -849,13 +859,13 @@ impl Proxy {
                 ));
             }
         }
-        if entry.auth == routes::Auth::Panel && entry.hook.may_pass() {
-            return match gate::pass_call(entry.hook.clone(), view).await {
+        if entry.auth == routes::Auth::Panel && hook.may_pass() {
+            return match gate::pass_call(hook, view).await {
                 Some(r) => Ok((hook_response(r), entry.pattern)),
                 None => Err(req),
             };
         }
-        let r = run_hook(entry.hook.clone(), view, limit, req, peer).await;
+        let r = run_hook(hook, view, limit, req, peer).await;
         Ok((r, entry.pattern))
     }
 
@@ -1028,6 +1038,32 @@ async fn run_hook(
     };
     let r = gate::route_call(hook, gate::RouteRequest { view, body, https }).await;
     hook_response(r)
+}
+
+/// B2b (R6): yükseltme kancası. `Respond` düz yanıt; `Accept` 101 + kanca başlıkları, oturum yükseltme tamamlanınca ayrı
+/// görevde koşar (bağlantı kapanana dek).
+async fn upgrade_response(
+    hook: Arc<dyn gate::UpgradeHook>,
+    view: cops_auth::authz::RequestView,
+    mut req: Request<Incoming>,
+) -> Response<Body> {
+    match gate::upgrade_call(hook, view).await {
+        gate::Upgrade::Respond(r) => hook_response(r),
+        gate::Upgrade::Accept { headers, session } => {
+            let on = hyper::upgrade::on(&mut req);
+            tokio::spawn(async move {
+                match on.await {
+                    Ok(up) => session.run(TokioIo::new(up)).await,
+                    Err(e) => eprintln!("copsd: ws yükseltme tamamlanmadı: {e}"),
+                }
+            });
+            hook_response(gate::RouteResponse {
+                status: 101,
+                headers,
+                body: Vec::new(),
+            })
+        }
+    }
 }
 
 /// [`gate::RouteResponse`] -> HTTP yanıtı (geçersiz başlık atlanır).
