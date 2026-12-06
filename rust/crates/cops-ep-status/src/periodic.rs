@@ -1,7 +1,11 @@
 //! `periodic.orphan_summary` / `disk_summary`: `periodic.json` ve `periodic_state.json` (düz dosyalar). Tarama yapılmaz.
 use crate::docs::py_len;
+use crate::topkeys;
 use crate::{load_json, object, StatusError};
 use cops_state::{pycompat, Json, StateDocs};
+use std::os::unix::fs::MetadataExt;
+use std::path::Path;
+use std::sync::{Mutex, PoisonError};
 
 /// `periodic._OFF_WORDS` (settings'inkinden farklı küme).
 const OFF_WORDS: [&str; 10] = [
@@ -46,9 +50,45 @@ fn dict_or_empty(parent: &Json, key: &str, _field: &'static str) -> Result<Json,
     })
 }
 
-/// `load_state()`: sözlük değilse boş.
+/// `periodic_state.json` kökünden `/api/status`in okuduğu tek anahtarlar.
+const STATE_KEYS: [&str; 2] = ["orphan_watch", "disk_clean"];
+
+type FileSig = (std::path::PathBuf, u64, i64, i64, u64);
+static STATE_CACHE: Mutex<Option<(FileSig, Json)>> = Mutex::new(None);
+
+fn file_sig(path: &Path) -> Option<FileSig> {
+    let m = std::fs::metadata(path).ok()?;
+    Some((
+        path.to_path_buf(),
+        m.ino(),
+        m.mtime(),
+        m.mtime_nsec(),
+        m.len(),
+    ))
+}
+
+/// `load_state()`: sözlük değilse boş. Belge canlıda 19 MB (başka işlerin kayıtları); yalnız [`STATE_KEYS`] akıtılarak
+/// okunur ve dosya değişmedikçe önbellekten döner (bellek: `topkeys` modül notu). Akış yolu cevaplayamazsa tam ayrıştırma.
 fn load_state(docs: &StateDocs) -> Json {
-    load_json(&docs.dir().join("periodic_state.json"))
+    let path = docs.dir().join("periodic_state.json");
+    let sig = file_sig(&path);
+    if let Some(sig) = &sig {
+        let cache = STATE_CACHE.lock().unwrap_or_else(PoisonError::into_inner);
+        if let Some((s, v)) = cache.as_ref() {
+            if s == sig {
+                return v.clone();
+            }
+        }
+    }
+    if let Some(found) = topkeys::top_level(&path, &STATE_KEYS) {
+        let value = Json::Object(found.into_iter().collect());
+        if let Some(sig) = sig {
+            *STATE_CACHE.lock().unwrap_or_else(PoisonError::into_inner) =
+                Some((sig, value.clone()));
+        }
+        return value;
+    }
+    load_json(&path)
         .filter(|d| d.as_object().is_some())
         .unwrap_or_else(Json::object)
 }

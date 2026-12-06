@@ -16,6 +16,7 @@ mod model_usage;
 mod periodic;
 mod root;
 mod serve;
+mod topkeys;
 mod usage;
 
 pub use docs::{orch_draft, orch_recent, snapshot_info};

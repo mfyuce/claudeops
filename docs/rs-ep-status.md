@@ -344,3 +344,21 @@ girmeden başlamaz. Bu bölüm yalnız plandır; kod yok.
 - Karar (sahip kuralı "RSS tutmazsa açma"): kapalı bırakıldı. Açmak için önce RSS nedeni bulunmalı (kendi kopya sayısı, akış
   yazımı) ya da sahip bütçeyi `VmRSS` 150 MB'a gevşetmeli (Python panel 700+ MB; net kazanç var, TBD).
 - Geri dönüş anahtarı: `~/.claude/claudeops/front_status_local` (yoksa kapalı) + `claudeops-front` restart.
+
+## 12. RSS nedeni bulundu ve giderildi (6 Ara 17:5x, rsstate)
+
+Ölçüm: `rust/crates/cops-ep-status/examples/rss_probe.rs` (gerçek durum dizinini SALT okur, sahte Python dilimiyle
+`StatusHook`u 4 kez koşar; `DIST=<repo>/py/webui/dist`). Bulgu `valgrind --tool=massif` (`CARGO_PROFILE_RELEASE_STRIP=false`)
+ile: zirve yığının %100'ü `periodic::load_state` -> `statedocs::read_file` (19,5 MB dosya baytı) + `Json::parse` ağacı.
+- **Neden:** `periodic_state.json` canlıda 19,5 MB; 18,4 MB'ı `chat_backup.manifest` (başka işin kaydı). `/api/status` yalnız
+  `orphan_watch` + `disk_clean` ister ama `orphan_summary` ve `disk_summary` belgeyi İKİ KEZ, tamamını ağaca çeviriyordu
+  (istek başına ~60 MB ağaç + 19 MB bayt, x2). glibc arenaları serbest bırakılan belleği süreçte tuttuğu için `RssAnon` düşmüyordu.
+- **Düzeltme:** `topkeys.rs` dosyayı 64 KB parçalarla akıtır, istenmeyen üst düzey değerleri ağaç kurmadan atlar, yalnız
+  istenenleri `Json::parse_lossy` ile okur; sonuç dosya imzasına (ino, mtime, boyut) göre önbelleklenir. Akış yolu yapıyı
+  doğrulayamazsa (yok/yarım/UTF-8 değil/üst düzey nesne değil) ESKİ tam ayrıştırmaya düşer. Bilinen fark: ATLANAN değerin iç
+  sözdizimi (`nul` gibi) doğrulanmaz; Python yazıcısı geçerli JSON yazdığı için kabul edildi.
+- **Sonuç (aynı ölçüm, release):** VmHWM 142,7 MB -> 30,8 MB; kararlı `VmRSS` 130,7 -> 25,0 MB; `RssAnon` 121,9 -> 16,2 MB
+  (20 MB `RssAnon` bütçesi TUTUYOR; `VmRSS` 20 MB'ın üstünde: dosya sayfaları 8,8 MB, ikili 11 MB). 4 istekte artış yok.
+- Kök neden Python tarafında da var: `chat_backup.manifest` durum belgesine yazılmamalı (18 MB; Python her `load_state` çağrısında
+  okur). Ayrı iş (TODO: copsdev/Python `periodic` manifest'i ayrı dosyaya).
+- Açık kalan: kalan 16 MB `RssAnon` kalem dökümü ölçülmedi (B3b başlarken `rss_probe` ile bakılacak).
