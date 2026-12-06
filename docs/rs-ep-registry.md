@@ -69,3 +69,12 @@ Python'a devreder, süreç yoksa aynı yazım). `retire_idle` belirsiz ad ve sü
 ## 6. Geri dönüş ve onay
 
 Alt adım başına `front_force_proxy` öneki + SIGHUP; Python yolu silinmez. Sahibe görünür: EVET (TBD#486 S4 onaylı, ancak C0 + C3 birleşmeden BAĞLANMAZ).
+
+## 7. Bağ (6 Ara, `copsd/src/registry_hook.rs`)
+
+- `POST /api/register|edit|labels` copsd'de; YALNIZ durum dizininde `front_registry_write` dosyası varsa (açılışta bakılır; varsayılan KAPALI), tek kullanıcıda ve `--dist`/`HOME` varken kaydedilir (`routes::register_registry`). C0 `RouteTable::post` + `may_pass_body`: kimlik vekilde, gövde <= 2 MiB, uzak `host` (register/edit) gövdesiyle Python'a, `labels` `host`u yok sayar.
+- Python gövde kuralları aynen: bozuk JSON 400 (`geçersiz JSON / invalid JSON`; labels `invalid JSON`), nesne değil 400 (labels `{}`), aşırı büyük 400 (labels 413 `payload too large`), boş gövde `{}`. Yazım `spawn_blocking`te; başarıda (`ok:true`) `ctx.wake` ile `/ws` uyandırılır, hatada uyandırma yok.
+- Geri dönüş: `front_force_proxy` dosyasına `/api/register`, `/api/edit`, `/api/labels` yaz + SIGHUP (istek Python'a gider); ya da etkinleştirme dosyasını sil + copsd restart. Python yolu silinmedi.
+- Sapmalar: ajan token'ı vekilde 401 (Python labels'ta 403); K5 olayı (`created`/`renamed`) kancada tanımlı ama olay yükü istek adını TAŞIMAZ (`event_for` gövdeyi görmez) ve çok kullanıcı kipinde bu uçlar zaten kaydedilmez, çekirdekte alıcı yok. Çok kullanıcı kipine bağ YOK (Y5).
+- Testler: `copsd/tests/c5a_registry.rs` (tablo kapıları, yazım, gövde kuralları, uzak host, uyandırma). Kayıt/düzenleme mantığı paritesi `cops-ep-registry/tests/parity_registry.rs` (42 vektör).
+- Canlıya alma copsdev'in işidir; 7 günlük temiz çalışma saati etkinleştirme dosyası konunca başlar.
