@@ -77,6 +77,20 @@ impl State {
         })
     }
 
+    /// Bellekte boş durum (hiçbir dosya oluşturmaz): salt okur komutlar devir kaydı yokken kullanır.
+    pub fn open_memory() -> R<State> {
+        let c = Connection::open_in_memory()?;
+        for (i, sql) in MIGRATIONS.iter().enumerate() {
+            c.execute_batch(&format!(
+                "BEGIN; {sql} PRAGMA user_version={}; COMMIT;",
+                i + 1
+            ))?;
+        }
+        Ok(State {
+            conn: Mutex::new(c),
+        })
+    }
+
     fn c(&self) -> std::sync::MutexGuard<'_, Connection> {
         self.conn.lock().unwrap_or_else(|e| e.into_inner())
     }

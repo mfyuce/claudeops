@@ -1,0 +1,188 @@
+//! C7: devredilmiş periyodik işlerin gerçek bağları (`cops_periodic::exec::Hooks`). `cops-periodic` sağlayıcı/HTTP bağımlılığı taşımaz;
+//! bağları copsd kurar. `model_watch`: Python `provider.model_choices()` ile aynı kaynak (`cops-providers` `ModelSources` + `Providers`).
+use cops_hosts::{guard, Caller, GetOpts, HostClient, HostRecord};
+use cops_periodic::exec::Hooks;
+use cops_periodic::host_probe::HostProbeHooks;
+use cops_providers::cost::CostRefusal;
+use cops_providers::real::docs::StateDocStore;
+use cops_providers::real::help::HelpCache;
+use cops_providers::real::modelio::RealModelIo;
+use cops_providers::real::probe::{CostGate, HomeProjects, SearchUrl};
+use cops_providers::real::{Env, RealDeps, RealProbe};
+use cops_providers::{Cli, ModelSources, Paths, Providers, Settings};
+use cops_state::{StateDir, StateDocs};
+use std::path::Path;
+use std::sync::Arc;
+
+/// Başlatma kapısı değildir: model listesi okuması hiçbir başlatma payı ayırmaz.
+struct NoSpawn;
+impl CostGate for NoSpawn {
+    fn check_and_reserve(&self, _: &str) -> Result<(), CostRefusal> {
+        Err(CostRefusal::Unverifiable("salt okuma".into()))
+    }
+    fn release(&self, _: &str) {}
+}
+impl SearchUrl for NoSpawn {
+    fn search_url(&self, _: &str, _: bool) -> Option<String> {
+        None
+    }
+}
+
+/// `dist` = `<depo>/py/webui/dist`; depo kökü bundan türetilir (yoksa `None`: model_watch bağı kurulmaz, iş koşmaz).
+fn repo_dir(dist: &Path) -> Option<&Path> {
+    dist.ends_with("py/webui/dist")
+        .then(|| dist.ancestors().nth(3))
+        .flatten()
+}
+
+/// `model_watch` için `fetch`: sağlayıcı adı -> model kimlikleri (yanıt yoksa boş). Süreç başına tek `ModelSources` (önbellek onda).
+fn model_fetch(
+    state_dir: &Path,
+    home: &str,
+    repo: &Path,
+) -> Option<cops_periodic::exec::ModelFetch> {
+    let paths = Paths {
+        claudeops_dir: state_dir.to_str()?.to_string(),
+        home: home.to_string(),
+        repo_dir: repo.to_str()?.to_string(),
+    };
+    let env = Env::process();
+    let docs = Arc::new(StateDocStore::new(Arc::new(StateDocs::new(StateDir::at(
+        state_dir,
+    )))));
+    let models = ModelSources::new(Arc::new(RealModelIo::new(
+        &paths,
+        env.clone(),
+        docs.clone(),
+    )));
+    let deps = RealDeps {
+        docs,
+        projects: Arc::new(HomeProjects::new(&paths.home)),
+        cost: Arc::new(NoSpawn),
+        search: Arc::new(NoSpawn),
+        help: Arc::new(HelpCache::default()),
+        panel_port: None,
+    };
+    let probe = RealProbe::new(paths.clone(), env, deps);
+    Some(Box::new(move |name: &str| {
+        let cli = Cli::parse(name);
+        // Ayar her taramada taze okunur (Python `load_settings`).
+        let settings = Settings::from_json(
+            &std::fs::read_to_string(paths.settings_json()).unwrap_or_default(),
+        );
+        let catalog = models.catalog(cli, &settings, &paths, &probe);
+        Providers {
+            settings: &settings,
+            catalog: &catalog,
+            paths: &paths,
+            probe: &probe,
+        }
+        .model_choices(cli)
+    }))
+}
+
+/// `host_probe` bağı: Python `probe_url` (önce `/api/session/facts?names=`, eski host 404 verirse `/api/status`). Süreç başına tek `HostClient`,
+/// kendi küçük çalışma zamanında (yoklama iş parçacıkları tokio bağlamında değildir). Kayıtlı host yok = hiç ağ yok.
+fn host_probe_hooks(state_dir: &Path) -> Option<HostProbeHooks> {
+    let rt = tokio::runtime::Builder::new_multi_thread()
+        .worker_threads(2)
+        .enable_all()
+        .thread_name("copsd-hostprobe")
+        .build()
+        .ok()?;
+    let client = HostClient::default(); // kurulum eşzamansız bağlam GEREKTİRMEZ (burada zaten tokio bağlamındayız: block_on yasak)
+    let (rt, client) = (Arc::new(rt), Arc::new(client));
+    let settings_file = state_dir.join("settings.json");
+    let ports = move || {
+        let setting = std::fs::read_to_string(&settings_file)
+            .ok()
+            .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+            .and_then(|v| v.get("host_loopback_ports")?.as_str().map(str::to_string));
+        guard::reach_loopback_ports(setting.as_deref())
+    };
+    let get = move |url: &str, token: &str, path: &str, query: &[(&str, &str)]| {
+        let rec = HostRecord::from_value(&serde_json::json!({
+            "name": "probe", "base_url": url, "token": token,
+        }));
+        let (rt, client) = (rt.clone(), client.clone());
+        let (path, query): (String, Vec<(String, String)>) = (
+            path.to_string(),
+            query
+                .iter()
+                .map(|(k, v)| (k.to_string(), v.to_string()))
+                .collect(),
+        );
+        rt.block_on(async move {
+            let Some(rec) = rec else {
+                return (serde_json::json!({"error": "bad url"}), 0u16);
+            };
+            let q: Vec<(&str, &str)> = query
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect();
+            client
+                .proxy_get(
+                    std::slice::from_ref(&rec),
+                    "probe",
+                    &path,
+                    &q,
+                    GetOpts {
+                        dedup: false,
+                        timeout: Some(std::time::Duration::from_secs_f64(PROBE_TIMEOUT_S)),
+                    },
+                    Caller::Unbound,
+                )
+                .await
+        })
+    };
+    let probe = move |url: &str, token: &str| -> (Option<f64>, String) {
+        let t0 = std::time::Instant::now();
+        let (body, status) = get(url, token, "/api/session/facts", &[("names", "")]);
+        if status == 200 && body.get("sessions").is_some() {
+            return (Some(t0.elapsed().as_secs_f64()), String::new());
+        }
+        if status == 404 {
+            let t1 = std::time::Instant::now();
+            let (body, status) = get(url, token, "/api/status", &[]);
+            if (200..300).contains(&status) && body.get("sessions").is_some_and(|s| s.is_array()) {
+                return (Some(t1.elapsed().as_secs_f64()), String::new());
+            }
+            return (
+                None,
+                body.get("error")
+                    .and_then(|e| e.as_str())
+                    .map_or_else(|| "no status".to_string(), str::to_string),
+            );
+        }
+        let err = body
+            .get("error")
+            .and_then(|e| e.as_str())
+            .map(str::to_string);
+        (
+            None,
+            err.unwrap_or_else(|| {
+                if status != 0 {
+                    format!("http {status}")
+                } else {
+                    "unreachable".to_string()
+                }
+            }),
+        )
+    };
+    Some(HostProbeHooks {
+        probe: Box::new(probe),
+        allowed: Box::new(move |base, cand| guard::candidate_allowed(base, cand, &ports())),
+    })
+}
+
+const PROBE_TIMEOUT_S: f64 = 3.0;
+
+/// Çalışma kancaları. Bağ kurulamayan iş koşmaz (`NotReady`).
+pub fn hooks(state_dir: &Path, home: &str, dist: Option<&Path>) -> Hooks {
+    Hooks {
+        model_fetch: dist
+            .and_then(repo_dir)
+            .and_then(|r| model_fetch(state_dir, home, r)),
+        host_probe: host_probe_hooks(state_dir),
+    }
+}

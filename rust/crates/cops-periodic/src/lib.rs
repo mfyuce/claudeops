@@ -3,6 +3,8 @@ pub mod api;
 pub mod config;
 pub mod exec;
 pub mod handover;
+pub mod host_probe;
+pub mod model_watch;
 pub mod notify;
 pub mod orphan;
 pub mod schedule;

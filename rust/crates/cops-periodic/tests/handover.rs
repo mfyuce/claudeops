@@ -191,7 +191,7 @@ fn only_the_quartet_and_no_double_handover() {
         );
     }
     assert!(matches!(
-        handover(&dir, &st, "host_probe"),
+        handover(&dir, &st, "usage_refresh"),
         Err(HandoverError::NotReady(_))
     ));
     handover(&dir, &st, "orphan_watch").unwrap();

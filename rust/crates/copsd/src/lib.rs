@@ -22,6 +22,7 @@
 //! ([`cops_proxy::gate::ForwardFilter`]) ve Rust'ın kendisinin cevapladığı uçlar ([`cops_proxy::gate::RouteHook`], ör. enterprise
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
 pub mod index;
+pub mod periodic_hooks;
 pub mod routes;
 pub mod state;
 
@@ -353,15 +354,19 @@ where
     if state_dir().join("front_periodic_exec").is_file() {
         let sd = state_dir();
         eprintln!("copsd: periyodik iş zamanlayıcısı açık (devredilmiş işler)");
+        let home = std::env::var("HOME").unwrap_or_default();
+        let dist = arg("--dist").map(std::path::PathBuf::from);
+        let hooks = std::sync::Arc::new(periodic_hooks::hooks(&sd, &home, dist.as_deref()));
         tokio::spawn(async move {
             loop {
                 tokio::time::sleep(std::time::Duration::from_secs(60)).await;
                 let sd = sd.clone();
+                let hooks = hooks.clone();
                 let r = tokio::task::spawn_blocking(move || {
                     let dir = cops_state::StateDir::at(&sd);
                     let st = cops_periodic::state::State::open(&dir.join("periodic.db")).ok()?;
                     let now = cops_state::now();
-                    Some(cops_periodic::exec::tick(&dir, &st, now))
+                    Some(cops_periodic::exec::tick_with(&dir, &st, now, &hooks))
                 })
                 .await;
                 if let Ok(Some(ran)) = r {

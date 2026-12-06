@@ -56,7 +56,7 @@ fn install_links_cops_py_and_matches_python() {
 
     // Geri dönüş: bağı kaldır -> Python'a devredilen komut 125 (açık hata), yerel komutlar çalışır.
     std::fs::remove_file(&link).unwrap();
-    let o = run(&rs, &["periodic", "list"]);
+    let o = run(&rs, &["periodic", "run", "orphan_watch"]);
     assert_eq!(
         o.status.code(),
         Some(125),

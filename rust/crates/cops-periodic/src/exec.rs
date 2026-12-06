@@ -15,7 +15,24 @@ use std::collections::HashSet;
 use std::os::fd::AsRawFd;
 
 /// Rust yürütücüsü olan işler. Devir yalnız bunlara izin verir (yürütücüsüz iş devredilirse HİÇ koşmaz).
-pub const READY: [&str; 1] = [orphan::NAME];
+pub const READY: [&str; 3] = [
+    orphan::NAME,
+    crate::model_watch::NAME,
+    crate::host_probe::NAME,
+];
+
+/// Sağlayıcı adı -> model kimlikleri.
+pub type ModelFetch = Box<dyn Fn(&str) -> Vec<String> + Send + Sync>;
+
+/// Dış bağımlılığı olan işlerin gerçek bağları (copsd/CLI verir; `cops-providers`/HTTP bağımlılığı bu crate'e girmesin).
+/// Bağı olmayan iş koşmaz (`NotReady`): sessizce boş koşmaktansa görünür hata.
+#[derive(Default)]
+pub struct Hooks {
+    /// Sağlayıcı adı -> model kimlikleri (Python `provider.model_choices()`); boş = sağlayıcı yanıt vermedi.
+    pub model_fetch: Option<ModelFetch>,
+    /// Adres yoklayıcı ve adres kuralı (`cops-hosts`).
+    pub host_probe: Option<crate::host_probe::HostProbeHooks>,
+}
 pub const NOTIFY_COOLDOWN_S: f64 = 6.0 * 3600.0;
 
 #[derive(Debug, PartialEq)]
@@ -112,6 +129,18 @@ pub fn run_job_with(
     apply: bool,
     sock_dir: Option<std::path::PathBuf>,
 ) -> Result<JobResult, ExecError> {
+    run_job_hooks(dir, state, job, apply, sock_dir, &Hooks::default())
+}
+
+/// [`run_job_with`] + gerçek bağlar.
+pub fn run_job_hooks(
+    dir: &StateDir,
+    state: &State,
+    job: &str,
+    apply: bool,
+    sock_dir: Option<std::path::PathBuf>,
+    hooks: &Hooks,
+) -> Result<JobResult, ExecError> {
     if !READY.contains(&job) {
         return Err(ExecError::NotReady(job.into()));
     }
@@ -128,7 +157,24 @@ pub fn run_job_with(
     if apply {
         st.insert("last_start".into(), Json::Float(now));
     }
-    let res = exec_orphan(dir, &mut st, apply, now, sock_dir)?;
+    let not_ready = |what: &str| ExecError::NotReady(format!("{job}: {what} bağı yok"));
+    let res = match job {
+        crate::model_watch::NAME => {
+            let fetch = hooks
+                .model_fetch
+                .as_ref()
+                .ok_or_else(|| not_ready("sağlayıcı"))?;
+            crate::model_watch::exec(dir, fetch.as_ref(), apply, now)
+        }
+        crate::host_probe::NAME => {
+            let h = hooks
+                .host_probe
+                .as_ref()
+                .ok_or_else(|| not_ready("host yoklama"))?;
+            crate::host_probe::exec(dir, h, apply, now)
+        }
+        _ => exec_orphan(dir, &mut st, apply, now, sock_dir)?,
+    };
     if apply {
         let end = cops_state::now();
         st.insert("last_end".into(), Json::Float(end));
@@ -236,6 +282,11 @@ fn exec_orphan(
 
 /// Zamanı gelen devredilmiş işleri koşturur; koşanların adları. Devir yoksa hiçbir şey yapmaz.
 pub fn tick(dir: &StateDir, state: &State, now: f64) -> Vec<String> {
+    tick_with(dir, state, now, &Hooks::default())
+}
+
+/// [`tick`] + gerçek bağlar.
+pub fn tick_with(dir: &StateDir, state: &State, now: f64, hooks: &Hooks) -> Vec<String> {
     let env = Env {
         disk_used_pct: disk_used_pct(),
     };
@@ -248,7 +299,7 @@ pub fn tick(dir: &StateDir, state: &State, now: f64) -> Vec<String> {
             continue;
         }
         if rust_due(dir, state, job, now, &env).unwrap_or(false)
-            && run_job(dir, state, job, true).is_ok()
+            && run_job_hooks(dir, state, job, true, None, hooks).is_ok()
         {
             ran.push(job.clone());
         }

@@ -167,8 +167,8 @@ fn setup() -> (tempfile::TempDir, StateDir, State, tempfile::TempDir) {
 fn run_job_contract() {
     let (d, dir, st, socks) = setup();
     assert_eq!(
-        run_job(&dir, &st, "host_probe", true).unwrap_err(),
-        ExecError::NotReady("host_probe".into())
+        run_job(&dir, &st, "usage_refresh", true).unwrap_err(),
+        ExecError::NotReady("usage_refresh".into())
     );
     assert_eq!(
         run_job(&dir, &st, "orphan_watch", true).unwrap_err(),

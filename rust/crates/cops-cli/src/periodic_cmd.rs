@@ -16,7 +16,12 @@ pub enum PeriodicArgs {
     Handover(String),
     Handback(String),
     Owners,
-    RustRun { job: String, apply: bool },
+    /// `list` (ya da alt komutsuz): Rust'ta salt okur; kesin bilinmeyen her durumda Python'a ([`list`] `None`).
+    List,
+    RustRun {
+        job: String,
+        apply: bool,
+    },
 }
 
 /// `None` = Python'a (`list/run/set/add/rm` ve bilinmeyenler).
@@ -25,6 +30,8 @@ pub fn parse(args: &[String]) -> Option<PeriodicArgs> {
         [c, j] if c == "handover" && !j.starts_with('-') => Some(PeriodicArgs::Handover(j.clone())),
         [c, j] if c == "handback" && !j.starts_with('-') => Some(PeriodicArgs::Handback(j.clone())),
         [c] if c == "owners" => Some(PeriodicArgs::Owners),
+        [] => Some(PeriodicArgs::List),
+        [c] if c == "list" => Some(PeriodicArgs::List),
         [c, j] if c == "rust-run" && !j.starts_with('-') => Some(PeriodicArgs::RustRun {
             job: j.clone(),
             apply: false,
@@ -48,6 +55,8 @@ pub fn run(a: &PeriodicArgs, claudeops_dir: &str) -> (i32, String, String) {
         Err(e) => return (1, String::new(), format!("{e}\n")),
     };
     match a {
+        // `list` main'de `list()` ile (Python'a devir seçeneği); buraya gelmez.
+        PeriodicArgs::List => (1, String::new(), "list: Rust yolu main'de\n".into()),
         PeriodicArgs::Owners => match st.owners() {
             Ok(o) if o.is_empty() => (
                 0,
@@ -96,6 +105,143 @@ pub fn run(a: &PeriodicArgs, claudeops_dir: &str) -> (i32, String, String) {
     }
 }
 
+/// Python `str(x)` (yalnız `enabled`/`interval_hours`/`start` gibi sade değerler); bilinmeyen biçim `None`.
+fn pystr(v: &cops_state::Json) -> Option<String> {
+    use cops_state::Json;
+    Some(match v {
+        Json::Null => "None".into(),
+        Json::Bool(b) => if *b { "True" } else { "False" }.into(),
+        Json::Int(i) => i.to_string(),
+        Json::Float(f) => cops_state::json::py_float_repr(*f),
+        Json::Str(s) => s.clone(),
+        _ => return None,
+    })
+}
+
+/// Python `float(x or 24)`; çevrilemeyen (Python `ValueError` verir) `None`.
+fn float_or_24(v: Option<&cops_state::Json>) -> Option<f64> {
+    use cops_state::Json;
+    match v {
+        None => Some(24.0),
+        Some(x) if !x.truthy() => Some(24.0),
+        Some(Json::Int(i)) => Some(*i as f64),
+        Some(Json::Float(f)) => Some(*f),
+        Some(Json::Bool(_)) => Some(1.0),
+        Some(Json::Str(s)) => s.trim().parse::<f64>().ok().filter(|f| f.is_finite()),
+        _ => None,
+    }
+}
+
+/// Python `_fmt(ts)`: yerel `%m-%d %H:%M` ya da `-`.
+fn fmt_ts(v: Option<&cops_state::Json>) -> Option<String> {
+    let ts = match v {
+        None => return Some("-".into()),
+        Some(x) if !x.truthy() => return Some("-".into()),
+        Some(x) => x.as_f64()?,
+    };
+    // SAFETY: sıfırlanmış `tm`, geçerli işaretçiler.
+    unsafe {
+        let t = ts.floor() as libc::time_t;
+        let mut tm: libc::tm = std::mem::zeroed();
+        if libc::localtime_r(&t, &mut tm).is_null() {
+            return None;
+        }
+        Some(format!(
+            "{:02}-{:02} {:02}:{:02}",
+            tm.tm_mon + 1,
+            tm.tm_mday,
+            tm.tm_hour,
+            tm.tm_min
+        ))
+    }
+}
+
+/// Python `py/cops periodic` (liste) çıktısı. `None` = Python'a devret (Rust kesin bilmiyor; hiçbir şey yazılmadı, durum DB'si açılmaz/oluşmaz).
+pub fn list(claudeops_dir: &str) -> Option<String> {
+    use cops_periodic::api::{overview, Ctx, Reply};
+    use cops_periodic::schedule::Env;
+    let root = Path::new(claudeops_dir);
+    let dir = StateDir::at(root);
+    let dbp = dir.join("periodic.db");
+    let st = if dbp.is_file() {
+        State::open(&dbp).ok()?
+    } else {
+        State::open_memory().ok()?
+    };
+    let now = cops_state::now();
+    let ctx = Ctx {
+        dir: &dir,
+        state: &st,
+        now,
+        env: Env {
+            disk_used_pct: cops_periodic::api::disk_used_pct(),
+        },
+    };
+    let Reply::Json { status: 200, body } = overview(&ctx) else {
+        return None;
+    };
+    let ov = cops_state::Json::parse(&body).ok()?;
+    let jobs = ov.get("jobs")?.as_object()?;
+    let mut out = format!(
+        "{:16} {:5} {:22} {:14} {}\n",
+        "iş", "açık", "zamanlama", "son başlangıç", "sonuç"
+    );
+    for (n, j) in jobs {
+        let c = j.get("config")?.as_object()?;
+        let s = j.get("state")?.as_object()?;
+        let sched = match c.get("schedule").filter(|x| x.truthy()) {
+            Some(x) => pystr(x)?,
+            None => {
+                if float_or_24(c.get("interval_hours"))? >= 24.0 {
+                    format!(
+                        "günlük {}",
+                        pystr(c.get("start").unwrap_or(&cops_state::Json::Null))?
+                    )
+                } else {
+                    format!(
+                        "{} saatte bir",
+                        pystr(c.get("interval_hours").unwrap_or(&cops_state::Json::Null))?
+                    )
+                }
+            }
+        };
+        let res = if s.contains_key("last_ok") {
+            let ok = s.get("last_ok").is_some_and(cops_state::Json::truthy);
+            let msg = match s.get("last_msg") {
+                None => String::new(),
+                Some(m) => pystr(m)?,
+            };
+            format!(
+                "{}{}",
+                if ok { "ok " } else { "HATA " },
+                msg.chars().take(70).collect::<String>()
+            )
+        } else {
+            "-".to_string()
+        };
+        let enabled = pystr(c.get("enabled").unwrap_or(&cops_state::Json::Null))?;
+        let start = fmt_ts(s.get("last_start"))?;
+        out.push_str(&format!(
+            "{} {} {} {} {res}\n",
+            pad(n, 16),
+            pad(&enabled, 5),
+            pad(&sched, 22),
+            pad(&start, 14),
+        ));
+    }
+    Some(out)
+}
+
+/// Python `f"{s:N}"`: karakter sayısına göre sağdan boşluk (kesmez).
+fn pad(s: &str, n: usize) -> String {
+    let len = s.chars().count();
+    if len >= n {
+        s.to_string()
+    } else {
+        format!("{s}{}", " ".repeat(n - len))
+    }
+}
+
 fn report(r: Result<(), HandoverError>, ok_msg: String) -> (i32, String, String) {
     match r {
         Ok(()) => (0, ok_msg, String::new()),
@@ -122,6 +268,8 @@ mod tests {
             Some(PeriodicArgs::Handback("orphan_watch".into()))
         );
         assert_eq!(parse(&v(&["owners"])), Some(PeriodicArgs::Owners));
+        assert_eq!(parse(&v(&["list"])), Some(PeriodicArgs::List));
+        assert_eq!(parse(&v(&[])), Some(PeriodicArgs::List));
         assert_eq!(
             parse(&v(&["rust-run", "orphan_watch", "--apply"])),
             Some(PeriodicArgs::RustRun {
@@ -130,13 +278,12 @@ mod tests {
             })
         );
         for a in [
-            &["list"][..],
+            &["list", "x"][..],
             &["run", "x"],
             &["set", "a", "b=c"],
             &["handover"],
             &["handover", "-x"],
             &["owners", "x"],
-            &[],
         ] {
             assert_eq!(parse(&v(a)), None, "{a:?}");
         }
@@ -160,7 +307,7 @@ mod tests {
         assert!(o.starts_with("orphan_watch\tRust"), "{o}");
         assert_eq!(run(&h, p).0, 1, "ikinci devir reddedilir");
         assert_eq!(
-            run(&PeriodicArgs::Handover("host_probe".into()), p).0,
+            run(&PeriodicArgs::Handover("usage_refresh".into()), p).0,
             1,
             "yürütücüsüz iş devredilmez"
         );
