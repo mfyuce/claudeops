@@ -10,6 +10,8 @@
 pub mod digests;
 pub mod lists;
 pub mod log;
+pub mod logwrite;
+pub mod post;
 pub mod quota;
 pub mod review;
 pub mod reviewfiles;

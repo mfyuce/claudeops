@@ -159,3 +159,164 @@ Taşınmadı (her biri ayrı bir Python modülünün/modelin Rust eşini ister, 
 - `review/lessons`: `steward_lessons` (`read_lessons`, `lesson_rows`, `target_project`) + tüm kimliklerin `state`i.
 - `summary`: `summary_text` (günlük özet, `orphan_summary`).
 Hepsi `cops-steward-core`/yeni crate ile ayrı iz işi (sahip kararı gerekmez; sıra: `services` < `review/lessons` < `projects`).
+
+## 12. C4 sınıflaması: `/api/steward/*` POST 41 yol (7 Ara, rs/stew; kod YOK)
+
+Plan `docs/rust-wave3-plan.md` C4 "ilk iş". Yöntem: `web_steward.POST_PATHS` işleyicilerinden çağrı grafiği (4 düzey) çıkarıldı,
+motor işaretleri arandı (`ctx`, `_DELIVERIES`, `_CARD_LOCK`, iş parçacığı, tmux gönderimi, ntfy, varaka, uzak host, süreç
+tarama, `save_settings`), kısa işleyiciler elle okundu. Sınıflar: **D** = yalnız `steward/*` belgesi/dosyası, motor belleğine
+dokunmaz; **D+** = D + canlı oturum/sahiplik çözümü (`cops-procscan`, roster, `World`); **A** = `settings.json` yazımı (ayar yazma
+ailesi Rust'a geçince; C4'ün değil); **M** = motor (iş parçacığı, teslim, tmux, ntfy, uzak); **X** = dış/uzak yan etki.
+
+| Yol | Sınıf | Kanıt / yazdığı yer | Not |
+|---|---|---|---|
+| `loop-reset` | D | `state.json` (`steward_lock(sid)` altında oku-değiştir-yaz) + `log_event` | `_human_only` kapısı |
+| `idea` | D | `ideas.json` (`update_idea`/`add_idea`, `steward_lock`), `load_projects` okuma | |
+| `job/ack` | D | jobs belgesi (`mark_delivered`, `steward_lock`) | `find_job` okuma |
+| `service/add` | D | makine geneli servis kaydı (`ownership_lock`) | token değeri yok, yalnız yol; izin uyarı metni Python eşi |
+| `service/rm` | D | servis kaydı + TÜM kimliklerin işlerini okur (`http_services`) | |
+| `review/finding` | D | `web_review.decide` (`findings.json`; iş parçacığı/ağ yok) | `_reviewer_cfg` |
+| `review/bulk` | D | `web_review.bulk_decide` (`findings.json`) | |
+| `review/lesson` | D | `ucli-lessons.md` + alıcı `state` | `_reviewer_cfg` |
+| `skip` | D+ | `state.json` (`last_directive_at`, `skip_seen`) AMA anahtar `_resolved_local_name`: `_live_sessions` -> `_scan` (canlı süreç taraması) + `_world`/sahiplik indeksi + instance `blueprint` | 7 fallback ile en sık; çözüm Rust'ta `cops-procscan` + `World` eşi ister |
+| `note` | D+ | `upsert_project` (`projects.json`, `ownership_lock` + `steward_lock`), `valid_name` | sahiplik kuralı (başka kimlik) |
+| `project/remove` | D+ | `remove_project` (`projects.json`, sahiplik) | |
+| `identity/transfer` | D+ | iki kimliğin `projects.json`u + `_project_for_session` (canlı oturum) | |
+| `config`, `quota`, `enable` | A | `save_settings` (`settings.json`) + `log_event` | ayar yazma ailesi; `actor=brain` reddi ve alan doğrulama tabloları Python eşi |
+| `review/exclude` | A | `save_settings({"stewards": {sid: {"review_excluded"}}})` | |
+| `identity/create`, `identity/remove` | A | `settings.json` + kimlik dizini (`.removed/` taşıma) + (remove) süreç taraması | |
+| `panic` | D | `steward/PANIC` dosyası (`set_panic`) | motor her tick'te okur; küçük |
+| `review/pool` | M | `web_review.pool_action`: `running_keys` (bellek `_JOBS`), `cancel_all`/`_killpg`, uzak proje | C9 |
+| `review/where` | X | `web_review.set_where`: `remote_projects` | C9 |
+| `review/run`, `review/cancel`, `review/verify` | M | koşucu iş parçacığı, `_JOBS`, proje oturumuna teslim, süreç öldürme | C9 |
+| `review/export` | X | proje `TODO.md`/`TOBEDECIDED.md`/`RTODO.md` yazımı + git + uzak `files/write` | C9 |
+| `idea/export` | X | proje dosyalarına yazım + uzak | C8 |
+| `project` (upsert) | M | host doğrulama (uzak), roster/model, ntfy, iş parçacığı | |
+| `register`, `ask`, `answer` | M | tmux teslimi, ntfy, `_DELIVERIES`, uzak yazım, iş parçacığı (`answer` 55 işlev) | |
+| `directive`, `restart`, `stop`, `handover`, `brain`, `up`, `shutdown`, `tick`, `tour`, `cards/refresh`, `job/submit` | M | `ctx`, `_DELIVERIES`, `_CARD_LOCK`, tmux/spawn, varaka, iş parçacığı | C8 |
+
+Sayım: D 9 (`panic` dahil), D+ 4, A 6, M ve X 22. **C4 kapsamı (motor dışı, belge)**: D'nin 9'u önce; D+ dört uç sahiplik ve canlı
+oturum çözümü Rust'ta tamamlanınca (`skip` ilk).
+
+**Motorla yarış kanıtı (plan C4 kabul koşulu).** `state.json` yazarları Python'da (43 `save_state`) hep `steward_lock` =
+`fcntl.flock(LOCK_EX)` (`<kimlik>/.lock`, `StewardPaths.lock`) altında okur-değiştirir-yazar; HTTP işleyicileri de aynı. Rust
+`cops-state::FileLock` da `flock` (yeniden girilebilir). Aynı kilit dosyasını alan Rust yazımı, Python motorunun yazdığı
+bayttan farklı bir okuma-değiştir-yaz yarışı doğurmaz; motorun kilit DIŞINDA `load_state` tutup sonradan `save_state` ettiği yer
+(var mı, grep ile 43 yerin tek tek taranması) YAPILMADI: C4'e başlarken ilk iş. Bellekte yaşayan alanlar (`ctx.recent`, `ctx.idle_why`,
+`_DELIVERIES`) `state.json`da değildir ve D sınıfı uçlar bunlara dokunmaz.
+
+**Önkoşullar (kodlamayı engelleyen):** C0 (`RouteTable::post`, gövde/yetki sırası, K5 olayı) ve C3 (yayın uyandırma) henüz yok
+(`cops-proxy::routes` yalnız `get`). Bu belge C0'a kadar kodsuz kalır. C0 gelince sıra: `loop-reset`, `idea`, `job/ack`,
+`service/add|rm`, `review/finding|bulk|lesson`, `panic`; her uç için "Rust yazdı, Python okudu" + "Python yazdı, Rust okudu" +
+`flock` çekişme testi + Y6 kuru koşu. `/api/steward/state` motorla (S3).
+
+## 13. C4 hazırlığı (7 Ara, rs/stew): kilit taraması ve kırmızı vektörler
+
+**Kilit taraması** (AST: `web_steward.py`, `steward.py`, `steward_jobs.py`, `steward_quota.py`, `web_review.py`, `review.py`; her `save_state`
+çağrısı için "`steward_lock` bloğu içinde mi, blok aynı bloğun içinde `load_state` ile yeniden okuyor mu"):
+- `web_steward.py`deki `save_state` çağrılarından (şablonlar dahil 43 metin eşleşmesi) biri dışında hepsi `with steward_lock(...)` bloğunda VE blok içinde yeniden okuyor (kilit dışı ilk `load_state` sonradan
+  kilit içinde tazelendiği için güvenli: ör. `_tick_once_inner`, `_apply`, `run_tour`, `_give_directive_impl`, `shutdown_tick`).
+- 2 çağrı (`steward._clear_project_state`, `_drop_no_work_record`) bloksuz ama belgelerine göre ÇAĞIRAN kilidi tutar (yeniden girişli);
+  çağıranlar elle doğrulandı, kilit altında.
+- **1 gerçek bulgu:** `web_steward._mark_reviewer_tick` kilitsiz oku-değiştir-yaz yapıyordu (reviewer kimliklerinin `state.json`u): Rust
+  ya da HTTP işleyicisi aynı anda `loop_guard`/`lessons_*` yazarsa ezilirdi. DÜZELTİLDİ (`fdb6b634`, Python `fix:`, kırmızı-yeşil test).
+Sonuç: motor `state.json`u kilit altında okur-değiştirir-yazar; aynı `flock` dosyasını alan Rust yazımı güvenli (Y1/Y2). Bellekte yaşayan
+alanlar (`ctx.recent`, `ctx.idle_why`, `_DELIVERIES`, `_LOG_SEEN`) belgede değildir.
+
+**Tasarım bulguları (kodlamadan önce karar gerekir)**
+1. `log_event` süreç belleğinde tekilleştirir (`_LOG_SEEN`, 15 dk, içerik özeti): Rust'ın yazdığı satırı Python bilmez ve tersi;
+   ikisi aynı olayı yazarsa tekrar satır çıkar (zararsız, denetim izi). Rust `logdedup` eşi `cops-steward-core`da var ama B0 kararıyla
+   `copsd`e BAĞLANMAZ (`preserve_order`): ya `cops-ep-steward` kendi küçük eşini taşır ya B0 yeniden açılır (sahip kararı, C4 kodundan önce).
+2. `log_event` ayrıca `statedocs.mirror_log` ile DB'ye yansıtır (db/dual kipte).
+3. Python işleyicileri bitince `invalidate_summary()` çağırır (`list`/`summary` 5 sn önbelleği). Rust'a geçen POST bunu çağıramaz:
+   `GET /api/steward/list` en çok 5 sn bayat kalır (yayın uyandırma C3 ile aynı sınıf; kabul edilebilir mi, karar gerekir).
+4. `service/add` D değil D+: `ownership_index` (rezerve ad + proje çakışması), `validate_url`, token dosyası `abspath/isfile`. `D_PATHS` 8 yol.
+5. Bozuk depo (`*.corrupt-<ts>` yedeği + `diag.log`) ve bilinmeyen kimlik Python'da kalır (Rust `None`, hiçbir şey yazmaz): vektörlerde
+   `PY_ONLY`.
+
+**Hazır vektörler** (`cops-ep-steward/tests/post_d.rs`, 8 yol, 45 senaryo, files/dual/db): her senaryo iki yalıtılmış dizinde, Python
+(`http_post`, `time.time`/`strftime`/`_new_id` sabit) ve Rust (`post::handle(docs, path, query, body, Clock)`) için koşar; yanıt ve
+yazılan belgeler (dosyalar, `.lock` içeriksiz, `diag.log` yalnız varlık, dual/db `docs` satırları) bayt bayt karşılaştırılır.
+`python_side_is_deterministic` (açık) vektörlerin Python tarafını, `unknown_steward_passes_without_writing` Python'a bırakma sözleşmesini
+doğrular. `d_class_parity_with_python` `#[ignore]` ve KIRMIZI (`post::handle` hep `None`): `cargo test -p cops-ep-steward --test post_d -- --ignored`.
+Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, `cops-proxy`ye dokunulmaz.
+
+## 14. C4 kararları (cops, 7 Ara 18:3x; sahip adına)
+
+- **(a) Log tekilleştirme:** eşi `cops-ep-steward` içinde yaşar (`cops-steward-core`a BAĞLANMAZ, B0 kararı sürer). Süreç başına bellek içi
+  küme (Python `_LOG_SEEN` ile aynı anahtar `(log, event, name|project)`, içerik özeti sha1 ilk 16 hane, pencere `LOG_DEDUP_SECONDS`,
+  `LOG_DEDUP_EXEMPT` ve `*denied` olayları hep yazılır, 4000 kayıt sınırı). Python `_log_dedup` ile PARİTE testi (aynı olay dizisi,
+  aynı yazılan/bastırılan satırlar ve `repeated`/`repeated_prev` alanları). Python ve copsd AYRI süreç: süreçler arası tekrar satır
+  olabilir; KABUL (tekilleştirme yalnız günlük gürültüsü içindir, denetim izi değildir).
+- **(b) Özet önbelleği bayatlığı KABUL DEĞİL:** sahip panelde "temizle" deyince eski listeyi görürse "çalışmadı" sanır. Python `list`/`summary`
+  5 sn önbelleği belgenin sürümüne bağlanır (DB kipinde `user_version`/satır sürümü, dosya kipinde `stat` mtime+boyut), ucuz `stat` ile
+  geçersiz kılınır: Rust yazınca bir sonraki okuma tazeler. Bu bir Python `fix:` (yeni uç YOK, Y3'ün istisnası). Olmuyorsa ölç, nedenini
+  yaz, sonra 5 sn tartışılır. YAPILDI (7 Ara, Python `fix:`): `web_steward._docs_stamp` projects/ideas/questions/state damgasını (DB `_db_stamp`, dosya mtime_ns+boyut) önbelleğe yazar, değişince 5 sn beklenmez; test `test_steward_summary_stamp.py`.
+- **(3)** `service/add` D+ (sahiplik indeksi ister), **(4)** bozuk depo ve bilinmeyen kimlik Python'da kalır: ONAYLI.
+- Kodlama sırası değişmedi: C0 (rstmux) + C3 sonrası; o güne dek `copsd`e bağlama ve `cops-proxy` dokunuşu YOK.
+
+## 15. Devir 6 Ara (rsstew, ~18:40 +0300, bağlam ~320K → yeni rsstew)
+
+- **Dal:** `rs/stew`, iki remote'ta, `origin/main` (`d6a0bcdc`) birleşik. Birleştirme + canlı deploy `copsdev`'de; canlıya alınmış hiçbir şey bu oturumun değil.
+- **Biten:** B4 dilim 1 `979cb2af` (`questions`, `ideas`, `card`); Danış okuması `store_backend` kipine uyar `3348d108` (`cops-proxy`ye
+  `Proxy::local_reader` + `with_local_reader` ekledi: rstmux C0 ile çakışabilir); `review/file` + `review/io` `219d4922` (tam Python suite OK,
+  7106 test); C4 sınıflaması bölüm 12; kilit taraması + kırmızı vektörler bölüm 13; Python `fix:` `fdb6b634` (`_mark_reviewer_tick` kilit
+  altında); kararlar bölüm 14.
+- **Sıradaki:**
+  - (a) Python `fix:` (C4'ten ÖNCE): `list`/`summary` 5 sn özet önbelleğini belge sürümüne bağla (DB kipinde `user_version`/satır sürümü, dosya
+    kipinde `stat` mtime+boyut; Rust yazınca sonraki okuma tazelesin). Önce kırmızı test; olmuyorsa ölç ve nedenini yaz. Yeni uç YOK.
+  - (b) C4 kodu, YALNIZ C0 (rstmux) + C3 birleşince: D sınıfı 8 POST (`loop-reset`, `idea`, `job/ack`, `service/rm`, `review/finding|bulk|lesson`,
+    `panic`). İskelet `cops-ep-steward/src/post.rs::handle` (hep `None`); kırmızı test `tests/post_d.rs::d_class_parity_with_python` (`#[ignore]`,
+    `cargo test -p cops-ep-steward --test post_d -- --ignored`). Aynı işte `cops-ep-steward` içinde log tekilleştirme eşi (süreç başına bellek içi
+    küme) ve Python `_log_dedup` parite testi (bölüm 14).
+  - (c) Sonra D+ (`skip` ilk: `cops-procscan` + `World` eşi gerekir), C9, C8 (tasarımı Opus alt ajanla).
+- **Yasaklar:** C0 birleşmeden `cops-proxy`ye dokunma; `copsd`e bağlama C0+C3 sonrası; `cops-steward-core`u copsd'ye bağlama (B0); ana checkout'a ve
+  başka izlerin dallarına yazma; `TODO.md` ana TODO'ya symlink: YALNIZ `>>` ile ekle, `sed -i`/editörle yeniden yazma.
+- **Kapı/derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=~/.cargo-target/rs-stew`; iş bitince
+  `rm -rf ~/.cargo-target/rs-stew`; disk %93'ü geçerse yeni derleme başlatma. Rust: `cargo test -p cops-ep-steward -p copsd -p cops-proxy -p cops-local
+  -p cops-parity --no-fail-fast`, `cargo clippy ... --all-targets`, `cargo fmt`. Python tam suite: `cd py && python3 -m unittest discover -s tests`
+  (~8 dk). `post_d` Python tarafı testi ~60 sn.
+- **Açık işler:** B4 kalanı sahipsiz: `services` < `review/lessons` < `projects` < `summary` GET'leri (bölüm 11). `copsdev` birleştirme maddesi
+  TODO'da. Açık sahip kararı yok. Açık alt ajan, süreç, sekme, indirme yok.
+
+## 16. C4 saf kısım yazıldı (7 Ara, rs/stew; `copsd`e BAĞLI DEĞİL)
+
+- `cops-ep-steward::post::handle` D sınıfı 8 yolu uyguluyor; `tests/post_d.rs` 45 senaryo x files/dual/db yeşil (`#[ignore]` kalktı). Python
+  `steward_lock` ile aynı `<kök>/.lock` dosyasında `flock` (10 sn; alınamazsa `None`), yazım `StateDocs::write` (dosya 0600, dual/db satırı).
+- `logwrite.rs`: `log_event` eşi (satır biçimi, `log.jsonl.lock` 2 sn, DB `log` akışı) + `LogDedup` (Python `_log_dedup` paritesi,
+  `tests/logdedup.rs`). İçerik özeti sha1 DEĞİL, kanonik dizgenin 64 bit özeti (yalnız süreç içi eşitlik; dışarı çıkmaz).
+- Sapmalar/`None` kuralları: bozuk depo (kilit dosyası bile yaratılmadan), sözlük olmayan bulgu deposu, `i64` dışı/sonlu olmayan sayı,
+  kilit zaman aşımı, yazım hatası, `TypeError` verecek kayıt, `steward` alanı dize değilse. `resend` kimlikler arasında yarıda kesilirse
+  Python yeniden dener (sayaç `resent` düşük çıkabilir; kabul).
+- Kalan: `copsd`e bağlama (C0 `RouteTable::post` + C3), D+ (`skip`, `service/add`), C9, C8.
+
+## 17. Devir 6 Ara 20:00 (rsstew, bağlam ~263K → yeni rsstew)
+
+- **Dal:** `rs/stew`, iki remote'ta (`origin`, `gitlab`) birleşik; canlıya alınmış hiçbir şey bu oturumun değil. Son iş: C4 saf kısım `f4ea4e74`
+  (bölüm 16), öncesi Python `fix:` `1fbd0f64` (özet önbelleği belge sürümüne bağlı) + DB kipi testi `3df0afff`, C8/C9 belgeleri `db2d58ad`/`f4875ee2`.
+- **Biten:** D sınıfı 8 POST (`post::handle`, `tests/post_d.rs` 45 senaryo x 3 kip yeşil), `logwrite.rs` (`log_event` + `LogDedup`, `tests/logdedup.rs`).
+  Tam Python suite 7120 test OK. C8 tasarımı `docs/rs-c8-steward-engine-design.md` (çift yazar ve `_DELIVERIES` iddiaları kodla doğrulandı),
+  C9 kapsamı `docs/rs-c9-review-runner-scope.md`. K1-K4 sahibe TBD#488 olarak yazıldı (cops).
+- **Sıradaki:**
+  - (a) D+ saf kısım: `skip` (ilk; `cops-procscan` + `World` eşi gerekir) ve `service/add` (sahiplik indeksi `ownership_index`, `validate_url`,
+    token dosyası `abspath/isfile`). Önce kırmızı Python parite vektörleri (`post_d.rs` kalıbı), sonra `post::handle`e ekle, `D_PATHS` dışında ayrı liste.
+  - (b) `copsd`e bağlama YALNIZ C0 (`RouteTable::post`, rstmux) + C3 birleşince: `post::handle` + `LogDedup` süreç geneli örneği; `StateDocs` yazma kipinde,
+    `StewardHook` şimdilik GET ve salt okuma (`new` panik eder), POST için ayrı kanca gerekir.
+  - (c) Sonra C9, C8 (K1-K4 cevabı gelince; tasarım belgede).
+- **Yasaklar:** C0 birleşmeden `cops-proxy`ye dokunma; `copsd`e bağlama C0+C3 öncesi YOK; `cops-steward-core`u `copsd`ye bağlama (B0); ana checkout'a ve
+  başka izlerin dallarına yazma; `TODO.md` ana TODO'ya symlink: YALNIZ `>>` ile ekle; onay satırını (APPROVAL) ajan YAZMAZ; yeni `.py` büyütme yok (Rust).
+- **Kapı/derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=~/.cargo-target/rs-stew`; iş bitince
+  `rm -rf ~/.cargo-target/rs-stew`; disk %93'ü geçerse yeni derleme başlatma (şu an %93, 71 GB boş). `cargo test -p cops-ep-steward -p copsd -p cops-proxy
+  -p cops-local -p cops-parity --no-fail-fast`, `cargo clippy ... --all-targets`, `cargo fmt`. Python tam suite `cd py && python3 -m unittest discover -s tests`
+  (~8-13 dk). `post_d` testi ~2 dk (Python alt süreçleri).
+- **Açık işler:** B4 kalanı sahipsiz: `services` < `review/lessons` < `projects` < `summary` GET'leri (bölüm 11). Açık sahip kararı: TBD#488 (cops'ta). Açık alt ajan,
+  süreç, sekme, indirme yok.
+
+## 18. D+ saf kısım: `skip` (rsstew, 6 Ara)
+
+- `post::handle_plus` + `D_PLUS_PATHS` (`/api/steward/skip`): çözücü (`_resolved_local_name`) çağıran tarafından verilir; `copsd`e BAĞLI DEĞİL (C0+C3 sonrası).
+  Şekilsiz `last_directive_at`/`tour_sig`/`skip_seen` Python'a bırakılır (`None`, yazım yok). Python anahtar sırasını küme belirler: takma ad farklıysa
+  yalnız sözlük anlamı eşit sayılır.
+- `tests/post_d.rs`: 13 `skip` senaryosu x 3 kip + `d_plus_ignores_other_paths`; Rust dual okumasında dosyayı DB'ye aynalar, `.lock` ve `diag.log` oluşabilir: parite
+  karşılaştırması bunları yok sayar.
+- **Sıradaki:** `service/add` (`sj.add_service`: `valid_name`, `validate_url` = `urlsplit` eşi, token dosyası `abspath`/`isfile`, `ownership_index` + `reserved_reason`, `ownership_lock`).
