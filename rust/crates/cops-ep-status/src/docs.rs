@@ -1,5 +1,5 @@
 //! `statedocs` üzerinden okunan belgeler: son snapshot özeti, orkestrasyon taslağı ve son koşular.
-use crate::{err, object, StatusError};
+use crate::{object, StatusError};
 use cops_state::statedocs::Read;
 use cops_state::{pycompat, Json, StateDocs};
 use std::collections::HashSet;
@@ -17,7 +17,9 @@ fn legacy_snapshots(docs: &StateDocs, now: f64) -> Result<Vec<Json>, StatusError
     let Ok(raw) = std::fs::read(docs.dir().join("last_snapshot.json")) else {
         return Ok(Vec::new());
     };
-    let text = std::str::from_utf8(&raw).map_err(|_| err("snapshot", "legacy UTF-8 değil"))?;
+    let Ok(text) = std::str::from_utf8(&raw) else {
+        return Ok(Vec::new()); // `UnicodeDecodeError` -> [] (D2a-1)
+    };
     let Ok((legacy, _)) = Json::parse_lossy(text) else {
         return Ok(Vec::new());
     };
@@ -36,28 +38,22 @@ fn legacy_snapshots(docs: &StateDocs, now: f64) -> Result<Vec<Json>, StatusError
     ])])
 }
 
-/// `len(x or [])`.
-pub(crate) fn py_len(v: Option<&Json>, field: &'static str) -> Result<i64, StatusError> {
+/// `len(x) if isinstance(x, list) else 0` (liste değilse 0; bozuk alan `/api/status`u düşürmez).
+#[allow(clippy::unnecessary_wraps)] // çağıranlar `Result` bekliyor; hata artık yok
+pub(crate) fn py_len(v: Option<&Json>, _field: &'static str) -> Result<i64, StatusError> {
     let n = match v {
-        Some(v) if v.truthy() => match v {
-            Json::Array(a) => a.len(),
-            Json::Object(m) => m.len(),
-            Json::Str(s) => s.chars().count(),
-            _ => return Err(err(field, "uzunluğu olmayan değer")),
-        },
+        Some(Json::Array(a)) => a.len(),
         _ => 0,
     };
     Ok(i64::try_from(n).unwrap_or(i64::MAX))
 }
 
-/// `len(normalize_mirrors(x))`.
+/// `len(normalize_mirrors(x)) if isinstance(x, list) else 0`.
+#[allow(clippy::unnecessary_wraps)]
 fn mirror_count(v: Option<&Json>) -> Result<i64, StatusError> {
     let rows = match v {
         Some(Json::Array(a)) => a.as_slice(),
-        // sözlük anahtarları / dize karakterleri sözlük değildir: hepsi düşer
-        Some(Json::Object(_) | Json::Str(_)) | None => &[],
-        Some(v) if !v.truthy() => &[],
-        Some(_) => return Err(err("snapshot", "mirrors yinelenemez")),
+        _ => &[],
     };
     let found: HashSet<(String, String)> = rows
         .iter()

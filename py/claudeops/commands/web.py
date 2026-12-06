@@ -2096,7 +2096,7 @@ def _tunnel_info() -> dict:
     def _read(fname: str) -> Optional[str]:
         try:
             return (Path(CLAUDEOPS_DIR) / fname).read_text(encoding="utf-8").strip() or None
-        except OSError:
+        except (OSError, UnicodeDecodeError):      # UTF-8 olmayan dosya /api/status'u düşürmesin (D2a-1)
             return None
     return {"url": _read("tunnel_url.txt"), "label": _read("tunnel_label.txt")}
 
@@ -2107,11 +2107,21 @@ def _snapshot_info() -> dict:
     `/api/snapshot/list`'in işi (bkz. aşağıdaki "Fleet snapshot" bölümü) —
     Settings panelinin özet satırı için o kadarı gereksiz büyük."""
     snap = load_latest_snapshot()
+    sessions, mirrors = snap.get("sessions"), snap.get("mirrors")     # elle bozulmuş (sayı/dize) alan /api/status'u düşürmesin
     return {"saved_at": snap.get("saved_at"), "kind": snap.get("kind"),
-            "count": len(snap.get("sessions") or []), "mirrors": len(normalize_mirrors(snap.get("mirrors")))}
+            "count": len(sessions) if isinstance(sessions, list) else 0,
+            "mirrors": len(normalize_mirrors(mirrors)) if isinstance(mirrors, list) else 0}
 
 
 _VALID_THEMES = ("system", "light", "dark")
+
+
+_URL_USERINFO_RE = re.compile(r"^([A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@")
+
+
+def _strip_url_userinfo(value: Any) -> Any:
+    """`https://kullanıcı:parola@host/x` -> `https://host/x` (tarayıcıya parola gitmesin); dize değilse olduğu gibi."""
+    return _URL_USERINFO_RE.sub(r"\1", value) if isinstance(value, str) else value
 
 
 def _redact_settings_for_wire(settings: dict) -> dict:
@@ -2123,7 +2133,14 @@ def _redact_settings_for_wire(settings: dict) -> dict:
     AYNI desen. Diğer TÜM ayarlar (theme/default_model/provider_bin/...) sır
     değil, olduğu gibi geçer — burada SADECE `byok`'a dokunuluyor."""
     out = dict(settings)
-    out["ucli_services"] = normalize_ucli_services(out.get("ucli_services"))     # UI'ya HER ZAMAN doğrulanmış/yerleşik-doldurulmuş liste
+    out["ucli_services"] = [dict(d, endpoint=_strip_url_userinfo(d.get("endpoint")))
+                            for d in normalize_ucli_services(out.get("ucli_services"))]     # UI'ya HER ZAMAN doğrulanmış/yerleşik-doldurulmuş liste; uç noktadaki kullanıcı:parola@ atılır
+    if "ucli_endpoint" in out:
+        out["ucli_endpoint"] = _strip_url_userinfo(out["ucli_endpoint"])
+    stewards = out.get("stewards")
+    if isinstance(stewards, dict):                  # ntfy topic'i parola gibi (bilen herkes okur/yazar): yalnız "ayarlı mı"
+        out["stewards"] = {sid: ({**{k: v for k, v in cfg.items() if k != "ntfy_topic"}, "ntfy_topic_set": bool(cfg.get("ntfy_topic"))}
+                                 if isinstance(cfg, dict) and "ntfy_topic" in cfg else cfg) for sid, cfg in stewards.items()}
     byok = out.get("byok")
     if isinstance(byok, dict):
         out["byok"] = {

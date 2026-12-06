@@ -360,6 +360,51 @@ fn bad_registrations_panic() {
             .own_auth("GET", "/api/x", hook("b"));
     });
     assert!(dup.is_err());
+    // `get_also` farklı kimlik kuralındaki kayda ikinci aday olamaz
+    let mixed = std::panic::catch_unwind(|| {
+        RouteTable::new()
+            .own_auth("GET", "/api/x", hook("a"))
+            .get_also("/api/x", hook("b"));
+    });
+    assert!(mixed.is_err());
+}
+
+/// B3a: aynı desende ikinci aday kayıt sırasıyla sorulur; ilki üstlenmezse ikincisi, ikisi de üstlenmezse Python.
+#[tokio::test]
+async fn second_candidate_on_same_pattern_is_asked_in_order() {
+    let mut t = RouteTable::new();
+    t.get("/api/two", Arc::new(Named("first", Some("/api/two"))))
+        .get_also("/api/two", hook("second"))
+        .get("/api/one", hook("one"))
+        .get_also("/api/one", hook("never"))
+        .get_also("/api/none", Arc::new(Named("x", Some("/api/none"))));
+    assert_eq!(
+        t.routes().collect::<Vec<_>>(),
+        vec![
+            ("GET", "/api/none"),
+            ("GET", "/api/two"),
+            ("GET", "/api/two"),
+            ("GET", "/api/one"),
+            ("GET", "/api/one"),
+        ]
+    );
+    let px = Proxy::with_secret(upstream().await, "onkapi")
+        .with_route_table(t, cops_auth::Token::new(TOKEN));
+    let addr = serve(px).await;
+    assert_eq!(
+        body(&call(addr, "GET", "/api/two", &auth()).await),
+        "HOOK:second"
+    );
+    assert_eq!(
+        body(&call(addr, "GET", "/api/one", &auth()).await),
+        "HOOK:one"
+    );
+    let r = call(addr, "GET", "/api/none", &auth()).await;
+    assert!(!r.contains("HOOK:"), "{r}");
+    // kimlik ikinci adayda da vekilde
+    assert!(call(addr, "GET", "/api/two", "")
+        .await
+        .starts_with("HTTP/1.1 401"));
 }
 
 /// `may_pass` kancası: `?ok` ise cevaplar, `?panik` ise panikler, aksi halde Python'a bırakır; `handle` HİÇ çağrılmamalı.

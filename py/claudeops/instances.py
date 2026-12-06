@@ -80,6 +80,14 @@ def _keep_corrupt_mirror() -> None:
     diag_log("instances_mirror_corrupt", backup=dest)
 
 
+def _readable(records: dict) -> dict:
+    """Salt okuyucular için: nesne olmayan kayıt (elle bozulmuş `"a": 5`) atılır, `/api/status` düşmesin (D2a-2). Yazıcılar
+    `read_strict` ile ham veriyi görür ve bozuk kaydı olduğu gibi korur."""
+    if all(isinstance(v, dict) for v in records.values()):
+        return records
+    return {k: v for k, v in records.items() if isinstance(v, dict)}
+
+
 def _copy(value):
     """JSON verisinin derin kopyası; `deepcopy`den ~10 kat hızlı (1155 kayıtta ~3 ms)."""
     return marshal.loads(marshal.dumps(value))
@@ -107,7 +115,7 @@ def _shared() -> Dict[str, dict]:
         if stamp is not None and hit is not None and hit[0] == stamp:
             return hit[1]
         try:
-            data = read_strict()["instances"]
+            data = _readable(read_strict()["instances"])
         except InstancesCorrupt:
             return {}
         # damga okumadan ÖNCE alındı: arada yazım olursa sonraki çağrı yeniden okur; okuma dosyaya düştüyse saklanmaz
@@ -119,13 +127,13 @@ def _shared() -> Dict[str, dict]:
     except FileNotFoundError:       # ayna dosya yok: db kipinde kayıtlar DB'de olabilir (önbelleksiz oku)
         _cache_key = None
         try:
-            return read_strict()["instances"]
+            return _readable(read_strict()["instances"])
         except InstancesCorrupt:
             return {}
     key = (st.st_ino, st.st_mtime_ns, st.st_size)
     if key != _cache_key:
         try:
-            _cache = read_strict()["instances"]
+            _cache = _readable(read_strict()["instances"])
         except InstancesCorrupt:
             _cache = {}
         _cache_key = key

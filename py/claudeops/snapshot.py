@@ -89,7 +89,7 @@ def _migrate_legacy() -> List[Dict[str, Any]]:
     try:
         with open(SNAPSHOT_JSON, encoding="utf-8") as f:
             legacy = json.load(f)
-    except (FileNotFoundError, json.JSONDecodeError, OSError):
+    except (FileNotFoundError, json.JSONDecodeError, UnicodeDecodeError, OSError):
         return []
     if not isinstance(legacy, dict) or not isinstance(legacy.get("sessions"), list):
         return []

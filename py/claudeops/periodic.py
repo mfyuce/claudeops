@@ -1252,12 +1252,22 @@ def run_orphan_watch(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) ->
     return {"ok": True, "msg": msg, "applied": True}
 
 
+def _dict_of(v: Any) -> Dict[str, Any]:
+    """Sözlük değilse (None, sayı, liste, dize) boş sözlük."""
+    return v if isinstance(v, dict) else {}
+
+
+def _list_len(v: Any) -> int:
+    """Liste değilse 0."""
+    return len(v) if isinstance(v, list) else 0
+
+
 def orphan_summary() -> Dict[str, Any]:
     """/api/status için ucuz özet (durum dosyasından; tarama YAPMAZ): sahipsiz sunucu/süreç sayısı + ayrıntı."""
-    st = load_state().get("orphan_watch") or {}
-    d = st.get("detail") or {}
-    return {"servers": len((d.get("sockets") or {}).get("orphans") or []), "procs": len(d.get("procs") or []),
-            "hogs": len(d.get("hogs") or []), "detail": d, "last_end": st.get("last_end"), "last_ok": st.get("last_ok")}
+    st = _dict_of(load_state().get("orphan_watch"))      # elle bozulmuş (yanlış tipli) durum /api/status'u düşürmesin
+    d = _dict_of(st.get("detail"))
+    return {"servers": _list_len(_dict_of(d.get("sockets")).get("orphans")), "procs": _list_len(d.get("procs")),
+            "hogs": _list_len(d.get("hogs")), "detail": d, "last_end": st.get("last_end"), "last_ok": st.get("last_ok")}
 
 
 DEFAULT_DISK_CLEAN: Dict[str, Any] = {
@@ -1494,8 +1504,8 @@ def disk_summary() -> Dict[str, Any]:
         pct, free = int(round(u.used * 100 / u.total)), u.free
     except (OSError, ZeroDivisionError):
         pct, free = None, None
-    cfg = load_config().get("disk_clean") or {}
-    st = load_state().get("disk_clean") or {}
+    cfg = _dict_of(load_config().get("disk_clean"))
+    st = _dict_of(load_state().get("disk_clean"))
     return {"pct": pct, "free_bytes": free, "enabled": _is_on(cfg.get("enabled")), "mode": cfg.get("mode"), "docker": cfg.get("docker"),
             "last_end": st.get("last_end"), "last_ok": st.get("last_ok"), "last_msg": st.get("last_msg"), "detail": st.get("detail")}
 

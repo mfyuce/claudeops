@@ -469,10 +469,13 @@ fn dist_status(dist: &Path) -> Result<Json, StatusError> {
             ("reason", reason.into()),
         ])
     };
+    let unreadable = || Ok(build(vec!["index.html".into()], "index.html okunamadı"));
     let Ok(raw) = std::fs::read(dist.join("index.html")) else {
-        return Ok(build(vec!["index.html".into()], "index.html okunamadı"));
+        return unreadable();
     };
-    let text = std::str::from_utf8(&raw).map_err(|_| err("diag", "index.html UTF-8 değil"))?;
+    let Ok(text) = std::str::from_utf8(&raw) else {
+        return unreadable(); // Python: `UnicodeDecodeError` da okunamadı sayılır (D2a-2)
+    };
     let missing: Vec<Json> = referenced_assets(text)
         .into_iter()
         .filter(|r| !dist.join(r).is_file())
@@ -574,4 +577,22 @@ pub fn local_slice(
         .into_iter()
         .map(|(k, v)| (k.to_string(), v))
         .collect())
+}
+
+#[cfg(test)]
+mod dist_tests {
+    use super::dist_status;
+
+    /// D2a-2: UTF-8 olmayan `index.html` Python'da "okunamadı" (hata değil).
+    #[test]
+    fn non_utf8_index_is_unreadable_not_an_error() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("index.html"), b"\xff\xfe").unwrap();
+        let out = dist_status(d.path()).unwrap();
+        assert_eq!(
+            out.get("reason").and_then(|r| r.as_str()),
+            Some("index.html okunamadı")
+        );
+        assert_eq!(out.get("ok").and_then(|r| r.as_bool()), Some(false));
+    }
 }
