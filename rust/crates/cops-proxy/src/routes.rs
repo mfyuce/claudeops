@@ -118,8 +118,9 @@ impl RouteTable {
             "rota: bilinmeyen yöntem {method:?} ({pattern})"
         );
         let body = pattern.strip_suffix('*').unwrap_or(pattern);
+        // `/` yalnız TAM yol olarak kaydedilir (önek `/*` her şeyi yutardı).
         assert!(
-            body.len() > 1
+            (body.len() > 1 || pattern == "/")
                 && body.starts_with('/')
                 && !body.contains(['*', '?', '#'])
                 && (body == pattern || body.ends_with('/')),

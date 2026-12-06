@@ -1,6 +1,7 @@
 {
   "defaults": {"ignore": ["server_started_at"]},
   "requests": [
+    {"name": "C1 panel kökü (index.html, başlıklar dahil)", "path": "/", "expect": "local", "headers": ["content-type", "cache-control", "content-security-policy", "x-frame-options", "x-content-type-options", "referrer-policy"]},
     {"name": "B1 oturum kayıtları (yerel)", "path": "/api/instances", "expect": "local"},
     {"name": "B1 oturum kayıtları (host=local)", "path": "/api/instances?host=local&lang=en", "expect": "local"},
     {"name": "B1 oturum kayıtları (boş host)", "path": "/api/instances?host=", "expect": "local"},

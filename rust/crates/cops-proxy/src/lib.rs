@@ -885,6 +885,9 @@ impl Proxy {
                 gate::LocalVerdict::Unauthorized => false,
                 gate::LocalVerdict::Forbidden => return Ok((forbidden(), entry.pattern)),
             };
+            if !ok && hook.pass_unauthorized() {
+                return Err(req);
+            }
             if !ok {
                 return Ok((
                     json_resp(

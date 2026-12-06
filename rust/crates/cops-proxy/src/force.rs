@@ -1,7 +1,7 @@
 //! `force_proxy`: listedeki öneke giren istek, Rust'ta yerel karşılığı olsa bile Python'a aktarılır (uç bazında geri alma;
 //! strangler planı §9). Kaynak durum dizinindeki dosya (`front_force_proxy`), SIGHUP ile yeniden okunur (copsd).
 //!
-//! Dosya: satır başına bir yol öneki; boş ve `#` satırlar atlanır; baştaki `/` eksikse eklenir; `*` hepsi. Eşleşme düz önektir
+//! Dosya: satır başına bir yol öneki (`=/yol` = TAM eşleşme, örn. `=/` yalnız kökü geri verir); boş ve `#` satırlar atlanır; baştaki `/` eksikse eklenir; `*` hepsi. Eşleşme düz önektir
 //! (`/api/files` hem `/api/files/list`i hem `/api/filesx`i tutar: şüphede Python). Enterprise `ent_auth_force_proxy` ile aynı
 //! yazım; o dosya yalnız KARARI Python'a verir, bu dosya İSTEĞİN TAMAMINI.
 
@@ -19,7 +19,7 @@ pub fn parse(text: &str) -> Vec<String> {
         .map(str::trim)
         .filter(|l| !l.is_empty() && !l.starts_with('#'))
         .map(|l| {
-            if l == "*" || l.starts_with('/') {
+            if l == "*" || l.starts_with('/') || l.starts_with("=/") {
                 l.to_string()
             } else {
                 format!("/{l}")
@@ -90,7 +90,11 @@ impl ForceProxy {
             .read()
             .unwrap_or_else(|p| p.into_inner())
             .iter()
-            .any(|p| p == "*" || path.starts_with(p.as_str()))
+            .any(|p| match p.strip_prefix('=') {
+                // `=/yol`: TAM eşleşme (kök `/` önek olarak her şeyi tutardı)
+                Some(exact) => path == exact,
+                None => p == "*" || path.starts_with(p.as_str()),
+            })
     }
 }
 
