@@ -479,3 +479,23 @@ satırı 390'da `…` ile kesiliyor.
 17,7 -> 10-14 MB (ortam değişkeni kadar iyi değil: `mallopt` ilk arenalardan sonra çağrılıyor; ek kazanç için systemd drop-in
 `Environment=MALLOC_ARENA_MAX=2` mümkün, sahip kararı gerekmez ama canlıya copsdev alır). Canlıya etki: copsd yeniden
 başlatılınca (davranış değişmez, yalnız bellek).
+
+## 16. `/ws` CPU: ağır aşama bulundu ve girdi imzasına bağlandı (6 Ara 21:xx, rsstate)
+
+Ölçüm (`perf record -g`, sembollü release, `ws_load`; `strace -f -c` ile süreç sayımı): 8 sekmede %7,8 CPU'nun iki bileşeni var.
+- **Sürekli taban (~%7, her 2 sn tick):** `/proc` taraması (`procfs::read_at` ~%14 öz süre), tmux (tick başına ~5 çağrı), oturum başına
+  `needs_ho` git sinyalleri (30 sn TTL, tick başına ~20 git süreci ortalama; Python `_needs_ho_cached` ile aynı TTL). Bunlar CANLI
+  durum (süreç/tmux/git) olduğundan dosya imzasına bağlanamaz; Python'la parite için TTL'ler aynen kalır. `copsd` kendi CPU'sunu
+  sayar, git/tmux alt süreçlerinin CPU'su ayrıca (ölçüme dahil değil).
+- **60 sn'de bir patlama (öz sürenin ~%30'u):** `model_usage::scan` (her 60 sn arka planda, son 60 dk transkriptlerini SONDAN okuyup
+  her satırda `"usage"` arar; 21 oturumun transkriptleri). Eski ölçüm: o 10 sn diliminde %27 / %26 (taban %7).
+- **Düzeltme (`model_usage.rs`):** dosya imzası (ino, boyut, mtime ns) değişmediyse o transkriptin turları yeniden okunmaz; turlar
+  kayan pencereye göre `ts >= cutoff` ile süzülür (cutoff yalnız ileri gider; turun `ts`i birleşmiş satırların en yenisi). Büyüyen
+  dosya baştan okunur; yeni dosya/silinen dosya doğal. Test: `cached_scan_equals_fresh_scan_and_skips_unchanged_files` (önbellekli sonuç
+  = sıfırdan tarama sonucu; imza aynıyken içerik değişse de okunmaz; pencere kayınca eski tur düşer; büyüyen dosya yeniden okunur).
+- **A/B (aynı makine, 1 sekme, 130 sn, 10 sn dilimleri; tarama dilimi):** eski 27,4 / 26,2 %; yeni 40,6 (soğuk ilk tarama) -> 12,8 -> 3,5 %
+  (patlama yok). Taban dilimleri ikisinde de ~%7 (makine yükü ortalama 6-18 olduğundan ortalamalar gürültülü: 10,2/12,8 eski, 11,1/9,5 yeni).
+  Beklenen kazanç ~ tarama maliyeti / 60 sn ~ %2-3 çekirdek.
+- **Yapılmayan (neden):** tick hesabının tamamını "girdi imzası"na bağlamak mümkün değil; girdilerin çoğu süreç/tmux/git/Python dilimi
+  (canlı). Dosya kaynaklı tek ağır girdi `model_usage` idi. Sıradaki aday: `needs_ho` git çağrılarını `.git` imzasına (HEAD/index mtime) bağlamak
+  (oturum başına ~6 git süreci / 30 sn); Python paritesini bozar, ayrı karar.
