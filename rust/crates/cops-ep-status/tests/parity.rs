@@ -226,6 +226,24 @@ fn settings_shapes_never_leak() {
     }
 }
 
+/// D2a-1: uç nokta URL'sindeki `kullanıcı:parola@` ve `ntfy_topic` tarayıcıya gitmez (iki tarafta aynı).
+#[test]
+fn endpoint_userinfo_and_ntfy_topic_never_leak() {
+    for body in [
+        r#"{"ucli_endpoint": "https://kul:SIZMASIN@host.example/v1",
+            "ucli_services": [{"id": "xx", "env": "XX_KEY", "endpoint": "http://a:SIZMASIN@h:8080/v1/"},
+                              {"id": "yy", "env": "YY_KEY", "endpoint": "https://temiz.example/v1"}],
+            "stewards": {"iso": {"label": "i", "ntfy_topic": "SIZMASIN"}, "bos": {"ntfy_topic": ""}, "diger": {"label": "d"}, "kotu": 5}}"#,
+        r#"{"ucli_endpoint": 5, "stewards": [1]}"#,
+        r#"{"ucli_endpoint": "https://@@SIZMASIN@h/x@y", "stewards": {"a": {"ntfy_topic": null}}}"#,
+    ] {
+        let e = Env::new();
+        e.write("settings.json", body);
+        let out = text(&assert_same(&e, Backend::Files));
+        assert!(!out.contains("SIZMASIN"), "{body}: {out}");
+    }
+}
+
 /// Bozuk girdiler: Python'un yuttuğu her şey Rust'ta da aynı sonucu verir.
 #[test]
 fn tolerated_broken_inputs() {
@@ -297,38 +315,44 @@ st.set_doc('orchestration/runs/r1', {"id": "db-run"})"#,
     );
 }
 
-/// Python'un `/api/status`i düşürdüğü veri Rust'ta hata (uydurma yok).
+/// D2a-1: eskiden `/api/status`u düşüren bozuk veri artık Python'da da Rust'ta da yutulur (aynı çıktı).
 #[test]
-fn python_failures_are_errors() {
-    for (file, body, field) in [
-        ("tunnel_url.txt", &b"\xff\xfe"[..], "tunnel"),
-        ("models.tsv", &b"\xff\n"[..], "closed"),
-        ("last_snapshot.json", &b"\xff"[..], "snapshot"),
-        ("snapshots.json", &br#"[{"sessions": 5}]"#[..], "snapshot"),
-        ("snapshots.json", &br#"[{"mirrors": 5}]"#[..], "snapshot"),
+fn formerly_fatal_data_is_tolerated() {
+    for (file, body) in [
+        ("tunnel_url.txt", &b"\xff\xfe"[..]),
+        ("last_snapshot.json", &b"\xff"[..]),
+        ("snapshots.json", &br#"[{"sessions": 5}]"#[..]),
         (
-            "periodic_state.json",
-            &br#"{"orphan_watch": 5}"#[..],
-            "orphan_watch",
+            "snapshots.json",
+            &br#"[{"sessions": "abc", "mirrors": "xyz"}]"#[..],
         ),
+        ("snapshots.json", &br#"[{"mirrors": 5}]"#[..]),
+        ("periodic_state.json", &br#"{"orphan_watch": 5}"#[..]),
         (
             "periodic_state.json",
-            &br#"{"orphan_watch": {"detail": {"procs": 5}}}"#[..],
-            "orphan_watch",
+            &br#"{"orphan_watch": {"detail": {"procs": 5, "hogs": "ab", "sockets": []}}}"#[..],
         ),
+        ("periodic_state.json", &br#"{"disk_clean": [1]}"#[..]),
         (
             "periodic_state.json",
-            &br#"{"disk_clean": [1]}"#[..],
-            "disk_clean",
+            &br#"{"disk_clean": {"detail": 7}}"#[..],
         ),
     ] {
         let e = Env::new();
         e.write(file, body);
-        let got = rust(&e, Backend::Files).map(|_| ());
-        assert_eq!(got.unwrap_err().field, field, "{file}");
-        let (ok, out, _) = e.py_try("files", PY, "", &[]);
-        assert!(!ok, "Python hata vermedi ({file}): {out}");
+        assert_same(&e, Backend::Files);
     }
+}
+
+/// Python'un `/api/status`i düşürdüğü veri Rust'ta hata (uydurma yok).
+#[test]
+fn python_failures_are_errors() {
+    let e = Env::new();
+    e.write("models.tsv", &b"\xff\n"[..]);
+    let got = rust(&e, Backend::Files).map(|_| ());
+    assert_eq!(got.unwrap_err().field, "closed");
+    let (ok, out, _) = e.py_try("files", PY, "", &[]);
+    assert!(!ok, "Python hata vermedi (models.tsv): {out}");
 }
 
 #[test]
