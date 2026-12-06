@@ -35,6 +35,10 @@ pub const PY_CONSUME_PATH: &str = "/api/_internal/ws-ticket/consume";
 
 /// `web_ws._TERM_POLL_SECONDS`.
 pub const POLL: Duration = Duration::from_millis(200);
+/// `web_ws._TERM_MAX_INTERVAL_SECONDS`.
+pub const MAX_INTERVAL: f64 = 5.0;
+/// `web_ws._TERM_WAKE_BURST_SECONDS`: girdi yazılınca bu kadar süre varsayılan sıklıkta yoklanır.
+pub const WAKE_BURST: Duration = Duration::from_secs(3);
 /// `web_ws._READER_IDLE_TIMEOUT_SECONDS`: bu kadar sessizlikte Ping, bir o kadar daha sessizlikte bağlantı ölü.
 pub const IDLE: Duration = Duration::from_secs(30);
 /// `web_ws._HEARTBEAT_SECONDS`: kare değişmese de bu sürede bir yeniden yollanır.
@@ -199,8 +203,6 @@ impl UpgradeHook for WsTermHook {
         view.method == "GET"
             && view.path == WS_TERM_PATH
             && local_and_unsigned(view)
-            // `interval` (mirror): girdi yazılınca Python `notify_term_activity` döngüyü uyandırır; Rust döngüsüne ulaşmaz.
-            && cops_auth::query_param(&view.raw_query, "interval").is_none()
             && handshake_key(view).is_some()
     }
 
@@ -236,6 +238,8 @@ impl UpgradeHook for WsTermHook {
                     en,
                     lite: q(&raw, "lite") == "1",
                     viewport: q(&raw, "viewport") == "1",
+                    interval: cops_auth::query_param(&raw, "interval")
+                        .and_then(|v| parse_interval(&v)),
                 }),
             }
         })
@@ -248,6 +252,36 @@ struct TermSession {
     en: bool,
     lite: bool,
     viewport: bool,
+    /// `?interval=` (mirror): varsayılandan seyrek yoklama aralığı; yoksa `cfg.poll`.
+    interval: Option<Duration>,
+}
+
+/// Python `float()` metni: kenar boşlukları, `_` yalnız iki rakam arasında, `inf`/`nan` dahil (sonlu değilse reddedilir).
+fn py_float(raw: &str) -> Option<f64> {
+    let t = raw.trim_matches(|c: char| c.is_whitespace());
+    let b = t.as_bytes();
+    for (i, &c) in b.iter().enumerate() {
+        if c == b'_'
+            && !(i > 0
+                && b[i - 1].is_ascii_digit()
+                && b.get(i + 1).is_some_and(|d| d.is_ascii_digit()))
+        {
+            return None;
+        }
+    }
+    let t = t.replace('_', "");
+    // Rust `f64::from_str` "infinity"/"nan"i de kabul eder: sonlu denetimi aşağıda; ek yazımlar sonlu olmadığından fark etmez.
+    t.parse::<f64>().ok()
+}
+
+/// `web_ws.parse_term_interval`: 0,1'e yuvarlanır (çift yuvarlama, Python `round`), en çok 5 sn; 0,2 sn ve altı/geçersiz = yok.
+pub fn parse_interval(raw: &str) -> Option<Duration> {
+    let v = py_float(raw)?;
+    if !v.is_finite() {
+        return None;
+    }
+    let v = ((v * 10.0).round_ties_even() / 10.0).min(MAX_INTERVAL);
+    (v > 0.2).then(|| Duration::from_secs_f64(v))
 }
 
 /// `_term_poll_loop` tekilleştirme anahtarı: ok, text, cols, rows, error, history_size, alternate_screen, masked, mode,
@@ -320,6 +354,7 @@ impl WsSession for TermSession {
                 pinged: false,
             };
             let mut warned = false;
+            let mut burst_until = Instant::now();
             loop {
                 let started = Instant::now();
                 let (t, name, en, vp) =
@@ -357,7 +392,11 @@ impl WsSession for TermSession {
                         last_sent = now;
                     }
                 }
-                let deadline = tokio::time::Instant::from_std(started + cfg.poll);
+                let period = match self.interval {
+                    Some(i) if Instant::now() >= burst_until => i,
+                    _ => cfg.poll,
+                };
+                let deadline = tokio::time::Instant::from_std(started + period);
                 loop {
                     let idle_at = tokio::time::Instant::from_std(live.last_rx + cfg.idle);
                     tokio::select! {
@@ -378,7 +417,10 @@ impl WsSession for TermSession {
                         }
                         _ = tokio::time::sleep_until(deadline) => break,
                         // C2: yazma ucu girdiyi pane'e iletti: bekleme süresini doldurmadan hemen yokla
-                        _ = cfg.term.activity().notified() => break,
+                        _ = cfg.term.activity().notified() => {
+                            burst_until = Instant::now() + WAKE_BURST;
+                            break;
+                        }
                     }
                 }
             }
@@ -494,13 +536,33 @@ mod tests {
         let h = WsTermHook(Arc::new(WsCfg::new(term, tickets, Token::new("t"))));
         assert!(h.route(&view("name=a", &hs())));
         assert!(h.route(&view("name=a&host=local&interval=", &hs())));
+        assert!(
+            h.route(&view("name=a&interval=1", &hs())),
+            "mirror artık Rust'ta (C2b)"
+        );
         assert!(!h.route(&view("name=a&host=yuhem", &hs())));
-        assert!(!h.route(&view("name=a&interval=1", &hs())));
-        assert!(!h.route(&view("name=a&interval=0.1", &hs())));
+        assert!(h.route(&view("name=a&interval=0.1", &hs())));
         let mut signed = hs();
         signed.push(("x-cops-fwd-sig", "1"));
         assert!(!h.route(&view("name=a", &signed)));
         assert!(!h.route(&view("name=a", &[])), "yükseltmesiz GET");
+    }
+
+    #[test]
+    fn interval_parsing_like_python() {
+        let ms = |s: &str| parse_interval(s).map(|d| d.as_millis());
+        assert_eq!(ms("1"), Some(1000));
+        assert_eq!(ms(" 2.54 "), Some(2500));
+        assert_eq!(ms("0.2"), None);
+        assert_eq!(ms("0.15"), None, "0,1'e yuvarlanır: 0,2 = varsayılan");
+        assert_eq!(ms("0.35"), Some(400), "3.5 -> çift yuvarlama 4");
+        assert_eq!(ms("0.25"), None, "2.5 -> 2 (Python round): 0,2");
+        assert_eq!(ms("99"), Some(5000));
+        assert_eq!(ms("1_0"), Some(5000));
+        assert_eq!(ms("1e0"), Some(1000));
+        for bad in ["", "x", "nan", "inf", "-1", "1__0", "_1", "1_", "1_.5"] {
+            assert_eq!(ms(bad), None, "{bad}");
+        }
     }
 
     #[test]

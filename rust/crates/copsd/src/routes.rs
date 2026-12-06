@@ -289,6 +289,76 @@ impl cops_ep_status::SliceSource for PySlice {
 const SLICE_LIMIT: usize = 4 * 1024 * 1024;
 const SLICE_TIMEOUT: Duration = Duration::from_secs(5);
 
+/// C6b (`docs/rs-ep-files.md`): `POST /api/files/ticket` + `GET /readfile/*`. YALNIZ durum dizininde
+/// [`cops_ep_files::ACTIVATION_FILE`] varsa, tek kullanıcıda, `HOME` ve `web.token` varken kaydedilir (varsayılan KAPALI).
+fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx.state_dir.join(cops_ep_files::ACTIVATION_FILE).is_file() {
+        return;
+    }
+    let refuse = |why: &str| eprintln!("copsd: /readfile ve /api/files/ticket Python'da: {why}");
+    if ctx.multi_user {
+        return refuse("yerel uç yetki kancası takılı");
+    }
+    let Some(home) = ctx.env.home.as_deref().filter(|h| !h.is_empty()) else {
+        return refuse("HOME yok");
+    };
+    let home = std::path::Path::new(home);
+    let cfg = Arc::new(cops_ep_files::hooks::FilesCfg::system(
+        cops_auth::Token::from_file(&ctx.ws.token_file),
+        cops_procscan::Config::for_dirs(home, &ctx.state_dir),
+        home.join(".claude").join("projects"),
+    ));
+    table.post(
+        cops_ep_files::hooks::TICKET_PATH,
+        Arc::new(cops_ep_files::hooks::TicketHook(cfg.clone())),
+    );
+    table.own_auth(
+        "GET",
+        cops_ep_files::hooks::READFILE_PATTERN,
+        Arc::new(cops_ep_files::hooks::ReadfileHook(cfg)),
+    );
+}
+
+/// C6d (`docs/rs-ep-desktop.md`): `GET /desktop/viewer.js|gestures.js` + `/ws/desktop` (uzakgoz ham bayt köprüsü). YALNIZ durum
+/// dizininde [`cops_ep_desktop::ACTIVATION_FILE`] varsa, tek kullanıcıda kaydedilir (varsayılan KAPALI). `/api/desktop/start|stop`
+/// Python'da kalır (süreç sahibi).
+fn register_desktop(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_desktop::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    if ctx.multi_user {
+        return eprintln!("copsd: /ws/desktop Python'da: yerel uç yetki kancası takılı");
+    }
+    let daemon = cops_ep_desktop::daemon_from_files(
+        ctx.state_dir.clone(),
+        std::path::PathBuf::from("/proc"),
+    );
+    for (path, asset) in [
+        (cops_ep_desktop::VIEWER_PATH, "viewer.js"),
+        (cops_ep_desktop::GESTURES_PATH, "gestures.js"),
+    ] {
+        table.get(
+            path,
+            Arc::new(cops_ep_desktop::AssetHook {
+                daemon: daemon.clone(),
+                path,
+                asset,
+            }),
+        );
+    }
+    table.ws(
+        cops_ep_desktop::WS_PATH,
+        Arc::new(cops_ep_desktop::WsDesktopHook {
+            token: cops_auth::Token::from_file(&ctx.ws.token_file),
+            daemon,
+        }),
+    );
+}
+
 /// D2a-3 (`docs/rs-ep-status.md`): `GET /api/status`. YALNIZ durum dizininde [`cops_ep_status::ACTIVATION_FILE`] varsa
 /// (açılışta bakılır) kaydedilir. Yetki kancası takılıyken (çok kullanıcı; K3 süzgeci Rust'ta yok), `--dist`/`HOME` yokken
 /// ya da `--instances` durum dizini dışındayken KAYDEDİLMEZ.
@@ -613,6 +683,8 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     let term = register_term(table, ctx);
     register_ws(table, ctx, term);
     register_status(table, ctx);
+    register_files(table, ctx);
+    register_desktop(table, ctx);
     register_steward(table, ctx);
     register_steward_post(table, ctx);
     register_index(table, ctx);

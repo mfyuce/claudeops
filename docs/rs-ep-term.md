@@ -340,7 +340,7 @@ panel REST yedeği 3 sn'de bir zaten çeker). Uyandırmayı Rust'a taşımanın 
 | websockets `accept`: `Connection` içinde `upgrade`, tek `Upgrade: websocket`, tek `Sec-WebSocket-Version: 13`, tek ve katı base64 16 baytlık anahtar; aksi 4xx | `ws::handshake_key`; geçersizse `route()` `None` -> Python reddeder | eş / Python (birim) |
 | 101 başlıkları: `Date`, `Upgrade`, `Connection`, `Sec-WebSocket-Accept`; uzantı yok (`ServerProtocol()`) | aynı + `harden` başlıkları (+ istenirse `x-cops-served`) | fark (tarayıcıya etkisiz) |
 | `host` yerel değil, `X-Cops-Fwd*` | Python | Python |
-| `interval` verilmiş | Python (yukarıda) | Python |
+| `interval` verilmiş (`parse_term_interval`: 0,1'e çift yuvarlama, en çok 5 sn, ≤0,2 sn/geçersiz = yok) | `ws::parse_interval`; döngü o aralıkta yoklar, `notify_activity` uyandırması hemen yoklatır ve 3 sn varsayılan sıklığa döner (`WAKE_BURST`) | eş (C2b; birim + e2e `interval_connection_polls_slowly_and_wakes_on_input`) |
 | `_term_fetch_fn` yerel: `_term_output(name, lang[, viewport])`, `lite` ise `to_lite(.., memo)` | `frame::term_output` + `lite::to_lite_memo` (satır satır tarama) | eş (ilk kare 16 durumda bayt bayt; memo dizisi parite testi) |
 | `_encode_term`: `json.dumps({"type": "term", "data": ..})` | `ws::encode_term` (`pyjson`) | eş |
 | `_term_poll_loop`: anahtar (ok, text, cols, rows, error, history_size, alternate_screen, masked, mode, urls, paths) değişince ya da 30 sn'de bir yolla; 0,2 sn eksi yoklama süresi bekle; `fetch_fn` istisnası tick'i atlar | aynı (`dedup_key`, `HEARTBEAT`, `POLL`); süreç tablosu hatası tick'i atlar, bağlantı başına bir kez günlüğe | eş (birim + e2e) |
@@ -468,3 +468,8 @@ pane'in aldığı baytlar bayt bayt eşit.
 teslimi aynı tuşu iki kez yazabilir: pencere = devir anı + yeniden deneme süresi; kabul edilen risk. Uyandırma: yazma sonrası
 `Term::notify_activity` Rust `/ws/term` döngülerini hemen yoklatır (Python'un 3 sn'lik hızlı yoklama patlaması YOK: sonraki
 yoklamalar 200 ms'lik normal ritimde). `interval`li (mirror) `/ws/term` hâlâ Python'da: C2b.
+
+
+## C2b: `interval`li mirror `/ws/term` Rust'ta
+
+`WsTermHook::route` artık `interval` parametresine bakmaz; mirror (`cops watch`) bağlantıları da Rust döngüsüne gelir. `TermSession.interval` = `parse_interval` sonucu; bekleme süresi `interval`, yazma ucu `notify_activity()` çağırınca (C2) hemen yoklanır ve `WAKE_BURST` (3 sn) boyunca `cfg.poll` (0,2 sn) kullanılır, Python `_term_poll_loop` ile aynı. Uzak `host` ve imzalı iletim Python'da kalır. Geri dönüş: `force_proxy` listesine `/ws/term`.

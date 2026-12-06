@@ -234,7 +234,7 @@ pub trait RouteHook: Send + Sync {
         ROUTE_TIMEOUT
     }
     /// `true`: kanca isteği üstlendikten SONRA (G/Ç yaparak) "Python cevaplasın" diyebilir; vekil [`handle`] yerine
-    /// [`handle_or_pass`] çağırır. YALNIZ panel kimlikli (`RouteTable::get`) kayıtlarda geçerlidir: gövde okunmaz, istek
+    /// [`handle_or_pass`] çağırır. Panel kimlikli (`RouteTable::get`) kayıtlarda ve `own_auth("GET", ..)` kayıtlarında (C6b) geçerlidir: gövde okunmaz, istek
     /// Python'a bayt bayt dokunulmadan gider. Kanca bu yolda hiçbir şey YAZMAMALI (Python aynı isteği baştan işler).
     ///
     /// [`handle`]: RouteHook::handle

@@ -453,3 +453,24 @@ async fn passing_hook_answers_or_forwards_after_auth() {
     let r = call(addr, "GET", "/api/p?gec", "").await;
     assert!(r.starts_with("HTTP/1.1 401"), "{r}");
 }
+
+/// C6b: `own_auth("GET", ..)` kaydı da `may_pass` ile Python'a düşebilir; kimlik kancanın işi (vekil token sormaz) ve düşen
+/// istekte panel kimliği EKLENMEZ (istemci göndermediyse `Authorization` yok).
+#[tokio::test]
+async fn own_auth_get_may_pass_answers_or_forwards_without_panel_identity() {
+    let mut t = RouteTable::new();
+    t.own_auth("GET", "/api/own-p", Arc::new(Passing));
+    let px = Proxy::with_secret(upstream().await, "onkapi")
+        .with_route_table(t, cops_auth::Token::new(TOKEN));
+    let addr = serve(px).await;
+    let r = call(addr, "GET", "/api/own-p?ok", "").await;
+    assert_eq!(body(&r), "RUST", "token olmadan da kanca cevaplar: {r}");
+    for q in ["gec", "panik"] {
+        let r = call(addr, "GET", &format!("/api/own-p?{q}"), "").await;
+        assert!(
+            body(&r).starts_with(&format!("UPSTREAM:GET /api/own-p?{q} ")),
+            "{r}"
+        );
+        assert!(!r.to_lowercase().contains("authorization:"), "{r}");
+    }
+}
