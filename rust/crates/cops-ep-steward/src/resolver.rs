@@ -479,3 +479,12 @@ pub fn live_resolver<'a>(
 ) -> impl Fn(&str, &str) -> Option<String> + 'a {
     move |sid, name| resolved_local_name(docs, sid, name, live)
 }
+
+/// `ownership()` (`ownership_index(steward_ids())`) `owners` + `hosts` bölümleri; `sid` geçerli kimlik olmalı (`None` = Python'a).
+pub(crate) fn owners_hosts(
+    docs: &StateDocs,
+    sid: &str,
+) -> Option<(IndexMap<String, String>, HashMap<String, String>)> {
+    let w = build_world(docs, sid)?;
+    Some((w.owners, w.hosts))
+}

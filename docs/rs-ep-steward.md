@@ -351,3 +351,12 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 - Testler: `copsd/tests/steward_post_route.rs` (9: `service/add` Rust yanıtı + uyandırma + yinelenen ad + kalıp dışı URL Python'a, `skip` tarama ile, `HOME` yokken Python).
   Kapı: fmt, clippy `-D warnings`, 232 test yeşil.
 - Birleştirmeye HAZIR (cops: merge + canlıda yalnız `front_steward_post_local` dosyasını copsdev açar). Açık iş kalmadı; sıradaki C9/C8 (TBD#488 cevabı).
+
+## 22. C9 ilk dilim: `review/pool` (rsstew, 6 Ara; TBD#488 K1-K4 (a), C8a K1 onay satırı gelene dek BEKLİYOR)
+
+- `post::handle_plus` `/api/steward/review/pool` (D+ 3. yol): YALNIZ `add|enable|focus|unfocus` (`review_pool.json` + `review_pool` günlüğü). `disable|remove|only`
+  çalışan işi iptal eder (`cancel_all`, Python `_JOBS`) ve uzak proje, bozuk havuz/`projects`, sahipsiz `add` (`project_cwd` çözücüsü) Python'a (`None`, yazım yok).
+  Python her eylemde `ownership()` okur (dual kipte `projects` belgelerini DB'ye yansıtır): Rust da `resolver::owners_hosts` ile her eylemde okur.
+- Parite `tests/post_d.rs` `d_plus_review_pool_parity_with_python` (27 senaryo x 3 kip). `StewardPostHook` yolu otomatik üstlenir (anahtar kapalı).
+- **Sıradaki C9 dilimleri:** `review/where` (`set_where`, projects.json), `review/export` (proje `TODO.md`/`TOBEDECIDED.md` + git; geçici git deposu paritesi),
+  sonra koşucu (süreç başlatma/kalp atışı/iptal: `cancel_all` ile `disable|remove|only` da o zaman Rust'a).
