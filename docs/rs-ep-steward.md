@@ -254,3 +254,27 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   yaz, sonra 5 sn tartışılır. Henüz YAPILMADI (bağlam eşiği).
 - **(3)** `service/add` D+ (sahiplik indeksi ister), **(4)** bozuk depo ve bilinmeyen kimlik Python'da kalır: ONAYLI.
 - Kodlama sırası değişmedi: C0 (rstmux) + C3 sonrası; o güne dek `copsd`e bağlama ve `cops-proxy` dokunuşu YOK.
+
+## 15. Devir 6 Ara (rsstew, ~18:40 +0300, bağlam ~320K → yeni rsstew)
+
+- **Dal:** `rs/stew`, iki remote'ta, `origin/main` (`d6a0bcdc`) birleşik. Birleştirme + canlı deploy `copsdev`'de; canlıya alınmış hiçbir şey bu oturumun değil.
+- **Biten:** B4 dilim 1 `979cb2af` (`questions`, `ideas`, `card`); Danış okuması `store_backend` kipine uyar `3348d108` (`cops-proxy`ye
+  `Proxy::local_reader` + `with_local_reader` ekledi: rstmux C0 ile çakışabilir); `review/file` + `review/io` `219d4922` (tam Python suite OK,
+  7106 test); C4 sınıflaması bölüm 12; kilit taraması + kırmızı vektörler bölüm 13; Python `fix:` `fdb6b634` (`_mark_reviewer_tick` kilit
+  altında); kararlar bölüm 14.
+- **Sıradaki:**
+  - (a) Python `fix:` (C4'ten ÖNCE): `list`/`summary` 5 sn özet önbelleğini belge sürümüne bağla (DB kipinde `user_version`/satır sürümü, dosya
+    kipinde `stat` mtime+boyut; Rust yazınca sonraki okuma tazelesin). Önce kırmızı test; olmuyorsa ölç ve nedenini yaz. Yeni uç YOK.
+  - (b) C4 kodu, YALNIZ C0 (rstmux) + C3 birleşince: D sınıfı 8 POST (`loop-reset`, `idea`, `job/ack`, `service/rm`, `review/finding|bulk|lesson`,
+    `panic`). İskelet `cops-ep-steward/src/post.rs::handle` (hep `None`); kırmızı test `tests/post_d.rs::d_class_parity_with_python` (`#[ignore]`,
+    `cargo test -p cops-ep-steward --test post_d -- --ignored`). Aynı işte `cops-ep-steward` içinde log tekilleştirme eşi (süreç başına bellek içi
+    küme) ve Python `_log_dedup` parite testi (bölüm 14).
+  - (c) Sonra D+ (`skip` ilk: `cops-procscan` + `World` eşi gerekir), C9, C8 (tasarımı Opus alt ajanla).
+- **Yasaklar:** C0 birleşmeden `cops-proxy`ye dokunma; `copsd`e bağlama C0+C3 sonrası; `cops-steward-core`u copsd'ye bağlama (B0); ana checkout'a ve
+  başka izlerin dallarına yazma; `TODO.md` ana TODO'ya symlink: YALNIZ `>>` ile ekle, `sed -i`/editörle yeniden yazma.
+- **Kapı/derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=~/.cargo-target/rs-stew`; iş bitince
+  `rm -rf ~/.cargo-target/rs-stew`; disk %93'ü geçerse yeni derleme başlatma. Rust: `cargo test -p cops-ep-steward -p copsd -p cops-proxy -p cops-local
+  -p cops-parity --no-fail-fast`, `cargo clippy ... --all-targets`, `cargo fmt`. Python tam suite: `cd py && python3 -m unittest discover -s tests`
+  (~8 dk). `post_d` Python tarafı testi ~60 sn.
+- **Açık işler:** B4 kalanı sahipsiz: `services` < `review/lessons` < `projects` < `summary` GET'leri (bölüm 11). `copsdev` birleştirme maddesi
+  TODO'da. Açık sahip kararı yok. Açık alt ajan, süreç, sekme, indirme yok.
