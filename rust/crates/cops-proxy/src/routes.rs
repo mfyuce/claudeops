@@ -79,6 +79,14 @@ impl RouteTable {
         self.insert("GET", pattern, Auth::Panel, Hook::Route(hook), true)
     }
 
+    /// C0 `POST <desen>`: kimlik vekilde (`web.token` ya da `LocalAuth::decide`), sonra gövde (`RouteHook::route` sınırı, süreli),
+    /// sonra `LocalAuth::decide_body` (Python `_gate` sırası), sonra kanca. Kimliksiz istek gövdesi OKUNMADAN 401 alır (ve
+    /// bağlantı kapanır). Kanca `may_pass_body` derse isteği gövdesiyle Python'a bırakabilir. Çok kullanıcı kipinde kişiye
+    /// bağlı kimlik gerekiyorsa uç [`RouteTable::own_auth`] ile ya da hiç kaydedilmez (plan Y5).
+    pub fn post(&mut self, pattern: &'static str, hook: Arc<dyn RouteHook>) -> &mut Self {
+        self.add("POST", pattern, Auth::Panel, Hook::Route(hook))
+    }
+
     /// Kimliği kancanın KENDİSİNİN denetlediği kayıt (yazma yöntemleri yalnız buradan: yetki kaynağı gövdede olabilir).
     pub fn own_auth(
         &mut self,
