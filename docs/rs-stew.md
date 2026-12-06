@@ -1033,9 +1033,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2212 satır)
+### Python testleri (2217 satır)
 
-Test satırı özeti: 2212 satır; doğrudan açık (aşağıda `AÇIK`) 223; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2217 satır; doğrudan açık (aşağıda `AÇIK`) 228; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2911,6 +2911,11 @@ Test satırı özeti: 2212 satır; doğrudan açık (aşağıda `AÇIK`) 223; pa
 | `test_steward_start_backoff.BackoffMath.test_steps_and_reset` | AÇIK (taşınmadı ya da kısmen): `web_steward._start_backoff_note/_remaining` 10 dk / 1 sa / 6 sa geri çekilme; saf matematik (süreç içi tablo), iz T10 |
 | `test_steward_start_backoff.EnsureRunningBackoff.test_failed_start_backs_off_and_logs_no_big_context` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._ensure_running |
 | `test_steward_start_backoff.EnsureRunningBackoff.test_success_logs_big_context_and_clears` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._ensure_running |
+| `test_steward_summary_stamp.SummaryStampTest.test_external_ideas_write_refreshes_cache` | AÇIK (taşınmadı ya da kısmen): `steward` özet önbelleğinin belge sürümü (mtime/boyut/DB satırı) damgasına bağlanması: dosya G/Ç ve süreç içi önbellek (uygulama katmanı); Rust özet önbelleği yok (C4 öncesi), iz T10 |
+| `test_steward_summary_stamp.SummaryStampTest.test_external_questions_write_refreshes_cache` | AÇIK (taşınmadı ya da kısmen): `steward` özet önbelleğinin belge sürümü (mtime/boyut/DB satırı) damgasına bağlanması: dosya G/Ç ve süreç içi önbellek (uygulama katmanı); Rust özet önbelleği yok (C4 öncesi), iz T10 |
+| `test_steward_summary_stamp.SummaryStampTest.test_unchanged_docs_keep_cache` | AÇIK (taşınmadı ya da kısmen): `steward` özet önbelleğinin belge sürümü (mtime/boyut/DB satırı) damgasına bağlanması: dosya G/Ç ve süreç içi önbellek (uygulama katmanı); Rust özet önbelleği yok (C4 öncesi), iz T10 |
+| `test_steward_summary_stamp.SummaryStampTest.test_mtime_change_alone_refreshes` | AÇIK (taşınmadı ya da kısmen): `steward` özet önbelleğinin belge sürümü (mtime/boyut/DB satırı) damgasına bağlanması: dosya G/Ç ve süreç içi önbellek (uygulama katmanı); Rust özet önbelleği yok (C4 öncesi), iz T10 |
+| `test_steward_summary_stamp.SummaryStampDbTest.test_db_row_write_refreshes_cache_without_invalidate` | AÇIK (taşınmadı ya da kısmen): DB kipinde satır yazımı özet önbelleğini `invalidate` çağrılmadan tazeler (SQLite satır damgası, G/Ç); Rust karşılığı yok, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_symlinked_worktree_without_tagged_lines_is_unknown` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_owner_main_checkout_still_counts` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
 | `test_steward_symlinked_todo.SymlinkedTodo.test_symlinked_worktree_counts_its_tagged_lines` | AÇIK (taşınmadı ya da kısmen): `web_steward._todo_owned_by_other`: başka projenin TODO.md'sine symlink ise sayı bilinmiyor (gerçek git worktree); sahiplik kuralı, iz T10 |
