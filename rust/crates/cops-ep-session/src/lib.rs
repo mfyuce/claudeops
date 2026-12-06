@@ -87,7 +87,11 @@ impl Plan {
     }
 }
 
+mod exec;
 mod ops;
+pub use exec::{
+    apply_reopen, apply_start, apply_stop, Applied, Host, KillResult, Opened, SpawnErr,
+};
 pub use ops::{plan_adopt, plan_compact, plan_handover, plan_new_chat};
 
 pub(crate) fn obj(pairs: Vec<(&str, Json)>) -> Json {

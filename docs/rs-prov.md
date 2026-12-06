@@ -4194,3 +4194,8 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 **Yasaklar:** canlı servis/dizin/port (8765, 28765) ve gerçek oturumlar; `pkill`; Python'a yeni özellik; ana `TODO.md`/`TOBEDECIDED.md`'ye yazma (cops yazar); onay satırını yazma; başka izlerin dalları; `Claude-Session:` satırı.
 
 **Derleme:** `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0`, hedef `~/.cargo-target/rs-prov`, tek derleme, iş bitince sil; disk %93 (68 GB).
+
+## Devir 6 Ara 21:30 (rs-prov, yeni oturum): C5b uygulayıcı tasarımı + kırmızı testler
+- `docs/rs-ep-session.md` §8; `rust/crates/cops-ep-session/src/exec.rs` (Host trait + `apply_start/apply_stop/apply_reopen`, `unimplemented!`), `tests/executor.rs` 15 kırmızı (`#[ignore]`, sahte Host, gerçek süreç/tmux/canlı dizin YOK). `parity_session` 3/3 yeşil, clippy `-D warnings` + fmt temiz.
+- Bulgu: start çekirdeği `cops-providers::real::start::start_locked` ZATEN VAR (yeniden yazma); Rust'ta eksik: güven diyaloğu portu ve `kill_session_and_parent`. Adopt kaydı planlayıcıda önden yazılıyor: `Plan.record` bölünmesi gerek.
+- **cops'un TODO'ya ekleyeceği:** (1) trust_dialog + kill_session_and_parent Rust portu (rs/proc/rs/tmux ile çakışmasın, cops karar); (2) `plan_adopt/new_chat` kaydı `Plan.record`a taşı; (3) apply_* yazımı (kırmızı testler yeşile); (4) bağ `front_force_proxy` önekli, C5a 7 gün temiz sonrası; (5) Python farkı: `start_trust_unregistered`ta kota geri verilmiyor (TBD, Python+Rust birlikte).

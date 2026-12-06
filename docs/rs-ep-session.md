@@ -67,3 +67,37 @@ Uygulayıcıya kalan: `apply_handover_downgrades` (`downgrade.blocked`), `tmux_s
 kurulumu (`preview_only`), öldürme sonrası 6 sn bekleme + `_recheck_targets`, açılış doğrulaması; new-chat açılış başarısızsa `forget_instance`; adopt açılış başarısızsa kaydı YAZMA
 (planlayıcı kaydı önden yazıyor: uygulayıcı planı çağrılardan SONRA kesinleştirecek şekilde bölmeli ya da kaydı geri almalı: bağlama öncesi karar).
 Sınanmadı: kayıtlı-instance kaynaklı new-chat (`_new_chat_source` instance kolu, kodda var), türev adlı blueprint çıkarımı, `cli_opts`, `resolved_model` sağlayıcı yenilemesi, çok kullanıcı kipi.
+
+## 8. Uygulayıcı (C5b açılış + C5c kapatma) tasarımı (6 Ara 21:xx; iskelet `src/exec.rs`, kırmızı `tests/executor.rs`)
+
+**Mevcut parça (YENİDEN YAZMA):** `cops-providers::real::start::start_locked/start` Python `_start`ın kilitli çekirdeğini zaten taşır
+(`spawn_session` + `wait_stable` 25 sn/5 sn kesintisiz + `died_within` `EARLY_DEATH_SECONDS` 10 sn + kota `release`, `Clock`/`SessionScan`
+kancaları, kilit `GuardLock`). Eksik olanlar: (1) güven diyaloğu portu (Rust'ta yok; Python `trust_dialog.handle`), (2) `kill_session_and_parent`
+(SIGTERM + 10 sn + SIGKILL, bg süreç, üst bash; Rust'ta yok), (3) `Call` günlüğünü yorumlayan katman, (4) kilit içi `_recheck_targets`,
+(5) `mark_started`/`forget_instance`/adopt kaydı sırası. Bu belgenin `Host` özelliği (trait) (1)-(2)'yi ve cops-providers çağrılarını
+tek kapıdan verir: gerçek uygulama copsd bağında `start_locked`'u `wait_open`a, `GuardLock`u `lock`a bağlar; kopya YOK.
+
+**Sözleşme (`exec.rs`):** `apply_start(host, lang, plan, rec_is_instance)`, `apply_stop(host, lang, plan, name, exact)`,
+`apply_reopen(host, lang, plan, adopt)`. Planlayıcı saf kalır; uygulayıcı `plan.calls`ı Python sırasıyla çalıştırır.
+
+**Sıralar (testlerle sabit):**
+- start: `lock(60)` -> `spawn` -> (yalnız claude) `trust(name, registered)` -> `wait_open` -> `unlock` -> (instance ise, başarıda) `mark_started`.
+  `mark_started` kilit DIŞINDA, yalnız `Opened::Yes`. Python'da `trust == "unregistered"` `start_trust_unregistered` döner, kota DOKUNULMAZ
+  (kodu sadık taşı; farkı TBD'ye yaz, düzeltme Python+Rust birlikte). `NoProc`/`DiedEarly` ayrı i18n anahtarı (`start_no_proc`, `start_died_early`) + `release`.
+  `SpawnErr::Refused` = `diag start_refused` + `release` + `refusal` yanıtı; kilit HER çıkışta bırakılır. Kilit zaman aşımı = `{"ok":false,"error":msg}`, spawn YOK.
+- stop: yan etkisiz ön çözüm (planlayıcıda) -> `lock(60)` -> `scan()` ile KİLİT İÇİ yeniden çözüm (`find_for_action_with`, kopya yok) ->
+  yeniden çözümde belirsizleşme ya da (`exact` iken) tam ad yok = `ambiguous_name`, HİÇBİR kill -> yalnız YENİDEN çözülen pid'ler `kill`
+  (planlayıcının eski pid'i ölmez: pid yeniden kullanımı, gpt-6 R06) -> `unlock` -> her hedef için `parent_closed`. Hedef gitmişse `ok` + boş sonuç.
+- new-chat: açılış başarısızsa `forget_instance(name)` (kayıt yetim kalmaz). adopt: eski oturum kill (+6 sn bekleme + `_recheck_targets`) ->
+  açılış -> kayıt YALNIZ açılış `Opened::Yes` ise `commit_record`. Karar (§7'deki açık soruya): planlayıcı kaydı önden yazmaya devam eder,
+  ama dönüş değerine "geri alınabilir" kayıt tanıtıcısı eklenir; uygulayıcı başarısızlıkta geri alır. İlk sürümde `Host::commit_record`
+  yalnız başarıda çağrılır, yani bağ öncesi planlayıcı kaydı ERTELEMELİ (ayrı iş: `plan_adopt` kaydı `Plan.record` alanına taşır).
+
+**Güvenlik (sahip kuralı):** testler ve uygulayıcı gerçek oturuma ASLA dokunmaz. Gerçek `Host` (tmux/spawn) yalnız özel tmux soketiyle
+(`tmux -L cops-test-<rastgele>`) ve sahte CLI betiğiyle kurulabilir; soket adı `cops-test-` ile başlamıyorsa kurucu REDDEDER (kırmızı test
+bağda eklenir: `private_socket_required`). `kill` yalnız `kill_session_and_parent` karşılığı; `pkill`/süreç ağacı yok; `exact` ve belirsizlikte kill yok.
+Saat: `Clock` sahte (5 sn kesintisiz, 10 sn erken ölüm, 25 sn bekleme, 60 sn kilit, 10 sn grace gerçek beklemeden sınanır).
+
+**Sınırlar / sıra:** (a) trust diyaloğu + kill Rust portu (rs/proc ya da rs/tmux ile çakışmamak için cops'a danışılır); (b) `Plan.record`
+bölünmesi; (c) copsd bağı: `front_force_proxy` önekleri §6, C5a 7 gün temiz olmadan YOK. Testler 15 (start 8, stop 5, reopen 2);
+hepsi `#[ignore]` kırmızı, uygulayıcı yazılınca kalkar.
