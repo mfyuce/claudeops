@@ -177,6 +177,12 @@ impl Token {
         Some(format!("Bearer {}", String::from_utf8_lossy(&v.raw)))
     }
 
+    /// C6b: `HMAC-SHA256(key=token, msg)` (okuma bileti imzası); token boşsa None. Ham token dışarı verilmez.
+    pub fn hmac(&self, msg: &[u8]) -> Option<[u8; 32]> {
+        let v = self.value();
+        (!v.raw.is_empty()).then(|| hmac_sha256(&v.raw, msg))
+    }
+
     /// `cops_ext` çerez değeri (Python `extensions.cookie_value`); token boşsa None.
     pub fn cookie_value(&self) -> Option<String> {
         Some(self.value().into_owned().cookie).filter(|c| !c.is_empty())

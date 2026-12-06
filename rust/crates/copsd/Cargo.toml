@@ -21,6 +21,7 @@ cops-procscan = { path = "../cops-procscan" }
 cops-ep-term = { path = "../cops-ep-term" }
 # D2a-3: `/api/status` yerel dalı (yalnız etkinleştirme dosyasıyla kaydedilir).
 cops-ep-status = { path = "../cops-ep-status" }
+cops-ep-files = { path = "../cops-ep-files" }
 cops-providers = { path = "../cops-providers" }
 # B4: değnekçi salt okuma uçları (`/api/steward/*` dosya/DB dilimi); yazan uç yok.
 cops-ep-steward = { path = "../cops-ep-steward" }

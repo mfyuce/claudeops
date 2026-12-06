@@ -1,0 +1,20 @@
+[package]
+name = "cops-ep-files"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 İz C6b: dosya okuma bileti (`/api/files/ticket`, `/readfile/<bilet>`) SAF çekirdeği: bilet, yol çözümü, başlıklar.
+# Rota bağlama ayrı adım (TBD: sahipsiz GET'te Python'a düşme kancası). Yükleme Python'da kalır (TBD#483 soru 2).
+[dependencies]
+cops-auth = { path = "../cops-auth" }
+cops-proxy = { path = "../cops-proxy" }
+cops-procscan = { path = "../cops-procscan" }
+cops-ep-term = { path = "../cops-ep-term" }
+cops-ep-state = { path = "../cops-ep-state" }
+serde_json = "1"
+cops-state = { path = "../cops-state" }
+tokio.workspace = true
+
+[dev-dependencies]
+tempfile = "3"

@@ -936,7 +936,9 @@ impl Proxy {
                 .await?;
             return Ok((r, entry.pattern));
         }
-        if entry.auth == routes::Auth::Panel && hook.may_pass() {
+        // C6b: `own_auth` GET kaydı da (örn. bilet kimlikli `/readfile/*`) Python'a düşebilir; kimlik kancanın işi, düşen istek
+        // bayt bayt aynen gider (panel kimliği/başlık EKLENMEZ).
+        if hook.may_pass() && (entry.auth == routes::Auth::Panel || method == "GET") {
             return match gate::pass_call(hook, view).await {
                 Some(r) => Ok((hook_response(r), entry.pattern)),
                 None => Err(req),
