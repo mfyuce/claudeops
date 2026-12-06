@@ -10,6 +10,7 @@
 )]
 
 pub mod argp;
+pub mod cache_cmd;
 pub mod config_cmd;
 pub mod delegate;
 pub mod front;
@@ -21,7 +22,7 @@ pub mod usage_cmd;
 use std::ffi::OsString;
 
 /// Yönlendirme kararı.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Route {
     /// `front ...`
     Front(argp::FrontArgs),
@@ -36,10 +37,12 @@ pub enum Route {
 }
 
 /// CLI-1 komutları (yalnız tam bilinen argüman biçimi; gerisi Python'a).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub enum Simple {
     /// `config`
     Config,
+    /// `cache [--days N] [--top K] [--ttl SEC] [--project T] [--exclude-remote]`
+    Cache(cache_cmd::CacheArgs),
     /// `usage [ad...] [--json] [--top N]` (yalnız varsayılan kip)
     Usage(usage_cmd::UsageArgs),
 }
@@ -57,6 +60,16 @@ pub fn route(args: &[OsString]) -> Route {
         },
         // bash `cmd_self` yalnız $1'e bakar: fazladan argüman yok sayılır.
         Some("self") => Route::SelfCmd,
+        Some("cache") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| cache_cmd::parse(&v)) {
+                Some(c) => Route::Simple(Simple::Cache(c)),
+                None => Route::Delegate("cache: Rust'un bilmediği argüman biçimi"),
+            }
+        }
         Some("usage") => {
             let strs: Option<Vec<String>> = args[1..]
                 .iter()

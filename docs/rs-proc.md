@@ -219,3 +219,21 @@ T = `tests/fake_proc.rs`, R = `tests/real_proc.rs`, C = `tests/child_lifecycle.r
 | H20 gözlemlenebilirlik | KISMİ | sayaçlar var, log yayını çağıranda |
 | H21 ölçüm | karşılandı | sayılar ölçümle |
 | H10-H13, H15, H18, H19 | uygulanmaz | uzak host, dağıtım, sır, yetki, vekil, HTTP/WS, faz mantığı bu crate'te yok |
+
+## Devir 6 Ara (rsproc, Sonnet 5.5 -> yeni rsproc)
+
+Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote (`origin`, `gitlab`). Dalga 3 planı `docs/rust-wave3-plan.md`, CLI envanteri `docs/rust-cli-inventory.md` (ikisi `-prv`, ana checkout'ta; `git --git-dir=$HOME/.claudeops-docs.git --work-tree=.` ile yalnız AÇIK yolla add).
+
+**Bitenler (sha):**
+- C1 `GET /` copsd'de yerel: `167a6a62` (cops-proxy `RouteHook::pass_unauthorized`, `front_force_proxy` `=/` tam eşleşme, `copsd/src/index.rs`). copsdev birleştirecek; TODO.md'de madde + masaüstü "Loading…" notu (canlıda yeniden bakılacak).
+- C11 envanter: `3d60a88e`, sahip kararlarıyla `899be589` (memory-backup aynen; watch/layout/winact taşınacak, CLI-6'da; soru yok).
+- CLI-1 `config`: `9bbd5ab9`. `usage` (varsayılan kip): `ee1224f2`. `cache`: bu devir commit'i (aşağıdaki HO sha'sı dahil; kod `cache_cmd.rs`, parite `cli1_parity::parity_cache`).
+
+**Sıradaki CLI-1 (bu sırayla, her biri Python'a bayt eşit parite testiyle):** `ucli-cost` (`ucli_cost.py` 528 satır: `rate_by_session`, `per_session_usd`; önce okuma), `routing show` (Ayarlar `routing_guidance_text`/`routing_guidance` + paketlenmiş `py/claudeops/data/routing.md` yolu = Python `BUNDLED_PATH`; `sync` Python'da kalır), `db status|export` (`--drift`, `import`, `migrate-to-pg`, `materialize` Python'da kalır; `cops-state` var).
+**Bekleyenler:** `periodic list` C7'ye (iş varsayılanları Python `JOBS`'ta, kopyalamak parite riski); `stuck` AYRI iş (meşgul tespiti, sahip diyaloğu, 4 sağlayıcının son-mesaj rolü; envantere yazıldı). C7 yan etkisiz dörtlü (`orphan_watch`, `host_probe`, `model_watch`, `usage_refresh`) C0 (rstmux) + C6a (rsstate) gelince.
+
+**Kalıp (yeni komut ekleme):** `src/<ad>_cmd.rs` (saf `parse(&[String]) -> Option<Args>` + `run(...) -> Result<String,&str>`; `Err` = Python'a devret, HİÇBİR ŞEY yazılmadan), `lib.rs` `Simple` enum + `route`, `main.rs` `run_simple`. Rust "kesin" bilmediği her şeyi (kısaltılmış bayrak, `--x=y`, bilinmeyen biçim, Python'un farklı davranacağı veri) devreder. Parite: `tests/cli1_parity.rs` (Sandbox, `both()`, `same()`); süreç gerektiren komutlarda `tests/usage_bin.rs` kalıbı (sahte `claude` bash süreci + `seed_agy` + `serial()`). JSON anahtar SIRASI: serde_json bu derlemede sıralıdır, Python sırasını elle yaz. Python `%g`, `round`, `sorted` kararlılığı, dilim `[:top]` negatif gibi tuzaklara birim test yaz.
+
+**Yasaklar:** canlı durum dizinine/filoya dokunma (testler yalıtık HOME/CLAUDEOPS_DIR); token argv'ye girmez; Python'a özellik yazma (yalnız hata düzeltmesi); `feat` commit'i `py/` altında `.py` büyütemez; yıkıcı komutlar (`kill/close/rc/handover/guard/winact`) CLI-5, C2/C5 canlı olmadan başlama; Fable cila yok; Claude-Session satırı commit'e YAZILMAZ.
+
+**Kapı/derleme:** `cd rust; export CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=$HOME/.cargo-target/rs-proc` (her çağrıda; kabuk durumu kalmaz). `cargo fmt --all`, `cargo clippy -p cops-cli --all-targets -- -D warnings`, `cargo test --no-fail-fast -p cops-cli` (py_parity ~2 dk, arka planda koş). İş bitince `rm -rf ~/.cargo-target/rs-proc`; disk %92-93'te yeni derleme yok. Başlamadan `git fetch --all && git merge origin/main`. Push iki remote, TODO.md'ye copsdev birleştirme maddesi (S1: parite + başsız tarayıcı + geri dönüşü olan adım sormadan canlıya).

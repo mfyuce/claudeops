@@ -7,7 +7,7 @@
 use cops_cli::delegate::{self, Locate, EXIT_DELEGATE};
 use cops_cli::front::{self, net::RealNet, systemctl::RealSystemctl, Ctx, Paths, Timing};
 use cops_cli::pyenv::Roots;
-use cops_cli::{config_cmd, list, route, selfcmd, usage_cmd, Route, Simple};
+use cops_cli::{cache_cmd, config_cmd, list, route, selfcmd, usage_cmd, Route, Simple};
 use cops_state::{StateDir, StateDocs};
 use std::ffi::OsString;
 use std::io::Write;
@@ -124,6 +124,15 @@ fn run_simple(c: &Simple) -> Option<i32> {
     roots.check_absolute().ok()?;
     let mut buf = Vec::new();
     let code = match c {
+        Simple::Cache(ca) => {
+            let projects = PathBuf::from(cops_cli::pyenv::join(&roots.claude_dir(), "projects"));
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            buf.extend_from_slice(cache_cmd::run(ca, &projects, now).ok()?.as_bytes());
+            0
+        }
         Simple::Usage(ua) => {
             let cfg = cops_procscan::Config::from_env()?;
             let docs = StateDocs::new(StateDir::at(cfg.agy_sids.parent()?));
