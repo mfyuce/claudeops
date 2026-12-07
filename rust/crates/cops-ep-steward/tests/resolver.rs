@@ -203,11 +203,11 @@ print(json.dumps(ws.http_post('/api/steward/skip', req['body'], parse_qs(''))))"
         let (pe, re) = (fresh(Backend::Files, w), fresh(Backend::Files, w));
         pe.write(
             "steward/state.json",
-            r#"{"tour_sig": {"cli": "s1", "oiso": "s2"}}"#,
+            r#"{"tour_sig": {"cli": "s1", "oiso": "s2"}, "skip_at": {"eski": 1799990000.0, "taze": 1799999000}}"#,
         );
         re.write(
             "steward/state.json",
-            r#"{"tour_sig": {"cli": "s1", "oiso": "s2"}}"#,
+            r#"{"tour_sig": {"cli": "s1", "oiso": "s2"}, "skip_at": {"eski": 1799990000.0, "taze": 1799999000}}"#,
         );
         let (ok, out, err) = pe.py_try("files", PYSKIP, &req, &[]);
         assert!(ok, "python hata:\n{err}");

@@ -46,6 +46,9 @@ use cops_state::{pycompat, Json, Map, StateDocs};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
+/// Python `steward.NUDGE_SKIP_HOLD_SECONDS` (`cops-steward-core`a bağlanılamaz: Cargo.toml notu).
+const SKIP_HOLD_SECONDS: f64 = 3600.0;
+
 /// `steward.LOCK_TIMEOUT`.
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 const MAX_IDEA_CHARS: usize = 2000;
@@ -262,7 +265,7 @@ impl Cx<'_> {
 
     // ── skip (D+) ────────────────────────────────────────────────────────────────
 
-    /// `http_skip`: `last_directive_at[ad, çözülmüş ad] = now`, durum imzası varsa `skip_seen[ad]`. Python'un `TypeError`/
+    /// `http_skip`: `last_directive_at` ve `skip_at[ad, çözülmüş ad] = now`, durum imzası varsa `skip_seen[ad]`. Python'un `TypeError`/
     /// `AttributeError` vereceği şekilsiz belge `None` (hiçbir şey yazılmadan). Anahtar sırası: Python küme kullanır (sıra
     /// süreç başına değişir), Rust `ad` sonra çözülmüş ad; sözlük anlamı aynı.
     fn skip(&self, data: &Map, resolve: &dyn Fn(&str, &str) -> Option<String>) -> Option<Json> {
@@ -291,11 +294,36 @@ impl Cx<'_> {
                     Some(_) => return None,
                 });
             }
+            // `skip_at`: süresi dolanlar atılır, bu oturum yazılır (motor dürtmesi de susar). Sayıya çevrilemeyen değer = Python
+            // `float()` hatası = `None`.
+            let old = match st.get("skip_at") {
+                Some(Json::Object(m)) => m.clone(),
+                Some(v) if v.truthy() => return None,
+                _ => Map::new(),
+            };
+            let mut skips = Map::new();
+            for (k, t) in old.iter() {
+                let at = match t {
+                    v if !v.truthy() => 0.0,
+                    Json::Float(f) => *f,
+                    Json::Int(i) => *i as f64,
+                    Json::Bool(_) => 1.0,
+                    Json::BigInt(x) => x.parse().ok()?,
+                    Json::Str(x) => pycompat::strip(x).parse().ok()?,
+                    _ => return None,
+                };
+                if self.clock.now - at < SKIP_HOLD_SECONDS {
+                    skips.insert(k.clone(), t.clone());
+                }
+            }
             let resolved = resolve(&self.sid, &name)?;
             let now = Json::Float(self.clock.now);
             lda.insert(name.clone(), now.clone());
-            lda.insert(resolved, now.clone());
+            lda.insert(resolved.clone(), now.clone());
             st.insert("last_directive_at".into(), Json::Object(lda));
+            skips.insert(name.clone(), now.clone());
+            skips.insert(resolved, now.clone());
+            st.insert("skip_at".into(), Json::Object(skips));
             if let (Some(mut m), Some(sig)) = (seen, sig) {
                 m.insert(name.clone(), store::object([("at", now), ("sig", sig)]));
                 st.insert("skip_seen".into(), Json::Object(m));
