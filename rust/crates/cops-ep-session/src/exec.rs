@@ -3,7 +3,7 @@
 //! Planlayıcı (`Plan`) kararı verir, bu katman `Call` günlüğünü Python `_start/_stop`un yan etki sırasıyla çalıştırır.
 //! Gerçek `Host` copsd bağında yazılır (cops-providers `real::start::start_locked`, `GuardLock`, `ProcScan`); burada yalnız sözleşme.
 use crate::obj;
-use crate::{Call, Plan, Proc};
+use crate::{Call, Plan, Proc, Undo};
 use cops_state::Json;
 
 const LOCK_SECS: f64 = 60.0;
@@ -61,6 +61,14 @@ pub trait Host {
     /// Adopt kaydı: yalnız açılış BAŞARILI olunca (planlayıcı kaydı önden yazıyor; bağda bölünür).
     fn commit_record(&self, name: &str);
     fn log(&self, event: &str);
+    /// roster.tsv + models.tsv'ye adopt'un eklediği iki satırı geri al (`Undo::Roster`).
+    fn forget_roster_rows(&self, _name: &str) {}
+    /// `time.sleep` (adopt öldürme sonrası 6 sn); sahte saatte günlüğe düşer.
+    fn sleep(&self, _secs: f64) {}
+    /// `_wait_stable(name, 25)` (erken ölüm izleme YOK; adopt Python'da yalnız bunu kullanır).
+    fn wait_stable(&self, name: &str) -> bool {
+        self.wait_open(name) == Opened::Yes
+    }
     /// `inst_mod.get_instance(name) is not None` (taban düşüşünden çıkarır).
     fn registered(&self, _name: &str) -> bool {
         false
@@ -126,6 +134,7 @@ fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String,
         crate::err_in(lang, k, &args)
     };
     if trust == "unregistered" {
+        h.release_quota(name); // TBD#490 (sahip): hata yolunda başlatma payı geri verilir (Python düzeltmesi copsdev'de)
         return Err(e("start_trust_unregistered", &[]));
     }
     match opened {
@@ -241,39 +250,141 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
     }
 }
 
-/// new-chat/adopt: adopt'ta eski oturum yalnız taramada AYNI ad+pid ile görünüyorsa öldürülür; açılış başarısızsa new-chat
-/// `forget_instance`, adopt kaydı YAZMAZ; adopt başarıda `commit_record`.
-pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, adopt: bool) -> Applied {
+/// new-chat: açılış başarısızsa `forget_instance` (kayıt yetim kalmaz).
+pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Applied {
     let Some(a) = spawn_args(plan) else {
         return Applied {
             reply: plan.reply.clone(),
         };
     };
     let name = pair(a, "name");
-    if adopt {
-        let now = h.scan();
-        for c in &plan.calls {
-            if let Call::Kill { pid, name: n } = c {
-                if now.iter().any(|p| p.pid == *pid && &p.name == n) {
-                    h.kill(*pid, n);
-                }
-            }
-        }
-    }
     match run_spawn(h, lang, a) {
-        Ok(kind) => {
-            if adopt {
-                h.commit_record(name);
-            }
-            Applied {
-                reply: kind_reply(&kind),
-            }
-        }
+        Ok(kind) => Applied {
+            reply: kind_reply_named(&plan.reply, &kind),
+        },
         Err(j) => {
-            if !adopt {
-                h.forget_instance(name);
-            }
+            h.forget_instance(name);
             Applied { reply: j }
         }
+    }
+}
+
+/// `plan.reply` aynen, yalnız `kind` spawn'dan.
+fn kind_reply_named(base: &Json, kind: &str) -> Json {
+    let mut r = base.clone();
+    if let Json::Object(m) = &mut r {
+        m.insert("kind".into(), Json::from(kind));
+    }
+    r
+}
+
+/// `_adopt` kilitli kısmı. Sıra: kuru çalıştırma `Spawn` (eski oturum ÖLDÜRÜLMEDEN; payı HER durumda geri ver) -> `lock` ->
+/// kilit içi `_recheck_targets(old_name)` (belirsiz = `ambiguous_name`, boş = `not_running`, ikisinde de hiçbir şey ölmez) ->
+/// `kill` -> (herhangi biri `already_dead` değilse) 6 sn bekleme -> gerçek `spawn` -> `wait_stable` -> `unlock`.
+/// Açılmadıysa `adopt_reopen_failed` ve önden yazılan kayıt geri alınır; açıldıysa `commit_record`.
+pub fn apply_adopt(h: &dyn Host, lang: &str, plan: &Plan, old_name: &str) -> Applied {
+    let spawns: Vec<&Vec<(String, String)>> = plan
+        .calls
+        .iter()
+        .filter_map(|c| {
+            if let Call::Spawn(a) = c {
+                Some(a)
+            } else {
+                None
+            }
+        })
+        .collect();
+    let (Some(dry), Some(real)) = (spawns.first(), spawns.last()) else {
+        return Applied {
+            reply: plan.reply.clone(),
+        };
+    };
+    let new_name = pair(real, "name");
+    let undo = |h: &dyn Host| match &plan.undo {
+        Some(Undo::Instance(n)) => h.forget_instance(n),
+        Some(Undo::Roster(n)) => h.forget_roster_rows(n),
+        None => {}
+    };
+    let dry_res = h.spawn(dry);
+    h.release_quota(new_name);
+    if let Err(SpawnErr::Refused(j)) = dry_res {
+        h.log("adopt_preflight_refused");
+        undo(h);
+        return Applied { reply: j };
+    }
+    if let Err(m) = h.lock(LOCK_SECS) {
+        undo(h);
+        return Applied { reply: fail(&m) };
+    }
+    let procs = match recheck(h, old_name, false) {
+        None => {
+            h.unlock();
+            undo(h);
+            let cands: Vec<String> = plan
+                .calls
+                .iter()
+                .filter_map(|c| {
+                    if let Call::Kill { name, .. } = c {
+                        Some(name.clone())
+                    } else {
+                        None
+                    }
+                })
+                .collect();
+            return Applied {
+                reply: crate::err_in(
+                    lang,
+                    "ambiguous_name",
+                    &[("name", old_name), ("candidates", &cands.join(", "))],
+                ),
+            };
+        }
+        Some(p) if p.is_empty() => {
+            h.unlock();
+            undo(h);
+            return Applied {
+                reply: crate::err_in(lang, "not_running", &[("name", old_name)]),
+            };
+        }
+        Some(p) => p,
+    };
+    let results: Vec<KillResult> = procs.iter().map(|p| h.kill(p.pid, &p.name)).collect();
+    if results.iter().any(|r| *r != KillResult::AlreadyDead) {
+        h.sleep(6.0);
+    }
+    let kind = match h.spawn(real) {
+        Ok(k) => k,
+        Err(e) => {
+            h.unlock();
+            undo(h);
+            let reply = match e {
+                SpawnErr::Refused(j) => {
+                    h.log("adopt_refused");
+                    j
+                }
+                SpawnErr::Other(m) => fail(&m),
+            };
+            return Applied { reply };
+        }
+    };
+    let reopened = h.wait_stable(new_name);
+    h.unlock();
+    if !reopened {
+        undo(h);
+        return Applied {
+            reply: crate::err_in(
+                lang,
+                "adopt_reopen_failed",
+                &[
+                    ("old_name", old_name),
+                    ("new_name", new_name),
+                    ("kind", &kind),
+                ],
+            ),
+        };
+    }
+    h.commit_record(new_name);
+    Applied {
+        reply: kind_reply_named(&plan.reply, &kind),
     }
 }

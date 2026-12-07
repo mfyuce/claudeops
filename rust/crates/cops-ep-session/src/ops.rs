@@ -349,6 +349,7 @@ pub fn plan_adopt(c: &Ctx, body: &Json) -> Plan {
         Err(e) => return io_err(e),
     };
     let inst = Instances::new(c.docs);
+    let mut undo = None;
     if !fleet.contains_key(&new_name) && inst.get(&new_name).is_none() {
         let cwds = blueprint_cwds(&fleet);
         let bp = if auto_name(&new_name).is_some() {
@@ -360,6 +361,11 @@ pub fn plan_adopt(c: &Ctx, body: &Json) -> Plan {
             .as_ref()
             .and_then(|b| cwds.get(b))
             .is_some_and(|b| normpath(b) == normpath(&cwd));
+        undo = Some(if same {
+            crate::Undo::Instance(new_name.clone())
+        } else {
+            crate::Undo::Roster(new_name.clone())
+        });
         let write = if same {
             inst.record(
                 &new_name,
@@ -389,12 +395,14 @@ pub fn plan_adopt(c: &Ctx, body: &Json) -> Plan {
             return io_err(e);
         }
     }
-    Plan::done(
+    let mut plan = Plan::done(
         obj(vec![
             ("ok", Json::Bool(true)),
             ("kind", Json::from("new")),
             ("new_name", Json::from(new_name)),
         ]),
         calls,
-    )
+    );
+    plan.undo = undo;
+    plan
 }
