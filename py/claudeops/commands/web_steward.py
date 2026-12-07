@@ -3823,6 +3823,67 @@ def _requeue_waiting(action: sw.Action, prev: Dict[str, Any], world: Optional[sw
         diag_log("steward_requeue_waiting_failed", kind=action.kind, name=name, error=str(e))
 
 
+RESPAWN_FAIL_ALERT = 3      # art arda bu kadar başarısız yeniden açmada sahibe TEK bildirim
+
+
+def _respawn_local(name: str, cfg: sw.Config, projects: Dict[str, sw.Project],
+                   world: Optional[sw.World], note: str) -> Dict[str, Any]:
+    """Yerel `respawn`: durdur, taze aç, devir yönergesini ver. `stop_failed` = ESKİ oturum hâlâ çalışıyor."""
+    if _running(name) is not None:
+        res = _act("stop", name, lang=cfg.lang)
+        if not res.get("ok"):
+            return dict(res, stop_failed=True)
+    if name == cfg.brain_name:
+        return brain_start(cfg, fresh=True)   # devirden sonra YENİ konuşma (aynı şişmiş bağlam taşınmasın; notlar NOTLAR.md'de)
+    p = _project_for_session(name, projects, world)
+    model, effort = _main_model_effort(p, cfg, name) if p else ("", "")
+    # Devirden sonra YENİ konuşma (`--new`): `--resume` aynı şişmiş bağlamı (her tur yeniden okunan ~400K token)
+    # ve eski modelin önbelleğini taşırdı. Devir özeti CLAUDE.md'de, yeni oturum onu kendisi okur.
+    res = _ensure_running(name, model=model, effort=effort, lang=cfg.lang, fresh=True, sid=cfg.sid, exact=True)
+    if not res.get("ok") or p is None:
+        return res
+    sw.mark_card_stale(p.name)   # handover'da oturum işini yazdı: kart, proje durunca yeniden özetlensin
+    if note:
+        sw.log_event("ho_expired_card_note", paths=cfg.sid, name=name, chars=len(note))
+    return _give_directive(p, sw.respawn_note(p, note, cfg.lang), reason="respawn", session_name=name, cfg=cfg, host="")
+
+
+def _note_respawn(name: str, res: Dict[str, Any], cfg: sw.Config) -> None:
+    """`plan_tick` respawn'ı planlarken `ho_pending` izini siler: uygulama yarıda kalırsa oturum kapalı UNUTULMASIN
+    (6 Ara cops: stop ok, "send failed", oturum yok, yeniden deneme yok). Oturum yoksa ya da eskisi durdurulamadıysa iz
+    süresi dolmuş damgayla geri yazılır. YENİ oturum açık ama yönerge gitmediyse geri YAZILMAZ (yeniden yazmak onu
+    öldürürdü), sahibe bildirilir."""
+    paths = sw.paths_for(cfg.sid)
+    ok = bool(res.get("ok"))
+    alive = not ok and not res.get("stop_failed") and _running(name) is not None
+    tries = 0
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            fails = state.setdefault("respawn_fail", {})
+            if ok or alive:
+                fails.pop(name, None)
+            else:
+                state.setdefault("ho_pending", {})[name] = 0.0      # 0 = süre çoktan doldu
+                if res.get("code") != "start_backoff":              # geri çekilme beklemesi deneme sayılmaz
+                    tries = fails[name] = int(fails.get(name) or 0) + 1
+            sw.save_state(state, paths)
+    except sw.LockTimeout as e:
+        diag_log("steward_respawn_requeue_failed", name=name, error=str(e))
+        return
+    if ok:
+        return
+    error = str(res.get("error") or "")[:200]
+    sw.log_event("respawn_failed", paths=paths, name=name, running=alive, tries=tries, error=error)
+    tr = cfg.lang != "en"
+    if alive:
+        _notify(cfg, (f"[{cfg.sid}] {name} yeniden açıldı ama devir yönergesi gitmedi ({error}); oturuma elle bak." if tr else
+                      f"[{cfg.sid}] {name} was reopened but the handover directive was not delivered ({error}); check the session."))
+    elif tries == RESPAWN_FAIL_ALERT:
+        _notify(cfg, (f"[{cfg.sid}] {name} {tries} denemedir yeniden AÇILAMIYOR ({error}); denemeye devam ediliyor." if tr else
+                      f"[{cfg.sid}] {name} could NOT be reopened after {tries} tries ({error}); still retrying."))
+
+
 def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
            world: Optional[sw.World] = None, rt: Optional[_RemoteTick] = None) -> Dict[str, Any]:
     """Tek eylemi uygula. Kayıtlar `cfg.sid`'in deposuna; oturuma dokunan eylemler `_target` kapısından (kimlikli).
@@ -3857,24 +3918,9 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         return _remote_respawn(name, host, _project_for_session(name, projects, w), cfg, w, rt,
                                note=str((action.payload or {}).get("card_note") or ""))
     if k == "respawn":
-        if _running(name) is not None:
-            res = _act("stop", name, lang=cfg.lang)
-            if not res.get("ok"):
-                return res
-        if name == cfg.brain_name:
-            return brain_start(cfg, fresh=True)   # devirden sonra YENİ konuşma (aynı şişmiş bağlam taşınmasın; notlar NOTLAR.md'de)
-        p = _project_for_session(name, projects, world)
-        model, effort = _main_model_effort(p, cfg, name) if p else ("", "")
-        # Devirden sonra YENİ konuşma (`--new`): `--resume` aynı şişmiş bağlamı (her tur yeniden okunan ~400K token)
-        # ve eski modelin önbelleğini taşırdı. Devir özeti CLAUDE.md'de, yeni oturum onu kendisi okur.
-        res = _ensure_running(name, model=model, effort=effort, lang=cfg.lang, fresh=True, sid=cfg.sid, exact=True)
-        if not res.get("ok") or p is None:
-            return res
-        sw.mark_card_stale(p.name)   # handover'da oturum işini yazdı: kart, proje durunca yeniden özetlensin
-        note = str((action.payload or {}).get("card_note") or "")
-        if note:
-            sw.log_event("ho_expired_card_note", paths=cfg.sid, name=name, chars=len(note))
-        return _give_directive(p, sw.respawn_note(p, note, cfg.lang), reason="respawn", session_name=name, cfg=cfg, host="")
+        res = _respawn_local(name, cfg, projects, world, str((action.payload or {}).get("card_note") or ""))
+        _note_respawn(name, res, cfg)
+        return res
     if k == "start":
         p = projects.get(name)
         if p is None:
