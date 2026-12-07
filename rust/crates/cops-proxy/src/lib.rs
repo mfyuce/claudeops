@@ -943,12 +943,35 @@ impl Proxy {
             .find_map(|e| match &e.hook {
                 routes::Hook::Route(h) => h.route(&view).map(|limit| (e, limit)),
                 routes::Hook::Upgrade(u) => u.route(&view).then_some((e, 0)),
+                routes::Hook::Stream(h) => h.route(&view).then_some((e, 0)),
             });
         let Some((entry, limit)) = claimed else {
             return Err(req);
         };
         let hook = match &entry.hook {
             routes::Hook::Route(h) => h.clone(),
+            routes::Hook::Stream(sh) => {
+                let auth = req
+                    .headers()
+                    .get(AUTHORIZATION)
+                    .and_then(|v| v.to_str().ok());
+                if !token.authorized(&view.raw_query, auth) {
+                    return Ok((
+                        close_if_unread(
+                            json_resp(
+                                StatusCode::UNAUTHORIZED,
+                                serde_json::json!({"ok": false, "error": "unauthorized"}),
+                            ),
+                            &method,
+                        ),
+                        entry.pattern,
+                    ));
+                }
+                return match self.stream_entry(sh.clone(), view, req).await {
+                    Ok(r) => Ok((r, entry.pattern)),
+                    Err(req) => Err(req),
+                };
+            }
             routes::Hook::Upgrade(u) => {
                 // Kimlik kancanın (`Auth::Own`): bilet ya da token; `LocalAuth` sorulmaz (kayıt yalnız tek kullanıcıda).
                 return Ok((upgrade_response(u.clone(), view, req).await, entry.pattern));
@@ -999,6 +1022,52 @@ impl Proxy {
         }
         let r = run_hook(hook, view, limit, req, peer).await;
         Ok((r, entry.pattern))
+    }
+
+    /// Akışlı gövde kaydı: karar gövdeden önce; `Pass` = istek Python'a (gövde okunmadı), aksi halde gövde parça parça alıcıya.
+    /// Yanıt her durumda `Connection: close` (Python `_handle_files_upload` bağlantıyı hep kapatır).
+    #[allow(clippy::result_large_err)]
+    async fn stream_entry(
+        &self,
+        hook: Arc<dyn gate::StreamHook>,
+        view: cops_auth::authz::RequestView,
+        req: Request<Body>,
+    ) -> Result<Response<Body>, Request<Body>> {
+        use http_body_util::BodyExt;
+        let mut sink = match gate::stream_start_call(hook.clone(), view).await {
+            gate::StreamStart::Pass => return Err(req),
+            gate::StreamStart::Respond(r) => {
+                return Ok(close_if_unread(hook_response(r), "POST"));
+            }
+            gate::StreamStart::Sink(s) => s,
+        };
+        let idle = hook.idle_timeout();
+        let (_parts, mut body) = req.into_parts();
+        let mut complete = true;
+        let mut early: Option<gate::RouteResponse> = None;
+        loop {
+            match tokio::time::timeout(idle, body.frame()).await {
+                Ok(Some(Ok(frame))) => {
+                    if let Ok(data) = frame.into_data() {
+                        if data.is_empty() {
+                            continue;
+                        }
+                        if let Err(r) = sink.write(data).await {
+                            early = Some(r);
+                            complete = false;
+                            break;
+                        }
+                    }
+                }
+                Ok(None) => break,
+                Ok(Some(Err(_))) | Err(_) => {
+                    complete = false;
+                    break;
+                }
+            }
+        }
+        let fin = sink.finish(complete).await;
+        Ok(close_if_unread(hook_response(early.unwrap_or(fin)), "POST"))
     }
 
     /// C0: panel kimlikli POST kaydı. Kimlik `try_table`da denetlendi; burada sıra: gövde (sınırlı, süreli) -> `decide_body` ->

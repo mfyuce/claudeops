@@ -292,7 +292,12 @@ const SLICE_TIMEOUT: Duration = Duration::from_secs(5);
 /// C6b (`docs/rs-ep-files.md`): `POST /api/files/ticket` + `GET /readfile/*`. YALNIZ durum dizininde
 /// [`cops_ep_files::ACTIVATION_FILE`] varsa, tek kullanıcıda, `HOME` ve `web.token` varken kaydedilir (varsayılan KAPALI).
 fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
-    if !ctx.state_dir.join(cops_ep_files::ACTIVATION_FILE).is_file() {
+    let tickets_on = ctx.state_dir.join(cops_ep_files::ACTIVATION_FILE).is_file();
+    let upload_on = ctx
+        .state_dir
+        .join(cops_ep_files::UPLOAD_ACTIVATION_FILE)
+        .is_file();
+    if !tickets_on && !upload_on {
         return;
     }
     let refuse = |why: &str| eprintln!("copsd: /readfile ve /api/files/ticket Python'da: {why}");
@@ -308,15 +313,24 @@ fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
         cops_procscan::Config::for_dirs(home, &ctx.state_dir),
         home.join(".claude").join("projects"),
     ));
-    table.post(
-        cops_ep_files::hooks::TICKET_PATH,
-        Arc::new(cops_ep_files::hooks::TicketHook(cfg.clone())),
-    );
-    table.own_auth(
-        "GET",
-        cops_ep_files::hooks::READFILE_PATTERN,
-        Arc::new(cops_ep_files::hooks::ReadfileHook(cfg)),
-    );
+    if tickets_on {
+        table.post(
+            cops_ep_files::hooks::TICKET_PATH,
+            Arc::new(cops_ep_files::hooks::TicketHook(cfg.clone())),
+        );
+        table.own_auth(
+            "GET",
+            cops_ep_files::hooks::READFILE_PATTERN,
+            Arc::new(cops_ep_files::hooks::ReadfileHook(cfg.clone())),
+        );
+    }
+    // Akışlı yükleme (TBD#483 s.2): AYRI anahtar (`front_upload_local`), aynı koşullar.
+    if upload_on {
+        table.stream_post(
+            cops_ep_files::upload::UPLOAD_PATH,
+            Arc::new(cops_ep_files::upload::UploadHook(cfg)),
+        );
+    }
 }
 
 /// C6d (`docs/rs-ep-desktop.md`): `GET /desktop/viewer.js|gestures.js` + `/ws/desktop` (uzakgoz ham bayt köprüsü). YALNIZ durum

@@ -48,6 +48,9 @@
     {"name": "C6b bilet üretimi (olmayan oturum: yan etkisiz)", "method": "POST", "path": "/api/files/ticket", "body": {"name": "qqc6byok", "path": "/etc/hostname", "lang": "en"}, "side_effect_free": true, "expect": "local"},
     {"name": "C6d masaüstü viewer.js (daemon yok: 503)", "path": "/desktop/viewer.js", "side_effect_free": true, "expect": "local"},
     {"name": "C6d masaüstü gestures.js (daemon yok: 503)", "path": "/desktop/gestures.js", "side_effect_free": true, "expect": "local"},
-    {"name": "C6d WS masaüstü el sıkışması (daemon yok: 503)", "path": "/ws/desktop", "request_headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="}, "expect": "local"}
+    {"name": "C6d WS masaüstü el sıkışması (daemon yok: 503)", "path": "/ws/desktop", "request_headers": {"Connection": "Upgrade", "Upgrade": "websocket", "Sec-WebSocket-Version": "13", "Sec-WebSocket-Key": "dGhlIHNhbXBsZSBub25jZQ=="}, "expect": "local"},
+    {"name": "Yükleme (ad yok: 400, gövde okunmadan)", "method": "POST", "path": "/api/files/upload?lang=en", "side_effect_free": true, "expect": "local"},
+    {"name": "Yükleme (dosya adı yok: 400)", "method": "POST", "path": "/api/files/upload?name=qqupyok&lang=en", "side_effect_free": true, "expect": "local"},
+    {"name": "Yükleme (boş gövde: 400)", "method": "POST", "path": "/api/files/upload?name=qqupyok&filename=a.txt&lang=en", "side_effect_free": true, "expect": "local"}
   ]
 }
