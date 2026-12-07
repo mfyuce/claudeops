@@ -684,10 +684,7 @@ fn rust_plus(e: &Env, b: Backend, sc: &Sc, alias: &[(&str, &str)]) -> Option<Str
 
 #[test]
 fn d_plus_skip_parity_with_python() {
-    assert_eq!(
-        D_PLUS_PATHS,
-        ["/api/steward/skip", "/api/steward/service/add"]
-    );
+    assert!(D_PLUS_PATHS.contains(&"/api/steward/skip"));
     for b in BACKENDS {
         for (sc, alias, exact) in plus_scenarios() {
             let (pe, re) = (fresh(b, &sc), fresh(b, &sc));
@@ -1082,3 +1079,243 @@ fn d_plus_service_add_parity_with_python() {
 }
 
 const PY_ONLY_CHECK: [&str; 0] = [];
+
+// ── D+: review/pool (add | enable | focus | unfocus) ────────────────────────────────────────────────────────────────────
+
+/// `disable|remove|only` çalışan işi iptal eder (`cancel_all`, Python `_JOBS`): koşucu Rust'a geçene kadar Python'da. Bozuk havuz,
+/// uzak proje ve sahipsiz `add` (`project_cwd` çözücüsü) de Python'a.
+const POOL_PY_ONLY: [&str; 9] = [
+    "rp disable",
+    "rp remove",
+    "rp only",
+    "rp bozuk havuz",
+    "rp bozuk projects",
+    "rp uzak add",
+    "rp uzak enable",
+    "rp sahipsiz add",
+    "rp havuz dizisi",
+];
+
+fn pool_scenarios() -> Vec<Sc> {
+    let projects = r#"{"oiso": {}, "cli": {}, "rem": {"host": "yuhem"}}"#;
+    let pool = r#"{"projects": {"oiso": {"enabled": true, "source": "auto", "added_at": 5.0, "focus": true}, "cli": {"enabled": false, "removed_at": 7.0, "source": "manual"}, "kapali": {"enabled": false}, "num": 3}, "extra": 1}"#;
+    let mk = |name: &'static str, query: &'static str, body: &'static str, pool: &'static str| {
+        let mut files = vec![
+            ("steward/projects.json", projects),
+            ("steward/stewards/rev/projects.json", r#"{"revx": {}}"#),
+        ];
+        if !pool.is_empty() {
+            files.push(("steward/stewards/rev/review_pool.json", pool));
+        }
+        Sc {
+            name,
+            path: "/api/steward/review/pool",
+            query,
+            body,
+            files,
+        }
+    };
+    let q = "steward=rev";
+    vec![
+        mk(
+            "rp add yeni",
+            q,
+            r#"{"action": "add", "project": "cli"}"#,
+            "",
+        ),
+        mk(
+            "rp add mevcut",
+            q,
+            r#"{"action": "add", "project": "cli"}"#,
+            pool,
+        ),
+        mk(
+            "rp add pasif",
+            q,
+            r#"{"action": "add", "project": "oiso"}"#,
+            pool,
+        ),
+        mk(
+            "rp enable",
+            q,
+            r#"{"action": "enable", "project": "cli"}"#,
+            pool,
+        ),
+        mk(
+            "rp enable yok",
+            q,
+            r#"{"action": "enable", "project": "yok"}"#,
+            pool,
+        ),
+        mk(
+            "rp enable havuzda yok",
+            q,
+            r#"{"action": "enable", "project": "oiso"}"#,
+            "",
+        ),
+        mk(
+            "rp focus",
+            q,
+            r#"{"action": "focus", "project": "kapali"}"#,
+            pool,
+        ),
+        mk(
+            "rp focus acik",
+            q,
+            r#"{"action": "focus", "project": "oiso"}"#,
+            pool,
+        ),
+        mk(
+            "rp focus yok",
+            q,
+            r#"{"action": "focus", "project": "yok"}"#,
+            pool,
+        ),
+        mk(
+            "rp unfocus",
+            q,
+            r#"{"action": "unfocus", "project": "oiso"}"#,
+            pool,
+        ),
+        mk(
+            "rp unfocus yok",
+            q,
+            r#"{"action": "unfocus", "project": "yok"}"#,
+            pool,
+        ),
+        mk(
+            "rp gecersiz ad",
+            q,
+            r#"{"action": "add", "project": "Bad Name"}"#,
+            pool,
+        ),
+        mk("rp ad bos", q, r#"{"action": "add"}"#, pool),
+        mk(
+            "rp gecersiz eylem",
+            q,
+            r#"{"action": "sil", "project": "oiso"}"#,
+            pool,
+        ),
+        mk(
+            "rp kirpilir",
+            q,
+            r#"{"action": "enable", "project": " cli "}"#,
+            pool,
+        ),
+        mk(
+            "rp beyin",
+            q,
+            r#"{"action": "add", "project": "cli", "actor": "brain"}"#,
+            pool,
+        ),
+        mk(
+            "rp reviewer degil",
+            "steward=iso",
+            r#"{"action": "add", "project": "cli"}"#,
+            pool,
+        ),
+        mk(
+            "rp default",
+            "",
+            r#"{"action": "add", "project": "cli"}"#,
+            pool,
+        ),
+        mk(
+            "rp disable",
+            q,
+            r#"{"action": "disable", "project": "oiso"}"#,
+            pool,
+        ),
+        mk(
+            "rp remove",
+            q,
+            r#"{"action": "remove", "project": "oiso"}"#,
+            pool,
+        ),
+        mk(
+            "rp only",
+            q,
+            r#"{"action": "only", "project": "oiso"}"#,
+            pool,
+        ),
+        mk(
+            "rp bozuk havuz",
+            q,
+            r#"{"action": "add", "project": "cli"}"#,
+            "[1]",
+        ),
+        mk(
+            "rp bozuk projects",
+            q,
+            r#"{"action": "add", "project": "cli"}"#,
+            r#"{"projects": 3}"#,
+        ),
+        mk(
+            "rp uzak add",
+            q,
+            r#"{"action": "add", "project": "rem"}"#,
+            pool,
+        ),
+        mk(
+            "rp uzak enable",
+            q,
+            r#"{"action": "enable", "project": "rem"}"#,
+            pool,
+        ),
+        mk(
+            "rp sahipsiz add",
+            q,
+            r#"{"action": "add", "project": "baskasi"}"#,
+            pool,
+        ),
+        mk(
+            "rp havuz dizisi",
+            q,
+            r#"{"action": "enable", "project": "num"}"#,
+            pool,
+        ),
+    ]
+}
+
+#[test]
+fn d_plus_review_pool_parity_with_python() {
+    for b in BACKENDS {
+        for sc in pool_scenarios() {
+            let (pe, re) = (fresh_pool(b, &sc), fresh_pool(b, &sc));
+            if POOL_PY_ONLY.contains(&sc.name) {
+                let strip = |mut m: std::collections::BTreeMap<String, Vec<u8>>| {
+                    m.retain(|k, _| {
+                        !k.ends_with(".lock") && k != "diag.log" && !k.starts_with("claudeops.db")
+                    });
+                    m
+                };
+                let before = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(rust_plus(&re, b, &sc, &[]), None, "{b:?} {}", sc.name);
+                let after = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(after, before, "{b:?} {}: yazmamalı", sc.name);
+                continue;
+            }
+            let py = python_plus(&pe, b, &sc, &[]);
+            let rs = rust_plus(&re, b, &sc, &[]);
+            assert_eq!(rs.as_deref(), Some(py.as_str()), "{b:?} {}: yanıt", sc.name);
+            assert_eq!(
+                state_of(&re, b),
+                state_of(&pe, b),
+                "{b:?} {}: belgeler",
+                sc.name
+            );
+        }
+    }
+}
+
+fn fresh_pool(b: Backend, sc: &Sc) -> Env {
+    let e = env(b);
+    e.write(
+        "settings.json",
+        r#"{"stewards": {"iso": {}, "rev": {"role": "reviewer"}}}"#,
+    );
+    for (rel, data) in &sc.files {
+        e.write(rel, data);
+    }
+    e
+}

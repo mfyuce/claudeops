@@ -20,7 +20,11 @@ pub const D_PATHS: [&str; 8] = [
 
 /// D+ (saf kısım): belge yazar ama dış dünyaya (canlı oturum taraması) bağımlı yollar. [`handle_plus`] çağıranın verdiği
 /// çözücüyü (`web_steward._resolved_local_name`) kullanır. `service/add` sonraki adım.
-pub const D_PLUS_PATHS: [&str; 2] = ["/api/steward/skip", "/api/steward/service/add"];
+pub const D_PLUS_PATHS: [&str; 3] = [
+    "/api/steward/skip",
+    "/api/steward/service/add",
+    "/api/steward/review/pool",
+];
 
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
 #[derive(Debug, Clone)]
@@ -103,6 +107,7 @@ pub fn handle_plus(
     match path {
         "/api/steward/skip" => cx.skip(data, resolve),
         "/api/steward/service/add" => cx.service_add(data),
+        "/api/steward/review/pool" => cx.review_pool(data),
         _ => None,
     }
 }
@@ -303,6 +308,133 @@ impl Cx<'_> {
             vec![("name", s(&name)), ("reason", s(&reason))],
         );
         Some(store::object([("ok", Json::Bool(true))]))
+    }
+
+    // ── review/pool (D+) ─────────────────────────────────────────────────────────
+
+    /// `http_review_pool` -> `web_review.pool_action`: YALNIZ `add|enable|focus|unfocus` (belge yazımı). `disable|remove|only` çalışan
+    /// işi iptal eder (`cancel_all`, Python `_JOBS`) ve uzak/sahipsiz/bozuk durumlar Python'a (`None`, yazım yok).
+    fn review_pool(&self, data: &Map) -> Option<Json> {
+        if let Some(d) = brain(data, "change the review pool") {
+            return Some(d);
+        }
+        let cfg = store::settings(self.docs)?.steward_config(&self.sid).ok()?;
+        if self.sid == "default" || cfg.str_of("role") != "reviewer" {
+            return Some(store::error(&format!(
+                "steward {} is not a reviewer",
+                self.sid
+            )));
+        }
+        let project = pycompat::strip(&text(data, "project")).to_string();
+        if project.is_empty() || !valid_name(&project) {
+            return Some(store::error("invalid project name"));
+        }
+        let action = text(data, "action");
+        if ![
+            "add", "remove", "enable", "disable", "focus", "unfocus", "only",
+        ]
+        .contains(&action.as_str())
+        {
+            return Some(store::error(
+                "action must be add|remove|enable|disable|focus|unfocus|only",
+            ));
+        }
+        if !["add", "enable", "focus", "unfocus"].contains(&action.as_str()) {
+            return None;
+        }
+        // Python her eylemde `ownership()` okur (dual kipte projects belgelerini DB'ye yansıtır: okuma yan etkisi)
+        let (owners, hosts) = crate::resolver::owners_hosts(self.docs, &self.sid)?;
+        if matches!(action.as_str(), "add" | "enable") && hosts.contains_key(&project) {
+            return None; // uzak proje: `remote_block_reason` (Python)
+        }
+        let path = self.file("review_pool.json");
+        {
+            let _l = Self::lock_of(&self.root)?;
+            let mut pool = match self.load(&path)? {
+                None => Map::new(),
+                Some(Json::Object(m)) => m,
+                Some(_) => return None, // bozuk depo: Python `StoreCorrupt` ile reddeder
+            };
+            let mut projects = match pool.get("projects") {
+                None => Map::new(),
+                Some(Json::Object(m)) => m.clone(),
+                Some(_) => return None,
+            };
+            // `load_pool`: `projects` sözlüğü yoksa havuz `{"projects": {}}` (diğer anahtarlar atılır)
+            if !matches!(pool.get("projects"), Some(Json::Object(_))) {
+                pool = Map::new();
+            }
+            let now = Json::Float(self.clock.now);
+            match action.as_str() {
+                "add" => {
+                    let e = projects.get(&project).cloned();
+                    if e.is_none() && !owners.contains_key(&project) {
+                        return None; // `project_cwd` çözücüsü (instances `cwd`) Python'da
+                    }
+                    let mut rec = match &e {
+                        None => Map::new(),
+                        Some(Json::Object(m)) => m.clone(),
+                        Some(v) if !v.truthy() => Map::new(),
+                        Some(_) => return None,
+                    };
+                    let added = rec
+                        .get("added_at")
+                        .filter(|v| v.truthy())
+                        .cloned()
+                        .unwrap_or(now);
+                    rec.insert("enabled".into(), Json::Bool(true));
+                    rec.insert("source".into(), s("manual"));
+                    rec.insert("added_at".into(), added);
+                    rec.insert("removed_at".into(), Json::Null);
+                    projects.insert(project.clone(), Json::Object(rec));
+                }
+                _ => {
+                    let Some(e) = projects.get(&project) else {
+                        return Some(store::error(&format!("not in pool: {project}")));
+                    };
+                    let Json::Object(mut rec) = e.clone() else {
+                        return None; // sözlük olmayan kayıt: Python `AttributeError`
+                    };
+                    match action.as_str() {
+                        "enable" => {
+                            rec.insert("enabled".into(), Json::Bool(true));
+                            rec.insert("removed_at".into(), Json::Null);
+                        }
+                        "focus" => {
+                            if !rec.get("enabled").is_some_and(Json::truthy)
+                                || rec.get("removed_at").is_some_and(Json::truthy)
+                            {
+                                return Some(store::error(&format!(
+                                    "project is not enabled in the pool: {project} (enable it first)"
+                                )));
+                            }
+                            rec.insert("focus".into(), Json::Bool(true));
+                        }
+                        _ => {
+                            rec.shift_remove("focus");
+                        }
+                    }
+                    projects.insert(project.clone(), Json::Object(rec));
+                }
+            }
+            pool.insert("projects".into(), Json::Object(projects));
+            self.save(&path, &Json::Object(pool))?;
+        }
+        self.log(
+            &self.root,
+            "review_pool",
+            vec![
+                ("action", s(&action)),
+                ("project", s(&project)),
+                ("source", s("ui")),
+            ],
+        );
+        Some(store::object([
+            ("ok", Json::Bool(true)),
+            ("action", s(&action)),
+            ("project", s(&project)),
+            ("cancelled", Json::Array(Vec::new())),
+        ]))
     }
 
     // ── service/add (D+) ─────────────────────────────────────────────────────────
