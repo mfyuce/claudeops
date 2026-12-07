@@ -212,6 +212,7 @@ pub fn world_for(
             .collect(),
         unavailable: BTreeSet::new(),
         quota_held: BTreeSet::new(),
+        closed: BTreeSet::new(),
     }
 }
 

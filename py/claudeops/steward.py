@@ -3452,6 +3452,7 @@ class World:
                                                                  # başlatılmaz, devir/DONE izi silinmez (görünümleri yok diye "kapandı" sayılmaz)
     quota_held: frozenset = frozenset()                          # kota bekçisi (22 Kas): sayacı dolan sağlayıcıyla (claude aboneliği) açılan
                                                                  # projeler; YALNIZ yeni başlatma yapılmaz (beyin ucli+API'deyken tüm değnekçi drain olmaz)
+    closed: frozenset = frozenset()                              # `cops close` ile kapatılan yerel projeler: sahip cevabı onları AÇMAZ (7 Ara rsstew)
 
     def start_held(self, project: str) -> bool:
         """Bu proje bu tick'te başlatılamaz mı (host erişilemez ya da kota tutuyor)."""
@@ -5157,6 +5158,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             # "Hayır / paused kalsın / açma": faz değişmez, oturum açılmaz; cevap yalnız teslim edildi sayılır (21 Kas)
             actions.append(Action("close_negative_answer", target, "olumsuz sahip cevabı",
                                   {"question_id": q.id, "held": _held_instruction_item(q)}))
+        elif world is not None and target in world.closed and not (_PAUSED_SWEEP_RE.match(q.text or "") and is_open_answer(q.answer)):
+            continue    # kapatılmış proje: cevap kayıtta bekler, oturum açılınca iletilir; süpürme sorusunun açık "aç" cevabı açar
         elif (projects[target].phase in ("done", "paused") and target not in (st.get("no_work_paused") or {})
               and target not in busy_names      # aynı tick'te ikinci cevap ikinci kez açmasın (kalanı açılan oturuma sonra iletilir)
               and starts < max_starts and _slots() > 0 and not (world is not None and world.start_held(target))):

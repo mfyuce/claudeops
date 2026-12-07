@@ -5166,6 +5166,8 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
             world = _with_availability(world, cfg, t0, rt)
             if quota_scope:      # beyin ucli'de: yalnız sayaçlı (claude) CLI projeleri tutulur, ucli projeleri sürer
                 world = dataclasses.replace(world, quota_held=quota_held_projects(projects))
+            world = dataclasses.replace(world, closed=frozenset(
+                n for n, p in projects.items() if not p.host and _closed_in_models(n)))
             # Uzak proje yoksa çağrı biçimi eskisiyle AYNI (altın testler `_collect_views`/`_apply`ı bu biçimle değiştirir).
             rkw: Dict[str, Any] = {"rt": rt} if world.hosts else {}
             _note_conflicts(ctx, idx, set(projects), t0)

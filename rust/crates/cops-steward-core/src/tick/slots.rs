@@ -177,6 +177,10 @@ impl<'a> Tick<'a> {
                 let pairs =
                     [("question_id", Value::from(q.id.as_str())), ("held", Value::from(held_instruction_item(q)))];
                 self.act("close_negative_answer", target, "olumsuz sahip cevabı", &pairs);
+            } else if self.inp.world.is_some_and(|w| w.closed.contains(target))
+                && !(crate::questions::is_paused_sweep(&q.text) && is_open_answer(&q.answer))
+            {
+                // kapatılmış proje: cevap kayıtta bekler; süpürme sorusunun açık "aç" cevabı açar
             } else if halted(p)
                 && !py_in(target, self.st.get("no_work_paused"))?
                 && !self.busy.contains(target) // aynı tick'te ikinci cevap ikinci kez açmasın

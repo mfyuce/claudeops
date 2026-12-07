@@ -1305,6 +1305,12 @@ for phase in ("planned", "paused", "done"):
     qs = [Q(i, p, "hangi ad?", status="answered", answer="evet, aç", answered_at=NOW - 30, created_at=NOW - 90) for i, p in (("q1", "alfa"), ("q2", "alfa"), ("q3", "beta"))]
     cfg = C(enabled=True, max_active=2, max_starts_per_tick=2)
     add("plan_tick", {"views": [], "projects": projects, "state": {}, "cfg": cfg, "now": NOW, "questions": qs, "ideas": [], "world": None})
+# kapatılmış (`cops close`) projeye sahip cevabı: oturum açılmaz; süpürme sorusunun açık "aç" cevabı açar (7 Ara rsstew)
+for phase in ("planned", "paused", "done"):
+    for text, answer in (("hangi ad?", "evet, aç"), ("alfa duraklatılmış, TODO.md'sinde 3 açık madde var. Açayım mı?", "Aç"), ("hangi ad?", "hayır")):
+        qs = [Q("q1", "alfa", text, status="answered", answer=answer, answered_at=NOW - 30, created_at=NOW - 90)]
+        add("plan_tick", {"views": [], "projects": {"alfa": P("alfa", phase=phase)}, "state": {}, "cfg": C(enabled=True), "now": NOW, "questions": qs, "ideas": [],
+                          "world": sw.World(owners={"alfa": "default"}, closed=frozenset({"alfa"}))})
 # diyalog yüzünden ertelenen done/paused kapanışı (2b): işaretle kayıt, eskimeme, cevap sessizliği, alt ajan, el oturumu
 _DONE = "STEWARD-DONE-CONFIRMED: abc1234 kalan açık iş 0, kanıt"
 for phase in ("planned", "paused", "done"):

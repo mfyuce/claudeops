@@ -235,6 +235,7 @@ pub struct World {
     pub owned: IndexMap<String, String>,
     pub unavailable: BTreeSet<String>,
     pub quota_held: BTreeSet<String>,
+    pub closed: BTreeSet<String>,
 }
 
 impl Default for World {
@@ -251,6 +252,7 @@ impl Default for World {
             owned: Default::default(),
             unavailable: Default::default(),
             quota_held: Default::default(),
+            closed: Default::default(),
         }
     }
 }
