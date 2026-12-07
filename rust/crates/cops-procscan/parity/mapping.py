@@ -1612,7 +1612,7 @@ steward_ho_on_open:9:d3f0301c62
 steward_http:55:d144bd3c53
 steward_job_gate_and_qcap:17:3a0173c206
 steward_main_model:18:294486bc99
-steward_manual_adopt:52:ede91faa89
+steward_manual_adopt:52:bfb9a2bb7f
 steward_summary_stamp:5:1c6041bfc5
 steward_open_dialog:16:cb4f15474e
 steward_owned:17:c39a25372d
