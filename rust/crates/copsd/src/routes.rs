@@ -49,7 +49,7 @@ pub struct RouteCtx {
     pub ws: WsWiring,
     /// C3: Python yanıtlarından gelen `/ws` uyandırması (vekil [`cops_proxy::Proxy::with_waker`] ile aynı nesne).
     pub wake: Arc<cops_proxy::gate::Wake>,
-    /// B3b-1: süreç başına TEK gölge yoklayıcı (hem `/api/front/poller-shadow` hem D2a-4 uzak satırları kullanır).
+    /// B3b-1: süreç başına TEK gölge yoklayıcı (hem `/api/poller-shadow` hem D2a-4 uzak satırları kullanır).
     pub shadow: Arc<ShadowCell>,
 }
 

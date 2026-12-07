@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""B3b-1: Rust gölge yoklayıcısı (`/api/front/poller-shadow?full=1`) ile Python `/api/status` uzak host satırlarını karşılaştırır.
+"""B3b-1: Rust gölge yoklayıcısı (`/api/poller-shadow?full=1`) ile Python `/api/status` uzak host satırlarını karşılaştırır.
 Salt okuma; token dosyadan okunur (argv'ye girmez). Kullanım: poller-shadow-compare.py [panel_url] (varsayılan 127.0.0.1:8765).
 `mirror_open` (Python birleştirme anı alanı), `cache`, `cpu`, `age` türü canlı alanlar ve disk/last_end sayaçları dışlanır."""
 import json, os, sys, urllib.request
@@ -24,7 +24,7 @@ def strip(x):
     return x
 
 
-rust, py = get("/api/front/poller-shadow?full=1"), get("/api/status")
+rust, py = get("/api/poller-shadow?full=1"), get("/api/status")
 print("poller:", rust["poller"])
 bad = 0
 for h in rust["hosts"]:

@@ -392,7 +392,7 @@ Sahip: bellek bütçesi `VmRSS` 150 MB; `/api/status` ŞİMDİ açılsın, rssta
   kaydı açıkken ve imzalı iletim dosyaları (`fwd_keys.json`, `ent_fwd_policy`) YOKken kurulur.
 - Rust `cops-hosts::Federation`ı (REST + WS/gRPC push + kademe yoklayıcı) kendi `StatusBook`una yazar. YAZMAZ: `promote` ve
   `note_switch` boş, `hosts.json` salt okuma. Python poller aynen sürer (uzak panellere ikinci bir `/ws` istemcisi bağlanır).
-- Görünüm: `GET /api/front/poller-shadow[?full=1]` (panel kimlikli; token/adres içermez): host başına `ok/error/tier/fail_streak/
+- Görünüm: `GET /api/poller-shadow[?full=1]` (panel kimlikli; token/adres içermez): host başına `ok/error/tier/fail_streak/
   last_ok_at/last_try_at/build_running/counts`, `full=1` satırları da verir. `poller.{alive,age_secs,restarts}`.
 - Ölçüm (`examples/shadow_probe.rs`, 25 sn, canlı hosts.json): iki host da `ws`, `ok`; satır sayıları Python ile aynı
   (17/4/2 ve 24/2/0). `full=1` karşılaştırması (Python `/api/status` `sessions/closed/retired` host satırları, `cache.age`/`cpu`
@@ -404,7 +404,7 @@ Sahip: bellek bütçesi `VmRSS` 150 MB; `/api/status` ŞİMDİ açılsın, rssta
   `float_roundtrip` olmadan kayıyor. `cops-hosts` ve `cops-ep-hosts` serde_json'a `float_roundtrip` eklendi; test
   `status::float_roundtrip` önce kırmızı (bit farkı), sonra yeşil. Özellik copsd ikilisine yayılır (hızlı yol yalnız yavaşlar,
   davranış doğru).
-- Kabul (B3b-2'ye geçmeden): canlıda en az 24 saat gölge açık; `/api/front/poller-shadow?full=1` ile Python `/api/status`
+- Kabul (B3b-2'ye geçmeden): canlıda en az 24 saat gölge açık; `/api/poller-shadow?full=1` ile Python `/api/status`
   karşılaştırması (betik: `scripts/poller-shadow-compare.py`) tutarsa; panik/`poller_restarts` 0; RssAnon <= 6 MB artış.
 
 ## 14. D2a-4 / D2a-5 / C3 (6 Ara 19:5x-21:xx, rsstate; hepsi kodda, canlıda KAPALI)
@@ -460,6 +460,9 @@ Python dilimindeki `remote`tan gelir (bugünkü gibi). Gölge verisi (D2a-4) yal
 ayırıyor; gölge uç bu önekte). Dosya silinip front yeniden başlatıldı (`/api/status` 200, tünel 401, geri dönüş doğrulandı).
 Birim/entegrasyon testleri anahtar KAPALI kurulumla koştuğu için yakalamadı: anahtar AÇIK kayıt testi eksik. Düzeltme rsstate'te
 (uç yolu ya da ayrılmış önek kuralı + anahtar açık kayıt testi). 24 saatlik gözlem saati BAŞLAMADI.
+
+DÜZELTME (7 Ara, copsdev): uç `/api/poller-shadow`e taşındı (ayrılmış önek kuralı korunur); anahtar-AÇIK kayıt testi
+`rust/crates/copsd/tests/poller_shadow_route.rs`.
 
 ## 15. `/ws` yük ölçümü, telefon genişliği, kalan RssAnon dökümü (6 Ara 20:xx, rsstate)
 

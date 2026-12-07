@@ -15,7 +15,8 @@ use std::sync::Arc;
 use std::time::Duration;
 
 pub const SHADOW_FILE: &str = "front_poller_shadow";
-pub const SHADOW_PATH: &str = "/api/front/poller-shadow";
+/// `api/front/*` vekile ayrılmıştır (kayıt panikler): yol o önekin DIŞINDA kalmalı.
+pub const SHADOW_PATH: &str = "/api/poller-shadow";
 /// Poller son turu bundan eskiyse uzak satırlar Rust'tan sunulmaz (Python poller 3 sn; takılma eşiği 90 sn, burada sıkı).
 const FRESH: Duration = Duration::from_secs(20);
 
