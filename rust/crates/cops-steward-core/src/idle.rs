@@ -4,7 +4,7 @@
 use crate::cards::BadValue;
 use crate::consts_gen::*;
 use crate::idletext::*;
-use crate::markers::{clip_words, marker_next_work};
+use crate::markers::{clip_words, is_no_work, marker_next_work, scan_markers};
 use crate::pyc;
 use crate::recovery::{dict_of, doc, float_of, int_of, truthy_at};
 use crate::tour::OpenWork;
@@ -266,6 +266,31 @@ pub(crate) fn recorded_open(nn: &Doc) -> Result<i64, BadValue> {
     }
 }
 
+static HOLD_AWAIT_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_AWAIT_DONE_RE.as_str()));
+static HOLD_ETA_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_ETA_RE.as_str()));
+static HOLD_NOTE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NOTE_NO_NUDGE_RE.as_str()));
+
+/// Boşta dürtme neden bastırılır: "note" | "brain_skip" | "waiting_run" | "" (bastırma yok).
+///
+/// py: idle_hold_reason
+pub fn idle_hold_reason(text: &str, notes: &str, skipped_at: f64, idle_secs: f64, now: f64) -> &'static str {
+    if pyc::is_match(&HOLD_NOTE_RE, &pyc::ci_input(notes)) {
+        return "note";
+    }
+    if skipped_at != 0.0 && now - skipped_at < NUDGE_SKIP_HOLD_SECONDS as f64 {
+        return "brain_skip";
+    }
+    if idle_secs < NUDGE_WAIT_HOLD_SECONDS as f64 {
+        let next = scan_markers(text).next.unwrap_or_default();
+        let val = pyc::strip(&next);
+        let waits = |re| pyc::is_match(re, &pyc::ci_input(val));
+        if !val.is_empty() && !is_no_work(val) && (waits(&HOLD_AWAIT_RE) || waits(&HOLD_ETA_RE)) {
+            return "waiting_run";
+        }
+    }
+    ""
+}
+
 /// Yönetilen yerel tmux claude oturumu boşta: `idle_nudge` / `owner_todo_move` / `todo_triage`. Kapatma/devir YOK.
 ///
 /// py: plan_claude_idle
@@ -309,6 +334,10 @@ pub fn plan_claude_idle(input: IdleInput<'_>, calls: IdleCallbacks<'_>) -> Resul
             continue;
         }
         let txt = v.last_assistant.as_str();
+        let skipped_at = float_of(dict_of(state.get("skip_at"))?.get(&v.name))?;
+        if !idle_hold_reason(txt, &proj.notes, skipped_at, now - since, now).is_empty() {
+            continue;
+        }
         // oturum kendi sahipsiz işini bildirdi: ASK/gate/sahipte kapıları onu engellemez
         let stated = marker_next_work(txt);
         if turn_failed(txt)

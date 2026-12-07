@@ -1853,6 +1853,14 @@ for mode, seen in itertools.product(["act", "observe"], [None, {}, {"manual_adop
     acts = [sw.Action("manual_adopt", "a", "neden", {"project": "p", "session": "a"}), sw.Action("wait_notice", "a", "x", {})]
     add("observe_filter", {"actions": acts, "mode": mode, "state": {} if seen is None else {"observed": seen}, "now": NOW})
 
+rh = random.Random(61207)      # dürtme bastırma (kendi üreteci: öteki vektörler kaymasın)
+HOLD_TEXT = ["", "bir parça bitti", "STEWARD-NEXT: D1 bitince (logs/d1.done) D2", "STEWARD-NEXT: topla (yaklaşık 16:45)", "STEWARD-NEXT: ETA 2 sa", "STEWARD-NEXT: beta testi",
+             "STEWARD-NEXT: yok (koşu bitince bakılır)", "STEWARD-NEXT: raporu yaz", "STEWARD-NEXT: evaluate when training finishes", "steward-next: İş BİTİNCE", "bitince"]
+HOLD_NOTE = ["", "idle/keepwarm/iş-yok dürtüsü gönderme", "Dürtme gönderilmesin", "DÜRTME GÖNDERMEYİN", "dürtme göndermeden önce bak", "No Idle Nudge", "sıradaki: x", "dürtü gönder"]
+for i in range(900):
+    add("idle_hold_reason", {"text": rh.choice(HOLD_TEXT), "notes": rh.choice(HOLD_NOTE + [""] * 6), "skipped_at": rh.choice([0.0, 0.0, NOW - 5, NOW - 3599, NOW - 3600, NOW + 50]),
+                             "idle_secs": rh.choice([0.0, 100.0, 7199.0, 7200.0, 90000.0]), "now": NOW})
+
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
 for old in glob.glob(os.path.join(dst, "*.jsonl.gz")):

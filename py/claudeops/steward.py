@@ -6323,6 +6323,25 @@ OWNER_CLAIM_NUDGE_TEXT = ("'Sahipte/sahip kararında' diyorsun ama bu proje içi
                           "`STEWARD-NEXT: yok` yaz.")
 
 
+NUDGE_WAIT_HOLD_SECONDS = 2 * 3600      # son STEWARD-NEXT bir koşu/ETA bekliyorsa son etkinlikten bu kadar sonra dürtülür
+NUDGE_SKIP_HOLD_SECONDS = 3600          # beyin `skip` dediyse (`state.skip_at`) bu kadar süre dürtülmez
+_NEXT_ETA_RE = re.compile(r"\beta\b|yaklaşık\s+\d{1,2}:\d{2}", re.IGNORECASE)
+_NOTE_NO_NUDGE_RE = re.compile(r"dürt\w*\s+gönder(?:me|ilmesin|meyin)\b|no idle nudge", re.IGNORECASE)
+
+
+def idle_hold_reason(text: str, notes: str, skipped_at: float, idle_secs: float, now: float) -> str:
+    """Boşta dürtme neden bastırılır: "note" (proje notu yasaklıyor) | "brain_skip" | "waiting_run" | "" (bastırma yok). SAF."""
+    if _NOTE_NO_NUDGE_RE.search(notes or ""):
+        return "note"
+    if skipped_at and now - skipped_at < NUDGE_SKIP_HOLD_SECONDS:
+        return "brain_skip"
+    if idle_secs < NUDGE_WAIT_HOLD_SECONDS:
+        val = str(scan_markers(text or "").get("next") or "").strip()
+        if val and not _is_no_work_value(val) and (_AWAIT_DONE_RE.search(val) or _NEXT_ETA_RE.search(val)):
+            return "waiting_run"
+    return ""
+
+
 def plan_claude_idle(views: List[SessionView], projects: Dict[str, Project], state: Dict[str, Any], cfg: Config, now: float,
                      planned: List[Action], world: Optional[World] = None,
                      open_work: Optional[Callable[[str], Optional[int]]] = None,
@@ -6373,6 +6392,8 @@ def plan_claude_idle(views: List[SessionView], projects: Dict[str, Project], sta
         if chain >= cfg.ucli_idle_max_consecutive:
             continue
         txt = v.last_assistant or ""
+        if idle_hold_reason(txt, proj.notes, float((state.get("skip_at") or {}).get(v.name) or 0), now - since, now):
+            continue
         sn = marker_next_work(txt)      # oturum kendi sahipsiz işini bildirdi: ASK/gate/sahipte kapıları ve "TODO boş" elemesi onu engellemez
         if turn_failed(txt) or (not sn and (waiting_for_gate(txt) or any(m in txt for m in _ASK_MARKERS))):
             continue

@@ -413,7 +413,7 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 
 <!-- MAP:BEGIN (parity/map.py üretir) -->
 
-### Python öğeleri (616 satır)
+### Python öğeleri (621 satır)
 
 | Python adı (dosya:satır) | Rust karşılığı | parite testi | durum |
 |---|---|---|---|
@@ -1000,43 +1000,48 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `_forced_open_nudge` (steward.py:6307) | `idle::forced_open_nudge` | idle::p_forced_open_nudge | tamam |
 | `OWNER_CLAIM_MIN_IDLE_SECS` (steward.py:6320) | `consts_gen::OWNER_CLAIM_MIN_IDLE_SECS` | generated::generated_files_are_current | tamam |
 | `OWNER_CLAIM_NUDGE_TEXT` (steward.py:6321) | `consts_gen::OWNER_CLAIM_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
-| `plan_claude_idle` (steward.py:6326) | `idle::plan_claude_idle` | idle::plan_claude_idle_vectors | tamam |
-| `_WHY_TR` (steward.py:6497) | `consts_gen::P_WHY_TR` | generated::generated_files_are_current | tamam |
-| `_WHY_EN` (steward.py:6518) | `consts_gen::P_WHY_EN` | generated::generated_files_are_current | tamam |
-| `_START_BLOCK_TR` (steward.py:6538) | `consts_gen::P_START_BLOCK_TR` | generated::generated_files_are_current | tamam |
-| `_why` (steward.py:6543) | `explain::why` | explain::p_why | tamam |
-| `explain_idle` (steward.py:6549) | `explain::explain_idle` | explain::explain_idle_vectors | tamam |
-| `explain_idle.why` (steward.py:6623) | `explain::explain_idle (içinde)` | explain::explain_idle_vectors | tamam |
-| `explain_idle_all` (steward.py:6686) | `explain::explain_idle_all` | explain::explain_idle_all_vectors | tamam |
-| `observe_filter` (steward.py:6713) | `observe::observe_filter` | observe::observe_filter_vectors | tamam |
-| `daily_path` (steward.py:6764) | `report::daily_path` | report::daily_path_vectors | tamam |
-| `log_entries_for_date` (steward.py:6768) | `report::log_entries_for_date` | iocore::log_entries_for_date_io_cases | tamam |
-| `DRY_KIPS` (steward.py:6791) | `consts_gen::DRY_KIPS` | generated::generated_files_are_current | tamam |
-| `DRY_REPORT_HOURS` (steward.py:6793) | `consts_gen::DRY_REPORT_HOURS` | generated::generated_files_are_current | tamam |
-| `_count_or_zero` (steward.py:6796) | `report::count_or_zero` | report::p_count_or_zero | tamam |
-| `dry_report` (steward.py:6804) | `report::dry_report` | iocore::dry_report_io_cases | tamam |
-| `dry_report_text` (steward.py:6838) | `report::dry_report_text` | report::dry_report_text_vectors | tamam |
-| `dry_ask_due` (steward.py:6850) | `report::dry_ask_due` | report::dry_ask_due_vectors | tamam |
-| `summary_due` (steward.py:6861) | `report::summary_due` | report::summary_due_vectors | tamam |
-| `missed_summary_dates` (steward.py:6868) | `report::missed_summary_dates` | iocore::missed_summary_dates_io_cases | tamam |
-| `_NO_LOG_DAYS` (steward.py:6892) | - | - | kapsam dışı: yol ya da çalışma zamanı nesnesi (dosya yolu, kilit, bellek içi önbellek): rs/state + T10 |
-| `_SUMMARY_TXT` (steward.py:6895) | `consts_gen::P_SUMMARY_TXT` | generated::generated_files_are_current | tamam |
-| `_names` (steward.py:6919) | `report::names_line` | report::p_names | tamam |
-| `_kind_counts` (steward.py:6924) | `report::kind_counts` | report::p_kind_counts | tamam |
-| `_ask_gate_lines` (steward.py:6929) | `report::ask_gate_lines` | report::p_ask_gate_lines | tamam |
-| `daily_summary` (steward.py:6948) | `report::daily_summary` | report::daily_summary_vectors | tamam |
-| `summary_text` (steward.py:7033) | `report::summary_text` | iocore::summary_text_io_cases | tamam |
-| `write_daily` (steward.py:7051) | - | - | kapsam dışı: G/Ç (olay günlüğü, rapor dosyaları): T10 uygulama katmanı |
-| `summarize_projects` (steward.py:7058) | `report::summarize_projects` | report::summarize_projects_vectors | tamam |
+| `NUDGE_WAIT_HOLD_SECONDS` (steward.py:6326) | `consts_gen::NUDGE_WAIT_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
+| `NUDGE_SKIP_HOLD_SECONDS` (steward.py:6327) | `consts_gen::NUDGE_SKIP_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
+| `_NEXT_ETA_RE` (steward.py:6328) | `consts_gen::P_NEXT_ETA_RE` | generated::generated_files_are_current | tamam |
+| `_NOTE_NO_NUDGE_RE` (steward.py:6329) | `consts_gen::P_NOTE_NO_NUDGE_RE` | generated::generated_files_are_current | tamam |
+| `idle_hold_reason` (steward.py:6332) | `idle::idle_hold_reason` | idle::idle_hold_reason_vectors | tamam |
+| `plan_claude_idle` (steward.py:6345) | `idle::plan_claude_idle` | idle::plan_claude_idle_vectors | tamam |
+| `_WHY_TR` (steward.py:6518) | `consts_gen::P_WHY_TR` | generated::generated_files_are_current | tamam |
+| `_WHY_EN` (steward.py:6539) | `consts_gen::P_WHY_EN` | generated::generated_files_are_current | tamam |
+| `_START_BLOCK_TR` (steward.py:6559) | `consts_gen::P_START_BLOCK_TR` | generated::generated_files_are_current | tamam |
+| `_why` (steward.py:6564) | `explain::why` | explain::p_why | tamam |
+| `explain_idle` (steward.py:6570) | `explain::explain_idle` | explain::explain_idle_vectors | tamam |
+| `explain_idle.why` (steward.py:6644) | `explain::explain_idle (içinde)` | explain::explain_idle_vectors | tamam |
+| `explain_idle_all` (steward.py:6707) | `explain::explain_idle_all` | explain::explain_idle_all_vectors | tamam |
+| `observe_filter` (steward.py:6734) | `observe::observe_filter` | observe::observe_filter_vectors | tamam |
+| `daily_path` (steward.py:6785) | `report::daily_path` | report::daily_path_vectors | tamam |
+| `log_entries_for_date` (steward.py:6789) | `report::log_entries_for_date` | iocore::log_entries_for_date_io_cases | tamam |
+| `DRY_KIPS` (steward.py:6812) | `consts_gen::DRY_KIPS` | generated::generated_files_are_current | tamam |
+| `DRY_REPORT_HOURS` (steward.py:6814) | `consts_gen::DRY_REPORT_HOURS` | generated::generated_files_are_current | tamam |
+| `_count_or_zero` (steward.py:6817) | `report::count_or_zero` | report::p_count_or_zero | tamam |
+| `dry_report` (steward.py:6825) | `report::dry_report` | iocore::dry_report_io_cases | tamam |
+| `dry_report_text` (steward.py:6859) | `report::dry_report_text` | report::dry_report_text_vectors | tamam |
+| `dry_ask_due` (steward.py:6871) | `report::dry_ask_due` | report::dry_ask_due_vectors | tamam |
+| `summary_due` (steward.py:6882) | `report::summary_due` | report::summary_due_vectors | tamam |
+| `missed_summary_dates` (steward.py:6889) | `report::missed_summary_dates` | iocore::missed_summary_dates_io_cases | tamam |
+| `_NO_LOG_DAYS` (steward.py:6913) | - | - | kapsam dışı: yol ya da çalışma zamanı nesnesi (dosya yolu, kilit, bellek içi önbellek): rs/state + T10 |
+| `_SUMMARY_TXT` (steward.py:6916) | `consts_gen::P_SUMMARY_TXT` | generated::generated_files_are_current | tamam |
+| `_names` (steward.py:6940) | `report::names_line` | report::p_names | tamam |
+| `_kind_counts` (steward.py:6945) | `report::kind_counts` | report::p_kind_counts | tamam |
+| `_ask_gate_lines` (steward.py:6950) | `report::ask_gate_lines` | report::p_ask_gate_lines | tamam |
+| `daily_summary` (steward.py:6969) | `report::daily_summary` | report::daily_summary_vectors | tamam |
+| `summary_text` (steward.py:7054) | `report::summary_text` | iocore::summary_text_io_cases | tamam |
+| `write_daily` (steward.py:7072) | - | - | kapsam dışı: G/Ç (olay günlüğü, rapor dosyaları): T10 uygulama katmanı |
+| `summarize_projects` (steward.py:7079) | `report::summarize_projects` | report::summarize_projects_vectors | tamam |
 | `rfh_marker_in` (needs_ho.py:164) | `markers::rfh_marker_in` | markers::rfh_marker_edges | tamam |
 | `collapse_ws` (textutil.py:7) | `pyc::collapse_ws` | markers::collapse_ws_edges | tamam |
 | `owner_class` (steward_ask.py:36) | `ask::owner_class` | gates::owner_class_vectors | tamam |
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2233 satır)
+### Python testleri (2237 satır)
 
-Test satırı özeti: 2233 satır; doğrudan açık (aşağıda `AÇIK`) 232; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2237 satır; doğrudan açık (aşağıda `AÇIK`) 232; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2486,6 +2491,10 @@ Test satırı özeti: 2233 satır; doğrudan açık (aşağıda `AÇIK`) 232; pa
 | `test_steward_nowork.LessonContext.test_undelivered_lesson_blocks_close_and_reopens` | AÇIK (taşınmadı ya da kısmen): `web_steward._close_ctx` ders kümesi (yalnız `pending`); G/Ç katmanı taşınmadı, iz T10 |
 | `test_steward_nowork.LessonContext.test_sent_or_failed_lesson_neither_blocks_nor_reopens` | AÇIK (taşınmadı ya da kısmen): `web_steward._close_ctx` ders kümesi (yalnız `pending`); G/Ç katmanı taşınmadı, iz T10 |
 | `test_steward_nowork.ChainStopIsExact.test_pause_payload_stop_passes_exact` | identity::brain_name_for_vectors, identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order (+9); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._apply |
+| `test_steward_nudge_hold.NudgeHold.test_plain_idle_is_still_nudged` | idle::idle_hold_reason_vectors, idle::plan_claude_idle_vectors, idletext::idle_finish_marker_vectors, idletext::next_line_vectors (+13) |
+| `test_steward_nudge_hold.NudgeHold.test_waiting_for_a_run_holds_two_hours` | idle::idle_hold_reason_vectors, idle::plan_claude_idle_vectors, idletext::idle_finish_marker_vectors, idletext::next_line_vectors (+19) |
+| `test_steward_nudge_hold.NudgeHold.test_project_note_forbids_nudges` | idle::idle_hold_reason_vectors, idle::plan_claude_idle_vectors, idletext::idle_finish_marker_vectors, idletext::next_line_vectors (+13) |
+| `test_steward_nudge_hold.NudgeHold.test_brain_skip_holds_one_hour` | idle::idle_hold_reason_vectors, idle::plan_claude_idle_vectors, idletext::idle_finish_marker_vectors, idletext::next_line_vectors (+13) |
 | `test_steward_on_behalf_hold.OnBehalf.test_hold_is_negative_and_not_an_action` | Rust testi: idletext::on_behalf_hold_is_negative_and_not_an_action |
 | `test_steward_on_behalf_hold.OnBehalf.test_open_and_instruction_unchanged` | Rust testi: idletext::on_behalf_open_and_instruction_unchanged |
 | `test_steward_one_start_per_project.OneStartPerProject.test_two_answers_one_start_and_slot_left_for_other_project` | gereksiz (bu crate'te sınanacak saf çağrı yok): aynı senaryo (planned, paused, done) elle vektörde: `parity/hand_cases.py` "aynı projeye iki cevap" -> `plan_tick_vectors` |

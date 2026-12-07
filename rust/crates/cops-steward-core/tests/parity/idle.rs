@@ -95,3 +95,11 @@ parity!("plan_claude_idle", plan_claude_idle_vectors, |c| {
     }
     plan(c, plan_claude_idle(owned.input(), calls))
 });
+
+parity!("idle_hold_reason", idle_hold_reason_vectors, |c| idle_hold_reason(
+    &c.arg::<String>("text"),
+    &c.arg::<String>("notes"),
+    c.arg("skipped_at"),
+    c.arg("idle_secs"),
+    c.arg("now"),
+));

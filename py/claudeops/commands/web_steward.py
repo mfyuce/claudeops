@@ -8191,6 +8191,9 @@ def http_skip(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         lda = state.setdefault("last_directive_at", {})
         for key in {name, _resolved_local_name(name, sid)}:     # `idle` oturum adıyla okur (proje adı tarihli oturumda tutmaz)
             lda[key] = time.time()                                # bir sonraki `idle` maddesini erteler
+        skips = {k: t for k, t in (state.get("skip_at") or {}).items() if time.time() - float(t or 0) < sw.NUDGE_SKIP_HOLD_SECONDS}
+        skips.update({k: time.time() for k in {name, _resolved_local_name(name, sid)}})   # motor dürtmesi de susar
+        state["skip_at"] = skips
         sig = (state.get("tour_sig") or {}).get(name)
         if sig:       # durumu değişmedikçe bu oturum maddesi 6 saat tura girmez (TBD#122)
             state.setdefault("skip_seen", {})[name] = {"at": time.time(), "sig": sig}
