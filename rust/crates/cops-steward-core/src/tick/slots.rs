@@ -296,8 +296,8 @@ impl<'a> Tick<'a> {
                 continue;
             }
             if let Some(w) = self.inp.world {
-                if w.unavailable.contains(&p.name) || w.quota_held.contains(&p.name) {
-                    continue; // host erişilemiyor / kota bekçisi: başlatma tutulur
+                if w.unavailable.contains(&p.name) || w.quota_held.contains(&p.name) || w.closed.contains(&p.name) {
+                    continue; // host erişilemiyor / kota bekçisi / `cops close`: başlatma tutulur
                 }
             }
             if self.brain_stopped(&p.name)? {

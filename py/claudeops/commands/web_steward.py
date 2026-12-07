@@ -6706,6 +6706,13 @@ def http_project_upsert(data: Dict[str, Any], sid: str = "default") -> Dict[str,
     except ValueError as e:      # OwnedElsewhere / ReservedName / HostChangeRefused mesajı olduğu gibi
         return {"ok": False, "error": str(e)}
     sw.log_event("project_set", paths=sid, name=name, fields=sorted(fields))
+    if fields.get("phase") in sw.ACTIVE_PHASES and not new_host and data.get("actor") not in ("brain", "extension"):
+        try:        # sahip/CLI açıkça aktif faz verdi: `cops close`un `# CLOSED` satırı geri açılır, yoksa periyodik tur açmaz
+            from . import close as close_cmd
+            if close_cmd.uncomment_models(name) == "restored":
+                sw.log_event("models_reopened", paths=sid, name=name)
+        except Exception as e:
+            diag_log("models_reopen_failed", error=repr(e))
     if (fields.get("phase") == "paused" and old is not None and old.phase in sw.ACTIVE_PHASES
             and data.get("actor") not in ("brain", "extension")):
         try:        # sahip/CLI paused yaptı: açık oturum idle_close'u (30 dk) beklemesin; motor boştaysa devir+kapat (steward.plan_tick 2b)

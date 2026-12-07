@@ -189,6 +189,7 @@
  "test_steward_cli.TestBrainCommand": "`cops steward brain --help` argparse çıktısı; CLI, iz T6",
  "test_steward_cli_jobs_service.JobsServiceTest": "AÇIK: `commands/steward.cmd_jobs` aynı kimlikli iki servis kaydını `--service` ile ayırır (`sj.find_job`); CLI + saf arama, iz T6/T10",
  "test_steward_cli_stop.CmdStopTest": "`commands/steward.cmd_stop` `/api/steward/stop`a actor=cli POST; CLI istemcisi, iz T6",
+ "test_steward_closed_due.Reopen": "AÇIK: `web_steward.http_project_upsert` models.tsv geri açma; HTTP yazma ucu henüz Rust'ta yok, iz T10",
  "test_steward_core_a.ShutdownOnlyReportsOpenSessionsTest": "AÇIK: `web_steward.shutdown_tick` bildirimi; kapatma sürücüsü henüz Rust'ta yok, iz T10",
  "test_steward_core_a.DoneConfirmTest.test_open_work_of_counts_local_todo": "AÇIK: `web_steward` TODO.md okuma/sayma (`_scan_todo/_open_work_of/_owner_todo_of`): kutulu/numaralı/kutusuz madde ve sahibe bağlı etiket sayımı; dosya okur ama sayım kuralı saf ve Rust'ta yok (desen sabitleri taşındı), iz T10",
  "test_steward_core_a.MergedAnswersTest.test_subagent_active_for_reads_mtime": "`web_steward.subagent_active_for` alt ajan transkriptinin mtime'ı; dosya sistemi, iz T10/T1",

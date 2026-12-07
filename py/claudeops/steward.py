@@ -3465,7 +3465,7 @@ class World:
                                                                  # başlatılmaz, devir/DONE izi silinmez (görünümleri yok diye "kapandı" sayılmaz)
     quota_held: frozenset = frozenset()                          # kota bekçisi (22 Kas): sayacı dolan sağlayıcıyla (claude aboneliği) açılan
                                                                  # projeler; YALNIZ yeni başlatma yapılmaz (beyin ucli+API'deyken tüm değnekçi drain olmaz)
-    closed: frozenset = frozenset()                              # `cops close` ile kapatılan yerel projeler: sahip cevabı onları AÇMAZ (7 Ara rsstew)
+    closed: frozenset = frozenset()                              # `cops close` ile kapatılan yerel projeler: sahip cevabı da periyodik tur da onları AÇMAZ (7 Ara rsstew)
 
     def start_held(self, project: str) -> bool:
         """Bu proje bu tick'te başlatılamaz mı (host erişilemez ya da kota tutuyor)."""
@@ -5261,6 +5261,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             continue     # host erişilemiyor: görünümü yok diye "çalışmıyor" sayılıp başlatılmaz
         if world is not None and p.name in world.quota_held:
             continue     # kota bekçisi: projenin sağlayıcısının sayacı dolu (yalnız başlatma tutulur)
+        if world is not None and p.name in world.closed:
+            continue     # `cops close`: periyodik tur açmaz (7 Ara rsstew); insanın aktif faz vermesi ya da `steward up` geri açar
         if any(_project_key(k, projects) == p.name and now - float(v or 0.0) < BRAIN_STOP_COOLDOWN_SECONDS
                for k, v in dict(st.get("brain_stopped") or {}).items()):
             continue     # beyin "kalan iş yok / sahip kararı bekliyor" diye durdurdu: cadence soğuk bağlamla hemen yeniden açmaz

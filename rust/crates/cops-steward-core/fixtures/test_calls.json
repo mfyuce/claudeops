@@ -50469,5 +50469,8 @@
 ],
 "test_steward_ho_reask.Reask.test_the_request_itself_is_not_owner_talk": [
 "plan_tick"
+],
+"test_steward_closed_due.Due.test_closed_project_is_not_due": [
+"plan_tick"
 ]
 }

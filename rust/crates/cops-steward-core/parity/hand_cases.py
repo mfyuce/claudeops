@@ -1344,6 +1344,10 @@ for phase, owner, reasked, last, extra in itertools.product(
     st = dict({"ho_pending": {"alfa": NOW - 2400}}, **extra, **({} if reasked is None else {"ho_reasked": reasked}))
     add("plan_tick", {"views": [V("alfa", True, tmux=True, busy=False, owner_input_at=owner, last_assistant=last)], "projects": {"alfa": P("alfa", phase=phase)},
                       "state": st, "cfg": C(enabled=True), "now": NOW, "questions": [], "ideas": [], "world": None})
+# `cops close` ile kapatılan proje periyodik turda açılmaz
+for closed, phase in itertools.product((frozenset(), frozenset({"alfa"}), frozenset({"baska"})), ("planning", "planned", "paused")):
+    add("plan_tick", {"views": [], "projects": {"alfa": P("alfa", phase=phase, cadence_minutes=60)}, "state": {}, "cfg": C(enabled=True, auto_start=True), "now": NOW,
+                      "questions": [], "ideas": [], "world": sw.World(sid="default", owners={"alfa": "default"}, brains={}, closed=closed)})
 # 28 Kas (uzakgoz, sesotappr): oturum açıkken süpürme sorusunun "Aç" cevabı fazı planned'a çeker; tut cevabı ve başka soru çekmez
 for phase in ("planned", "paused", "done"):
     for text in (sw.paused_sweep_text("alfa", 6), sw.paused_sweep_text("alfa", 6) + "\n", "Commit edeyim mi?"):
