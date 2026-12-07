@@ -5560,6 +5560,10 @@ def shutdown_tick(sid: str = "default", views: Optional[List[sw.SessionView]] = 
                          **({"left_paused": sd["left_paused"],
                              "hint": "paused kaldı; açmak için: py/cops steward set <ad> --phase planned (ya da panel)"}
                             if sd.get("left_paused") else {}))
+            left = [f"{n} ({i['stage']})" for n, i in sorted(sd["items"].items()) if i["stage"] in ("busy_left", "ho_timeout", "ho_failed")]
+            if sd.get("only") and left:       # kısmi kapatmada açık kalanı sahip bilmeli (7 Ara edgeppr)
+                _notify(cfg, (f"[{sid}] shutdown finished, still OPEN: " if cfg.lang == "en" else
+                              f"[{sid}] kapatma bitti, AÇIK kalan oturum: ") + ", ".join(left))
         web_ws.notify_status_changed()
         return {"ok": True, "done": done, "items": {n: i["stage"] for n, i in sd["items"].items()}}
 

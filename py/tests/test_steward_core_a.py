@@ -686,6 +686,30 @@ class EngineSmallsTest(_Tmp):
         self.assertEqual(out, {})          # çökmez; bg-shell denetimine kadar ilerler
 
 
+class ShutdownOnlyReportsOpenSessionsTest(_Tmp):
+    """7 Ara: `shutdown --only` açık bıraktığı oturumu (edgeppr, `busy_left`) sahibe söylemiyordu."""
+
+    def _run(self, items, only):
+        sent = []
+        with sw.steward_lock("default"):
+            st = sw.load_state("default")
+            st["shutdown"] = {"started": 1.0, "only": only, "init": True, "items": items}
+            sw.save_state(st, "default")
+        with mock.patch.object(web_steward, "_notify", lambda c, m, **k: sent.append(m) or True):
+            self.assertTrue(web_steward.shutdown_tick("default", views=[])["done"])
+            web_steward.shutdown_tick("default", views=[])          # biten kapatma yeniden bildirmez
+        return sent
+
+    def test_left_open_sessions_are_notified_once(self):
+        sent = self._run({"edgeppr": {"stage": "busy_left", "at": 1.0}, "a": {"stage": "closed", "at": 1.0}}, ["edgeppr", "a"])
+        self.assertEqual(len(sent), 1)
+        self.assertIn("edgeppr (busy_left)", sent[0])
+        self.assertNotIn("a (closed)", sent[0])
+
+    def test_nothing_left_open_is_silent(self):
+        self.assertEqual(self._run({"a": {"stage": "closed", "at": 1.0}}, ["a"]), [])
+
+
 class ShutdownOnlyLeavesPausedTest(_Tmp):
     """Sahip kararı 2026-10-29: kısmi kapatma fazı geri yüklemez; bitince `left_paused` olay + durumda uyarı."""
 

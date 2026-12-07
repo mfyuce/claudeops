@@ -1039,9 +1039,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2237 satır)
+### Python testleri (2239 satır)
 
-Test satırı özeti: 2237 satır; doğrudan açık (aşağıda `AÇIK`) 232; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2239 satır; doğrudan açık (aşağıda `AÇIK`) 234; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -1847,6 +1847,8 @@ Test satırı özeti: 2237 satır; doğrudan açık (aşağıda `AÇIK`) 232; pa
 | `test_steward_core_a.ScanCacheTest.test_scan_is_cached_inside_a_scope_and_invalidated_by_start` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_steward._scan/_scan_scope` süreç taraması önbelleği; uygulama katmanı, iz T10 |
 | `test_steward_core_a.EngineSmallsTest.test_fail_logged_is_pruned_and_thread_safe` | identity::normalize_host_edges, identity::normalize_host_vectors, identity::p_pp, identity::paths_for_vectors (+3); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._ctx, web_steward._remember |
 | `test_steward_core_a.EngineSmallsTest.test_shutdown_blockers_survive_corrupt_jobs_file` | identity::build_ownership_index_vectors, identity::name_rules_edges, identity::ownership_index_edges_keep_order, identity::p_pp (+6); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): web_steward._shutdown_blockers, web_steward._world |
+| `test_steward_core_a.ShutdownOnlyReportsOpenSessionsTest.test_left_open_sessions_are_notified_once` | AÇIK (taşınmadı ya da kısmen): `web_steward.shutdown_tick` bildirimi; kapatma sürücüsü henüz Rust'ta yok, iz T10 |
+| `test_steward_core_a.ShutdownOnlyReportsOpenSessionsTest.test_nothing_left_open_is_silent` | AÇIK (taşınmadı ya da kısmen): `web_steward.shutdown_tick` bildirimi; kapatma sürücüsü henüz Rust'ta yok, iz T10 |
 | `test_steward_core_a.ShutdownOnlyLeavesPausedTest.test_done_records_left_paused_and_warns` | cards::card_one_liner_vectors, cards::card_path_vectors, closing::bad_state_types_are_errors, closing::plan_shutdown_vectors (+32); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, steward.load_state, steward.save_state, steward.steward_lock, steward.tail_log (+3) |
 | `test_steward_core_a.BrainCannotPauseTest.test_brain_cannot_pause_or_done_but_owner_can` | cards::brain_pause_verdict_vectors, cards::card_one_liner_vectors, cards::card_path_vectors, closing::bad_state_types_are_errors (+34); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_projects, web_steward.http_project_upsert |
 | `test_steward_core_a.ShutdownPlanTest.test_waits_for_quiet_then_handover_then_stop_then_brain` | closing::bad_state_types_are_errors, closing::plan_shutdown_vectors, markers::needs_ho_rfh_marker_in |
