@@ -3739,10 +3739,9 @@ def _block_manual(state: Dict[str, Any], project: str, session: str) -> None:
 
 def owned_override(state: Dict[str, Any], project: str, session: Optional[str]) -> Tuple[Dict[str, Any], str]:
     """`cops steward owned set|clear` (`session` None = clear) → (yeni durum, kendiliğinden benimsenmesi engellenen ad ya da "").
-    Kendiliğinden benimsemeyi geri almada (`manual_adopted` kaydındaki ad hâlâ izlenen ad) `clear` kaydı SİLMEZ, "" yazar:
-    oturum yine sahibindir, "ilk görüşte tek oturum benimsenir" kuralı onu geri almaz; o "" kaydı (`manual_undone`) ikinci bir
-    `clear` ile de silinmez (`set` kaldırır). Başka `clear` eskisi gibi siler. `clear` ile ya da geri almada izlemeden çıkan ad
-    bir daha boşta kaldı diye benimsenmez. SAF."""
+    `clear` kaydı SİLMEZ, "" yazar ("izlenen yok; çalışan oturum sahibin"): silinen kayıt "ilk görüşte tek oturum benimsenir"
+    kuralıyla sonraki tickte geri alınıyordu (6 Ara mtsyn). Yeniden izletmenin yolu `set`. `clear` ile ya da kendiliğinden
+    benimsemeyi geri alırken (`manual_adopted`) izlemeden çıkan ad bir daha boşta kaldı diye benimsenmez. SAF."""
     st = dict(state)
     owned = dict(st.get("owned") or {})
     prev = str(owned.get(project) or "")
@@ -3750,23 +3749,13 @@ def owned_override(state: Dict[str, Any], project: str, session: Optional[str]) 
     rec = adopted.get(project)
     changed = session != prev
     undo = changed and bool(prev) and isinstance(rec, dict) and rec.get("session") == prev
-    undone = list(st["manual_undone"]) if isinstance(st.get("manual_undone"), list) else []
-    keep = undo or (not prev and project in owned and project in undone)
-    if session is not None:
-        owned[project] = session
-    elif keep:
-        owned[project] = ""
-    else:
-        owned.pop(project, None)
+    owned[project] = "" if session is None else session
     blocked = prev if prev and changed and (session is None or undo) else ""
     if blocked:
         _block_manual(st, project, blocked)
     if changed and project in adopted:
         adopted.pop(project)
         st["manual_adopted"] = adopted
-    marked = session is None and keep
-    if marked != (project in undone):
-        st["manual_undone"] = [p for p in undone if p != project] + ([project] if marked else [])
     st["owned"] = owned
     return st, blocked
 

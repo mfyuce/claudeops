@@ -172,7 +172,7 @@ class OwnedCliTest(_Tmp):
             self.assertEqual(sw.load_state()["owned"], {"tunnel": "tunnel20261110"})
             a.action = "clear"
             self.assertEqual(cli.cmd_owned(a), 0)
-        self.assertEqual(sw.load_state()["owned"], {})
+        self.assertEqual(sw.load_state()["owned"], {"tunnel": ""})
 
 
 if __name__ == "__main__":

@@ -455,7 +455,7 @@ pub fn block_manual(state: &mut Doc, project: &str, session: &str) {
 }
 
 /// `cops steward owned set|clear` (`session` yok = clear) -> (yeni durum, kendiliğinden benimsenmesi engellenen ad ya
-/// da ""). Kendiliğinden benimsemeyi geri alırken `clear` kaydı silmez, "" yazar; o kayıt ikinci `clear` ile de silinmez.
+/// da ""). `clear` kaydı silmez, "" yazar: çalışan oturum sahibindir, "ilk görüş" kuralı onu benimsemez.
 ///
 /// py: owned_override
 pub fn owned_override(state: &Doc, project: &str, session: Option<&str>) -> Result<(Doc, String), BadValue> {
@@ -467,34 +467,13 @@ pub fn owned_override(state: &Doc, project: &str, session: Option<&str>) -> Resu
     let undo = changed
         && !prev.is_empty()
         && adopted.get(project).and_then(|r| r.get("session")).and_then(Value::as_str) == Some(prev.as_str());
-    let mut undone: Vec<Value> = st.get("manual_undone").and_then(Value::as_array).cloned().unwrap_or_default();
-    let listed = undone.iter().any(|p| p.as_str() == Some(project));
-    let keep = undo || (prev.is_empty() && owned.contains_key(project) && listed);
-    match session {
-        Some(s) => {
-            owned.insert(project.to_string(), Value::String(s.to_string()));
-        }
-        None if keep => {
-            owned.insert(project.to_string(), Value::String(String::new()));
-        }
-        None => {
-            owned.shift_remove(project);
-        }
-    }
+    owned.insert(project.to_string(), Value::String(session.unwrap_or_default().to_string()));
     let blocked = if !prev.is_empty() && changed && (session.is_none() || undo) { prev } else { String::new() };
     if !blocked.is_empty() {
         block_manual(&mut st, project, &blocked);
     }
     if changed && adopted.shift_remove(project).is_some() {
         st.insert("manual_adopted".into(), Value::Object(adopted));
-    }
-    let marked = session.is_none() && keep;
-    if marked != listed {
-        undone.retain(|p| p.as_str() != Some(project));
-        if marked {
-            undone.push(Value::String(project.to_string()));
-        }
-        st.insert("manual_undone".into(), Value::Array(undone));
     }
     st.insert("owned".into(), Value::Object(owned));
     Ok((st, blocked))

@@ -379,7 +379,7 @@ def cmd_questions(args) -> int:
 
 def cmd_owned(args) -> int:
     """L2: değnekçinin izlediği oturumlar (proje → tam oturum adı; "" = izlenen yok, çalışan oturumlar sahibin).
-    `clear` / `set` kendiliğinden benimsemeyi geri alır (`sw.owned_override`)."""
+    `clear` oturumu sahibe bırakır, `set` izletir; ikisi de kendiliğinden benimsemeyi geri alır (`sw.owned_override`)."""
     sid = _sid(args)
     blocked = ""
     with sw.steward_lock(sid):
@@ -392,7 +392,7 @@ def cmd_owned(args) -> int:
             if args.action == "set" and not args.session:
                 print("oturum adı gerekli")
                 return 2
-            # `clear`: kayıt silinir (ilk görüşte tek oturum benimsenir); kendiliğinden benimsemeyi geri alırken "" yazılır
+            # `clear`: kayda "" yazılır (çalışan oturum sahibin, değnekçi benimsemez); yeniden izletmek için `set`
             st, blocked = sw.owned_override(st, args.project, args.session if args.action == "set" else None)
             owned = dict(st.get("owned") or {})
             sw.save_state(st, sid)
@@ -1278,7 +1278,7 @@ def register(sub):
     pi.add_argument("--phase", choices=sw.PHASES, default="planned")
     pi.add_argument("--cadence", type=int, default=240, metavar="MIN")
     pi.set_defaults(func=cmd_import)
-    po = s.add_parser("owned", help="L2: izlenen oturumlar (göster | set <proje> <oturum> | clear <proje>)")
+    po = s.add_parser("owned", help="L2: izlenen oturumlar (göster | set <proje> <oturum> | clear <proje> = oturum sahibin, benimsenmez)")
     po.add_argument("action", nargs="?", default="show", choices=("show", "set", "clear"))
     po.add_argument("project", nargs="?", default="")
     po.add_argument("session", nargs="?", default="")

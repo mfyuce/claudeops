@@ -301,31 +301,26 @@ class Override(unittest.TestCase):
         st, blocked = sw.owned_override(self.ADOPTED, "sesim", S)
         self.assertEqual((blocked, st["manual_adopted"], st.get("manual_block")), ("", self.ADOPTED["manual_adopted"], None))
 
-    def test_ordinary_set_and_clear_unchanged(self):
+    def test_ordinary_set_and_clear(self):
         st, blocked = sw.owned_override({"owned": {"a": "a1"}}, "a", "a2")
         self.assertEqual((st, blocked), ({"owned": {"a": "a2"}}, ""))
         st, blocked = sw.owned_override({"owned": {"a": "a1", "b": "b"}}, "a", None)
-        self.assertEqual(st["owned"], {"b": "b"})      # kayıt silinir (ilk görüşte tek oturum benimsenir)
-        self.assertEqual((blocked, st["manual_block"]), ("a1", {"a": ["a1"]}))   # yalnız boşta-benimseme engeli
-        st, blocked = sw.owned_override({}, "a", None)
-        self.assertEqual((st, blocked), ({"owned": {}}, ""))
+        self.assertEqual(st["owned"], {"a": "", "b": "b"})
+        self.assertEqual((blocked, st["manual_block"]), ("a1", {"a": ["a1"]}))
+        st, blocked = sw.owned_override({}, "a", None)      # hiç kaydı yokken de "dokunma" yazılır
+        self.assertEqual((st, blocked), ({"owned": {"a": ""}}, ""))
 
-    def test_second_clear_does_not_hand_the_undone_name_back(self):
-        st, _ = sw.owned_override(self.ADOPTED, "sesim", None)
-        st2, blocked = sw.owned_override(st, "sesim", None)
-        self.assertEqual((st2["owned"], blocked, st2["manual_undone"]), ({"sesim": ""}, "", ["sesim"]))
-        st3, _ = sw.owned_override(st2, "sesim", "sesim")          # `set` işareti kaldırır
-        self.assertEqual(st3["manual_undone"], [])
-        st4, _ = sw.owned_override(st3, "sesim", None)
-        self.assertNotIn("sesim", st4["owned"])
-        # engel listesi olan ama geri almadan gelmeyen "" kaydı eskisi gibi silinir
-        st5, _ = sw.owned_override({"owned": {"a": ""}, "manual_block": {"a": ["x"]}}, "a", None)
-        self.assertEqual(st5["owned"], {})
-        self.assertNotIn("manual_undone", st5)
+    def test_clear_keeps_the_running_session_the_owners(self):
+        """6 Ara mtsyn: `clear` sonrası ilk tick tek çalışan oturumu yeniden benimsemez; ikinci `clear` de."""
+        w = world({"sesim": ""})
+        st, _ = sw.owned_override({"owned": {"sesim": S}}, "sesim", None)
+        for state in (st, sw.owned_override(st, "sesim", None)[0]):
+            owned, changes = sw.update_owned(state["owned"], [idle_view()], w, {"sesim": sw.Project(name="sesim")}, NOW)
+            self.assertEqual((owned, changes), ({"sesim": ""}, []))
 
-    def test_stale_adoption_record_is_not_an_undo(self):
+    def test_stale_adoption_record_is_dropped(self):
         st, _ = sw.owned_override({"owned": {"sesim": "sesim2"}, "manual_adopted": self.ADOPTED["manual_adopted"]}, "sesim", None)
-        self.assertEqual(st["owned"], {})
+        self.assertEqual(st["owned"], {"sesim": ""})
         self.assertNotIn("sesim", st.get("manual_adopted") or {})
 
     def test_block_list_no_duplicates_and_bounded(self):

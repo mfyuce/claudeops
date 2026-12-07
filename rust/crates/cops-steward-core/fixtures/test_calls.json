@@ -24569,13 +24569,14 @@
 "update_owned",
 "world_for"
 ],
-"test_steward_manual_adopt.Override.test_ordinary_set_and_clear_unchanged": [
+"test_steward_manual_adopt.Override.test_ordinary_set_and_clear": [
 "_block_manual",
 "owned_override"
 ],
-"test_steward_manual_adopt.Override.test_second_clear_does_not_hand_the_undone_name_back": [
+"test_steward_manual_adopt.Override.test_clear_keeps_the_running_session_the_owners": [
 "_block_manual",
-"owned_override"
+"owned_override",
+"update_owned"
 ],
 "test_steward_manual_adopt.Override.test_set_back_blocks_undone_name": [
 "_block_manual",
@@ -24584,7 +24585,7 @@
 "test_steward_manual_adopt.Override.test_set_same_name_keeps_adoption": [
 "owned_override"
 ],
-"test_steward_manual_adopt.Override.test_stale_adoption_record_is_not_an_undo": [
+"test_steward_manual_adopt.Override.test_stale_adoption_record_is_dropped": [
 "_block_manual",
 "owned_override"
 ],
