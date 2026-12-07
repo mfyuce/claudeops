@@ -54,6 +54,10 @@ parity!("find_answered_hold", find_answered_hold_vectors, |c| find(c, |q, p, t, 
 parity!("paused_sweep_text", paused_sweep_text_vectors, |c| {
     paused_sweep_text(&c.str("project"), c.args.get("open_items").expect("open_items"))
 });
+parity!("paused_sweep_muted", paused_sweep_muted_vectors, |c| {
+    let qs: Vec<Question> = c.arg("questions");
+    paused_sweep_muted(&qs, &c.str("project"), c.arg("open_items"))
+});
 parity!("recent_answers", recent_answers_vectors, |c| {
     let qs: Vec<Question> = c.arg("questions");
     let found = recent_answers(&c.str("project"), &c.or("exclude_id", String::new()), c.or("limit", 5), &qs);

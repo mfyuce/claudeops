@@ -1,4 +1,5 @@
 {
+ "test_steward_sweep_answered.AnsweredSweep": "`plan_tick` süpürme bastırma: parite `parity/hand_cases.py` cevaplanmış süpürme vakalarında",
  "test_steward_respawn_retry.RespawnRetry": "`web_steward._apply` respawn: yarıda kalan yeniden açmanın izini geri yazma ve bildirim; uygulama katmanı, iz T10",
  "test_steward_closed_answer.ClosedProjectAnswer": "`plan_tick` + `World.closed`: parite `parity/hand_cases.py` kapalı proje `plan_tick` vakalarında",
  "test_steward_main_model.RemoteBlankModel": "`web_steward._remote_cli/_main_model_effort`: uzak host satırından cli okuyup Ayarlar modelini `/api/start`a gönderme (sahte uzak host); uygulama katmanı, saf kural `main_session_model_effort` vektörlerinde, iz T10",

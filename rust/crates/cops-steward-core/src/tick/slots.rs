@@ -6,7 +6,7 @@ use crate::consts_gen::{ACTIVE_PHASES, BRAIN_STOP_COOLDOWN_SECONDS, RESUME_GAP_S
 use crate::identity;
 use crate::idletext::{held_instruction_item, is_negative_answer, is_open_answer, notes_wait};
 use crate::pyc;
-use crate::questions::{paused_sweep_text, undelivered_answers};
+use crate::questions::{paused_sweep_muted, paused_sweep_text, undelivered_answers};
 use crate::types::{Project, SessionView};
 use crate::world::{holds_total_slot, pick_delivery_view};
 use serde_json::{json, Map, Value};
@@ -250,7 +250,10 @@ impl<'a> Tick<'a> {
                 todo_swept.insert(p.name.clone(), Value::from(now));
                 // done projenin TODO'suna açık iş düştü: planned'a çek, sonraki tick açar
                 self.act("set_phase", &p.name, "done projenin TODO'suna açık iş geldi", &[("phase", "planned".into())]);
-            } else if p.phase == "paused" && now - get(&paused_asked, &p.name) >= DAY {
+            } else if p.phase == "paused"
+                && now - get(&paused_asked, &p.name) >= DAY
+                && !paused_sweep_muted(self.inp.questions, &p.name, ow(&p.name).unwrap_or(0))
+            {
                 let n = ow(&p.name).map_or(Value::Null, Value::from);
                 let pairs = [
                     ("project", Value::from(p.name.as_str())),

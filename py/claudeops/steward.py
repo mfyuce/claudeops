@@ -1353,6 +1353,18 @@ def paused_sweep_text(project: str, open_items: Any) -> str:
     return f"{project} duraklatılmış, TODO.md'sinde {open_items} açık madde var. Açayım mı?"
 
 
+def paused_sweep_muted(questions: List["Question"], project: str, open_items: int) -> bool:
+    """Projenin SON cevaplanmış süpürme sorusuna "aç" denmediyse yeniden sorma; sayı o sorudakini birden fazla aşarsa
+    (cevabın TODO'ya yazdığı kendi satırı +1) gerçekten yeni iş gelmiştir, sorulur. SAF."""
+    answered = [q for q in questions if q.project == project and q.status == "answered" and _PAUSED_SWEEP_RE.match(q.text or "")]
+    if not answered:
+        return False
+    last = max(answered, key=lambda q: q.answered_at)
+    if is_open_answer(last.answer):
+        return False
+    return open_items <= int(re.findall(r"\d+(?= açık madde)", last.text)[-1]) + 1
+
+
 def _question_sentences(text: str) -> set:
     """Soru işaretiyle biten, en az 3 anlamlı kelimeli cümleler (kelime dizisi olarak)."""
     out = set()
@@ -5230,7 +5242,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
                 todo_swept[p.name] = now
                 # TODO'ya (ör. reviewer/Fable bulgusu) açık iş düştü: done proje unutulmasın (17 Kas, marwan); planned'a çek, sonraki tick açar
                 actions.append(Action("set_phase", p.name, "done projenin TODO'suna açık iş geldi", {"phase": "planned"}))
-            elif p.phase == "paused" and now - paused_asked.get(p.name, 0.0) >= 24 * 3600:
+            elif (p.phase == "paused" and now - paused_asked.get(p.name, 0.0) >= 24 * 3600
+                  and not paused_sweep_muted(questions, p.name, ow(p.name) or 0)):
                 n = ow(p.name)
                 actions.append(Action("ask_user", p.name, "paused projenin TODO'suna madde geldi",
                                       {"project": p.name, "options": ["Aç", "Paused kalsın"],

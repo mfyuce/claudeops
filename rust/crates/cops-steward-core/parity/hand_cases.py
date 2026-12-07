@@ -1311,6 +1311,19 @@ for phase in ("planned", "paused", "done"):
         qs = [Q("q1", "alfa", text, status="answered", answer=answer, answered_at=NOW - 30, created_at=NOW - 90)]
         add("plan_tick", {"views": [], "projects": {"alfa": P("alfa", phase=phase)}, "state": {}, "cfg": C(enabled=True), "now": NOW, "questions": qs, "ideas": [],
                           "world": sw.World(owners={"alfa": "default"}, closed=frozenset({"alfa"}))})
+# cevaplanmış süpürme sorusu yeniden açılmaz (5-6 Ara hittite)
+for answer in ("Paused kalsın", "Aç", "(sahip adına cops) Paused kalsın"):
+    for n in (2, 4, 5):
+        qs = [Q("q1", "alfa", sw.paused_sweep_text("alfa", 3), status="answered", answer=answer, answered_at=NOW - 80000, delivered_at=NOW - 70000, created_at=NOW - 90000)]
+        args = {"views": [], "projects": {"alfa": P("alfa", phase="paused")}, "state": {"todo_seen": {"alfa": "eski"}}, "cfg": C(enabled=True), "now": NOW, "questions": qs, "ideas": [], "world": None}
+        add_cb("plan_tick", args, lambda live, args=args: sw.plan_tick(**args, **live), {"open_work": {"alfa": n}, "todo_sha": {"alfa": "yeni"}})
+for answer in ("Paused kalsın", "Aç", "sonra", ""):
+    for n in (0, 3, 4, 5):
+        qs = [Q("q1", "alfa", sw.paused_sweep_text("alfa", 3), status="answered", answer=answer, answered_at=NOW - 20),
+              Q("q2", "alfa", sw.paused_sweep_text("alfa", 9), status="answered", answer="Paused kalsın", answered_at=NOW - 90),
+              Q("q3", "beta", "hangi ad?", status="answered", answer="x", answered_at=NOW - 5)]
+        for project in ("alfa", "beta"):
+            add("paused_sweep_muted", {"questions": qs, "project": project, "open_items": n})
 # diyalog yüzünden ertelenen done/paused kapanışı (2b): işaretle kayıt, eskimeme, cevap sessizliği, alt ajan, el oturumu
 _DONE = "STEWARD-DONE-CONFIRMED: abc1234 kalan açık iş 0, kanıt"
 for phase in ("planned", "paused", "done"):

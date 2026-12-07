@@ -339,6 +339,26 @@ pub fn paused_sweep_text(project: &str, open_items: &Value) -> String {
     format!("{project} duraklatılmış, TODO.md'sinde {} açık madde var. Açayım mı?", pyc::str_of(open_items))
 }
 
+/// Son cevaplanmış süpürme sorusuna "aç" denmediyse yeniden sorma; sayı o sorudakini birden fazla aşarsa sorulur.
+///
+/// py: paused_sweep_muted
+pub fn paused_sweep_muted(questions: &[Question], project: &str, open_items: i64) -> bool {
+    let Some(last) = questions
+        .iter()
+        .rev()
+        .filter(|q| q.project == project && q.status == "answered" && is_paused_sweep(&q.text))
+        .max_by(|a, b| a.answered_at.total_cmp(&b.answered_at))
+    else {
+        return false;
+    };
+    if crate::idletext::is_open_answer(&last.answer) {
+        return false;
+    }
+    let head = last.text.rsplit_once(" açık madde").map_or("", |(h, _)| h);
+    let digits = &head[head.trim_end_matches(char::is_numeric).len()..];
+    open_items <= digits.parse::<i64>().unwrap_or(i64::MAX - 1).saturating_add(1)
+}
+
 /// Soru işaretiyle biten, en az 3 anlamlı kelimeli cümleler (kelime dizisi olarak).
 ///
 /// py: _question_sentences
