@@ -37,6 +37,7 @@ from .paths import CLAUDEOPS_DIR, REPO_DIR
 
 CONFIG_JSON = os.path.join(CLAUDEOPS_DIR, "periodic.json")
 STATE_JSON = os.path.join(CLAUDEOPS_DIR, "periodic_state.json")
+MANIFEST_JSON = os.path.join(CLAUDEOPS_DIR, "periodic_manifest.json")   # `chat_backup` manifesti (büyük): durum belgesi dışında
 _OFF_WORDS = {"off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", ""}
 _WAKE_SECONDS = 60
 _REDACT = "[GİZLİ-MASKELENDİ]"
@@ -255,6 +256,37 @@ def load_state() -> Dict[str, Any]:
 
 def save_state(state: Dict[str, Any]) -> None:
     atomic_write_json(STATE_JSON, state, mode=0o600)
+
+
+def _load_manifest(state: Dict[str, Any]) -> bool:
+    """`chat_backup` manifestini çalışma belleğindeki duruma koyar. Durumdaki manifest (eski biçim ya da yazılamamış olan)
+    daha yenidir, öncelikli. Dosya var ama okunamıyorsa False: boş manifestle koşmak eski ayna kopyasını yeni sürümün üstüne
+    yazdırabilir."""
+    if (state.get("chat_backup") or {}).get("manifest"):
+        return True
+    try:
+        with open(MANIFEST_JSON, encoding="utf-8") as f:
+            m = json.load(f)
+    except FileNotFoundError:
+        return True
+    except (OSError, ValueError):
+        return False
+    if not isinstance(m, dict):
+        return False
+    state.setdefault("chat_backup", {})["manifest"] = m
+    return True
+
+
+def _split_manifest(entry: Dict[str, Any]) -> Dict[str, Any]:
+    """Manifesti kendi dosyasına yazar, durum girdisinden çıkarır; yazılamazsa girdide kalır (kaybolmasın)."""
+    if "manifest" not in entry:
+        return entry
+    try:
+        atomic_write_json(MANIFEST_JSON, entry["manifest"], mode=0o600)
+    except OSError as e:
+        diag_log(f"periodic manifest yazılamadı, durumda kalıyor: {e}")
+        return entry
+    return {k: v for k, v in entry.items() if k != "manifest"}
 
 
 # ------------------------------------------------------------------ zamanlama
@@ -1351,7 +1383,7 @@ def _save_job_state(name: str, entry: Dict[str, Any]) -> None:
             pass                                         # kilit dosyası açılamazsa eski davranış (yalnız thread kilidi)
         try:
             cur = load_state()
-            cur[name] = entry
+            cur[name] = _split_manifest(entry)
             save_state(cur)
         finally:
             if fd >= 0:
@@ -1379,7 +1411,10 @@ def run_job(name: str, apply: bool = True) -> Dict[str, Any]:
             state.setdefault(name, {})["last_start"] = time.time()
         try:
             runner = JOBS[name].runner if name in JOBS else run_custom
-            res = runner(cfg, apply, state)
+            if name == "chat_backup" and not _load_manifest(state):
+                res = {"ok": False, "msg": f"manifest okunamadı, yedek koşmadı: {MANIFEST_JSON}"}
+            else:
+                res = runner(cfg, apply, state)
         except Exception as e:  # noqa: BLE001 — servis thread'i hiçbir hatada ölmemeli
             res = {"ok": False, "msg": f"istisna: {type(e).__name__}: {e}"}
         if apply:
