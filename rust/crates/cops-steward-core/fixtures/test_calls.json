@@ -50460,5 +50460,14 @@
 "scan_markers",
 "turn_failed",
 "waiting_for_gate"
+],
+"test_steward_ho_reask.Reask.test_owner_talk_after_request_asks_again_once": [
+"plan_tick"
+],
+"test_steward_ho_reask.Reask.test_ready_marker_still_closes": [
+"plan_tick"
+],
+"test_steward_ho_reask.Reask.test_the_request_itself_is_not_owner_talk": [
+"plan_tick"
 ]
 }

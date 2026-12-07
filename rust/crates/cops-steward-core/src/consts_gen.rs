@@ -48,7 +48,8 @@ pub static STEWARD_ID_RE: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex
 pub const ROLES: &[&str] = &["steward", "reviewer", "generic"];
 pub const RESERVED_IDS: &[&str] = &["all", "default", "service", "services", "steward", "stewards"];
 pub const BRAIN_PREFIX: &str = "degnekci";
-pub const P_HOST_STATE_KEYS: &[&str] = &["ho_pending", "ho_close", "ho_pause", "ho_dialog", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred"];
+pub const HO_OWNER_MARGIN_SECONDS: i64 = 120;
+pub const P_HOST_STATE_KEYS: &[&str] = &["ho_pending", "ho_close", "ho_pause", "ho_dialog", "ho_reasked", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred"];
 pub const P_PROJECT_TEXT_FIELDS: &[&str] = &["goal", "model", "effort", "last_directive"];
 pub const CRED_MASK: &str = "[parola maskelendi]";
 pub static P_CRED_KEY_RE: LazyLock<fancy_regex::Regex> = LazyLock::new(|| fancy_regex::Regex::new("(?:^|(?<=[^A-Za-z]))(?:[Pp]ass(?:word|wd)|PASS(?:WORD|WD)|[Pp]wd|PWD|[Pp]arola|PAROLA|[Şş]ifre|ŞİFRE|[Ss]ifre|SIFRE)[A-Za-zçğıöşüÇĞİÖŞÜ]{0,6}[\\\\\\\"'`]{0,2}[ \\t]{0,8}[:=][ \\t]{0,8}[\\\\\\\"'`]{0,2}").expect("_CRED_KEY_RE"));

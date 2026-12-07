@@ -297,6 +297,9 @@ impl<'a> Tick<'a> {
     fn finish(mut self) -> TickPlan {
         let mut ho_dialog = std::mem::take(&mut self.ho_dialog);
         ho_dialog.retain(|name, _| self.ho_pending.contains_key(name));
+        let mut reasked = self.st.get("ho_reasked").and_then(Value::as_object).cloned().unwrap_or_default();
+        reasked.retain(|name, _| self.ho_pending.contains_key(name));
+        self.put_or_pop("ho_reasked", Value::Object(reasked));
         self.st.insert("ho_pending".into(), Value::Object(std::mem::take(&mut self.ho_pending)));
         self.put_or_pop("ho_dialog", Value::Object(ho_dialog));
         let ho_close = Value::Object(std::mem::take(&mut self.ho_close));

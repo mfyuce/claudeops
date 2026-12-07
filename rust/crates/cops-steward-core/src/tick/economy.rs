@@ -6,7 +6,7 @@ use crate::closing::{
     context_answer, context_owner_topic, context_threshold, handover_defer_decision, is_context_question,
     request_pause_close,
 };
-use crate::consts_gen::PAUSE_CLOSE_EXPIRE_SECONDS;
+use crate::consts_gen::{HO_OWNER_MARGIN_SECONDS, PAUSE_CLOSE_EXPIRE_SECONDS};
 use crate::idletext::expired_handover_note;
 use crate::markers::rfh_marker_in;
 use crate::types::{Action, SessionView};
@@ -189,6 +189,22 @@ impl<'a> Tick<'a> {
             let sent = float_of(&sent_at)?;
             let since = if v.owner_input_at > sent { v.owner_input_at } else { sent };
             let expired = (now - since) >= cfg.ho_grace_minutes.saturating_mul(60) as f64;
+            // Sahip devir isteğinden sonra konuşmayı sürdürdü: kapatma yerine BİR kez yeni devir notu istenir
+            let mut reasked = self.st.get("ho_reasked").and_then(Value::as_object).cloned().unwrap_or_default();
+            if expired
+                && !ready
+                && v.busy != Some(true)
+                && (self.ho_close.contains_key(&name) || halted.is_empty())
+                && !reasked.contains_key(&name)
+                && v.owner_input_at > sent + HO_OWNER_MARGIN_SECONDS as f64
+            {
+                self.act("handover", &name, "owner talked after the handover request", &[]);
+                reasked.insert(name.clone(), Value::from(now));
+                self.st.insert("ho_reasked".into(), Value::Object(reasked));
+                self.ho_pending.insert(name.clone(), Value::from(now));
+                self.busy.insert(name);
+                continue;
+            }
             // busy None (sinyal yok) = meşgul değil; yalnız kesin True bekletir
             if v.busy == Some(true) || !(ready || expired) {
                 continue;

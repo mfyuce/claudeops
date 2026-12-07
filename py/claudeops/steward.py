@@ -771,7 +771,8 @@ class HostChangeRefused(ValueError):
 
 # Host değişince o projenin oturum adlarıyla tutulan devir/iletim izleri silinir (eski host'taki oturumun izi yeni host'taki
 # aynı adlı oturuma taşınmasın: bekleyen devir yanlış oturumu yeniden açar, önsöz "gitti" sanılır, yanıt özeti tutmaz).
-_HOST_STATE_KEYS = ("ho_pending", "ho_close", "ho_pause", "ho_dialog", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred")
+HO_OWNER_MARGIN_SECONDS = 120     # devir isteğinden bu kadar sonraki kullanıcı yazısı "sahip konuşmayı sürdürdü" sayılır
+_HOST_STATE_KEYS = ("ho_pending", "ho_close", "ho_pause", "ho_dialog", "ho_reasked", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred")
 
 
 def _clear_project_state(name: str, projects: Dict[str, Project], paths: Any = None) -> List[str]:
@@ -4904,6 +4905,15 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         ready = rfh_marker_in(v.last_assistant or "")
         # süre, kullanıcının diyaloğa cevap verdiği/yazdığı andan yeniden işler
         expired = (now - max(float(sent_at), v.owner_input_at)) >= cfg.ho_grace_minutes * 60
+        # Sahip devir isteğinden SONRA konuşmayı sürdürdü: eldeki not eksik; kapatma yerine BİR kez yeni devir notu istenir.
+        # İsteğin kendisi de transkriptte kullanıcı yazısıdır: `HO_OWNER_MARGIN_SECONDS` içindeki girdi sayılmaz.
+        if (expired and not ready and v.busy is not True and (name in ho_close or not halted) and name not in (st.get("ho_reasked") or {})
+                and v.owner_input_at > float(sent_at) + HO_OWNER_MARGIN_SECONDS):
+            actions.append(Action("handover", name, "owner talked after the handover request"))
+            st["ho_reasked"] = {**(st.get("ho_reasked") or {}), name: now}
+            ho_pending[name] = now
+            busy_names.add(name)
+            continue
         # busy None (bu CLI'da sinyal yok) = "meşgul değil" sayılır; yalnız kesin True bekletir
         if v.busy is not True and (ready or expired):
             if _sibling_running(views, name, projects, cfg, world):
@@ -5416,6 +5426,11 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
     st["pending_list"] = [{"kind": str(it.get("kind") or ""), "name": str(it.get("name") or ""),
                            "text": str(it.get("text") or "")[:300]} for it in all_items[:20]]
     st["ho_pending"] = ho_pending
+    ho_reasked = {n: t for n, t in (st.get("ho_reasked") or {}).items() if n in ho_pending}
+    if ho_reasked:
+        st["ho_reasked"] = ho_reasked
+    else:
+        st.pop("ho_reasked", None)
     ho_dialog = {n: t for n, t in ho_dialog.items() if n in ho_pending}
     if ho_dialog:
         st["ho_dialog"] = ho_dialog
