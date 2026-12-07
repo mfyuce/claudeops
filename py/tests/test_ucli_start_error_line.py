@@ -17,7 +17,7 @@ PANE = ("user@host:/tmp/x$ ucli chat\n"
 
 
 class StartErrorLineTests(unittest.TestCase):
-    def _start(self, cli="ucli", stable=True, died=True, pane=PANE):
+    def _start(self, cli="ucli", stable=True, died=True, pane=PANE, trust="none"):
         info = {"state": "active", "cli": cli, "model": "m", "cwd": "/tmp/x", "permission_mode": "auto", "effort": "low"}
         with mock.patch.object(web, "_fleet_status", return_value={"p": info}), \
              mock.patch.object(web, "find_sessions", return_value=[]), \
@@ -25,7 +25,7 @@ class StartErrorLineTests(unittest.TestCase):
              mock.patch.object(web, "guard_lock", mock.MagicMock()), \
              mock.patch.object(web, "_wait_stable", return_value=stable), \
              mock.patch.object(web, "_died_within", return_value=died), \
-             mock.patch.object(web.trust_dialog, "handle", return_value="none"), \
+             mock.patch.object(web.trust_dialog, "handle", return_value=trust), \
              mock.patch.object(web, "tmux_capture", return_value=pane) as cap, \
              mock.patch.object(web, "diag_log", lambda ev, **kw: None), \
              mock.patch.object(web.inst_mod, "mark_started"):
@@ -43,6 +43,13 @@ class StartErrorLineTests(unittest.TestCase):
         out, _ = self._start(stable=False)
         self.assertEqual(out["code"], "start_no_proc")
         self.assertIn("needs a price", out["error"])
+
+    def test_unregistered_trust_returns_the_launch_share(self):
+        # TBD#490 (sahip): hata yolunda başlatma payı TTL beklemeden geri verilir (Rust `apply_start` ile aynı)
+        with mock.patch.object(web.ucli_cost, "release") as rel:
+            out, _ = self._start(cli="claude", died=False, trust="unregistered")
+        self.assertEqual(out["code"], "start_trust_unregistered")
+        rel.assert_called_once_with("p")
 
     def test_secret_is_masked(self):
         key = "sk-ant-api03-" + "A" * 40

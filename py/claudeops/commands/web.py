@@ -2293,6 +2293,7 @@ def _start(name: str, model: str = "", permission_mode: str = "", effort: str = 
         return ucli_cost.refusal(e)
     diag_log("start_end", name=name, kind=kind, opened=opened, trust=trust)
     if trust == "unregistered":
+        ucli_cost.release(name)     # TBD#490: hata yolunda başlatma payı geri verilir (Rust apply_start ile aynı)
         return _err(lang, "start_trust_unregistered", name=name)
     if not opened and died:
         diag_log("start_failed", name=name, reason="died_early", secs=EARLY_DEATH_SECONDS, trust=trust)
