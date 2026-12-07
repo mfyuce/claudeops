@@ -101,6 +101,9 @@ impl Host for Fake {
     fn forget_roster_rows(&self, n: &str) {
         self.l(format!("forget_rows {n}"));
     }
+    fn registered(&self, _n: &str) -> bool {
+        false
+    }
 }
 
 fn kv(k: &str, v: &str) -> (String, String) {

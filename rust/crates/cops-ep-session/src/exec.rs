@@ -62,17 +62,15 @@ pub trait Host {
     fn commit_record(&self, name: &str);
     fn log(&self, event: &str);
     /// roster.tsv + models.tsv'ye adopt'un eklediği iki satırı geri al (`Undo::Roster`).
-    fn forget_roster_rows(&self, _name: &str) {}
+    fn forget_roster_rows(&self, name: &str);
     /// `time.sleep` (adopt öldürme sonrası 6 sn); sahte saatte günlüğe düşer.
-    fn sleep(&self, _secs: f64) {}
+    fn sleep(&self, secs: f64);
     /// `_wait_stable(name, 25)` (erken ölüm izleme YOK; adopt Python'da yalnız bunu kullanır).
     fn wait_stable(&self, name: &str) -> bool {
         self.wait_open(name) == Opened::Yes
     }
     /// `inst_mod.get_instance(name) is not None` (taban düşüşünden çıkarır).
-    fn registered(&self, _name: &str) -> bool {
-        false
-    }
+    fn registered(&self, name: &str) -> bool;
 }
 
 /// Uygulayıcı yanıtı: planlayıcının başarı yanıtı + uygulama sonucu.

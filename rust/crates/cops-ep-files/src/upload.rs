@@ -196,13 +196,25 @@ fn tmp_name(dest: &Path) -> PathBuf {
     ))
 }
 
+/// Açılmış geçici dosya: sahibi düşünce silinir (istek yarıda iptal edilse, hatta `spawn_blocking` sürerken
+/// bekleyen future düşse bile; o durumda görevin çıktısı atılır). Taşıma sonrası silme sessizce boşa düşer.
+struct TmpFile {
+    path: PathBuf,
+    f: File,
+}
+
+impl Drop for TmpFile {
+    fn drop(&mut self) {
+        let _ = std::fs::remove_file(&self.path);
+    }
+}
+
 struct UploadSink {
     t: Target,
     tmp: PathBuf,
-    file: Option<File>,
+    file: Option<TmpFile>,
     buf: Vec<u8>,
     received: u64,
-    created: bool,
 }
 
 impl UploadSink {
@@ -214,7 +226,6 @@ impl UploadSink {
             file: None,
             buf: Vec::with_capacity(CHUNK),
             received: 0,
-            created: false,
         }
     }
 
@@ -236,21 +247,23 @@ impl UploadSink {
         }
         let data = std::mem::replace(&mut self.buf, Vec::with_capacity(CHUNK));
         let (tmp, file) = (self.tmp.clone(), self.file.take());
-        let r = tokio::task::spawn_blocking(move || -> std::io::Result<File> {
-            let mut f = match file {
-                Some(f) => f,
-                None => std::fs::OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .custom_flags(libc::O_NOFOLLOW)
-                    .mode(0o644)
-                    .open(&tmp)?,
+        let r = tokio::task::spawn_blocking(move || -> std::io::Result<TmpFile> {
+            let mut t = match file {
+                Some(t) => t,
+                None => {
+                    let f = std::fs::OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .custom_flags(libc::O_NOFOLLOW)
+                        .mode(0o644)
+                        .open(&tmp)?;
+                    TmpFile { path: tmp, f }
+                }
             };
-            f.write_all(&data)?;
-            Ok(f)
+            t.f.write_all(&data)?;
+            Ok(t)
         })
         .await;
-        self.created = true; // açma denemesi yapıldı: temizlik unlink'i dener (yoksa sessiz)
         match r {
             Ok(Ok(f)) => {
                 self.file = Some(f);
@@ -270,9 +283,6 @@ impl UploadSink {
 
     fn cleanup(&mut self) {
         self.file = None;
-        if self.created {
-            let _ = std::fs::remove_file(&self.tmp);
-        }
     }
 }
 
@@ -304,8 +314,10 @@ impl BodySink for UploadSink {
                     self.t.overwrite,
                     self.file.take(),
                 );
-                let r =
-                    tokio::task::spawn_blocking(move || commit(file, &tmp, &dest, overwrite)).await;
+                let r = tokio::task::spawn_blocking(move || {
+                    commit(file.as_ref().map(|t| &t.f), &tmp, &dest, overwrite)
+                })
+                .await;
                 return match r {
                     Ok(Commit::Done) => {
                         let mut m = Map::new();
@@ -362,7 +374,7 @@ enum Commit {
 }
 
 /// `write_upload` sonu: fsync, izin koru, `replace` ya da `link` (atomik, ezmez), dizin fsync.
-fn commit(file: Option<File>, tmp: &Path, dest: &Path, overwrite: bool) -> Commit {
+fn commit(file: Option<&File>, tmp: &Path, dest: &Path, overwrite: bool) -> Commit {
     let res = (|| -> Result<Commit, std::io::Error> {
         match file {
             Some(f) => f.sync_all()?,
@@ -418,5 +430,62 @@ fn commit(file: Option<File>, tmp: &Path, dest: &Path, overwrite: bool) -> Commi
             let _ = std::fs::remove_file(tmp);
             Commit::Err(e)
         }
+    }
+}
+
+#[cfg(test)]
+mod drop_tests {
+    use super::*;
+    use std::task::{Context, Poll, Waker};
+
+    fn sink(dir: &Path) -> UploadSink {
+        UploadSink::new(Target {
+            dest: dir.join("big.bin"),
+            overwrite: false,
+            length: 3 * CHUNK as u64,
+            name: "s1".into(),
+            filename: "big.bin".into(),
+            en: true,
+        })
+    }
+
+    fn count(dir: &Path) -> usize {
+        std::fs::read_dir(dir).unwrap().count()
+    }
+
+    #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+    async fn dropping_a_half_written_sink_removes_the_temp() {
+        let d = tempfile::tempdir().unwrap();
+        let mut s = sink(d.path());
+        s.write(Bytes::from(vec![7u8; CHUNK])).await.ok().unwrap();
+        assert_eq!(count(d.path()), 1);
+        drop(s);
+        assert_eq!(count(d.path()), 0);
+    }
+
+    #[test]
+    fn dropping_the_write_future_mid_flush_leaves_no_temp() {
+        let d = tempfile::tempdir().unwrap();
+        let rt = tokio::runtime::Builder::new_current_thread()
+            .max_blocking_threads(1)
+            .build()
+            .unwrap();
+        let _g = rt.enter();
+        // Tek engelleyici iş parçacığı meşgulken ilk yoklama beklemede kalır: yazım future düştükten SONRA koşar.
+        let (go, wait) = std::sync::mpsc::channel::<()>();
+        let busy = tokio::task::spawn_blocking(move || wait.recv());
+        let mut s = sink(d.path());
+        {
+            let mut fut = s.write(Bytes::from(vec![7u8; CHUNK]));
+            let mut cx = Context::from_waker(Waker::noop());
+            assert!(matches!(fut.as_mut().poll(&mut cx), Poll::Pending));
+        }
+        drop(s);
+        go.send(()).unwrap();
+        rt.block_on(async {
+            busy.await.unwrap().unwrap();
+            tokio::task::spawn_blocking(|| ()).await.unwrap();
+        });
+        assert_eq!(count(d.path()), 0);
     }
 }
