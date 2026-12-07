@@ -463,6 +463,8 @@ Birim/entegrasyon testleri anahtar KAPALI kurulumla koştuğu için yakalamadı:
 
 DÜZELTME (7 Ara, copsdev): uç `/api/poller-shadow`e taşındı (ayrılmış önek kuralı korunur); anahtar-AÇIK kayıt testi
 `rust/crates/copsd/tests/poller_shadow_route.rs`.
+CANLIDA 7 Ara 22:49 (copsd-ent `bf9a671`, çekirdek `51a19240`): anahtar açık, ilk karşılaştırma yuhem 17/17, ulak_31 24/24,
+fark 0, `restarts` 0. 24 saatlik gözlem saati BAŞLADI (8 Ara 22:49da dolar).
 
 ## 15. `/ws` yük ölçümü, telefon genişliği, kalan RssAnon dökümü (6 Ara 20:xx, rsstate)
 
