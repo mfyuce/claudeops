@@ -224,6 +224,8 @@
  "test_steward_lessons.AckTest": "AÇIK: `parse_ack/build_lesson_message` saf; `steward_lessons.py`, iz T10",
  "test_steward_lessons.DeliverTest.test_lessons_reads_reviewer_workspaces_only_when_enabled": "AÇIK: `target_project` ve `web_steward._lessons` kapalı ayarda boş; `steward_lessons.py`, iz T10",
  "test_steward_lessons.DuplicateSignatureTest": "AÇIK: `signature/duplicate_ids/pending/lesson_rows` saf; `steward_lessons.py`, iz T10",
+ "test_steward_lessons.SameCauseSignatureTest": "AÇIK: `signature/duplicate_ids/pending` saf; `steward_lessons.py`, iz T10",
+ "test_steward_lessons.StaleAnswerNoteTest": "AÇIK: `web_steward._answer_extra` saf; cevap teslimi henüz Rust'ta yok, iz T10",
  "test_steward_lessons.PruneTest.test_keeps_last_auto_lines_and_manual_notes": "AÇIK: `prune_lessons` saf; `steward_lessons.py`, iz T10",
  "test_steward_lessons.PruneTest.test_write_lesson_prunes_file": "`web_review._write_lesson` ders dosyasını yazıp budar; dosya G/Ç'si, iz T8",
  "test_steward_lessons.ReadTest": "AÇIK: `read_lessons`: ders dosyasından yalnız otomatik etiketli, tekrarsız satırlar (dosya okur); `steward_lessons.py`, iz T10",

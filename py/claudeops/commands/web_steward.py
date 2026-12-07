@@ -3984,10 +3984,10 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         if q is None:
             return {"ok": False, "error": "question gone"}
         p = projects.get(q.project) or sw.Project(name=q.project)
-        extra = "Cevaba göre devam et." if cfg.lang != "en" else "Continue according to the answer."
         by_id = {x.id: x for x in sw.load_questions(paths)}
         more = [by_id[i] for i in action.payload.get("more_ids") or []
                 if i in by_id and by_id[i].answer and not by_id[i].delivered_at]
+        extra = _answer_extra([q] + more, cfg.lang, time.time())
         res = _give_directive(p, extra, answer=q, more=more, start_if_stopped=False, reason="answer", session_name=name, cfg=cfg,
                               host=host, rt=rt, actor="engine")
         if res.get("code") == "question_open":      # diyalog kapanınca gider: cevap bırakılmaz, hata sayılmaz
@@ -4315,6 +4315,21 @@ def _deliver_job(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Proje
     elif res.get("code") != "question_open" and sj.mark_attempt(jid, svc, paths) >= sj.DELIVER_MAX_ATTEMPTS:
         sw.log_event("job_undeliverable", paths=paths, service=svc, id=jid, project=p.name, error=str(res.get("error") or ""))
     return res
+
+
+STALE_ANSWER_SECONDS = 24 * 3600     # bundan eski cevap teslimde tarihiyle gider (gözlem kipinde bekleyenler)
+
+
+def _answer_extra(answered: List[sw.Question], lang: str, now: float) -> str:
+    """Cevap direktifinin kapanış cümlesi; cevaplardan biri bayatsa EN ESKİ tarih de yazılır (cevap atılmaz). SAF."""
+    en = lang == "en"
+    text = "Continue according to the answer." if en else "Cevaba göre devam et."
+    old = [q.answered_at for q in answered if q.answered_at and now - q.answered_at > STALE_ANSWER_SECONDS]
+    if not old:
+        return text
+    day = time.strftime("%Y-%m-%d", time.localtime(min(old)))
+    return text + (f" The answer dates from {day}: if it was already carried out since, do not redo it." if en else
+                   f" Cevap {day} tarihli: o günden beri uygulandıysa yeniden yapma.")
 
 
 def _deliver_lesson(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project], host: Optional[str] = None,

@@ -3,6 +3,7 @@ Saf planlayıcı + iletim; gerçek oturum/model YOK."""
 import os
 import sys
 import tempfile
+import time
 import unittest
 from unittest import mock
 
@@ -48,6 +49,44 @@ class DuplicateSignatureTest(unittest.TestCase):
         rows = {r["id"]: r for r in sl.lesson_rows([a, b, c], [{}], NOW)}
         self.assertEqual((rows[b[0]]["status"], rows[b[0]]["ack"]), ("done", "duplicate"))
         self.assertEqual(rows[a[0]]["status"], "pending")
+
+
+class SameCauseSignatureTest(unittest.TestCase):
+    """6 Ara cli: aynı ucli hatası proje adı ve saniye sayısı yüzünden her seferinde "yeni ders" sayılıyordu."""
+
+    @staticmethod
+    def line(project, secs, model="qwen3.8-flash-next", ts="2026-12-05 21:50"):
+        ln = (f"- [otomatik] {ts} proje={project} model={model} durum=error hata=The model gave no answer within {secs} s "
+              f"after the wall-clock budget (2100 s, --max-wall-secs) ran out: ucli bu model/proje çiftinde review'u bitiremedi.")
+        return sl.line_hash(ln), ln
+
+    def test_project_and_numbers_do_not_make_a_new_lesson(self):
+        a, b = self.line("vrk", 305), self.line("sesim", 558, ts="2026-12-05 21:54")
+        self.assertEqual(sl.duplicate_ids([a, b]), {b[0]})
+
+    def test_model_digits_still_distinguish(self):
+        a, b = self.line("vrk", 305), self.line("vrk", 305, model="qwen3.9-flash-next")
+        self.assertEqual(sl.duplicate_ids([a, b]), set())
+
+    def test_same_cause_as_a_sent_line_is_not_pending(self):
+        a, b = self.line("vrk", 305), self.line("sesim", 558)
+        self.assertEqual(sl.pending([a, b], {"lessons_sent": [b[0]]}), [])      # sonraki satır gitmişse öncekisi de gitmez
+
+
+class StaleAnswerNoteTest(unittest.TestCase):
+    """6 Ara: gözlem kipinde günlerce bekleyen cevaplar ACT'te tarihsiz gidiyordu; oturum yeni karar sanıyordu."""
+
+    def test_old_answer_carries_its_date(self):
+        from claudeops.commands import web_steward as ws
+        now = 1_800_000_000.0
+        old = sw.Question(id="q1", project="a", text="t", created_at=0.0, answer="evet", answered_at=now - 8 * 86400)
+        new = sw.Question(id="q2", project="a", text="t", created_at=0.0, answer="evet", answered_at=now - 3600)
+        for lang, word in (("tr", "yeniden yapma"), ("en", "do not redo")):
+            self.assertNotIn(word, ws._answer_extra([new], lang, now))
+            text = ws._answer_extra([new, old], lang, now)
+            self.assertIn(word, text)
+            self.assertIn(time.strftime("%Y-%m-%d", time.localtime(old.answered_at)), text)
+        self.assertNotIn("yeniden yapma", ws._answer_extra([sw.Question(id="q3", project="a", text="t", created_at=0.0)], "tr", now))
 
 
 class PruneTest(unittest.TestCase):

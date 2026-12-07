@@ -1034,9 +1034,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2229 satır)
+### Python testleri (2233 satır)
 
-Test satırı özeti: 2229 satır; doğrudan açık (aşağıda `AÇIK`) 228; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2233 satır; doğrudan açık (aşağıda `AÇIK`) 232; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2302,6 +2302,10 @@ Test satırı özeti: 2229 satır; doğrudan açık (aşağıda `AÇIK`) 228; pa
 | `test_steward_launch_cli.InstanceRecordsCliOptsTest.test_record_and_mark_started_persist_and_clear_on_cli_change` | gereksiz (bu crate'te sınanacak saf çağrı yok): `instances.record_instance/mark_started` cli_opts saklama, rs/state `parity_roster.rs::mark_started_cli_opts_like_python` (dal rs/state 544c7846, docs/rs-state.md) |
 | `test_steward_lessons.ReadTest.test_only_auto_tagged_lines_and_dedup` | AÇIK (taşınmadı ya da kısmen): `read_lessons`: ders dosyasından yalnız otomatik etiketli, tekrarsız satırlar (dosya okur); `steward_lessons.py`, iz T10 |
 | `test_steward_lessons.DuplicateSignatureTest.test_same_signature_second_is_duplicate_and_not_sent` | AÇIK (taşınmadı ya da kısmen): `signature/duplicate_ids/pending/lesson_rows` saf; `steward_lessons.py`, iz T10 |
+| `test_steward_lessons.SameCauseSignatureTest.test_project_and_numbers_do_not_make_a_new_lesson` | AÇIK (taşınmadı ya da kısmen): `signature/duplicate_ids/pending` saf; `steward_lessons.py`, iz T10 |
+| `test_steward_lessons.SameCauseSignatureTest.test_model_digits_still_distinguish` | AÇIK (taşınmadı ya da kısmen): `signature/duplicate_ids/pending` saf; `steward_lessons.py`, iz T10 |
+| `test_steward_lessons.SameCauseSignatureTest.test_same_cause_as_a_sent_line_is_not_pending` | AÇIK (taşınmadı ya da kısmen): `signature/duplicate_ids/pending` saf; `steward_lessons.py`, iz T10 |
+| `test_steward_lessons.StaleAnswerNoteTest.test_old_answer_carries_its_date` | AÇIK (taşınmadı ya da kısmen): `web_steward._answer_extra` saf; cevap teslimi henüz Rust'ta yok, iz T10 |
 | `test_steward_lessons.PruneTest.test_keeps_last_auto_lines_and_manual_notes` | AÇIK (taşınmadı ya da kısmen): `prune_lessons` saf; `steward_lessons.py`, iz T10 |
 | `test_steward_lessons.PruneTest.test_write_lesson_prunes_file` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_review._write_lesson` ders dosyasını yazıp budar; dosya G/Ç'si, iz T8 |
 | `test_steward_lessons.PlanTest.test_sends_one_action_with_batch_limit` | prompts::p_is_project_session, world::pick_delivery_view_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward_lessons.line_hash, steward_lessons.plan_lesson_deliveries; AÇIK (Rust'ta yok): steward_lessons.line_hash, steward_lessons.plan_lesson_deliveries |
