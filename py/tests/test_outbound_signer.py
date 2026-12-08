@@ -2,10 +2,12 @@
 import http.server
 import threading
 import unittest
+from types import SimpleNamespace
+import io
 from unittest import mock
 
-from claudeops import authz, hosts as hosts_mod
-from claudeops.commands import web_hosts
+from claudeops import authz, hosts as hosts_mod, upstream_guard
+from claudeops.commands import web_grpc, web_hosts
 
 SEEN = []
 
@@ -96,6 +98,69 @@ class OutboundSignerTest(_ServerBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopbackListenerGuardTest(_ServerBase):
+    """Güvenlik V1 (Python yanı): loopback portunu başka hesap dinliyorsa token'lı istek hiç gitmez."""
+
+    def _foreign(self):
+        return mock.patch.object(upstream_guard.os, "getuid", return_value=upstream_guard.os.getuid() + 1)
+
+    def test_own_listener_is_allowed(self):
+        self.assertIsNone(upstream_guard.refusal("127.0.0.1", self.srv.server_address[1]))
+        self.assertIsNone(upstream_guard.refusal("10.0.0.5", 1))
+
+    def test_http_to_foreign_listener_sends_nothing(self):
+        SEEN.clear()
+        url = f"http://127.0.0.1:{self.srv.server_address[1]}/api/status?token=gizli"
+        with self._foreign():
+            status, body, err = web_hosts._http_json("GET", url, None, 5.0)
+        self.assertEqual((status, body), (0, None))
+        self.assertIn("blocked", err)
+        self.assertEqual(SEEN, [])
+
+    def test_ws_and_grpc_to_foreign_listener_are_refused(self):
+        port = self.srv.server_address[1]
+        with self._foreign(), mock.patch.object(web_hosts, "ws_connect") as ws:
+            with self.assertRaises(OSError):
+                web_hosts._guarded_ws_connect(f"ws://127.0.0.1:{port}/ws?token=gizli")
+            with self.assertRaises(OSError):
+                web_grpc._channel_for(f"http://127.0.0.1:{port}")
+        ws.assert_not_called()
+
+
+class RemoteDownloadHeadersTest(unittest.TestCase):
+    """Güvenlik R1: uzak hostun `Content-Type`/`Content-Disposition`ı panel kökeninde ASLA kullanılmaz."""
+
+    def test_remote_headers_are_replaced_by_a_sandboxed_attachment(self):
+        from claudeops.commands import web
+        for remote_type in ("text/html", "text/javascript"):
+            sent, out = {}, io.BytesIO()
+            h = SimpleNamespace(path="/api/files/download?name=p&host=uzak&path=a/rapor%20%C3%A7.html", wfile=out,
+                                send_response=lambda status: None, end_headers=lambda: None,
+                                send_header=lambda k, v: sent.__setitem__(k, v))
+            evil = {"Content-Type": remote_type, "Content-Disposition": "inline"}
+            with mock.patch.object(web.web_hosts, "proxy_get_raw", return_value=(b"<x>", 200, evil, None)):
+                web._Handler._handle_files_download(h)
+            self.assertEqual(out.getvalue(), b"<x>")
+            self.assertEqual(sent["Content-Type"], "application/octet-stream")
+            self.assertTrue(sent["Content-Disposition"].startswith("attachment;"), sent)
+            self.assertIn("rapor", sent["Content-Disposition"])
+            self.assertEqual(sent["Content-Security-Policy"], "sandbox")
+            self.assertEqual(sent["X-Content-Type-Options"], "nosniff")
+
+
+class StartupUrlTest(unittest.TestCase):
+    """Güvenlik T1: açılış çıktısı günlüğe/dosyaya gidiyorsa panel token'ı basılmaz."""
+
+    def test_token_is_printed_only_to_a_terminal(self):
+        from claudeops.commands import web
+        out = lambda tty: web._shown_url("http://x:1", "gizli-token", SimpleNamespace(isatty=lambda: tty))
+        self.assertEqual(out(True), "http://x:1/?token=gizli-token")
+        self.assertNotIn("gizli", out(False))
+        self.assertIn(web.TOKEN_FILE, out(False))
+        with mock.patch("sys.stdout", io.StringIO()):          # `run()` akış vermeden çağırır
+            self.assertNotIn("gizli", web._shown_url("http://x:1", "gizli-token"))
 
 
 class StatusExtraTest(unittest.TestCase):

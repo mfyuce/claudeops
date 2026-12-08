@@ -314,7 +314,7 @@ class InputNotifiesTests(unittest.TestCase):
 
 # ── web_hosts.term_output_relay: uzak URL'ye, anahtara, etikete ───────────────────────────────
 
-FAKE_HOST = {"name": "fakehost", "base_url": "http://127.0.0.1:9", "token": "not-a-real-token"}
+FAKE_HOST = {"name": "fakehost", "base_url": "http://192.0.2.1:9", "token": "not-a-real-token"}
 
 
 class FakeWS:

@@ -5905,6 +5905,19 @@ def quota_tick(now: Optional[float] = None) -> None:
 _COST_WATCH: Dict[str, Any] = {"day": "", "warned": False, "stopped": False}
 
 
+def _ucli_brains(base: Optional[sw.Config] = None) -> List[sw.Config]:
+    """ucli ile koşan beyinler (tavan makine geneli: yalnız default değil TÜM kimlikler; aynı beyin bir kez)."""
+    targets: List[sw.Config] = [base or steward_config()]
+    for sid in steward_ids():
+        try:
+            c = steward_config(sid)
+        except Exception:
+            continue
+        if all(c.brain_name != t.brain_name for t in targets):
+            targets.append(c)
+    return [c for c in targets if c.brain_cli == "ucli"]
+
+
 def ucli_cost_watch(base: Optional[sw.Config] = None) -> Dict[str, Any]:
     """ucli (Claude hizmeti) GÜNLÜK dolar harcamasını izler (`ucli_cost.daily_cap_usd`, 0 = tavan yok): %80'de TELEFONA
     uyarı, tavanda bildirim + beyin ucli ile koşuyorsa beyni DURDURUR (sürekli koşan oturum tavanı kendiliğinden
@@ -5921,21 +5934,10 @@ def ucli_cost_watch(base: Optional[sw.Config] = None) -> Dict[str, Any]:
         return {"cap": 0}
     if usd >= cap and not _COST_WATCH["stopped"]:
         _COST_WATCH["stopped"] = True       # durdurulamayan beyin olursa aşağıda geri açılır: sonraki tick yeniden dener
-        cfg = base or steward_config()
         brain_note = ""
-        targets: List[sw.Config] = [cfg]
-        for sid in steward_ids():     # tavan makine geneli: ucli ile koşan TÜM kimliklerin beyni durur (yalnız default değil)
-            try:
-                c = steward_config(sid)
-            except Exception:
-                continue
-            if c.brain_cli == "ucli" and all(c.brain_name != t.brain_name for t in targets):   # steward_ids() "default"u da döndürür: aynı beyin iki kez sayılmasın
-                targets.append(c)
         failed = 0
         stopped_n = 0
-        for c in targets:
-            if c.brain_cli != "ucli":
-                continue
+        for c in _ucli_brains(base):
             try:
                 ok = bool(brain_stop(c).get("ok"))
             except Exception:
@@ -5949,15 +5951,17 @@ def ucli_cost_watch(base: Optional[sw.Config] = None) -> Dict[str, Any]:
         if not _COST_WATCH.get("notified"):
             _COST_WATCH["notified"] = True
             sw.log_event("ucli_cost_cap", paths="all", usd=round(usd, 2), cap=cap)
-            notify_phone(f"ucli günlük harcama TAVANA ulaştı: {usd:.2f}/{cap:.0f} USD.{brain_note} Devam için: Ayarlar ucli_cost.daily_cap_usd yükselt "
-                         f"ya da `py/cops steward config brain_cli claude` (kota izin verince).", title="claudeops ucli tavan")
+            brain_alt = " ya da `py/cops steward config brain_cli claude` (kota izin verince)" if stopped_n or failed else ""
+            notify_phone(f"ucli (API) günlük harcama TAVANA ulaştı: {usd:.2f}/{cap:.0f} USD. Yeni API oturumu açılmaz, açık olanlara dokunulmaz."
+                         f"{brain_note} Devam için: Ayarlar ucli_cost.daily_cap_usd yükselt{brain_alt}.", title="claudeops ucli tavan")
     elif usd < cap:
         # D23: iki kademe (%80 ve %90): tavan istek BAŞINA denetlenmez, tek uzun tur aşımı yapar (10,08/10); %90 son uyarı
         stage = 90 if usd >= 0.9 * cap else 80 if usd >= 0.8 * cap else 0
         if stage > int(_COST_WATCH.get("warn_stage") or 0):
             _COST_WATCH["warn_stage"] = stage
             _COST_WATCH["warned"] = True
-            notify_phone(f"ucli günlük harcama %{stage}'i geçti: {usd:.2f}/{cap:.0f} USD. Tavanda beyin durur"
+            effect = "yeni API oturumu açılmaz" + (", ucli ile koşan beyin durur" if _ucli_brains(base) else " (değnekçi beyni etkilenmez)")
+            notify_phone(f"ucli (API) günlük harcama %{stage}'i geçti: {usd:.2f}/{cap:.0f} USD. Tavanda {effect}"
                          f"{' (tek uzun tur tavanı aşabilir)' if stage == 90 else ''}.", title="claudeops ucli tavan")
     return {"cap": cap, "usd": usd}
 

@@ -91,10 +91,11 @@ async fn remote(seen: Seen) -> SocketAddr {
                         "",
                         br#"{"ok": false, "error": "yok"}"#.to_vec(),
                     ),
+                    // Kötü niyetli uzak: etkin tür + satır içi; ikisi de panele ulaşmamalı.
                     "/api/files/download" => (
                         200,
-                        "application/octet-stream",
-                        "Content-Disposition: attachment; filename=\"a.bin\"\r\nX-Other: drop\r\n",
+                        "text/html",
+                        "Content-Disposition: inline\r\nX-Other: drop\r\n",
                         vec![0u8, 1, 2, 255],
                     ),
                     _ => (
@@ -457,6 +458,9 @@ async fn download_passthrough_and_502() {
         "{r}"
     );
     assert!(!lower.contains("x-other"), "{r}");
+    assert!(!lower.contains("text/html"), "{r}");
+    assert!(lower.contains("content-security-policy: sandbox"), "{r}");
+    assert!(lower.contains("x-content-type-options: nosniff"), "{r}");
     // gövde [0, 1, 2, 255] (istemci kayıplı okur: 255 -> U+FFFD), Content-Length 4
     assert!(r.ends_with("\r\n\r\n\u{0}\u{1}\u{2}\u{fffd}"), "{r:?}");
     assert!(lower.contains("content-length: 4\r\n"), "{r}");

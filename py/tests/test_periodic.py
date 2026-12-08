@@ -229,6 +229,34 @@ class ChatBackupTest(_Tmp):
         r, _ = self._run_index(diff_rc=1, commit_rc=1)
         self.assertIn("INDEX git commit", r["msg"])
 
+    def test_failed_push_does_not_stop_other_remote(self):
+        """Bir remote reddederse (GitLab Free 10 GiB'de salt okunur) diğerine yine itilir; koşu hatalı kalır, manifest yazılmaz."""
+        self._setup_repo()
+        pushed = []
+
+        def fake_git(r, *a, **k):
+            if "push" in a:
+                name = a[a.index("push") + 2]
+                pushed.append(name)
+                return (1, "pre-receive hook declined") if name == "gitlab" else (0, "")
+            if a[0] == "rev-parse":
+                return 0, "abcdef1234567890\n"
+            if "ls-remote" in a:
+                return 0, "abcdef1234567890\tHEAD\n"
+            return 0, ""
+        st = {}
+        rems = {"gitlab": "git@gitlab.com:x/y.git", "origin": "u"}
+        with mock.patch.object(P, "_local_sources", return_value=self.srcs), \
+                mock.patch.object(P, "_private_remotes", return_value=(rems, [])), \
+                mock.patch.object(P, "_git", side_effect=fake_git), \
+                mock.patch.object(P, "_push_stepped", return_value=False):
+            r = P.run_chat_backup(self.cfg, True, st)
+        self.assertEqual(pushed, ["gitlab", "origin"])
+        self.assertFalse(r["ok"])
+        self.assertIn("push gitlab", r["msg"])
+        self.assertNotIn("push origin", r["msg"])
+        self.assertFalse((st.get("chat_backup") or {}).get("manifest"))
+
     def test_remote_pull_failure_visible_in_msg(self):
         repo = self._setup_repo()
         cfg = dict(self.cfg, remote_pull={"yuhem": "shell_yuhem"})

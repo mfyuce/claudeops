@@ -39,6 +39,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import shlex
@@ -4845,6 +4846,19 @@ def _ticket_file_headers(filename: str, image_ok: bool = False) -> Dict[str, str
             "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 
+def _shown_url(base: str, token: str, stream=None) -> str:
+    """Açılışta basılan panel adresi. Token yalnız terminale: servis günlüğüne/dosyaya yazılmaz."""
+    if (stream or sys.stdout).isatty():
+        return f"{base}/?token={token}"
+    return f"{base}/?token=<{TOKEN_FILE} içeriği>"
+
+
+def _remote_download_headers(filename: str) -> Dict[str, str]:
+    """Uzak host indirmesi: gövde panelin kökeninde sunulur, bu yüzden türü/dispozisyonu uzak taraf SEÇEMEZ."""
+    return {"Content-Type": "application/octet-stream", "Content-Disposition": _content_disposition(filename or "download"),
+            "Content-Security-Policy": "sandbox", "X-Content-Type-Options": "nosniff"}
+
+
 def _serve_desktop_viewer(handler: "_Handler", asset: str = "viewer.js") -> None:
     """`/desktop/viewer.js` — uzakgoz daemon'unun `/viewer.js` dosyasını (tarayıcı tarafı tek kaynak) panele sunar.
     Daemon yalnız 127.0.0.1'e bağlı; token kontrolü `do_GET`'teki `_authorized()` ile burada (çağrıdan önce) yapılır."""
@@ -5363,7 +5377,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         extra: Dict[str, str] = {}
         if by_token and not by_cookie:
-            extra["Set-Cookie"] = f"{extensions.COOKIE_NAME}={extensions.cookie_value(self.token)}; Path=/; HttpOnly; SameSite=Strict"
+            extra["Set-Cookie"] = extensions.set_cookie_header(self.token, self.headers)
         extensions.dispatch(route, extensions.RouteRequest(self, method, path, extra))
 
     def _unauthorized(self):
@@ -5448,7 +5462,7 @@ class _Handler(BaseHTTPRequestHandler):
             self._json(_err(lang, "path_required"), status=400)
             return
         if host != LOCAL_HOST_NAME:
-            body, status, headers, err_msg = web_hosts.proxy_get_raw(
+            body, status, _, err_msg = web_hosts.proxy_get_raw(
                 web_hosts.FILE_DOWNLOAD_PATH, host, {"name": name, "lang": lang, "path": fpath}
             )
             if err_msg is not None:
@@ -5456,12 +5470,10 @@ class _Handler(BaseHTTPRequestHandler):
                 return
             try:
                 self.send_response(status)
-                if ticket_mode:
-                    for hk, hv in _ticket_file_headers(os.path.basename(fpath), image_ok=(qs.get("img") or [""])[0] == "1").items():
-                        self.send_header(hk, hv)
-                else:
-                    for hk, hv in (headers or {}).items():
-                        self.send_header(hk, hv)
+                own = _ticket_file_headers(os.path.basename(fpath), image_ok=(qs.get("img") or [""])[0] == "1") \
+                    if ticket_mode else _remote_download_headers(os.path.basename(fpath))
+                for hk, hv in own.items():
+                    self.send_header(hk, hv)
                 self.send_header("Content-Length", str(len(body or b"")))
                 self._ext_own_csp = ticket_mode    # bilet kipi kendi CSP'sini (sandbox) koydu: ikinci/çelişen CSP+XFO eklenmez
                 self.end_headers()
@@ -5583,7 +5595,7 @@ class _Handler(BaseHTTPRequestHandler):
             from .. import authz as _az
             pr = getattr(self, "_cur_principal", None)
             if not _az.has_authenticator() or (pr is not None and pr.has_role("admin")):
-                self.send_header("Set-Cookie", f"{extensions.COOKIE_NAME}={extensions.cookie_value(self.token)}; Path=/; HttpOnly; SameSite=Strict")
+                self.send_header("Set-Cookie", extensions.set_cookie_header(self.token, self.headers))
             self.end_headers()
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, OSError) as e:
@@ -7143,7 +7155,7 @@ def run(args) -> int:
             print(f"✗ tünel kurulamadı: {_tunnel_err} — log: {TUNNEL_LOG}")
             _terminate_tunnel()
             return 1
-        print(f"  tünel  →  {tunnel_url}/?token={token}")
+        print(f"  tünel  →  {_shown_url(tunnel_url, token)}")
 
     _Handler.token = token
     web_ws.start_broadcaster(_status_payload)  # tek broadcaster daemon thread'i, süreç ömrü boyunca bir kez
@@ -7184,8 +7196,7 @@ def run(args) -> int:
         if tunnel_proc is not None:
             _terminate_tunnel()      # bind hatasında tünel yetim kalıp başka süreci dışarı açmasın
         return 1
-    url = f"http://{args.host}:{args.port}/?token={token}"
-    print(f"claudeops web  →  {url}")
+    print(f"claudeops web  →  {_shown_url(f'http://{args.host}:{args.port}', token)}")
     print(f"  token dosyası: {TOKEN_FILE} (chmod 600)")
     print("  ⚠ Bu token'ı KİMSEYLE paylaşma — panele/API'ye erişen herkes senin CLI")
     print("    session'larını (ve arkalarındaki provider hesabını) sürebilir; çoğu")

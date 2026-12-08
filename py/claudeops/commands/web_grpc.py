@@ -48,6 +48,7 @@ from typing import Any, Callable, Dict, Iterator, Optional
 import grpc
 
 from .. import authz
+from .. import upstream_guard
 from . import web_ws
 from ..proto import host_bridge_pb2 as pb2
 from ..proto import host_bridge_pb2_grpc as pb2_grpc
@@ -378,11 +379,15 @@ def _check_grpc_host(host: str, port: int) -> None:
 
 
 def _channel_for(grpc_url: str) -> grpc.Channel:
+    parsed = urllib.parse.urlsplit(grpc_url)
+    # Loopback yönlendirme: önbellekteki kanalda da HER çağrıda bakılır (port boşalınca başka hesap alabilir).
+    why = upstream_guard.refusal(parsed.hostname or "", parsed.port or (443 if parsed.scheme == "https" else 80))
+    if why:
+        raise OSError(f"blocked: {parsed.hostname}:{parsed.port} {why}")
     with _channel_lock:
         ch = _channels.get(grpc_url)
         if ch is not None:
             return ch
-        parsed = urllib.parse.urlsplit(grpc_url)
         _check_grpc_host(parsed.hostname or "", parsed.port or (443 if parsed.scheme == "https" else 80))
         target = f"{parsed.hostname}:{parsed.port or (443 if parsed.scheme == 'https' else 80)}"
         if parsed.scheme == "https":

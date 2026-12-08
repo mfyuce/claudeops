@@ -34,6 +34,7 @@ class CostWatch(unittest.TestCase):
         with self._state(8.5):
             ws.ucli_cost_watch(self.cfg); ws.ucli_cost_watch(self.cfg)
         self.assertEqual((len(self.sent), self.stops), (1, []))
+        self.assertIn("beyin durur", self.sent[0])
 
     def test_second_warning_at_90_once(self):
         """D23: %80 ve %90 ayrı kademeli uyarı; her biri bir kez."""
@@ -61,6 +62,11 @@ class CostWatch(unittest.TestCase):
         with self._state(11):
             ws.ucli_cost_watch(self.cfg)
         self.assertEqual((len(self.sent), self.stops), (1, []))
+        self.assertNotIn("brain_cli", self.sent[0])           # beyin API kullanmıyor: öyle bir öneri yok
+        ws._COST_WATCH.update(cap=None)
+        with self._state(8.5):
+            ws.ucli_cost_watch(self.cfg)
+        self.assertIn("beyni etkilenmez", self.sent[-1])
 
     def test_raising_cap_rearms_watch(self):
         with self._state(10.5, 10.0):

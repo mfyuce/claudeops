@@ -992,6 +992,7 @@ def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> 
                 warns.append(f"{len(bad)} veritabanı/büyük ikili ham yedeğe yüklenemedi: {next(iter(bad.values()))}"[:160])
     for g in sorted(remotes):
         stats["days"].setdefault(g, {})
+    push_err: List[str] = []           # reddeden remote diğer remote'u/grubu durdurmaz (ör. GitLab depo boyutu sınırı)
     for g, days in sorted(stats["days"].items()):
         if g not in remotes:
             continue
@@ -1048,12 +1049,14 @@ def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> 
             if rc != 0 and _push_stepped(repo, name, rems[name]):
                 rc = 0
             if rc != 0:
-                res.update(ok=False, msg=f"{g} push {name}: " + out[-200:])
-                return res
+                push_err.append(f"{g} push {name}: " + out[-200:])
+                continue
             rc, out = _git(repo, *_gh_cred(rems[name]), "ls-remote", name, "HEAD")
             if rc != 0 or not out.startswith(head[:12]):
-                res.update(ok=False, msg=f"{g} ls-remote {name} eşleşmedi")
-                return res
+                push_err.append(f"{g} ls-remote {name} eşleşmedi")
+    if push_err:                       # manifest yazılmaz: sonraki koşu yeniden dener
+        res.update(ok=False, msg="; ".join(push_err))
+        return res
     done = {e["src"]: sigs[e["src"]] for e in plan["changed"] if e["src"] in sigs}
     for k, v in (plan.get("marks") or {}).items():       # zaten yedekli (değişmemiş) hedefler için işareti geriye dönük yaz
         if int(manifest.get(k, "0") or 0) < int(v):

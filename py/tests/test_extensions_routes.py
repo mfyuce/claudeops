@@ -85,6 +85,14 @@ class Routes(unittest.TestCase):
         run(h)
         self.assertTrue(h.unauth)
 
+    def test_cookie_is_secure_only_for_https_clients(self):
+        h = H(f"/zz/a?token={TOKEN}", {"X-Forwarded-Proto": "https"})
+        run(h)
+        self.assertIn("; Secure", h.sent["Set-Cookie"])
+        h = H(f"/zz/a?token={TOKEN}")
+        run(h)
+        self.assertNotIn("Secure", h.sent["Set-Cookie"])        # yerel http: Secure çerez geri gönderilmezdi
+
     def test_token_sets_cookie_cookie_then_works(self):
         h = H(f"/zz/a?token={TOKEN}")
         run(h)

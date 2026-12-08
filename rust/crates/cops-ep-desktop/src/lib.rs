@@ -6,6 +6,9 @@ use cops_auth::Token;
 use cops_proxy::gate::{
     RouteHook, RouteRequest, RouteResponse, Upgrade, UpgradeHook, WsIo, WsSession,
 };
+use cops_proxy::upstream_guard::Guard;
+use std::net::{Ipv4Addr, SocketAddr};
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -24,16 +27,27 @@ const NO_DAEMON_WS: &str = "remote desktop daemon calismiyor - once /api/desktop
 /// `(port, daemon token)`; çalışan daemon yoksa `None` (Python `current_port()`/`current_token()` yoksa).
 pub type Daemon = Arc<dyn Fn() -> Option<(u16, String)> + Send + Sync>;
 
-/// Üretim: `remote_desktop.pid` (`<pid> <port>`) + `remote_desktop.token`; pid canlı VE `argv[0]` tabanı uzakgoz/screenshare.
+/// Üretim: `remote_desktop.pid` (`<pid> <port>`) + `remote_desktop.token`; pid canlı, süreç bizim (ya da root'un) VE
+/// `argv[0]` tabanı uzakgoz/screenshare.
 pub fn daemon_from_files(state_dir: PathBuf, proc_root: PathBuf) -> Daemon {
     Arc::new(move || read_daemon(&state_dir, &proc_root))
 }
 
 pub fn read_daemon(state_dir: &Path, proc_root: &Path) -> Option<(u16, String)> {
+    read_daemon_as(state_dir, proc_root, Guard::system().uid)
+}
+
+/// Bayat pid dosyasındaki numarayı başka hesabın aynı adlı süreci almış olabilir: viewer.js panel sayfasında koşar.
+fn read_daemon_as(state_dir: &Path, proc_root: &Path, me: Option<u32>) -> Option<(u16, String)> {
     let raw = std::fs::read_to_string(state_dir.join("remote_desktop.pid")).ok()?;
     let mut it = raw.split_whitespace();
     let (pid, port): (u32, u16) = (it.next()?.parse().ok()?, it.next()?.parse().ok()?);
-    let argv = std::fs::read(proc_root.join(pid.to_string()).join("cmdline")).ok()?;
+    let proc_dir = proc_root.join(pid.to_string());
+    let owner = std::fs::metadata(&proc_dir).ok()?.uid();
+    if owner != me? && owner != 0 {
+        return None;
+    }
+    let argv = std::fs::read(proc_dir.join("cmdline")).ok()?;
     let argv0 = String::from_utf8_lossy(argv.split(|b| *b == 0).next().unwrap_or(&[])).into_owned();
     let base = argv0.rsplit('/').next().unwrap_or("");
     if !DAEMON_NAMES.contains(&base) {
@@ -57,7 +71,10 @@ fn json_err(status: u16, msg: &str) -> RouteResponse {
 /// `urllib.request.urlopen("http://127.0.0.1:<port>/<asset>?token=<t>")` (5 sn, 200 dışı = hata, en çok 2 MB gövde).
 async fn fetch_asset(port: u16, token: &str, asset: &str) -> Option<Vec<u8>> {
     let work = async {
-        let mut s = TcpStream::connect(("127.0.0.1", port)).await.ok()?;
+        let mut s = Guard::system()
+            .connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
+            .await
+            .ok()?;
         let req = format!("GET /{asset}?token={token} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
         s.write_all(req.as_bytes()).await.ok()?;
         let mut buf = Vec::new();
@@ -179,9 +196,10 @@ impl UpgradeHook for WsDesktopHook {
                     body: NO_DAEMON_WS.as_bytes().to_vec(),
                 });
             };
+            let guard = Guard::system();
             let conn = tokio::time::timeout(
                 Duration::from_secs(5),
-                TcpStream::connect(("127.0.0.1", port)),
+                guard.connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port))),
             )
             .await;
             let Ok(Ok(mut up)) = conn else {
@@ -303,6 +321,15 @@ mod tests {
         std::fs::write(state.join("remote_desktop.token"), "tok\n").unwrap();
         std::fs::write(proc_.join("42/cmdline"), b"/x/bin/uzakgoz\x008877\x00").unwrap();
         assert_eq!(read_daemon(&state, &proc_), Some((8877, "tok".into())));
+        let me = Guard::system().uid.unwrap();
+        if me != 0 {
+            assert_eq!(
+                read_daemon_as(&state, &proc_, Some(me + 1)),
+                None,
+                "doğru ad, yanlış sahip"
+            );
+        }
+        assert_eq!(read_daemon_as(&state, &proc_, None), None, "uid okunamadı");
         std::fs::write(proc_.join("42/cmdline"), b"/usr/bin/python3\0").unwrap();
         assert_eq!(read_daemon(&state, &proc_), None, "pid yeniden kullanılmış");
         std::fs::write(proc_.join("42/cmdline"), b"uzakgoz\0").unwrap();

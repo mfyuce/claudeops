@@ -13,6 +13,7 @@
 //! ya da komut satırı adı (`python3 -m claudeops web` başka bir kopya da olabilir) bunu kanıtlamaz. Bulunamayan, başka
 //! kullanıcının ya da okunamayan dinleyici "bizim değil" sayılır (kapalı yön).
 
+use cops_proxy::upstream_guard::{accepts, parse_hex_addr};
 use std::net::{IpAddr, Ipv4Addr, Ipv6Addr, SocketAddr, SocketAddrV4};
 use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
@@ -121,35 +122,6 @@ impl Net for RealNet {
 
     fn owner(&self, a: SocketAddr) -> PortOwner {
         port_owner(&self.proc_root, self.uid, a)
-    }
-}
-
-/// `/proc/net/tcp` adres alanı (`0100007F:1F90`): çekirdek her 32 bitlik sözcüğü konak bayt sırasıyla yazar.
-fn parse_hex_addr(s: &str) -> Option<(IpAddr, u16)> {
-    let (ip, port) = s.split_once(':')?;
-    let port = u16::from_str_radix(port, 16).ok()?;
-    let word = |w: &str| u32::from_str_radix(w, 16).ok().map(u32::to_ne_bytes);
-    match ip.len() {
-        8 => Some((IpAddr::V4(Ipv4Addr::from(word(ip)?)), port)),
-        32 => {
-            let mut b = [0u8; 16];
-            for i in 0..4 {
-                b[i * 4..i * 4 + 4].copy_from_slice(&word(ip.get(i * 8..i * 8 + 8)?)?);
-            }
-            Some((IpAddr::V6(Ipv6Addr::from(b)), port))
-        }
-        _ => None,
-    }
-}
-
-/// `a`'ya gelen bağlantıyı kabul eden dinleyici adresi mi.
-fn accepts(local: IpAddr, a: IpAddr) -> bool {
-    let a = a.to_canonical();
-    match local {
-        IpAddr::V4(l) => l.is_unspecified() || IpAddr::V4(l) == a,
-        IpAddr::V6(l) => {
-            l.is_unspecified() || IpAddr::V6(l) == a || IpAddr::V6(l).to_canonical() == a
-        }
     }
 }
 

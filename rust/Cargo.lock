@@ -422,6 +422,7 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "cops-auth",
+ "cops-proxy",
  "futures-util",
  "http",
  "http-body-util",
@@ -553,6 +554,7 @@ dependencies = [
  "serde_json",
  "tempfile",
  "tokio",
+ "tower-service",
 ]
 
 [[package]]

@@ -275,6 +275,12 @@ def cookie_value(token: str) -> str:
     return hmac.new(token.encode("utf-8"), b"claudeops-ext-session", hashlib.sha256).hexdigest()
 
 
+def set_cookie_header(token: str, headers: Any) -> str:
+    """`cops_ext` Set-Cookie değeri; istemci https ile geldiyse (tünelin `X-Forwarded-Proto`su) `Secure`."""
+    https = (headers.get("X-Forwarded-Proto") or "").split(",")[0].strip().lower() == "https"
+    return f"{COOKIE_NAME}={cookie_value(token)}; Path=/; HttpOnly; SameSite=Strict" + ("; Secure" if https else "")
+
+
 def cookie_ok(cookie_header: str, token: str) -> bool:
     if not token or not cookie_header:
         return False

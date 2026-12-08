@@ -679,6 +679,7 @@ async fn panel_paths_and_unknown_cookies_stay_on_the_panel() {
         "/v1/models",
         "/desktop/viewer.js",
         "/readlist/x",
+        "/reader/?fs=1&file-url=/readfile/bilet/a.pdf",
         "/assets/a.js",
     ] {
         let r = raw(p, &get(path, &format!("Cookie: {auth}; cops_app=gw\r\n"))).await;

@@ -13,6 +13,7 @@ pub mod mount;
 pub mod resources;
 pub mod routes;
 pub mod stats;
+pub mod upstream_guard;
 pub mod ws_ticket;
 
 use bytes::Bytes;
@@ -23,7 +24,7 @@ use hyper::header::{
     CONTENT_LENGTH, CONTENT_TYPE, COOKIE, LOCATION, SET_COOKIE, UPGRADE,
 };
 use hyper::{Request, Response, StatusCode};
-use hyper_util::client::legacy::{connect::HttpConnector, Client};
+use hyper_util::client::legacy::Client;
 use hyper_util::rt::{TokioExecutor, TokioIo};
 use std::net::SocketAddr;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -137,7 +138,7 @@ pub struct Proxy {
     dist: Option<std::path::PathBuf>,
     front: Option<Arc<front::FrontSecret>>,
     version: Option<String>,
-    client: Client<HttpConnector, Body>,
+    client: Client<upstream_guard::Connector, Body>,
 }
 
 fn strip_hop(h: &mut hyper::HeaderMap, keep_upgrade: bool) {
@@ -625,7 +626,9 @@ pub async fn internal_get(
     let secret = HeaderValue::from_str(&front.current()?).ok()?;
     let client: Client<_, http_body_util::Empty<Bytes>> = Client::builder(TokioExecutor::new())
         .pool_max_idle_per_host(0)
-        .build_http();
+        .build(upstream_guard::Connector::new(
+            upstream_guard::Guard::system(),
+        ));
     let req = Request::get(format!("http://{upstream}{path_and_query}"))
         .header("x-cops-front", secret)
         .body(http_body_util::Empty::new())
@@ -657,7 +660,9 @@ pub async fn internal_post(
     let secret = HeaderValue::from_str(&front.current()?).ok()?;
     let client: Client<_, http_body_util::Full<Bytes>> = Client::builder(TokioExecutor::new())
         .pool_max_idle_per_host(0)
-        .build_http();
+        .build(upstream_guard::Connector::new(
+            upstream_guard::Guard::system(),
+        ));
     let req = Request::post(format!("http://{upstream}{path}"))
         .header("x-cops-front", secret)
         .header(CONTENT_TYPE, "application/json")
@@ -752,7 +757,9 @@ impl Proxy {
     pub fn new(upstream: SocketAddr) -> Arc<Self> {
         let client = Client::builder(TokioExecutor::new())
             .pool_max_idle_per_host(0)
-            .build_http();
+            .build(upstream_guard::Connector::new(
+                upstream_guard::Guard::system(),
+            ));
         Arc::new(Proxy {
             table_latch: Latch::default(),
             mounts_latch: Latch::default(),
@@ -1615,7 +1622,9 @@ impl Proxy {
     pub fn with_secret(upstream: SocketAddr, secret: &str) -> Arc<Self> {
         let client = Client::builder(TokioExecutor::new())
             .pool_max_idle_per_host(0)
-            .build_http();
+            .build(upstream_guard::Connector::new(
+                upstream_guard::Guard::system(),
+            ));
         Arc::new(Proxy {
             table_latch: Latch::default(),
             mounts_latch: Latch::default(),

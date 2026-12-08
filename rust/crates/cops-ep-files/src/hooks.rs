@@ -219,7 +219,12 @@ impl RouteHook for ReadfileHook {
 pub struct TicketHook(pub Arc<FilesCfg>);
 
 impl TicketHook {
-    fn serve(cfg: &FilesCfg, view: &RequestView, body: &[u8]) -> Option<RouteResponse> {
+    fn serve(
+        cfg: &FilesCfg,
+        view: &RequestView,
+        body: &[u8],
+        https: bool,
+    ) -> Option<RouteResponse> {
         if signed_forward(view) || body.len() > BODY_PASS_ABOVE {
             return None;
         }
@@ -268,8 +273,9 @@ impl TicketHook {
                 (
                     "Set-Cookie".into(),
                     format!(
-                        "{}={cookie}; Path=/; HttpOnly; SameSite=Strict",
-                        cops_auth::COOKIE_NAME
+                        "{}={cookie}; Path=/; HttpOnly; SameSite=Strict{}",
+                        cops_auth::COOKIE_NAME,
+                        if https { "; Secure" } else { "" }
                     ),
                 ),
             ],
@@ -292,7 +298,7 @@ impl RouteHook for TicketHook {
         let cfg = self.0.clone();
         Box::pin(async move {
             let b = req.body.ok()?;
-            tokio::task::spawn_blocking(move || TicketHook::serve(&cfg, &req.view, &b))
+            tokio::task::spawn_blocking(move || TicketHook::serve(&cfg, &req.view, &b, req.https))
                 .await
                 .ok()
                 .flatten()

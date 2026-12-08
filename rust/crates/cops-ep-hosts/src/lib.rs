@@ -23,6 +23,43 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
+/// `web._remote_download_headers`: uzak gövde panelin kökeninde sunulur, türünü ve dispozisyonunu uzak taraf SEÇEMEZ.
+fn download_headers(filename: &str) -> Vec<(String, String)> {
+    let filename = if filename.is_empty() {
+        "download"
+    } else {
+        filename
+    };
+    let ascii: String = filename
+        .chars()
+        .map(|c| match c {
+            '"' | '\\' => '_',
+            ' '..='~' => c,
+            _ => '_',
+        })
+        .collect();
+    let encoded: String = filename
+        .bytes()
+        .map(|b| match b {
+            b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' | b'/' => {
+                char::from(b).to_string()
+            }
+            _ => format!("%{b:02X}"),
+        })
+        .collect();
+    [
+        ("Content-Type", "application/octet-stream".to_string()),
+        (
+            "Content-Disposition",
+            format!("attachment; filename=\"{ascii}\"; filename*=UTF-8''{encoded}"),
+        ),
+        ("Content-Security-Policy", "sandbox".to_string()),
+        ("X-Content-Type-Options", "nosniff".to_string()),
+    ]
+    .map(|(k, v)| (k.to_string(), v))
+    .into()
+}
+
 /// Durum dizininde bu dosya varsa copsd B3a uçlarını kaydeder (D2a `front_status_local` kalıbı).
 pub const ACTIVATION_FILE: &str = "front_hosts_local";
 /// Enterprise imzalı iletim dosyaları (`claudeops_enterprise/fwd`): biri varsa Python imzalayabilir ya da strict reddedebilir.
@@ -161,6 +198,11 @@ impl RemoteHook {
             .collect();
         let path = self.ep.path();
         if self.ep.raw() {
+            let file = plan
+                .query
+                .iter()
+                .find(|(k, _)| k == "path")
+                .map_or("", |(_, v)| v.rsplit('/').next().unwrap_or_default());
             return Some(
                 match self
                     .cfg
@@ -170,16 +212,7 @@ impl RemoteHook {
                 {
                     Ok(r) => RouteResponse {
                         status: r.status,
-                        headers: r
-                            .headers
-                            .iter()
-                            .map(|(k, v)| {
-                                (
-                                    k.as_str().to_string(),
-                                    String::from_utf8_lossy(v.as_bytes()).into_owned(),
-                                )
-                            })
-                            .collect(),
+                        headers: download_headers(file),
                         body: r.body.to_vec(),
                     },
                     // `_handle_files_download`: her hata 502 `{"ok": false, "error": <mesaj>}`
@@ -252,5 +285,22 @@ impl RouteHook for RemoteHook {
 
     fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(self.run(view))
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    /// Beklenen değerler Python `web._content_disposition` çıktısıdır.
+    #[test]
+    fn disposition_matches_python() {
+        let value = |name| super::download_headers(name)[1].1.clone();
+        assert_eq!(
+            value("rapor ç \"1\"\\2~%.html"),
+            "attachment; filename=\"rapor _ _1__2~%.html\"; filename*=UTF-8''rapor%20%C3%A7%20%221%22%5C2~%25.html"
+        );
+        assert_eq!(
+            value(""),
+            "attachment; filename=\"download\"; filename*=UTF-8''download"
+        );
     }
 }

@@ -195,6 +195,7 @@ async fn secret_body_never_goes_to_plain_http_and_dns_loopback_is_blocked() {
         let mut c = HostClient::new(Connector {
             resolver: counting_resolver(f.addr, calls.clone()),
             tls: None,
+            ..Default::default()
         });
         c.timeouts = timeouts();
         let port = f.addr.port();

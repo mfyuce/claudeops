@@ -190,3 +190,27 @@ async fn stalled_probe_turn_is_cancelled_and_the_prober_keeps_probing() {
     })
     .await
 }
+
+/// Loopback yönlendirme portunu başka hesap dinliyorsa uzak panel token'ı ona gitmez (güvenlik V1 sınıfı).
+#[tokio::test]
+async fn loopback_listener_of_another_account_is_refused() {
+    use cops_hosts::endpoint::Endpoint;
+    use cops_hosts::net::Connector;
+    use cops_proxy::upstream_guard::Guard;
+    let me = Guard::system().uid.unwrap();
+    if me == 0 {
+        return;
+    }
+    let l = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let ep = Endpoint::parse(&format!("http://{}", l.local_addr().unwrap())).unwrap();
+    assert!(Connector::default().tcp(&ep).await.is_ok());
+    let other = Connector {
+        local: Guard {
+            uid: Some(me + 1),
+            ..Guard::system()
+        },
+        ..Default::default()
+    };
+    let err = other.tcp(&ep).await.unwrap_err();
+    assert_eq!(err.kind(), std::io::ErrorKind::PermissionDenied);
+}

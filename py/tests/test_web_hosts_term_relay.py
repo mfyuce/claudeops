@@ -23,7 +23,7 @@ from claudeops.commands import web_hosts  # noqa: E402
 
 import urllib.parse  # noqa: E402
 
-FAKE_HOST = {"name": "fakehost", "base_url": "http://127.0.0.1:9", "token": "not-a-real-token"}
+FAKE_HOST = {"name": "fakehost", "base_url": "http://192.0.2.1:9", "token": "not-a-real-token"}
 KEY = ("fakehost", "s1", "en", False)       # (host, name, lang, lite)
 LITE_KEY = ("fakehost", "s1", "en", True)
 

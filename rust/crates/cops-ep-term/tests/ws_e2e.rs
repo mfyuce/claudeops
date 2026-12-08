@@ -492,9 +492,19 @@ async fn tickets_are_single_use_bound_and_expire() {
     );
     r.write_token(TOKEN);
     // Python'un verdiği bilet (iç uç): kimliksiz geçerli olan kabul, kişiye bağlı ve geçersiz red
-    assert!(connect(&q("py-valid")).await.is_ok());
-    assert_eq!(connect(&q("py-human")).await.err(), Some(401));
-    assert_eq!(connect(&q("py-bad")).await.err(), Some(401));
+    // `token_urlsafe(24)` biçimi: 32 karakter.
+    let py = |tag: &str| format!("{tag:x<32}");
+    assert!(connect(&q(&py("py-valid"))).await.is_ok());
+    assert_eq!(connect(&q(&py("py-human"))).await.err(), Some(401));
+    assert_eq!(connect(&q(&py("py-bad"))).await.err(), Some(401));
+    // biçimsiz bilet kimliksiz istemcinin Python'a iç çağrı yaptırmasına yaramaz
+    for bad in [
+        "bicimsiz".to_string(),
+        py("bicimsiz") + "x",
+        py("bicimsiz."),
+    ] {
+        assert_eq!(connect(&q(&bad)).await.err(), Some(401), "{bad}");
+    }
     let consumed: Vec<String> = r
         .seen
         .lock()
@@ -509,6 +519,10 @@ async fn tickets_are_single_use_bound_and_expire() {
         !consumed
             .iter()
             .any(|c| c.contains(&old) || c.contains(&other)),
+        "{consumed:?}"
+    );
+    assert!(
+        !consumed.iter().any(|c| c.contains("bicimsiz")),
         "{consumed:?}"
     );
     assert!(
