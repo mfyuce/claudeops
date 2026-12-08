@@ -6,8 +6,8 @@ from types import SimpleNamespace
 import io
 from unittest import mock
 
-from claudeops import authz, hosts as hosts_mod
-from claudeops.commands import web_hosts
+from claudeops import authz, hosts as hosts_mod, upstream_guard
+from claudeops.commands import web_grpc, web_hosts
 
 SEEN = []
 
@@ -98,6 +98,35 @@ class OutboundSignerTest(_ServerBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class LoopbackListenerGuardTest(_ServerBase):
+    """Güvenlik V1 (Python yanı): loopback portunu başka hesap dinliyorsa token'lı istek hiç gitmez."""
+
+    def _foreign(self):
+        return mock.patch.object(upstream_guard.os, "getuid", return_value=upstream_guard.os.getuid() + 1)
+
+    def test_own_listener_is_allowed(self):
+        self.assertIsNone(upstream_guard.refusal("127.0.0.1", self.srv.server_address[1]))
+        self.assertIsNone(upstream_guard.refusal("10.0.0.5", 1))
+
+    def test_http_to_foreign_listener_sends_nothing(self):
+        SEEN.clear()
+        url = f"http://127.0.0.1:{self.srv.server_address[1]}/api/status?token=gizli"
+        with self._foreign():
+            status, body, err = web_hosts._http_json("GET", url, None, 5.0)
+        self.assertEqual((status, body), (0, None))
+        self.assertIn("blocked", err)
+        self.assertEqual(SEEN, [])
+
+    def test_ws_and_grpc_to_foreign_listener_are_refused(self):
+        port = self.srv.server_address[1]
+        with self._foreign(), mock.patch.object(web_hosts, "ws_connect") as ws:
+            with self.assertRaises(OSError):
+                web_hosts._guarded_ws_connect(f"ws://127.0.0.1:{port}/ws?token=gizli")
+            with self.assertRaises(OSError):
+                web_grpc._channel_for(f"http://127.0.0.1:{port}")
+        ws.assert_not_called()
 
 
 class RemoteDownloadHeadersTest(unittest.TestCase):

@@ -42,6 +42,7 @@ from websockets.sync.client import connect as ws_connect
 from . import web_grpc
 from ..atomic_json import LockError
 from .. import hosts as hosts_mod
+from .. import upstream_guard
 from ..diaglog import diag_log
 from ..hosts import LOCAL_HOST_NAME
 from ..settings import load_settings
@@ -246,8 +247,14 @@ class _BlockedPeer(OSError):
 def _check_peer(conn: http.client.HTTPConnection) -> None:
     """Bağlantı KURULDUKTAN sonra gerçek karşı IP'yi denetler (kayıt-anı denetimi DNS adlarında yetmez: ad sonradan
     loopback/link-local'a çözülebilir; çözümleme hatasında da fail-open yok, çünkü denetim bağlanılan IP'dedir).
-    IP literalleri kayıt anında denetlendi ve değişemez, bu yüzden yalnız DNS adlarına uygulanır."""
+    IP literalleri kayıt anında denetlendi ve değişemez, bu yüzden DNS denetimi yalnız adlara uygulanır; loopback
+    literalinde ise portu kimin dinlediğine bakılır (`upstream_guard`)."""
     if not hosts_mod.hostname_is_dns_name(conn.host):
+        try:
+            _check_listener(conn.sock)
+        except _BlockedPeer:
+            conn.close()
+            raise
         return
     try:
         peer = conn.sock.getpeername()[0]
@@ -258,6 +265,17 @@ def _check_peer(conn: http.client.HTTPConnection) -> None:
             conn.close()
         finally:
             raise _BlockedPeer(f"blocked: {conn.host} resolved to a loopback/link-local/unspecified address ({peer})")
+
+
+def _check_listener(sock: Any) -> None:
+    """Loopback bağlantısında tek bayt göndermeden önce dinleyicinin hesabını doğrular."""
+    try:
+        host, port = sock.getpeername()[:2]
+    except (AttributeError, OSError) as e:
+        raise _BlockedPeer(f"blocked: peer address unavailable ({e})")
+    why = upstream_guard.refusal(host, port)
+    if why:
+        raise _BlockedPeer(f"blocked: {host}:{port} {why}")
 
 
 class _GuardedHTTPConnection(http.client.HTTPConnection):
@@ -279,20 +297,24 @@ def _conn_cls_for(scheme: str) -> type:
 def _guarded_ws_connect(url: str, open_timeout: float = 10.0, **kw: Any) -> Any:
     """`ws_connect` + bağlantı ANI peer denetimi (#36): DNS adı için soket önce burada açılır, karşı IP engelliyse
     (loopback/link-local/unspecified) el sıkışmadan reddedilir; sonra hazır soket `sock=` ile verilir. IP literalleri
-    kayıt anında denetlendi, olduğu gibi geçer."""
+    kayıt anında denetlendi; loopback literalinde dinleyicinin hesabı doğrulanır."""
     import socket as _socket
     # Varsayılan close_timeout 10 sn: web_ws kapanışta istemci EOF'unu beklediği için her stop() 10 sn takılıyordu.
     kw.setdefault("close_timeout", 1.5)
     parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ""
-    if not host or not hosts_mod.hostname_is_dns_name(host):
+    dns = bool(host) and hosts_mod.hostname_is_dns_name(host)
+    if not dns and not upstream_guard.is_loopback(host):
         return ws_connect(url, open_timeout=open_timeout, **kw)
     port = parts.port or (443 if parts.scheme == "wss" else 80)
     sock = _socket.create_connection((host, port), timeout=open_timeout)
     try:
-        peer = sock.getpeername()[0]
-        if hosts_mod.ip_is_blocked(peer):
-            raise _BlockedPeer(f"blocked: {host} resolved to a loopback/link-local/unspecified address ({peer})")
+        if dns:
+            peer = sock.getpeername()[0]
+            if hosts_mod.ip_is_blocked(peer):
+                raise _BlockedPeer(f"blocked: {host} resolved to a loopback/link-local/unspecified address ({peer})")
+        else:
+            _check_listener(sock)
         return ws_connect(url, sock=sock, open_timeout=open_timeout, **kw)
     except BaseException:
         sock.close()

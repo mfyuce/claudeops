@@ -40,7 +40,8 @@ class PeerGuardTest(unittest.TestCase):
         connect_to("box.lan.example", "192.168.1.20")
 
     def test_ip_literal_is_not_rechecked(self):
-        connect_to("127.0.0.1", "127.0.0.1")    # literal: kayıt anında denetlenir (test sunucuları vb.)
+        with mock.patch.object(web_hosts.upstream_guard, "refusal", return_value=None):   # dinleyici hesabı ayrı denetim
+            connect_to("127.0.0.1", "127.0.0.1")    # literal: kayıt anında denetlenir (test sunucuları vb.)
 
     def test_helpers(self):
         self.assertTrue(hosts.ip_is_blocked("fe80::1%eth0"))

@@ -224,6 +224,8 @@ DEFS["commands/web_hosts.py"] = [
     ok("_BlockedPeer", "net.rs::blocked_error", f"{_DNS_REST} {_DNS_WS}"),
     ok("_check_peer", "net.rs::Connector::tcp", f"{_DNS_REST} {_DNS_WS}",
        "denetim bağlanmadan ÖNCE (çözülen adres = bağlanılan adres)"),
+    ok("_check_listener", "net.rs::Connector::tcp", f"{FR}loopback_listener_of_another_account_is_refused",
+       "denetim `cops-proxy` `upstream_guard::Guard`; REST, WS ve gRPC aynı bağlayıcıdan"),
     ok("_GuardedHTTPConnection _GuardedHTTPConnection.connect _GuardedHTTPSConnection "
        "_GuardedHTTPSConnection.connect _conn_cls_for", "net.rs::Connector::connect",
        f"{FS}wss_and_https_rest_work_with_a_custom_root {_DNS_REST}"),
@@ -697,6 +699,8 @@ CASES["test_web_hosts_term_relay.py"] = [
          f"{FG}removed_grpc_url_moves_streams_to_websocket_at_once"),
 ]
 CASES["test_outbound_signer.py"] = [
+    t_ok(cls("LoopbackListenerGuardTest", "test_own_listener_is_allowed test_http_to_foreign_listener_sends_nothing "
+             "test_ws_and_grpc_to_foreign_listener_are_refused"), f"{FR}loopback_listener_of_another_account_is_refused"),
     t_ok("OutboundSignerTest.test_no_signer_no_header", f"{FX}unbound_caller_is_never_signed {_POOL}",
          "signer yoksa `headers_for` boş; sahte testlerin çoğu signer'sız istemciyle"),
     t_ok("OutboundSignerTest.test_signer_gets_host_path_and_header_sent_each_call",
