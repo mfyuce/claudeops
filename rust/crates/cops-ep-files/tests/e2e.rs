@@ -55,7 +55,9 @@ struct Rig {
 }
 
 async fn rig(sessions: &'static [(&'static str, bool)]) -> Rig {
-    let dir = std::env::temp_dir().join(format!("c6be2e{}-{}", std::process::id(), sessions.len()));
+    static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let dir = std::env::temp_dir().join(format!("c6be2e{}-{seq}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     std::fs::create_dir_all(dir.join("proj/figs")).unwrap();
     std::fs::write(dir.join("proj/doc.html"), "<script>x</script>").unwrap();
@@ -222,6 +224,22 @@ async fn missing_expired_forged_tickets_never_return_a_file_and_forward_unmodifi
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn ticket_cookie_is_secure_only_for_https_clients() {
+    let r = rig(&[("s1", true)]).await;
+    let body = format!(
+        "{{\"name\":\"s1\",\"path\":{:?}}}",
+        path_of(&r, "proj/doc.html")
+    );
+    for (proto, secure) in [("https", true), ("http", false)] {
+        let req =
+            post(&body, true).replacen("\r\n", &format!("\r\nX-Forwarded-Proto: {proto}\r\n"), 1);
+        let resp = call(r.addr, &req).await.to_lowercase();
+        assert!(resp.contains("set-cookie: cops_ext="), "{resp}");
+        assert_eq!(resp.contains("samesite=strict; secure"), secure, "{resp}");
+    }
+}
+
+#[tokio::test]
 async fn ticket_endpoint_needs_token_and_passes_everything_unusual() {
     let r = rig(&[("s1", true)]).await;
     let p = path_of(&r, "proj/doc.html");

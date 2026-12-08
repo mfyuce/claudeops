@@ -5377,7 +5377,7 @@ class _Handler(BaseHTTPRequestHandler):
             return
         extra: Dict[str, str] = {}
         if by_token and not by_cookie:
-            extra["Set-Cookie"] = f"{extensions.COOKIE_NAME}={extensions.cookie_value(self.token)}; Path=/; HttpOnly; SameSite=Strict"
+            extra["Set-Cookie"] = extensions.set_cookie_header(self.token, self.headers)
         extensions.dispatch(route, extensions.RouteRequest(self, method, path, extra))
 
     def _unauthorized(self):
@@ -5595,7 +5595,7 @@ class _Handler(BaseHTTPRequestHandler):
             from .. import authz as _az
             pr = getattr(self, "_cur_principal", None)
             if not _az.has_authenticator() or (pr is not None and pr.has_role("admin")):
-                self.send_header("Set-Cookie", f"{extensions.COOKIE_NAME}={extensions.cookie_value(self.token)}; Path=/; HttpOnly; SameSite=Strict")
+                self.send_header("Set-Cookie", extensions.set_cookie_header(self.token, self.headers))
             self.end_headers()
             self.wfile.write(body)
         except (BrokenPipeError, ConnectionResetError, OSError) as e:
