@@ -600,6 +600,66 @@ pub fn str_of(v: &Value) -> String {
     }
 }
 
+/// `json.dumps(v, ensure_ascii=False)`: varsayılan ayırıcılar (`", "`, `": "`), ondalık `float.__repr__`, dizgede yalnız
+/// `"`, `\` ve U+0000..U+001F kaçışlanır (kısa biçimler `\b \f \n \r \t`, kalanı küçük harfli `\u00XX`).
+pub fn json_dumps(v: &Value) -> String {
+    let mut out = String::new();
+    dump_into(v, &mut out);
+    out
+}
+
+fn dump_into(v: &Value, out: &mut String) {
+    match v {
+        Value::Null => out.push_str("null"),
+        Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
+        Value::Number(n) => out.push_str(&match n.as_f64() {
+            Some(f) if n.is_f64() => repr_float(f),
+            _ => n.to_string(),
+        }),
+        Value::String(s) => json_str_into(s, out),
+        Value::Array(a) => {
+            out.push('[');
+            for (i, x) in a.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                dump_into(x, out);
+            }
+            out.push(']');
+        }
+        Value::Object(o) => {
+            out.push('{');
+            for (i, (k, x)) in o.iter().enumerate() {
+                if i > 0 {
+                    out.push_str(", ");
+                }
+                json_str_into(k, out);
+                out.push_str(": ");
+                dump_into(x, out);
+            }
+            out.push('}');
+        }
+    }
+}
+
+fn json_str_into(s: &str, out: &mut String) {
+    out.push('"');
+    for c in s.chars() {
+        match c {
+            '"' => out.push_str("\\\""),
+            '\\' => out.push_str("\\\\"),
+            '\n' => out.push_str("\\n"),
+            '\r' => out.push_str("\\r"),
+            '\t' => out.push_str("\\t"),
+            '\u{8}' => out.push_str("\\b"),
+            '\u{c}' => out.push_str("\\f"),
+            '\u{0}'..='\u{1f}' => out.push_str(&format!("\\u{:04x}", u32::from(c))),
+            _ => out.push(c),
+        }
+    }
+    out.push('"');
+}
+
 /// Metin kipinde (`open(..., encoding="utf-8")`, `newline=None`) açılan dosyanın `readlines()`/satır satır okuması:
 /// `\r\n` ve `\r` `\n`e çevrilir, satırlar sondaki `\n` ile döner (son satırda yoksa yok). `splitlines`ten farkı:
 /// yalnız bu üç satır sonu ayırır (U+2028, `\x1c` vb. satır İÇİNDE kalır).
@@ -668,6 +728,17 @@ fn local_epoch(naive: chrono::NaiveDateTime) -> Option<i64> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn json_dumps_like_python() {
+        // beklenen: python3 -c 'import json; print(json.dumps({...}, ensure_ascii=False))'
+        let text = "x\u{1}\"é\u{7f}\\\n\u{8}";
+        let v = serde_json::json!({"a": [1, 2.0, -0.0, 1e16, 0.0001, text], "b": null, "c": true, "": {}});
+        let want_text = "\"x\\u0001\\\"é\u{7f}\\\\\\n\\b\"";
+        let want = format!("{{\"a\": [1, 2.0, -0.0, 1e+16, 0.0001, {want_text}], \"b\": null, \"c\": true, \"\": {{}}}}");
+        assert_eq!(json_dumps(&v), want);
+        assert_eq!(json_dumps(&serde_json::json!([])), "[]");
+    }
 
     #[test]
     fn readlines_int_str_mktime_like_python() {

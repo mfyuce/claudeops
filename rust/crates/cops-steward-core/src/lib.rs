@@ -19,6 +19,7 @@ pub mod identity;
 pub mod idle;
 pub mod idletext;
 pub mod inserts;
+pub mod jobs;
 pub mod keepwarm;
 pub mod lessons;
 pub mod logdedup;

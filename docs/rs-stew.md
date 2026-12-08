@@ -274,6 +274,20 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
 - C8a vektörlerinde ondalıklar TAM okunur (`harness::exact_floats`): serde_json `float_roundtrip` kapalıyken 17 haneli
   yazımı 1 ulp saptırabiliyor, `_week_day_index` mikro saniyesi Python'dan ayrışıyordu (18/3834). Eski `run`
   (`fixtures/vectors`, `fixtures/hand`) aynı gizli açığı taşır, `same`in 1e-6 payı ondalık dönüşleri örter; açık.
+- jobs1 (`steward_jobs.py` saf kısmının ilk yarısı) -> `src/jobs.rs`: `find_job`, `is_open`, `is_known_state`,
+  `new_record` (`now` parametre), `job_view`, `_approval_state` (`approval_state`), `apply_remote`,
+  `requester_mismatch`, `pending_stage`, `plan_job_deliveries`, `build_job_message`, `job_interval`, `due_jobs` ve
+  modül sabitleri; `pyc::json_dumps` (`json.dumps(ensure_ascii=False)`, `apply_remote` özet yedeği) eklendi. Üretici
+  `parity/c8a_jobs1.py`: elle kenarlar (`str()` kimlik eşleşmesi, `notified` üyeliği: liste/alt dize/anahtar/`TypeError`,
+  `DELIVER_MAX_ATTEMPTS`, yoklama aralığı sınırları, 48/80/400/500/2000 kırpmaları, 10 çıktı, `created_at` sırası:
+  eşit anahtar, -0.0, sonsuz, Unicode rakam), tembel sıralama/`pending_stage` (`limit <= 0`da hiç, `limit`e ulaşınca
+  sonraki bozuk kayıt okunmaz), test sahneleri, 2.500 tohumlu sahne ve GERÇEK `save_record`/`update_records`/
+  `mark_delivered`/`mark_attempt` ile 40 zincir. Testler `tests/parity/jobs1.rs`. Önek `steward_jobs.` iki dilimde ortak:
+  üretici yalnız KENDİ işlevlerinin dosyalarını (`OWN`) silip yazar, jobs2 de öyle yapmalı. Python hatası bulunmadı.
+  Taşınmayan: `created_at` anahtarı NaN olan 2+ işin sıralaması (sonuç timsort karşılaştırma sırasına bağlı; Rust
+  `BadValue`, üretici kullanmaz); G/Ç (`load_jobs`, `save_record`, `update_records`, `mark_*`, HTTP, `poll_jobs`,
+  `submit_job`). İkinci yarı (`parse_auto_request`, `sql_from_file_text`, `parse_kinds`/`closest_kinds`/`format_kinds`,
+  `validate_url`, `_safe_filename`, `_parse_json`, `make_idempotency_key`) jobs2. `map.py` `UNPORTED` açığı aynı.
 
 ## Açık davranışlar (Rust'ta yok)
 
