@@ -221,6 +221,31 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   dosyası, en kısa adlı teslim oturumu, dünya sınıfları), `test_steward_lessons` sahneleri, 2.500 tohumlu rastgele sahne +
   500 rastgele onay satırı ve GERÇEK `mark_*` ile state'i taşıyan 40 zincir (8 tick, saat sabitlenmiş); dal kapsamı
   eksikse üretici kırmızı çıkar. Python hatası bulunmadı. `map.py` `UNPORTED` açığı keepwarm/nowork ile aynı.
+- advance (`steward_advance.py`, 193 satır) -> `src/advance.rs`: `plan_advance_deliveries`, `candidates`,
+  `build_advance_message` (+ `_build_remote_message`), `is_sensitive`, `body_sensitive`, `todo_status_text` ve modül
+  sabitleri (`_SEV`, `_SENSITIVE_RE` deseni; Python'daki `re.IGNORECASE` Rust'ta `(?i)` + `pyc::ci_input`). Taşınmayan:
+  `todo_status` (gerçek yol + proje klasörü altı denetimi, boyut, dosya okuma: G/Ç; saf çekirdeği `todo_status_text`) ve
+  `mark_sent` (kilit altında state yazımı; zincir vektörlerinde GERÇEK hâli state üretir). Sözleşme: `candidates`
+  geri çağrıları Python'daki koşullarla çağırır (`remote_of` proje doluysa, yerelde `cwd_of` proje doluysa +
+  `todo_of(dosya, klasör, kimlik)` = `todo_status`, uzakta `remote_todo_of`); `None` dönen Python geri çağrısı "".
+  Adaylar ve eylem `rows` yükü sözlük (`Doc`) kalır (Python'da elle kurulan aday da geçer, fazladan anahtarlar yükte
+  taşınır). `plan_advance_deliveries` -> `(eylemler, yeni state)`, yalnız `last_directive_at`; satır sıralaması
+  Python'daki gibi teslim döngüsünün çektiği üreteçte (tembel): `limit`e ulaşınca sonraki projeler sıralanmaz, sıralama
+  hataları da çıkmaz. Hatalar Python'un istisna attığı noktada: eksik `project`/`todo`/`id`/`severity`, hashlenemez
+  proje/kimlik/önem, dolu ama sözlük olmayan `advance_sent` ya da kayıt (yalnız süzgeçten geçen satırda; `tracked` satırda
+  kayıt okunmaz ama `advance_sent.get` çağrılır), sayıya çevrilemeyen `n`/`at` (`n` sınırdaysa `at` okunmaz),
+  `last_directive_at`. Taklit edilmeyen: aynı önemdeki iki satırdan birinin kimliği dizge değilse Rust `BadValue`
+  (Python'da sonuç timsort'un o çifti karşılaştırmasına bağlı; sayı-sayı çifti Python'da geçer); `candidates` kimlikleri
+  hep dizgedir. Parite (`parity/c8a_advance.py`): gizli desen kenarları (Türkçe I/ı/İ, Kelvin K, uzun s, `\b` ile alt
+  çizgi/birleşen işaret/Unicode harf, başlık+yer birleşimi), onay kutusu biçimleri (Unicode boşluk, `[xx]`, tam genişlik
+  X, satır sonu türleri), geçici köklere yazılmış GERÇEK TODO dosyalarıyla `candidates` (dış klasör, symlink kaçışı,
+  `TODO_MAX_BYTES` üstü dosya, dizin, yok, geçersiz UTF-8, `cli`/`cli2` önek tuzağı; yol vektörde `/c8a-advance`),
+  `test_steward_advance` sahneleri, eksik/bozuk anahtar ve `advance_sent` kenarları, 12 saat ve `SEND_MAX`/
+  `SEND_MAX_REMOTE` eşikleri, çok projede `limit` ve tembel sıralama hatası, dünya sınıfları, 2.500 tohumlu rastgele
+  sahne (aday -> plan -> mesaj) ve GERÇEK `mark_sent` ile state'i taşıyan 30 zincir (9 tick); dal kapsamı eksikse
+  üretici kırmızı çıkar. Python hatası bulunmadı. Not (aynen taşındı): `is_sensitive`in `body=True` dalı bu modülde
+  çağrılmıyor; uzak adayda gövde taranmaz, desenliyse çıkarılır (`body_sensitive`, TBD#268 c). `map.py` `UNPORTED`
+  açığı öteki dilimlerle aynı.
 
 ## Açık davranışlar (Rust'ta yok)
 
