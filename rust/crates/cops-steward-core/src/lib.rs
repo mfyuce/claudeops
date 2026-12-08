@@ -29,6 +29,7 @@ pub mod nowork;
 pub mod observe;
 pub mod prompts;
 pub mod questions;
+pub mod quota;
 pub mod recovery;
 pub mod report;
 pub mod store;

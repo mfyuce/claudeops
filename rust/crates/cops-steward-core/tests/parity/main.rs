@@ -24,6 +24,7 @@ mod observe;
 mod prompts;
 mod pytests;
 mod questions;
+mod quota;
 mod recovery;
 mod report;
 mod store;

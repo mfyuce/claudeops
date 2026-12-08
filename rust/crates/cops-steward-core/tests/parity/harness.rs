@@ -103,20 +103,92 @@ pub fn cases(function: &str) -> Vec<Case> {
     let name = format!("{function}.jsonl.gz");
     // hiçbir Python testinin çağırmadığı işlevde yalnız elle girdiler vardır (`run` boş kümeyi reddeder)
     let recorded = vectors_dir().join(&name);
-    let mut all = if recorded.exists() { cases_in(&recorded) } else { Vec::new() };
+    let mut all = if recorded.exists() { cases_in(&recorded, false) } else { Vec::new() };
     let hand = vectors_dir().with_file_name("hand").join(name);
     if hand.exists() {
-        all.extend(cases_in(&hand));
+        all.extend(cases_in(&hand, false));
     }
     all
 }
 
-fn cases_in(path: &std::path::Path) -> Vec<Case> {
+/// serde_json (`float_roundtrip` özelliği kapalı; Cargo.toml değişmez) ondalık yazımı her zaman EN YAKIN f64'e
+/// yuvarlamaz, 1 ulp sapabilir: 17 haneli zaman damgasında (ulp ~0,24 µs) mikro saniye yuvarlaması Python'dan ayrışır
+/// (C8a quota `_week_day_index`: Python `...0267015` -> 26701 µs, sapmış girdi 26702). Satırdaki sayı yazımları metin
+/// sırasıyla (Python `json.dumps` sırası = `preserve_order` sırası) `str::parse` (doğru yuvarlar) ile yeniden okunur;
+/// tamsayılar olduğu gibi kalır. Yazım sayısı değer sayısını tutmazsa test hatası.
+pub fn exact_floats(line: &str, v: &mut Value) {
+    let mut tokens = number_tokens(line).into_iter();
+    fix_floats(v, &mut tokens);
+    assert!(tokens.next().is_none(), "sayı yazımı fazla: {}", clip(line));
+}
+
+/// JSON satırındaki sayı yazımları (dizgelerin içi atlanır).
+fn number_tokens(line: &str) -> Vec<&str> {
+    let bytes = line.as_bytes();
+    let (mut out, mut i, mut in_str) = (Vec::new(), 0, false);
+    while let Some(&b) = bytes.get(i) {
+        if in_str {
+            match b {
+                b'\\' => i += 1, // kaçışın ardındaki bayt ASCII'dir, atlanır
+                b'"' => in_str = false,
+                _ => {}
+            }
+            i += 1;
+        } else if b == b'"' {
+            in_str = true;
+            i += 1;
+        } else if b == b'-' || b.is_ascii_digit() {
+            let start = i;
+            while bytes.get(i).is_some_and(|c| matches!(c, b'0'..=b'9' | b'-' | b'+' | b'.' | b'e' | b'E')) {
+                i += 1;
+            }
+            out.push(line.get(start..i).expect("ASCII sınırı"));
+        } else {
+            i += 1;
+        }
+    }
+    out
+}
+
+fn fix_floats<'a, I: Iterator<Item = &'a str>>(v: &mut Value, tokens: &mut I) {
+    match v {
+        Value::Number(n) => {
+            let t = tokens.next().expect("sayı yazımı eksik");
+            if n.is_f64() {
+                let f: f64 = t.parse().unwrap_or_else(|e| panic!("{t}: {e}"));
+                *n = serde_json::Number::from_f64(f).unwrap_or_else(|| panic!("{t}: sonlu değil"));
+            }
+        }
+        Value::Array(a) => a.iter_mut().for_each(|x| fix_floats(x, tokens)),
+        Value::Object(o) => o.values_mut().for_each(|x| fix_floats(x, tokens)),
+        _ => {}
+    }
+}
+
+#[test]
+fn exact_floats_reads_python_repr() {
+    let line = r#"{"s":"a\"1.5\\","x":[1828431190.0267015,2,1e+20,100000000000000000000],"y":{"z":null,"w":-0.5}}"#;
+    let mut v: Value = serde_json::from_str(line).expect("json");
+    exact_floats(line, &mut v);
+    let want: f64 = "1828431190.0267015".parse().expect("f64");
+    assert_eq!(v["x"][0].as_f64().map(f64::to_bits), Some(want.to_bits()));
+    assert_eq!(v["x"][1].as_i64(), Some(2));
+    assert_eq!(v["x"][2].as_f64(), Some(1e20));
+    assert_eq!(v["x"][3].as_f64(), Some(1e20));
+    assert_eq!(v["y"]["w"].as_f64(), Some(-0.5));
+    assert_eq!(v["s"], Value::from("a\"1.5\\"));
+}
+
+fn cases_in(path: &std::path::Path, exact: bool) -> Vec<Case> {
     let file = std::fs::File::open(path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
     BufReader::new(GzDecoder::new(file))
         .lines()
         .map(|l| {
-            let mut v: Value = serde_json::from_str(&l.expect("satır")).expect("vektör JSON");
+            let l = l.expect("satır");
+            let mut v: Value = serde_json::from_str(&l).expect("vektör JSON");
+            if exact {
+                exact_floats(&l, &mut v);
+            }
             let map = |v: &mut Value, k: &str| {
                 v.get_mut(k).and_then(|x| x.as_object_mut()).map(std::mem::take).unwrap_or_default()
             };
@@ -141,7 +213,7 @@ pub fn run(function: &str, call: impl Fn(&Case) -> Value) {
 pub fn run_c8a(function: &str, call: impl Fn(&Case) -> Value) {
     let path = vectors_dir().with_file_name("c8a").join(format!("{function}.jsonl.gz"));
     assert!(path.exists(), "{}: yok (önce `python3 -I parity/c8a_<dilim>.py`)", path.display());
-    replay(function, cases_in(&path), call);
+    replay(function, cases_in(&path, true), call);
 }
 
 fn replay(function: &str, all: Vec<Case>, call: impl Fn(&Case) -> Value) {

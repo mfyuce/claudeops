@@ -246,6 +246,34 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   üretici kırmızı çıkar. Python hatası bulunmadı. Not (aynen taşındı): `is_sensitive`in `body=True` dalı bu modülde
   çağrılmıyor; uzak adayda gövde taranmaz, desenliyse çıkarılır (`body_sensitive`, TBD#268 c). `map.py` `UNPORTED`
   açığı öteki dilimlerle aynı.
+- quota (`steward_quota.py`, 203 satır) -> `src/quota.rs`: `decide`, `reopen_ready`, `parse_usage`,
+  `usage_from_entries` ve saf yardımcılar `_parse_reset` (`parse_reset`), `_num` (`num`), `limits`,
+  `enable_needs_confirm`, `_week_day_index` (`week_day_index`), `day_label`, `day_cap`, `idle_capacity_alarm`, `Usage`,
+  `Decision`, modül sabitleri ve desenleri (satır içi `_parse_reset`/`usage_from_entries` desenleri ve ay listesi
+  `consts` vektöründe kaynak koddan denetlenir). Hepsi taşındı; modülde G/Ç yok. Sözleşme: saat dilimi verisi (tzdata)
+  okumak G/Ç olduğundan dilim çağırandan gelir: `Zone::utcoffset(UTC anı)`; `Tz { zone, naive }` Python'daki `tz`
+  (`Tz::local()` = `tz=None`, chrono `Local`); `ZoneOf` = `ZoneInfo(ad)` (yüklenemezse `None`, dilimi çağıran tzdata'dan
+  kurar). Python `datetime` davranışı izlenir: `fromtimestamp` mikro saniyeye yarımda çift yuvarlar (`split_ts`), duvar
+  saati `+timedelta(days)` aritmetiği, `timestamp()` `fold=0` (CPython `local_to_seconds`: tekrar eden saatte ilk an,
+  atlanan saatte geçişten önceki ofset; `ZoneInfo` aynı sonucu verir), aware sonuç `toplam_µs / 10**6` tam
+  yuvarlanır, naif sonuç `saniye + µs/1e6`; yıl 1..=9999 dışı ve time_t taşması `BadValue`; naif kipte CPython'un
+  katlanma yoklaması (bir gün önceki an) ve `local()` yıl denetimi de taşındı (yıl 1'in ilk günü naif kipte Python'da da
+  hata). `re.I` desenlerinde Python `[a-z]` `İ`/`ı`yi de kabul eder: girdi `pyc::ci_input`tan geçer (Kelvin K ve uzun s
+  Rust `(?i)`de de denk); `ZoneInfo(ad)` desenden ÖNCE çağrılır (geri çağrı sırası da parite). Parite
+  (`parity/c8a_quota.py`): dilimler üreticinin yazdığı geçiş tablosundan (`fixtures/c8a/steward_quota.zones.json.gz`:
+  `zi:<ad>` ZoneInfo, `tz:<ad>` `TZ=<ad>` + glibc; 1960-2110, sabit olmayan dilimde zamanlar bu pencerede tutulur ve
+  üretici bunu denetler). Elle kenarlar: kademe sınırları, `budget_pct`/`final_limit` 0, `nan`/`inf`/Unicode rakamlı/alt
+  çizgili/yanlış tipli ayar, eksik ve bozuk girdi alanları, `now - 86400` yıl devri, 29 Şubat, geçersiz gün/dakika,
+  Unicode boşluk ve rakamlar, Türkçe I/Kelvin K/uzun s ay adları, geçersiz/yol kaçışlı/NUL'lu dilim adları,
+  `REOPEN_MIN_*` ve alarm eşikleri. Ayrıca `test_steward_quota*`/`test_quota_*` sahneleri, yaz saatli haftalar (Berlin,
+  New York, Lord Howe, Havana, Dublin, Kathmandu; gün sınırının tam anı ve ±1 µs; sıfırlanma duvar saati atlanan/tekrar
+  eden aralıkta; aware ve `tz=None`), yerel gece yarısı çevresinde takvim günü, uç zamanlar (yıl 1/9999, 1e18/1e20,
+  mikro saniye taşması) ve 2.500 tohumlu rastgele sahne; dal kapsamı eksikse üretici kırmızı çıkar (LIMIT'e takılan
+  vektör dal sayılmaz). Python hatası bulunmadı. Taşınmayan: `float()`ın i64 dışı tam sayı yazımı (JSON'dan gelen 2**64
+  üstü tam sayı `str()` ile farklı yazılır; üretici kullanmaz). `map.py` `UNPORTED` açığı öteki dilimlerle aynı.
+- C8a vektörlerinde ondalıklar TAM okunur (`harness::exact_floats`): serde_json `float_roundtrip` kapalıyken 17 haneli
+  yazımı 1 ulp saptırabiliyor, `_week_day_index` mikro saniyesi Python'dan ayrışıyordu (18/3834). Eski `run`
+  (`fixtures/vectors`, `fixtures/hand`) aynı gizli açığı taşır, `same`in 1e-6 payı ondalık dönüşleri örter; açık.
 
 ## Açık davranışlar (Rust'ta yok)
 
