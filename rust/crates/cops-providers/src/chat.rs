@@ -69,6 +69,9 @@ impl Exchange {
 
 // ----------------------------------------------------------------------------------------------------------- ortak
 
+/// [`claude_last_role`]in ilk penceresi.
+const TAIL_BYTES: u64 = 262_144;
+
 /// Metin kipinde okunan jsonl'ın ham satırları (`\n`, `\r`, `\r\n`; boş parçalar çağıranda elenir).
 fn raw_lines(data: &[u8]) -> impl DoubleEndedIterator<Item = &[u8]> {
     data.split(|b| matches!(b, b'\n' | b'\r'))
@@ -167,6 +170,34 @@ fn meta_field(meta: Option<&Py>, key: &str) -> String {
     meta.and_then(|m| m.get(key))
         .map(Py::py_str)
         .unwrap_or_default()
+}
+
+/// claude'un son rolü, dosya SONUNDAN (Python `_rows_newest_first`: dev transkript belleğe alınmaz); `tail(n)` son en
+/// çok `n` baytı verir. Karar verecek tam satır pencerede yoksa pencere dört katına çıkar.
+fn claude_last_role(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Py> {
+    let mut window = TAIL_BYTES;
+    loop {
+        let data = tail(window)?;
+        let whole = (data.len() as u64) < window;
+        let rows: &[u8] = if whole {
+            &data
+        } else {
+            // ilk satır kesik olabilir: karar vermez
+            data.iter()
+                .position(|b| matches!(b, b'\n' | b'\r'))
+                .map_or(&[], |i| &data[i + 1..])
+        };
+        if unreadable_tail(rows) {
+            return None;
+        }
+        if let Some(turn) = claude_history(rows).pop() {
+            return Some(turn.role);
+        }
+        if whole {
+            return None;
+        }
+        window = window.saturating_mul(4);
+    }
 }
 
 fn claude_history(data: &[u8]) -> Vec<ChatTurn> {
@@ -468,20 +499,17 @@ impl Live<'_> {
     /// ucli'de yarım yazılmışsa da bilinmiyor: öncekine bakıp oturum yeniden açılmaz.
     pub fn last_message_role(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<Py> {
         let history = match cli {
-            Cli::Claude | Cli::Codex => {
-                // codex'te yalnız TAM eşleşen rollout: cwd'nin en yenisi kardeş oturumunki olabilir.
-                let path = match cli {
-                    Cli::Claude => self.jsonl_path_for(cwd, sid),
-                    _ => self.codex_exact_rollout(sid),
-                };
-                let data = self.transcript_bytes(path);
+            Cli::Claude => {
+                let path = self.jsonl_path_for(cwd, sid)?;
+                return claude_last_role(|n| self.probe.read_tail(&path, n));
+            }
+            Cli::Codex => {
+                // yalnız TAM eşleşen rollout: cwd'nin en yenisi kardeş oturumunki olabilir.
+                let data = self.transcript_bytes(self.codex_exact_rollout(sid));
                 if unreadable_tail(&data) {
                     return None;
                 }
-                match cli {
-                    Cli::Claude => claude_history(&data),
-                    _ => codex_history(&data),
-                }
+                codex_history(&data)
             }
             Cli::Ucli => {
                 let (turns, half) = self.ucli_turns(cwd, sid.filter(|s| !s.is_empty())?)?;
@@ -740,5 +768,61 @@ mod tests {
         );
         let roles: Vec<Py> = claude_history(data).into_iter().map(|t| t.role).collect();
         assert_eq!(roles, [Py::Str("user".into()), Py::Str("assistant".into())]);
+    }
+}
+
+#[cfg(test)]
+mod tail_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    const USER: &str = r#"{"type":"user","message":{"content":"yap"}}"#;
+    const REPLY: &str = r#"{"type":"assistant","message":{"content":"tamam"}}"#;
+
+    /// (rol, istenen pencere boyları)
+    fn role(file: &str) -> (Option<Py>, Vec<u64>) {
+        let asked = RefCell::new(Vec::new());
+        let r = claude_last_role(|n| {
+            asked.borrow_mut().push(n);
+            let b = file.as_bytes();
+            let n = usize::try_from(n).unwrap_or(usize::MAX).min(b.len());
+            Some(b[b.len() - n..].to_vec())
+        });
+        (r, asked.into_inner())
+    }
+
+    fn filler(bytes: u64) -> String {
+        let line = "{\"type\":\"progress\"}\n";
+        line.repeat(bytes as usize / line.len() + 1)
+    }
+
+    #[test]
+    fn big_transcript_is_read_only_from_the_end() {
+        let file = format!("{REPLY}\n{}{USER}\n", filler(4 * TAIL_BYTES));
+        assert_eq!(
+            role(&file),
+            (Some(Py::Str("user".into())), vec![TAIL_BYTES])
+        );
+    }
+
+    #[test]
+    fn window_grows_until_a_whole_entry_is_inside() {
+        // son girdiden sonra pencereden uzun girdisiz kuyruk
+        let file = format!("{REPLY}\n{USER}\n{}", filler(2 * TAIL_BYTES));
+        let (r, asked) = role(&file);
+        assert_eq!(r, Some(Py::Str("user".into())));
+        assert_eq!(asked, vec![TAIL_BYTES, 4 * TAIL_BYTES]);
+        // pencereden uzun TEK satır: kesik parçası karar vermez
+        let long = USER.replace("yap", &"a".repeat(2 * TAIL_BYTES as usize));
+        let file = format!("{REPLY}\n{long}\n");
+        assert_eq!(role(&file).0, Some(Py::Str("user".into())));
+    }
+
+    #[test]
+    fn unknown_stays_unknown() {
+        assert_eq!(role("").0, None);
+        assert_eq!(role(&format!("{USER}\n[1]\n")).0, None);
+        assert_eq!(role(&filler(2 * TAIL_BYTES)).0, None);
+        assert_eq!(claude_last_role(|_| None), None);
     }
 }

@@ -210,6 +210,15 @@ impl Live<'_> {
             .unwrap_or_else(|| fallback.to_string())
     }
 
+    /// Sürecin KENDİ kaydından doğrulanan konuşma kimliği (takılma tespiti, `stuck._own_conversation`): kayıt (pid,
+    /// procStart, cwd) ve transkript doğrulanamazsa None; komut satırı kimliği kullanılmaz.
+    pub fn own_conversation(&self, cwd: &str, pid: i64) -> Option<String> {
+        let path = self.live_transcript(Cli::Claude.name(), cwd, None, Some(pid))?;
+        crate::pyfmt::basename(&path)
+            .strip_suffix(".jsonl")
+            .map(str::to_string)
+    }
+
     /// `live_or_spawn_*`ın okuyacağı transkript. `sid` biliniyorsa tam `<sid>.jsonl`. Bilinmiyorsa YALNIZ sürecin kendi
     /// `sessions/<pid>.json` kaydındaki kimlik ([`Live::session_file_sid`] doğrulaması); kaydın ya da transkriptin
     /// bildirdiği cwd hedeften farklıysa kabul edilmez. cwd'deki en yeni dosya hiç okunmaz (kardeş oturumunkidir).

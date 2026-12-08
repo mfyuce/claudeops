@@ -369,6 +369,44 @@ impl OwnProc {
         Ok(c)
     }
 
+    /// psutil `open_files()` yolları: açık tanıtıcılardan mutlak yollu NORMAL dosyalar (silinmiş dosyanın ` (deleted)` eki
+    /// atılır, hedef yoksa girmez). Tanıtıcı listesi ya da bir hedef okunamazsa (izin vb.) hata: eksik liste dönmez.
+    pub fn open_files(&self) -> io::Result<Vec<String>> {
+        let mut out = Vec::new();
+        let fds: Vec<_> = fs::read_dir(self.dir.join("fd"))?.collect::<io::Result<_>>()?;
+        for entry in fds {
+            let name = entry.file_name();
+            let Some(fd) = name.to_str().and_then(|n| n.parse::<u32>().ok()) else {
+                continue;
+            };
+            let Ok(link) = CString::new(format!("fd/{fd}")) else {
+                continue;
+            };
+            let target = match self.read(|d| readlink_at(d, &link)) {
+                Ok(t) => t,
+                // arada kapanan tanıtıcı, bağ olmayan girdi, çok uzun ad
+                Err(e) if matches!(e.raw_os_error(), Some(libc::ENOENT | libc::EINVAL | libc::ENAMETOOLONG)) => continue,
+                Err(e) => return Err(e),
+            };
+            let mut path = target.to_string_lossy().into_owned();
+            if path.ends_with(" (deleted)") && !Path::new(&path).try_exists()? {
+                path.truncate(path.len() - " (deleted)".len());
+            }
+            if !path.starts_with('/') {
+                continue;
+            }
+            match fs::metadata(&path) {
+                Ok(m) if m.is_file() => out.push(path),
+                Ok(_) => {}
+                Err(e) if e.kind() == io::ErrorKind::PermissionDenied => return Err(e),
+                Err(_) => {}
+            }
+        }
+        // süreç arada değiştiyse liste atılır
+        self.read(|_| Ok(()))?;
+        Ok(out)
+    }
+
     /// Terminal gitmiş mi: `fd/0` ` (deleted)` ya da pts/tty'ye bakmıyor. Okunamazsa `false`.
     pub fn terminal_lost(&self) -> bool {
         let Ok(t) = self.read(|fd| readlink_at(fd, c"fd/0")) else {

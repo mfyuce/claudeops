@@ -158,6 +158,20 @@ impl Live<'_> {
         Py::parse(std::str::from_utf8(&bytes).ok()?).filter(Py::is_object)
     }
 
+    /// `owner_dialog.session_waiting_for` boş değil mi: süreç kaydı bu pid'in ve `status == "waiting"` (onay/girdi kutusu).
+    pub fn session_waiting(&self, pid: i64) -> bool {
+        let Some(data) = self.session_file(&format!("{pid}.json")) else {
+            return false;
+        };
+        let same_pid = match data.get("pid") {
+            Some(Py::Int(i)) => *i == pid,
+            Some(Py::Float(f)) => *f == pid as f64,
+            Some(Py::Bool(b)) => i64::from(*b) == pid,
+            _ => false,
+        };
+        same_pid && data.get("status").and_then(Py::as_str) == Some("waiting")
+    }
+
     /// Canlı sürecin başlangıç tiki (`/proc/<pid>/stat` 19. alan).
     pub(crate) fn proc_start(&self, pid: i64) -> Option<String> {
         let stat = self.probe.proc_stat(pid)?;

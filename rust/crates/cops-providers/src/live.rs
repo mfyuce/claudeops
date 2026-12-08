@@ -97,6 +97,13 @@ impl Cli {
             Cli::Ucli | Cli::Shell => None,
         }
     }
+
+    /// ANSI'si ayıklanmış ekranda [`Cli::busy_status_pattern`] var mı; desen yoksa `false`.
+    pub fn screen_busy(self, plain: &str) -> bool {
+        self.busy_status_pattern()
+            .and_then(|p| regex::Regex::new(p).ok())
+            .is_some_and(|re| re.is_match(plain))
+    }
 }
 
 impl Live<'_> {

@@ -314,3 +314,9 @@ Süren iş yok. Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote. Kod 
 **Dikkat:** `origin/main` `docs/rust-*.md` dosyalarını izliyor; bu worktree'deki aynı adlı izlenmeyen kopyalar `git merge origin/main`i durduruyor (dokunulmadı, `main` merge edilmedi). Kopyaların `main`de izlenmesinin bilerek olup olmadığına cops bakmalı.
 
 **Yasaklar/kapı:** "Devir 6 Ara 21:00" bölümündeki gibi. Derleme hedefi `~/.cargo-target/rs-proc` silindi.
+
+## `stuck` listelemesi (8 Ara; commit edilmedi)
+
+`cops-rs stuck [--no-cpu] [--base AD]` Rust'ta; ayrıntı `docs/rs-cli.md` CLI-1 tablosu. Kurtarma (`--recover`, öldürme + yeniden açma) Python'da kalır ve C2/C5 canlı olmadan taşınmaz. `cops-providers` `last_message_role` claude'da artık dosya sonundan okur (256 KiB, gerekirse dört katı). `cops-rs` canlıya kurulmadı.
+
+**Python'da görülen (düzeltilmedi, iki taraf aynı):** claude transkriptinin son satırı yarım JSON ise satır yok sayılır, önceki `user` yüzünden oturum takılı listelenir (`_parse_row` yalnız bozuk bayt ve nesne olmayan JSON için "bilinmiyor" der); `--recover` bu oturumu öldürüp açar.

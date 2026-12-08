@@ -1,6 +1,7 @@
 //! `cops-rs`: claudeops CLI'ın Rust ikilisi (strangler, docs/rs-cli.md).
 //!
-//! Rust'ın işlediği komutlar: `front status|on|off` ([`front`]), `list`/`ls` ([`list`]) ve `self` ([`selfcmd`]). Geri kalan her
+//! Rust'ın işlediği komutlar: `front status|on|off` ([`front`]), `list`/`ls` ([`list`]), `self` ([`selfcmd`]) ve
+//! [`Simple`]deki salt okurlar. Geri kalan her
 //! şey (bilinmeyen komut, `--version`, `-h`, Rust'ın taklit etmediği argüman biçimleri ve şüpheli tarama) [`delegate`] ile Python `py/cops`a AYNEN devredilir.
 
 // Ders H5: üretim yolunda panik yok (testler hariç).
@@ -20,6 +21,7 @@ pub mod periodic_cmd;
 pub mod pyenv;
 pub mod routing_cmd;
 pub mod selfcmd;
+pub mod stuck_cmd;
 pub mod ucli_cost_cmd;
 pub mod usage_cmd;
 
@@ -53,6 +55,8 @@ pub enum Simple {
     UcliCost(ucli_cost_cmd::CostArgs),
     /// `routing show`
     RoutingShow,
+    /// `stuck [--no-cpu] [--base AD]` (yalnız listeleme; `--recover` Python'da)
+    Stuck(stuck_cmd::StuckArgs),
     /// `db [status]`, `db export [--out ABS]`
     Db(db_cmd::DbArgs),
     /// `periodic handover|handback|owners|rust-run` (C7; yalnız Rust'ta)
@@ -112,6 +116,16 @@ pub fn route(args: &[OsString]) -> Route {
                 None => Route::Delegate("db: Rust'un bilmediği argüman biçimi"),
             }
         }
+        Some("stuck") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| stuck_cmd::parse(&v)) {
+                Some(a) => Route::Simple(Simple::Stuck(a)),
+                None => Route::Delegate("stuck: --recover ya da Rust'un bilmediği argüman biçimi"),
+            }
+        }
         Some("periodic") => {
             let strs: Option<Vec<String>> = args[1..]
                 .iter()
@@ -148,6 +162,8 @@ mod tests {
             Route::Simple(Simple::Usage(_))
         ));
         assert!(matches!(r(&["usage", "--day"]), Route::Delegate(_)));
+        assert!(matches!(r(&["stuck"]), Route::Simple(Simple::Stuck(_))));
+        assert!(matches!(r(&["stuck", "--recover"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [

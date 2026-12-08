@@ -63,8 +63,17 @@ pub fn run(cfg: &Config, args: &ListArgs) -> Result<String, &'static str> {
 
 fn run_with(
     args: &ListArgs,
-    mut find: impl FnMut(CpuMode<'static>) -> Scan,
+    find: impl FnMut(CpuMode<'static>) -> Scan,
 ) -> Result<String, &'static str> {
+    let scan = checked_scan(args.no_cpu, find)?;
+    Ok(render(scan.sessions, args.base.as_deref(), args.json))
+}
+
+/// Devir denetimli tarama ([`run`]un kuralı; `stuck` de kullanır).
+pub(crate) fn checked_scan(
+    no_cpu: bool,
+    mut find: impl FnMut(CpuMode<'static>) -> Scan,
+) -> Result<Scan, &'static str> {
     let mut checked = |cpu| {
         let scan = find(cpu);
         match delegate_reason(&scan) {
@@ -73,10 +82,10 @@ fn run_with(
         }
     };
     let mut scan = checked(CpuMode::Skip)?;
-    if !args.no_cpu {
+    if !no_cpu {
         scan = checked(CpuMode::Sleep)?;
     }
-    Ok(render(scan.sessions, args.base.as_deref(), args.json))
+    Ok(scan)
 }
 
 #[cfg(test)]

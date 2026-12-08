@@ -7,7 +7,7 @@
 use cops_cli::delegate::{self, Locate, EXIT_DELEGATE};
 use cops_cli::front::{self, net::RealNet, systemctl::RealSystemctl, Ctx, Paths, Timing};
 use cops_cli::pyenv::Roots;
-use cops_cli::{cache_cmd, config_cmd, list, route, selfcmd, usage_cmd, Route, Simple};
+use cops_cli::{cache_cmd, config_cmd, list, route, selfcmd, stuck_cmd, usage_cmd, Route, Simple};
 use cops_state::{StateDir, StateDocs};
 use std::ffi::OsString;
 use std::io::Write;
@@ -151,6 +151,22 @@ fn run_simple(c: &Simple) -> Option<i32> {
             .ok()?;
             buf.extend_from_slice(text.as_bytes());
             0
+        }
+        Simple::Stuck(sa) => {
+            let cfg = cops_procscan::Config::from_env()?;
+            let docs = StateDocs::new(StateDir::at(cfg.agy_sids.parent()?));
+            if list::agy_mirror_reason(&docs, &cfg.agy_sids).is_some() {
+                return None;
+            }
+            let src = stuck_cmd::Sources::new(
+                &cfg,
+                &roots.home,
+                &roots.claudeops_dir,
+                cops_tmux::Tmux::cops(),
+            );
+            let (text, code) = stuck_cmd::run(&cfg, &src, sa).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
         }
         Simple::UcliCost(ca) => {
             let dirs = cops_cli::ucli_cost_cmd::read_dirs(&roots.home, &roots.claudeops_dir)?;
