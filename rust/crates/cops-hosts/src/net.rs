@@ -15,6 +15,7 @@ use tokio_rustls::TlsConnector;
 
 use crate::endpoint::Endpoint;
 use crate::guard;
+use cops_proxy::upstream_guard::Guard;
 
 pub enum Stream {
     Plain(TcpStream),
@@ -77,6 +78,8 @@ pub struct Connector {
     pub resolver: Resolver,
     /// Test ya da özel CA için; yoksa sistem kök deposu (ilk TLS bağlantısında bir kez yüklenir).
     pub tls: Option<Arc<ClientConfig>>,
+    /// Loopback hedefi (ssh/menzil yönlendirmesi) uzak panel token'ını alır: portu kim dinliyor, bağlanınca denetlenir.
+    pub local: Guard,
 }
 
 impl Default for Connector {
@@ -84,6 +87,7 @@ impl Default for Connector {
         Connector {
             resolver: system_resolver(),
             tls: None,
+            local: Guard::system(),
         }
     }
 }
@@ -130,7 +134,7 @@ impl Connector {
             if ep.is_dns_name() && guard::ip_is_blocked(addr.ip()) {
                 return Err(blocked_error(&ep.host, addr.ip()));
             }
-            match TcpStream::connect(addr).await {
+            match self.local.connect(addr).await {
                 Ok(s) => {
                     let _ = s.set_nodelay(true);
                     return Ok(s);
