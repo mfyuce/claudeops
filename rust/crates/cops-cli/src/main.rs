@@ -118,6 +118,27 @@ fn run_list(la: &cops_cli::argp::ListArgs) -> Option<i32> {
     }
 }
 
+fn run_chat_mirror(remote: String) -> i32 {
+    let roots = match Roots::from_env().and_then(|r| r.check_absolute().map(|_| r)) {
+        Ok(r) => r,
+        Err(e) => {
+            eprintln!("cops-rs: {e}");
+            return 1;
+        }
+    };
+    let Some(host) = cops_cli::chat_mirror_cmd::hostname() else {
+        eprintln!("cops-rs: chat-mirror: makine adı okunamadı");
+        return 1;
+    };
+    cops_cli::chat_mirror_cmd::run(&cops_cli::chat_mirror_cmd::Cfg {
+        home: PathBuf::from(&roots.home),
+        claudeops_dir: PathBuf::from(&roots.claudeops_dir),
+        remote,
+        rclone: PathBuf::from("rclone"),
+        host,
+    })
+}
+
 /// CLI-1 salt okur komutlar: `None` = Python'a devret (hiçbir şey yazılmadı).
 fn run_simple(c: &Simple) -> Option<i32> {
     let roots = Roots::from_env().ok()?;
@@ -283,6 +304,7 @@ fn main() {
             None => run_delegate(&args),
         },
         Route::SelfCmd => exit(run_self()),
+        Route::ChatMirror(remote) => exit(run_chat_mirror(remote)),
         Route::Simple(c) => match run_simple(&c) {
             Some(code) => exit(code),
             None => run_delegate(&args),

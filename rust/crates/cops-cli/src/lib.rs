@@ -12,6 +12,7 @@
 
 pub mod argp;
 pub mod cache_cmd;
+pub mod chat_mirror_cmd;
 pub mod config_cmd;
 pub mod db_cmd;
 pub mod delegate;
@@ -36,6 +37,8 @@ pub enum Route {
     List(argp::ListArgs),
     /// `self`
     SelfCmd,
+    /// `chat-mirror <uzak>` (yalnız Rust'ta)
+    ChatMirror(String),
     /// CLI-1 salt okur komutlar (docs/rust-cli-inventory.md); koşucu `main.rs`. Rust "devret" derse Python'a gider.
     Simple(Simple),
     /// Python'a (neden tanı içindir)
@@ -76,6 +79,12 @@ pub fn route(args: &[OsString]) -> Route {
         },
         // bash `cmd_self` yalnız $1'e bakar: fazladan argüman yok sayılır.
         Some("self") => Route::SelfCmd,
+        Some("chat-mirror") => match args[1..] {
+            [ref remote] if remote.to_str().is_some_and(|r| r.contains(':')) => {
+                Route::ChatMirror(remote.to_string_lossy().into_owned())
+            }
+            _ => Route::Delegate("chat-mirror: tek argüman (rclone uzak kökü) gerekir"),
+        },
         Some("cache") => {
             let strs: Option<Vec<String>> = args[1..]
                 .iter()
@@ -156,6 +165,8 @@ mod tests {
     fn routing() {
         assert!(matches!(r(&["front", "status"]), Route::Front(_)));
         assert_eq!(r(&["self", "x"]), Route::SelfCmd);
+        assert_eq!(r(&["chat-mirror", "g:m"]), Route::ChatMirror("g:m".into()));
+        assert!(matches!(r(&["chat-mirror", "/yol"]), Route::Delegate(_)));
         assert_eq!(r(&["config"]), Route::Simple(Simple::Config));
         assert!(matches!(
             r(&["usage", "a", "--json"]),
