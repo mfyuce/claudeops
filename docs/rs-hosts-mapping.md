@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-hosts/src/` altındadır; `tests/...` crate'in e
 | Küme | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|
 | tanım | 372 | 251 | 121 | 0 |
-| test durumu (70 dosya) | 976 | 173 | 803 | 0 |
+| test durumu (70 dosya) | 977 | 173 | 804 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | AÇIK |
 |---|---|---|---|---|---|
@@ -757,18 +757,19 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_outbound_signer.py::OutboundSignerTest.test_no_signer_no_header` | 55 | karşılandı | `tests/fake_proxy.rs::unbound_caller_is_never_signed`<br>`tests/fake_http.rs::pool_reuses_one_keepalive_connection` | signer yoksa `headers_for` boş; sahte testlerin çoğu signer'sız istemciyle |
-| `test_outbound_signer.py::OutboundSignerTest.test_signer_gets_host_path_and_header_sent_each_call` | 60 | karşılandı | `tests/fake_proxy.rs::user_caller_is_signed_over_path_and_body_without_query`<br>`tests/fake_http.rs::stale_pooled_get_is_retried_once_with_fresh_signature` | yok |
-| `test_outbound_signer.py::OutboundSignerTest.test_no_principal_no_signing` | 73 | karşılandı | `tests/fake_proxy.rs::unbound_caller_is_never_signed` | yok |
-| `test_outbound_signer.py::OutboundSignerTest.test_refused_returns_error_without_request` | 78 | karşılandı | `tests/fake_proxy.rs::signer_refusal_panic_and_bad_headers_are_502_and_nothing_is_sent` | signer çökmesi Python'da imzasız gönderim, Rust'ta RED (belgeli fark, kapalı yön) |
-| `test_outbound_signer.py::OutboundSignerTest.test_signer_crash_falls_back_unsigned` | 88 | karşılandı | `tests/fake_proxy.rs::signer_refusal_panic_and_bad_headers_are_502_and_nothing_is_sent` | signer çökmesi Python'da imzasız gönderim, Rust'ta RED (belgeli fark, kapalı yön) |
-| `test_outbound_signer.py::StatusExtraTest.test_extras` | 105 | kapsam dışı | yok | `/api/status` ek alanları (sunucu tarafı). İz: T1 (durum) |
-| `test_outbound_signer.py::PeekBodyTest.test_peek_then_read_same_bytes` | 137 | kapsam dışı | yok | gelen isteğin gövdesini imza doğrulaması için okuma (sunucu tarafı). İz: T9 (enterprise) |
-| `test_outbound_signer.py::PeekBodyTest.test_cache_not_leaked_to_next_request` | 143 | kapsam dışı | yok | gelen isteğin gövdesini imza doğrulaması için okuma (sunucu tarafı). İz: T9 (enterprise) |
-| `test_outbound_signer.py::PeekBodyTest.test_too_large_returns_none` | 151 | kapsam dışı | yok | gelen isteğin gövdesini imza doğrulaması için okuma (sunucu tarafı). İz: T9 (enterprise) |
-| `test_outbound_signer.py::WsSignedKwTest.test_ws_kw` | 161 | karşılandı | `tests/fake_ws.rs::ws_handshake_carries_a_fresh_panel_signature_per_connection` | yok |
-| `test_outbound_signer.py::Refused502Test.test_proxy_get_and_action_502` | 190 | karşılandı | `tests/fake_proxy.rs::signer_refusal_panic_and_bad_headers_are_502_and_nothing_is_sent` | signer çökmesi Python'da imzasız gönderim, Rust'ta RED (belgeli fark, kapalı yön) |
-| `test_outbound_signer.py::Refused502Test.test_unreachable_stays_200` | 204 | karşılandı | `tests/fake_proxy.rs::error_texts_carry_no_url_port_or_token` | yok |
+| `test_outbound_signer.py::OutboundSignerTest.test_no_signer_no_header` | 57 | karşılandı | `tests/fake_proxy.rs::unbound_caller_is_never_signed`<br>`tests/fake_http.rs::pool_reuses_one_keepalive_connection` | signer yoksa `headers_for` boş; sahte testlerin çoğu signer'sız istemciyle |
+| `test_outbound_signer.py::OutboundSignerTest.test_signer_gets_host_path_and_header_sent_each_call` | 62 | karşılandı | `tests/fake_proxy.rs::user_caller_is_signed_over_path_and_body_without_query`<br>`tests/fake_http.rs::stale_pooled_get_is_retried_once_with_fresh_signature` | yok |
+| `test_outbound_signer.py::OutboundSignerTest.test_no_principal_no_signing` | 75 | karşılandı | `tests/fake_proxy.rs::unbound_caller_is_never_signed` | yok |
+| `test_outbound_signer.py::OutboundSignerTest.test_refused_returns_error_without_request` | 80 | karşılandı | `tests/fake_proxy.rs::signer_refusal_panic_and_bad_headers_are_502_and_nothing_is_sent` | signer çökmesi Python'da imzasız gönderim, Rust'ta RED (belgeli fark, kapalı yön) |
+| `test_outbound_signer.py::OutboundSignerTest.test_signer_crash_falls_back_unsigned` | 90 | karşılandı | `tests/fake_proxy.rs::signer_refusal_panic_and_bad_headers_are_502_and_nothing_is_sent` | signer çökmesi Python'da imzasız gönderim, Rust'ta RED (belgeli fark, kapalı yön) |
+| `test_outbound_signer.py::RemoteDownloadHeadersTest.test_remote_headers_are_replaced_by_a_sandboxed_attachment` | 106 | kapsam dışı | yok | indirme yanıtının başlıkları (sunucu tarafı); Rust eşi `cops-ep-hosts` `fake_remote.rs::download_passthrough_and_502`. İz: T1 (durum) |
+| `test_outbound_signer.py::StatusExtraTest.test_extras` | 128 | kapsam dışı | yok | `/api/status` ek alanları (sunucu tarafı). İz: T1 (durum) |
+| `test_outbound_signer.py::PeekBodyTest.test_peek_then_read_same_bytes` | 160 | kapsam dışı | yok | gelen isteğin gövdesini imza doğrulaması için okuma (sunucu tarafı). İz: T9 (enterprise) |
+| `test_outbound_signer.py::PeekBodyTest.test_cache_not_leaked_to_next_request` | 166 | kapsam dışı | yok | gelen isteğin gövdesini imza doğrulaması için okuma (sunucu tarafı). İz: T9 (enterprise) |
+| `test_outbound_signer.py::PeekBodyTest.test_too_large_returns_none` | 174 | kapsam dışı | yok | gelen isteğin gövdesini imza doğrulaması için okuma (sunucu tarafı). İz: T9 (enterprise) |
+| `test_outbound_signer.py::WsSignedKwTest.test_ws_kw` | 184 | karşılandı | `tests/fake_ws.rs::ws_handshake_carries_a_fresh_panel_signature_per_connection` | yok |
+| `test_outbound_signer.py::Refused502Test.test_proxy_get_and_action_502` | 213 | karşılandı | `tests/fake_proxy.rs::signer_refusal_panic_and_bad_headers_are_502_and_nothing_is_sent` | signer çökmesi Python'da imzasız gönderim, Rust'ta RED (belgeli fark, kapalı yön) |
+| `test_outbound_signer.py::Refused502Test.test_unreachable_stays_200` | 227 | karşılandı | `tests/fake_proxy.rs::error_texts_carry_no_url_port_or_token` | yok |
 
 ### `py/tests/test_post_routes_vs_host_routed.py`
 

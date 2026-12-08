@@ -2,6 +2,8 @@
 import http.server
 import threading
 import unittest
+from types import SimpleNamespace
+import io
 from unittest import mock
 
 from claudeops import authz, hosts as hosts_mod
@@ -96,6 +98,27 @@ class OutboundSignerTest(_ServerBase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class RemoteDownloadHeadersTest(unittest.TestCase):
+    """Güvenlik R1: uzak hostun `Content-Type`/`Content-Disposition`ı panel kökeninde ASLA kullanılmaz."""
+
+    def test_remote_headers_are_replaced_by_a_sandboxed_attachment(self):
+        from claudeops.commands import web
+        for remote_type in ("text/html", "text/javascript"):
+            sent, out = {}, io.BytesIO()
+            h = SimpleNamespace(path="/api/files/download?name=p&host=uzak&path=a/rapor%20%C3%A7.html", wfile=out,
+                                send_response=lambda status: None, end_headers=lambda: None,
+                                send_header=lambda k, v: sent.__setitem__(k, v))
+            evil = {"Content-Type": remote_type, "Content-Disposition": "inline"}
+            with mock.patch.object(web.web_hosts, "proxy_get_raw", return_value=(b"<x>", 200, evil, None)):
+                web._Handler._handle_files_download(h)
+            self.assertEqual(out.getvalue(), b"<x>")
+            self.assertEqual(sent["Content-Type"], "application/octet-stream")
+            self.assertTrue(sent["Content-Disposition"].startswith("attachment;"), sent)
+            self.assertIn("rapor", sent["Content-Disposition"])
+            self.assertEqual(sent["Content-Security-Policy"], "sandbox")
+            self.assertEqual(sent["X-Content-Type-Options"], "nosniff")
 
 
 class StatusExtraTest(unittest.TestCase):
