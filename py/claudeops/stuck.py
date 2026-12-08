@@ -178,6 +178,10 @@ def recover_stuck(
     model = live_or_spawn_model(s.cli, s.cwd, sid, s.model or default_model_for(get_provider(s.cli)), pid=s.pid)
     effort = live_or_spawn_effort(s.cli, s.cwd, sid, s.effort or "max", pid=s.pid)
 
+    # `find_stuck` taramasından sonra (toplu kurtarmada dakikalar) kutu açılmış olabilir: öldürmeden hemen önce yeniden bak.
+    if s.cli == "claude" and owner_dialog.session_waiting_for(paths.SESSIONS_DIR, s.pid):
+        return "skipped: oturum onay/girdi kutusunda bekliyor"
+
     # PROC-02: tmux/gnome ebeveynini de temizler (yalnız pid öldürmek tmux oturumunu/pencereyi artık bırakıyordu)
     kill_session_and_parent(s.pid, grace=grace, name=s.name)
     # already_dead olsa bile respawn et — proc ölmüş ama resume yine gerekli

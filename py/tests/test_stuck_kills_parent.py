@@ -40,6 +40,20 @@ class RecoverStuckTest(unittest.TestCase):
             self.assertEqual(sp.call_args.kwargs["permission_mode"], get_provider(cli).permission_modes()[0], cli)
         self.assertNotEqual(get_provider("ucli").permission_modes()[0], "auto")
 
+    def test_box_opened_after_detection_is_not_killed(self):
+        # toplu `cops stuck`: taramadan sonra açılan onay/soru kutusu öldürmeden hemen önce yeniden denetlenir
+        s = SimpleNamespace(name="vc1", pid=4242, cwd="/tmp", model="m", permission_mode="auto",
+                            effort="high", cli="claude", sid="abc")
+        with mock.patch.object(stuck, "kill_session_and_parent") as kp, \
+                mock.patch.object(stuck, "_ids_held_by_others", return_value=frozenset()), \
+                mock.patch.object(stuck, "spawn_session") as sp, \
+                mock.patch.object(stuck.owner_dialog, "session_waiting_for", return_value="permission prompt") as w:
+            out = stuck.recover_stuck(SimpleNamespace(session=s, sid="abc"), display=":0")
+        self.assertTrue(out.startswith("skipped"), out)
+        self.assertEqual(w.call_args.args[1], 4242)
+        kp.assert_not_called()
+        sp.assert_not_called()
+
     def test_dry_run_kills_nothing(self):
         s = SimpleNamespace(name="vc1", pid=1, cli="claude")
         with mock.patch.object(stuck, "kill_session_and_parent") as kp:
