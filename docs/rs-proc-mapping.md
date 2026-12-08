@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 636 | 170 | 466 | 0 |
-| test durumu (166 dosya) | 2102 | 131 | 1971 | 0 |
+| test durumu (166 dosya) | 2103 | 131 | 1972 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -2592,7 +2592,8 @@ Yok.
 | `test_steward_open_dialog.py::Plan.test_no_nudge_keepwarm_or_no_work_close` | 159 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi); T1 (durum) |
 | `test_steward_open_dialog.py::Send.test_web_handover_refuses_while_dialog_open` | 172 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi); T1 (durum) |
 | `test_steward_open_dialog.py::Send.test_refused_engine_handover_is_not_left_pending` | 183 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi); T1 (durum) |
-| `test_steward_open_dialog.py::Send.test_remote_facts_carry_the_dialog` | 198 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi); T1 (durum) |
+| `test_steward_open_dialog.py::Send.test_switch_blocked_handover_is_not_left_pending` | 198 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi); T1 (durum) |
+| `test_steward_open_dialog.py::Send.test_remote_facts_carry_the_dialog` | 208 | kapsam dışı | yok | değnekçi mantığı (crate işlevleri yalnız sahte/fikstür). İz: T10 (değnekçi); T1 (durum) |
 
 ### `py/tests/test_steward_owned.py`
 

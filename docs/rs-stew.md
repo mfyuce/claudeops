@@ -1040,9 +1040,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:61) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:71) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2244 satır)
+### Python testleri (2245 satır)
 
-Test satırı özeti: 2244 satır; doğrudan açık (aşağıda `AÇIK`) 235; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2245 satır; doğrudan açık (aşağıda `AÇIK`) 235; parite ile bağlı olup crate dışı çağrısı da olan 921, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 107. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2564,6 +2564,7 @@ Test satırı özeti: 2244 satır; doğrudan açık (aşağıda `AÇIK`) 235; pa
 | `test_steward_open_dialog.Plan.test_no_nudge_keepwarm_or_no_work_close` | idle::plan_claude_idle_vectors, idletext::idle_finish_marker_vectors, idletext::next_line_vectors, idletext::next_none_stated_vectors (+12); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward_nowork.check_session; AÇIK (Rust'ta yok): steward_nowork.check_session |
 | `test_steward_open_dialog.Send.test_web_handover_refuses_while_dialog_open` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web._handover` reddi, `_undo_refused_handover`, uzak olgular; web ucu, iz T10 |
 | `test_steward_open_dialog.Send.test_refused_engine_handover_is_not_left_pending` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web._handover` reddi, `_undo_refused_handover`, uzak olgular; web ucu, iz T10 |
+| `test_steward_open_dialog.Send.test_switch_blocked_handover_is_not_left_pending` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web._handover` reddi, `_undo_refused_handover`, uzak olgular; web ucu, iz T10 |
 | `test_steward_open_dialog.Send.test_remote_facts_carry_the_dialog` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web._handover` reddi, `_undo_refused_handover`, uzak olgular; web ucu, iz T10 |
 | `test_steward_outcomes.OutcomeTest.test_start_opened_under_dated_name` | identity::derived_of_vectors, recovery::check_outcomes_vectors, recovery::outcome_baseline_vectors, recovery::p_outcome_project (+2) |
 | `test_steward_outcomes.OutcomeTest.test_start_never_opened_is_none_after_window` | recovery::check_outcomes_vectors, recovery::outcome_baseline_vectors, recovery::p_outcome_project, recovery::p_outcome_views (+1) |

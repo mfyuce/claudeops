@@ -1509,9 +1509,10 @@ def _remote_waiting(row: Dict[str, Any], facts: Any) -> str:
 
 
 def _undo_refused_handover(name: str, res: Dict[str, Any], sid: str) -> Dict[str, Any]:
-    """Motorun devri açık diyalog yüzünden REDDEDİLDİ (mesaj gitmedi): planlayıcının yazdığı bekleme izi silinir; yoksa süre
-    dolunca devir notu hiç istenmemiş oturum yeniden açılırdı. Diyalog kapanınca eşik yeniden devir planlar."""
-    if res.get("code") == "question_open":
+    """Motorun devri REDDEDİLDİ (açık diyalog ya da model/effort geçişi bitmedi; mesaj gitmedi): planlayıcının yazdığı bekleme
+    izi silinir; yoksa süre dolunca devir notu hiç istenmemiş oturum yeniden açılırdı. Eşik sonraki tick'te yeniden devir planlar
+    (taslak/diyalog sürerken canlı geçiş hiç komut göndermez, TBD#399)."""
+    if res.get("code") in ("question_open", "handover_switch_blocked"):
         with sw.steward_lock(sid):
             state = sw.load_state(sid)
             closing = (state.get("ho_close") or {}).get(name)

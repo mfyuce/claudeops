@@ -195,6 +195,16 @@ class Send(unittest.TestCase):
         self.assertEqual((saved["ho_pending"], saved["ho_close"]), ({"b": NOW}, {}))
         self.assertEqual(list(saved["pause_close"]), ["a"])      # kapanış isteği düşmez: diyalog kapanınca yeniden denenir
 
+    def test_switch_blocked_handover_is_not_left_pending(self):
+        # model/effort geçişi bitmedi: devir mesajı yazılmadı; bekleme izi kalırsa süre dolunca notsuz yeniden açılırdı
+        saved = {}
+        state = {"ho_pending": {"a": NOW, "b": NOW}, "ho_pause": {"a": "a"}}
+        with mock.patch.object(ws.sw, "steward_lock", lambda *a: mock.MagicMock()), \
+                mock.patch.object(ws.sw, "load_state", lambda *a: state), \
+                mock.patch.object(ws.sw, "save_state", lambda st, *a: saved.update(st)):
+            ws._undo_refused_handover("a", {"ok": False, "code": "handover_switch_blocked"}, "default")
+        self.assertEqual((saved.get("ho_pending"), saved.get("ho_pause")), ({"b": NOW}, {}))
+
     def test_remote_facts_carry_the_dialog(self):
         v = sw.SessionView(name="a", running=True)
         ws._apply_facts(v, {"question_open": True, "owner_input_age_s": 30}, NOW, None)
