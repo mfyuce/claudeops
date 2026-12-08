@@ -27,12 +27,13 @@ Self-koruma: handover kendi atası olan claude session'ını asla hedeflemez
 web panelindeki checkbox'larla).
 """
 from __future__ import annotations
+import contextlib
 import os
 import time
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
-from . import bg_work, owner_dialog, paths
+from . import bg_work, claude_defaults, owner_dialog, paths
 from .diaglog import diag_log
 from .discovery import find_sessions
 from .needs_ho import needs_ho
@@ -194,6 +195,14 @@ class HandoverDowngrade:
 
 
 def apply_handover_downgrades(provider: CliProvider, name: str, cli: str, cwd: str, sid: Optional[str],
+                              spawn_model: Optional[str], spawn_effort: Optional[str],
+                              *, pid: Optional[int] = None, now: Optional[float] = None) -> HandoverDowngrade:
+    """`_downgrade_steps`; claude'da canlı geçişin genel varsayılana yazdığı model/effort geri konur (`claude_defaults`)."""
+    with claude_defaults.preserved() if cli == "claude" else contextlib.nullcontext():
+        return _downgrade_steps(provider, name, cli, cwd, sid, spawn_model, spawn_effort, pid=pid, now=now)
+
+
+def _downgrade_steps(provider: CliProvider, name: str, cli: str, cwd: str, sid: Optional[str],
                               spawn_model: Optional[str], spawn_effort: Optional[str],
                               *, pid: Optional[int] = None, now: Optional[float] = None) -> HandoverDowngrade:
     """Wrap-up turu için model + effort düşürmesinin TEK noktası (`handover_faz1` ve

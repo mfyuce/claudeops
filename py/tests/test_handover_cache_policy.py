@@ -585,5 +585,73 @@ def time_now():
     return time.time()
 
 
+# Canlı `/model` ve `/effort` genel varsayılanı da yazar (claude 2.1.339'da ölçüldü); devir düşürmesi geri koyar.
+import json  # noqa: E402
+import tempfile  # noqa: E402
+
+from claudeops import claude_defaults, handover  # noqa: E402
+from claudeops.providers import get_provider  # noqa: E402
+from claudeops.providers.base import _Switch  # noqa: E402
+
+GLOBAL_BEFORE = {"model": "sonnet", "theme": "dark",
+          "modelSettings": {"claude-sonnet-5-5": {"effortLevel": "medium", "x": 1}}}
+
+
+class KeepGlobalDefaultsTest(unittest.TestCase):
+    def setUp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        self.path = os.path.join(d.name, "settings.json")
+        self._write(GLOBAL_BEFORE)
+        for target, value in (("SETTINGS_PATH", self.path), ("LOCK_PATH", os.path.join(d.name, "lock"))):
+            p = mock.patch.object(claude_defaults, target, value)
+            p.start()
+            self.addCleanup(p.stop)
+
+    def _write(self, data):
+        with open(self.path, "w") as f:
+            json.dump(data, f)
+
+    def _read(self):
+        with open(self.path) as f:
+            return json.load(f)
+
+    def test_live_switches_do_not_stick_as_global_defaults(self):
+        def cli_persists(change):
+            def run(*_a):
+                data = self._read()
+                change(data)
+                self._write(data)
+                return _Switch.DONE
+            return run
+
+        def effort(d):
+            d["modelSettings"]["claude-sonnet-5-5"]["effortLevel"] = "high"
+            d["modelSettings"]["claude-opus-5-5"] = {"effortLevel": "high"}     # önce yoktu
+            d["theme"] = "light"                                               # ilgisiz değişiklik korunur
+
+        provider = get_provider("claude")
+        with mock.patch.object(provider, "handover_model_downgrade", return_value="opus"), \
+                mock.patch.object(provider, "handover_effort_downgrade", return_value="high"), \
+                mock.patch.object(provider, "apply_live_model_switch",
+                                  side_effect=cli_persists(lambda d: d.update(model="opus"))), \
+                mock.patch.object(provider, "apply_live_effort_switch", side_effect=cli_persists(effort)), \
+                mock.patch.object(handover, "load_settings", return_value={"handover_cache_aware": False}), \
+                mock.patch.object(handover, "live_or_spawn_model", return_value="claude-fable-5-1"), \
+                mock.patch.object(handover, "live_or_spawn_effort", return_value="max"):
+            res = handover.apply_handover_downgrades(provider, "a", "claude", "/tmp", None, "m", "max")
+        self.assertEqual((res.model_to, res.effort_to, res.blocked), ("opus", "high", ""))
+        self.assertEqual(self._read(), dict(GLOBAL_BEFORE, theme="light"))
+
+    def test_unreadable_settings_are_left_alone(self):
+        with open(self.path, "w") as f:
+            f.write("{bozuk")
+        with claude_defaults.preserved():
+            pass
+        with open(self.path) as f:
+            self.assertEqual(f.read(), "{bozuk")
+
+
+
 if __name__ == "__main__":
     unittest.main()
