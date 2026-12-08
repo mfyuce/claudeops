@@ -121,6 +121,19 @@ class RemoteDownloadHeadersTest(unittest.TestCase):
             self.assertEqual(sent["X-Content-Type-Options"], "nosniff")
 
 
+class StartupUrlTest(unittest.TestCase):
+    """Güvenlik T1: açılış çıktısı günlüğe/dosyaya gidiyorsa panel token'ı basılmaz."""
+
+    def test_token_is_printed_only_to_a_terminal(self):
+        from claudeops.commands import web
+        out = lambda tty: web._shown_url("http://x:1", "gizli-token", SimpleNamespace(isatty=lambda: tty))
+        self.assertEqual(out(True), "http://x:1/?token=gizli-token")
+        self.assertNotIn("gizli", out(False))
+        self.assertIn(web.TOKEN_FILE, out(False))
+        with mock.patch("sys.stdout", io.StringIO()):          # `run()` akış vermeden çağırır
+            self.assertNotIn("gizli", web._shown_url("http://x:1", "gizli-token"))
+
+
 class StatusExtraTest(unittest.TestCase):
     def tearDown(self):
         authz.reset()

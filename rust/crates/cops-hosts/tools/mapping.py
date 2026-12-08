@@ -710,6 +710,7 @@ CASES["test_outbound_signer.py"] = [
     t_ok("WsSignedKwTest.test_ws_kw", f"{FW}ws_handshake_carries_a_fresh_panel_signature_per_connection"),
     t_oos("RemoteDownloadHeadersTest.test_remote_headers_are_replaced_by_a_sandboxed_attachment",
           "indirme yanıtının başlıkları (sunucu tarafı); Rust eşi `cops-ep-hosts` `fake_remote.rs::download_passthrough_and_502`", T1),
+    t_oos("StartupUrlTest.test_token_is_printed_only_to_a_terminal", "panel açılış çıktısı (sunucu tarafı)", T1),
     t_oos("StatusExtraTest.test_extras", "`/api/status` ek alanları (sunucu tarafı)", T1),
     t_oos(cls("PeekBodyTest", "test_peek_then_read_same_bytes test_cache_not_leaked_to_next_request test_too_large_returns_none"),
           "gelen isteğin gövdesini imza doğrulaması için okuma (sunucu tarafı)", T9),

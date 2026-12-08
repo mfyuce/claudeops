@@ -39,6 +39,7 @@ import shutil
 import signal
 import socket
 import subprocess
+import sys
 import tempfile
 import threading
 import shlex
@@ -4845,6 +4846,13 @@ def _ticket_file_headers(filename: str, image_ok: bool = False) -> Dict[str, str
             "Cache-Control": "no-store", "Referrer-Policy": "no-referrer"}
 
 
+def _shown_url(base: str, token: str, stream=None) -> str:
+    """Açılışta basılan panel adresi. Token yalnız terminale: servis günlüğüne/dosyaya yazılmaz."""
+    if (stream or sys.stdout).isatty():
+        return f"{base}/?token={token}"
+    return f"{base}/?token=<{TOKEN_FILE} içeriği>"
+
+
 def _remote_download_headers(filename: str) -> Dict[str, str]:
     """Uzak host indirmesi: gövde panelin kökeninde sunulur, bu yüzden türü/dispozisyonu uzak taraf SEÇEMEZ."""
     return {"Content-Type": "application/octet-stream", "Content-Disposition": _content_disposition(filename or "download"),
@@ -7147,7 +7155,7 @@ def run(args) -> int:
             print(f"✗ tünel kurulamadı: {_tunnel_err} — log: {TUNNEL_LOG}")
             _terminate_tunnel()
             return 1
-        print(f"  tünel  →  {tunnel_url}/?token={token}")
+        print(f"  tünel  →  {_shown_url(tunnel_url, token)}")
 
     _Handler.token = token
     web_ws.start_broadcaster(_status_payload)  # tek broadcaster daemon thread'i, süreç ömrü boyunca bir kez
@@ -7188,8 +7196,7 @@ def run(args) -> int:
         if tunnel_proc is not None:
             _terminate_tunnel()      # bind hatasında tünel yetim kalıp başka süreci dışarı açmasın
         return 1
-    url = f"http://{args.host}:{args.port}/?token={token}"
-    print(f"claudeops web  →  {url}")
+    print(f"claudeops web  →  {_shown_url(f'http://{args.host}:{args.port}', token)}")
     print(f"  token dosyası: {TOKEN_FILE} (chmod 600)")
     print("  ⚠ Bu token'ı KİMSEYLE paylaşma — panele/API'ye erişen herkes senin CLI")
     print("    session'larını (ve arkalarındaki provider hesabını) sürebilir; çoğu")
