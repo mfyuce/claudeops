@@ -12,6 +12,7 @@ pub mod schedule;
 pub mod state;
 pub mod usage_fresh;
 pub mod usage_state;
+pub mod usage_tui;
 
 use cops_state::json::{Json, Map};
 

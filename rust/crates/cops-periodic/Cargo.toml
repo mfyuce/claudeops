@@ -9,6 +9,8 @@ license.workspace = true
 cops-state = { path = "../cops-state" }
 cops-procscan = { path = "../cops-procscan" }
 cops-metrics = { path = "../cops-metrics" }
+# U3: `strip_ansi`, `shell_quote`, `format_literal` (hafif; sağlayıcı/HTTP bağımlılığı yok)
+cops-tmux = { path = "../cops-tmux" }
 libc = "0.2"
 indexmap = "2"
 rusqlite = { version = "0.37", features = ["bundled"] }
@@ -16,3 +18,6 @@ rusqlite = { version = "0.37", features = ["bundled"] }
 [dev-dependencies]
 serde_json = "1"
 tempfile = "3"
+# U3 testleri gerçek güven diyaloğu mantığı ve copilot ayrıştırıcısıyla koşar; üretimde bağ copsd'de (bu crate onlara BAĞLANMAZ)
+cops-ep-session = { path = "../cops-ep-session" }
+cops-providers = { path = "../cops-providers" }

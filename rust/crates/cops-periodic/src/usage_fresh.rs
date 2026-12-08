@@ -1,11 +1,13 @@
 //! C7 dilim 7 (U2): oturumsuz kullanım okuması (Python `web._usage_fresh` + `_usage_auth_row` + `_prune_usage_transcripts`). `provider.usage_fresh_argv()` kısa ömürlü
 //! süreç koşar (model turu yok): zaman aşımı 45 sn, `CLAUDE_CODE*`/`CLAUDECODE*` ortamı süzülür, cwd `/tmp`, stdin boş, anahtar argv'ye girmez.
-//! Sağlayıcıya özgü parça (argv, ayrıştırıcı, "giriş yok" metni, ANSI süzme) dışarıdan ([`Reader`]): bu crate `cops-providers`/`cops-tmux`a bağlanmaz.
+//! Sağlayıcıya özgü parça (argv, ayrıştırıcı, "giriş yok" metni, ANSI süzme) dışarıdan ([`Reader`]): bu crate `cops-providers`a bağlanmaz.
 //! Henüz hiçbir işe bağlı değil (`usage_refresh` U3/U4 bitmeden devredilemez): canlı etkisi yok.
 use cops_state::json::{Json, Map};
 use std::io::Read;
 use std::path::Path;
 use std::process::{Command, Stdio};
+use std::sync::mpsc::{channel, Receiver, RecvTimeoutError};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 pub const TIMEOUT: Duration = Duration::from_secs(45);
@@ -46,29 +48,61 @@ pub fn run_capture(
             }
         }
     }
+    let out = spawn_wait(cmd, timeout)?;
+    let text = |b: Vec<u8>| String::from_utf8_lossy(&b).into_owned();
+    Ok(Captured {
+        code: out.code,
+        stdout: text(out.stdout),
+        stderr: text(out.stderr),
+        timed_out: out.timed_out,
+    })
+}
+
+pub(crate) struct Raw {
+    pub code: Option<i32>,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
+    pub timed_out: bool,
+}
+
+/// Çıktıyı arka planda biriktirir; EOF'ta kanalın göndericisi düşer.
+fn drain(src: Option<impl Read + Send + 'static>) -> (Arc<Mutex<Vec<u8>>>, Receiver<()>) {
+    let buf = Arc::new(Mutex::new(Vec::new()));
+    let (done, eof) = channel::<()>();
+    let sink = Arc::clone(&buf);
+    std::thread::spawn(move || {
+        let _done = done;
+        let Some(mut src) = src else {
+            return;
+        };
+        let mut chunk = [0u8; 8192];
+        loop {
+            match src.read(&mut chunk) {
+                Ok(0) => break,
+                Ok(n) => sink
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .extend_from_slice(&chunk[..n]),
+                Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+                Err(_) => break,
+            }
+        }
+    });
+    (buf, eof)
+}
+
+/// Hazır komutu stdin boş, çıktılar yakalanarak koşar; süre dolunca KENDİ çocuğunu öldürür. U3 tmux çağrıları da bunu kullanır.
+/// Süre, boruyu açık tutan bir torun süreçte de geçerli (Python `communicate` gibi `timed_out`; torun beklenmez).
+pub(crate) fn spawn_wait(mut cmd: Command, timeout: Duration) -> Result<Raw, std::io::Error> {
     let mut ch = cmd
         .stdin(Stdio::null())
         .stdout(Stdio::piped())
         .stderr(Stdio::piped())
         .spawn()?;
-    let mut so = ch.stdout.take();
-    let mut se = ch.stderr.take();
-    let t_out = std::thread::spawn(move || {
-        let mut b = Vec::new();
-        if let Some(s) = so.as_mut() {
-            let _ = s.read_to_end(&mut b);
-        }
-        b
-    });
-    let t_err = std::thread::spawn(move || {
-        let mut b = Vec::new();
-        if let Some(s) = se.as_mut() {
-            let _ = s.read_to_end(&mut b);
-        }
-        b
-    });
+    let out = drain(ch.stdout.take());
+    let err = drain(ch.stderr.take());
     let t0 = Instant::now();
-    let (code, timed_out) = loop {
+    let (mut code, mut timed_out) = loop {
         match ch.try_wait()? {
             Some(st) => break (st.code(), false),
             None if t0.elapsed() >= timeout => {
@@ -81,11 +115,27 @@ pub fn run_capture(
             None => std::thread::sleep(Duration::from_millis(20)),
         }
     };
-    let text = |b: Vec<u8>| String::from_utf8_lossy(&b).into_owned();
-    Ok(Captured {
+    let take = |(buf, eof): (Arc<Mutex<Vec<u8>>>, Receiver<()>), timed_out: &mut bool| {
+        let left = if *timed_out {
+            Duration::from_millis(100)
+        } else {
+            timeout.saturating_sub(t0.elapsed())
+        };
+        if eof.recv_timeout(left) == Err(RecvTimeoutError::Timeout) {
+            *timed_out = true;
+        }
+        let bytes = buf.lock().unwrap_or_else(PoisonError::into_inner).clone();
+        bytes
+    };
+    let stdout = take(out, &mut timed_out);
+    let stderr = take(err, &mut timed_out);
+    if timed_out {
+        code = None;
+    }
+    Ok(Raw {
         code,
-        stdout: text(t_out.join().unwrap_or_default()),
-        stderr: text(t_err.join().unwrap_or_default()),
+        stdout,
+        stderr,
         timed_out,
     })
 }
@@ -118,6 +168,11 @@ pub fn decide(r: &Reader, run: Result<Captured, std::io::Error>) -> Option<Json>
             auth_row(r, &[&c.stdout, &c.stderr])
         };
     };
+    Some(entries_row("fresh", entries))
+}
+
+/// `{"available": true, "checked_via": via, "entries": [..]}`.
+pub(crate) fn entries_row(via: &str, entries: Vec<Entry>) -> Json {
     let list = entries
         .into_iter()
         .map(|(l, p, d)| {
@@ -130,9 +185,9 @@ pub fn decide(r: &Reader, run: Result<Captured, std::io::Error>) -> Option<Json>
         .collect();
     let mut m = Map::new();
     m.insert("available".into(), Json::Bool(true));
-    m.insert("checked_via".into(), Json::Str("fresh".into()));
+    m.insert("checked_via".into(), Json::Str(via.into()));
     m.insert("entries".into(), Json::Array(list));
-    Some(Json::Object(m))
+    Json::Object(m)
 }
 
 /// Python `_prune_usage_transcripts(since, base)`: `since` sonrası, küçük (<= 20 KiB), yalnız `/usage` yerel komutunu içeren (asistan turu olmayan)

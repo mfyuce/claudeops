@@ -307,6 +307,8 @@ Süren iş yok. Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote. Kod 
 
 **Sıradaki:** (1) U3 TUI yolu (Python `_usage_fresh_tui`/`_usage_fresh_tui_run`/`usage_tui_sweep`; `cops-tmux`, güven diyaloğu, 30 dk TTL; YALNIZ yalıtık sahte CLI ve kendi tmux soketiyle dene). (2) Orkestratör (`_usage_all` + `usage_refresh` + `auth_backoff`), `Hooks` bağı copsd'de (`usage_fresh::Reader` için `cops-providers` + `cops-tmux::strip_ansi`; maliyet durumu `ucli_cost` karşılığı), sonra `usage_refresh` READY'ye. `CurlNet` gerçek ağda DENENMEDİ. (3) `stuck`. (4) git yazanlar, en son `disk_clean`. Ayrıntı `docs/rs-periodic.md`.
 
+**8 Ara, U3 yazıldı (commit edilmedi):** yukarıdaki (1) bitti: `cops-periodic::usage_tui`, canlıda DEĞİL, copsd'ye bağlanmadı, anahtar açılmadı. Sıradaki (2) orkestratör + copsd bağı; bağdan önce `docs/rs-periodic.md` U3 "Açık" maddesine (tanınmayan `❯` menüsü) bak.
+
 **Dikkat:** `origin/main` `docs/rust-*.md` dosyalarını izliyor; bu worktree'deki aynı adlı izlenmeyen kopyalar `git merge origin/main`i durduruyor (dokunulmadı, `main` merge edilmedi). Kopyaların `main`de izlenmesinin bilerek olup olmadığına cops bakmalı.
 
 **Yasaklar/kapı:** "Devir 6 Ara 21:00" bölümündeki gibi. Derleme hedefi `~/.cargo-target/rs-proc` silindi.
