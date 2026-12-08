@@ -98,6 +98,13 @@ fn identity(t: &Token) -> Option<String> {
     t.cookie_value()
 }
 
+/// `secrets.token_urlsafe(24)`: 32 karakter base64url.
+fn ticket_shaped(t: &str) -> bool {
+    t.len() == 32
+        && t.bytes()
+            .all(|c| c.is_ascii_alphanumeric() || c == b'-' || c == b'_')
+}
+
 /// Python'un iç ucunda tüketir: geçerli ve kimliksiz (tek kullanıcı) ya da `legacy` kimlikli bilet.
 async fn python_consume(py: &(SocketAddr, Arc<FrontSecret>), ticket: &str) -> bool {
     let body = format!(
@@ -138,7 +145,8 @@ pub async fn ws_authorized(cfg: &WsCfg, raw_query: &str, authorization: Option<&
             Consumed::Valid(id) if identity(&snap).as_deref() == Some(id.as_str()) => return true,
             Consumed::Valid(_) | Consumed::Expired => {}
             Consumed::Missing => {
-                if let Some(py) = &cfg.python {
+                // Kimlik denetiminden önceki tek iç çağrı: yalnız bilet biçimindeki değer Python'u meşgul edebilir.
+                if let Some(py) = cfg.python.as_ref().filter(|_| ticket_shaped(&t)) {
                     if python_consume(py, &t).await {
                         return true;
                     }
