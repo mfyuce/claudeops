@@ -6,6 +6,8 @@ use cops_auth::Token;
 use cops_proxy::gate::{
     RouteHook, RouteRequest, RouteResponse, Upgrade, UpgradeHook, WsIo, WsSession,
 };
+use cops_proxy::upstream_guard::Guard;
+use std::net::{Ipv4Addr, SocketAddr};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -57,7 +59,10 @@ fn json_err(status: u16, msg: &str) -> RouteResponse {
 /// `urllib.request.urlopen("http://127.0.0.1:<port>/<asset>?token=<t>")` (5 sn, 200 dışı = hata, en çok 2 MB gövde).
 async fn fetch_asset(port: u16, token: &str, asset: &str) -> Option<Vec<u8>> {
     let work = async {
-        let mut s = TcpStream::connect(("127.0.0.1", port)).await.ok()?;
+        let mut s = Guard::system()
+            .connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port)))
+            .await
+            .ok()?;
         let req = format!("GET /{asset}?token={token} HTTP/1.0\r\nHost: 127.0.0.1:{port}\r\nConnection: close\r\n\r\n");
         s.write_all(req.as_bytes()).await.ok()?;
         let mut buf = Vec::new();
@@ -179,9 +184,10 @@ impl UpgradeHook for WsDesktopHook {
                     body: NO_DAEMON_WS.as_bytes().to_vec(),
                 });
             };
+            let guard = Guard::system();
             let conn = tokio::time::timeout(
                 Duration::from_secs(5),
-                TcpStream::connect(("127.0.0.1", port)),
+                guard.connect(SocketAddr::from((Ipv4Addr::LOCALHOST, port))),
             )
             .await;
             let Ok(Ok(mut up)) = conn else {

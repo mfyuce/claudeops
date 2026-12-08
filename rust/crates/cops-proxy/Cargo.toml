@@ -14,6 +14,7 @@ cops-auth = { path = "../cops-auth" }
 cops-local = { path = "../cops-local" }
 cops-metrics = { path = "../cops-metrics" }
 serde_json = "1"
+tower-service = "0.3"
 
 [dev-dependencies]
 rusqlite = { version = "0.37", features = ["bundled"] }
