@@ -599,7 +599,7 @@ def instructions_check(cwd: str) -> Dict[str, Any]:
 def _claude_service_flags(argv: List[str], session_name: str, cwd: str = "") -> List[str]:
     """Claude (Anthropic API) hizmetiyle açılan oturum için takım kullanımı bayrakları (sahip, 2026-11-01): günlük USD tavanı
     aşıldıysa REDDET; `--cache-ttl` (ayar, varsayılan 1h: insan hızında turlar arası 5 dk önbelleği soğutur), `--max-output-tokens`
-    16000 (4096'da uzun bir write_file araç argümanının ortasında kesiliyordu), `--usage-log` (dolar sayacı: `ucli_cost`),
+    ayar `ucli_limits.max_output_tokens`, yoksa 16000 (4096'da uzun bir write_file araç argümanının ortasında kesiliyordu), `--usage-log` (dolar sayacı: `ucli_cost`),
     `--instructions-auto` (AGENTS.md/CLAUDE.md). Her bayrak YALNIZ ikili tanıyorsa eklenir, yoksa günlüğe yazılır."""
     with ucli_cost._one_read():      # kapının bütün adımları harcama günlüklerini birlikte, dosya başına bir kez okur
         if ucli_cost.cap_exceeded():
@@ -608,7 +608,7 @@ def _claude_service_flags(argv: List[str], session_name: str, cwd: str = "") -> 
         ucli_cost.reserve(session_name)      # eşanlı başlatmalar: her biri kısa süreli pay ayırır (tavan aşılırsa DailyCapExceeded)
     binary = argv[0]
     cfg = ucli_cost_config()
-    argv = _set_flag_value(argv, "--max-output-tokens", "16000")
+    argv = _set_flag_value(argv, "--max-output-tokens", str(ucli_limit_overrides().get("max_output_tokens", 16000)))
     for flag, val in (("--cache-ttl", cfg["cache_ttl"]), ("--usage-log", None), ("--instructions-auto", "")):
         if not binary_supports_flag(binary, flag):
             diag_log("ucli_flag_unsupported", name=session_name, flag=flag, binary=binary)

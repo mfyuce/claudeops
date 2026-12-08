@@ -750,6 +750,15 @@ fn opts_cases(e: &Env) -> Vec<Case> {
     v.push(
         ucase(
             e,
+            "opts-hizmet-claude-cikti-ayari",
+            json!({"validate": true, "raw_opts": {"service": "claude"}, "model": "claude-opus-5-5"}),
+        )
+        .settings_json(json!({"byok": {"ucli": {"ANTHROPIC_API_KEY": "sk-ant"}},
+            "ucli_limits": {"max_output_tokens": "32000"}})),
+    );
+    v.push(
+        ucase(
+            e,
             "opts-hizmet-claude-effort",
             json!({"validate": true, "raw_opts": {"service": "claude"},
         "model": "claude-opus-5-5", "effort": "max"}),

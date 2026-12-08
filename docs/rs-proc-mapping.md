@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 636 | 170 | 466 | 0 |
-| test durumu (166 dosya) | 2111 | 131 | 1980 | 0 |
+| test durumu (166 dosya) | 2112 | 131 | 1981 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -3426,29 +3426,30 @@ Yok.
 | `test_ucli_start_opts.py::BuildTests.test_max_history_kib_is_passed_only_when_the_binary_knows_it_and_the_setting_wins` | 85 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 | `test_ucli_start_opts.py::BuildTests.test_claude_service_swaps_endpoint_once_and_key_stays_out_of_argv` | 99 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 | `test_ucli_start_opts.py::BuildTests.test_claude_service_gets_team_flags_and_is_refused_over_the_daily_cap` | 117 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_groq_service_uses_groq_endpoint_and_key_env` | 146 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_service_models_fetches_live_list_with_correct_auth` | 154 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_claude_service_skips_instructions_auto_when_file_over_16kib` | 178 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_missing_service_key_refuses_spawn` | 203 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_evren_service_changes_nothing` | 207 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_exec_flags_appended_and_gated_by_binary` | 210 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_exec_bind_ro` | 220 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_star_expands_on_path_and_write_adds_allow_edit` | 228 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_patterns_validate` | 242 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_star_never_opens_forbidden` | 250 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::BuildTests.test_write_permission_default_off` | 260 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::WiringTests.test_only_ucli_accepts_cli_opts` | 268 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::WiringTests.test_spawn_never_passes_cli_opts_to_other_providers` | 274 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::WiringTests.test_start_rejects_opts_for_non_ucli_and_invalid_opts` | 281 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::WiringTests.test_new_chat_rejects_before_recording_an_instance` | 294 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::WiringTests.test_new_chat_lock_timeout_forgets_instance` | 329 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::WiringTests.test_new_chat_timeout_after_spawn_keeps_instance` | 335 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::WiringTests.test_new_chat_unexpected_error_before_spawn_forgets_instance` | 341 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::CostCapTests.test_today_sums_only_today_and_uses_the_task_model` | 371 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::CostCapTests.test_cap_zero_means_off_and_cap_blocks_when_reached` | 381 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::CostCapTests.test_config_parsing_is_safe` | 392 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::CostCapTests.test_credit_total_parsing_is_safe` | 404 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_ucli_start_opts.py::TokioThreadsEnvTests.test_env_overrides_limits_tokio_workers` | 415 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_claude_service_output_budget_follows_the_limit_setting` | 146 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_groq_service_uses_groq_endpoint_and_key_env` | 157 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_service_models_fetches_live_list_with_correct_auth` | 165 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_claude_service_skips_instructions_auto_when_file_over_16kib` | 189 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_missing_service_key_refuses_spawn` | 214 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_evren_service_changes_nothing` | 218 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_exec_flags_appended_and_gated_by_binary` | 221 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_exec_bind_ro` | 231 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_star_expands_on_path_and_write_adds_allow_edit` | 239 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_patterns_validate` | 253 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_star_never_opens_forbidden` | 261 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::BuildTests.test_write_permission_default_off` | 271 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::WiringTests.test_only_ucli_accepts_cli_opts` | 279 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::WiringTests.test_spawn_never_passes_cli_opts_to_other_providers` | 285 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::WiringTests.test_start_rejects_opts_for_non_ucli_and_invalid_opts` | 292 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::WiringTests.test_new_chat_rejects_before_recording_an_instance` | 305 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::WiringTests.test_new_chat_lock_timeout_forgets_instance` | 340 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::WiringTests.test_new_chat_timeout_after_spawn_keeps_instance` | 346 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::WiringTests.test_new_chat_unexpected_error_before_spawn_forgets_instance` | 352 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::CostCapTests.test_today_sums_only_today_and_uses_the_task_model` | 382 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::CostCapTests.test_cap_zero_means_off_and_cap_blocks_when_reached` | 392 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::CostCapTests.test_config_parsing_is_safe` | 403 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::CostCapTests.test_credit_total_parsing_is_safe` | 415 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_ucli_start_opts.py::TokioThreadsEnvTests.test_env_overrides_limits_tokio_workers` | 426 | kapsam dışı | yok | başlatma seçenekleri. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 
 ### `py/tests/test_ucli_state_dir.py`
 

@@ -726,7 +726,14 @@ impl<'a, 'b> Ctx<'a, 'b> {
             self.out.cost_refusal = Some(refused);
             return Err(SpawnError(message));
         }
-        set_flag_value(argv, "--max-output-tokens", "16000");
+        let max_output = self
+            .p
+            .settings
+            .ucli_limit_overrides()
+            .into_iter()
+            .find(|(k, _)| *k == "max_output_tokens")
+            .map_or(16000, |(_, v)| v);
+        set_flag_value(argv, "--max-output-tokens", &max_output.to_string());
         if self.known("--cache-ttl") {
             set_flag_value(argv, "--cache-ttl", self.p.settings.ucli_cache_ttl());
         }

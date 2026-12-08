@@ -143,6 +143,17 @@ class BuildTests(unittest.TestCase):
         self.assertEqual(g[g.index("--usage-log") + 1], os.path.join(usage, "other", "vc.jsonl"))
         self.assertEqual(os.listdir(usage), ["other"])
 
+    def test_claude_service_output_budget_follows_the_limit_setting(self):
+        self.keys = {"ANTHROPIC_API_KEY": "sk-ant-x"}
+        help_text = HELP_EXEC + "      --max-output-tokens <N>\n"
+        self.binary = fake_ucli(self._tmp.name, help_text)
+        with mock.patch.object(up, "ucli_limit_overrides", lambda: {"max_output_tokens": 32000}), \
+             mock.patch.object(up.ucli_cost, "cap_exceeded", lambda: False), \
+             mock.patch.object(up.ucli_cost, "reserve", lambda name: None):
+            argv = shlex.split(shlex.split(self.build({"service": "claude"}))[2])
+        self.assertEqual(argv[argv.index("--max-output-tokens") + 1], "32000")
+        self.assertEqual(argv.count("--max-output-tokens"), 1)
+
     def test_groq_service_uses_groq_endpoint_and_key_env(self):
         self.keys = {"GROQ_API_KEY": "k"}
         inner = shlex.split(self.build({"service": "groq"}))[2]

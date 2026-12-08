@@ -1660,7 +1660,7 @@ ucli_resolve_binary:9:02512466b3
 ucli_script:12:8e5e524edb
 ucli_search_token_env:7:fe35ffaa52
 ucli_show_reasoning:3:88a88fc6d4
-ucli_start_opts:32:4f29133f96
+ucli_start_opts:33:0b4233764e
 ucli_state_dir:9:83e53ca259
 ucli_stream:12:0b0c264c8d
 ucli_unpriced_model_cap:13:5b791b5481
