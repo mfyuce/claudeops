@@ -318,6 +318,25 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   sürümlerde). `consts2` bunu yakaladı (`URLSPLIT_SCHEME_FIRST_ALPHA` = false). `validate_url` yalnız http/https
   kabul ettiğinden fark vektörlerde görünmüyordu: üretici artık ayrıştırıcıyı da doğrudan kaydeder
   (`steward_jobs._urlsplit`, modül işlevi değil; `split:alpha|nonalpha|no_scheme|error` dalları zorunlu).
+- tbd (`tbd_questions.py`, tamamı) -> `src/tbd.rs`: `open_items`, `Item` (`number` = Python `int`in ASCII onluk
+  yazımı, sınırsız; karşılaştırma uzunluk + metin), `_blocks` (`blocks`), `_mentions` (`mentions`: desen + `re.I`),
+  `is_tbd_file`, `engine_view`, sabitler (`SOURCE_PREFIX`, `PER_PROJECT_OPEN`, `CLOSED_ANSWER`, `_STARTS`,
+  `_CLOSED_RE`, `_ASKS_RE`). Üç başlangıç deseni ve `_ASKS_RE` elle eşlenir (`\d` = `pyc::is_decimal`; `(?=.*\*\*)`
+  satırın kalanında `**`); `_CLOSED_RE` ve anılış desenleri `pyc::py_regex` (madde deseni `re.I`: girdi
+  `pyc::ci_input`tan). `sync` iki saf adıma bölündü (G/Ç sınırında): `sync_docs` (kilitten önce, ilk okuma: dosya
+  sorusu olan projeler önce, boş metin ve paylaşılan dosyanın ikincisi alınmaz; boşsa kilit yok) ve `sync_apply`
+  (kilit altında, ikinci okuma: kapanan maddenin açık sorusu `motor` cevabıyla kapanır, yeni maddeler en büyük
+  numara önce `PER_PROJECT_OPEN`e dek açılır; kimlik/anahtar `mint`, `Synced::changed` = kaydet). Madde numarası
+  4300 basamağı aşarsa Python `ValueError` -> `BadValue`; `sync_apply`de o zaman depo KAYDEDİLMEZ (önceki projelerin
+  bellekteki değişikliği de atılır, Python gibi). Üretici `parity/c8a_tbd.py`: elle kenarlar (kalıp sınırları, CRLF,
+  Unicode rakam/boşluk, baştaki sıfır, 4300/4301 basamak, her kapanış sözcüğü ve `\b` sınırları, `Q`/`#N`/`TBD #N`/
+  `madde`/`İtem`/`ıtem` anılışları, 4/5/6 açık soru sınırı, eşit numarada dosya sırası, parola maskeleme, 2000/6000
+  kırpma), `test_steward_tbd_file_questions` sahneleri, 4000 tohumlu rastgele belge ve GERÇEK depoyla 400 `sync`
+  zinciri (`_now`/`_new_id`/`_unique_question_key` sayaçla değiştirilir, `save_questions`a verilen liste kaydedilir).
+  Testler `tests/parity/tbd.rs`. Python hatası bulunmadı. Taşınmayan: `sync`in kilit/okuma/yazma G/Ç'si (çağıranda);
+  Python'da `q.source` dizge olmayabilir (`str(... or "")`), Rust `Question.source` dizge; Unicode 13 sonrası
+  rakam/harf (Rust tabloları daha yeni; üretici kullanmaz). `parity/test_reasons.json`deki
+  `test_steward_tbd_file_questions` satırları ve `map.py` `UNPORTED` açığı yeniden üretilmedi (öteki dilimlerle aynı).
 
 ## Açık davranışlar (Rust'ta yok)
 
