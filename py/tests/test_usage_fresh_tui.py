@@ -104,6 +104,11 @@ read -r -t 20 _
 class RealTmuxTrustDialog(unittest.TestCase):
     """Güvenilmeyen klasör diyaloğu (25 Kas ulak_31): önce "Yes" (Enter), komut diyalog kapandıktan SONRA; cwd panelin özel klasörü."""
 
+    def test_reads_when_tmux_shell_is_sh(self):
+        # dash altında `timeout 90 <cli>` CLI'yi ilk terminal okumasında durduruyordu (süreç T); `exec` ile ön planda kalır
+        with mock.patch.dict(os.environ, {"SHELL": "/bin/sh"}):
+            self.test_dialog_accepted_before_command_in_private_cwd()
+
     def test_dialog_accepted_before_command_in_private_cwd(self):
         from claudeops import paths
         d = tempfile.mkdtemp()

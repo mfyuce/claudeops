@@ -3827,7 +3827,8 @@ def _usage_fresh_tui_run(provider) -> Optional[dict]:
         from ..paths import CLAUDEOPS_DIR
         cwd = os.path.join(CLAUDEOPS_DIR, "usage-cwd")
         os.makedirs(cwd, mode=0o700, exist_ok=True)
-        r = _t("new-session", "-d", "-x", "200", "-y", "50", "-c", cwd, shlex.join(argv))
+        # `exec`: kabuk dash ise araya girip `timeout`u arka plan grubuna düşürüyor, CLI ilk okumada duruyordu
+        r = _t("new-session", "-d", "-x", "200", "-y", "50", "-c", cwd, "exec " + shlex.join(argv))
         if r.returncode != 0 or not _ready():
             return None
         _t("send-keys", "-l", cmd)

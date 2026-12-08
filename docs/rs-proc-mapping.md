@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 636 | 170 | 466 | 0 |
-| test durumu (166 dosya) | 2110 | 131 | 1979 | 0 |
+| test durumu (166 dosya) | 2111 | 131 | 1980 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -3631,11 +3631,12 @@ Yok.
 | `test_usage_fresh_tui.py::SweepAndMenuSafety.test_sweep_never_kills_through_a_symlink` | 66 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
 | `test_usage_fresh_tui.py::SweepAndMenuSafety.test_sweep_leaves_a_name_with_an_impossible_pid` | 78 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
 | `test_usage_fresh_tui.py::SweepAndMenuSafety.test_numbered_menu_is_not_a_ready_prompt` | 86 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
-| `test_usage_fresh_tui.py::RealTmuxTrustDialog.test_dialog_accepted_before_command_in_private_cwd` | 107 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
-| `test_usage_fresh_tui.py::Sweep.test_dead_pid_socket_closed_and_unlinked` | 154 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
-| `test_usage_fresh_tui.py::Sweep.test_own_fresh_socket_untouched_but_own_old_one_closed` | 160 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
-| `test_usage_fresh_tui.py::Sweep.test_live_other_pid_fresh_untouched_old_closed` | 169 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
-| `test_usage_fresh_tui.py::Sweep.test_other_sockets_ignored_and_missing_dir_ok` | 176 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
+| `test_usage_fresh_tui.py::RealTmuxTrustDialog.test_reads_when_tmux_shell_is_sh` | 107 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
+| `test_usage_fresh_tui.py::RealTmuxTrustDialog.test_dialog_accepted_before_command_in_private_cwd` | 112 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
+| `test_usage_fresh_tui.py::Sweep.test_dead_pid_socket_closed_and_unlinked` | 159 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
+| `test_usage_fresh_tui.py::Sweep.test_own_fresh_socket_untouched_but_own_old_one_closed` | 165 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
+| `test_usage_fresh_tui.py::Sweep.test_live_other_pid_fresh_untouched_old_closed` | 174 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
+| `test_usage_fresh_tui.py::Sweep.test_other_sockets_ignored_and_missing_dir_ok` | 181 | kapsam dışı | yok | copilot TUI kota okuma. İz: T7 (periyodik+kullanım) |
 
 ### `py/tests/test_usage_state.py`
 
