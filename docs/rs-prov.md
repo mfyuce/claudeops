@@ -1670,6 +1670,7 @@ Birleşimin öteki `py/` değişikliği değnekçi (rs/stew); B1 salt okuma uçl
 | `CliProvider.last_request_epoch` (py/claudeops/providers/base.py:251) | `claude_transcript.rs::Live::last_request_epoch` (claude dışı None) | `parity.rs::parity_transcript` `istek-codex` `istek-ucli` | TAŞINDI |
 | `CliProvider.effort_switch_keeps_cache` (py/claudeops/providers/base.py:259) | `claude_transcript.rs::Cli::effort_switch_keeps_cache` (claude dışı true) | `parity.rs::parity_transcript` `model-listesi` | TAŞINDI |
 | `CliProvider.dismiss_stray_dialog` (py/claudeops/providers/base.py:266) | `tui.rs::Cli::dismiss_stray_dialog` | `parity.rs::parity_tui` `g4-pane-dialog-` `g4-pane-rastgele-` | TAŞINDI |
+| `preserved` (py/claudeops/claude_defaults.py) | `claude_defaults.rs::preserved` (canlı geçiş işlevleri tutamacı parametre ister) | `claude_defaults.rs::matches_python_byte_for_byte` | TAŞINDI |
 | `CliProvider.input_settle_delay` (py/claudeops/providers/base.py:285) | `tui.rs::Cli::input_settle_delay` | `parity.rs::parity_tui` `g4-sabit-` | TAŞINDI |
 | `CliProvider.prepare_input` (py/claudeops/providers/base.py:297) | `tui.rs::Cli::prepare_input` | `parity.rs::parity_tui` `g4-sabit-` | TAŞINDI |
 | `CliProvider.compact_command` (py/claudeops/providers/base.py:302) | `tui.rs::Cli::compact_command` | `parity.rs::parity_tui` `g4-sabit-` | TAŞINDI |

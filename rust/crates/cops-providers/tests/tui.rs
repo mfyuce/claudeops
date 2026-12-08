@@ -4,8 +4,11 @@
 #[path = "parity/fake_pane.rs"]
 mod fake_pane;
 
+#[path = "support/guarded.rs"]
+mod guarded;
 use cops_providers::{Cli, DismissOutcome, PaneSendError, SwitchOutcome};
 use fake_pane::{FakePane, Script};
+use guarded::guarded;
 
 const PERMISSION: &str = " Do you want to proceed?\n ❯ 1. Yes\n   2. No\n\n Esc to cancel";
 
@@ -46,11 +49,15 @@ fn pane(screens: &[&str]) -> FakePane {
 }
 
 fn model(pane: &FakePane) -> SwitchOutcome {
-    Cli::Claude.apply_live_model_switch(pane, "s", "sonnet")
+    guarded(pane, |g| {
+        Cli::Claude.apply_live_model_switch(pane, "s", "sonnet", g)
+    })
 }
 
 fn effort(pane: &FakePane) -> SwitchOutcome {
-    Cli::Claude.apply_live_effort_switch(pane, "s", "high")
+    guarded(pane, |g| {
+        Cli::Claude.apply_live_effort_switch(pane, "s", "high", g)
+    })
 }
 
 const UNCONFIRMED: SwitchOutcome = SwitchOutcome::Unconfirmed {
@@ -289,11 +296,11 @@ fn only_claude_touches_the_pane() {
     for cli in Cli::ALL.into_iter().filter(|c| *c != Cli::Claude) {
         let p = pane(&[&model_dialog()]);
         assert_eq!(
-            cli.apply_live_model_switch(&p, "s", "sonnet"),
+            guarded(&p, |g| cli.apply_live_model_switch(&p, "s", "sonnet", g)),
             SwitchOutcome::Unsupported
         );
         assert_eq!(
-            cli.apply_live_effort_switch(&p, "s", "high"),
+            guarded(&p, |g| cli.apply_live_effort_switch(&p, "s", "high", g)),
             SwitchOutcome::Unsupported
         );
         assert_eq!(cli.dismiss_stray_dialog(&p, "s"), DismissOutcome::NotSeen);

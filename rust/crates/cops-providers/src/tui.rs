@@ -513,12 +513,14 @@ impl Cli {
 
     /// `/model <target>` gönderir; beklenen "Switch model?" diyaloğu görülürse onaylar. Çağıran `target`ı
     /// [`Cli::handover_model_downgrade`]den alır (serbest metin verme: komut satırına aynen girer). Sonuç
-    /// [`SwitchOutcome::safe_to_type`] değilse pane'e başka metin yazma.
+    /// [`SwitchOutcome::safe_to_type`] değilse pane'e başka metin yazma. `_defaults`: iki geçişi de saran
+    /// [`crate::claude_defaults::preserved`] tutamacı.
     pub fn apply_live_model_switch(
         self,
         pane: &dyn Pane,
         name: &str,
         target: &str,
+        _defaults: &crate::claude_defaults::Preserved<'_>,
     ) -> SwitchOutcome {
         if self != Cli::Claude {
             return SwitchOutcome::Unsupported;
@@ -541,6 +543,7 @@ impl Cli {
         pane: &dyn Pane,
         name: &str,
         target: &str,
+        _defaults: &crate::claude_defaults::Preserved<'_>,
     ) -> SwitchOutcome {
         if self != Cli::Claude {
             return SwitchOutcome::Unsupported;

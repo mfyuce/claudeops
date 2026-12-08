@@ -3,10 +3,13 @@
 //! bitiş anı ve diag (iki tarafta da boş) karşılaştırılır. Senaryolar `py/tests/test_{proc08_model_switch_no_blind_enter,
 //! live_model_effort,provider_wants_split,ucli_multiline_flatten}.py` + sınır ve rastgele ekranlar.
 
+#[path = "../support/guarded.rs"]
+mod guarded;
 use crate::common::*;
 use crate::fake_pane::{FakePane, Script};
 use crate::fam_bg::Rng;
 use cops_providers::{strip_ansi, Cli, PaneSendError};
+use guarded::guarded;
 use regex::Regex;
 use serde_json::{json, Value};
 
@@ -149,8 +152,14 @@ fn rs_pane(_e: &Env, c: &Case) -> RsOut {
     let target = a["target"].as_str().unwrap();
     let pane = FakePane::new(script_of(a));
     let outcome = match a["which"].as_str().unwrap() {
-        "model" => cli.apply_live_model_switch(&pane, name, target).as_str(),
-        "effort" => cli.apply_live_effort_switch(&pane, name, target).as_str(),
+        "model" => guarded(&pane, |g| {
+            cli.apply_live_model_switch(&pane, name, target, g)
+        })
+        .as_str(),
+        "effort" => guarded(&pane, |g| {
+            cli.apply_live_effort_switch(&pane, name, target, g)
+        })
+        .as_str(),
         _ => cli.dismiss_stray_dialog(&pane, name).as_str(),
     };
     let end = pane.now.get().to_bits() as i64;

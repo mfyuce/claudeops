@@ -8,10 +8,13 @@
 //! `dismiss_stray_dialog` (gerçek `tmux_backend`, soket adı yamalı) ve Rust `Cli::Claude` + [`TmuxPane`] ayrı
 //! oturumlarda koşar; TUI'nin aldığı baytlar karşılaştırılır.
 
+#[path = "support/guarded.rs"]
+mod guarded;
 use cops_providers::real::pane::TmuxPane;
 use cops_providers::tui::{strip_ansi, DismissOutcome, Key, Pane, PaneSendError, SwitchOutcome};
 use cops_providers::Cli;
 use cops_tmux::Tmux;
+use guarded::guarded;
 use std::fs;
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -291,8 +294,12 @@ fn both(mode: &str, op: &str, arg: &str, want: &[u8]) -> (Server, SwitchOutcome)
     s.python(op, "py", arg);
     let p = s.pane();
     let outcome = match op {
-        "model" => Cli::Claude.apply_live_model_switch(&p, "rs", arg),
-        "effort" => Cli::Claude.apply_live_effort_switch(&p, "rs", arg),
+        "model" => guarded(&p, |g| {
+            Cli::Claude.apply_live_model_switch(&p, "rs", arg, g)
+        }),
+        "effort" => guarded(&p, |g| {
+            Cli::Claude.apply_live_effort_switch(&p, "rs", arg, g)
+        }),
         _ => unreachable!(),
     };
     assert_eq!(read_log(&py_log, want.len()), want, "python");
@@ -373,7 +380,8 @@ fn masked_pane_gets_no_command_and_no_enter() {
     assert_eq!(p.tmux().pane_is_masked_input("rs"), Some(true));
     s.python("model", "py", "sonnet");
     assert_eq!(
-        Cli::Claude.apply_live_model_switch(&p, "rs", "sonnet"),
+        guarded(&p, |g| Cli::Claude
+            .apply_live_model_switch(&p, "rs", "sonnet", g)),
         SwitchOutcome::DialogOpen
     );
     assert_eq!(p.send_text("rs", "gizli", 0.0), Err(PaneSendError::Masked));
@@ -409,7 +417,8 @@ fn unknown_mask_state_is_reported_as_such_and_sends_nothing() {
     );
     assert_eq!(p.tmux().pane_is_masked_input("idle"), None);
     assert_eq!(
-        Cli::Claude.apply_live_model_switch(&p, "idle", "sonnet"),
+        guarded(&p, |g| Cli::Claude
+            .apply_live_model_switch(&p, "idle", "sonnet", g)),
         SwitchOutcome::SendFailed(PaneSendError::MaskUnknown)
     );
     assert_eq!(
@@ -431,7 +440,12 @@ fn a_typed_draft_gets_no_command_on_either_side() {
     let rs_log = s.tui("rs", "draft");
     s.python("model", "py", "sonnet");
     assert_eq!(
-        Cli::Claude.apply_live_model_switch(&s.pane(), "rs", "sonnet"),
+        guarded(&s.pane(), |g| Cli::Claude.apply_live_model_switch(
+            &s.pane(),
+            "rs",
+            "sonnet",
+            g
+        )),
         SwitchOutcome::Draft
     );
     std::thread::sleep(Duration::from_millis(300));
