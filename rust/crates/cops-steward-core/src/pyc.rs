@@ -616,6 +616,14 @@ pub fn json_dumps_canonical(v: &Value) -> String {
     out
 }
 
+/// `json.dumps(v, sort_keys=True, ensure_ascii=False)`: varsayılan ayırıcılar (`", "`, `": "`), anahtarlar her düzeyde
+/// kod noktası sırasıyla.
+pub fn json_dumps_sorted(v: &Value) -> String {
+    let mut out = String::new();
+    dump_into(v, &mut out, &DumpStyle { sort_keys: true, item_sep: ", ", key_sep: ": " });
+    out
+}
+
 struct DumpStyle {
     sort_keys: bool,
     item_sep: &'static str,

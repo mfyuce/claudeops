@@ -337,6 +337,33 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   Python'da `q.source` dizge olmayabilir (`str(... or "")`), Rust `Question.source` dizge; Unicode 13 sonrası
   rakam/harf (Rust tabloları daha yeni; üretici kullanmaz). `parity/test_reasons.json`deki
   `test_steward_tbd_file_questions` satırları ve `map.py` `UNPORTED` açığı yeniden üretilmedi (öteki dilimlerle aynı).
+- compose (`web_steward._tick_once_inner`in `steward_lock` altındaki planlama zinciri) -> `src/compose.rs`:
+  `compose_tick(ComposeInput) -> ComposeOut` Python'la AYNI sırada `plan_tick` -> `start_decision_event` ->
+  `plan_job_deliveries` (limit 3) -> `plan_lesson_deliveries` (hedef `target_project(cfg.lessons_project)`; observe'da
+  state alınmaz) -> `plan_keepwarm` (`idle_close` zinciri `keepwarm_chain_close`, kalan dürtmeler `keepwarm` dry ise
+  yalnız `would:` olayı) -> `no_work_close` dry/act iken `_close_ctx` (geri çağrı; `errors` doluysa yalnız
+  `no_work_ctx_error` olayı) + `plan_no_work_close` + `plan_no_work_reopen` -> `plan_advance_deliveries` (limit 1;
+  observe'da state alınmaz) -> `plan_ucli_idle` -> `plan_claude_idle` (dry'da `would:<tür>`) -> `observe_filter` ->
+  `loop_guard` -> `explain_idle_all` (state'e `dialog_stuck`/`send_fail` eklenir; hata = `idle_why` `None`) ->
+  `_journal_entries` (`act_journal`e eklenir; `list(x or [])` taklidi). Girdiler: görünümler, kayıt (`projects`: iş/
+  ders/ilerletme iletimi, yeniden açma) ve planlama kopyası (`planning`: öteki planlayıcılar), önceki state, ETKİN ayar,
+  diskteki TÜM sorular (motor görünümü, keepwarm'ın `owner_projects`/`answer_pending`i ve `_has_question_of` burada
+  türetilir), fikirler, dünya, işler, dersler, ilerletme adayları, `_DIALOG_STUCK`/`_SEND_FAILS`; TODO/TBD sayaçları
+  `ComposeCallbacks`. Çıktı: uygulanacak ve kuru eylemler, kaydedilecek state, `idle_why`, günlük olayları
+  (`start_blocked` yalnız değişince, `start_decision`, `would:*`, `no_work_ctx_error`; alanlar `log_event`e giden
+  sırayla, tekilleştirme çağıranda); zincir hata verirse `result` `Err`, o ana dek yazılan olaylar yine döner. Ayrıca
+  `JOURNAL_KINDS`, `journal_id`, `journal_entries`; `pyc::json_dumps_sorted` (`sort_keys=True`, varsayılan ayırıcılar).
+  Üretici `parity/c8a_compose.py`: GERÇEK `tick_once` (`TestEngineGolden` düzeni) sarmalarla yakalanır (zincir
+  penceresi = `plan_tick` çağrısı -> ilk `save_state`; `steward_tick_crashed` pencereyi kapatır); altın tick 9 vektör
+  (Python çıktısının `_golden_world()`e eşitliği üreticide de denetlenir; Rust testi çıktıyı `steward_golden_tick.json`
+  ile DOĞRUDAN da karşılaştırır, uygulama sonrası değişen `act_journal`/`outcome_pending` ve `TestEngineGolden`ın
+  attığı anahtarlar hariç), 150 tohumlu 3 tick'lik rastgele zincir (kipler, iş/ders/ilerletme, `_close_ctx` hatası,
+  soru türleri, diyalogda takılı oturum, bozuk tipli state), `_journal_entries` (kaydedilen eylemler + Unicode/ondalık
+  yüklü elle eylemler), sabitler. Testler `tests/parity/compose.rs`. Python hatası bulunmadı. Taşınmayan (G/Ç, C8b'nin
+  işi): kota/ACİL DURDURMA ayar değişimi (etkin ayar girdi), görünüm toplama ve 3. adım (`_maintain_*`,
+  `_sync_tbd_questions`, `_check_outcomes`, `_replay_journal`), `_fresh_note_project`, kilit ve kayıt, 5.-6. adım
+  (uygulama, `_remember`, `_journal_done`, sonuç doğrulama, denetimler, özetler); `_has_question_of`in okuma hatası
+  dalı (`True`: sorular girdi olarak gelir).
 
 ## Açık davranışlar (Rust'ta yok)
 

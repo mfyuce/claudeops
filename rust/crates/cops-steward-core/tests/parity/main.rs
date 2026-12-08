@@ -5,6 +5,7 @@ mod basics;
 mod c8a_lessons;
 mod cards;
 mod closing;
+mod compose;
 mod explain;
 mod gates;
 mod generated;

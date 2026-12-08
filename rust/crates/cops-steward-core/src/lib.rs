@@ -9,6 +9,7 @@ pub mod advance;
 pub mod ask;
 pub mod cards;
 pub mod closing;
+pub mod compose;
 #[allow(clippy::expect_used)] // sabit desenler: derleme `generated` + parite testleriyle sınanır
 #[rustfmt::skip]
 pub mod consts_gen;
