@@ -185,6 +185,24 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   yazar.
   Açık: `map.py` `UNPORTED` listesinde `steward_keepwarm` duruyor (test satırlarında `AÇIK (Rust'ta yok)` notu); listeden
   çıkarmak eşleme bloğunu yeniden üretmeyi ister (`python3 parity/map.py`), bu turda komut koşulamadığı için yapılmadı.
+- nowork (`steward_nowork.py`, 199 satır) -> `src/nowork.rs`: `check_session`, `plan_no_work_close`, `plan_no_work_reopen`,
+  `verified_is_stale`, `verified_stuck_reason` ve modül sabitleri. Hepsi taşındı. Sözleşme: `ctx` sözlüğü tipli
+  `NoWorkCtx` (`open_q`, `open_q_since`, `answer_pending`, `review`, `jobs`, `review_stuck`; eksik alan ve Python'daki
+  `ctx=None` = boş; `errors` okunmaz, çağıran hata varsa planlayıcıyı çağırmaz). `check_session` -> `SessionCheck`
+  (`to_doc` Python sözlüğünü verir); `plan_no_work_close(IdleInput, open_work, ctx)` -> `(eylemler, yeni state)`;
+  `plan_no_work_reopen(projects, state, ctx, todo_sha)` -> eylemler (Python'daki kullanılmayan `now` parametresi yok).
+  `open_work`/`todo_sha`in `None` dönüşü (bilinmiyor, Python istisnası dahil) 0 / "" sayılır. Bozuk tipli
+  `no_work_close`/`ho_pending`/`ho_close`/`ho_pause`/`no_work_paused` ya da okunduğu dalda bozuk `owner_claim_nudge`,
+  karar kaydı (`at`) ve sha okunurken sözlük olmayan `no_work_paused` kaydı `BadValue`; Python'daki gibi karar kaydı yalnız
+  kapanacak oturumda ve aynı kipteyse, dürtme kaydı yalnız "sahipte" metninde ve aynı oturumdaysa okunur. `idle_min` =
+  `pyc::round_to(x, 1)`; `idle_secs` = `int(round(x, 1) * 60)` (aynı sıra). Parite (`parity/c8a_nowork.py`): elle kenarlar
+  (boş girdi, kip kapısı, bozuk/eksik alanlar, 30 dk boşta, 2 sa yaşlı soru ve 2 sa bayat bulgu eşikleri, `owner_claim_nudge`
+  susturması, muaf adlar, dünya sınıfları, yeniden açma sırası Unicode adlarla), `test_steward_nowork` sahneleri, 2.500 +
+  1.500 tohumlu rastgele sahne ve state'i taşıyan 24 zincir (9 tick); dal kapsamı eksikse üretici kırmızı çıkar.
+  Python hatası bulunmadı. Notlar (aynen taşındı): modül belgesindeki "cadence + `periodic` projede faz DEĞİŞMEZ" kuralı
+  planlayıcıda değil uygulamada (`web_steward._apply`); planlayıcı her etkin projede `ho_pause` yazar. Kapanış
+  koşulundaki `v.tmux` o noktada hep doğrudur. `verified_stuck_reason` negatif düzeyde de `review_auto_approve=0` yazar.
+  `map.py` `UNPORTED` listesinde `steward_nowork` de duruyor (keepwarm ile aynı açık).
 
 ## Açık davranışlar (Rust'ta yok)
 

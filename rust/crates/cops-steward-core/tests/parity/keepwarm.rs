@@ -10,7 +10,7 @@ use cops_steward_core::types::{Project, SessionView};
 use serde_json::{json, Value};
 
 /// `open_work` geri çağrısı: tablo yoksa Python'daki `None`.
-fn with_open_work<R>(c: &Case, f: impl FnOnce(Option<OpenWork<'_>>) -> R) -> R {
+pub fn with_open_work<R>(c: &Case, f: impl FnOnce(Option<OpenWork<'_>>) -> R) -> R {
     let table = by_name(c, "open_work");
     let open_work = |p: &str| table.as_ref().and_then(|t| t(p).as_i64());
     let ow: Option<OpenWork<'_>> = if table.is_some() { Some(&open_work) } else { None };

@@ -17,6 +17,7 @@ mod lessons;
 mod logdedup;
 mod markers;
 mod notify;
+mod nowork;
 mod observe;
 mod prompts;
 mod pytests;

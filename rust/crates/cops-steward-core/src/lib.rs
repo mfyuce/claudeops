@@ -23,6 +23,7 @@ pub mod logdedup;
 pub mod markers;
 pub mod mask;
 pub mod notify;
+pub mod nowork;
 pub mod observe;
 pub mod prompts;
 pub mod questions;
