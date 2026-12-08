@@ -20,6 +20,7 @@ pub mod idle;
 pub mod idletext;
 pub mod inserts;
 pub mod jobs;
+pub mod jobs2;
 pub mod keepwarm;
 pub mod lessons;
 pub mod logdedup;
@@ -41,5 +42,6 @@ mod types_gen;
 #[rustfmt::skip]
 mod unicode_gen;
 pub mod pyc;
+pub mod pylib;
 pub mod types;
 pub mod world;

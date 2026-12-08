@@ -604,11 +604,25 @@ pub fn str_of(v: &Value) -> String {
 /// `"`, `\` ve U+0000..U+001F kaçışlanır (kısa biçimler `\b \f \n \r \t`, kalanı küçük harfli `\u00XX`).
 pub fn json_dumps(v: &Value) -> String {
     let mut out = String::new();
-    dump_into(v, &mut out);
+    dump_into(v, &mut out, &DumpStyle { sort_keys: false, item_sep: ", ", key_sep: ": " });
     out
 }
 
-fn dump_into(v: &Value, out: &mut String) {
+/// `json.dumps(v, sort_keys=True, ensure_ascii=False, separators=(",", ":"))`: anahtarlar her düzeyde kod noktası
+/// sırasıyla (UTF-8 bayt sırasıyla aynı), boşluksuz ayırıcılar.
+pub fn json_dumps_canonical(v: &Value) -> String {
+    let mut out = String::new();
+    dump_into(v, &mut out, &DumpStyle { sort_keys: true, item_sep: ",", key_sep: ":" });
+    out
+}
+
+struct DumpStyle {
+    sort_keys: bool,
+    item_sep: &'static str,
+    key_sep: &'static str,
+}
+
+fn dump_into(v: &Value, out: &mut String, style: &DumpStyle) {
     match v {
         Value::Null => out.push_str("null"),
         Value::Bool(b) => out.push_str(if *b { "true" } else { "false" }),
@@ -621,21 +635,25 @@ fn dump_into(v: &Value, out: &mut String) {
             out.push('[');
             for (i, x) in a.iter().enumerate() {
                 if i > 0 {
-                    out.push_str(", ");
+                    out.push_str(style.item_sep);
                 }
-                dump_into(x, out);
+                dump_into(x, out, style);
             }
             out.push(']');
         }
         Value::Object(o) => {
+            let mut items: Vec<(&String, &Value)> = o.iter().collect();
+            if style.sort_keys {
+                items.sort_by(|a, b| a.0.cmp(b.0));
+            }
             out.push('{');
-            for (i, (k, x)) in o.iter().enumerate() {
+            for (i, (k, x)) in items.into_iter().enumerate() {
                 if i > 0 {
-                    out.push_str(", ");
+                    out.push_str(style.item_sep);
                 }
                 json_str_into(k, out);
-                out.push_str(": ");
-                dump_into(x, out);
+                out.push_str(style.key_sep);
+                dump_into(x, out, style);
             }
             out.push('}');
         }

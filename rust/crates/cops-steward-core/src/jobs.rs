@@ -6,7 +6,7 @@
 //! AÇILMAZ). SAF: kayıtlar ve uzak yanıt gövdesi parametreyle, saat `now` ile gelir. Dosya/kilit (`load_jobs`,
 //! `save_record`, `update_records`, `mark_delivered`, `mark_attempt`), HTTP (`request_json`, `poll_jobs`,
 //! `submit_job`) G/Ç'dir, burada yok. İkinci yarı (`parse_auto_request`, `sql_from_file_text`, tür kataloğu,
-//! `validate_url`, `make_idempotency_key`) ayrı dilim.
+//! `validate_url`, `make_idempotency_key`) `crate::jobs2`de.
 
 use crate::cards::BadValue;
 use crate::prompts::{bad, is_project_session};
@@ -105,7 +105,7 @@ const VIEW_KEYS: [&str; 16] = [
 const APPROVAL_NOTE: &str = "waiting for a HUMAN admin to approve in varaka; do not try to approve it, tell the owner";
 
 /// `x or y or ...`: ilk doğru (truthy) değer.
-fn first_truthy<'a>(vals: impl IntoIterator<Item = Option<&'a Value>>) -> Option<&'a Value> {
+pub(crate) fn first_truthy<'a>(vals: impl IntoIterator<Item = Option<&'a Value>>) -> Option<&'a Value> {
     vals.into_iter().flatten().find(|v| pyc::truthy(v))
 }
 
@@ -115,7 +115,7 @@ fn text_or_empty(v: Option<&Value>) -> String {
 }
 
 /// `str(v or default)` (f-string içinde de aynı biçim).
-fn text_or(v: Option<&Value>, default: &str) -> String {
+pub(crate) fn text_or(v: Option<&Value>, default: &str) -> String {
     first_truthy([v]).map_or_else(|| default.to_string(), pyc::str_of)
 }
 

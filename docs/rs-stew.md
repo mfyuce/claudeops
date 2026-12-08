@@ -288,6 +288,36 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   `BadValue`, üretici kullanmaz); G/Ç (`load_jobs`, `save_record`, `update_records`, `mark_*`, HTTP, `poll_jobs`,
   `submit_job`). İkinci yarı (`parse_auto_request`, `sql_from_file_text`, `parse_kinds`/`closest_kinds`/`format_kinds`,
   `validate_url`, `_safe_filename`, `_parse_json`, `make_idempotency_key`) jobs2. `map.py` `UNPORTED` açığı aynı.
+- jobs2 (`steward_jobs.py` saf kısmının kalanı) -> `src/jobs2.rs`: `parse_auto_request`, `sql_from_file_text`,
+  `parse_kinds`, `closest_kinds`, `file_rule_text`, `format_kinds`, `validate_url`, `_safe_filename`
+  (`safe_filename`), `_parse_json` (`parse_json`, bayt girdi), `make_idempotency_key`, sabitler (`JOB_AUTO_KINDS`,
+  `KINDS_HINT`, `_SQL_FENCE_RE`, `_SQL_START_RE`, satır içi üç desen). Standart kütüphane karşılıkları yeni
+  `src/pylib.rs`te: `json` C tarayıcısı (`raw_decode`/`loads`: katı denetim karakteri, vekil çiftleri, sayı geri
+  izlemesi, 4300 basamak sınırı, yinelenen anahtarda ilk konum + son değer), `urllib.parse.urlsplit` + `hostname`/
+  kullanıcı bilgisi (C0 kırpma, `\t\r\n` silme, `_check_bracketed_netloc`, NFKC netloc tablosu), `ipaddress` IPv4/IPv6
+  doğrulaması, `difflib.SequenceMatcher.ratio` (autojunk dahil), `sha256` (bağımlılıksız); `pyc::json_dumps_canonical`
+  (`sort_keys`, sıkı ayırıcılar). Üretici `parity/c8a_jobs2.py`: elle kenarlar (`.sql` 65536 bayt sınırı ve çok baytlı
+  sınır, 2000/255/22/6 karakter sınırları, autojunk 199/200/201, JSON tarayıcı kenarları, `urlsplit` güvenlik
+  denetimleri, IPv6/IPvFuture biçimleri, NFKC karakterleri), test sahneleri ve tohumlu rastgele sahneler; `consts2`
+  satır içi desenleri kaynaktan, NFKC tablosunu tüm kod noktalarını tarayarak, `urlsplit` biçimini
+  (`URLSPLIT_VARIANT`) ve basamak sınırını yüklü Python'dan alır. `_seq_ratio` vektörü `difflib` yardımcı paritesi.
+  Testler `tests/parity/jobs2.rs`. Python hatası bulunmadı. Taşınmayan: Python'da geçerli ama `serde_json::Value`nun
+  tutamadığı JSON değeri SONUÇTA kalırsa (NaN/sonsuz, i64/u64 dışı tam sayı, eşi olmayan vekil) `BadValue` (sonuca
+  girmeyen değer, ör. `sql` anahtarsız `sql_readonly` parametresi ya da yinelenen anahtarla ezilen değer, Python gibi
+  sonucu etkilemez); Python `RecursionError` sınırı (~1000, çağrı derinliğine bağlı) yerine `JSON_MAX_DEPTH` 512, arası
+  kullanılmaz; `format_kinds`te ikili listeyi sözlük sayan `dict()`; `str.lower` Python'un Unicode 13 tablosu yerine
+  Rust'ınki (yeni eklenen karakterlerde ayrışabilir); G/Ç (`token_file_warning`, `resolve_local_files`,
+  `default_service`, `load_services`, `file_sha256`, `MultipartBody`, HTTP, `submit_job` tekilleştirme döngüsü).
+  Kapı düzeltmesi (jobs2): üreticinin kendi özyinelemeli yardımcıları (`enc`, `representable`) 500 kat iç içe
+  sonuçta `RecursionError` veriyordu; sınır yalnız bu yardımcılar için yükseltilir (`deep_ok`), sınanan işlev
+  varsayılan sınırla koşar. 64 kattan derin sonuç `{"__deep__": json.dumps(ret, ensure_ascii=False)}` yazılır
+  (harness satırı `serde_json::from_str` ile okur, 128 kat sınırı; `unbounded_depth` özelliği yok); test Rust
+  sonucunu `pyc::json_dumps` ile metne çevirip karşılaştırır (sıra dahil). `deep:` dalları zorunlu.
+  Kapı düzeltmesi 2 (jobs2): `pylib::urlsplit` şemanın ilk karakterini ASCII harf sanıyordu; Python 3.10.12'de
+  `i > 0` ve tüm karakterlerin `scheme_chars`ta olması yeter (`1a://h` şeması `1a`; ilk-harf denetimi daha yeni
+  sürümlerde). `consts2` bunu yakaladı (`URLSPLIT_SCHEME_FIRST_ALPHA` = false). `validate_url` yalnız http/https
+  kabul ettiğinden fark vektörlerde görünmüyordu: üretici artık ayrıştırıcıyı da doğrudan kaydeder
+  (`steward_jobs._urlsplit`, modül işlevi değil; `split:alpha|nonalpha|no_scheme|error` dalları zorunlu).
 
 ## Açık davranışlar (Rust'ta yok)
 

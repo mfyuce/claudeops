@@ -15,6 +15,7 @@ mod idletext;
 mod inserts;
 mod iocore;
 mod jobs1;
+mod jobs2;
 mod keepwarm;
 mod lessons;
 mod logdedup;
