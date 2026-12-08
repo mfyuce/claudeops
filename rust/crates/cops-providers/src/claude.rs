@@ -25,7 +25,7 @@ pub const PERMISSION_MODES: [&str; 6] = [
 ];
 pub const EFFORT_LEVELS: [&str; 5] = ["low", "medium", "high", "xhigh", "max"];
 /// Tur işlenirken durum çubuğunda görünen metin.
-pub const BUSY_STATUS_PATTERN: &str = "esc to interrupt";
+pub const BUSY_STATUS_PATTERN: &str = r"esc to interrupt|· e(?:s(?:c(?: [a-z ]{0,13})?)?)?…";
 /// Durum çubuğunda aktif izin modunu veren metinler (Python dict sırası).
 pub const MODE_STATUS_PATTERNS: [(&str, &str); 4] = [
     ("plan", "plan mode on"),

@@ -1623,7 +1623,7 @@ steward_ui_api:19:922b3bb2a8
 stop_with_handover:34:841cd91175
 stopped_session_chat:29:b4c521a883
 store_tsv:6:310f8c657f
-stuck_kills_parent:5:770da644b4
+stuck_kills_parent:7:b1a1a4a7c9
 tmux_list_utf8:3:1f73edfe38
 ucli_agents:15:545cd4828b
 ucli_agents_caps:9:735b6612e1

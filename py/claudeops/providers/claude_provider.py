@@ -83,7 +83,8 @@ CYCLABLE_MODES = ["manual", "acceptEdits", "plan", "auto"]
 # hem "thinking" hem bir Bash tool çalışırken aynı "esc to interrupt" ekleniyor,
 # idle'a dönünce kayboluyor). `web.py`'nin `_is_busy_cached`'i bunu `strip_ansi`
 # uygulanmış tail'de arar (mod tespitiyle AYNI 2026-09-08 ANSI dersi).
-BUSY_STATUS_PATTERN = r"esc to interrupt"
+# Dar sütunda ipucu kesilir ("· esc to inte…", 2.1.339 34 sütun): YALNIZ kesik "esc to interrupt" de eşleşir.
+BUSY_STATUS_PATTERN = r"esc to interrupt|· e(?:s(?:c(?: [a-z ]{0,13})?)?)?…"
 
 
 # ── canlı model/effort geçişi: ekran tanıma (TBD#399). Kural: EMİN OLUNAMAYAN EKRANDA TUŞ GÖNDERİLMEZ. ──────────────

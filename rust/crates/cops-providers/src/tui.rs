@@ -333,7 +333,8 @@ fn pane_state(raw: Option<&str>) -> PaneState {
     }
     let rows = screen_rows(&text);
     let tail = &rows[rows.len().saturating_sub(BUSY_TAIL_LINES)..];
-    if tail.iter().any(|r| r.contains(claude::BUSY_STATUS_PATTERN)) {
+    // kesik ipucu aşağıdaki FOOTER_CUT dalında zaten meşgul sayılır
+    if tail.iter().any(|r| r.contains("esc to interrupt")) {
         return PaneState::Busy;
     }
     // alt satır yok ya da kesik: "esc to interrupt" okunamıyor, tur sürüyor olabilir

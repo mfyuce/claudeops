@@ -75,5 +75,22 @@ class RecoverStuckTest(unittest.TestCase):
         self.assertEqual(le.call_args.args[:4], ("claude", "/tmp", "abc", "low"))
 
 
+class NarrowPaneBusyTest(unittest.TestCase):
+    """Dar sütunda claude alt satırı kesilir (34 sütunda "esc to inte…", 2.1.339): oturum boşta sayılmaz."""
+
+    def test_cut_interrupt_hint_still_reads_busy(self):
+        pattern = stuck.get_provider("claude").busy_status_pattern()
+        for tail in ("esc to interrupt", "esc to inte\u2026", "esc t\u2026", "e\u2026"):
+            line = "  \u23f5\u23f5 auto mode on \u00b7 " + tail
+            with mock.patch("claudeops.turns.tmux_capture", return_value=line):
+                self.assertTrue(stuck.is_busy_now("a", pattern), tail)
+
+    def test_other_cut_footers_stay_idle(self):
+        pattern = stuck.get_provider("claude").busy_status_pattern()
+        for line in ("  \u23f5\u23f5 auto mode on (shift+tab to cy\u2026", "  \u23f5\u23f5 auto mode on \u00b7 1 she\u2026",
+                     "  \u23f5\u23f5 auto mode on \u00b7 extra\u2026"):
+            with mock.patch("claudeops.turns.tmux_capture", return_value=line):
+                self.assertFalse(stuck.is_busy_now("a", pattern), line)
+
 if __name__ == "__main__":
     unittest.main()
