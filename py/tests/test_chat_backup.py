@@ -36,6 +36,28 @@ class T(unittest.TestCase):
             r = cb.install()
         self.assertFalse(r["ok"]); self.assertIn("systemctl --user", r["manual_command"])
 
+    def test_live_ucli_chats_and_copilot_memory_are_read_without_mirror(self):
+        """TBD#509: yerel ayna silinince proje kökü ucli sohbetleri ve copilot hafıza dosyası yedekten düşmesin."""
+        from claudeops import periodic as p
+        with tempfile.TemporaryDirectory() as d:
+            ok = os.path.join(d, "work", "a", "b", "c", "e", ".ucli", "chat")
+            os.makedirs(ok)
+            os.makedirs(os.path.join(d, "work", "a", "b", "c", "e", "f", ".ucli", "chat"))     # find -maxdepth 6 dışı
+            self.assertEqual(p._ucli_chat_roots(d), [(ok, "work__a__b__c__e")])
+            with mock.patch.dict(os.environ, HOME=d), mock.patch.object(p, "CLAUDEOPS_DIR", os.path.join(d, ".claude", "claudeops")):
+                srcs = [s[0] for s in p._local_sources()]
+            self.assertIn(ok, srcs)
+            self.assertIn(os.path.join(d, ".copilot", "data.db"), srcs)
+
+    def test_run_now_starts_unit_when_drop_in_overrides_it(self):
+        calls = []
+        os.makedirs(os.path.join(cb.UNIT_DIR, cb.UNIT + ".service.d"))
+        with mock.patch.object(cb, "_sysctl", lambda *a: calls.append(a) or mock.Mock(returncode=0, stdout="", stderr="")), \
+                mock.patch.object(cb.subprocess, "Popen", mock.Mock()) as popen:
+            self.assertTrue(cb.run_now()["ok"])
+        self.assertEqual(calls, [("start", "--no-block", cb.UNIT + ".service")])
+        popen.assert_not_called()
+
     def test_missing_script_is_generated(self):
         """D1 (22 Kas): betik kayıt yerleri listesinden ÜRETİLİR; eksikse install/run_now onu oluşturur (eskiden 'betik yok' hatası)."""
         self.assertFalse(os.path.exists(cb.SCRIPT))

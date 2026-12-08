@@ -112,6 +112,9 @@ def run_now() -> Dict[str, Any]:
     refused = _second_instance_refusal()
     if refused:
         return refused
+    if os.path.isdir(os.path.join(UNIT_DIR, UNIT + ".service.d")):     # birim üzerine yazılmışsa (drop-in) zamanlayıcıyla aynı komut
+        r = _sysctl("start", "--no-block", UNIT + ".service")
+        return {"ok": not r.returncode, "error": (r.stderr or r.stdout).strip()[:200]}
     from . import chat_sources
     chat_sources.write_mirror_script(SCRIPT)
     subprocess.Popen(["/bin/bash", SCRIPT], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)

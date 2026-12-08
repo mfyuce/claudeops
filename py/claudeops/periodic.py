@@ -454,7 +454,8 @@ def _is_db(path: str, head: bytes) -> bool:
 def _local_sources() -> List[Tuple[str, ...]]:
     """(kaynak yol, repo içi hedef öneki[, tür]) demetleri. tür: "text" (jsonl, sır maskelenir) | "bin" (ham, büyükse parçalanır)
     | "raw" (her dosya gerçek haliyle, MASKESİZ; büyük ikili ve veritabanı `raw_remote`'a; bkz. `_brain_sources`).
-    Ayna (chat-mirror) canlı dizinden SİLİNMİŞ eski sohbetleri de taşır; aynı hedef yolda mtime'ı yeni olan kazanır.
+    Her kaynak canlı dizinden okunur; canlıdan silinen sohbet yedek repoda kalır (koşu repodan silmez). Yerel ayna (chat-mirror)
+    kaynakları yalnız dizin varsa kullanılır; aynı hedef yolda mtime'ı yeni olan kazanır.
     Hedef yol = özgün göreli yol (tarih/oturum/proje yolu korunur). Grup = önekin ikinci parçası (claude|codex|gemini) -> kendi repo'su."""
     home = os.path.expanduser("~")
     mir = os.path.join(CLAUDEOPS_DIR, "backups", "chat-mirror")        # tek taban: pull/ingest/prune ile aynı (CLAUDEOPS_DIR)
@@ -487,10 +488,24 @@ def _local_sources() -> List[Tuple[str, ...]]:
             out.append((pr, os.path.join("local", f"claude-{rh}-projects"), "text"))
         out.append((os.path.join(hdir, ".claude", "history.jsonl"), os.path.join("local", f"claude-{rh}-history"), "text"))
         out.append((os.path.join(hdir, ".codex", "sessions"), os.path.join("local", f"codex-{rh}-sessions"), "text"))
+    out.extend((d, os.path.join("local", "claude-ucli", n), "text") for d, n in _ucli_chat_roots(home))
     out.extend(_instance_sources(home, mir))
     out.extend(_memory_sources(home, mir))
     out.extend(_brain_sources(home, mir))
     return out
+
+
+def _ucli_chat_roots(home: str) -> List[Tuple[str, str]]:
+    """Proje köklerindeki `.ucli/chat` (yol, yedek adı); kapsam ve ad `find $HOME/work -maxdepth 6` taramasıyla aynı."""
+    out: List[Tuple[str, str]] = []
+    top = os.path.join(home, "work")
+    for root, dirs, _files in os.walk(top):
+        chat = os.path.join(root, "chat")
+        if os.path.basename(root) == ".ucli" and "chat" in dirs and not os.path.islink(chat):
+            out.append((chat, os.path.relpath(os.path.dirname(root), home).replace(os.sep, "__")))
+        if root != top and os.path.relpath(root, top).count(os.sep) >= 4:
+            dirs[:] = []
+    return sorted(out)
 
 
 def _instance_sources(home: str, mir: str) -> List[Tuple[str, ...]]:
@@ -559,9 +574,9 @@ def _memory_sources(home: str, mir: str) -> List[Tuple[str, ...]]:
         for sub in ("antigravity", "antigravity-cli", "antigravity-ide", "antigravity-backup"):
             out.append((os.path.join(hdir, ".gemini", sub, "knowledge"), os.path.join("memory", rh, "gemini", sub + "-knowledge"), "mem"))
         out.append((os.path.join(hdir, ".gemini", "GEMINI.md"), os.path.join("memory", rh, "gemini", "GEMINI"), "mem"))
-    cop = os.path.join(mir, "copilot")
-    out.append((os.path.join(cop, "data.db"), os.path.join("memory", host, "copilot", "data"), "mem"))
-    out.append((os.path.join(cop, "command-history-state.json"), os.path.join("memory", host, "copilot", "data"), "mem"))
+    for cop in (os.path.join(home, ".copilot"), os.path.join(mir, "copilot")):
+        out.append((os.path.join(cop, "data.db"), os.path.join("memory", host, "copilot", "data"), "mem"))
+        out.append((os.path.join(cop, "command-history-state.json"), os.path.join("memory", host, "copilot", "data"), "mem"))
     return out
 
 
