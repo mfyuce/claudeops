@@ -11,7 +11,7 @@ use std::sync::{Arc, Mutex, RwLock};
 
 /// Panelin (Python çekirdeği + enterprise eklentileri) kendi üst düzey yol segmentleri: mount kimliği bunlardan biri OLAMAZ.
 /// Kaynak: py/claudeops/commands/web.py `do_GET`/`do_POST` dalları (`/api/`, `/ws*`, `/assets/`, `/q/`, `/readfile/`, `/v1/`, `/desktop/`,
-/// `/favicon.svg`), extensions.py çekirdek yüzeyi, claudeops-enterprise `register_route` önekleri (`/readlist/`, `/missing/`).
+/// `/favicon.svg`), extensions.py çekirdek yüzeyi, claudeops-enterprise `register_route` önekleri (`/readlist/`, `/missing/`, `/reader/`).
 pub const RESERVED: &[&str] = &[
     "api",
     "ws",
@@ -23,6 +23,7 @@ pub const RESERVED: &[&str] = &[
     "favicon.svg",
     "readlist",
     "missing",
+    "reader",
 ];
 
 /// En çok mount sayısı ve dosya boyutu (yanlışlıkla büyük dosyayı belleğe almamak için).
@@ -578,7 +579,8 @@ mod tests {
                 "desktop",
                 "favicon.svg",
                 "readlist",
-                "missing"
+                "missing",
+                "reader"
             ]
         );
         for id in RESERVED {
