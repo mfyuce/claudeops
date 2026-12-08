@@ -1555,7 +1555,7 @@ handover_session_wait:13:5a3e9ebf0d
 input_box_typed:13:ae087dd291
 kill_access_denied:1:916993d907
 live_model_effort:17:c5a05da63a
-model_usage:3:46df4bab8c
+model_usage:4:5c66a44a50
 needs_ho_transcript:4:270118e250
 orch_store_db:5:647ecdf3af
 orphan_watch:2:da9275ecbe

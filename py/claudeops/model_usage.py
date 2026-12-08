@@ -13,7 +13,11 @@ import time
 from datetime import datetime
 from typing import Any, Dict, Optional
 
-PROJECTS_DIR = os.path.expanduser("~/.claude/projects")
+from . import paths
+
+# Test koşucusu altında canlı transkriptler taranmaz (durum dizini gibi geçici yere döner).
+PROJECTS_DIR = (os.path.join(paths.CLAUDEOPS_DIR, "projects") if paths._under_test_runner()
+                else os.path.expanduser("~/.claude/projects"))
 
 
 def label_noise(projects_dir: str) -> str:

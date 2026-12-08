@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 636 | 170 | 466 | 0 |
-| test durumu (166 dosya) | 2115 | 132 | 1983 | 0 |
+| test durumu (166 dosya) | 2116 | 132 | 1984 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -685,22 +685,22 @@ Yok.
 
 | Python | Tür:satır | Durum | Rust | Parite testi | Not / gerekçe ve iz |
 |---|---|---|---|---|---|
-| `model_usage.py::PROJECTS_DIR` | sabit:16 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::label_noise` | işlev:19 | kapsam dışı | yok | yok | Fable etiket öneki ev dizininden türer (Rust eşi `cops-ep-status` `model_usage.rs::label_noise`). İz: T7 (periyodik+kullanım) |
-| `model_usage.py::label_noise::re1` | regex:22 | kapsam dışı | yok | yok | Fable etiket öneki ev dizininden türer (Rust eşi `cops-ep-status` `model_usage.rs::label_noise`). İz: T7 (periyodik+kullanım) |
-| `model_usage.py::WINDOW_MINUTES` | sabit:23 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::CACHE_SECONDS` | sabit:24 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_BLOCK` | sabit:25 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_FAMILIES` | sabit:26 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
-| `model_usage.py::_lock` | sabit:28 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_state` | sabit:29 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_family` | işlev:32 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
-| `model_usage.py::_iter_recent_lines` | işlev:40 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_sub_effort` | işlev:85 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_row_turn` | işlev:94 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::scan` | işlev:120 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::_refresh` | işlev:184 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
-| `model_usage.py::summary` | işlev:193 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::PROJECTS_DIR` | sabit:19 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::label_noise` | işlev:23 | kapsam dışı | yok | yok | Fable etiket öneki ev dizininden türer (Rust eşi `cops-ep-status` `model_usage.rs::label_noise`). İz: T7 (periyodik+kullanım) |
+| `model_usage.py::label_noise::re1` | regex:26 | kapsam dışı | yok | yok | Fable etiket öneki ev dizininden türer (Rust eşi `cops-ep-status` `model_usage.rs::label_noise`). İz: T7 (periyodik+kullanım) |
+| `model_usage.py::WINDOW_MINUTES` | sabit:27 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::CACHE_SECONDS` | sabit:28 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_BLOCK` | sabit:29 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_FAMILIES` | sabit:30 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
+| `model_usage.py::_lock` | sabit:32 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_state` | sabit:33 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_family` | işlev:36 | karşılandı | `usage.rs::family` | `golden.rs::usage_totals_two_calls`<br>`run.py:usage_real` | yok |
+| `model_usage.py::_iter_recent_lines` | işlev:44 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_sub_effort` | işlev:89 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_row_turn` | işlev:98 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::scan` | işlev:124 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::_refresh` | işlev:188 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
+| `model_usage.py::summary` | işlev:197 | kapsam dışı | yok | yok | son 60 dakika model kullanım çubuğu. İz: T7 (periyodik+kullanım) |
 
 ### `py/claudeops/orphan_watch.py`
 
@@ -1321,9 +1321,10 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_model_usage.py::ModelUsageTest.test_split_rows_of_one_api_reply_count_once` | 21 | kapsam dışı | yok | son 60 dakika model kullanım taraması. İz: T7 (periyodik+kullanım) |
-| `test_model_usage.py::ModelUsageTest.test_scan_counts_recent_calls_per_family_and_lists_fable_top` | 42 | kapsam dışı | yok | son 60 dakika model kullanım taraması. İz: T7 (periyodik+kullanım) |
-| `test_model_usage.py::ModelUsageTest.test_subagent_effort_and_fable_agent_count` | 62 | kapsam dışı | yok | son 60 dakika model kullanım taraması. İz: T7 (periyodik+kullanım) |
+| `test_model_usage.py::ModelUsageTest.test_the_test_runner_never_scans_the_live_transcripts` | 21 | kapsam dışı | yok | son 60 dakika model kullanım taraması. İz: T7 (periyodik+kullanım) |
+| `test_model_usage.py::ModelUsageTest.test_split_rows_of_one_api_reply_count_once` | 26 | kapsam dışı | yok | son 60 dakika model kullanım taraması. İz: T7 (periyodik+kullanım) |
+| `test_model_usage.py::ModelUsageTest.test_scan_counts_recent_calls_per_family_and_lists_fable_top` | 47 | kapsam dışı | yok | son 60 dakika model kullanım taraması. İz: T7 (periyodik+kullanım) |
+| `test_model_usage.py::ModelUsageTest.test_subagent_effort_and_fable_agent_count` | 67 | kapsam dışı | yok | son 60 dakika model kullanım taraması. İz: T7 (periyodik+kullanım) |
 
 ### `py/tests/test_needs_ho_transcript.py`
 

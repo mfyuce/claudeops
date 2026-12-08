@@ -18,6 +18,11 @@ def _line(model, ts, fresh=10, cw=100, read=1000, out=5):
 
 
 class ModelUsageTest(unittest.TestCase):
+    def test_the_test_runner_never_scans_the_live_transcripts(self):
+        # `summary()`nin iş parçacığı testten sonra da sürer: canlı dizini tararsa ortak atlama sayaçlarını bozar
+        live = os.path.realpath(os.path.expanduser("~/.claude/projects"))
+        self.assertNotEqual(os.path.realpath(mu.PROJECTS_DIR), live)
+
     def test_split_rows_of_one_api_reply_count_once(self):
         now = time.time()
 
