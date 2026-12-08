@@ -23,6 +23,7 @@
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
 pub mod index;
 pub mod periodic_hooks;
+pub mod periodic_usage;
 pub mod registry_hook;
 pub mod routes;
 pub mod state;

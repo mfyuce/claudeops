@@ -307,7 +307,7 @@ mod tests {
         assert!(o.starts_with("orphan_watch\tRust"), "{o}");
         assert_eq!(run(&h, p).0, 1, "ikinci devir reddedilir");
         assert_eq!(
-            run(&PeriodicArgs::Handover("usage_refresh".into()), p).0,
+            run(&PeriodicArgs::Handover("chat_backup".into()), p).0,
             1,
             "yürütücüsüz iş devredilmez"
         );

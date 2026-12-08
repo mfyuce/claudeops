@@ -1,7 +1,7 @@
 //! C7 dilim 7 (U3): oturumsuz kullanım okuması, TUI yolu (Python `web._usage_fresh_tui`, `usage_tui_sweep`, `_usage_fresh_tui_run`,
 //! `_isolated_state`). Ayrı tmux soketinde (`cops-usage-<sağlayıcı>-<pid>`, ASLA `-L cops`) geçici CLI: güven diyaloğu geçilir, `/usage`
 //! yazılır, ekran ayrıştırılır, sunucu HER yolda (hata, zaman aşımı, panik) kapatılır. Sağlayıcı ve diyalog mantığı dışarıdan ([`Reader`]):
-//! bu crate `cops-providers`/`cops-ep-session`a bağlanmaz. Henüz hiçbir işe bağlı değil: canlı etkisi yok.
+//! bu crate `cops-providers`/`cops-ep-session`a bağlanmaz (bağ `copsd/src/periodic_usage.rs`).
 //!
 //! Python'dan bilinçli farklar (`docs/rs-periodic.md` U3): süpürme sembolik bağ üzerinden `kill-server` YAPMAZ; `TMUX_TMPDIR` açıkça verilir
 //! (soket dizini ile hep aynı yer); `-c` klasörü tmux biçim genişletmesine karşı kaçırılır; UTF-8 olmayan ekran okumayı iptal eder; CLI

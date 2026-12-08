@@ -213,6 +213,7 @@ fn run_job_contract() {
     let hooks = Hooks {
         model_fetch: None,
         host_probe: Some(hooks_for(script)),
+        usage: None,
     };
     assert_eq!(
         run_job_hooks(&dir, &st, "host_probe", true, None, &hooks).unwrap_err(),

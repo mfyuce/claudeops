@@ -15,10 +15,11 @@ use std::collections::HashSet;
 use std::os::fd::AsRawFd;
 
 /// Rust yürütücüsü olan işler. Devir yalnız bunlara izin verir (yürütücüsüz iş devredilirse HİÇ koşmaz).
-pub const READY: [&str; 3] = [
+pub const READY: [&str; 4] = [
     orphan::NAME,
     crate::model_watch::NAME,
     crate::host_probe::NAME,
+    crate::usage_refresh::NAME,
 ];
 
 /// Sağlayıcı adı -> model kimlikleri.
@@ -32,6 +33,8 @@ pub struct Hooks {
     pub model_fetch: Option<ModelFetch>,
     /// Adres yoklayıcı ve adres kuralı (`cops-hosts`).
     pub host_probe: Option<crate::host_probe::HostProbeHooks>,
+    /// Kullanım okuyucuları (`cops-providers`/`cops-ep-session`) ve yalıtım dizini.
+    pub usage: Option<crate::usage_refresh::UsageHooks>,
 }
 pub const NOTIFY_COOLDOWN_S: f64 = 6.0 * 3600.0;
 
@@ -172,6 +175,13 @@ pub fn run_job_hooks(
                 .as_ref()
                 .ok_or_else(|| not_ready("host yoklama"))?;
             crate::host_probe::exec(dir, h, apply, now)
+        }
+        crate::usage_refresh::NAME => {
+            let h = hooks
+                .usage
+                .as_ref()
+                .ok_or_else(|| not_ready("kullanım okuma"))?;
+            crate::usage_refresh::exec(dir, h, apply)
         }
         _ => exec_orphan(dir, &mut st, apply, now, sock_dir)?,
     };

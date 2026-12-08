@@ -171,6 +171,7 @@ fn file_is_private_and_run_job_contract() {
     let hooks = Hooks {
         model_fetch: Some(Box::new(|n| vec![format!("{n}-m1")])),
         host_probe: None,
+        usage: None,
     };
     assert_eq!(
         run_job_hooks(&dir, &st, "model_watch", true, None, &hooks).unwrap_err(),

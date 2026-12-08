@@ -1,6 +1,6 @@
 //! C7 dilim 7 (U4): API anahtarlı sağlayıcıların bakiye/limit okuması (Python `api_balance`). Ağ dışarıdan ([`Net`]); gerçek ağ [`CurlNet`]
 //! (`curl -K -`: anahtar argv'ye, günlüğe ve hata metnine GİRMEZ). Sağlayıcıya özgü ağ uçları: OpenRouter `GET /api/v1/key`, Evren `GET <uç>/quota` (`X-API-Key`).
-//! Groq ve Anthropic ağa çıkmaz (`no_endpoint` / yerel `ucli_cost` tahmini). Henüz hiçbir işe bağlı değil: canlı etkisi yok.
+//! Groq ve Anthropic ağa çıkmaz (`no_endpoint` / yerel `ucli_cost` tahmini). Çağıran copsd bağı (`usage_refresh`).
 //! Python'un yakalanmayan istisnası (beklenmeyen JSON biçimi) `Err`: çağıran hiç satır üretmez (Python `_api_read` de boş bırakır).
 use cops_state::json::{Json, Map};
 

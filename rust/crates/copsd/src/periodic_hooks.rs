@@ -15,7 +15,7 @@ use std::path::Path;
 use std::sync::Arc;
 
 /// Başlatma kapısı değildir: model listesi okuması hiçbir başlatma payı ayırmaz.
-struct NoSpawn;
+pub(crate) struct NoSpawn;
 impl CostGate for NoSpawn {
     fn check_and_reserve(&self, _: &str) -> Result<(), CostRefusal> {
         Err(CostRefusal::Unverifiable("salt okuma".into()))
@@ -184,5 +184,6 @@ pub fn hooks(state_dir: &Path, home: &str, dist: Option<&Path>) -> Hooks {
             .and_then(repo_dir)
             .and_then(|r| model_fetch(state_dir, home, r)),
         host_probe: host_probe_hooks(state_dir),
+        usage: crate::periodic_usage::Config::system(state_dir, home).hooks(),
     }
 }

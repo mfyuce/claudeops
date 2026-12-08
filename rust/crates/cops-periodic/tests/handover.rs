@@ -190,10 +190,10 @@ fn only_the_quartet_and_no_double_handover() {
             "{j}"
         );
     }
-    assert!(matches!(
-        handover(&dir, &st, "usage_refresh"),
-        Err(HandoverError::NotReady(_))
-    ));
+    // dörtlünün hepsinin Rust yürütücüsü var (yürütücüsüz iş devredilemez)
+    for j in HANDOVER_JOBS {
+        assert!(cops_periodic::exec::READY.contains(&j), "{j}");
+    }
     handover(&dir, &st, "orphan_watch").unwrap();
     assert_eq!(
         handover(&dir, &st, "orphan_watch"),

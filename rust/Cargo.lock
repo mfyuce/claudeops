@@ -613,6 +613,7 @@ dependencies = [
  "cops-ep-hosts",
  "cops-ep-periodic",
  "cops-ep-registry",
+ "cops-ep-session",
  "cops-ep-settings",
  "cops-ep-state",
  "cops-ep-status",
@@ -631,6 +632,7 @@ dependencies = [
  "libc",
  "rusqlite",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 

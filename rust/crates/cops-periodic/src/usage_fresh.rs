@@ -1,7 +1,7 @@
 //! C7 dilim 7 (U2): oturumsuz kullanım okuması (Python `web._usage_fresh` + `_usage_auth_row` + `_prune_usage_transcripts`). `provider.usage_fresh_argv()` kısa ömürlü
 //! süreç koşar (model turu yok): zaman aşımı 45 sn, `CLAUDE_CODE*`/`CLAUDECODE*` ortamı süzülür, cwd `/tmp`, stdin boş, anahtar argv'ye girmez.
 //! Sağlayıcıya özgü parça (argv, ayrıştırıcı, "giriş yok" metni, ANSI süzme) dışarıdan ([`Reader`]): bu crate `cops-providers`a bağlanmaz.
-//! Henüz hiçbir işe bağlı değil (`usage_refresh` U3/U4 bitmeden devredilemez): canlı etkisi yok.
+//! Çağıran copsd bağı (`copsd/src/periodic_usage.rs`).
 use cops_state::json::{Json, Map};
 use std::io::Read;
 use std::path::Path;

@@ -309,6 +309,8 @@ Süren iş yok. Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote. Kod 
 
 **8 Ara, U3 yazıldı (commit edilmedi):** yukarıdaki (1) bitti: `cops-periodic::usage_tui`, canlıda DEĞİL, copsd'ye bağlanmadı, anahtar açılmadı. Sıradaki (2) orkestratör + copsd bağı; bağdan önce `docs/rs-periodic.md` U3 "Açık" maddesine (tanınmayan `❯` menüsü) bak.
 
+**8 Ara, orkestratör + copsd bağı yazıldı (commit edilmedi):** yukarıdaki (2) bitti; `usage_refresh` `READY`de. Canlıda DEĞİL, anahtar açılmadı, devredilmedi. Devirden önceki koşullar `docs/rs-periodic.md` "orkestratör + copsd bağı". Sıradaki (3) `stuck`, (4) git yazanlar, en son `disk_clean`.
+
 **Dikkat:** `origin/main` `docs/rust-*.md` dosyalarını izliyor; bu worktree'deki aynı adlı izlenmeyen kopyalar `git merge origin/main`i durduruyor (dokunulmadı, `main` merge edilmedi). Kopyaların `main`de izlenmesinin bilerek olup olmadığına cops bakmalı.
 
 **Yasaklar/kapı:** "Devir 6 Ara 21:00" bölümündeki gibi. Derleme hedefi `~/.cargo-target/rs-proc` silindi.

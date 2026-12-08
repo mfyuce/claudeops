@@ -1,6 +1,6 @@
 //! C7 dilim 7 (U1): `usage_state.json` yazıcısı (Python `usage_state.set_all` + `auth_backoff`). Tüm sağlayıcıların kullanım okumasının TEK kaynağı;
 //! `usage_refresh` yürütücüsünün (U2-U4) çıktısı buraya yazılır. Dosya `CLAUDEOPS_DIR/usage_state.json` (0600), kilit `usage_state.json.lock` (Python `file_lock`
-//! ile aynı dosya). Okunamayan sağlayıcı eski BAŞARILI değeri EZMEZ. Henüz çağrılmıyor: canlı etkisi yok.
+//! ile aynı dosya). Okunamayan sağlayıcı eski BAŞARILI değeri EZMEZ. Çağıran `usage_refresh::exec`.
 use cops_state::fsutil::{atomic_write_json, FileLock};
 use cops_state::json::{Json, Map};
 use cops_state::StateDir;
