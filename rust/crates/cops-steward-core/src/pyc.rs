@@ -37,6 +37,27 @@ pub fn split_ws(s: &str) -> impl Iterator<Item = &str> {
     s.split(is_space).filter(|p| !p.is_empty())
 }
 
+/// `s.split(None, maxsplit)`: en çok `maxsplit` bölme; kalan parça baştaki boşluğu atılmış, sondakini koruyarak döner
+/// (CPython `split_whitespace`).
+pub fn split_ws_max(s: &str, maxsplit: usize) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut rest = s;
+    for _ in 0..maxsplit {
+        rest = lstrip(rest);
+        if rest.is_empty() {
+            return out;
+        }
+        let end = rest.find(is_space).unwrap_or(rest.len());
+        out.push(rest.get(..end).unwrap_or(rest));
+        rest = rest.get(end..).unwrap_or("");
+    }
+    let tail = lstrip(rest);
+    if !tail.is_empty() {
+        out.push(tail);
+    }
+    out
+}
+
 /// `textutil.collapse_ws`: `" ".join(s.split())`
 ///
 /// py: collapse_ws
@@ -65,6 +86,31 @@ pub fn splitlines(s: &str) -> Vec<&str> {
                 start = j + 1;
             }
         }
+    }
+    if start < s.len() {
+        out.push(&s[start..]);
+    }
+    out
+}
+
+/// `s.splitlines(keepends=True)`: parçalar satır sonlarıyla; birleşimleri `s`in kendisidir.
+pub fn splitlines_keepends(s: &str) -> Vec<&str> {
+    let mut out = Vec::new();
+    let mut start = 0;
+    let mut it = s.char_indices().peekable();
+    while let Some((i, c)) = it.next() {
+        if !is_line_break(c) {
+            continue;
+        }
+        let mut end = i + c.len_utf8();
+        if c == '\r' {
+            if let Some(&(j, '\n')) = it.peek() {
+                it.next();
+                end = j + 1;
+            }
+        }
+        out.push(&s[start..end]);
+        start = end;
     }
     if start < s.len() {
         out.push(&s[start..]);
@@ -644,6 +690,21 @@ mod tests {
         assert_eq!(splitlines("a\r\nb\rc\u{2028}d\n"), vec!["a", "b", "c", "d"]);
         assert_eq!(splitlines("\n\n"), vec!["", ""]);
         assert!(splitlines("").is_empty());
+        // beklenenler: python3 -c 'print("...".splitlines(keepends=True))'
+        assert_eq!(splitlines_keepends("a\r\nb\rc\u{2028}d\n"), vec!["a\r\n", "b\r", "c\u{2028}", "d\n"]);
+        assert_eq!(splitlines_keepends("\n\nx"), vec!["\n", "\n", "x"]);
+        assert_eq!(splitlines_keepends("\r\r\n\u{1c}"), vec!["\r", "\r\n", "\u{1c}"]);
+        assert!(splitlines_keepends("").is_empty());
+    }
+
+    #[test]
+    fn split_with_maxsplit_like_python() {
+        // beklenenler: python3 -c 'print("...".split(None, n))'
+        assert_eq!(split_ws_max("  a b  c d  ", 2), vec!["a", "b", "c d  "]);
+        assert_eq!(split_ws_max("a b   ", 2), vec!["a", "b"]);
+        assert_eq!(split_ws_max("a\u{3000}b\u{1c}c", 1), vec!["a", "b\u{1c}c"]);
+        assert_eq!(split_ws_max("  a b ", 0), vec!["a b "]);
+        assert!(split_ws_max("   ", 2).is_empty() && split_ws_max("", 0).is_empty());
     }
 
     #[test]

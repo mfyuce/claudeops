@@ -18,7 +18,7 @@ fn ctx_of(c: &Case) -> NoWorkCtx {
 }
 
 /// `Ok` değeri ya da (Python da istisna attıysa) kaydedilen hata; sınıf/ileti karşılaştırılmaz.
-fn outcome<T>(c: &Case, got: Result<T, BadValue>, ok: impl FnOnce(T) -> Value) -> Value {
+pub fn outcome<T>(c: &Case, got: Result<T, BadValue>, ok: impl FnOnce(T) -> Value) -> Value {
     match got {
         Ok(x) => ok(x),
         Err(e) if c.ret.get("__error__").is_none() => panic!("hata: {e}"),

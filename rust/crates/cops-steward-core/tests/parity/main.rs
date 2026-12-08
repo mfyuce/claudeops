@@ -1,6 +1,7 @@
 //! Python <-> Rust parite: `fixtures/vectors/<işlev>.jsonl.gz` (parity/record.py) her işlev için bir testte tekrar oynatılır.
 #![allow(unused_braces)] // rustfmt uzun `parity!` kapanışlarını bloğa sarıyor
 mod basics;
+mod c8a_lessons;
 mod cards;
 mod closing;
 mod explain;

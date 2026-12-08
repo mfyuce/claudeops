@@ -203,6 +203,24 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   planlayıcıda değil uygulamada (`web_steward._apply`); planlayıcı her etkin projede `ho_pause` yazar. Kapanış
   koşulundaki `v.tmux` o noktada hep doğrudur. `verified_stuck_reason` negatif düzeyde de `review_auto_approve=0` yazar.
   `map.py` `UNPORTED` listesinde `steward_nowork` de duruyor (keepwarm ile aynı açık).
+- lessons (`steward_lessons.py`, 254 satır) -> `src/lessons.rs`: saf kısmın tümü: `plan_lesson_deliveries`, `pending`,
+  `lesson_rows`, `read_lessons`, `prune_lessons`, `signature`, `duplicate_ids`, `line_hash`, `target_project`,
+  `build_lesson_message`, `parse_ack` ve modül sabitleri (`_SIG_TS_RE`/`_SIG_PROJECT_RE` desenleri dahil). Taşınmayan:
+  `mark_sent`/`mark_failed`/`mark_done`/`resend` (kilit altında `load_state`/`save_state`: G/Ç, motorun uygulama adımı;
+  zincir vektörlerinde GERÇEK hâlleri state üretir). Sözleşme: ders = `(özet, satır)`; `read_lessons(texts)` dosyayı
+  okumaz, kök başına içerik alır (`String::from_utf8_lossy` = Python `errors="replace"`; okunamayan = `None`; metin
+  kipinin `\r\n`/`\r` çevirisi `splitlines` sonucunu değiştirmez). `plan_lesson_deliveries` -> `(eylemler, yeni state)`,
+  yalnız `last_directive_at` yazılır, girdi state değişmez. Bozuk tipli `lessons_sent` (yinelenemeyen ya da hashlenemez
+  öğeli), `lessons_fail`/`lessons_sent_at`/`lessons_done`/`last_directive_at`, sayıya çevrilemeyen sayaç/zaman ya da dolu
+  ama sözlük olmayan onay kaydı `BadValue`; Python'daki gibi `pending`de `lessons_fail` yalnız sayacı okunan ders için,
+  `lesson_rows`ta gönderim zamanı yalnız gönderilmiş ders için okunur. `dict()`/`update()`in ikili listesini kabul etmesi
+  taklit edilmez (öteki dilimlerle aynı); i64'e sığmayan sayaç (`int(1e20)`) Rust'ta `BadValue`. Yeni `pyc` yardımcıları:
+  `split_ws_max` (`str.split(None, n)`), `splitlines_keepends`. Parite (`parity/c8a_lessons.py`; test dosyası
+  `tests/parity/c8a_lessons.rs`, çünkü `lessons.rs` adı ders güvence testlerinin): elle kenarlar (boş girdi, bozuk/eksik
+  alanlar, `STALE_HOURS` ve `FAIL_MAX` eşikleri, Unicode boşluk/rakamlı imza ve onay satırları, geçersiz UTF-8 baytlı ders
+  dosyası, en kısa adlı teslim oturumu, dünya sınıfları), `test_steward_lessons` sahneleri, 2.500 tohumlu rastgele sahne +
+  500 rastgele onay satırı ve GERÇEK `mark_*` ile state'i taşıyan 40 zincir (8 tick, saat sabitlenmiş); dal kapsamı
+  eksikse üretici kırmızı çıkar. Python hatası bulunmadı. `map.py` `UNPORTED` açığı keepwarm/nowork ile aynı.
 
 ## Açık davranışlar (Rust'ta yok)
 

@@ -19,6 +19,7 @@ pub mod idle;
 pub mod idletext;
 pub mod inserts;
 pub mod keepwarm;
+pub mod lessons;
 pub mod logdedup;
 pub mod markers;
 pub mod mask;
