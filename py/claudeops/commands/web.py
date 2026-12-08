@@ -3725,6 +3725,14 @@ def _isolated_state() -> bool:
     return os.path.realpath(cd) != os.path.realpath(os.path.join(cl, "claudeops"))
 
 
+_USAGE_MENU_RE = re.compile(r"\u276f\s*\d+\.\s")
+
+
+def _usage_menu_open(text: str) -> bool:
+    """İmleç numaralı bir menüde (giriş yöntemi vb.): istem DEĞİL, komut/Enter yazılmaz."""
+    return bool(_USAGE_MENU_RE.search(text))
+
+
 def usage_tui_sweep(now: Optional[float] = None, sock_dir: Optional[str] = None) -> int:
     """Yetim `cops-usage-*` tmux sunucularını kapat + soket dosyalarını sil (sahip bug 20 Kas: panel restart'ı okuma ortasında `finally`yi
     atlatınca 19 Kas'tan 20 Kas'a açık kalan copilot sunucuları). Yetim = pid'i ölü ya da soket mtime'ı `_USAGE_SOCK_MAX_AGE`'den eski
@@ -3756,14 +3764,17 @@ def usage_tui_sweep(now: Optional[float] = None, sock_dir: Optional[str] = None)
                 alive = True
             except OSError:
                 alive = False
+            except OverflowError:       # gerçek bir pid değil: bizim açtığımız ad olamaz, dokunma
+                continue
         elif pid == os.getpid():
             alive = True
         if alive and age < _USAGE_SOCK_MAX_AGE:
             continue
-        try:
-            subprocess.run(["tmux", "-L", name, "kill-server"], capture_output=True, timeout=10)
-        except (OSError, subprocess.SubprocessError):
-            pass
+        if not os.path.islink(path):      # bağ başka bir sunucuya (filo) gidebilir: yalnız bağın kendisi silinir
+            try:
+                subprocess.run(["tmux", "-L", name, "kill-server"], capture_output=True, timeout=10)
+            except (OSError, subprocess.SubprocessError):
+                pass
         try:
             os.unlink(path)
         except OSError:
@@ -3808,7 +3819,7 @@ def _usage_fresh_tui_run(provider) -> Optional[dict]:
             if res == "unregistered":       # Yes seçilemedi: kör tuş yok
                 return False
             text = _dialog_screen()
-            if "❯" in text and not trust_dialog.is_trust_dialog(text):
+            if "❯" in text and not trust_dialog.is_trust_dialog(text) and not _usage_menu_open(text):
                 return True
             time.sleep(0.5)
         return False

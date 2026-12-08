@@ -60,6 +60,35 @@ class IsolatedNoRealRead(unittest.TestCase):
             self.assertFalse(web._isolated_state())
 
 
+class SweepAndMenuSafety(unittest.TestCase):
+    """8 Ara: giriş menüsü hazır istem sayılmaz; süpürme sembolik bağdan sunucu kapatmaz, dev pid'li addan düşmez."""
+
+    def test_sweep_never_kills_through_a_symlink(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        open(os.path.join(d, "cops"), "w").close()
+        link = os.path.join(d, "cops-usage-x-999999")
+        os.symlink(os.path.join(d, "cops"), link)
+        with mock.patch("subprocess.run") as run:
+            web.usage_tui_sweep(now=10 ** 10, sock_dir=d)
+        run.assert_not_called()
+        self.assertFalse(os.path.lexists(link))
+        self.assertTrue(os.path.exists(os.path.join(d, "cops")))
+
+    def test_sweep_leaves_a_name_with_an_impossible_pid(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, d, True)
+        open(os.path.join(d, "cops-usage-x-99999999999999999999"), "w").close()
+        with mock.patch("subprocess.run") as run:
+            self.assertEqual(web.usage_tui_sweep(now=10 ** 10, sock_dir=d), 0)
+        run.assert_not_called()
+
+    def test_numbered_menu_is_not_a_ready_prompt(self):
+        self.assertTrue(web._usage_menu_open("  Select login method:\n  \u276f 1. Account\n    2. Key\n"))
+        self.assertFalse(web._usage_menu_open("\u276f \n"))
+        self.assertFalse(web._usage_menu_open('\u276f Try "fix 1. thing"\n'))
+
+
 FAKE_CLI = r"""#!/usr/bin/env bash
 log="$(dirname "$0")/log"; pwd >> "$log"
 printf '\u256d\u2500\u2500\u256e\n\u2502 Do you trust the files in this folder?\n\u2502 \u276f 1. Yes\n\u2502   2. Yes, and remember\n\u2502   3. No (Esc)\n'
