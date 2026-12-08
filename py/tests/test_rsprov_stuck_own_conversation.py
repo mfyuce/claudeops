@@ -142,6 +142,22 @@ class RecoverStuckTest(_Home):
         kp.assert_not_called()
         sp.assert_not_called()
 
+    def test_dry_run_reports_the_same_skips_as_the_real_run(self):
+        self.record()
+        info = stuck.StuckInfo(session=self.session(), last_role="user", sid="kendi")
+        self.assertEqual(self.dry(info), "dry-run")
+        self.held = frozenset({"kendi"})
+        self.assertEqual(self.dry(info), self.recover(info)[0])
+        self.held = frozenset()
+        with mock.patch.object(stuck.owner_dialog, "session_waiting_for", return_value="permission"):
+            self.assertEqual(self.dry(info), self.recover(info)[0])
+            self.assertTrue(self.dry(info).startswith("skipped:"))
+
+    def dry(self, info):
+        with mock.patch.object(stuck, "kill_session_and_parent", side_effect=AssertionError("öldürme yok")), \
+                mock.patch.object(stuck, "spawn_session", side_effect=AssertionError("açma yok")):
+            return stuck.recover_stuck(info, display=":0", dry_run=True)
+
     def test_ucli_keeps_its_own_resume_lookup(self):
         _, _, sp = self.recover(SimpleNamespace(session=self.session(sid="abc", cli="ucli"), sid="abc"))
         self.assertIsNone(sp.call_args.kwargs.get("resume_id"))

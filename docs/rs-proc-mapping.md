@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 636 | 170 | 466 | 0 |
-| test durumu (166 dosya) | 2113 | 131 | 1982 | 0 |
+| test durumu (166 dosya) | 2115 | 132 | 1983 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -60,8 +60,8 @@ Yok.
 | `discovery.py::SPIN_SECONDS` | sabit:193 | karşılandı | `status.rs::SPIN_SECONDS` | `tests/fake_proc.rs::tmux_terminal_and_orphans` | yok |
 | `discovery.py::orphan_report` | işlev:196 | karşılandı | `status.rs::OrphanTracker::report` | `tests/fake_proc.rs::tmux_terminal_and_orphans`<br>`run.py:scan_orphans` | cpu yeniden yuvarlanmaz (taramada zaten tek ondalık) |
 | `discovery.py::find_sessions` | işlev:219 | karşılandı | `discovery.rs::find_sessions`<br>`discovery.rs::Scan`<br>`discovery.rs::CpuMode` | `tests/fake_proc.rs::json_source_merges_with_proc_scan`<br>`tests/fake_proc.rs::json_sid_merge_rules_like_python`<br>`tests/fake_proc.rs::cpu_from_two_samples`<br>`tests/fake_proc.rs::discovers_each_cli_and_names`<br>`run.py:scan_sessions` | CPU yolu yalnız sahte `/proc` ile sınanır (canlı parite `--no-cpu`); cmdline yalnız kendi süreçte okunur. Python düzeltildi: 6ae5da3 |
-| `discovery.py::find_by_name` | işlev:361 | karşılandı | `discovery.rs::find_by_name` | `tests/fake_proc.rs::find_by_name_is_exact_and_returns_every_process` | yok |
-| `discovery.py::duplicates` | işlev:366 | karşılandı | `session.rs::duplicates` | `session.rs::subshells_fold_only_for_shell`<br>`list.rs::table_matches_python_layout`<br>`run.py:scan_duplicates` | yok |
+| `discovery.py::find_by_name` | işlev:364 | karşılandı | `discovery.rs::find_by_name` | `tests/fake_proc.rs::find_by_name_is_exact_and_returns_every_process` | yok |
+| `discovery.py::duplicates` | işlev:369 | karşılandı | `session.rs::duplicates` | `session.rs::subshells_fold_only_for_shell`<br>`list.rs::table_matches_python_layout`<br>`run.py:scan_duplicates` | yok |
 
 ### `py/claudeops/session.py`
 
@@ -1018,17 +1018,18 @@ Yok.
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_fresh_session_gets_the_live_sid_from_the_json_entry` | 80 | karşılandı | `tests/fake_proc.rs::json_source_merges_with_proc_scan` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_resumed_session_keeps_its_sid_and_stays_resumed` | 88 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_the_live_json_sid_wins_over_a_stale_cmdline_sid` | 95 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_without_a_json_entry_the_cmdline_value_is_used_exactly_as_before` | 104 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_without_a_sid_never_blanks_the_cmdline_sid` | 109 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_tui_renamed_session_is_listed_once_under_its_spawn_name` | 113 | karşılandı | `tests/fake_proc.rs::json_source_merges_with_proc_scan` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_each_session_gets_its_own_sid_by_pid` | 119 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_of_another_cli_never_donates_its_sid` | 124 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
-| `test_discovery_sid.py::FindSessionsSidTests.test_a_non_claude_cli_keeps_its_cmdline_sid_and_its_old_is_fresh` | 132 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | sahte sağlayıcı yerine ucli ve codex |
-| `test_discovery_sid.py::IsFreshTests.test_flag_unknown_falls_back_to_the_sid` | 141 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
-| `test_discovery_sid.py::IsFreshTests.test_flag_known_wins_over_the_sid` | 146 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
+| `test_discovery_sid.py::CpuSampleTests.test_an_idle_process_is_not_sampled_again_over_a_near_zero_interval` | 74 | karşılandı | `tests/fake_proc.rs::cpu_from_two_samples` | Rust'ta süreç başına tek ölçüm var, ikinci okuma yolu yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_fresh_session_gets_the_live_sid_from_the_json_entry` | 97 | karşılandı | `tests/fake_proc.rs::json_source_merges_with_proc_scan` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_resumed_session_keeps_its_sid_and_stays_resumed` | 105 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python`<br>`tests/fake_proc.rs::discovers_each_cli_and_names` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_the_live_json_sid_wins_over_a_stale_cmdline_sid` | 112 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_without_a_json_entry_the_cmdline_value_is_used_exactly_as_before` | 121 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_without_a_sid_never_blanks_the_cmdline_sid` | 126 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_tui_renamed_session_is_listed_once_under_its_spawn_name` | 130 | karşılandı | `tests/fake_proc.rs::json_source_merges_with_proc_scan` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_each_session_gets_its_own_sid_by_pid` | 136 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_json_entry_of_another_cli_never_donates_its_sid` | 141 | karşılandı | `tests/fake_proc.rs::json_sid_merge_rules_like_python` | yok |
+| `test_discovery_sid.py::FindSessionsSidTests.test_a_non_claude_cli_keeps_its_cmdline_sid_and_its_old_is_fresh` | 149 | karşılandı | `tests/fake_proc.rs::is_fresh_without_json_entry_for_every_cli` | sahte sağlayıcı yerine ucli ve codex |
+| `test_discovery_sid.py::IsFreshTests.test_flag_unknown_falls_back_to_the_sid` | 158 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
+| `test_discovery_sid.py::IsFreshTests.test_flag_known_wins_over_the_sid` | 163 | karşılandı | `session.rs::is_fresh_flag_and_sid_combinations` | yok |
 
 ### `py/tests/test_discovery_subshell.py`
 
@@ -1896,9 +1897,10 @@ Yok.
 | `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_hand_built_info_resolves_the_own_record_before_the_kill` | 124 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 | `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_unknown_conversation_is_left_alone` | 130 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 | `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_conversation_held_by_another_session_is_left_alone` | 137 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_ucli_keeps_its_own_resume_lookup` | 145 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_given_conversation_is_resumed_without_guessing` | 158 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
-| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_force_new_wins` | 164 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_dry_run_reports_the_same_skips_as_the_real_run` | 145 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::RecoverStuckTest.test_ucli_keeps_its_own_resume_lookup` | 161 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_given_conversation_is_resumed_without_guessing` | 174 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
+| `test_rsprov_stuck_own_conversation.py::SpawnResumeIdTest.test_force_new_wins` | 180 | kapsam dışı | yok | takılma kararı ve yeniden açma yalnız oturumun kendi konuşmasından. İz: W1-pre sağlayıcı (rs/prov); canlıya T4; T4 (yaşam döngüsü) |
 
 ### `py/tests/test_session_usage.py`
 
@@ -2845,9 +2847,9 @@ Yok.
 | `test_stuck_kills_parent.py::RecoverStuckTest.test_unknown_permission_uses_provider_default` | 30 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
 | `test_stuck_kills_parent.py::RecoverStuckTest.test_box_opened_after_detection_is_not_killed` | 43 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
 | `test_stuck_kills_parent.py::RecoverStuckTest.test_dry_run_kills_nothing` | 57 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::RecoverStuckTest.test_recovery_uses_live_model_and_effort_not_spawn_argv` | 63 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_cut_interrupt_hint_still_reads_busy` | 81 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
-| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_other_cut_footers_stay_idle` | 88 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::RecoverStuckTest.test_recovery_uses_live_model_and_effort_not_spawn_argv` | 66 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_cut_interrupt_hint_still_reads_busy` | 84 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
+| `test_stuck_kills_parent.py::NarrowPaneBusyTest.test_other_cut_footers_stay_idle` | 91 | kapsam dışı | yok | takılan oturumu kurtarma. İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_tbd399_control_chars.py`
 

@@ -292,12 +292,13 @@ def find_sessions(measure_cpu: bool = True, mirrors_out: Optional[Dict[str, List
                     pass
         time.sleep(0.3)
 
+    cpu_read: Dict[int, float] = {}
     for p, cmd, provider in raw:
         try:
             cpu = 0.0
             if measure_cpu:
                 try:
-                    cpu = p.cpu_percent(None)
+                    cpu = cpu_read[p.pid] = p.cpu_percent(None)
                 except psutil.Error:
                     cpu = 0.0
             try:
@@ -349,7 +350,9 @@ def find_sessions(measure_cpu: bool = True, mirrors_out: Optional[Dict[str, List
     # JSON-only session'lar için CPU ölç
     if measure_cpu:
         for _key, s in by_key.items():
-            if s.cpu == 0.0 and s.pid in cpu_primed:
+            if s.pid in cpu_read:
+                s.cpu = cpu_read[s.pid]     # ikinci okuma milisaniyelik aralık ölçerdi
+            elif s.pid in cpu_primed:
                 try:
                     s.cpu = cpu_primed[s.pid].cpu_percent(None)
                 except psutil.Error:

@@ -157,9 +157,6 @@ def recover_stuck(
     if not get_provider(s.cli).wants_stuck_recovery():   # shell; codex/agy kimliği kesin değil (TBD#441)
         return "skipped: bu CLI'de otomatik takılma kurtarması kapalı"
 
-    if dry_run:
-        return "dry-run"
-
     sid = s.sid
     resume_id = None            # ötekiler (ucli): sağlayıcının kendi resume araması
     if s.cli in _OWN_ID_CLIS:
@@ -172,6 +169,12 @@ def recover_stuck(
         if sid in held:
             return "skipped: konuşmayı başka bir canlı oturum tutuyor"
 
+    def waiting() -> bool:
+        return s.cli == "claude" and bool(owner_dialog.session_waiting_for(paths.SESSIONS_DIR, s.pid))
+
+    if dry_run:     # gerçek koşunun atlayacağı oturum için "dry-run" denmez
+        return "skipped: oturum onay/girdi kutusunda bekliyor" if waiting() else "dry-run"
+
     # canlı model/effort (jsonl): terminalde `/model` yapılmış session spawn-anı argv değerine DÖNMESİN (handover ile
     # aynı kural). Öldürmeden ÖNCE okunur: sid'siz oturumun kimliği sürecin kendi `sessions/<pid>.json` kaydından
     # çözülür, kayıt süreçle birlikte geçersizleşir.
@@ -179,7 +182,7 @@ def recover_stuck(
     effort = live_or_spawn_effort(s.cli, s.cwd, sid, s.effort or "max", pid=s.pid)
 
     # `find_stuck` taramasından sonra (toplu kurtarmada dakikalar) kutu açılmış olabilir: öldürmeden hemen önce yeniden bak.
-    if s.cli == "claude" and owner_dialog.session_waiting_for(paths.SESSIONS_DIR, s.pid):
+    if waiting():
         return "skipped: oturum onay/girdi kutusunda bekliyor"
 
     # PROC-02: tmux/gnome ebeveynini de temizler (yalnız pid öldürmek tmux oturumunu/pencereyi artık bırakıyordu)

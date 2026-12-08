@@ -55,9 +55,12 @@ class RecoverStuckTest(unittest.TestCase):
         sp.assert_not_called()
 
     def test_dry_run_kills_nothing(self):
-        s = SimpleNamespace(name="vc1", pid=1, cli="claude")
-        with mock.patch.object(stuck, "kill_session_and_parent") as kp:
-            self.assertEqual(stuck.recover_stuck(SimpleNamespace(session=s), display=":0", dry_run=True), "dry-run")
+        s = SimpleNamespace(name="vc1", pid=1, cli="claude", sid="abc")
+        with mock.patch.object(stuck, "kill_session_and_parent") as kp, \
+                mock.patch.object(stuck, "_ids_held_by_others", return_value=frozenset()), \
+                mock.patch.object(stuck.owner_dialog, "session_waiting_for", return_value=""):
+            out = stuck.recover_stuck(SimpleNamespace(session=s, sid="abc"), display=":0", dry_run=True)
+        self.assertEqual(out, "dry-run")
         kp.assert_not_called()
 
     def test_recovery_uses_live_model_and_effort_not_spawn_argv(self):

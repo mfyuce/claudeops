@@ -70,6 +70,23 @@ def json_entry(name, pid, sid, cli="claude"):
     return {(name, pid): Session(name=name, pid=pid, cwd="/w/proj", sid=sid, cli=cli)}
 
 
+class CpuSampleTests(unittest.TestCase):
+    def test_an_idle_process_is_not_sampled_again_over_a_near_zero_interval(self):
+        class Idle(FakeProc):
+            samples = [0.0, 0.0, 100.0]     # hazırlık, 0,3 sn ölçümü (boşta), milisaniyelik üçüncü okuma
+
+            def cpu_percent(self, interval=None):
+                return self.samples.pop(0)
+
+        proc = Idle(500, claude_cmd("zz1"))
+        with mock.patch.object(discovery.psutil, "process_iter", lambda attrs=None: iter([proc])), \
+                mock.patch.object(discovery, "_sessions_from_json", lambda: {}), \
+                mock.patch.object(discovery, "PROVIDERS", {"claude": ClaudeProvider()}), \
+                mock.patch.object(discovery.time, "sleep"):
+            got = discovery.find_sessions(measure_cpu=True)
+        self.assertEqual([s.cpu for s in got], [0.0])
+
+
 class FindSessionsSidTests(unittest.TestCase):
     def scan(self, procs, json_sessions, providers=None):
         with mock.patch.object(discovery.psutil, "process_iter", lambda attrs=None: iter(procs)), \

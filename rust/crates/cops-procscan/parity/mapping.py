@@ -662,6 +662,8 @@ CASES["test_discovery_sid.py"] = [
          "I:fake_proc.rs::is_fresh_without_json_entry_for_every_cli"),
     t_ok(cls(k, "test_a_non_claude_cli_keeps_its_cmdline_sid_and_its_old_is_fresh"),
          "I:fake_proc.rs::is_fresh_without_json_entry_for_every_cli", "sahte sağlayıcı yerine ucli ve codex"),
+    t_ok("CpuSampleTests.test_an_idle_process_is_not_sampled_again_over_a_near_zero_interval",
+         "I:fake_proc.rs::cpu_from_two_samples", "Rust'ta süreç başına tek ölçüm var, ikinci okuma yolu yok"),
     t_ok("IsFreshTests.test_flag_unknown_falls_back_to_the_sid "
          "IsFreshTests.test_flag_known_wins_over_the_sid", "U:session.rs::is_fresh_flag_and_sid_combinations"),
 ]
@@ -1580,7 +1582,7 @@ rsprov_g4_dismiss:2:71df770dc0
 rsprov_g3_fixes:5:cd4ad4129c
 rsprov_session_record_regular:3:55c6033cef
 rsprov_s1_own_session:12:ceb2a32df2
-rsprov_stuck_own_conversation:13:59ab1dc6cf
+rsprov_stuck_own_conversation:14:225ac9d5f2
 rsprov_stuck_other_providers:14:fbf75c7b90
 rsprov_s2_effort_model:7:a9e1100892
 rsprov_g5_fixes:9:5e8c310c26
