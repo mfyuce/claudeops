@@ -133,10 +133,21 @@ fn cases_in(path: &std::path::Path) -> Vec<Case> {
 
 /// İşlevin tüm vektörlerini oynat; ilk 3 farkı göster.
 pub fn run(function: &str, call: impl Fn(&Case) -> Value) {
+    replay(function, cases(function), call);
+}
+
+/// C8a dilim vektörleri: `fixtures/c8a/<ad>.jsonl.gz` (`parity/c8a_<dilim>.py` GERÇEK Python'dan üretir; `<ad>` modülle
+/// nitelenmiş Python adı, ör. `steward_keepwarm.plan_keepwarm`).
+pub fn run_c8a(function: &str, call: impl Fn(&Case) -> Value) {
+    let path = vectors_dir().with_file_name("c8a").join(format!("{function}.jsonl.gz"));
+    assert!(path.exists(), "{}: yok (önce `python3 -I parity/c8a_<dilim>.py`)", path.display());
+    replay(function, cases_in(&path), call);
+}
+
+fn replay(function: &str, all: Vec<Case>, call: impl Fn(&Case) -> Value) {
     // Testler TZ=UTC ile kaydedildi (yerel saat biçimleyen işlevler).
     static TZ: std::sync::Once = std::sync::Once::new();
     TZ.call_once(|| std::env::set_var("TZ", "UTC"));
-    let all = cases(function);
     assert!(!all.is_empty(), "{function}: vektör yok");
     let mut bad = Vec::new();
     for (i, c) in all.iter().enumerate() {

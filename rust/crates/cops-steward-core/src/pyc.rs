@@ -102,6 +102,45 @@ pub fn round(x: f64) -> i64 {
     x.round_ties_even() as i64
 }
 
+/// `round(x, ndigits)` (float, `ndigits >= 0`): x'in TAM ondalık değeri yarımda çifte yuvarlanır, sonuç float'a döner
+/// (CPython `float.__round__`; `round(54.25, 1) == 54.2`, `round(2.675, 2) == 2.67`). İşaret korunur (`-0.0`).
+pub fn round_to(x: f64, ndigits: usize) -> f64 {
+    if !x.is_finite() || x == 0.0 {
+        return x;
+    }
+    // f64'ün ondalık açılımı sonludur (en çok 1074 kesir basamağı): bu duyarlıkta biçim yuvarlamasız, TAM değerdir
+    let exact = format!("{:.1074}", x.abs());
+    let (int_part, frac) = exact.split_once('.').unwrap_or((exact.as_str(), ""));
+    let keep = frac.get(..ndigits).unwrap_or(frac);
+    let rest = frac.get(keep.len()..).unwrap_or("");
+    let mut digits: Vec<u8> = int_part.bytes().chain(keep.bytes()).map(|b| b.wrapping_sub(b'0')).collect();
+    let mut tail = rest.bytes().map(|b| b.wrapping_sub(b'0'));
+    let first = tail.next().unwrap_or(0);
+    let beyond = tail.any(|d| d != 0);
+    let odd = digits.last().is_some_and(|d| d % 2 == 1);
+    let mut int_len = int_part.len();
+    if first > 5 || (first == 5 && (beyond || odd)) {
+        let mut carry = true;
+        for d in digits.iter_mut().rev() {
+            if *d == 9 {
+                *d = 0;
+            } else {
+                *d += 1;
+                carry = false;
+                break;
+            }
+        }
+        if carry {
+            digits.insert(0, 1);
+            int_len += 1;
+        }
+    }
+    let text: String = digits.iter().map(|d| char::from(b'0' + d)).collect();
+    let (whole, part) = (text.get(..int_len).unwrap_or(""), text.get(int_len..).unwrap_or(""));
+    let literal = if part.is_empty() { whole.to_string() } else { format!("{whole}.{part}") };
+    literal.parse::<f64>().unwrap_or(x.abs()).copysign(x)
+}
+
 /// `time.localtime(ts)` karşılığı (TZ ortam değişkenine uyar).
 pub fn localtime(ts: f64) -> DateTime<Local> {
     let secs = ts.floor() as i64;
@@ -621,6 +660,32 @@ mod tests {
         assert_eq!(collapse_ws(" a\t\n b "), "a b");
         assert_eq!(round(2.5), 2);
         assert_eq!(round(3.5), 4);
+    }
+
+    #[test]
+    fn round_to_follows_python_exact_half_even() {
+        // beklenenler: python3 -c 'print(round(x, n))'
+        for (x, n, want) in [
+            (54.25, 1, 54.2),
+            (55.75, 1, 55.8),
+            (0.35, 1, 0.3),
+            (0.05, 1, 0.1),
+            (2.675, 2, 2.67),
+            (9.96, 1, 10.0),
+            (99.96, 1, 100.0),
+            (0.25, 0, 0.0),
+            (1.5, 0, 2.0),
+            (2.5, 0, 2.0),
+            (54.0, 1, 54.0),
+            (1.0e-9, 1, 0.0),
+            (123456789.123456, 3, 123456789.123),
+        ] {
+            assert_eq!(round_to(x, n), want, "round({x}, {n})");
+        }
+        assert!(round_to(-0.04, 1) == 0.0 && round_to(-0.04, 1).is_sign_negative());
+        assert_eq!(round_to(-0.25, 1), -0.2);
+        assert!(round_to(f64::NAN, 1).is_nan());
+        assert_eq!(round_to(f64::INFINITY, 1), f64::INFINITY);
     }
 
     #[test]

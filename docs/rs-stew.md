@@ -159,6 +159,33 @@ Kapanış doğrulaması (27 Kas): `record.py` yeniden koşuldu (2.591 test, 0 ha
 Python `re` farkları için `pyc::py_regex` (`\b \w \W \s \S` Python tanımıyla; `(?i)` desende girdi `pyc::ci_input`tan geçer);
 sonraki gruplarda da bunu kullanın, desenleri elle yazmayın.
 
+## C8a: değnekçi motorunun saf eksikleri (`docs/rs-c8-steward-engine-design.md` 2.2)
+
+Dilim başına: kaynak modül `src/<dilim>.rs`, üretici `parity/c8a_<dilim>.py` (GERÇEK Python, `env.isolate()`, ağ ve
+`~/.claude` yok; kapı onu `cargo test`ten ÖNCE koşar), vektörler `fixtures/c8a/<modül>.<işlev>.jsonl.gz` (üretici yalnız
+kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz), testler `tests/parity/<dilim>.rs`
+(`harness::run_c8a`). `/// py:` adları modülle nitelenir (`steward_keepwarm.plan_keepwarm`): `map.py` yalnız
+`steward.py` + `DEPS` öğelerini tabloya alır, bu adlar tabloyu değiştirmez.
+
+- keepwarm (`steward_keepwarm.py`, 159 satır) -> `src/keepwarm.rs`: `plan_keepwarm`, `_skip_reason` (`skip_reason`),
+  `_waits_on_owner` (`waits_on_owner`), `chain_exempt`, `keepwarm_text`, `has_work` ve modül sabitleri. Hepsi taşındı.
+  Sözleşme: `plan_keepwarm(IdleInput, open_work, owner_projects, answer_pending)` -> `(eylemler, yeni state)`; girdi
+  `state` değişmez; `open_work`in `None` dönüşü (bilinmiyor/Python istisnası) iş yok sayılır; `owner_projects` ve
+  `answer_pending` için Python'daki `None` = boş dilim. Bozuk tipli `keepwarm`/`ho_pending`/`ho_close`/`ho_pause` ya da
+  oturum kaydı (`at`/`n`) `BadValue` (Python `TypeError`/`ValueError`/`AttributeError`); kayıt Python'daki gibi yalnız
+  ilk süzgeci (planlanan, `ho_pending`, diyalog) geçen oturum için okunur. İkili listesini `dict()` gibi kabul etmek
+  taklit edilmez (`recovery::dict_of`, öteki gruplarla aynı). `age_min` = Python `round(x, 1)`: `pyc::round_to` (tam
+  ondalık değer, yarımda çift; `{:.1}` biçimine güvenilmedi). Parite: üretici elle kenarları (boş girdi, kip kapısı,
+  bozuk/eksik alanlar, 52/58 dk ve 10 dk/300 sn eşikleri, zincir kapanışı dry/act/observe, muaf liste, dünya sınıfları),
+  `test_steward_keepwarm` sahnelerini, 2.500 tohumlu rastgele sahneyi ve state'i taşıyan 72 zinciri (24 tick) kaydeder;
+  dal kapsamı eksikse üretici kırmızı çıkar.
+  Python hatası bulunmadı. Davranışı etkilemeyen fazlalıklar aynen taşındı: kapanış koşulundaki `v.tmux`, `proj is not
+  None` ve döngü öncesi `ho_pending` denetimi o noktada hep doğrudur. Bilinen (aynen) yan etki: önceki state'te
+  `ho_pause` doluysa sıradan bir keepwarm eylemi de `ho_pending`/`ho_close`/`ho_pause`u (gerekirse boş `{}` ile) yeniden
+  yazar.
+  Açık: `map.py` `UNPORTED` listesinde `steward_keepwarm` duruyor (test satırlarında `AÇIK (Rust'ta yok)` notu); listeden
+  çıkarmak eşleme bloğunu yeniden üretmeyi ister (`python3 parity/map.py`), bu turda komut koşulamadığı için yapılmadı.
+
 ## Açık davranışlar (Rust'ta yok)
 
 Satır satır liste eşleme tablosunda (`AÇIK`; Python öğesi satırında 0, test satırında 184). `steward.py`nin kendi

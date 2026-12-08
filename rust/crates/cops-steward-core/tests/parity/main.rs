@@ -12,6 +12,7 @@ mod idle;
 mod idletext;
 mod inserts;
 mod iocore;
+mod keepwarm;
 mod lessons;
 mod logdedup;
 mod markers;
