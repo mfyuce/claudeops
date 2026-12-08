@@ -80,7 +80,7 @@ def preserved() -> Iterator[Any]:
         try:
             if before is not None:
                 _restore(before)
-        except (OSError, TypeError, AttributeError) as e:
+        except (OSError, TypeError, AttributeError, LookupError, ValueError) as e:
             diag_log("claude_defaults_restore_failed", error=str(e)[:200])
         finally:
             if fd is not None:

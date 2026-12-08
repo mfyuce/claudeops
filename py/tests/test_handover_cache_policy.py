@@ -643,6 +643,11 @@ class KeepGlobalDefaultsTest(unittest.TestCase):
         self.assertEqual((res.model_to, res.effort_to, res.blocked), ("opus", "high", ""))
         self.assertEqual(self._read(), dict(GLOBAL_BEFORE, theme="light"))
 
+    def test_unexpected_shape_does_not_break_the_handover(self):
+        with claude_defaults.preserved():
+            self._write({"model": "opus", "modelSettings": [1]})
+        self.assertEqual(self._read(), {"model": "opus", "modelSettings": [1]})
+
     def test_unreadable_settings_are_left_alone(self):
         with open(self.path, "w") as f:
             f.write("{bozuk")
