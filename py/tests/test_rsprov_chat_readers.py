@@ -90,9 +90,11 @@ class BadByteTest(Base):
                 # son satır okunamıyor: takılma tespiti (öldür + yeniden aç) için "bilinmiyor"
                 self.assertIsNone(make(q, b'{"x":"\xff"}\n').last_message_role("/x", "s"))
                 self.assertIsNone(make(q, b'{"x":"\xff"}\n', "", "  ").last_message_role("/x", "s"))
-                # okunamayan satır geride kaldıysa rol yine okunur; yarım ASCII satırda davranış eskisi gibi
+                # okunamayan satır geride kaldıysa rol yine okunur
                 self.assertEqual(make(b'{"x":"\xff"}\n', q).last_message_role("/x", "s"), "user")
-                self.assertEqual(make(q, b'{"type":"ass').last_message_role("/x", "s"), "user")
+                # yarım ASCII satır: claude'da bilinmiyor (yazım sürüyor; `--recover` oturumu kapatmasın); codex'te kurtarma kapalı
+                self.assertEqual(make(q, b'{"type":"ass').last_message_role("/x", "s"),
+                                 None if make == self.claude else "user")
 
     def test_ucli_bad_byte_means_unreadable(self):
         p = self.ucli(b'{"role":"user","content":"soru"}\n\xff\n')

@@ -359,7 +359,7 @@ fn claude_is_judged_only_by_its_own_record() {
     w.record(1004, "sid-1000", 1, "");
     // son satır nesne değil: rol bilinmiyor
     w.claude_with(1005, 1, "nesnedegil", &[USER, "[1]"]);
-    // yarım JSON satırı iki tarafta da yok sayılır (önceki `user` karar verir)
+    // yarım JSON satırı: rol bilinmiyor, takılı sayılmaz
     w.claude_with(1008, 1, "yarim", &[USER, "{yarim"]);
     // kaydın cwd'si başka
     w.claude(1006, 1, "baskacwd");
@@ -370,9 +370,9 @@ fn claude_is_judged_only_by_its_own_record() {
     // transkripti yok
     w.claude(1007, 1, "yoktr");
     w.record(1007, "sid-yok", 10070, "");
-    let out = w.check(None, &["takili", "yarim"]);
+    let out = w.check(None, &["takili"]);
     assert!(
-        out.starts_with("⚠ 2 stuck session (son=user, CPU<2.0%):\n"),
+        out.starts_with("⚠ 1 stuck session (son=user, CPU<2.0%):\n"),
         "{out}"
     );
     assert!(

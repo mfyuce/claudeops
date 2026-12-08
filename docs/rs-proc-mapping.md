@@ -395,10 +395,10 @@ Yok.
 | `providers/claude_provider.py::ClaudeProvider.cyclable_modes` | işlev:1339 | kapsam dışı | yok | yok | tmux ekranı okuma ve tuş gönderme. İz: T2 (terminal); W0-b tmux (rs/tmux) |
 | `providers/claude_provider.py::ClaudeProvider._rows_newest_first` | işlev:1342 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 | `providers/claude_provider.py::ClaudeProvider.last_message_role` | işlev:1360 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.last_exchange` | işlev:1370 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.extra_file_roots` | işlev:1397 | kapsam dışı | yok | yok | dosya gezgini kökleri. İz: T3 (dosya) |
-| `providers/claude_provider.py::ClaudeProvider.full_history` | işlev:1402 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `providers/claude_provider.py::ClaudeProvider.sid_for_stopped_session` | işlev:1413 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.last_exchange` | işlev:1381 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.extra_file_roots` | işlev:1408 | kapsam dışı | yok | yok | dosya gezgini kökleri. İz: T3 (dosya) |
+| `providers/claude_provider.py::ClaudeProvider.full_history` | işlev:1413 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `providers/claude_provider.py::ClaudeProvider.sid_for_stopped_session` | işlev:1424 | kapsam dışı | yok | yok | sohbet geçmişi okuma. İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 
 ### `py/claudeops/providers/codex_provider.py`
 
@@ -1578,19 +1578,19 @@ Yok.
 |---|---|---|---|---|
 | `test_rsprov_chat_readers.py::BadByteTest.test_one_bad_line_does_not_drop_the_history` | 77 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 | `test_rsprov_chat_readers.py::BadByteTest.test_unreadable_tail_leaves_the_last_role_unknown` | 87 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadByteTest.test_ucli_bad_byte_means_unreadable` | 97 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::UcliHalfLineTest.test_half_written_last_line_is_skipped` | 106 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::UcliHalfLineTest.test_complete_but_broken_line_is_still_unreadable` | 115 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::UcliHalfLineTest.test_complete_unterminated_line_still_counts` | 121 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadShapeTest.test_unexpected_lines_are_skipped` | 135 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadShapeTest.test_non_object_tail_leaves_the_last_role_unknown` | 141 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadShapeTest.test_claude_non_object_message_is_skipped` | 147 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadShapeTest.test_non_text_block_is_skipped` | 157 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadShapeTest.test_claude_non_object_compact_metadata` | 166 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadShapeTest.test_codex_non_object_payload_is_skipped` | 171 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::BadShapeTest.test_ucli_deep_or_huge_line_means_unreadable` | 177 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::CompactSummaryTest.test_summary_is_not_the_users_message` | 183 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
-| `test_rsprov_chat_readers.py::CompactSummaryTest.test_only_summary_before_the_answer_means_no_user_message` | 189 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadByteTest.test_ucli_bad_byte_means_unreadable` | 99 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::UcliHalfLineTest.test_half_written_last_line_is_skipped` | 108 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::UcliHalfLineTest.test_complete_but_broken_line_is_still_unreadable` | 117 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::UcliHalfLineTest.test_complete_unterminated_line_still_counts` | 123 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadShapeTest.test_unexpected_lines_are_skipped` | 137 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadShapeTest.test_non_object_tail_leaves_the_last_role_unknown` | 143 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadShapeTest.test_claude_non_object_message_is_skipped` | 149 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadShapeTest.test_non_text_block_is_skipped` | 159 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadShapeTest.test_claude_non_object_compact_metadata` | 168 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadShapeTest.test_codex_non_object_payload_is_skipped` | 173 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::BadShapeTest.test_ucli_deep_or_huge_line_means_unreadable` | 179 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::CompactSummaryTest.test_summary_is_not_the_users_message` | 185 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
+| `test_rsprov_chat_readers.py::CompactSummaryTest.test_only_summary_before_the_answer_means_no_user_message` | 191 | kapsam dışı | yok | sohbet geçmişi (bozuk bayt/biçim, ucli yarım satır). İz: rs/prov (G2 `chat.rs`; `sid_for_stopped_session` G1, açık); canlı bağlantı T1 |
 
 ### `py/tests/test_rsprov_child_group.py`
 

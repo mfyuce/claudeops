@@ -102,6 +102,17 @@ fn unreadable_tail(data: &[u8]) -> bool {
         .unwrap_or(false)
 }
 
+/// Son dolu satır JSON olarak ayrışmıyor mu (yarım yazım): claude'da rol bilinmiyor sayılır.
+fn half_tail(data: &[u8]) -> bool {
+    raw_lines(data)
+        .rev()
+        .find_map(|raw| {
+            let line = strip(std::str::from_utf8(raw).ok()?);
+            (!line.is_empty()).then(|| Py::parse(line).is_none())
+        })
+        .unwrap_or(false)
+}
+
 fn flag(row: &Py, key: &str) -> bool {
     row.get(key).is_some_and(Py::truthy)
 }
@@ -187,7 +198,7 @@ fn claude_last_role(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Py> {
                 .position(|b| matches!(b, b'\n' | b'\r'))
                 .map_or(&[], |i| &data[i + 1..])
         };
-        if unreadable_tail(rows) {
+        if unreadable_tail(rows) || half_tail(rows) {
             return None;
         }
         if let Some(turn) = claude_history(rows).pop() {
@@ -822,6 +833,9 @@ mod tail_tests {
     fn unknown_stays_unknown() {
         assert_eq!(role("").0, None);
         assert_eq!(role(&format!("{USER}\n[1]\n")).0, None);
+        // yarım yazılmış son satır: önceki `user` karar vermez
+        assert_eq!(role(&format!("{USER}\n{{\"type\":\"ass")).0, None);
+        assert_eq!(role(&format!("{USER}\n{{bozuk\n\n")).0, None);
         assert_eq!(role(&filler(2 * TAIL_BYTES)).0, None);
         assert_eq!(claude_last_role(|_| None), None);
     }

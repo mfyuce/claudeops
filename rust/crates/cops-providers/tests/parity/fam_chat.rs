@@ -624,6 +624,12 @@ fn codex_cases(b: &mut Build<'_>) {
         let mut data = format!("{}\n", msg("user", json!("soru"), json!({}))).into_bytes();
         data.extend_from_slice(tail);
         let c = b.claude(&format!("rol-{id}"), data);
+        // claude'da yarım ASCII son satır da bilinmiyor (yazım sürüyor); codex'te kurtarma kapalı, eski davranış
+        let role = if id == "kuyruk-yarim" {
+            Value::Null
+        } else {
+            role
+        };
         b.agrees(c, json!({"last_message_role": role}));
     }
 }

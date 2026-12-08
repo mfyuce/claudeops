@@ -1358,6 +1358,17 @@ class ClaudeProvider(CliProvider):
             return
 
     def last_message_role(self, cwd: str, sid: Optional[str]) -> Optional[str]:
+        # Ayrışmayan (yarım yazılmış) son satır `_rows_newest_first`te hiç görünmez: önceki `user` karar verip
+        # yazmakta olan oturumu "takılı" yapmasın.
+        path = jsonl_path_for(cwd, sid)
+        if path is None:
+            return None
+        try:
+            newest = next((raw for raw in _lines_newest_first(path) if raw.strip()), None)
+        except OSError:
+            return None
+        if newest is not None and _parse_row(newest) is None:
+            return None
         for i, row in enumerate(self._rows_newest_first(cwd, sid)):
             # Son satır okunamıyorsa rol BİLİNMİYOR: takılma tespiti öncekine bakıp oturumu öldürüp yeniden açmasın.
             if i == 0 and row == {}:
