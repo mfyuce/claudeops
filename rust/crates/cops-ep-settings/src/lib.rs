@@ -9,7 +9,7 @@
 pub mod merge;
 
 use cops_auth::authz::{BoxFut, RequestView};
-use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_state::{StateDir, StateDocs};
 use merge::{apply, Outcome, BYOK_PATH, SETTINGS_PATH};
 use std::sync::Arc;
@@ -22,12 +22,29 @@ pub const BODY_LIMIT: usize = 2 * 1024 * 1024;
 pub struct SettingsHook {
     docs: Arc<StateDocs>,
     dir: StateDir,
+    wake: Option<Arc<dyn WakeSink>>,
+}
+
+/// Python `_json_notify` karşılığı: `/api/settings` her cevapta, `/api/settings/byok` yalnız `value` varken (yazma) uyandırır.
+/// Gövdede `"value"` sözcüğü aramak kaba bir yaklaşımdır; fazladan uyandırma yalnız bir ek yayın turudur.
+fn should_wake(path: &str, body: &[u8]) -> bool {
+    path == SETTINGS_PATH || body.windows(7).any(|w| w == b"\"value\"")
 }
 
 impl SettingsHook {
     /// `docs` YAZABİLİR olmalı (salt okuma `StateDocs` hiçbir yama işlemez: hepsi Python'a gider).
     pub fn new(docs: Arc<StateDocs>, dir: StateDir) -> SettingsHook {
-        SettingsHook { docs, dir }
+        SettingsHook {
+            docs,
+            dir,
+            wake: None,
+        }
+    }
+
+    /// C3: yazım cevabından sonra `/ws` yayıncısını uyandırır (Python `_json_notify` ile aynı; "Bilinen fark" kapanır).
+    pub fn with_wake(mut self, wake: Arc<dyn WakeSink>) -> SettingsHook {
+        self.wake = Some(wake);
+        self
     }
 }
 
@@ -51,20 +68,41 @@ impl RouteHook for SettingsHook {
             let body = req.body.ok()?;
             let (docs, dir) = (self.docs.clone(), self.dir.clone());
             let path = req.view.path.clone();
+            let wake_now = should_wake(&path, &body);
             let out = tokio::task::spawn_blocking(move || apply(&docs, &dir, &path, &body))
                 .await
                 .ok()?;
             match out {
                 Outcome::Pass => None,
-                Outcome::Reply(json) => Some(RouteResponse {
-                    status: 200,
-                    headers: vec![(
-                        "Content-Type".into(),
-                        "application/json; charset=utf-8".into(),
-                    )],
-                    body: json.into_bytes(),
-                }),
+                Outcome::Reply(json) => {
+                    if let (true, Some(w)) = (wake_now, &self.wake) {
+                        w.wake();
+                    }
+                    Some(RouteResponse {
+                        status: 200,
+                        headers: vec![(
+                            "Content-Type".into(),
+                            "application/json; charset=utf-8".into(),
+                        )],
+                        body: json.into_bytes(),
+                    })
+                }
             }
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn wake_kurali_python_json_notify_ile_ayni() {
+        assert!(should_wake(SETTINGS_PATH, b"{}"));
+        assert!(should_wake(
+            BYOK_PATH,
+            br#"{"cli":"claude","env":"X","value":"v"}"#
+        ));
+        assert!(!should_wake(BYOK_PATH, br#"{"cli":"claude"}"#));
     }
 }
