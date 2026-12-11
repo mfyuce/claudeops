@@ -77,7 +77,7 @@ pub struct Hooks {
     pub release_quota: Option<NameHook>,
     /// `web_agents.parent_closed(name)`.
     pub parent_closed: Option<NameHook>,
-    /// adopt'un eklediği roster.tsv + models.tsv satırlarını geri al (`cops-state` `Roster` silme işlevi sunmaz).
+    /// adopt'un eklediği roster.tsv + models.tsv satırlarını geri al (varsayılan: `Roster::remove`).
     pub forget_roster_rows: Option<NameHook>,
 }
 
@@ -447,7 +447,19 @@ impl Host for RealHost<'_> {
     fn forget_roster_rows(&self, name: &str) {
         match &self.hooks.forget_roster_rows {
             Some(f) => f(name),
-            None => self.unwired("forget_roster_rows", name),
+            None => {
+                use cops_state::roster::{Roster, Tsv};
+                let res = Roster::new(self.docs).lock().and_then(|g| {
+                    g.remove(Tsv::Roster, name)?;
+                    g.remove(Tsv::Models, name)
+                });
+                if let Err(e) = res {
+                    self.note(
+                        "forget_roster_rows_failed",
+                        &[("error", serde_json::json!(e.to_string()))],
+                    );
+                }
+            }
         }
     }
 

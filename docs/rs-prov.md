@@ -4226,3 +4226,7 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - **Enjekte bırakılan (hook, verilmezse `real_host_unwired`):** `release_quota` (CostLedger.release bağlanacak), `parent_closed` (Rust karşılığı yok), `forget_roster_rows` (`cops-state::Roster`'da satır silme yok: ayrı iş).
 - **Boşluklar:** `tmux_submit_pending` karşılığı yok; `cli_opts`/`mcp_server` None dışı reddedilir; `mark_started` cli_opts boş yazar (trait imzası taşımıyor); trust `alive` ölçütü Python'la doğrulanmadı; reddedilen yanıtın anahtar sırası bağ sırasında bayt paritesiyle doğrulanmalı (`serde_json` preserve_order yalnız çalışma alanında).
 - **Sıradaki:** `cops-state` Roster satır silme + `parent_closed`/`tmux_submit_pending` karşılıkları, `Host` ile Y6 parite testi (Python çağrı günlüğü), sonra copsd bağı (C5a 7 gün temiz olmadan YOK).
+
+## 11 Ara (devamı 2): `Roster::remove` + `forget_roster_rows` varsayılanı
+- `cops-state` `RosterGuard::remove(which, ad)` (yalnız Rust, Python karşılığı yok; adopt geri alma `Undo::Roster`): tam ad, yorumlu satır dahil. Test `parity_roster::remove_exact_name_only`. `RealHost::forget_roster_rows` kanca yoksa her iki TSV'den kilit altında siler (artık `unwired` değil). cops-state dosyasına YALNIZ ekleme yapıldı (rsstate ile çakışırsa o ekleme korunmalı).
+- Kalan enjekte kanca: `release_quota`, `parent_closed`. Sıradaki: `tmux_submit_pending` Rust karşılığı (`cops-tmux`te var mı bak) + `send_keys` sonrası çağrı, `Host` ile Y6 parite testi.
