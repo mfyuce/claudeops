@@ -435,6 +435,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-ucli"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-agents",
+ "cops-ep-state",
+ "cops-providers",
+ "cops-state",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-hosts"
 version = "0.1.0"
 dependencies = [

@@ -1,0 +1,19 @@
+[package]
+name = "cops-ep-ucli"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 C6c (docs/rs-ep-c6c-rest.md §A0/§D0): `/api/ucli/{service-models,approvals,checks,checks-mode,instructions-check}`
+# ve `/api/io/{providers,sessions,history}` OKUMA uçlarının saf planlayıcıları. Bağ YOK (copsd rotası yok).
+# `metrics`, `metrics/sessions`, `compare`, `freshness` bu dilimde YOK (Rust okuyucusu bulunamadı); POST uçları ayrı iş.
+[dependencies]
+cops-providers = { path = "../cops-providers" } # ModelSources, ApprovalStore, checks okuma, instructions_check, Live, Settings
+cops-state = { path = "../cops-state" }         # Json, Instances (checks-mode oturum kaydı), pycompat::strip
+cops-ep-state = { path = "../cops-ep-state" }   # pyjson::dumps (`_json` gövdesi)
+cops-ep-agents = { path = "../cops-ep-agents" } # `Reply` (tek tür)
+cops-auth = { path = "../cops-auth" }           # query_param (Python `parse_qs`)
+serde_json = "1"
+
+[dev-dependencies]
+tempfile = "3"

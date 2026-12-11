@@ -4273,3 +4273,9 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 ## 12 Ara (devamı 11): C6c kalan aileler envanteri
 - `docs/rs-ep-c6c-rest.md` (A `/api/ucli/*` 9 GET + 4 POST, B `/v1`, C `orch`, D `io` + `ucli-resume`): uç tabloları, durum yerleri, Rust'ta hazır/yok listesi, öneri sırası (1 okuyan uçlar A0+D0, 2 küçük yazanlar, 3 `io/ask`+`approvals` POST+`ucli-resume`, 4 ortak `turns` portu, 5 `/v1`, 6 `orch`), vektör kodları UA1-15/V1-16/O1-16/IO1-10, riskler, §F sorular, §G doğrulanmayanlar (python test içerikleri, `orchestration.py`, `docs/rs-hosts-mapping.md` okunmadı). Sahip kararı TBD#529.
 - Sıradaki: A0 + D0 (yalnız okuyan uçlar; canlı bağ yok) `cops-ep-ucli` yeni crate.
+
+## 12 Ara (devamı 12): `cops-ep-ucli` dilim 1 (okuyan uçlar)
+- Yeni crate `cops-ep-ucli` (üye satırı rust/Cargo.toml): `GET /api/ucli/{service-models,approvals,checks,checks-mode,instructions-check}` + `/api/io/{providers,sessions,history}`; `dispatch_get` tanımadığı yol için `None`; `UcliEnv` (ağ/alt süreç/dosya olguları; `RealUcliEnv` salt okur); `Reply` = `cops_ep_agents::Reply`. 192 vektör Python `do_GET` ile bayt eşit (probe.py, A0 kalıbı). Anahtar yalnız giden istek başlığında (test).
+- Crate içinde yazılan eksik parçalar (başka crate'e taşınabilir): onay defteri `list_runs` okuma, `ucli_checks.TEMPLATES` sabiti (kayma testle yakalanır), `get_mode` mod dosyası, `io` sağlayıcı kaydı sabiti/`read_dir`.
+- Sınırlar: onay defteri 16 MiB, mod dosyası 8 MiB okuma sınırı (Python sınırsız); `io/sessions` `glob` desen karakterleri Python'da desen, Rust'ta düz ad; UTF-8 dışı dosya adı atlanır; `int()` yalnız ASCII rakam. Doğrulanmadı: `host=` yönlendirme (UA14), K2 (UA15), `resources_from` `approvals` kolu (çağıranda).
+- Atlanan: `metrics`, `metrics/sessions`, `compare`, `freshness`, `uzakgoz/freshness` (Rust okuyucusu yok; dilim 2). Bağ yok, #529 cevabı bekleniyor.
