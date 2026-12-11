@@ -261,11 +261,13 @@ dependencies = [
 name = "cops-ep-desktop"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-state",
  "cops-ep-term",
  "cops-proxy",
  "cops-state",
+ "http-body-util",
  "tokio",
 ]
 

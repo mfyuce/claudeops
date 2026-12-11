@@ -12,4 +12,6 @@ cops-proxy = { path = "../cops-proxy" }
 cops-ep-term = { path = "../cops-ep-term" }
 cops-ep-state = { path = "../cops-ep-state" }
 cops-state = { path = "../cops-state" }
-tokio.workspace = true
+tokio = { workspace = true, features = ["process"] }
+bytes.workspace = true
+http-body-util = { workspace = true, features = ["channel"] }

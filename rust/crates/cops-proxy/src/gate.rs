@@ -538,3 +538,43 @@ pub async fn stream_start_call(hook: Arc<dyn StreamHook>, view: RequestView) -> 
         }
     }
 }
+
+/// C6d (ses akışı): AKIŞLI GET YANITI kancası. Karar yanıttan önce verilir; `Stream` ise gövde kanaldan parça parça gider
+/// (tamponlanmaz). İstemci kopunca gövde düşer, [`http_body_util::channel::Sender::send_data`] hata verir: kancanın görevi
+/// kendi kaynaklarını (alt süreç vb.) bırakır.
+pub trait StreamGetHook: Send + Sync {
+    /// Her istekte: G/Ç YOK, yan etkisiz.
+    fn route(&self, view: &RequestView) -> bool;
+    fn open(&self, view: RequestView) -> BoxFut<'_, StreamGetStart>;
+}
+
+pub enum StreamGetStart {
+    /// Python cevaplasın.
+    Pass,
+    /// Tamponlu yanıt (hata yolları).
+    Respond(RouteResponse),
+    /// Akışlı yanıt: durum + başlıklar şimdi, gövde `body`den. `Connection: close` vekilce eklenir.
+    Stream(StreamResponse),
+}
+
+pub struct StreamResponse {
+    pub status: u16,
+    pub headers: Vec<(String, String)>,
+    pub body: http_body_util::channel::Channel<bytes::Bytes>,
+}
+
+/// [`StreamGetHook::open`]ı ayrı görevde, 10 sn sınırıyla çağırır: panik/süre aşımı = `Pass`.
+pub async fn stream_get_open_call(
+    hook: Arc<dyn StreamGetHook>,
+    view: RequestView,
+) -> StreamGetStart {
+    let mut task = tokio::spawn(async move { hook.open(view).await });
+    match timeout_at(Instant::now() + Duration::from_secs(10), &mut task).await {
+        Ok(Ok(s)) => s,
+        _ => {
+            task.abort();
+            diag("stream_get_hook_failed", "open");
+            StreamGetStart::Pass
+        }
+    }
+}
