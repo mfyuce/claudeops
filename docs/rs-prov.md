@@ -4230,3 +4230,7 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 ## 11 Ara (devamı 2): `Roster::remove` + `forget_roster_rows` varsayılanı
 - `cops-state` `RosterGuard::remove(which, ad)` (yalnız Rust, Python karşılığı yok; adopt geri alma `Undo::Roster`): tam ad, yorumlu satır dahil. Test `parity_roster::remove_exact_name_only`. `RealHost::forget_roster_rows` kanca yoksa her iki TSV'den kilit altında siler (artık `unwired` değil). cops-state dosyasına YALNIZ ekleme yapıldı (rsstate ile çakışırsa o ekleme korunmalı).
 - Kalan enjekte kanca: `release_quota`, `parent_closed`. Sıradaki: `tmux_submit_pending` Rust karşılığı (`cops-tmux`te var mı bak) + `send_keys` sonrası çağrı, `Host` ile Y6 parite testi.
+
+## 11 Ara (devamı 3): `RealHost::submit_pending`
+- `tmux_submit_pending` karşılığı `RealHost::submit_pending(ad, metin, tries, wait)` (yalnız metot; `Host` trait'ine EKLENMEDİ çünkü Python yalnız handover yolunda çağırır, web.py 3508). `cops-tmux` `snapshot` + `input_box().typed` + `send_special_key(Enter, RefuseMasked)`; kutu yoksa/okunamazsa/başkasının metniyse tuş YOK, true. Test: kutusuz pane ve olmayan oturum. Dolu kutu yolu (gerçek TUI) sınanmadı.
+- Kalan: `release_quota`/`parent_closed` kancaları, `Host` Y6 parite testi (Python çağrı günlüğü), trust `alive` ölçütü doğrulama. copsd bağı yok.
