@@ -21,6 +21,16 @@ __pycache__/
 /TODO.md
 /TOBEDECIDED.md
 /DONE.md
+# Private plan belgeleri (bb509a82'den beri main'de izlenmiyor, -prv'de). Eski dallar
+# (rs/prov, rs/tmux) hala izliyor; izlenmeyen yerel kopyalar bir origin/main
+# merge'unu DURDURMASIN diye listeli (ignore edilen dosya merge'de ezilebilir).
+/docs/rust-auth-plan.md
+/docs/rust-lessons-from-python.md
+/docs/rust-sprint-plan.md
+/docs/rust-strangler-inventory.md
+/docs/rust-strangler-plan.md
+/docs/rust-wave3-plan.md
+/docs/chat-ingest-plan.md
 # Model review çıktıları (2026-09-27'den itibaren) — aynı gerekçe: iç
 # çalışma notu, public repo'da değil.
 /reviews/
