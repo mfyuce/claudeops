@@ -328,7 +328,9 @@ dependencies = [
  "cops-ep-term",
  "cops-procscan",
  "cops-state",
+ "cops-tmux",
  "libc",
+ "tempfile",
 ]
 
 [[package]]
