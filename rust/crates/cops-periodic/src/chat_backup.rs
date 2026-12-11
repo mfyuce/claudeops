@@ -94,7 +94,7 @@ pub fn redact(text: &str) -> R<(String, usize)> {
 // ------------------------------------------------------------------ yol yardımcıları
 
 /// Python `os.path.join(a, b)` (b göreli ise `a/b`).
-fn pj(a: &str, b: &str) -> String {
+pub(crate) fn pj(a: &str, b: &str) -> String {
     if b.starts_with('/') || a.is_empty() {
         b.to_string()
     } else if a.ends_with('/') {
@@ -564,7 +564,7 @@ fn local_ymd(t: i64) -> Option<String> {
 }
 
 /// Python `int(str)` (yeterince: boşluk kırpma, işaret, alt çizgi); `None` = ValueError. ASCII dışı rakam `Unsupported`.
-fn py_int(s: &str) -> R<Option<i128>> {
+pub(crate) fn py_int(s: &str) -> R<Option<i128>> {
     let t = s.trim();
     if !t.is_ascii() && t.chars().any(|c| c.is_numeric()) {
         return Err(Unsupported);
