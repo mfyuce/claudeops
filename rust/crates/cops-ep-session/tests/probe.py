@@ -6,18 +6,48 @@ from types import SimpleNamespace as N
 from claudeops.commands import web as w
 log = []
 spec = json.loads(sys.stdin.read())
-S = [N(name=a, base=b, pid=p, cwd=c, cli=cli, model="m", sid="", effort="medium") for a, b, p, c, cli in spec["running"]]
+K = spec.get("knobs") or {}
+TRACE = bool(spec.get("trace"))     # parity_exec.rs: yan etki izi (lock/trust/bekle/release/...) EK satırlar; kapalıyken günlük biçimi DEĞİŞMEZ
+def _mk(rows):
+    return [N(name=a, base=b, pid=p, cwd=c, cli=cli, model="m", sid="", effort="medium") for a, b, p, c, cli in rows]
+SCANS = spec.get("scans") or [spec["running"]]
+S = _mk(SCANS[0])
+_scan_n = [0]
+def _shared(since):
+    i = min(_scan_n[0], len(SCANS) - 1)
+    _scan_n[0] += 1
+    return _mk(SCANS[i])
 w.find_sessions = lambda **kw: S
-w._shared_find_sessions = lambda since: S
-w.guard_lock = lambda timeout=None: contextlib.nullcontext()
-w.spawn_session = lambda **kw: (log.append("spawn|" + "|".join(f"{k}={kw[k]}" for k in sorted(kw))), "new")[1]
-w.kill_session_and_parent = lambda pid, grace=None, name=None: (log.append(f"kill|pid={pid}|name={name}"), "killed")[1]
-w._wait_stable = lambda name, timeout=0, stable_for=0: True
-w._died_within = lambda name, secs: False
-w.trust_dialog.handle = lambda *a, **k: "none"
+w._shared_find_sessions = _shared if TRACE else (lambda since: S)
+@contextlib.contextmanager
+def _traced_lock(timeout=None):
+    if K.get("lock_err"):
+        raise TimeoutError(K["lock_err"])
+    log.append(f"lock|{float(timeout):g}")
+    try:
+        yield
+    finally:
+        log.append("unlock")
+w.guard_lock = _traced_lock if TRACE else (lambda timeout=None: contextlib.nullcontext())
+def _spawn(**kw):
+    log.append("spawn|" + "|".join(f"{k}={kw[k]}" for k in sorted(kw)))
+    on = K.get("spawn_err_on")
+    if TRACE and on and (on == "all" or on == ("dry" if kw.get("dry_run") else "real")):
+        raise ValueError(K.get("spawn_err_msg", "kota yok"))
+    return "new"
+w.spawn_session = _spawn
+w.kill_session_and_parent = lambda pid, grace=None, name=None: (log.append(f"kill|pid={pid}|name={name}"), K.get("kill", "clean") if TRACE else "killed")[1]
+w._wait_stable = (lambda name, timeout=0, stable_for=0: (log.append(f"wait_stable|{name}"), K.get("wait", True))[1]) if TRACE else (lambda name, timeout=0, stable_for=0: True)
+w._died_within = (lambda name, secs: (log.append(f"died_within|{name}"), K.get("died", False))[1]) if TRACE else (lambda name, secs: False)
+w.trust_dialog.handle = (lambda name, registered=False, **k: (log.append(f"trust|{name}|{registered}"), K.get("trust", "none"))[1]) if TRACE else (lambda *a, **k: "none")
 w.web_agents.parent_closed = lambda n, ops: log.append(f"parent_closed|{n}")
-w.ucli_cost.release = lambda n: None
-w.diag_log = lambda *a, **k: None
+w.ucli_cost.release = (lambda n: log.append(f"release|{n}")) if TRACE else (lambda n: None)
+_DIAG_WL = ("start_refused", "adopt_preflight_refused", "adopt_refused")
+w.diag_log = (lambda event, **k: log.append(f"diag|{event}") if event in _DIAG_WL else None) if TRACE else (lambda *a, **k: None)
+if TRACE:
+    import time as _time
+    _time.sleep = lambda s: log.append(f"sleep|{float(s):g}")
+    w.inst_mod.mark_started = lambda name, cli, model, permission_mode, effort, **kw: log.append(f"mark_started|{name}|{cli}|{model}|{permission_mode}|{effort}")
 w.detect_display = lambda: ":0"
 w.default_model_for = lambda p: "dm"
 w.default_effort_for = lambda p: "medium"
