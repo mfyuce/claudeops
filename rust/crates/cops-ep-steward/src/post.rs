@@ -78,6 +78,7 @@ pub fn handle(
         clock,
         root: store::root(docs, &sid),
         sid,
+        scan: None,
     };
     match path {
         "/api/steward/loop-reset" => cx.loop_reset(data),
@@ -92,7 +93,8 @@ pub fn handle(
     }
 }
 
-/// D+ yolları. `resolve(sid, ad)` = `_resolved_local_name(ad, sid)` (tek canlı yerel oturum adı, yoksa `ad`).
+/// D+ yolları. `resolve(sid, ad)` = `_resolved_local_name(ad, sid)` (tek canlı yerel oturum adı, yoksa `ad`). Süreç taraması
+/// YOK: yalnız canlı taramanın bulabildiği proje klasörü gereken uçlar (`review/export`) Python'a bırakılır; bkz. [`handle_plus_scan`].
 pub fn handle_plus(
     docs: &StateDocs,
     path: &str,
@@ -100,6 +102,21 @@ pub fn handle_plus(
     body: &Json,
     clock: &Clock,
     resolve: &dyn Fn(&str, &str) -> Option<String>,
+) -> Option<Json> {
+    handle_plus_scan(docs, path, raw_query, body, clock, resolve, None)
+}
+
+/// [`handle_plus`] + canlı süreç taraması yapılandırması (`scan`): `Some` ise `project_cwd`un dördüncü kaynağı
+/// (`find_sessions(measure_cpu=False)`, [`crate::projdir::live_scan`]) gerçek taramadır; `None` ise eski davranış (bilinmiyor =
+/// Python'a).
+pub fn handle_plus_scan(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    resolve: &dyn Fn(&str, &str) -> Option<String>,
+    scan: Option<&cops_procscan::Config>,
 ) -> Option<Json> {
     if !D_PLUS_PATHS.contains(&path) {
         return None;
@@ -112,6 +129,7 @@ pub fn handle_plus(
         clock,
         root: store::root(docs, &sid),
         sid,
+        scan,
     };
     match path {
         "/api/steward/skip" => cx.skip(data, resolve),
@@ -174,6 +192,8 @@ struct Cx<'a> {
     clock: &'a Clock,
     sid: String,
     root: PathBuf,
+    /// Canlı süreç taraması yapılandırması (`project_cwd` dördüncü kaynağı); `None` = bilinmiyor (Python'a).
+    scan: Option<&'a cops_procscan::Config>,
 }
 
 impl Cx<'_> {

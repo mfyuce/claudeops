@@ -438,7 +438,7 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 
 - Kod: `src/post/export.rs` (`Cx::review_export`, `post::D_PLUS_PATHS` 7. yol; `StewardPostHook` otomatik üstlenir), `src/exportio.rs` (hedef yol kuralı, hedef metni okuma, iki aşamalı yazım,
   `git` çağrısı), metin çekirdeği `cops-review-core::export` (`export_root`, `row_in_repo`, `stale_reason`, `appended_export`, `is_decision`) + `redact::redact_secrets`
-  (`redaction_matches_python` korumalı) AYNEN kullanılır. Çözücü: `projdir::project_cwd` (§27; `live_fleet`, canlı tarama kapanışı `|| None`). Bağımlılık eklendi: `libc` (`getuid`), dev: `tempfile`.
+  (`redaction_matches_python` korumalı) AYNEN kullanılır. Çözücü: `projdir::project_cwd` (§27; `live_fleet`, canlı tarama kapanışı §28'de `|| None`, §29'dan beri `projdir::live_scan`). Bağımlılık eklendi: `libc` (`getuid`), dev: `tempfile`.
   `cops-steward-core`a bağlanmaz.
 - Taşınan: `http_review_export` (`brain` reddi, reviewer denetimi, `kind` todo|tbd|rtodo|rtbd, `rtodo/rtbd` `new|unclear` + `doğrulanmamış` notu) -> `export_findings` YEREL dalı:
   `invalid project name`, `project folder not found`, redaksiyon, eskimiş bulgunun `rejected` yazımı, `changed_after_review` notu, `export_root` gruplama, `no git repo target`,
@@ -454,7 +454,7 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   `PATH` girdilerinde aranır, 10 sn zaman aşımı (öldür + biç, tanıtıcı sızmaz). **Python'dan sapma:** Python git hatasında/zaman aşımında/sıfır olmayan çıkışta "değişmedi" (mtime) sayar; Rust bunlarda
   `None` (belirsiz = Python'a, görev kararı). Test: `tests/export_git.rs` (sahte `git`: takılma, sıfır olmayan çıkış, UTF-8 olmayan çıktı, git yok, ortam sızıntısı, argv).
 - **Python'a bırakılanlar (`None`, hiçbir şey yazılmaz):** uzak proje (`_export_remote`, HER hâlde); bilinmeyen kimlik; bozuk/sayı-güvensiz ya da sözlük olmayan `findings.json`; kilit zaman aşımı;
-  `project_cwd` çözülemedi (yalnız CANLI süreç taramasında görünen proje: fleet + instances'ta klasörü yoksa; aynı çözücü `where` önekindeki başka proje için de çağrılır, bilinmeyen önek de Python'a);
+  `project_cwd` çözülemedi (**§29'dan beri yalnız tarama KURULU DEĞİLSE ya da `/proc` listelenemediyse**; önceden: fleet + instances'ta klasörü olmayan, yalnız CANLI taramada görünen proje; aynı çözücü `where` önekindeki başka proje için de çağrılır);
   göreli klasör/kök/`gitdir` (süreç dizinine göre çözülür, copsd ile panel farklı olabilir); `.git` dosyası > 4096 bayt; `git` belirsiz sonuçlandı; redaksiyonu Python ile eşitliği kanıtlanamayan metin
   (`redaction_matches_python`); düz dosya olmayan hedef (dizin, FIFO), UTF-8 olmayan hedef metni, hedef dizine geçici dosya yazılamaması (izin, dolu disk), `rename` hatası; iki grubun AYNI hedef dosyaya
   çıkması (Python ikinciyi birincinin yazdığı metinle okur; hazırlık modeli bunu taşıyamaz).
@@ -468,3 +468,35 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   istisna verirse eskimişler `rejected`, diğerleri `approved` kalır (tutarlı ama iki aşamalı); (4) `changed_after_review` git zaman aşımı/hatasını sessizce "değişmedi" sayar.
 - Bilinen sınır: `reviews_root` (`p.reviews`) Rust'ta `docs.dir()/steward/.../reviews`, Python'da `sw.STEWARD_DIR`dan; iki süreç aynı dizini FARKLI yazımla (sembolik bağ) görürse `(kaynak: ...)` göreli yerine
   son 4 bileşen olabilir. `log_event` tekilleştirmesi iki süreçte ayrıdır (§17 notu).
+
+## 29. Canlı tarama kapanışı: `projdir::live_scan` (rsstew; `review/export` yalnız-canlı projeleri artık Rust'ta; anahtar `front_steward_post_local` KAPALI)
+
+- Kod: `projdir::live_scan(cfg: &cops_procscan::Config) -> impl FnOnce() -> Option<Vec<LiveCwd>> + '_` = Python `find_sessions(measure_cpu=False)` ->
+  `[LiveCwd{name, cwd}]`, `cops_procscan::find_sessions(cfg, CpuMode::Skip)` sırası AYNEN (pid sıralı proc-scan + `sessions/*.json` kaynağı, aynı ad iki canlı
+  süreçse ikisi de listede, `project_cwd` ilk eşleşmeyi alır). `scan.diag.proc_root_error.is_some()` ise `None` (bilinmiyor = Python'a; `posthook.rs` `skip` yolundaki kalıp:
+  boş liste "hiç oturum yok" demektir ve yanlış `""` verirdi). TEMBEL: kapanış çağrılmadıkça tarama yok (fleet/instance cwd verdiyse Python da taramaz). `cops-procscan`
+  dosyalarına dokunulmadı; `cops-steward-core`a bağlanılmadı.
+- Bağlama: `post::handle_plus_scan(.., scan: Option<&cops_procscan::Config>)` (yeni; `handle_plus` aynı imzayla `None` ile ona devreder, mevcut çağıranlar/testler değişmedi), `Cx.scan`;
+  `post/export.rs` iki `project_cwd` çağrısı (proje klasörü + `where` önekindeki başka proje çözücüsü) `Cx::live()` kapanışını verir: `Some(cfg)` -> `live_scan`, `None` -> eski `|| None`
+  (Python'a). `StewardPostHook` `scan`ı (`Option<Config>`) `handle_plus_scan`a geçirir: `copsd` ek ayar gerektirmez (zaten `skip` için kurulu). Etki: fleet + instances'ta klasörü olmayıp
+  yalnız canlı süreç taramasında görünen proje (ve `where` öneki) artık Rust'ta çözülür; ad hiçbir yerde yoksa Python gibi `project folder not found` / `no git repo target`.
+- Bilinen yan etki: `posthook.rs` D+ yollarında `/proc`u (skip için) zaten bir kez tarar; `review/export` için `project_cwd` ayrıca tarar (Python `_project_cwd` de çağrı başına tarar,
+  `_SCAN` tick önbelleği yok). Tarama ~ms; satır başına `where` önek çözümü fleet/instances'ı bulamazsa her çağrıda yeniden taranır (Python ile aynı). Önbellek EKLENMEDİ (iki çağrı arası
+  süreç değişimi Python'da da olabilir).
+- **Python'a bırakılanlar (`None`):** tarama kurulu değil (`scan=None`); `/proc` listelenemedi. Süreç taraması düşmeden başarılı ama okunamayan süreçler (başka uid, cwd bağı yok) Python
+  gibi taramanın kendisince atlanır.
+- **Testler:** `tests/live_scan.rs` (6): sahte `proc_root` ağacı (sıra, ad/cwd, adsız claude, claude olmayan süreç, başka uid, cwd'siz süreç, yinelenen ad, `sessions/*.json` kaynağı, boş tarama
+  `Some([])`, `proc_root_error` = yok/dosya -> `None`, `project_cwd` ilk eşleşme/yok/tarama düştü/tembellik) + Python paritesi: Python `psutil` ile GERÇEK `/proc` okur, `cops_procscan::Config.proc_root`
+  sahte ağaca çevrilemez, bu yüzden testin KENDİ başlattığı üç `claude --remote-control <ad>` argv'li uyku süreci (`sh -c 'read x'`, `arg0=claude`, `tests/common::Sleeper`, düşerken yalnız kendi çocuğunu
+  öldürür) hem Python `find_sessions(measure_cpu=False)` hem Rust `live_scan` tarafından görülür; karşılaştırma yalnız teste özgü ad önekiyle (`lsp<pid>x`) süzülür (makinedeki gerçek oturumlar
+  etkilemez), sıra ve yinelenen ad dahil eşit. `tests/review_export.rs`: `Sc.live` (+ `same_live`); Python tarafı `ws.find_sessions` taklidi KAPALI (`EXPORT_LIVE`), canlı süreçler dünya başına SIRAYLA
+  ayakta (Python dünyası, sonra Rust dünyası: aynı adlı iki süreç Python'a çift eşleşme verirdi); yeni senaryolar yanıt + dosyalar + `findings.json` + günlük + dual/db bayt bayt: yalnız-canlı proje (iki istek: yazar,
+  sonra `already`), `kind tbd` hedefsiz, ad eşleşmeyen canlı süreç (klasör yok), `where` öneki yalnız canlıda görünen başka proje, bilinmeyen önek (tarama kurulu), instances canlı taramadan önce.
+  Savunma: tarama kurulu değil/`/proc` bozuk -> `None`, hiçbir şey yazılmaz.
+- **`identity/transfer` BU TURDA YAZILMADI.** `http_identity_transfer` canlı oturum çözümünü (`find_sessions` + `_project_for_session(s.name, projects)`, `world=None` kolu: `sw._project_key`/`derived_of` + instance
+  `blueprint` + uzak host) YALNIZ `force` yokken "oturum çalışıyor" reddi için kullanır; o kısım `live_scan` + `resolver.rs`teki `derived_of`/`project_key` ile yazılabilir. Asıl engel ayrı bir yüzey:
+  `sw.transfer_project` (`.ownership.lock` + iki kimlik kilidi, `project_owner` taraması, iki `projects.json`, soruların `open`/teslim edilmemiş olanları, `jobs.json` içinde `project` alanlı işler, iki günlükte
+  `transfer` olayı, kimlik ayarı/reviewer denetimleri) ve `_human_only` kapısı; bu çok dosyalı sahiplik yazımı Rust'ta yok. Gereken girdiler: (a) `steward_ids()`/`is_reviewer` ayar eşi (`resolver.rs`
+  kısmen), (b) `ownership_lock` + `steward_lock` sıralı kilit eşi (`cops_state::fsutil::FileLock`), (c) `load_questions`/`jobs` yazıcıları (`store.rs`/`lists.rs` kısmen), (d) `project_owner` sahiplik taraması,
+  (e) bu dosyalara yazarken Python ile bayt eşitliği için yeni parite testi. Öneri: ayrı dilim (§30) olarak `transfer_project` + denetim, canlı oturum reddi `live_scan`la.
+- Python'da hata bulunmadı, Python'a dokunulmadı.

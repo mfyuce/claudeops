@@ -34,6 +34,27 @@ pub fn live_fleet(docs: &StateDocs) -> impl FnOnce() -> Option<Fleet> + '_ {
     move || Roster::new(docs).fleet_status().ok()
 }
 
+/// Gerçek canlı tarama: `find_sessions(measure_cpu=False)` -> `[(ad, cwd)]` (sıra korunur). `/proc` listelenemediyse `None`
+/// (bilinmiyor; boş liste "hiç oturum yok" demektir ve Python'un yerine yanlış `""` döndürürdü): `posthook` `skip` yolundaki kalıp.
+/// Çağrılana dek tarama YAPILMAZ (tembel; Python da fleet/instance cwd verdiyse taramaz).
+pub fn live_scan(cfg: &cops_procscan::Config) -> impl FnOnce() -> Option<Vec<LiveCwd>> + '_ {
+    move || {
+        let scan = cops_procscan::find_sessions(cfg, cops_procscan::CpuMode::Skip);
+        if scan.diag.proc_root_error.is_some() {
+            return None;
+        }
+        Some(
+            scan.sessions
+                .into_iter()
+                .map(|s| LiveCwd {
+                    name: s.name,
+                    cwd: s.cwd,
+                })
+                .collect(),
+        )
+    }
+}
+
 /// `_project_cwd(name)`. `fleet` ve `live` yalnız gerektiğinde, bu sırayla çağrılır.
 pub fn project_cwd(
     docs: &StateDocs,

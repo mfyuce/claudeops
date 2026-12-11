@@ -7,7 +7,7 @@
 //! iletimi, [`crate::post::handle`] `None`. Yazan her yanıttan (`ok: true`) SONRA `/ws` yayını uyandırılır (Python
 //! `_json_notify`/`notify_status_changed` karşılığı; `ctx.wake`). `StateDocs` YAZMA kipindedir (copsd'nin salt okuma `docs`undan
 //! ayrı nesne); Python ile aynı `flock` dosyasını (`<kök>/.lock`) kullanır.
-use crate::post::{handle, handle_plus, Clock, D_PATHS, D_PLUS_PATHS};
+use crate::post::{handle, handle_plus_scan, Clock, D_PATHS, D_PLUS_PATHS};
 use crate::resolver::live_resolver;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_procscan::{find_sessions, Config, CpuMode};
@@ -142,7 +142,7 @@ impl RouteHook for StewardPostHook {
                     None => Vec::new(),
                 };
                 let resolve = live_resolver(&docs, &live);
-                handle_plus(&docs, &path, &query, &body, &clock, &resolve)
+                handle_plus_scan(&docs, &path, &query, &body, &clock, &resolve, scan.as_ref())
             })
             .await
             .unwrap_or_else(|e| {
