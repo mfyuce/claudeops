@@ -265,6 +265,11 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             code
         }
+        Simple::Label(la) => {
+            let (text, code) = cops_cli::label_cmd::run(la, &roots.claudeops_dir).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {
