@@ -13,6 +13,8 @@ cops-metrics = { path = "../cops-metrics" }
 cops-tmux = { path = "../cops-tmux" }
 libc = "0.2"
 regex = "1"
+# C7 dilim 9a: chat_backup sır maskesinin Python kalıpları ileri/negatif ileri bakış (`(?=`, `(?!`) kullanır; aynı sürüm cops-providers/steward-core'da var
+fancy-regex = "0.14"
 indexmap = "2"
 rusqlite = { version = "0.37", features = ["bundled"] }
 
