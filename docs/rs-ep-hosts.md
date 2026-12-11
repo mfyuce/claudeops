@@ -250,3 +250,12 @@ B3a uçları `/api/status`'tan bağımsız.
 - Sayaç: `/api/front/stats` bu uçlarda `local` artıyor, `fallback` 0. `route_hook_failed`/panik 0 (5 dk).
 - Yapılmayanlar: Chrome masaüstü/telefon paneli ile elle gözlem, uzaktan imzalı iletim (fwd dosyası yok), 24 saatlik gözlem.
 - Geri dönüş: `rm ~/.claude/claudeops/front_hosts_local` (restart gerekmez, kanca her istekte bakar); ya da `copsd-ent.prev`.
+
+## 15. B3a-2: uzak `host` akışlı yükleme (11 Ara, rstmux; TBD#483 s.2)
+
+- `cops-ep-hosts::upload::RemoteUploadHook` (`StreamHook`): `POST /api/files/upload` uzak `host`u. Gövde tamponlanmaz; vekilin parçaları `http_body_util::channel` (4 parça) üzerinden `HostClient::proxy_post_raw`a akar (Python `web_hosts.proxy_post_raw(self.rfile)` eşi). Sorgu Python gibi normalleşir (`name`, `lang`, `filename`, `overwrite=0|1`, `path`; `host` düşer, uzak token eklenir), `Content-Type` aktarılır.
+- Karar gövdeden ÖNCE; şunlar `Pass` (Python aynı yanıtı verir, gövde okunmamış): `front_hosts_local` yok, `fwd_keys.json`/`ent_fwd_policy` var ve imzalayıcı takılı değil, gelen `X-Cops-Fwd*`, host listesi okunamadı, bilinmeyen host, `name`/`filename` eksik, boş ya da 200 MiB üstü `Content-Length`.
+- Uzak yanıtı gövde bitmeden verirse (ör. 413) o yanıt döner; istemci yarıda keserse uzağa eksik gövde bitirilmez (görev iptal, bağlantı düşer; istemciye 400).
+- Tek yola tek kanca kaydedilebildiğinden `copsd::routes::register_upload` yerel (`front_upload_local`) ve uzak (`front_upload_remote`) dalı tek kancada birleştirir; anahtarlar bağımsız, ikisi de VARSAYILAN KAPALI, çok kullanıcıda kayıt yok. Geri dönüş: dosyayı sil + SIGHUP/restart.
+- Testler `cops-ep-hosts/tests/upload.rs` (300 KB gövde bayt bayt, sorgu normalleşmesi, Pass koşulları, kesik gövde). Kapı: fmt, clippy -D warnings, `cargo test -p cops-ep-hosts -p cops-ep-files -p copsd` temiz.
+- Açık: imzalayıcı (enterprise `fwd`) copsd-ent'te takılıyken akışlı yolun imzası (`sign(..., None)`, gövdesiz) e2e (`run_fwd.py`) ile koşulmadı; imzalayıcı yokken `fwd` dosyası varsa Python'a düşer. Gerçek uzak panele karşı denenmedi (yalnız loopback sahte uzak).

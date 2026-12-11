@@ -950,3 +950,6 @@ Denenmeyen: Rust yolu canlı CLI ekranında; Ctrl+Space; panelden uçtan uca (`/
 
 ## Devir 6 Ara 23:4x (rstmux, SON not; sahip: kota %96, ilerletme durdu)
 Suren is yok, commit edilmemis degisiklik yok. Durum bir onceki "23:0x" notundaki gibi (son kod commit'i `a0a0deee`). Yeniden acilinca: yalniz B3a-2 (copsdev rev yukseltmesinden sonra); uc anahtar KAPALI (`front_files_local`, `front_desktop_local`, `front_upload_local`), birlestirme+canli cops'ta. Ana TOBEDECIDED'daki #489 (kapandi) ve TODO'daki rstmux C6b satiri cops tarafindan temizlenecek. Derleme hedefi silindi.
+
+## Devir 11 Ara (rstmux, dalga 3 yeniden)
+`origin/main` ff ile alındı. **Biten: B3a-2** (uzak host akışlı yükleme, `cops-ep-hosts::upload`, anahtar `front_upload_remote` KAPALI; belge `docs/rs-ep-hosts.md` §15). Kapı: fmt, clippy -D warnings, ilgili üç crate testi temiz (tam workspace koşulmadı: kota/OOM nedeniyle, copsdev kapısında koşar). **Sırada:** dalga 3 §4'teki rstmux sırası bitti; kalan iş yok. Canlıya alma copsdev/cops: `front_hosts_local` + `front_upload_remote` dosyaları + copsd restart, uzak panelden büyük dosya yükleme elle denenmeli.
