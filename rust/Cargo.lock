@@ -258,6 +258,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-agents"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-providers",
+ "cops-state",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-ep-desktop"
 version = "0.1.0"
 dependencies = [
