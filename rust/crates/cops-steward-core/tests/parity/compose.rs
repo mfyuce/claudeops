@@ -22,7 +22,8 @@ const NOT_IN_GOLDEN: [&str; 6] =
     ["loop_guard", "outcome_pending", "no_work_close", "no_work_report", "pending_list", "act_journal"];
 
 fn lookup(c: &Case, name: &'static str) -> Lookup {
-    by_name(c, name).unwrap_or_else(|| Box::new(move |arg: &str| -> Value { panic!("kayıtsız çağrı: {name}({arg})") }))
+    by_name(c, name)
+        .unwrap_or_else(|| Box::new(move |arg: &str| -> Value { panic!("kayıtsız çağrı: {name}({arg})") }))
 }
 
 /// `str` dönen geri çağrı: `None`/`False` (istisna dahil) = bilinmiyor.

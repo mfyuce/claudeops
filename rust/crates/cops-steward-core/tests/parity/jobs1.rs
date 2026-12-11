@@ -153,7 +153,8 @@ fn plan_keeps_input_state_and_is_lazy() {
     let broken = d(json!({"id": 8, "project": "mkt", "created_at": [1]}));
     let projects: IndexMap<String, Project> =
         [("mkt".to_string(), Project { name: "mkt".into(), ..Project::default() })].into_iter().collect();
-    let view: SessionView = serde_json::from_value(json!({"name": "mkt", "running": true, "busy": false})).expect("view");
+    let view: SessionView =
+        serde_json::from_value(json!({"name": "mkt", "running": true, "busy": false})).expect("view");
     let state = d(json!({"x": 1, "last_directive_at": {"b": 2.0}}));
     let before = state.clone();
     let views = std::slice::from_ref(&view);

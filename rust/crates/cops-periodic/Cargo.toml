@@ -12,6 +12,7 @@ cops-metrics = { path = "../cops-metrics" }
 # U3: `strip_ansi`, `shell_quote`, `format_literal` (hafif; sağlayıcı/HTTP bağımlılığı yok)
 cops-tmux = { path = "../cops-tmux" }
 libc = "0.2"
+regex = "1"
 indexmap = "2"
 rusqlite = { version = "0.37", features = ["bundled"] }
 

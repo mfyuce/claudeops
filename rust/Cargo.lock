@@ -290,12 +290,14 @@ dependencies = [
 name = "cops-ep-hosts"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-state",
  "cops-ep-term",
  "cops-hosts",
  "cops-proxy",
  "cops-state",
+ "http-body-util",
  "serde_json",
  "tokio",
 ]
@@ -328,7 +330,9 @@ dependencies = [
  "cops-ep-term",
  "cops-procscan",
  "cops-state",
+ "cops-tmux",
  "libc",
+ "tempfile",
 ]
 
 [[package]]
@@ -483,6 +487,7 @@ dependencies = [
  "cops-tmux",
  "indexmap",
  "libc",
+ "regex",
  "rusqlite",
  "serde_json",
  "tempfile",
@@ -975,6 +980,7 @@ dependencies = [
  "http",
  "http-body",
  "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]

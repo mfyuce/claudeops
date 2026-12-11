@@ -103,6 +103,7 @@ impl Plan {
 mod exec;
 pub mod kill;
 mod ops;
+pub mod real_env;
 pub mod trust;
 pub use exec::{
     apply_adopt, apply_reopen, apply_start, apply_stop, Applied, Host, KillResult, Opened, SpawnErr,
