@@ -244,6 +244,17 @@ fn run_simple(c: &Simple) -> Option<i32> {
             }
             code
         }
+        Simple::MemoryBackup(ma) => {
+            let (text, code) = cops_cli::memory_backup_cmd::run(
+                ma,
+                std::path::Path::new(&roots.home),
+                std::path::Path::new(&roots.claudeops_dir),
+                &cops_periodic::memory_prv::RealSys,
+            )
+            .ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {

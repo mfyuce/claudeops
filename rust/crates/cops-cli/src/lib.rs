@@ -18,6 +18,7 @@ pub mod db_cmd;
 pub mod delegate;
 pub mod front;
 pub mod list;
+pub mod memory_backup_cmd;
 pub mod periodic_cmd;
 pub mod pyenv;
 pub mod routing_cmd;
@@ -64,6 +65,8 @@ pub enum Simple {
     Db(db_cmd::DbArgs),
     /// `periodic handover|handback|owners|rust-run` (C7; yalnız Rust'ta)
     Periodic(periodic_cmd::PeriodicArgs),
+    /// `memory-backup [--apply] [--dry-run] [--only AD,AD]` (CLI-4; `--mark-public`/`--legacy-repo` Python'da)
+    MemoryBackup(memory_backup_cmd::MbArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -145,6 +148,16 @@ pub fn route(args: &[OsString]) -> Route {
                 None => Route::Delegate("periodic: Python alt komutu"),
             }
         }
+        Some("memory-backup") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| memory_backup_cmd::parse(&v)) {
+                Some(m) => Route::Simple(Simple::MemoryBackup(m)),
+                None => Route::Delegate("memory-backup: Python kipi ya da Rust'un bilmediği argüman biçimi"),
+            }
+        }
         Some("routing") if args.len() == 2 && args[1] == "show" => {
             Route::Simple(Simple::RoutingShow)
         }
@@ -175,6 +188,15 @@ mod tests {
         assert!(matches!(r(&["usage", "--day"]), Route::Delegate(_)));
         assert!(matches!(r(&["stuck"]), Route::Simple(Simple::Stuck(_))));
         assert!(matches!(r(&["stuck", "--recover"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["memory-backup", "--apply"]),
+            Route::Simple(Simple::MemoryBackup(_))
+        ));
+        assert!(matches!(
+            r(&["memory-backup", "--mark-public", "x"]),
+            Route::Delegate(_)
+        ));
+        assert!(matches!(r(&["memory-backup", "-h"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [

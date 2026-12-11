@@ -4,7 +4,7 @@
 //! Devir (`handover`): (1) Rust kaydı `enabled=off` ile açılır (Python hâlâ koşar; Rust kapalı) ->
 //! (2) Python `periodic.json` işi `enabled="off"` yapar (kilit altında) -> (3) Rust kaydı özgün `enabled` değerini alır.
 //! Geri alma (`handback`): (1) Rust `enabled=off` -> (2) Python `enabled` = Rust'ın değeri -> (3) kayıt silinir.
-//! Varsayılan: hiçbir iş devredilmemiş (kayıt yok), [`rust_due`] hep `false`. Yalnız yan etkisiz dörtlü devredilebilir.
+//! Varsayılan: hiçbir iş devredilmemiş (kayıt yok), [`rust_due`] hep `false`. Devredilebilirler: yan etkisiz dörtlü + `memory_prv`/`disk_clean` (dilim 11).
 use crate::config::{builtin, load_config, Owners};
 use crate::schedule::{is_due, Env, Unsupported};
 use crate::state::State;
@@ -12,8 +12,17 @@ use cops_state::fsutil::{atomic_write_json, FileLock};
 use cops_state::json::{Json, Map};
 use cops_state::StateDir;
 
-/// Devredilebilir işler (yan etkisiz dörtlü; git yazanlar ve `disk_clean` sonra).
+/// Devredilebilir yan etkisiz işler (ağır işler: [`HANDOVER_HEAVY_JOBS`]).
 pub const HANDOVER_JOBS: [&str; 4] = ["orphan_watch", "host_probe", "model_watch", "usage_refresh"];
+
+/// Dilim 11: ağır (dosya/git yazan ya da silen) işler; Python `periodic.lock` sınıfı. Devir kuralları aynı; varsayılan devir YOK.
+/// `chat_backup` BİLEREK dışarıda (`exec::WIRED_NOT_READY`).
+pub const HANDOVER_HEAVY_JOBS: [&str; 2] = ["memory_prv", "disk_clean"];
+
+/// Devre izin verilen iş mi.
+pub fn handover_allowed(job: &str) -> bool {
+    HANDOVER_JOBS.contains(&job) || HANDOVER_HEAVY_JOBS.contains(&job)
+}
 
 #[derive(Debug, PartialEq)]
 pub enum HandoverError {
@@ -85,7 +94,7 @@ fn py_enabled(raw: &Map, job: &str) -> Json {
 }
 
 pub fn handover(dir: &StateDir, st: &State, job: &str) -> Result<(), HandoverError> {
-    if HANDOVER_JOBS.contains(&job) && !crate::exec::READY.contains(&job) {
+    if handover_allowed(job) && !crate::exec::READY.contains(&job) {
         return Err(HandoverError::NotReady(job.into()));
     }
     handover_upto(dir, st, job, 3)
@@ -98,7 +107,7 @@ pub fn handover_upto(
     job: &str,
     stop_after: u8,
 ) -> Result<(), HandoverError> {
-    if !HANDOVER_JOBS.contains(&job) || builtin(job).is_none() {
+    if !handover_allowed(job) || builtin(job).is_none() {
         return Err(HandoverError::NotAllowed(job.into()));
     }
     let _lock = FileLock::acquire(&config_path(dir)).map_err(io)?;

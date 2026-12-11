@@ -99,6 +99,7 @@ pub fn run(a: &PeriodicArgs, claudeops_dir: &str) -> (i32, String, String) {
                 e @ (ExecError::NotReady(_)
                 | ExecError::NotOwned
                 | ExecError::Busy
+                | ExecError::Unsupported(_)
                 | ExecError::Io(_)),
             ) => (1, String::new(), format!("{e}\n")),
         },
