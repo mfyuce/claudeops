@@ -369,7 +369,11 @@ pub fn lesson_rows(lessons: &[Lesson], states: &[Doc], now: f64) -> Result<Vec<D
                 Some(at) => now - pyc::to_float(at).ok_or_else(|| bad(at))? > (STALE_HOURS * 3600) as f64,
                 None => false,
             };
-            if stale { "stale" } else { "sent" }
+            if stale {
+                "stale"
+            } else {
+                "sent"
+            }
         } else if n_fail >= FAIL_MAX {
             "failed"
         } else {

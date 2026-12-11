@@ -678,7 +678,8 @@ mod tests {
         // `raw_decode`: bitiş BAYT konumu, ardındaki metin serbest
         let d = json_raw_decode("{\"ç\": \"é\"} kalan").expect("çözüm");
         assert_eq!(d.end, "{\"ç\": \"é\"}".len());
-        assert_eq!(json_raw_decode("1e+x").map(|d| (d.value, d.end)), Ok((json!(1), 1))); // üs geri izlenir
+        assert_eq!(json_raw_decode("1e+x").map(|d| (d.value, d.end)), Ok((json!(1), 1)));
+        // üs geri izlenir
     }
 
     #[test]
