@@ -438,12 +438,14 @@ dependencies = [
 name = "cops-ep-ucli"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "cops-auth",
  "cops-ep-agents",
  "cops-ep-state",
  "cops-providers",
  "cops-review-core",
  "cops-state",
+ "libc",
  "rusqlite",
  "serde_json",
  "tempfile",

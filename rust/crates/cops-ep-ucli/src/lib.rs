@@ -28,6 +28,7 @@ use std::collections::BTreeMap;
 pub mod compare;
 pub mod fresh;
 pub mod metrics;
+pub mod post;
 pub mod real_env;
 mod scan;
 
@@ -100,6 +101,21 @@ pub trait UcliEnv {
     /// `ucli_metrics.list_sessions`: `(name, last_ts, n)`.
     fn metrics_sessions(&self) -> Vec<(Json, Json, Json)>;
     /// `ucli_compare.compare` girdileri.
+    /// `ucli_ask.ROOT`.
+    fn ask_root(&self) -> String;
+    /// `atomic_write_json(path, obj, mode)` (üst dizin yoksa oluşturulur).
+    fn write_json(&self, path: &str, doc: &Json, mode: u32) -> Result<(), Raised>;
+    /// `atomic_write_text(path, text, mode=...)`.
+    fn write_text(&self, path: &str, text: &str, mode: u32) -> Result<(), Raised>;
+    /// `os.makedirs(path, mode=..., exist_ok=True)`.
+    fn make_dir(&self, path: &str, mode: u32) -> Result<(), Raised>;
+    /// `file_lock(path)`: dönen değer düşünce bırakılır.
+    fn lock(&self, path: &str) -> Result<Box<dyn std::any::Any>, Raised>;
+    /// `ucli_checks.audit` (JSON satırı + `\n`; `O_APPEND|O_NOFOLLOW` 0600).
+    fn audit_append(&self, line: &str) -> Result<(), Raised>;
+    /// `time.strftime("%Y-%m-%dT%H:%M:%S%z")` (yerel).
+    fn local_stamp(&self) -> String;
+    /// `ucli_ask`/`ucli_checks.set_mode` dışı: `ucli_metrics`/`compare` günlük taraması.
     fn compare_files(&self, since: f64) -> Result<Vec<compare::FileRow>, Raised>;
 }
 
@@ -291,7 +307,7 @@ fn valid_session_name(name: &str) -> bool {
 }
 
 /// `int(v)` (`v` doğruysa): Err(true) = `OverflowError` (yakalanmaz), Err(false) = `ValueError`/`TypeError` (yakalanır).
-fn py_int(v: &Py) -> Result<Json, bool> {
+pub(crate) fn py_int(v: &Py) -> Result<Json, bool> {
     match v {
         Py::Bool(b) => Ok(Json::Int(i64::from(*b))),
         Py::Int(i) => Ok(Json::Int(*i)),

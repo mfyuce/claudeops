@@ -1,0 +1,315 @@
+//! C6c küçük yazanlar: `POST /api/ucli/ask` ve `POST /api/ucli/checks-mode` (`web.py` `do_POST` dalları, `ucli_ask`,
+//! `ucli_checks.set_mode`). YALNIZ yazılım hazırlığı: anahtar kapalı, copsd bağı yok (TBD#529 cevapsız). `approvals` POST,
+//! `ucli-resume` ve `checks` POST (ucli alt süreci) bu dilimde YOK. Kimlik/K2 çağıranda (`session.chat`/`session.control`).
+
+use crate::{obj, ok_reply, raised, to_json, Raised, Reply, UcliEnv};
+
+/// `do_POST`un yakaladığı `TypeError/ValueError/AttributeError/KeyError` -> 400 "bad request body"; diğer istisna 500.
+fn post_raised(r: Raised) -> Reply {
+    if matches!(
+        r.0.as_str(),
+        "TypeError" | "ValueError" | "AttributeError" | "KeyError"
+    ) {
+        err("bad request body", 400)
+    } else {
+        raised(r)
+    }
+}
+use cops_ep_state::pyjson::dumps;
+use cops_providers::pyjson::Py;
+use cops_state::{Json, Map};
+
+/// İsteği yapan: `getattr(p, "uid", "") or "panel"` ve `_client_ip()`.
+#[derive(Debug, Clone, Default)]
+pub struct Caller {
+    pub uid: String,
+    pub ip: String,
+}
+
+const MAX_ANSWER_BYTES: usize = 64 * 1024;
+
+fn status(body: Json, code: u16) -> Reply {
+    Reply { body, status: code }
+}
+
+fn err(msg: &str, code: u16) -> Reply {
+    status(
+        obj(vec![("ok", Json::Bool(false)), ("error", Json::from(msg))]),
+        code,
+    )
+}
+
+/// `str(data.get(key, default))`.
+fn text_of(body: &Py, key: &str, default: &str) -> String {
+    body.get(key)
+        .map_or_else(|| default.to_string(), Py::py_str)
+}
+
+fn name_ok(name: &str, max: usize) -> bool {
+    let mut it = name.chars();
+    let Some(first) = it.next() else { return false };
+    name.chars().count() <= max
+        && first.is_ascii_alphanumeric()
+        && it.all(|c| c.is_ascii_alphanumeric() || matches!(c, '_' | '.' | '-'))
+}
+
+// -- /api/ucli/ask ---------------------------------------------------------------------------------------------------
+
+/// `ucli_ask.pending`: `{id, header, question, options}` ya da None.
+fn ask_pending(env: &dyn UcliEnv, name: &str) -> Option<(Py, Json)> {
+    if !name_ok(name, 100) {
+        return None;
+    }
+    let raw = env.read_mode_file(&format!("{}/{name}/question.json", env.ask_root()))?;
+    let q = Py::parse(std::str::from_utf8(&raw).ok()?)?;
+    let id = q
+        .get("id")
+        .filter(|v| matches!(v, Py::Int(_) | Py::BigInt(_) | Py::Bool(_)))?;
+    if !q.is_object() {
+        return None;
+    }
+    let s = |k: &str| {
+        q.get(k)
+            .filter(|v| v.truthy())
+            .map(Py::py_str)
+            .unwrap_or_default()
+    };
+    let opts = match q.get("options") {
+        Some(Py::Array(a)) => a.iter().map(|o| Json::from(o.py_str())).collect(),
+        _ => Vec::new(),
+    };
+    let j = obj(vec![
+        ("id", to_json(id)),
+        ("header", Json::from(s("header"))),
+        ("question", Json::from(s("question"))),
+        ("options", Json::Array(opts)),
+    ]);
+    Some((id.clone(), j))
+}
+
+/// `int(v)` sonucu (karşılaştırma için): `Err(true)` = `OverflowError` (yakalanmaz), `Err(false)` = 400.
+fn int_value(v: &Py) -> Result<Json, bool> {
+    crate::py_int(v)
+}
+
+fn id_eq(a: &Py, b: &Json) -> bool {
+    let aj = match a {
+        Py::Bool(x) => Json::Int(i64::from(*x)),
+        other => to_json(other),
+    };
+    aj == *b
+}
+
+/// `POST /api/ucli/ask`: `{name}` -> bekleyen soru; `{name, id, text}` -> cevap.
+pub fn plan_ask(env: &dyn UcliEnv, body: &Py) -> Reply {
+    ask_inner(env, body).unwrap_or_else(post_raised)
+}
+
+fn ask_inner(env: &dyn UcliEnv, body: &Py) -> Result<Reply, Raised> {
+    let nm = text_of(body, "name", "");
+    if body.get("id").is_none() {
+        let q = ask_pending(env, &nm).map_or(Json::Null, |(_, j)| j);
+        return Ok(ok_reply(obj(vec![
+            ("ok", Json::Bool(true)),
+            ("question", q),
+        ])));
+    }
+    let bad = || err("invalid name or id", 400);
+    let qid = match int_value(body.get("id").unwrap_or(&Py::Null)) {
+        Ok(j) => j,
+        Err(true) => return Err(Raised("OverflowError".into())),
+        Err(false) => return Ok(bad()),
+    };
+    let text = text_of(body, "text", "");
+    let Some((cur, _)) = ask_pending(env, &nm) else {
+        return Ok(err("no pending question", 409));
+    };
+    if !id_eq(&cur, &qid) {
+        return Ok(err("stale question id", 409));
+    }
+    if text.len() > MAX_ANSWER_BYTES {
+        return Ok(err("answer too large", 409));
+    }
+    let doc = obj(vec![("id", qid), ("text", Json::from(text))]);
+    env.write_json(&format!("{}/{nm}/answer.json", env.ask_root()), &doc, 0o600)?;
+    Ok(ok_reply(obj(vec![("ok", Json::Bool(true))])))
+}
+
+// -- /api/ucli/checks-mode -------------------------------------------------------------------------------------------
+
+fn rank(m: &str) -> Option<u8> {
+    match m {
+        "off" => Some(0),
+        "restricted" => Some(1),
+        "full" => Some(2),
+        _ => None,
+    }
+}
+
+/// `POST /api/ucli/checks-mode`: `{name, mode, confirm?}`.
+pub fn plan_checks_mode_set(env: &dyn UcliEnv, body: &Py, who: &Caller) -> Reply {
+    set_inner(env, body, who).unwrap_or_else(post_raised)
+}
+
+fn set_inner(env: &dyn UcliEnv, body: &Py, who: &Caller) -> Result<Reply, Raised> {
+    let name = text_of(body, "name", "");
+    let attr = || Raised("AttributeError".into());
+    let inst = env.instance(&name).filter(Py::truthy);
+    let none = || err("oturum kontrollerle açılmadı (ucli_checks yok)", 409);
+    let Some(inst) = inst else { return Ok(none()) };
+    if !inst.is_object() {
+        return Err(attr());
+    }
+    let co = match inst.get("cli_opts").filter(|v| v.truthy()) {
+        None => None,
+        Some(o) if !o.is_object() => return Err(attr()),
+        Some(o) => o.get("ucli_checks").filter(|v| v.truthy()),
+    };
+    let Some(co) = co else { return Ok(none()) };
+    if !co.is_object() {
+        return Err(attr());
+    }
+    let cwd = inst
+        .get("cwd")
+        .filter(|v| v.truthy())
+        .map(Py::py_str)
+        .unwrap_or_default();
+    let cap = ["max", "mode"]
+        .iter()
+        .find_map(|k| co.get(k).filter(|v| v.truthy()))
+        .map_or_else(|| "restricted".to_string(), Py::py_str);
+    let mode = body
+        .get("mode")
+        .filter(|v| v.truthy())
+        .map(Py::py_str)
+        .unwrap_or_default();
+    let confirm = body.get("confirm").is_some_and(Py::truthy);
+    let user = if who.uid.is_empty() {
+        "panel"
+    } else {
+        &who.uid
+    };
+    set_mode(
+        env,
+        &env.state_dir_for(&cwd),
+        &name,
+        &mode,
+        &cap,
+        confirm,
+        user,
+        &who.ip,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn set_mode(
+    env: &dyn UcliEnv,
+    state_dir: &str,
+    session: &str,
+    mode: &str,
+    cap: &str,
+    confirm: bool,
+    user: &str,
+    ip: &str,
+) -> Result<Reply, Raised> {
+    let (Some(want), Some(cap_rank)) = (rank(mode), rank(cap).filter(|r| *r > 0)) else {
+        return Ok(err(
+            "mode off|restricted|full, max restricted|full olmalı",
+            400,
+        ));
+    };
+    if !name_ok(session, 64) {
+        return Ok(err("geçersiz oturum adı", 400));
+    }
+    let path = format!("{state_dir}/{session}.checks.json");
+    env.make_dir(state_dir, 0o700)?;
+    let _guard = env.lock(&path)?;
+    let (mut cur, mut seq) = ("off".to_string(), 0i128);
+    if let Some(d) = env
+        .read_mode_file(&path)
+        .and_then(|r| String::from_utf8(r).ok())
+        .and_then(|t| Py::parse(&t))
+    {
+        if !d.is_object() {
+            return Err(Raised("AttributeError".into()));
+        }
+        let m = d
+            .get("mode")
+            .filter(|v| v.truthy())
+            .map_or_else(|| "off".to_string(), Py::py_str);
+        let s = match d.get("seq").filter(|v| v.truthy()) {
+            None => Some(0i128),
+            Some(v) => match int_value(v) {
+                Ok(Json::Int(i)) => Some(i128::from(i)),
+                Ok(Json::BigInt(t)) => t.parse().ok(),
+                Ok(_) => None,
+                Err(true) => return Err(Raised("OverflowError".into())),
+                Err(false) => None,
+            },
+        };
+        if let Some(s) = s {
+            (cur, seq) = (m, s);
+        }
+    }
+    if want > cap_rank {
+        let mut m = Map::new();
+        m.insert("ok".into(), Json::Bool(false));
+        m.insert(
+            "error".into(),
+            Json::from("tavanı aşıyor: oturumu yeni tavanla yeniden aç"),
+        );
+        m.insert("max".into(), Json::from(cap));
+        return Ok(status(Json::Object(m), 409));
+    }
+    if want > rank(&cur).unwrap_or(0) && !confirm {
+        return Ok(status(
+            obj(vec![
+                ("ok", Json::Bool(false)),
+                ("error", Json::from("genişletme confirm:true ister")),
+                ("need_confirm", Json::Bool(true)),
+            ]),
+            400,
+        ));
+    }
+    let at = env.local_stamp();
+    let next = seq + 1;
+    let seq_json = || match i64::try_from(next) {
+        Ok(i) => Json::Int(i),
+        Err(_) => Json::BigInt(next.to_string()),
+    };
+    let doc = obj(vec![
+        ("v", Json::Int(1)),
+        ("mode", Json::from(mode)),
+        ("seq", seq_json()),
+        ("set_by", Json::from(user)),
+        ("at", Json::from(at.clone())),
+    ]);
+    env.write_text(&path, &dumps(&doc), 0o600)?;
+    let audit = obj(vec![
+        ("at", Json::from(at)),
+        ("user", Json::from(user)),
+        ("session", Json::from(session)),
+        ("from", Json::from(cur)),
+        ("to", Json::from(mode)),
+        ("max", Json::from(cap)),
+        ("ip", Json::from(ip)),
+    ]);
+    env.audit_append(&audit.to_compact())?;
+    Ok(ok_reply(obj(vec![
+        ("ok", Json::Bool(true)),
+        ("mode", Json::from(mode)),
+        ("seq", seq_json()),
+    ])))
+}
+
+/// Bu crate'in POST yolları.
+pub const POST_PATHS: [&str; 2] = ["/api/ucli/ask", "/api/ucli/checks-mode"];
+
+/// `do_POST` dalı: gövde JSON nesnesi, kimlik/K2 geçti. Tanımadığı yol `None`.
+pub fn dispatch_post(env: &dyn UcliEnv, path: &str, body: &Py, who: &Caller) -> Option<Reply> {
+    Some(match path {
+        "/api/ucli/ask" => plan_ask(env, body),
+        "/api/ucli/checks-mode" => plan_checks_mode_set(env, body, who),
+        _ => return None,
+    })
+}
