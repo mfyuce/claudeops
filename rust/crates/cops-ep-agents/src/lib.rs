@@ -3,7 +3,7 @@
 //! Dış olgular [`AgentsEnv`]den gelir (gerçek uygulama [`real_env::RealAgentsEnv`]); planlayıcılar yanıtı ([`Reply`]:
 //! gövde + durum) Python ile bayt eşit üretir (`cops_ep_state::pyjson::dumps`, anahtar sırası dahil).
 //!
-//! Kapsam DIŞI (A1-A3): `start/send/stop`, `parent_closed`, reaper. Bağ YOK: rota/copsd yok.
+//! Kapsam DIŞI (A3): `parent_closed`, reaper (A1: `send/stop` [`write`]; A2: `start` [`start`]). Bağ YOK: rota/copsd yok.
 //!
 //! Bilinen sınırlar (gizlenmez):
 //! - Python'da yakalanmayan istisna (ör. `last_input_at` listeyse `TypeError`, `created` sayısal olmayan dizgeyse
@@ -21,9 +21,16 @@ use cops_state::{Json, Map};
 use std::collections::HashSet;
 
 pub mod ask;
+pub mod lifecycle;
 pub mod real_env;
+pub mod real_ops;
+pub mod start;
+pub mod write;
 
 pub use ask::Question;
+pub use lifecycle::{Lifecycle, LifecycleEnv, Misses, ReapMode, ReapOutcome};
+pub use start::{plan_start, ParentSession, StartFail, StartOps};
+pub use write::{dispatch_post, fold_text, plan_send, plan_stop, AgentOps, StopErr};
 
 /// `/api/agents/*` kapalıyken her uç.
 pub const DISABLED: &str = "agents are disabled (settings ucli_agents=off)";
@@ -57,7 +64,7 @@ impl Reply {
     }
 }
 
-fn obj(pairs: Vec<(&str, Json)>) -> Json {
+pub(crate) fn obj(pairs: Vec<(&str, Json)>) -> Json {
     let mut m = Map::new();
     for (k, v) in pairs {
         m.insert(k.into(), v);
@@ -66,7 +73,7 @@ fn obj(pairs: Vec<(&str, Json)>) -> Json {
 }
 
 /// `_err(msg, status)`.
-fn err(msg: &str, status: u16) -> Reply {
+pub(crate) fn err(msg: &str, status: u16) -> Reply {
     Reply {
         body: obj(vec![("ok", Json::Bool(false)), ("error", Json::from(msg))]),
         status,
@@ -77,7 +84,7 @@ fn err(msg: &str, status: u16) -> Reply {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Raised(pub String);
 
-fn raised(r: Raised) -> Reply {
+pub(crate) fn raised(r: Raised) -> Reply {
     let _ = r.0;
     err("internal error", 500)
 }
@@ -180,14 +187,14 @@ fn last_answer(turns: &[ChatTurn]) -> String {
 }
 
 /// `_cost_usd`: `round(usage_cost_usd(log_path(name), "", write_mult=mult), 4)` (alt sınır; yalnız Claude günlüğü).
-fn cost_usd(env: &dyn AgentsEnv, name: &str) -> f64 {
+pub(crate) fn cost_usd(env: &dyn AgentsEnv, name: &str) -> f64 {
     let mult = cops_providers::cost::write_mult(&env.settings().ucli_cost_config());
     let total = ledger::scan_usage(env.usage_log(name), "", 0.0, mult).total;
     cops_providers::cost::py_round(total, 4)
 }
 
 /// `_state`: `stopped | busy | idle | waiting_input`.
-fn state(
+pub(crate) fn state(
     env: &dyn AgentsEnv,
     rec: &Py,
     running: &HashSet<String>,
@@ -241,21 +248,35 @@ fn child_for(env: &dyn AgentsEnv, name: &str, caller: &Caller) -> Result<(String
     }
 }
 
-fn enabled(env: &dyn AgentsEnv) -> bool {
+pub(crate) fn enabled(env: &dyn AgentsEnv) -> bool {
     env.settings().ucli_agents_enabled()
+}
+
+/// `_child_for(data.get("name"), caller)` (POST gövdesi): dize değilse/boşsa 400 `name required`.
+pub(crate) fn child_for_py(
+    env: &dyn AgentsEnv,
+    name: Option<&Py>,
+    caller: &Caller,
+) -> Result<(String, Py), Reply> {
+    match name {
+        Some(Py::Str(s)) if !strip(s).is_empty() => child_for(env, s, caller),
+        _ => Err(err("name required", 400)),
+    }
 }
 
 // -- planlayıcılar ------------------------------------------------------------------------------------------------
 
-/// `GET /api/agents/models`: `{ok, models:[{id, service, efforts[, startable:false, reason]}]}`. Evren canlı modelleri +
-/// anahtarı girili hizmetlerin modelleri (anahtarsız hizmet listelenmez); yinelenen model kimliğinde ilki.
-pub fn plan_models(ctx: &Ctx<'_>) -> Reply {
-    let env = ctx.env;
-    let settings = env.settings();
-    if !settings.ucli_agents_enabled() {
-        return err(DISABLED, 403);
-    }
-    let mut out: Vec<Json> = Vec::new();
+/// `models_catalog` satırı (start_block hariç).
+pub(crate) struct CatalogEntry {
+    pub id: String,
+    pub service: String,
+    pub efforts: Vec<String>,
+}
+
+/// `models_catalog` (start_block'suz): Evren canlı modelleri + anahtarı girili hizmetlerin modelleri; anahtarsız hizmet
+/// listelenmez; yinelenen model kimliğinde ilki.
+pub(crate) fn catalog(env: &dyn AgentsEnv, settings: &Settings) -> Vec<CatalogEntry> {
+    let mut out: Vec<CatalogEntry> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     for svc in settings.ucli_services() {
         let ids = if svc.id == "evren" {
@@ -269,23 +290,37 @@ pub fn plan_models(ctx: &Ctx<'_>) -> Reply {
             if m.is_empty() || !seen.insert(m.clone()) {
                 continue;
             }
-            let mut row = Map::new();
-            row.insert("id".into(), Json::from(m.clone()));
-            row.insert("service".into(), Json::from(svc.id.clone()));
-            row.insert(
-                "efforts".into(),
-                Json::Array(
-                    efforts_for(&settings, &svc.id, &m)
-                        .into_iter()
-                        .map(Json::from)
-                        .collect(),
-                ),
-            );
-            for (k, v) in env.start_block(&settings, &svc.id, &m) {
-                row.insert(k, v);
-            }
-            out.push(Json::Object(row));
+            out.push(CatalogEntry {
+                efforts: efforts_for(settings, &svc.id, &m),
+                id: m,
+                service: svc.id.clone(),
+            });
         }
+    }
+    out
+}
+
+/// `GET /api/agents/models`: `{ok, models:[{id, service, efforts[, startable:false, reason]}]}`. Evren canlı modelleri +
+/// anahtarı girili hizmetlerin modelleri (anahtarsız hizmet listelenmez); yinelenen model kimliğinde ilki.
+pub fn plan_models(ctx: &Ctx<'_>) -> Reply {
+    let env = ctx.env;
+    let settings = env.settings();
+    if !settings.ucli_agents_enabled() {
+        return err(DISABLED, 403);
+    }
+    let mut out: Vec<Json> = Vec::new();
+    for e in catalog(env, &settings) {
+        let mut row = Map::new();
+        row.insert("id".into(), Json::from(e.id.clone()));
+        row.insert("service".into(), Json::from(e.service.clone()));
+        row.insert(
+            "efforts".into(),
+            Json::Array(e.efforts.iter().cloned().map(Json::from).collect()),
+        );
+        for (k, v) in env.start_block(&settings, &e.service, &e.id) {
+            row.insert(k, v);
+        }
+        out.push(Json::Object(row));
     }
     Reply {
         body: obj(vec![("ok", Json::Bool(true)), ("models", Json::Array(out))]),

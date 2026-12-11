@@ -71,6 +71,9 @@ pub trait Host {
     }
     /// `inst_mod.get_instance(name) is not None` (taban düşüşünden çıkarır).
     fn registered(&self, name: &str) -> bool;
+    /// Sonraki `spawn`/`mark_started` için DOĞRULANMIŞ `cli_opts` (Python `str(dict)` metni ayrıştırılamadığı için yapısal taşınır).
+    /// `None` = temizle. Varsayılan no-op: `cli_opts` desteği olmayan uygulayıcılarda `None` dışı `Call::Spawn` `cli_opts` reddedilir.
+    fn set_cli_opts(&self, _opts: Option<serde_json::Map<String, serde_json::Value>>) {}
 }
 
 /// Uygulayıcı yanıtı: planlayıcının başarı yanıtı + uygulama sonucu.

@@ -96,6 +96,12 @@ impl RealAgentsEnv {
         env
     }
 
+    /// Defter saat/rastgelelik kaynağı (yazma uçlarının `stopped_at`/`created` damgası; testte sabit).
+    pub fn with_sources(mut self, sources: cops_providers::real::agents::Sources) -> RealAgentsEnv {
+        self.registry = self.registry.with_sources(sources);
+        self
+    }
+
     pub fn with_settings(
         mut self,
         f: impl Fn() -> Settings + Send + Sync + 'static,
