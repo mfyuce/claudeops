@@ -26,8 +26,8 @@ pub const READY: [&str; 6] = [
 
 /// Yürütücüsü ve bağı yazılmış ama [`READY`]de OLMAYAN iş: `chat_backup`. Gerekçe: varsayılan `dump_db=true` iken `NoHooks` her koşuda
 /// `Unsupported` verir; iş Rust'a devredilirse Python kapalı, Rust da koşmaz = HİÇ yedek alınmaz (sessiz kayıp). `Unsupported`un güvenle
-/// Python'a düşmesi için devrin kendisinin engellenmesi gerekir; gerçek `stage_dumps` köprüsü yazılana dek READY'ye girmez
-/// (`docs/rs-periodic.md` Dilim 11). Yürütücü yine de [`exec_chat_backup`] ile doğrudan çağrılıp sınanabilir.
+/// Python'a düşmesi için devrin kendisinin engellenmesi gerekir; yerel `stage_dumps` Dilim 12'de yazıldı (`chat_dump::LocalDump`); uzak adımlar (`raw_to_remote`, tgz, `remote_pull`, `upload_files`) hâlâ `Unsupported`,
+/// bu yüzden READY'ye girmez (`docs/rs-periodic.md` Dilim 11-12). Yürütücü yine de [`exec_chat_backup`] ile doğrudan çağrılıp sınanabilir.
 pub const CHAT_BACKUP: &str = "chat_backup";
 pub const WIRED_NOT_READY: [&str; 1] = [CHAT_BACKUP];
 
@@ -94,14 +94,14 @@ pub struct ChatHooks {
 }
 
 impl ChatHooks {
-    /// Gerçek makine: `RealSys` (ortam miras) + `NoHooks` (`dump_db` açıkken `Unsupported`: iş Rust'ta koşmaz).
+    /// Gerçek makine: `RealSys` (ortam miras) + `LocalDump` (yerel `stage_dumps` Rust'ta; uzak adımlar `Unsupported`: `raw_remote`/uzak arşiv varken iş Rust'ta koşmaz).
     pub fn system(home: &str, repo_dir: &str) -> Self {
         ChatHooks {
             home: home.into(),
             repo_dir: repo_dir.into(),
             hostname: system_hostname(),
             sys: Box::new(crate::chat_backup_run::RealSys::default()),
-            hooks: Box::new(crate::chat_backup_run::NoHooks),
+            hooks: Box::new(crate::chat_dump::LocalDump::for_home(home)),
         }
     }
 }
