@@ -1058,6 +1058,46 @@ def _fix_ts(path):
         f.write(re.sub(r'"ts": "\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d"', '"ts": "T"', text))
 
 
+def op_g8_agent_reg(a):
+    """Kayıt yarısı (`get_child`/`children_of`/`all_children`/`is_live`/`reserve_child`/`update_child`/`mark_stopped`).
+    Alan/kayıt değerleri JSON METNİ (anahtar sırası korunur); saat adımla ilerler."""
+    clock = [a["now"]]
+    saved = ucli_agents.time
+    ucli_agents.time = types.SimpleNamespace(time=lambda: clock[0])
+    out = []
+    try:
+        for step in a["steps"]:
+            op = step[0]
+            try:
+                if op == "clock":
+                    clock[0] = step[1]
+                    continue
+                if op == "get":
+                    out.append(["ok", ucli_agents.get_child(step[1])])
+                elif op == "children_of":
+                    out.append(["ok", [[n, r] for n, r in ucli_agents.children_of(step[1]).items()]])
+                elif op == "all":
+                    out.append(["ok", [[n, r] for n, r in ucli_agents.all_children().items()]])
+                elif op == "live":
+                    now = step[4]
+                    out.append(["ok", ucli_agents.is_live(json.loads(step[1]), set(step[2]), step[3], now)])
+                elif op == "reserve":
+                    taken = set(step[3])
+                    name, why = ucli_agents.reserve_child(step[1], set(step[2]), lambda n: n in taken, json.loads(step[4]))
+                    out.append(["ok", [name, why]])
+                elif op == "update":
+                    ucli_agents.update_child(step[1], **json.loads(step[2]))
+                    out.append(["ok", None])
+                elif op == "stop":
+                    ucli_agents.mark_stopped(step[1], step[2])
+                    out.append(["ok", None])
+            except Exception as e:      # noqa: BLE001
+                out.append(["err", type(e).__name__])
+    finally:
+        ucli_agents.time = saved
+    return out
+
+
 def op_g8_diag(a):
     for event, fields in a["events"]:
         _ORIG_DIAG(event, **dict(fields))

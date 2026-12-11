@@ -15,7 +15,8 @@ use cops_providers::real::{checks, pathexec, RealProbe};
 use cops_providers::spawn_exec::DiagSink;
 use cops_providers::{AgySidStore, BuildOutput, Cli, Diag, McpSpec, Probe, Providers};
 use serde_json::{json, Value};
-use std::sync::atomic::{AtomicU8, Ordering};
+use std::collections::HashSet;
+use std::sync::atomic::{AtomicU64, AtomicU8, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -451,6 +452,400 @@ fn agent_cases() -> Vec<Case> {
     v
 }
 
+/// Kayıt yarısı: değerler JSON METNİ (anahtar sırası iki tarafta da korunur); saat `clock` adımıyla ilerler.
+fn agent_reg_cases() -> Vec<Case> {
+    let case = |id: &str, steps: Value| {
+        Case::new(
+            format!("ajankayit-{id}"),
+            "g8_agent_reg",
+            json!({"now": NOW, "steps": steps}),
+        )
+    };
+    let none: [&str; 0] = [];
+    let seeded = |id: &str, body: &str, steps: Value| {
+        case(id, steps).file(file("state/ucli_agents.json", body, 0o644))
+    };
+    let reserve = |parent: &str, running: &[&str], exists: &[&str], fields: &str| {
+        json!(["reserve", parent, running, exists, fields])
+    };
+    let mut v = Vec::new();
+    v.push(case(
+        "temel",
+        json!([
+            ["get", "p1_aj1"],
+            reserve("p1", &none, &none, r#"{"cwd": "/w", "model": "m", "max_cost_usd": 2.0, "parent_caps": {"search": false, "fetch_domains": [], "script": "read"}}"#),
+            ["clock", NOW + 5.5],
+            reserve("p1", &none, &none, "{}"),
+            reserve("p1", &none, &none, "{}"),
+            reserve("p2", &none, &none, r#"{"cwd": "ğ"}"#),
+            ["get", "p1_aj1"],
+            ["children_of", "p1"],
+            ["children_of", "yok"],
+            ["all"],
+            ["clock", NOW + 9.0],
+            ["stop", "p1_aj1", "stopped_by_request"],
+            ["stop", "p1_aj2", ""],
+            ["stop", "yok", "x"],
+            ["get", "p1_aj1"],
+            reserve("p1", &none, &none, r#"{"effort": "high"}"#),
+            reserve("p1", &["p1_aj3"], &none, "{}"),
+            ["update", "p1_aj3", r#"{"status": "running", "last_input_at": 12.5, "extra": [1, null, true]}"#],
+            ["update", "yok", r#"{"x": 1}"#],
+            ["update", "p1_aj3", "{}"],
+            ["children_of", "p1"],
+            reserve("p1_aj1", &none, &none, "{}"),
+            reserve("", &none, &none, "{}")
+        ]),
+    ));
+    v.push(case(
+        "ad-atlama",
+        json!([
+            reserve("p", &none, &["p_aj1", "p_aj2"], "{}"),
+            reserve("p", &none, &["p_aj4"], "{}"),
+            ["stop", "p_aj1", "r"],
+            ["stop", "p_aj3", "r"],
+            reserve("p", &none, &["p_aj4", "p_aj5"], "{}")
+        ]),
+    ));
+    v.push(case(
+        "alan-ezme",
+        json!([
+            reserve("p", &none, &none, r#"{"status": "running", "zeta": 1, "parent": "q", "created": 3, "alfa": {"b": 1, "a": [2.5]}}"#),
+            ["update", "p_aj1", r#"{"zeta": 2, "yeni": "x", "status": "starting"}"#],
+            ["stop", "p_aj1", "ğ"],
+            ["children_of", "p"],
+            ["children_of", "q"]
+        ]),
+    ));
+    let live_cases = [
+        (r#"{"status": "stopped", "created": 100}"#, vec!["a"], 100.0),
+        (r#"{"status": "running"}"#, vec!["a"], 100.0),
+        (r#"{"status": "running"}"#, vec![], 100.0),
+        (r#"{"status": "starting", "created": 100}"#, vec![], 219.5),
+        (r#"{"status": "starting", "created": 100}"#, vec![], 220.0),
+        (r#"{"status": "starting", "created": 100}"#, vec![], 220.5),
+        (
+            r#"{"status": "starting", "created": 100.25}"#,
+            vec![],
+            100.25,
+        ),
+        (r#"{"status": "starting"}"#, vec![], 119.0),
+        (r#"{"status": "starting"}"#, vec![], 120.0),
+        (r#"{"status": "starting", "created": null}"#, vec![], 5.0),
+        (r#"{"status": "starting", "created": ""}"#, vec![], 5.0),
+        (r#"{"status": "starting", "created": false}"#, vec![], 500.0),
+        (r#"{"status": "starting", "created": true}"#, vec![], 100.0),
+        (r#"{"status": "starting", "created": "50"}"#, vec![], 100.0),
+        (
+            r#"{"status": "starting", "created": " 50.5 "}"#,
+            vec![],
+            100.0,
+        ),
+        (r#"{"status": "starting", "created": "x"}"#, vec![], 100.0),
+        (r#"{"status": "starting", "created": [1]}"#, vec![], 100.0),
+        (
+            r#"{"status": "starting", "created": {"a": 1}}"#,
+            vec![],
+            100.0,
+        ),
+        (r#"{"status": "starting", "created": []}"#, vec![], 100.0),
+        (r#"{"status": "starting", "created": 1e300}"#, vec![], 100.0),
+        (r#"{"status": "stopped", "created": "x"}"#, vec![], 100.0),
+        (r#"{"status": "running", "created": "x"}"#, vec![], 100.0),
+        (r#"{"status": 5}"#, vec!["a"], 1.0),
+        (r#"{}"#, vec![], 1.0),
+        (r#"[]"#, vec!["a"], 1.0),
+        (r#"5"#, vec![], 1.0),
+        (r#"{"status": "starting", "created": 100}"#, vec![], -1.0),
+    ];
+    let steps: Vec<Value> = live_cases
+        .iter()
+        .map(|(rec, running, now)| json!(["live", rec, running, "a", now]))
+        .collect();
+    v.push(case("canli", Value::from(steps.clone())));
+    // `now` verilmeyince saat kaynağı (Python `time.time()`)
+    v.push(case(
+        "canli-saat",
+        json!([
+            [
+                "live",
+                r#"{"status": "starting", "created": 1789999950}"#,
+                none,
+                "a",
+                null
+            ],
+            [
+                "live",
+                r#"{"status": "starting", "created": 1789999800}"#,
+                none,
+                "a",
+                null
+            ],
+            ["clock", NOW + 100.0],
+            [
+                "live",
+                r#"{"status": "starting", "created": 1789999950}"#,
+                none,
+                "a",
+                null
+            ]
+        ]),
+    ));
+    // canlı sınırı: starting + çalışan sayılır, durmuş sayılmaz, yalnız o üstün kayıtları
+    let ledger = |recs: &[(&str, &str)]| {
+        let body: Vec<String> = recs.iter().map(|(n, r)| format!("\"{n}\": {r}")).collect();
+        format!(
+            r#"{{"parents": {{"p": {{"seq": 4}}}}, "children": {{{}}}}}"#,
+            body.join(", ")
+        )
+    };
+    let fresh = format!(
+        r#"{{"parent": "p", "status": "starting", "created": {}}}"#,
+        NOW - 10.0
+    );
+    let old = format!(
+        r#"{{"parent": "p", "status": "starting", "created": {}}}"#,
+        NOW - 500.0
+    );
+    let run = r#"{"parent": "p", "status": "running", "created": 1}"#;
+    let stopped = r#"{"parent": "p", "status": "stopped", "created": 2}"#;
+    let other = r#"{"parent": "q", "status": "running", "created": 3}"#;
+    v.push(seeded(
+        "sinir-taze-starting",
+        &ledger(&[("p_aj1", &fresh), ("p_aj2", &fresh)]),
+        json!([reserve("p", &none, &none, "{}")]),
+    ));
+    v.push(seeded(
+        "sinir-eski-starting",
+        &ledger(&[("p_aj1", &old), ("p_aj2", &old), ("p_aj3", stopped)]),
+        json!([
+            reserve("p", &none, &none, "{}"),
+            reserve("p", &none, &none, "{}")
+        ]),
+    ));
+    v.push(seeded(
+        "sinir-calisan",
+        &ledger(&[("p_aj1", run), ("p_aj2", &old), ("q_aj1", other)]),
+        json!([
+            reserve("p", &["p_aj1"], &none, "{}"),
+            reserve("p", &["p_aj1", "p_aj2"], &none, "{}"),
+            reserve("q", &none, &none, "{}"),
+            reserve("q", &["q_aj1"], &none, "{}")
+        ]),
+    ));
+    v.push(seeded(
+        "sinir-bozuk-created",
+        &ledger(&[(
+            "p_aj1",
+            r#"{"parent": "p", "status": "starting", "created": "x"}"#,
+        )]),
+        json!([reserve("p", &none, &none, "{}")]),
+    ));
+    v.push(seeded(
+        "sinir-bozuk-created-calisan",
+        &ledger(&[(
+            "p_aj1",
+            r#"{"parent": "p", "status": "starting", "created": "x"}"#,
+        )]),
+        json!([reserve("p", &["p_aj1"], &none, "{}")]),
+    ));
+    // seq: kalıcı, bozuk, tür farkları
+    for (i, seq) in [
+        "7",
+        "\"7\"",
+        "\" 7 \"",
+        "3.9",
+        "-2",
+        "-2.5",
+        "0",
+        "null",
+        "true",
+        "false",
+        "\"x\"",
+        "[]",
+        "[1]",
+        "{}",
+        "{\"a\": 1}",
+        "\"\"",
+        "1e30",
+        "1e300",
+        "12345678901234567890",
+        "170141183460469231731687303715884105728",
+        "9223372036854775807",
+        "NaN",
+    ]
+    .iter()
+    .enumerate()
+    {
+        v.push(
+            seeded(
+                &format!("seq{i}"),
+                &format!(r#"{{"parents": {{"p": {{"seq": {seq}, "sha256": "ab"}}}}, "children": {{}}}}"#),
+                json!([reserve("p", &none, &none, "{}"), reserve("p", &none, &none, "{}")]),
+            )
+            .known_if(
+                matches!(*seq, "1e300" | "170141183460469231731687303715884105728"),
+                "seq i128'e sığmaz (>=2^127 ya da 1e38 üstü float): Python sınırsız int, Rust OverflowError (kapalı yön, defter değişmez)",
+            ),
+        );
+    }
+    // üst kaydı nesne değil / eksik / defter biçimi
+    for (i, body) in [
+        r#"{"parents": {"p": 5}, "children": {}}"#,
+        r#"{"parents": {"p": []}}"#,
+        r#"{"parents": {"p": null}}"#,
+        r#"{"parents": {"p": "x"}}"#,
+        r#"{"parents": {"q": {"sha256": "x", "seq": 2, "issued": 1.5}}, "children": {"z": 5, "y": null}}"#,
+        r#"{"children": {"p_aj1": 5, "p_aj2": [], "p_aj3": {"parent": "p"}}}"#,
+        r#"{"children": {"p_aj1": {"parent": ["p"], "status": "running"}}}"#,
+        r#"{"children": {"p_aj1": {"parent": "p", "status": "stopped", "stopped_at": 2}}, "parents": []}"#,
+        r#"{"children": []}"#,
+        "{bozuk", "[]", "5", "null", "", "{", r#"{"x": 1}"#,
+    ]
+    .iter()
+    .enumerate()
+    {
+        v.push(seeded(
+            &format!("defter{i}"),
+            body,
+            json!([
+                ["all"],
+                ["get", "p_aj1"],
+                reserve("p", &none, &none, "{}"),
+                ["update", "p_aj1", r#"{"k": 1}"#],
+                ["stop", "p_aj1", "r"],
+                ["children_of", "p"],
+                ["all"]
+            ]),
+        ));
+    }
+    v.push(
+        seeded(
+            "utf8-degil",
+            "",
+            json!([["all"], reserve("p", &none, &none, "{}")]),
+        )
+        .file(Fx::File(
+            "state/ucli_agents.json".into(),
+            b"{\xff}".to_vec(),
+            0o600,
+        )),
+    );
+    v.push(
+        seeded(
+            "okunamaz",
+            r#"{"parents": {}}"#,
+            json!([["all"], reserve("p", &none, &none, "{}"), ["stop", "x", ""]]),
+        )
+        .file(file("state/ucli_agents.json", r#"{"parents": {}}"#, 0o000)),
+    );
+    v.push(
+        seeded(
+            "kilit-baglanti-degil",
+            "{}",
+            json!([
+                reserve("p", &none, &none, "{}"),
+                ["update", "p_aj1", r#"{"a": 1}"#],
+                ["stop", "p_aj1", ""]
+            ]),
+        )
+        .file(file("state/ucli_agents.json.lock", "", 0o600)),
+    );
+    // budama: 52 durmuş + başka üst + canlı kayıt; created eşitliği ad sırasıyla bozulur
+    let mut recs = Vec::new();
+    for i in 0..52 {
+        let created = if i % 7 == 0 { 100 } else { 1000 - i * 3 };
+        recs.push((
+            format!("p_aj{}", i + 1),
+            format!(r#"{{"parent": "p", "status": "stopped", "created": {created}}}"#),
+        ));
+    }
+    recs.push((
+        "q_aj1".into(),
+        r#"{"parent": "q", "status": "stopped", "created": 1}"#.into(),
+    ));
+    recs.push((
+        "p_aj60".into(),
+        r#"{"parent": "p", "status": "running", "created": 1}"#.into(),
+    ));
+    let body = {
+        let items: Vec<String> = recs.iter().map(|(n, r)| format!("\"{n}\": {r}")).collect();
+        format!(
+            r#"{{"parents": {{"p": {{"seq": 60}}}}, "children": {{{}}}}}"#,
+            items.join(", ")
+        )
+    };
+    v.push(seeded(
+        "budama",
+        &body,
+        json!([
+            reserve("p", &["p_aj60"], &none, "{}"),
+            ["stop", "p_aj53", "x"],
+            ["stop", "p_aj60", "x"],
+            reserve("p", &none, &none, "{}"),
+            ["children_of", "p"],
+            ["all"]
+        ]),
+    ));
+    let tail = |extra: &str| {
+        let mut items: Vec<String> = (0..50)
+            .map(|i| {
+                format!(
+                    r#""p_aj{}": {{"parent": "p", "status": "stopped", "created": {}}}"#,
+                    i + 1,
+                    10 + i
+                )
+            })
+            .collect();
+        items.push(extra.to_string());
+        format!(
+            r#"{{"parents": {{"p": {{"seq": 50}}}}, "children": {{{}}}}}"#,
+            items.join(", ")
+        )
+    };
+    v.push(seeded(
+        "budama-kenar-50",
+        &tail(r#""q_aj1": {"parent": "q", "status": "running"}"#),
+        json!([
+            reserve("p", &none, &none, "{}"),
+            ["stop", "p_aj51", ""],
+            reserve("p", &none, &none, "{}"),
+            ["stop", "p_aj52", ""],
+            reserve("p", &none, &none, "{}"),
+            ["all"]
+        ]),
+    ));
+    // created türleri: karışık, metin, yok, tek liste
+    for (i, extra) in [
+        r#""p_aj90": {"parent": "p", "status": "stopped", "created": "x"}"#,
+        r#""p_aj90": {"parent": "p", "status": "stopped"}"#,
+        r#""p_aj90": {"parent": "p", "status": "stopped", "created": null}"#,
+        r#""p_aj90": {"parent": "p", "status": "stopped", "created": [1]}"#,
+        r#""p_aj90": {"parent": "p", "status": "stopped", "created": "5"}"#,
+        r#""p_aj90": {"parent": "p", "status": "stopped", "created": true}"#,
+    ]
+    .iter()
+    .enumerate()
+    {
+        v.push(seeded(
+            &format!("budama-tur{i}"),
+            &format!(r#"{{"children": {{"p_aj1": {{"parent": "p", "status": "stopped", "created": 5}}, {extra}}}}}"#),
+            json!([reserve("p", &none, &none, "{}"), ["all"]]),
+        ));
+        v.push(seeded(
+            &format!("budama-tek{i}"),
+            &format!(r#"{{"children": {{{extra}}}}}"#),
+            json!([reserve("p", &none, &none, "{}"), ["all"]]),
+        ));
+    }
+    v.push(seeded(
+        "budama-metin",
+        r#"{"children": {"p_aj1": {"parent": "p", "status": "stopped", "created": "b"}, "p_aj2": {"parent": "p", "status": "stopped", "created": "a"}}}"#,
+        json!([reserve("p", &none, &none, "{}"), ["all"]]),
+    ));
+    v
+}
+
 fn diag_cases() -> Vec<Case> {
     let events = json!([
         [
@@ -719,6 +1114,77 @@ fn counted_entropy(buf: &mut [u8]) -> std::io::Result<()> {
     Ok(())
 }
 
+/// `g8_agent_reg` saati (f64 bitleri); `clock` adımı ilerletir.
+static CLOCK: AtomicU64 = AtomicU64::new(0);
+
+fn now_clock() -> f64 {
+    f64::from_bits(CLOCK.load(Ordering::SeqCst))
+}
+
+fn py_fields(text: &str) -> Vec<(String, Py)> {
+    match Py::parse(text) {
+        Some(Py::Object(o)) => o,
+        _ => panic!("alanlar nesne değil: {text}"),
+    }
+}
+
+fn str_set(v: &Value) -> HashSet<String> {
+    strs_of(v).into_iter().map(String::from).collect()
+}
+
+fn rs_agent_reg(paths: &cops_providers::Paths, a: &Value) -> Value {
+    use cops_providers::real::agents::ReserveError;
+    CLOCK.store(a["now"].as_f64().unwrap().to_bits(), Ordering::SeqCst);
+    let reg = AgentRegistry::new(paths).with_sources(Sources {
+        entropy: counted_entropy,
+        now: now_clock,
+    });
+    let pairs_of = |rows: Vec<(String, Py)>| -> Value {
+        rows.iter().map(|(n, r)| json!([n, jsonable(r)])).collect()
+    };
+    let mut out = Vec::new();
+    for step in a["steps"].as_array().unwrap() {
+        let op = step[0].as_str().unwrap();
+        let s = |i: usize| step[i].as_str().unwrap();
+        let done: Result<Value, String> = match op {
+            "clock" => {
+                CLOCK.store(step[1].as_f64().unwrap().to_bits(), Ordering::SeqCst);
+                continue;
+            }
+            "get" => Ok(reg.get_child(s(1)).map_or(Value::Null, |r| jsonable(&r))),
+            "children_of" => Ok(pairs_of(reg.children_of(s(1)))),
+            "all" => Ok(pairs_of(reg.all_children())),
+            "live" => {
+                let rec = Py::parse(s(1)).unwrap();
+                reg.is_live(&rec, &str_set(&step[2]), s(3), step[4].as_f64())
+                    .map(Value::from)
+            }
+            "reserve" => {
+                let taken = str_set(&step[3]);
+                match reg.reserve_child(
+                    s(1),
+                    &str_set(&step[2]),
+                    &|n| taken.contains(n),
+                    py_fields(s(4)),
+                ) {
+                    Ok(name) => Ok(json!([name, ""])),
+                    Err(ReserveError::Failed(class)) => Err(class),
+                    Err(limit) => Ok(json!([null, limit.message()])),
+                }
+            }
+            "update" => reg
+                .update_child(s(1), py_fields(s(2)))
+                .map(|()| Value::Null),
+            _ => reg.mark_stopped(s(1), s(2)).map(|()| Value::Null),
+        };
+        out.push(match done {
+            Ok(v) => json!(["ok", v]),
+            Err(class) => json!(["err", class]),
+        });
+    }
+    Value::from(out)
+}
+
 fn now_fixed() -> f64 {
     NOW
 }
@@ -757,6 +1223,7 @@ fn rs_g8(e: &Env, c: &Case) -> RsOut {
                 })
                 .collect::<Vec<_>>(),
         )),
+        "g8_agent_reg" => RsOut::ret(rs_agent_reg(&paths, a)),
         "g8_agents" => {
             SEQ.store(0, Ordering::SeqCst);
             let now = if a["now"].as_f64() == Some(NOW) {
@@ -911,6 +1378,7 @@ pub fn run() {
     cases.extend(toolchain_cases());
     cases.extend(checks_cases());
     cases.extend(agent_cases());
+    cases.extend(agent_reg_cases());
     cases.extend(diag_cases());
     cases.extend(agy_cases());
     cases.extend(help_cases(&r.e));

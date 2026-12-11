@@ -4238,3 +4238,8 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 ## 12 Ara (devamı 4): `Hooks::with_ledger`
 - `release_quota` kancası `Hooks::with_ledger(Arc<CostLedger>)` ile gerçek `CostLedger::release`e bağlanır (çağıran bağda kurar). `parent_closed` bilerek enjekte kalır: `web_agents` (ucli çocuk ajan) Rust'a C6c'de taşınır, orada bağlanır. Başka `Host` boşluğu yok; kalan: trust `alive` ölçütü doğrulama, `cli_opts`/`mcp_server` None dışı, copsd bağı (C5a 7 gün temiz olmadan YOK).
 - **Sıradaki:** C5a canlı temizlik süresi dolmadan C5b/C5c bağı yapılamaz; sırada C6c (`/v1`, ucli, agents, orch, io) önkoşulu C5b. Planı oku, `web_agents.parent_closed`/`_stop_children` taşıma tasarımı.
+
+## 12 Ara (devamı 5): `AgentRegistry` kayıt yarısı (C6c A0 önkoşulu)
+- `cops-providers/src/real/agents.rs`: `get_child/children_of/all_children`, `is_live`, `reserve_child` (kilit altında seq/ad `<üst>_aj<N>`, üst başına 2 canlı, `ReserveError`), `update_child`, `mark_stopped`, prune (durmuş 50). Aynı `ucli_agents.json`+flock. Parite: `g8_agent_reg` ailesi (`parity_real`, harness.py `op_g8_agent_reg`, ~150 vaka Python ile bayt eşit) + `real_fs` eşzamanlılık testi.
+- Bilinen farklar (kapalı yön, yalnız bozuk defter): `seq` i128'e sığmazsa `OverflowError` (`.known()`), `"1_0"` alt çizgili sayı metni `ValueError`, `created` liste/nesne ≥2 eleman `TypeError`. `parents()` ve `reap` taşınmadı.
+- Sıradaki: `cops-ep-agents` planlayıcı (A0 okuma uçları: models/status/result) ya da `reap`; `parent_closed` kancası (#526 cevabını bekler, bağ yok).
