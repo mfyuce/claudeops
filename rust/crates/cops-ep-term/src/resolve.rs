@@ -38,6 +38,11 @@ pub trait Probe: Send + Sync {
     fn tmux_backed(&self, pid: u32) -> bool;
     /// `tmux_has_session(name)`; tmux sorulamadıysa `false` (Python `except: False`).
     fn has_session(&self, name: &str) -> bool;
+    /// `handover.open_dialog_reason` (yalnız `auto:true` yazma): oturum bir diyalogda bekliyorsa nedeni, değilse ""
+    /// (varsayılan: bilinmiyor = diyalog yok; üretim [`crate::SysProbe`] süreç kaydı + transkripte bakar).
+    fn open_dialog(&self, _name: &str) -> String {
+        String::new()
+    }
 }
 
 /// `_find_running_for_action(name)` sonucu.
@@ -152,6 +157,9 @@ impl Probe for Scanned<'_> {
     }
     fn has_session(&self, name: &str) -> bool {
         self.inner.has_session(name)
+    }
+    fn open_dialog(&self, name: &str) -> String {
+        self.inner.open_dialog(name)
     }
 }
 
