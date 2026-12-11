@@ -1319,3 +1319,202 @@ fn fresh_pool(b: Backend, sc: &Sc) -> Env {
     }
     e
 }
+
+// ── D+: review/where ────────────────────────────────────────────────────────────────────────────────────────────────────
+
+/// Rust'ın BİLEREK Python'a bıraktığı senaryolar (yazım yok): bilinmeyen kimlik, bozuk belge, yeniden yazımda Python'un farklı
+/// çevireceği alan türleri.
+const WHERE_PY_ONLY: [&str; 4] = [
+    "rw bilinmeyen kimlik",
+    "rw bozuk json",
+    "rw faz dizi",
+    "rw host sayi",
+];
+
+fn leak(s: String) -> &'static str {
+    Box::leak(s.into_boxed_str())
+}
+
+fn where_scenarios(git: &str, plain: &str, gitfile: &str) -> Vec<Sc> {
+    let rem2 = format!(
+        r#""rem2": {{"host": "yuhem", "local_path": "{git}", "phase": "bogus", "extra": [1, {{"a": 2}}], "only_task": "on", "priority": "2", "goal": "g", "updated_at": 5, "review_where": "remote"}}"#
+    );
+    let projects = leak(format!(
+        r#"{{"oiso": {{}}, "rem": {{"host": "yuhem", "phase": "paused", "notes": "n"}}, {rem2}, "rem3": {{"host": "local", "local_path": null}}, "rem4": {{"host": " yuhem ", "only_task": 1, "phase": "done"}}, "dup": {{"host": "yuhem"}}, "junk": 5, "Bad Name": {{}}}}"#
+    ));
+    let iso_projects = r#"{"isorem": {"host": "yuhem", "visits": 4}, "dup": {"host": "yuhem"}}"#;
+    let mk = |name: &'static str, query: &'static str, body: String| Sc {
+        name,
+        path: "/api/steward/review/where",
+        query,
+        body: leak(body),
+        files: vec![
+            ("steward/projects.json", projects),
+            ("steward/stewards/iso/projects.json", iso_projects),
+            (
+                "steward/stewards/rev/projects.json",
+                r#"{"revx": {"host": "yuhem"}}"#,
+            ),
+        ],
+    };
+    let b = |project: &str, where_: &str, lp: Option<&str>| {
+        let mut m = format!(
+            r#"{{"project": {}, "where": {}"#,
+            Json::from(project).to_compact(),
+            Json::from(where_).to_compact()
+        );
+        if let Some(l) = lp {
+            m += &format!(r#", "local_path": {}"#, Json::from(l).to_compact());
+        }
+        m + "}"
+    };
+    let mut v = vec![
+        mk("rw where geçersiz", "", b("rem", "x", None)),
+        mk("rw where boş", "", b("rem", "", None)),
+        mk(
+            "rw where sayı",
+            "",
+            r#"{"project": "rem", "where": 5}"#.into(),
+        ),
+        mk("rw proje yok", "", b("yok", "ask", None)),
+        mk("rw proje boş", "", b("", "ask", None)),
+        mk("rw yerel proje", "", b("oiso", "ask", None)),
+        mk("rw reviewer projesi", "", b("revx", "ask", None)),
+        mk("rw çakışan ad", "", b("dup", "off", None)),
+        mk("rw ask", "", b("rem", "ask", None)),
+        mk("rw remote", "", b("rem", "remote", None)),
+        mk("rw off boşluklu", "", b(" rem ", " off ", None)),
+        mk("rw local yolsuz", "", b("rem", "local", None)),
+        mk("rw local göreli", "", b("rem", "local", Some("repo"))),
+        mk(
+            "rw local yok",
+            "",
+            b("rem", "local", Some("/nonexistent/zz")),
+        ),
+        mk("rw local git değil", "", b("rem", "local", Some(plain))),
+        mk("rw local git", "", b("rem", "local", Some(git))),
+        mk(
+            "rw local git boşluklu",
+            "",
+            b("rem", "local", Some(&format!("  {git}  "))),
+        ),
+        mk(
+            "rw local git eğik çizgi",
+            "",
+            b("rem", "local", Some(&format!("{git}/"))),
+        ),
+        mk("rw local .git dosya", "", b("rem", "local", Some(gitfile))),
+        mk("rw local kayıtlı", "", b("rem2", "local", None)),
+        mk("rw local boşluk girdi", "", b("rem2", "local", Some("  "))),
+        mk(
+            "rw local sayı yol",
+            "",
+            r#"{"project": "rem", "where": "local", "local_path": 5}"#.into(),
+        ),
+        mk(
+            "rw ask kayıtlı kayıt normalleşir",
+            "",
+            b("rem2", "ask", None),
+        ),
+        mk("rw ask null yol", "", b("rem3", "ask", None)),
+        mk("rw host boşluklu proje", "", b("rem4", "off", None)),
+        mk(
+            "rw iso projesi varsayılandan",
+            "",
+            b("isorem", "remote", None),
+        ),
+        mk(
+            "rw iso projesi iso sorgusu",
+            "steward=iso",
+            b("isorem", "off", None),
+        ),
+        mk(
+            "rw uzak proje reviewer sorgusu",
+            "steward=rev",
+            b("rem", "ask", None),
+        ),
+        mk(
+            "rw brain",
+            "",
+            r#"{"project": "rem", "where": "ask", "actor": "brain"}"#.into(),
+        ),
+        mk("rw gövdesiz", "", "{}".into()),
+        mk(
+            "rw bilinmeyen kimlik",
+            "steward=nope",
+            b("rem", "ask", None),
+        ),
+    ];
+    let mut bad = |name: &'static str, projects: &'static str| {
+        v.push(Sc {
+            name,
+            path: "/api/steward/review/where",
+            query: "",
+            body: leak(b("rem", "ask", None)),
+            files: vec![("steward/projects.json", projects)],
+        });
+    };
+    bad("rw bozuk json", "{bad");
+    bad("rw faz dizi", r#"{"rem": {"host": "yuhem", "phase": [1]}}"#);
+    bad("rw host sayi", r#"{"rem": {"host": 5}}"#);
+    v
+}
+
+fn fresh_where(b: Backend, sc: &Sc) -> Env {
+    let e = env(b);
+    e.write(
+        "settings.json",
+        r#"{"stewards": {"iso": {}, "rev": {"role": "reviewer"}}}"#,
+    );
+    for (rel, data) in &sc.files {
+        e.write(rel, data);
+    }
+    e
+}
+
+#[test]
+fn d_plus_review_where_parity_with_python() {
+    assert!(D_PLUS_PATHS.contains(&"/api/steward/review/where"));
+    let tmp = std::env::temp_dir().join(format!("rw-parity-{}", std::process::id()));
+    let (git, plain, gitfile) = (tmp.join("g"), tmp.join("p"), tmp.join("f"));
+    std::fs::create_dir_all(git.join(".git")).unwrap();
+    std::fs::create_dir_all(&plain).unwrap();
+    std::fs::create_dir_all(&gitfile).unwrap();
+    std::fs::write(gitfile.join(".git"), "gitdir: x").unwrap();
+    let s = |p: &std::path::Path| p.to_string_lossy().into_owned();
+    let scs = where_scenarios(&s(&git), &s(&plain), &s(&gitfile));
+    assert!(scs.len() >= 25);
+    for bk in BACKENDS {
+        for sc in &scs {
+            let (pe, re) = (fresh_where(bk, sc), fresh_where(bk, sc));
+            if WHERE_PY_ONLY.contains(&sc.name) {
+                let strip = |mut m: std::collections::BTreeMap<String, Vec<u8>>| {
+                    m.retain(|k, _| {
+                        !k.ends_with(".lock") && k != "diag.log" && !k.starts_with("claudeops.db")
+                    });
+                    m
+                };
+                let before = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(rust_plus(&re, bk, sc, &[]), None, "{bk:?} {}", sc.name);
+                let after = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(after, before, "{bk:?} {}: yazmamalı", sc.name);
+                continue;
+            }
+            let py = python_plus(&pe, bk, sc, &[]);
+            let rs = rust_plus(&re, bk, sc, &[]);
+            assert_eq!(
+                rs.as_deref(),
+                Some(py.as_str()),
+                "{bk:?} {}: yanıt",
+                sc.name
+            );
+            assert_eq!(
+                state_of(&re, bk),
+                state_of(&pe, bk),
+                "{bk:?} {}: belgeler",
+                sc.name
+            );
+        }
+    }
+    std::fs::remove_dir_all(&tmp).unwrap();
+}
