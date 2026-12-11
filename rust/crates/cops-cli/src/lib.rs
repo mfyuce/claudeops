@@ -18,6 +18,7 @@ pub mod config_cmd;
 pub mod db_cmd;
 pub mod delegate;
 pub mod front;
+pub mod label_cmd;
 pub mod list;
 pub mod memory_backup_cmd;
 pub mod periodic_cmd;
@@ -70,6 +71,8 @@ pub enum Simple {
     MemoryBackup(memory_backup_cmd::MbArgs),
     /// `cleanup-backups [--keep N]` (CLI-4; yalnız dry-run, `--apply` Python'da); değer = keep
     CleanupBackups(i64),
+    /// `label`, `label NAME`, `label --find X`, `label defs` (CLI-2; yazan kipler Python'da)
+    Label(label_cmd::LabelArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -175,6 +178,16 @@ pub fn route(args: &[OsString]) -> Route {
                 ),
             }
         }
+        Some("label") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| label_cmd::parse(&v)) {
+                Some(l) => Route::Simple(Simple::Label(l)),
+                None => Route::Delegate("label: yazan kip ya da Rust'un bilmediği argüman biçimi"),
+            }
+        }
         Some("routing") if args.len() == 2 && args[1] == "show" => {
             Route::Simple(Simple::RoutingShow)
         }
@@ -220,6 +233,11 @@ mod tests {
         ));
         assert!(matches!(
             r(&["cleanup-backups", "--apply"]),
+            Route::Delegate(_)
+        ));
+        assert!(matches!(r(&["label"]), Route::Simple(Simple::Label(_))));
+        assert!(matches!(
+            r(&["label", "x", "+y"]),
             Route::Delegate(_)
         ));
         assert!(matches!(r(&["list"]), Route::List(_)));

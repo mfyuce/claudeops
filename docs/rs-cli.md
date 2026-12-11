@@ -486,6 +486,15 @@ Salt okur komutlar `Route::Simple` ile Rust'a geçer; Rust "kesin" bilmediği he
 - Python'a devir (argv aynen): `--apply` (arşivler + siler; KASITLI taşınmaz), `-h/--help`, kısaltılmış seçenek (`--ap`, `--kee`), `--keep` değeri bu biçim dışı (`+5`, ` 5`, `5_0`, unicode rakam, ondalık, 10+ hane), eksik değer, tanınmayan her argüman, UTF-8 olmayan dosya adı, listeleme ortasında okuma hatası.
 - Dikkat: gerçek ağ/`gh`/`glab` kullanır (Python gibi); `cops-rs` canlıya kurulmaz, `cops` yerine konmaz. `cops-cli` `periodic_cmd.rs`: `ExecError::Unsupported` kolu eklendi (derleme düzeltmesi).
 
+### CLI-2/label (yalnız salt okunur kipler)
+
+| Python | Rust | test | durum |
+|---|---|---|---|
+| `commands/label_cmd.py` `run` (okuma kolları) + `labels.py` `_read_raw`/`definitions`/`assignments`/`labels_of`/`find`/`key_for`/`valid_name`/`SYSTEM` | `src/label_cmd.rs` (`Simple::Label`; Rust hiçbir şey yazmaz) | birim 4 (`accepted_forms`, `everything_else_is_delegated`, `key_for_matches_regex`, `names_and_colors`) + 1 (`json_edge_cases`) + `lib.rs` `routing`; `tests/label.rs` 7: sahte `labels.json` varyantları (yok, boş, bozuk, nesne olmayan kök, yanlış tür, geçersiz ad/renk, sistem etiketi `defs`te, boş liste, Türkçe/emoji desc, 200+ karakter desc, 24+ etiket, CRLF) Python ile stdout+stderr+çıkış kodu bayt eşit, dosya değişmez; devredilen JSON bozuklukları ve kullanım hataları Python ile eşit; yazma kipleri Python'suz çalıştırılınca devir hatası verir ve dosya değişmez | karşılandı |
+
+- Rust: `label`, `label NAME` (`key_for`; yoksa "(etiket yok)"), `label --find ETİKET` (yoksa "(etiket yok: X)", çıkış 1), `label defs`.
+- Python'a devir (argv aynen): `NAME +x -y`, `defs add`, `defs rm`, kullanım hataları, `-h/--help`, `-` ile başlayan/boş/ASCII dışı/denetim karakterli ad, `--find=`, kısaltmalar, fazladan argüman; `labels.json` UTF-8 olmayan, BOM'lu, NaN/Infinity, derinliği >100, yinelenen anahtarlı, yalnız-vekil kaçışlı, >1000 karakterli sayılı, `desc`i dize/null/yok dışı, okunamayan (dizin vb.). Dosya yok ya da kesin geçersiz JSON/nesne olmayan kök = boş depo (Python gibi).
+
 ## `chat-mirror` (8 Ara, TBD#509 (b); yalnız Rust'ta)
 - `cops-rs chat-mirror gdrive:chat-mirror`: gece sohbet yedeği, yerel kopya tutmadan. `chat_sources.default_sources()` + `.ucli/chat` kökleri; seçim `rsync` kuru çalıştırmasıyla (aynı filtreler), `last_ok` damgasından yeni (ctime) düz dosyalar `<uzak>/<makine>/live/` altına `rclone copy` (uzakta silme yok). Adım düşerse damga ilerlemez, çıkış 1. Günlük/damga: `~/.claude/claudeops/backups/chat-mirror/{mirror.log,last_ok}`.
 - Canlıya bağlama birim üzerine yazmayla: `~/.config/systemd/user/claudeops-chat-mirror.service.d/drive.conf` (`ExecStart=` boş satır + `ExecStart=%h/.claude/claudeops/bin/cops-rs chat-mirror gdrive:chat-mirror`), sonra `daemon-reload`. Geri dönüş: dosyayı sil, `daemon-reload` (yerel `rsync` betiği döner). `chat_sources.toml` üzerine yazması burada okunmaz.
