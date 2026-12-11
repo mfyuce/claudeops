@@ -4243,3 +4243,9 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - `cops-providers/src/real/agents.rs`: `get_child/children_of/all_children`, `is_live`, `reserve_child` (kilit altında seq/ad `<üst>_aj<N>`, üst başına 2 canlı, `ReserveError`), `update_child`, `mark_stopped`, prune (durmuş 50). Aynı `ucli_agents.json`+flock. Parite: `g8_agent_reg` ailesi (`parity_real`, harness.py `op_g8_agent_reg`, ~150 vaka Python ile bayt eşit) + `real_fs` eşzamanlılık testi.
 - Bilinen farklar (kapalı yön, yalnız bozuk defter): `seq` i128'e sığmazsa `OverflowError` (`.known()`), `"1_0"` alt çizgili sayı metni `ValueError`, `created` liste/nesne ≥2 eleman `TypeError`. `parents()` ve `reap` taşınmadı.
 - Sıradaki: `cops-ep-agents` planlayıcı (A0 okuma uçları: models/status/result) ya da `reap`; `parent_closed` kancası (#526 cevabını bekler, bağ yok).
+
+## 12 Ara (devamı 6): `cops-ep-agents` A0 okuma uçları
+- Yeni crate `cops-ep-agents` (üye satırı rust/Cargo.toml): `plan_models/plan_status/plan_result`, `dispatch_get` (401 önce, 403 sonra, diğer yol 404), `resolve_caller` (`_agents_caller`), `Reply.body_bytes()` (`json.dumps` baytları), `ask::pending` (yeni küçük modül; 8 MiB sınırı, yalnız normal dosya), `AgentsEnv` + `RealAgentsEnv` (salt okuma). `usage_cost_usd` = `real::ledger::scan_usage`+`cost::write_mult`+`py_round` (belgede "bulunamadı" denen vardı).
+- Parite: `parity_read` ~160 vektör (V1, V3-V8, V12) Python `web_agents.handle_get` ile bayt eşit; V2/401 `web.py`'de, testte gövde sabit. Bilinen fark: Python'da yakalanmayan istisna (bozuk `last_input_at`/`created`) Rust'ta `500 {"ok":false,"error":"internal error"}` (4 vektör).
+- Eksik: K2 `agents.use` kapısı çağıranda; `RealAgentsEnv::from_runtime` canlı kolları testsiz; bağ için copsd `force_proxy` öneki `/api/agents/models,status,result` + `sessions` kapanışı. Bağ YOK.
+- Sıradaki: A1 (`send`/`stop`), A2 (`start`); A3 (`parent_closed`+reaper) #526 cevabıyla.
