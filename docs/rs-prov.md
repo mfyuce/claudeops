@@ -4234,3 +4234,7 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 ## 11 Ara (devamı 3): `RealHost::submit_pending`
 - `tmux_submit_pending` karşılığı `RealHost::submit_pending(ad, metin, tries, wait)` (yalnız metot; `Host` trait'ine EKLENMEDİ çünkü Python yalnız handover yolunda çağırır, web.py 3508). `cops-tmux` `snapshot` + `input_box().typed` + `send_special_key(Enter, RefuseMasked)`; kutu yoksa/okunamazsa/başkasının metniyse tuş YOK, true. Test: kutusuz pane ve olmayan oturum. Dolu kutu yolu (gerçek TUI) sınanmadı.
 - Kalan: `release_quota`/`parent_closed` kancaları, `Host` Y6 parite testi (Python çağrı günlüğü), trust `alive` ölçütü doğrulama. copsd bağı yok.
+
+## 12 Ara (devamı 4): `Hooks::with_ledger`
+- `release_quota` kancası `Hooks::with_ledger(Arc<CostLedger>)` ile gerçek `CostLedger::release`e bağlanır (çağıran bağda kurar). `parent_closed` bilerek enjekte kalır: `web_agents` (ucli çocuk ajan) Rust'a C6c'de taşınır, orada bağlanır. Başka `Host` boşluğu yok; kalan: trust `alive` ölçütü doğrulama, `cli_opts`/`mcp_server` None dışı, copsd bağı (C5a 7 gün temiz olmadan YOK).
+- **Sıradaki:** C5a canlı temizlik süresi dolmadan C5b/C5c bağı yapılamaz; sırada C6c (`/v1`, ucli, agents, orch, io) önkoşulu C5b. Planı oku, `web_agents.parent_closed`/`_stop_children` taşıma tasarımı.

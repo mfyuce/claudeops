@@ -81,6 +81,17 @@ pub struct Hooks {
     pub forget_roster_rows: Option<NameHook>,
 }
 
+impl Hooks {
+    /// `release_quota` = gerçek `CostLedger::release` (başlatma başarısızsa payı hemen geri verir; payı olmayan ad için no-op).
+    /// `parent_closed` bilerek bağlanmaz: `web_agents` (ucli çocuk ajanlar) Rust'a C6c'de taşınınca bağlanır.
+    pub fn with_ledger(ledger: std::sync::Arc<cops_providers::real::ledger::CostLedger>) -> Hooks {
+        Hooks {
+            release_quota: Some(Box::new(move |n| ledger.release(n))),
+            ..Hooks::default()
+        }
+    }
+}
+
 pub struct RealHost<'a> {
     guard_path: Option<PathBuf>,
     lock: Mutex<Option<GuardLock>>,
