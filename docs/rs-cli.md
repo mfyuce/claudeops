@@ -475,6 +475,15 @@ Salt okur komutlar `Route::Simple` ile Rust'a geçer; Rust "kesin" bilmediği he
 - Rust: varsayılan plan, `--dry-run`, `--apply` (`--dry-run` ile birlikteyse dry-run kazanır), `--only AD,AD` / `--only=AD,AD` (yalnız TAM yazılmış seçenek adı; son değer kazanır). Çıktı = `render_prv` + `\n`, çıkış 1 (HATA sayısı > 0) / 0.
 - `--apply` önce yan etkisiz plan turu koşar: `memory_prv` `Unsupported` verirse hiçbir şey yazılmadan Python'a devredilir.
 - Python'a devir (argv aynen): `--mark-public`, `--unmark-public` (ayar yazar), `--legacy-repo`, `-h/--help`, kısaltılmış seçenek (`--app`, `--dry`, `--o`), konumsal/tanınmayan her biçim, `--only` eksik/`-` ile başlayan/kontrol karakterli değer, `settings.json` okunamayan/bozuk/tanınmayan `memory_prv_public` (kayan nokta, liste), `memory_prv`nin `Unsupported` döndürdüğü her durum (okunamayan roster/kaynak, UTF-8 olmayan roster).
+
+### CLI-4 devam: `cleanup-backups` (yalnız salt okunur dry-run)
+
+| Python | Rust | test | durum |
+|---|---|---|---|
+| `commands/cleanup_backups.py` `plan` + `_is_live` + `run` (dry-run) | `src/cleanup_backups_cmd.rs` (`Simple::CleanupBackups`; Rust hiçbir şey yazmaz/silmez) | birim 2 (`accepted_forms`, `everything_else_is_delegated`) + `lib.rs` `routing`; `tests/cleanup_backups.rs` 5: sahte `backups/` (eski/yeni girdi, `chat-mirror`/`.sh`/`.py`, `.tar.gz`, sembolik/bozuk bağ, derin ağaçta yeni dosya, 20000 (canlı değil) ve 20001 (canlı) dosyalı ağaç, eşit mtime, keep 0/1/2/5/1000/-3/007/son değer kazanır, backups yok/boş/dizin değil) Python ile stdout+stderr+çıkış kodu bayt eşit, Rust koşusu ağacı değiştirmez, `--apply` Python'a gider, dry-run Python'suz koşar | karşılandı |
+
+- Rust: `cleanup-backups [--keep N | --keep=N]` (N = isteğe bağlı `-` + en çok 9 ASCII rakam; son değer kazanır). Çıktı: başlık, `[dry-run] <ad>` satırları, "uygulamak için --apply"; çıkış 0.
+- Python'a devir (argv aynen): `--apply` (arşivler + siler; KASITLI taşınmaz), `-h/--help`, kısaltılmış seçenek (`--ap`, `--kee`), `--keep` değeri bu biçim dışı (`+5`, ` 5`, `5_0`, unicode rakam, ondalık, 10+ hane), eksik değer, tanınmayan her argüman, UTF-8 olmayan dosya adı, listeleme ortasında okuma hatası.
 - Dikkat: gerçek ağ/`gh`/`glab` kullanır (Python gibi); `cops-rs` canlıya kurulmaz, `cops` yerine konmaz. `cops-cli` `periodic_cmd.rs`: `ExecError::Unsupported` kolu eklendi (derleme düzeltmesi).
 
 ## `chat-mirror` (8 Ara, TBD#509 (b); yalnız Rust'ta)
