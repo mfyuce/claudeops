@@ -77,8 +77,19 @@ pub struct Hooks {
     pub release_quota: Option<NameHook>,
     /// `web_agents.parent_closed(name)`.
     pub parent_closed: Option<NameHook>,
-    /// adopt'un eklediği roster.tsv + models.tsv satırlarını geri al (`cops-state` `Roster` silme işlevi sunmaz).
+    /// adopt'un eklediği roster.tsv + models.tsv satırlarını geri al (varsayılan: `Roster::remove`).
     pub forget_roster_rows: Option<NameHook>,
+}
+
+impl Hooks {
+    /// `release_quota` = gerçek `CostLedger::release` (başlatma başarısızsa payı hemen geri verir; payı olmayan ad için no-op).
+    /// `parent_closed` bilerek bağlanmaz: `web_agents` (ucli çocuk ajanlar) Rust'a C6c'de taşınınca bağlanır.
+    pub fn with_ledger(ledger: std::sync::Arc<cops_providers::real::ledger::CostLedger>) -> Hooks {
+        Hooks {
+            release_quota: Some(Box::new(move |n| ledger.release(n))),
+            ..Hooks::default()
+        }
+    }
 }
 
 pub struct RealHost<'a> {
@@ -146,6 +157,49 @@ impl<'a> RealHost<'a> {
     }
 
     /// `send_keys` metinle Enter arasındaki bekleme (codex `input_settle_delay`; `send_text` en az kendi yapıştırma beklemesini uygular).
+    /// `tmux_submit_pending(name, text, tries, wait)`: gönderimden sonra metin giriş kutusunda KALDIYSA Enter'ı yeniden bas.
+    /// Yalnız kutudaki yazılı metin KENDİ metnimizse (ilk satırın ilk 24 karakteri ya da `[Pasted text`) tuş gider; kutu yoksa,
+    /// okunamazsa ya da başkasının metniyse HİÇBİR ŞEY gönderilmez. `false` = denemelerden sonra hâlâ gönderilmemiş.
+    pub fn submit_pending(&self, name: &str, text: &str, tries: u32, wait: f64) -> bool {
+        let head: String = text
+            .lines()
+            .map(str::trim)
+            .find(|l| !l.is_empty())
+            .map(|l| l.chars().take(24).collect())
+            .unwrap_or_default();
+        for attempt in 0..=tries {
+            self.clock.sleep(wait);
+            let typed = self
+                .tmux
+                .snapshot(name)
+                .ok()
+                .and_then(|s| cops_tmux::input_box(&s.text))
+                .map(|b| b.typed);
+            let ours = match &typed {
+                Some(t) => t.contains("[Pasted text") || (!head.is_empty() && t.contains(&head)),
+                None => false,
+            };
+            if !ours {
+                return true;
+            }
+            if attempt < tries {
+                if let Err(e) = self
+                    .tmux
+                    .send_special_key(name, "Enter", MaskGuard::RefuseMasked)
+                {
+                    self.note(
+                        "submit_pending_failed",
+                        &[
+                            ("name", Value::from(name)),
+                            ("error", Value::from(format!("{e:?}"))),
+                        ],
+                    );
+                }
+            }
+        }
+        false
+    }
+
     pub fn with_send_settle(mut self, d: Duration) -> Self {
         self.send_settle = d;
         self
@@ -447,7 +501,19 @@ impl Host for RealHost<'_> {
     fn forget_roster_rows(&self, name: &str) {
         match &self.hooks.forget_roster_rows {
             Some(f) => f(name),
-            None => self.unwired("forget_roster_rows", name),
+            None => {
+                use cops_state::roster::{Roster, Tsv};
+                let res = Roster::new(self.docs).lock().and_then(|g| {
+                    g.remove(Tsv::Roster, name)?;
+                    g.remove(Tsv::Models, name)
+                });
+                if let Err(e) = res {
+                    self.note(
+                        "forget_roster_rows_failed",
+                        &[("error", serde_json::json!(e.to_string()))],
+                    );
+                }
+            }
         }
     }
 
@@ -789,6 +855,17 @@ mod tests {
         // pane maskesi bilinmeyen/yok oturuma gönderim reddedilir, panik yok
         h.send_keys("nosuch", "hello");
         h.send_keys("foo", "hello");
+    }
+
+    #[test]
+    fn submit_pending_true_without_input_box_and_never_presses_enter() {
+        let rig = Rig::new("subp");
+        let docs = rig.docs();
+        rig.tm(&["new-session", "-d", "-s", "foo", "sleep 300"]);
+        let h = rig.host(&docs, spawner_ok("new"), clock(), Box::new(|_| true));
+        // giriş kutusu yok (sleep paneli) ve olmayan oturum: kutu bulunamaz => tuş yok, true
+        assert!(h.submit_pending("foo", "merhaba dünya", 3, 1.0));
+        assert!(h.submit_pending("nosuch", "merhaba", 3, 1.0));
     }
 
     #[test]

@@ -107,6 +107,8 @@ fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String,
     let kind = match h.spawn(a) {
         Ok(k) => k,
         Err(e) => {
+            // Python: `with guard_lock` bloğu spawn hatasıyla ÇIKAR (kilit bırakılır), tanılama/kota/yanıt `except`te, kilidin DIŞINDA.
+            h.unlock();
             let out = match e {
                 SpawnErr::Refused(j) => {
                     h.log("start_refused");
@@ -115,7 +117,6 @@ fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String,
                 }
                 SpawnErr::Other(m) => fail(&m),
             };
-            h.unlock();
             return Err(out);
         }
     };
@@ -248,7 +249,9 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
     }
 }
 
-/// new-chat: açılış başarısızsa `forget_instance` (kayıt yetim kalmaz).
+/// new-chat (Python `_new_chat`): `lock` -> `spawn` -> `wait_stable` (güven diyaloğu, erken ölüm izleme, kota `release` YOK) -> `unlock`.
+/// Kilit alınamadı ya da spawn reddedildi/patladı: instance kaydı geri alınır (`forget_instance`); açılmadı (`wait_stable` false):
+/// `newchat_start_failed`, kayıt KALIR (Geçmiş sekmesinden "Devam ettir").
 pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Applied {
     let Some(a) = spawn_args(plan) else {
         return Applied {
@@ -256,14 +259,35 @@ pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Appl
         };
     };
     let name = pair(a, "name");
-    match run_spawn(h, lang, a) {
-        Ok(kind) => Applied {
-            reply: kind_reply_named(&plan.reply, &kind),
-        },
-        Err(j) => {
+    if let Err(m) = h.lock(LOCK_SECS) {
+        h.forget_instance(name);
+        return Applied { reply: fail(&m) };
+    }
+    let kind = match h.spawn(a) {
+        Ok(k) => k,
+        Err(e) => {
+            h.unlock();
             h.forget_instance(name);
-            Applied { reply: j }
+            let reply = match e {
+                SpawnErr::Refused(j) => j,
+                SpawnErr::Other(m) => fail(&m),
+            };
+            return Applied { reply };
         }
+    };
+    let opened = h.wait_stable(name);
+    h.unlock();
+    if !opened {
+        return Applied {
+            reply: crate::err_in(
+                lang,
+                "newchat_start_failed",
+                &[("new_name", name), ("kind", &kind)],
+            ),
+        };
+    }
+    Applied {
+        reply: kind_reply_named(&plan.reply, &kind),
     }
 }
 
@@ -304,9 +328,12 @@ pub fn apply_adopt(h: &dyn Host, lang: &str, plan: &Plan, old_name: &str) -> App
         None => {}
     };
     let dry_res = h.spawn(dry);
+    // Python: `except ValueError` tanılaması, ardından `finally` kota geri verme (sıra: log, release)
+    if matches!(dry_res, Err(SpawnErr::Refused(_))) {
+        h.log("adopt_preflight_refused");
+    }
     h.release_quota(new_name);
     if let Err(SpawnErr::Refused(j)) = dry_res {
-        h.log("adopt_preflight_refused");
         undo(h);
         return Applied { reply: j };
     }

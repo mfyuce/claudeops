@@ -419,6 +419,22 @@ impl RosterGuard<'_> {
         Ok(true)
     }
 
+    /// Satırı SİL (yalnız Rust: adopt geri alma `Undo::Roster`; Python'da karşılığı yok). Tam ad eşleşmesi, ilk satır;
+    /// yorumlu satır da eşleşir. Satır yoksa `false`.
+    pub fn remove(&self, which: Tsv, name: &str) -> io::Result<bool> {
+        let path = self.roster.path(which);
+        let Some(text) = read_text(&path)? else {
+            return Ok(false);
+        };
+        let mut lines: Vec<&str> = text.split_inclusive('\n').collect();
+        let Some((i, _, _)) = find_line(&lines, name) else {
+            return Ok(false);
+        };
+        lines.remove(i);
+        self.write(&path, &lines.concat())?;
+        Ok(true)
+    }
+
     /// `_toggle_comment`: satırın `#` durumunu ayarla. Satır yoksa `false`.
     pub fn set_active(&self, which: Tsv, name: &str, active: bool) -> io::Result<bool> {
         self.edit_line(which, name, |_, bare| {

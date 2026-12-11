@@ -271,3 +271,22 @@ fn instances_dual_shadow() {
         );
     }
 }
+
+/// `Roster::remove` (yalnız Rust, adopt geri alma): tam ad, yalnız ilk eşleşme, yorumlu satır dahil; ön ek eşleşmez.
+#[test]
+fn remove_exact_name_only() {
+    let e = Env::new();
+    let docs = e.docs(Backend::Files);
+    let g = Roster::new(&docs).lock().unwrap();
+    g.append(Tsv::Roster, &["foo", "/x"]).unwrap();
+    g.append(Tsv::Roster, &["foobar", "/y"]).unwrap();
+    g.append(Tsv::Roster, &["baz", "/z"]).unwrap();
+    assert!(g.set_active(Tsv::Roster, "baz", false).unwrap());
+    assert!(g.remove(Tsv::Roster, "foo").unwrap());
+    assert!(g.remove(Tsv::Roster, "baz").unwrap());
+    assert!(!g.remove(Tsv::Roster, "foo").unwrap());
+    assert!(!g.remove(Tsv::Models, "foo").unwrap());
+    drop(g);
+    let text = std::fs::read_to_string(e.dir().roster_tsv()).unwrap();
+    assert_eq!(text, "foobar\t/y\n");
+}
