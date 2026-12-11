@@ -403,3 +403,16 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   `by=""` olduğu için uç `export_sensitive`/`body_sensitive` (steward_advance) yoluna girmez; uzak proje (`_export_remote`, `RemoteReviewDriver`) her hâlde Python'da kalır.
 - **Önkoşul (sıradaki iş):** önce `project_cwd` çözücüsünün Rust eşi (fleet + instances + tarama sırası, Python parite testiyle) ayrı dilim olarak; sonra `review/export` bu bölümdeki listeyle.
   Anahtar `front_steward_post_local` KAPALI; kod, test ve Python'a dokunulmadı.
+
+## 26. D+ beşinci ve altıncı uç: `note`, `project/remove` (rsstew)
+
+- `post::handle_plus` iki yol daha üstlenir (`D_PLUS_PATHS` 6 yol; `StewardPostHook` otomatik alır, anahtar `front_steward_post_local` KAPALI). Kimlik `resolve_sid` (gövde `steward` / sorgu).
+- `note` = `http_note`: ad `project` doğruysa o, değilse `name` (`str(x or "")`, strip); metin strip. `valid_name` ya da boş metin -> `project and text are required`; kimliğin `projects.json`unda nesne kaydı yok -> `not a steward project`
+  (kilitsiz, yazımsız). Sonra `upsert_project(notes=...)` taklidi: `.ownership.lock` + `<kök>/.lock`, başka (reviewer olmayan) kimlikte aynı ad kontrolü, tüm kayıtlar `normalize_project` ile yeniden yazılır,
+  hedefe `notes` (ilk 4000 KARAKTER) + `updated_at`; günlük `note` (`name`, `chars` = kırpılmamış karakter sayısı). Sayı/liste/bool metin Python `str()` eşiyle.
+- `project/remove` = `http_project_remove` (`brain` reddi: `brain cannot remove a project`) -> `remove_project`: kilitler OKUMADAN önce alınır (kayıt yoksa da `.lock` dosyaları oluşur; parite bunu yakaladı), kayıt yoksa
+  `not a project of steward <sid>: <repr(ad)>` (`pycompat::repr_str`), varsa silinir, kalanlar yeniden yazılır, günlük `project_remove` (`name`, `source` boşsa `ui`). Oturuma/roster'a dokunmaz (Python da dokunmaz).
+- **Python'a bırakılanlar (`None`, yazım yok):** bilinmeyen kimlik, bozuk/sayı-güvensiz `projects.json`, kilit zaman aşımı, kilit altında kaybolan kayıt, yeniden yazımda Python'un farklı çevireceği alan türleri
+  (`normalize_project` `None`), ve yalnız `note`: sahip kimlik reviewer (`ReviewerRefused`), aynı ad başka kimlikte (`OwnedElsewhere`). `project/remove` reviewer/çakışma denetimi yapmaz (Python da yapmaz).
+- Python'da bulunan, DEĞİŞTİRİLMEYEN gözlem: `http_note` yeni kayıt yolunu (kilit altında kayıt kaybolursa `upsert_project` yeni proje açar, `must_exist` verilmiyor) yarışta kullanabilir; Rust bu durumda Python'a bırakır.
+- Test: `tests/post_d.rs` `d_plus_note_and_project_remove_parity_with_python` (56 senaryo x 3 kip; 6'sı Python'a bırakılan: yanıt + belgeler + `.lock` varlığı + günlük bayt bayt). ~6 dk.
