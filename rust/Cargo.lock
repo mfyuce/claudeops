@@ -329,9 +329,11 @@ dependencies = [
  "cops-ep-registry",
  "cops-ep-term",
  "cops-procscan",
+ "cops-providers",
  "cops-state",
  "cops-tmux",
  "libc",
+ "serde_json",
  "tempfile",
 ]
 
