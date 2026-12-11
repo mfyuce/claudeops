@@ -25,7 +25,11 @@ use cops_state::pycompat::strip;
 use cops_state::{Json, Map};
 use std::collections::BTreeMap;
 
+pub mod compare;
+pub mod fresh;
+pub mod metrics;
 pub mod real_env;
+mod scan;
 
 pub use cops_ep_agents::Reply;
 
@@ -81,6 +85,22 @@ pub trait UcliEnv {
     fn list_chat_sessions(&self, cwd: &str) -> Result<Vec<String>, Raised>;
     /// `UcliIoProvider.history(cwd, session)` (`read_chat_history`; bozuk/okunamaz = None).
     fn chat_history(&self, cwd: &str, session: &str) -> Option<Vec<ChatTurn>>;
+    /// `os.environ.get(name)`.
+    fn env_var(&self, name: &str) -> Option<String>;
+    /// `os.path.expanduser("~")`.
+    fn home_dir(&self) -> String;
+    /// Depo `bin/` dizini (`ucli_freshness._DEFAULT_BIN`in dizini).
+    fn bin_dir(&self) -> String;
+    /// `open(path, encoding="utf-8").read()`: `Ok(None)` = `OSError` (yok/okunamaz); UTF-8 olmayan = `UnicodeDecodeError`.
+    fn read_info(&self, path: &str) -> Result<Option<String>, Raised>;
+    /// `ucli_freshness._git(src, *args)`: `git -C src ...` 10 sn; çıkış 0 ise kırpılmış stdout, aksi `None`.
+    fn git(&self, src: &str, args: &[&str]) -> Option<String>;
+    /// `ucli_metrics.query` satırları (artan `ts`); DB yok/hata = boş.
+    fn metrics_samples(&self, name: &str, since: f64, limit: i64) -> Vec<metrics::Row>;
+    /// `ucli_metrics.list_sessions`: `(name, last_ts, n)`.
+    fn metrics_sessions(&self) -> Vec<(Json, Json, Json)>;
+    /// `ucli_compare.compare` girdileri.
+    fn compare_files(&self, since: f64) -> Result<Vec<compare::FileRow>, Raised>;
 }
 
 /// Planlayıcı bağlamı.
@@ -96,11 +116,11 @@ pub(crate) fn obj(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(m)
 }
 
-fn ok_reply(body: Json) -> Reply {
+pub(crate) fn ok_reply(body: Json) -> Reply {
     Reply { body, status: 200 }
 }
 
-fn raised(_r: Raised) -> Reply {
+pub(crate) fn raised(_r: Raised) -> Reply {
     Reply {
         body: obj(vec![
             ("ok", Json::Bool(false)),
@@ -144,7 +164,7 @@ pub(crate) fn to_py(v: &Json) -> Py {
 }
 
 /// `(parse_qs(sorgu).get(ad) or [""])[0]`.
-fn q(raw_query: &str, name: &str) -> String {
+pub(crate) fn q(raw_query: &str, name: &str) -> String {
     cops_auth::query_param(raw_query, name).unwrap_or_default()
 }
 
@@ -524,7 +544,12 @@ pub fn plan_io_history(ctx: &Ctx<'_>, raw_query: &str) -> Reply {
 // -- yönlendirme -----------------------------------------------------------------------------------------------------
 
 /// Bu crate'in GET yolları (`do_GET` dallarının alt kümesi).
-pub const GET_PATHS: [&str; 8] = [
+pub const GET_PATHS: [&str; 13] = [
+    "/api/ucli/metrics",
+    "/api/ucli/metrics/sessions",
+    "/api/ucli/compare",
+    "/api/ucli/freshness",
+    "/api/uzakgoz/freshness",
     "/api/ucli/service-models",
     "/api/ucli/approvals",
     "/api/ucli/checks",
@@ -547,6 +572,11 @@ pub fn dispatch_get(ctx: &Ctx<'_>, path: &str, raw_query: &str, viewer: &Viewer)
         "/api/io/providers" => plan_io_providers(),
         "/api/io/sessions" => plan_io_sessions(ctx, raw_query),
         "/api/io/history" => plan_io_history(ctx, raw_query),
+        "/api/ucli/metrics" => metrics::plan_metrics(ctx, raw_query),
+        "/api/ucli/metrics/sessions" => metrics::plan_metrics_sessions(ctx),
+        "/api/ucli/compare" => compare::plan_compare(ctx, raw_query),
+        "/api/ucli/freshness" => fresh::plan_freshness(ctx),
+        "/api/uzakgoz/freshness" => fresh::plan_uzakgoz_freshness(ctx),
         _ => return None,
     })
 }

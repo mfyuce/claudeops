@@ -442,7 +442,9 @@ dependencies = [
  "cops-ep-agents",
  "cops-ep-state",
  "cops-providers",
+ "cops-review-core",
  "cops-state",
+ "rusqlite",
  "serde_json",
  "tempfile",
 ]
