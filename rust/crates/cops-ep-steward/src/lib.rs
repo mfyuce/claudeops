@@ -13,6 +13,7 @@ pub mod log;
 pub mod logwrite;
 pub mod post;
 pub mod posthook;
+pub mod projdir;
 pub mod quota;
 pub mod resolver;
 pub mod review;

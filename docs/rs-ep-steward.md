@@ -403,6 +403,7 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   `by=""` olduğu için uç `export_sensitive`/`body_sensitive` (steward_advance) yoluna girmez; uzak proje (`_export_remote`, `RemoteReviewDriver`) her hâlde Python'da kalır.
 - **Önkoşul (sıradaki iş):** önce `project_cwd` çözücüsünün Rust eşi (fleet + instances + tarama sırası, Python parite testiyle) ayrı dilim olarak; sonra `review/export` bu bölümdeki listeyle.
   Anahtar `front_steward_post_local` KAPALI; kod, test ve Python'a dokunulmadı.
+- **Güncelleme (§27):** çözücü HAZIR (`projdir::project_cwd`/`project_cli`, parite testli); `review/export` sıradaki dilim, bu bölümün ek yüzey listesiyle.
 
 ## 26. D+ beşinci ve altıncı uç: `note`, `project/remove` (rsstew)
 
@@ -416,3 +417,18 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   (`normalize_project` `None`), ve yalnız `note`: sahip kimlik reviewer (`ReviewerRefused`), aynı ad başka kimlikte (`OwnedElsewhere`). `project/remove` reviewer/çakışma denetimi yapmaz (Python da yapmaz).
 - Python'da bulunan, DEĞİŞTİRİLMEYEN gözlem: `http_note` yeni kayıt yolunu (kilit altında kayıt kaybolursa `upsert_project` yeni proje açar, `must_exist` verilmiyor) yarışta kullanabilir; Rust bu durumda Python'a bırakır.
 - Test: `tests/post_d.rs` `d_plus_note_and_project_remove_parity_with_python` (56 senaryo x 3 kip; 6'sı Python'a bırakılan: yanıt + belgeler + `.lock` varlığı + günlük bayt bayt). ~6 dk.
+
+## 27. Proje klasörü / CLI çözücüsü (rsstew; `copsd`e BAĞLI DEĞİL, anahtar yok)
+
+- Kod: `crates/cops-ep-steward/src/projdir.rs` (yeni; `cops-steward-core`a bağlanmaz), `resolver.rs`e yalnız `pub(crate) name_host` eklendi (`_name_host` eşi, varsayılan kimliğin dünyasıyla GLOBAL çözüm). Test: `tests/projdir.rs`.
+- İmza (çağıran dış dünyayı TEMBEL kapanışla verir, `resolver::live_resolver` kalıbı; kapanış `None` = bilgi alınamadı = sonuç `None` = Python'a):
+  `project_cwd(docs, name, fleet: FnOnce() -> Option<Fleet>, live: FnOnce() -> Option<Vec<LiveCwd>>) -> Option<String>` ve `project_cli(docs, name, fleet) -> Option<String>`;
+  `Fleet = IndexMap<String, cops_state::roster::Project>`, `LiveCwd {name, cwd}` = `find_sessions(measure_cpu=False)` satırından yalnız iki alan (sıra korunur); `live_fleet(&docs)` gerçek roster+models okuyucusu (`Roster::fleet_status`).
+  `sid` parametresi YOK: Python `_name_host` her zaman `default` dünyasına bakar. `Some("")` Python'un `""`udur; `None` hiçbir zaman "boş" demek değildir.
+- Sıra (Python ile aynı, tembel): uzak host'lu ad -> `""` (fleet/tarama ÇAĞRILMAZ); fleet `cwd` (dolu) -> instance `cwd` (dolu) -> canlı tarama (ad eşit VE cwd dolu, ilk eşleşme) -> `""`.
+  `project_cli`: fleet `cli` (PROVIDERS içinde) -> instance `cli` (PROVIDERS içinde) -> `claude`; uzak ad ayrımı YOK, tarama YOK.
+- Python'a bırakılanlar (`None`): `\n` içeren ad; `fleet_status`/tarama alınamadı (Python istisnayı yukarı taşırdı); `_name_host` için okunamayan/bozuk ayar ya da `projects.json`/`services.json`/`state.json`; dize olmayan DOĞRU DEĞERLİ instance `cwd` (Python onu aynen döndürür);
+  hashlenemeyen (liste/nesne) instance `cli` (Python `TypeError`). Sayı/bool/null/boş `cwd`/`cli` Python gibi "yok" sayılır. Bozuk `instances.json` Python gibi boş okunur (yutulur).
+- Parite (`tests/projdir.rs`, 7 dünya x 3 kip, ~74 sorgu x iki işlev): Python tarafı gerçek `_project_cwd`/`_project_cli`, GERÇEK `web._fleet_status` (roster+models dosyaları), `find_sessions` sahte; uzak/`local`/çakışmalı host, fleet cwd normpath/boş/yinelenen satır/kapalı/emekli, instance cwd/cli türleri (str/boş/0/null/[]/5/liste/nesne), yalnız canlı (boş cwd atlama, ilk eşleşme), boş/unicode ad, bozuk `instances.json`, yanlış şekilli belge, boş durum, `fleet_status` hatası, tarama hatası, bozuk ayar/`projects.json`. Kural: Rust `Some` ise Python ile BİREBİR; `None` yalnız işaretli durumda ya da Python hata verdiğinde. Tembellik ayrı testte (kapanış sayaçları). Dizine yazmaz.
+- Python'da hata bulunmadı, Python'a dokunulmadı. Bilinen sınır: Rust `Instances::load` önbelleği ve `Roster::fleet_status` canlıda ayrı süreçte okunur (copsd); `review/export` bağlandığında çözücü sonucu ile Python'un `_act("fleet_status")` (panel süreci) aynı dosyalara bakar, ama Python'un yazıcı-oturum anlık (bellek içi) durumu yoktur: `fleet_status` tamamen dosya tabanlıdır, fark beklenmez.
+- Sıradaki: `review/export` (§25 ek yüzey listesi) bu çözücüyü kullanır.

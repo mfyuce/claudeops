@@ -488,3 +488,16 @@ pub(crate) fn owners_hosts(
     let w = build_world(docs, sid)?;
     Some((w.owners, w.hosts))
 }
+
+/// `web_steward._name_host(name)`: ad (varsayılan kimliğin dünyasında, GLOBAL çözümle) uzak host'lu bir projeye çözülüyorsa host'u,
+/// değilse `""` (yerel). Python bozuk ayarda `""` yutar; burada okunamayan her şey `None` = Python'a.
+pub(crate) fn name_host(docs: &StateDocs, name: &str) -> Option<String> {
+    if name.contains('\n') {
+        return None;
+    }
+    let w = build_world(docs, "default")?;
+    Some(match w.resolve(name) {
+        (Kind::Project, key) => w.hosts.get(&key).cloned().unwrap_or_default(),
+        _ => String::new(),
+    })
+}
