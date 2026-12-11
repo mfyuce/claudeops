@@ -2,11 +2,15 @@
 //! parite (yanıt + proje klasöründeki hedef dosyalar (+ izinleri) + `findings.json` + günlük + dual/db satırları). Her senaryo iki
 //! ayrı geçici dünyada (Python / Rust) koşar: dünya = durum dizini + gerçek `git` depoları (ağ yok); mutlak yollar `<R>`a
 //! normalleştirilir. Her şey `TestEnv` kökünde; Rust yanıtındaki her yolun o kökün altında olduğu, geçici dosya kalmadığı denetlenir.
-//! Python tarafı: `fleet_status` GERÇEK (`web._fleet_status`), canlı süreç taraması BOŞ (Rust bunu bilemez: canlıya düşen ad `None`).
+//! Python tarafı: `fleet_status` GERÇEK (`web._fleet_status`), canlı süreç taraması varsayılan BOŞ (Rust tarama kurulu değilse bunu
+//! bilemez: canlıya düşen ad `None`). `live` dolu senaryolarda (§29) tarama GERÇEK: dünyaya özgü `claude --remote-control <ad>` argv'li
+//! uyku süreçleri (sırayla Python dünyasında, sonra Rust dünyasında; test sonunda öldürülür) hem Python `find_sessions` hem Rust
+//! `live_scan` tarafından gerçek `/proc`ta görülür; makinedeki diğer oturumlar ad eşleşmediği için sonucu etkilemez.
 mod common;
 use common::*;
 use cops_ep_state::pyjson;
-use cops_ep_steward::post::{handle_plus, Clock, D_PLUS_PATHS};
+use cops_ep_steward::post::{handle_plus_scan, Clock, D_PLUS_PATHS};
+use cops_procscan::Config;
 use cops_state::{Backend, Json, Map, StateDocs};
 use std::collections::BTreeMap;
 use std::path::Path;
@@ -37,7 +41,8 @@ _real = time.strftime
 time.strftime = lambda fmt, t=None: _real(fmt, time.gmtime(1800000000))
 sw._new_id = lambda p: p + '20270115_080000_abcd'
 ws._ACTIONS['fleet_status'] = web._fleet_status
-ws.find_sessions = lambda measure_cpu=True, **kw: []
+if not os.environ.get('EXPORT_LIVE'):
+    ws.find_sessions = lambda measure_cpu=True, **kw: []
 for r in json.loads(sys.stdin.read()):
     try:
         print(json.dumps({'resp': ws.http_post(r['path'], r['body'], parse_qs(r['query']))}))
@@ -61,6 +66,8 @@ struct Sc {
     reqs: Vec<Req>,
     setup: Box<dyn Fn(&Env)>,
     expect: Expect,
+    /// Gerçek canlı tarama senaryosu: (süreç adı, `<R>/proj/<dizin>` = cwd). Boş = tarama yok/boş.
+    live: Vec<(String, &'static str)>,
 }
 
 // ── dünya kurma yardımcıları ────────────────────────────────────────────────────────────────────────────────────────────
@@ -214,6 +221,20 @@ fn same(name: &'static str, reqs: Vec<Req>, setup: impl Fn(&Env) + 'static) -> S
         reqs,
         setup: Box::new(setup),
         expect: Expect::Same,
+        live: vec![],
+    }
+}
+
+/// [`same`] + gerçek canlı tarama: `live` süreçleri iki dünyada da (sırayla) ayakta tutulur.
+fn same_live(
+    name: &'static str,
+    live: Vec<(String, &'static str)>,
+    reqs: Vec<Req>,
+    setup: impl Fn(&Env) + 'static,
+) -> Sc {
+    Sc {
+        live,
+        ..same(name, reqs, setup)
     }
 }
 
@@ -223,6 +244,7 @@ fn defer(name: &'static str, py_ok: bool, reqs: Vec<Req>, setup: impl Fn(&Env) +
         reqs,
         setup: Box::new(setup),
         expect: Expect::Defer { py_ok },
+        live: vec![],
     }
 }
 
@@ -779,6 +801,172 @@ fn scenarios() -> Vec<Sc> {
         },
     ));
 
+    // ── yalnız canlı taramanın bulabildiği proje (§29): fleet/instances'ta YOK, gerçek `claude --remote-control` süreci ─────────
+    // Ad süreç başına benzersiz (makinedeki gerçek oturumlarla çakışmasın); `valid_name` uyumlu.
+    let lname = |b: &str| format!("{b}{}", std::process::id());
+    let (lo, lx, lz) = (lname("lsonly"), lname("lsother"), lname("lsdecoy"));
+    {
+        let (lo, body) = (lo.clone(), format!(r#"{{"project": "{}"}}"#, lo));
+        v.push(same_live(
+            "yalnız canlı tarama: proje klasörü",
+            vec![(lo.clone(), "scanonly")],
+            vec![req(&body), req(&body)],
+            move |e| {
+                repo(
+                    &pdir(e, "scanonly"),
+                    &[
+                        ("a.py", "def alpha():\n    pass\n"),
+                        ("TODO.md", "# T\n\n- [ ] eski\n"),
+                    ],
+                    OLD_COMMIT,
+                );
+                let rf = report(e, &lo);
+                let rows = [
+                    (
+                        "r1",
+                        f(&lo, "approved", "high", "a.py:1", "`alpha` eksik", "g", &rf),
+                    ),
+                    (
+                        "r2",
+                        f(
+                            &lo,
+                            "approved",
+                            "low",
+                            "a.py:2",
+                            "`yokOlan` kayıp",
+                            "g",
+                            &rf,
+                        ),
+                    ),
+                    (
+                        "r3",
+                        f(&lo, "verified", "low", "a.py:3", "onaysız", "g", &rf),
+                    ),
+                ];
+                base(e, &[], &[], &doc(&rows));
+            },
+        ));
+    }
+    {
+        let (lo, body) = (
+            lo.clone(),
+            format!(r#"{{"project": "{}", "kind": "tbd"}}"#, lo),
+        );
+        v.push(same_live(
+            "yalnız canlı tarama: kind tbd, hedef dosya yok",
+            vec![(lo.clone(), "scanonly")],
+            vec![req(&body)],
+            move |e| {
+                repo(
+                    &pdir(e, "scanonly"),
+                    &[("a.py", "def alpha():\n    pass\n")],
+                    OLD_COMMIT,
+                );
+                let rf = report(e, &lo);
+                let rows = [(
+                    "r1",
+                    f(&lo, "approved", "high", "a.py:1", "`alpha` karar", "g", &rf),
+                )];
+                base(e, &[], &[], &doc(&rows));
+            },
+        ));
+    }
+    {
+        // süreç var ama AD başka: canlı taramada çözülemez -> "project folder not found" (Python ile aynı; Rust cevaplar)
+        let (lo, lz, body) = (
+            lo.clone(),
+            lz.clone(),
+            format!(r#"{{"project": "{}"}}"#, lo),
+        );
+        v.push(same_live(
+            "canlı tarama kurulu, ad eşleşmez: klasör yok",
+            vec![(lz, "scanonly")],
+            vec![req(&body)],
+            move |e| {
+                repo(&pdir(e, "scanonly"), &[("a.py", "x\n")], OLD_COMMIT);
+                base(e, &[], &[], &doc(&[]));
+                let _ = &lo;
+            },
+        ));
+    }
+    {
+        // proje instances'ta; `where` önekindeki BAŞKA proje yalnız canlıda görünür: kendi deposuna yazılır, kendi deposu eskimiş bulgu
+        let (lx, body) = (lx.clone(), r#"{"project": "proj"}"#);
+        v.push(same_live(
+            "where öneki: yalnız canlı tarama bulur",
+            vec![(lx.clone(), "other")],
+            vec![req(body)],
+            move |e| {
+                repo(&pdir(e, "proj"), &[("a.py", "x\n")], OLD_COMMIT);
+                repo(
+                    &pdir(e, "other"),
+                    &[("py/b.py", "def beta():\n    pass\n")],
+                    OLD_COMMIT,
+                );
+                let rows = [
+                    row(
+                        "r1",
+                        e,
+                        "approved",
+                        "`beta` kayıp",
+                        &format!("{lx}/py/b.py:1"),
+                    ),
+                    row(
+                        "r2",
+                        e,
+                        "approved",
+                        "`gamma` yok",
+                        &format!("{lx}/py/b.py:2"),
+                    ),
+                    row("r3", e, "approved", "kendi", "a.py:1"),
+                ];
+                base(e, &[("proj", "proj")], &[], &doc(&rows));
+            },
+        ));
+    }
+    {
+        // tarama kurulu, önek HİÇBİR yerde yok: depo çözülemez (Defer değil, Python ile aynı hata yanıtı)
+        let lz = lz.clone();
+        v.push(same_live(
+            "where öneki bilinmeyen proje, tarama kurulu",
+            vec![(lz, "decoy")],
+            vec![req(r#"{"project": "proj"}"#)],
+            |e| {
+                repo(&pdir(e, "proj"), &[("a.py", "x\n")], OLD_COMMIT);
+                repo(&pdir(e, "decoy"), &[("a.py", "x\n")], OLD_COMMIT);
+                let rows = [row("r1", e, "approved", "kendi", "bilinmeyenx/b.py:1")];
+                base(e, &[("proj", "proj")], &[], &doc(&rows));
+            },
+        ));
+    }
+    {
+        // instances ve canlı tarama AYNI adı verir: instances kazanır (tarama çağrılmaz); canlı sürecin cwd'si başka klasör
+        let (lo, body) = (lo.clone(), format!(r#"{{"project": "{}"}}"#, lo));
+        v.push(same_live(
+            "instances canlı taramadan önce gelir",
+            vec![(lo.clone(), "decoy")],
+            vec![req(&body)],
+            move |e| {
+                repo(
+                    &pdir(e, "scanonly"),
+                    &[("a.py", "def alpha():\n    pass\n")],
+                    OLD_COMMIT,
+                );
+                repo(
+                    &pdir(e, "decoy"),
+                    &[("a.py", "def alpha():\n    pass\n")],
+                    OLD_COMMIT,
+                );
+                let rf = report(e, &lo);
+                let rows = [(
+                    "r1",
+                    f(&lo, "approved", "high", "a.py:1", "`alpha` x", "g", &rf),
+                )];
+                base(e, &[(lo.as_str(), "scanonly")], &[], &doc(&rows));
+            },
+        ));
+    }
+
     // ── bozuk/beklenmeyen depo ──────────────────────────────────────────────────────────────────────────────────────
     v.push(defer("bozuk findings.json", true, vec![req(proj)], |e| {
         simple_world(e, &[], &[]);
@@ -878,7 +1066,12 @@ fn python(e: &Env, b: Backend, sc: &Sc) -> Vec<Json> {
             })
             .collect(),
     );
-    let (ok, out, err) = e.py_try(mode(b), PY, &reqs.to_compact(), &[]);
+    let extra: &[(&str, &Path)] = if sc.live.is_empty() {
+        &[]
+    } else {
+        &[("EXPORT_LIVE", Path::new("1"))]
+    };
+    let (ok, out, err) = e.py_try(mode(b), PY, &reqs.to_compact(), extra);
     assert!(ok, "python süreci düştü ({}):\n{err}", sc.name);
     out.lines().map(|l| Json::parse(l).unwrap()).collect()
 }
@@ -886,11 +1079,13 @@ fn python(e: &Env, b: Backend, sc: &Sc) -> Vec<Json> {
 fn rust(e: &Env, b: Backend, sc: &Sc) -> Vec<Option<String>> {
     let docs = StateDocs::isolated(e.dir(), Some(b), "");
     let resolve = |_: &str, n: &str| Some(n.to_string());
+    let cfg = Config::for_dirs(&e.home, &e.state);
+    let scan = (!sc.live.is_empty()).then_some(&cfg);
     sc.reqs
         .iter()
         .map(|r| {
             let body = Json::parse(&r.body).unwrap();
-            handle_plus(&docs, EXPORT, r.query, &body, &clock(), &resolve)
+            handle_plus_scan(&docs, EXPORT, r.query, &body, &clock(), &resolve, scan)
                 .map(|v| pyjson::dumps(&v))
         })
         .collect()
@@ -901,6 +1096,14 @@ fn no_stray_tmp(root: &Path, ctx: &str) {
     for k in world(root).keys() {
         assert!(!k.ends_with(".tmp"), "{ctx}: geçici dosya kaldı: {k}");
     }
+}
+
+/// Senaryonun canlı süreçleri (cwd = dünyanın `proj/<dizin>`i); düşünce yalnız bu çocuklar öldürülür.
+fn spawn_live(e: &Env, sc: &Sc) -> Vec<Sleeper> {
+    sc.live
+        .iter()
+        .map(|(name, dir)| Sleeper::spawn(name, &pdir(e, dir)))
+        .collect()
 }
 
 fn restore_perms(root: &Path) {
@@ -925,9 +1128,16 @@ fn review_export_parity_with_python() {
             (sc.setup)(&re);
             match sc.expect {
                 Expect::Same => {
-                    let py = python(&pe, b, sc);
+                    // canlı süreçler dünya başına SIRAYLA ayakta (iki dünyada aynı adlı iki süreç Python'a çift eşleşme verirdi)
+                    let py = {
+                        let _live = spawn_live(&pe, sc);
+                        python(&pe, b, sc)
+                    };
                     restore_perms(&pe.root);
-                    let rs = rust(&re, b, sc);
+                    let rs = {
+                        let _live = spawn_live(&re, sc);
+                        rust(&re, b, sc)
+                    };
                     restore_perms(&re.root);
                     assert_eq!(py.len(), rs.len(), "{ctx}");
                     for (i, (p, r)) in py.iter().zip(&rs).enumerate() {
@@ -1026,4 +1236,43 @@ fn review_export_parity_with_python() {
     }
     eprintln!("review_export: same={same_n} defer={defer_n} ok_responses={ok_n}");
     assert!(ok_n >= 60, "başarılı yanıt az: {ok_n}");
+}
+
+/// Tarama kurulu değilse ya da `/proc` listelenemezse yalnız-canlı proje Python'a bırakılır ve hiçbir şey yazılmaz.
+#[test]
+fn live_only_project_defers_without_working_scan() {
+    let e = env(Backend::Files);
+    let name = format!("lsdefer{}", std::process::id());
+    repo(
+        &pdir(&e, "scanonly"),
+        &[("a.py", "def alpha():\n    pass\n")],
+        OLD_COMMIT,
+    );
+    let rf = report(&e, &name);
+    let rows = [(
+        "r1",
+        f(&name, "approved", "high", "a.py:1", "`alpha` x", "g", &rf),
+    )];
+    base(&e, &[], &[], &doc(&rows));
+    let docs = StateDocs::isolated(e.dir(), Some(Backend::Files), "");
+    let resolve = |_: &str, n: &str| Some(n.to_string());
+    let body = Json::parse(&format!(r#"{{"project": "{name}"}}"#)).unwrap();
+    let before = world(&e.root);
+    let run = |scan: Option<&Config>| {
+        handle_plus_scan(
+            &docs,
+            EXPORT,
+            "steward=rev",
+            &body,
+            &clock(),
+            &resolve,
+            scan,
+        )
+    };
+    assert!(run(None).is_none(), "tarama kurulu değil: Python'a");
+    let mut cfg = Config::for_dirs(&e.home, &e.state);
+    cfg.proc_root = e.root.join("yok-proc");
+    assert!(run(Some(&cfg)).is_none(), "/proc listelenemedi: Python'a");
+    assert_eq!(world(&e.root), before, "Python'a bırakırken yazdı");
+    no_stray_tmp(&e.root, "defer");
 }

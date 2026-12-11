@@ -13,7 +13,7 @@
 use super::{brain, s, Cx};
 use crate::digests::redaction_matches_python;
 use crate::exportio::{self, strs, WritePath};
-use crate::projdir::{live_fleet, project_cwd};
+use crate::projdir::{live_fleet, live_scan, project_cwd, LiveCwd};
 use crate::store;
 use cops_ep_state::badge::valid_name;
 use cops_review_core::export as rx;
@@ -89,6 +89,14 @@ struct Plan {
 }
 
 impl Cx<'_> {
+    /// `project_cwd` dördüncü kaynağı: kurulu taramadan ([`live_scan`]), yoksa bilinmiyor (`None` = Python'a).
+    fn live(&self) -> Box<dyn FnOnce() -> Option<Vec<LiveCwd>> + '_> {
+        match self.scan {
+            Some(cfg) => Box::new(live_scan(cfg)),
+            None => Box::new(|| None),
+        }
+    }
+
     /// `http_review_export`. `None` = Python'a (hiçbir şey yazılmadı).
     pub(super) fn review_export(&self, data: &Map) -> Option<Json> {
         if let Some(d) = brain(data, "export review findings") {
@@ -129,8 +137,8 @@ impl Cx<'_> {
         if hosts.contains_key(&project) {
             return None; // `_export_remote`: uzak sürücü, her hâlde Python
         }
-        // `project_cwd(project)`: fleet + instances; canlı süreç taraması burada YOK (bilinmiyorsa Python'a)
-        let cwd = project_cwd(self.docs, &project, live_fleet(self.docs), || None)?;
+        // `project_cwd(project)`: fleet + instances + canlı süreç taraması (tarama kurulu değilse ya da düştüyse Python'a)
+        let cwd = project_cwd(self.docs, &project, live_fleet(self.docs), self.live())?;
         if cwd.is_empty() || !std::fs::metadata(&cwd).is_ok_and(|m| m.is_dir()) {
             if !cwd.is_empty() && !cwd.starts_with('/') {
                 return None;
@@ -187,7 +195,7 @@ impl Cx<'_> {
         // hedef kök çözücüsü: başka proje klasörleri (`claudeops/...` öneki) Python'un `project_cwd`i gibi çözülür; belirsizlik = None
         let failed = Cell::new(false);
         let resolve = |name: &str| -> String {
-            match project_cwd(self.docs, name, live_fleet(self.docs), || None) {
+            match project_cwd(self.docs, name, live_fleet(self.docs), self.live()) {
                 Some(d) if d.is_empty() || d.starts_with('/') => d,
                 _ => {
                     failed.set(true);
