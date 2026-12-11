@@ -414,8 +414,10 @@ dependencies = [
  "cops-review-core",
  "cops-state",
  "indexmap",
+ "libc",
  "regex",
  "rusqlite",
+ "tempfile",
  "tokio",
 ]
 

@@ -20,11 +20,12 @@ pub const D_PATHS: [&str; 8] = [
 
 /// D+ (saf kısım): belge yazar ama dış dünyaya (canlı oturum taraması) bağımlı yollar. [`handle_plus`] çağıranın verdiği
 /// çözücüyü (`web_steward._resolved_local_name`) kullanır. `service/add` sonraki adım.
-pub const D_PLUS_PATHS: [&str; 6] = [
+pub const D_PLUS_PATHS: [&str; 7] = [
     "/api/steward/skip",
     "/api/steward/service/add",
     "/api/steward/review/pool",
     "/api/steward/review/where",
+    "/api/steward/review/export",
     "/api/steward/note",
     "/api/steward/project/remove",
 ];
@@ -39,6 +40,8 @@ pub struct Clock {
     /// `_new_id(prefix)` = `prefix + id_suffix`.
     pub id_suffix: String,
 }
+
+mod export;
 
 use crate::lists::{records, IDEA};
 use crate::logwrite::log_event;
@@ -115,6 +118,7 @@ pub fn handle_plus(
         "/api/steward/service/add" => cx.service_add(data),
         "/api/steward/review/pool" => cx.review_pool(data),
         "/api/steward/review/where" => cx.review_where(data),
+        "/api/steward/review/export" => cx.review_export(data),
         "/api/steward/note" => cx.note(data),
         "/api/steward/project/remove" => cx.project_remove(data),
         _ => None,
