@@ -7,12 +7,11 @@
 //! * metin/tuş verisi argv'ye GİRMEZ: `cops-tmux` stdin tamponu (`load-buffer -` + `paste-buffer`) kullanır;
 //! * pane copy-mode'a sokulmaz, `capture-pane` çıktısı önce `strip_ansi` (set-mode okuması `cops-tmux`ten);
 //! * maskeli giriş: insanın panelden yazdığı girdi `MaskGuard::UserTyped` (parola yazmak meşru, Python `guard=False`);
-//!   MOTORUN yazdığı (`auto:true`) girdi Python'a bırakılır (açık-diyalog denetimi `open_dialog_reason` Rust'ta YOK); orada
-//!   `pane_is_masked_input` kapısı Python'dadır;
+//!   MOTORUN yazdığı (`auto:true`, yalnız `/api/term/input`) girdi [`do_input_auto`]: maske kesin değilse `mask_blocked`, açık diyalog varsa `question_open`;
 //! * `resize`: oturuma tmux istemcisi bağlıysa red (`watch.SizeFollower` sözleşmesi).
 //!
 //! Python'a BIRAKILAN istekler ([`RouteHook::handle_or_pass_body`] `None`): gövde nesne değil / bozuk, `host` yerel değil,
-//! `exact:true`, `auto:true`, `name`/`text`/`data`/`key`/`mode` metin değil (Python `str()` yorumu), imzalı iletim başlığı.
+//! `exact:true`, `name`/`text`/`data`/`key`/`mode` metin değil (Python `str()` yorumu), imzalı iletim başlığı.
 //! Aynı gövde Python'a bayt bayt iletilir (C0). Python'un `term_dedup` tablosu ile BU tablo ayrıdır: aile tek SIGHUP ile
 //! geçer (Y1); devir anında iki tablo arasında yeniden teslim aynı tuşu iki kez yazabilir (kabul edilen risk, `docs/rs-ep-term.md`).
 use crate::err::{err, Key};
@@ -122,7 +121,17 @@ fn fill(tpl: &str, params: &[(&str, &str)]) -> String {
 }
 
 /// Bu uçlara özgü hata anahtarları (`code`, tr, en).
-pub const WRITE_ERRORS: [(&str, &str, &str); 8] = [
+pub const WRITE_ERRORS: [(&str, &str, &str); 10] = [
+    (
+        "term_mask_blocked",
+        "{name}: pane parola bekliyor olabilir (durum kesin değil), otomatik gönderim yapılmadı",
+        "{name}: the pane may be waiting for a password (state not certain), automatic send skipped",
+    ),
+    (
+        "question_open",
+        "{name}: oturum bir diyalogda cevap bekliyor; mesaj diyaloğa yazılacağı için gönderilmedi. Önce soruyu cevaplayın ya da kapatın.",
+        "{name}: the session is waiting on a dialog; the message would be typed into it, so it was not sent. Answer or dismiss the dialog first.",
+    ),
     (
         "resize_attached",
         "{name}: oturuma bağlı bir terminal istemcisi var; boyutu onun penceresi belirler, mirror boyutlandırmaz",
@@ -222,6 +231,39 @@ pub fn do_input(t: &Term, name: &str, text: &str, en: bool) -> Json {
     match t
         .tmux
         .send_text(&target.name, &prepared, settle, MaskGuard::UserTyped)
+    {
+        Ok(()) => {
+            t.notify_activity();
+            ok()
+        }
+        Err(_) => gone(en, name),
+    }
+}
+
+/// `_term_input(auto=True)`: metni insan değil MOTOR yolluyor (TBD#367): parola durumu "gizli girdi yok" diye KESİN değilse
+/// (`pane_is_masked_input` `Some(false)` değil) gönderilmez; açık diyalog varsa (`open_dialog_reason`) gönderilmez.
+/// Sıra Python'la aynı: çözüm, maske, diyalog, gönderim (`MaskGuard::RefuseMasked`: gönderime en yakın ikinci yoklama).
+pub fn do_input_auto(t: &Term, name: &str, text: &str, en: bool) -> Json {
+    let target = match resolve(t, name, en) {
+        Ok(x) => x,
+        Err(e) => return e,
+    };
+    if t.tmux.pane_is_masked_input(&target.name) != Some(false) {
+        return with(
+            werr(en, "term_mask_blocked", &[("name", name)]),
+            "code",
+            Json::Str("mask_blocked".into()),
+        );
+    }
+    if !t.probe.open_dialog(&target.name).is_empty() {
+        return werr(en, "question_open", &[("name", name)]);
+    }
+    let cli = cops_providers::Cli::parse(&target.cli);
+    let prepared = cli.prepare_input(text);
+    let settle = Duration::from_secs_f64(cli.input_settle_delay());
+    match t
+        .tmux
+        .send_text(&target.name, &prepared, settle, MaskGuard::RefuseMasked)
     {
         Ok(()) => {
             t.notify_activity();
@@ -465,11 +507,11 @@ impl RouteHook for WriteHook {
             if !(host.is_empty() || host == "local") {
                 return None;
             }
-            if m.get("exact").and_then(Json::as_bool) == Some(true)
-                || m.get("auto").and_then(Json::as_bool) == Some(true)
-            {
+            if m.get("exact").and_then(Json::as_bool) == Some(true) {
                 return None;
             }
+            // Python `auto=data.get("auto") is True`; yalnız `/api/term/input` okur
+            let auto = self.path == INPUT_PATH && m.get("auto") == Some(&Json::Bool(true));
             let en = m.get("lang").and_then(Json::as_str) == Some("en");
             let name = strip(&text_field(&m, "name").ok()?);
             let path = self.path;
@@ -488,7 +530,7 @@ impl RouteHook for WriteHook {
             }
             // Alanlar: Python'a bırakma kararı claim'den ÖNCE verilemez ama alan okuma yan etkisizdir; claim yapıldıysa
             // bırakmak çift yazım riski doğurur, bu yüzden alanlar claim'den önce doğrulanır.
-            let fields = Fields::read(path, &m).ok();
+            let fields = Fields::read(path, &m, auto).ok();
             let Some(fields) = fields else {
                 if let (true, Some(id)) = (dedup_path, iid.as_deref()) {
                     self.term.dedup.release(path, &name, id);
@@ -527,6 +569,7 @@ fn json(status: u16, v: &Json) -> RouteResponse {
 /// Yol başına gövde alanları (yalnız metin/tam sayı; başkası Python'a).
 enum Fields {
     Input(String),
+    InputAuto(String),
     Key(String),
     Raw(String),
     Resize {
@@ -538,8 +581,9 @@ enum Fields {
 }
 
 impl Fields {
-    fn read(path: &str, m: &Map) -> Result<Fields, ()> {
+    fn read(path: &str, m: &Map, auto: bool) -> Result<Fields, ()> {
         Ok(match path {
+            INPUT_PATH if auto => Fields::InputAuto(text_field(m, "text")?),
             INPUT_PATH => Fields::Input(text_field(m, "text")?),
             KEY_PATH => Fields::Key(text_field(m, "key")?),
             RAW_PATH => Fields::Raw(text_field(m, "data")?),
@@ -555,6 +599,7 @@ impl Fields {
     fn run(self, t: &Term, name: &str, en: bool) -> Json {
         match self {
             Fields::Input(x) => do_input(t, name, &x, en),
+            Fields::InputAuto(x) => do_input_auto(t, name, &x, en),
             Fields::Key(x) => do_key(t, name, &x, en),
             Fields::Raw(x) => do_raw(t, name, &x, en),
             Fields::Resize {

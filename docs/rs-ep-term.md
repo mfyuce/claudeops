@@ -449,7 +449,7 @@ yok, plan Y5). Beşi tek aile: `front_force_proxy` önekleri `/api/term/input`, 
 
 | Uç | Rust | Python'a bırakılan |
 |---|---|---|
-| input | insanın yazdığı (`MaskGuard::UserTyped`, `guard=False` ile aynı), `prepare_input` + `input_settle_delay` | `auto:true` (maske kapısı + `open_dialog_reason` Python'da), `exact:true` |
+| input | insanın yazdığı (`MaskGuard::UserTyped`, `guard=False` ile aynı), `prepare_input` + `input_settle_delay` | `exact:true` (`auto:true` ARTIK Rust'ta, aşağıda) |
 | key | `ALLOWED_SPECIAL_KEYS`, `invalid_key` | |
 | raw | 8192 karakter sınırı, `-r` ham yapıştırma (`-S` sürüm yoklaması `cops-tmux`te) | |
 | resize | tam sayı 20-500 / 5-200, istemci bağlıysa `resize_attached`, `release` | |
@@ -460,7 +460,7 @@ iletim başlığı (`X-Cops-Fwd*`). Bırakılan istek AYNI gövdeyle Python'a gi
 
 tmux kuralları ve sınayan test (`tests/write_tmux.rs`, gerçek yalıtılmış tmux): hedef tam ad (`a` yokken `ab`ye yazılmaz); `;` ile
 biten, Unicode, boş metin (yalın Enter), 64 KiB; metin/veri argv'ye girmez (argv günlüğü sarmalayıcısı: `load-buffer`, sır yok);
-maskeli pane'de insan girdisi gider, `auto` Python'a; `input_id` tekrar teslimi (başarısızda kayıt bırakılır). Y6 kuru koşu
+maskeli pane'de insan girdisi gider, `auto` reddedilir (`mask_blocked`); `input_id` tekrar teslimi (başarısızda kayıt bırakılır). Y6 kuru koşu
 (`tests/write_parity.rs`): ~60 istek Python işleyicilerine (çözüm sabit, aynı test soketi) ve Rust'a verilir; JSON yanıtları ve
 pane'in aldığı baytlar bayt bayt eşit.
 
@@ -473,3 +473,13 @@ yoklamalar 200 ms'lik normal ritimde). `interval`li (mirror) `/ws/term` hâlâ P
 ## C2b: `interval`li mirror `/ws/term` Rust'ta
 
 `WsTermHook::route` artık `interval` parametresine bakmaz; mirror (`cops watch`) bağlantıları da Rust döngüsüne gelir. `TermSession.interval` = `parse_interval` sonucu; bekleme süresi `interval`, yazma ucu `notify_activity()` çağırınca (C2) hemen yoklanır ve `WAKE_BURST` (3 sn) boyunca `cfg.poll` (0,2 sn) kullanılır, Python `_term_poll_loop` ile aynı. Uzak `host` ve imzalı iletim Python'da kalır. Geri dönüş: `force_proxy` listesine `/ws/term`.
+
+## `auto:true` yazma (11 Ara, rstmux): `open_dialog_reason` Rust'ta
+
+- `POST /api/term/input` + `auto:true` (Python `data.get("auto") is True`; yalnız bu yolda anlamlı, key/raw/resize/set-mode yok sayar) artık Rust'ta: `write::do_input_auto`. Sıra Python `_term_input(auto=True)` ile aynı: çözüm; `pane_is_masked_input` `Some(false)` DEĞİLSE `{"ok": false, "error": <term_mask_blocked>, "code": "mask_blocked"}`; `Probe::open_dialog` doluysa `question_open` (kod da `question_open`); gönderim `MaskGuard::RefuseMasked` (gönderime en yakın ikinci yoklama; red = `term_session_gone`, Python gibi).
+- `cops_procscan::owner_dialog` (yeni): `session_waiting_for` (`sessions/<pid>.json`, 1 MiB sınırı, FIFO'da bloklamaz), `dialog_pending` (cevapsız `AskUserQuestion`/`ExitPlanMode`, sidechain sayılmaz, sonraki tur/insan girdisi kapatır), `open_dialog_reason` (`session:<waitingFor>` | `transcript` | ""; yalnız claude; transkript kuyruğu 8 MiB).
+- KASITLI FARK (TBD#365 ile aynı gerekçe): `sid` yokken Python cwd'nin en yeni transkriptine düşer, Rust transkript sinyalini ATLAR (yalnız süreç kaydı kalır). Ortak cwd'de kardeş oturumun transkripti yanlış kararı verirdi.
+- `SysProbe::open_dialog` oturumu adıyla yeniden tarar (yalnız `auto` yolunda; insan girdisi tarama yapmaz).
+- `exact:true` Python'da KALIR (`NO_EXACT_MATCH` ayrımı için çözüm türü gerekir).
+- Testler: `cops-procscan` birim (diyalog durumları, kayıt, transkript), `cops-ep-term/tests/write_tmux.rs` (gerçek tmux: maskeli pane `mask_blocked` ve pane'e hiçbir şey gitmez; temiz pane'e gider; açık diyalogda `question_open` TR/EN ve gitmez; `auto` key yolunda yok sayılır).
+- Doğrulanmadı: gerçek claude oturumunda `waitingFor` kaydıyla uçtan uca; canlı filoya karşı koşu yok.
