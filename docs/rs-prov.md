@@ -4216,3 +4216,7 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 **Sıradaki (yeni iş cops/sahip açınca):** (1) gerçek `Host` + `kill::Env` bağı (`cops-providers::real::start::start_locked`, `GuardLock`, tmux `kill-session -t =ad`, dış pencereler, `bg_pid`, `tmux_backed`); cops'un dosya çakışması onayı bekleniyor, testler yalnız özel tmux soketi + sahte CLI. (2) copsd bağı: C5a 7 gün temiz olmadan YOK; `front_force_proxy` önekleri `rs-ep-session.md` §6.
 
 **cops'un TODO'ya yazacağı:** Python `web._start` `trust == "unregistered"` yolunda `ucli_cost.release(name)` yok (copsdev hata düzeltmesi + test, TBD#490); `c5a_e2e` (`14cf9e6d`) ve rs/prov birleştirmesi; enterprise bağında K5 olay yükü istek adını taşımalı.
+
+## 11 Ara (rs-prov, dalga 3): `kill::Env` gerçek uygulaması
+- Dal `origin/main`e (`f3c7f4c4`) ileri alındı. `cops-ep-session/src/real_env.rs`: `RealEnv` (`bg_pid` procscan, `tmux_backed`/`outer_windows`/`tmux_kill_session` `cops-tmux`, `step` isteğe bağlı kanca). Sinyal yok; hedefler tam ad `=ad:`. Testler özel soketle, crate 37 yeşil, clippy `-D warnings` + fmt temiz. Gerçek `cops` soketine/canlı dizine dokunulmadı.
+- **Sıradaki:** gerçek `Host` (lock=`GuardLock`, scan, spawn=`start_locked`, trust, wait_open, kill=`kill_session_and_parent`+`LibcOs`+`RealEnv`, mark_started/forget_instance/commit_record/forget_roster_rows, release_quota); `step` kancasını `DiagLog`a bağla. copsd bağı C5a 7 gün temiz olmadan YOK.
