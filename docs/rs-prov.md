@@ -4249,3 +4249,9 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: `parity_read` ~160 vektör (V1, V3-V8, V12) Python `web_agents.handle_get` ile bayt eşit; V2/401 `web.py`'de, testte gövde sabit. Bilinen fark: Python'da yakalanmayan istisna (bozuk `last_input_at`/`created`) Rust'ta `500 {"ok":false,"error":"internal error"}` (4 vektör).
 - Eksik: K2 `agents.use` kapısı çağıranda; `RealAgentsEnv::from_runtime` canlı kolları testsiz; bağ için copsd `force_proxy` öneki `/api/agents/models,status,result` + `sessions` kapanışı. Bağ YOK.
 - Sıradaki: A1 (`send`/`stop`), A2 (`start`); A3 (`parent_closed`+reaper) #526 cevabıyla.
+
+## 12 Ara (devamı 7): `cops-ep-agents` A1 send/stop
+- `write.rs`: `fold_text`, `AgentOps` (send/stop/notify_status_changed), `StopErr`, `plan_send`/`plan_stop`, `dispatch_post` (401, 403, başarıda notify; `start` 501 "A2", bilinmeyen 404). `real_ops.rs`: `RealAgentOps::new(&dyn Host, Tmux)`: stop = `Host::scan` tam ad + `apply_stop(exact=true)` (kilit içi yeniden çözüm belirsiz/boş = kill YOK; kill yalnız `Host::kill`); send = tam ad + `is_tmux_backed` + `has_session` + açık diyalog kancası + `send_text` `MaskGuard::RefuseMasked` (maskeli pane reddi).
+- Parite: `parity_write` ~150 vektör (V1, V4 POST, V8, V9) Python `web_agents.handle_post` ile durum+gövde+ops günlüğü+defter baytı eşit. `real_ops` 6 test özel soketle: `foo` ölür `foobar` kalır, ön ek/olmayan/boş/belirsiz/yarış = kill yok, maskeli pane'e send yok.
+- Sınır: gövdenin JSON nesnesi olması web.py 400 katmanında (burada yok); `provider.prepare_input` (ucli için kimlik dönüşümü varsayıldı, bağda doğrula); `RealAgentOps` canlıda `RealHost` ister (copsd bağı).
+- Sıradaki: A2 `start` (`reserve_child` + `apply_start` fresh/hidden/cli_opts, V10-V16); A3 #526 cevabına bağlı.

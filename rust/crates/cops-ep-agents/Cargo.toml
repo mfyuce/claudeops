@@ -11,6 +11,8 @@ cops-providers = { path = "../cops-providers" } # AgentRegistry, Live okuyucular
 cops-state = { path = "../cops-state" }         # Json (anahtar sırası korunur), pycompat::strip
 cops-ep-state = { path = "../cops-ep-state" }   # pyjson::dumps (web.py `_json` gövdesi)
 cops-auth = { path = "../cops-auth" }           # query_param (Python `parse_qs`)
+cops-ep-session = { path = "../cops-ep-session" } # `Host`, `apply_stop` (öldürme tek kopya: kilit içi yeniden çözüm + tam ad)
+cops-tmux = { path = "../cops-tmux" }             # `Tmux::send_text` + `MaskGuard::RefuseMasked`
 serde_json = "1"
 
 [dev-dependencies]

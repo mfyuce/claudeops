@@ -22,8 +22,11 @@ use std::collections::HashSet;
 
 pub mod ask;
 pub mod real_env;
+pub mod real_ops;
+pub mod write;
 
 pub use ask::Question;
+pub use write::{dispatch_post, fold_text, plan_send, plan_stop, AgentOps, StopErr};
 
 /// `/api/agents/*` kapalıyken her uç.
 pub const DISABLED: &str = "agents are disabled (settings ucli_agents=off)";
@@ -57,7 +60,7 @@ impl Reply {
     }
 }
 
-fn obj(pairs: Vec<(&str, Json)>) -> Json {
+pub(crate) fn obj(pairs: Vec<(&str, Json)>) -> Json {
     let mut m = Map::new();
     for (k, v) in pairs {
         m.insert(k.into(), v);
@@ -66,7 +69,7 @@ fn obj(pairs: Vec<(&str, Json)>) -> Json {
 }
 
 /// `_err(msg, status)`.
-fn err(msg: &str, status: u16) -> Reply {
+pub(crate) fn err(msg: &str, status: u16) -> Reply {
     Reply {
         body: obj(vec![("ok", Json::Bool(false)), ("error", Json::from(msg))]),
         status,
@@ -77,7 +80,7 @@ fn err(msg: &str, status: u16) -> Reply {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Raised(pub String);
 
-fn raised(r: Raised) -> Reply {
+pub(crate) fn raised(r: Raised) -> Reply {
     let _ = r.0;
     err("internal error", 500)
 }
@@ -187,7 +190,7 @@ fn cost_usd(env: &dyn AgentsEnv, name: &str) -> f64 {
 }
 
 /// `_state`: `stopped | busy | idle | waiting_input`.
-fn state(
+pub(crate) fn state(
     env: &dyn AgentsEnv,
     rec: &Py,
     running: &HashSet<String>,
@@ -241,8 +244,20 @@ fn child_for(env: &dyn AgentsEnv, name: &str, caller: &Caller) -> Result<(String
     }
 }
 
-fn enabled(env: &dyn AgentsEnv) -> bool {
+pub(crate) fn enabled(env: &dyn AgentsEnv) -> bool {
     env.settings().ucli_agents_enabled()
+}
+
+/// `_child_for(data.get("name"), caller)` (POST gövdesi): dize değilse/boşsa 400 `name required`.
+pub(crate) fn child_for_py(
+    env: &dyn AgentsEnv,
+    name: Option<&Py>,
+    caller: &Caller,
+) -> Result<(String, Py), Reply> {
+    match name {
+        Some(Py::Str(s)) if !strip(s).is_empty() => child_for(env, s, caller),
+        _ => Err(err("name required", 400)),
+    }
 }
 
 // -- planlayıcılar ------------------------------------------------------------------------------------------------

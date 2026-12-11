@@ -262,9 +262,11 @@ name = "cops-ep-agents"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-session",
  "cops-ep-state",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "serde_json",
  "tempfile",
 ]
