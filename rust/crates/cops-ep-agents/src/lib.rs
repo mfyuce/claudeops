@@ -21,12 +21,14 @@ use cops_state::{Json, Map};
 use std::collections::HashSet;
 
 pub mod ask;
+pub mod lifecycle;
 pub mod real_env;
 pub mod real_ops;
 pub mod start;
 pub mod write;
 
 pub use ask::Question;
+pub use lifecycle::{Lifecycle, LifecycleEnv, Misses, ReapMode, ReapOutcome};
 pub use start::{plan_start, ParentSession, StartFail, StartOps};
 pub use write::{dispatch_post, fold_text, plan_send, plan_stop, AgentOps, StopErr};
 
@@ -185,7 +187,7 @@ fn last_answer(turns: &[ChatTurn]) -> String {
 }
 
 /// `_cost_usd`: `round(usage_cost_usd(log_path(name), "", write_mult=mult), 4)` (alt sınır; yalnız Claude günlüğü).
-fn cost_usd(env: &dyn AgentsEnv, name: &str) -> f64 {
+pub(crate) fn cost_usd(env: &dyn AgentsEnv, name: &str) -> f64 {
     let mult = cops_providers::cost::write_mult(&env.settings().ucli_cost_config());
     let total = ledger::scan_usage(env.usage_log(name), "", 0.0, mult).total;
     cops_providers::cost::py_round(total, 4)
