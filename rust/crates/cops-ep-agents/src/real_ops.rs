@@ -289,6 +289,7 @@ impl StartOps for RealAgentOps<'_> {
             Err("exec_toolchain bu yolda desteklenmiyor".to_string())
         })
         .map_err(StartFail::Error)?;
+        let opts_value = clean.clone();
         let opts_text = if clean.is_empty() {
             "None".to_string()
         } else {
@@ -312,7 +313,14 @@ impl StartOps for RealAgentOps<'_> {
             implemented: true,
             undo: None,
         };
+        // Python `str(dict)` metni Rust'ta ayrıştırılamaz: doğrulanmış yapı Host'a ayrıca verilir (yalnız bu açılış için).
+        self.host.set_cli_opts(if opts_value.is_empty() {
+            None
+        } else {
+            Some(opts_value.clone())
+        });
         let applied = apply_start(self.host, "tr", &plan, true);
+        self.host.set_cli_opts(None);
         if applied.reply.get("ok") == Some(&Json::Bool(true)) {
             return Ok(());
         }

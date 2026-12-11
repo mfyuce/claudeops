@@ -22,7 +22,7 @@ use cops_providers::spawn_exec::{
     spawn_session, Clock, Launcher, SessionScan, SpawnDeps, SpawnFailure, StartRequest, Started,
 };
 use cops_state::instances::{Instances, Launch};
-use cops_state::{Json, Map, StateDocs};
+use cops_state::{Json, StateDocs};
 use cops_tmux::{MaskGuard, Tmux};
 use serde_json::Value;
 use std::path::PathBuf;
@@ -109,6 +109,8 @@ pub struct RealHost<'a> {
     /// Bekçi iş parçacıkları (uzun yaşayan süreçte bırakılır; burada tutulur ki bırakma bilinçli olsun).
     watchdogs: Mutex<Vec<cops_providers::spawn_exec::Watchdog>>,
     send_settle: Duration,
+    /// `set_cli_opts` ile verilen doğrulanmış `cli_opts` (spawn + mark_started tüketir, `None` ile temizlenir).
+    cli_opts: Mutex<Option<serde_json::Map<String, Value>>>,
 }
 
 impl<'a> RealHost<'a> {
@@ -138,6 +140,7 @@ impl<'a> RealHost<'a> {
             t_spawn: Mutex::new(None),
             watchdogs: Mutex::new(vec![]),
             send_settle: Duration::ZERO,
+            cli_opts: Mutex::new(None),
         }
     }
 
@@ -240,17 +243,30 @@ fn flag(a: &[(String, String)], k: &str) -> bool {
     pair(a, k) == "True"
 }
 
-/// `Call::Spawn` çiftlerinden [`StartRequest`]. Python `str(dict)` olan `cli_opts`/`mcp_server` ayrıştırılamaz:
-/// `None` dışı değer REDDEDİLİR (planlayıcılar şimdilik hep `None` yazar; sessizce atlanmaz).
-fn request_of(a: &[(String, String)]) -> Result<StartRequest, String> {
-    for k in ["cli_opts", "mcp_server"] {
-        if opt(a, k).is_some() {
-            return Err(format!(
-                "real_host: {k} değeri desteklenmiyor (yalnız None)"
-            ));
-        }
+/// `Call::Spawn` çiftlerinden [`StartRequest`]. Python `str(dict)` olan `cli_opts`/`mcp_server` metni ayrıştırılamaz:
+/// `mcp_server` `None` dışı REDDEDİLİR; `cli_opts` `None` dışıysa uygulayıcının `set_cli_opts` ile verdiği yapısal değer
+/// ZORUNLUDUR (yoksa red: sessizce atlanmaz).
+fn request_of(
+    a: &[(String, String)],
+    cli_opts: Option<serde_json::Map<String, Value>>,
+) -> Result<StartRequest, String> {
+    if opt(a, "mcp_server").is_some() {
+        return Err("real_host: mcp_server değeri desteklenmiyor (yalnız None)".to_string());
     }
+    let opts = if opt(a, "cli_opts").is_some() {
+        match cli_opts {
+            Some(m) if !m.is_empty() => Some(m),
+            _ => {
+                return Err(
+                    "real_host: cli_opts değeri set_cli_opts olmadan desteklenmiyor".to_string(),
+                )
+            }
+        }
+    } else {
+        None
+    };
     let mut r = StartRequest::new(pair(a, "name"), pair(a, "cwd"), pair(a, "model"));
+    r.cli_opts = opts;
     r.display = opt(a, "display");
     if let Some(v) = opt(a, "permission_mode") {
         r.permission_mode = v;
@@ -350,7 +366,12 @@ impl Host for RealHost<'_> {
     }
 
     fn spawn(&self, args: &[(String, String)]) -> Result<String, SpawnErr> {
-        let req = request_of(args).map_err(SpawnErr::Other)?;
+        let pending = self
+            .cli_opts
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        let req = request_of(args, pending).map_err(SpawnErr::Other)?;
         match self.spawner.spawn(&req) {
             Ok(started) => {
                 *self.t_spawn.lock().unwrap_or_else(|e| e.into_inner()) =
@@ -466,7 +487,13 @@ impl Host for RealHost<'_> {
             model: model.into(),
             permission_mode: mode.into(),
             effort: effort.into(),
-            cli_opts: Map::new(),
+            cli_opts: self
+                .cli_opts
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+                .map(|m| m.iter().map(|(k, v)| (k.clone(), json_of(v))).collect())
+                .unwrap_or_default(),
         };
         if let Err(e) = Instances::new(self.docs).mark_started(name, &l) {
             self.note(
@@ -524,6 +551,10 @@ impl Host for RealHost<'_> {
     fn registered(&self, name: &str) -> bool {
         // Python `get_instance(name) is not None`: değeri `null` olan kayıt da "yok".
         !matches!(Instances::new(self.docs).get(name), None | Some(Json::Null))
+    }
+
+    fn set_cli_opts(&self, opts: Option<serde_json::Map<String, Value>>) {
+        *self.cli_opts.lock().unwrap_or_else(|e| e.into_inner()) = opts;
     }
 }
 
@@ -723,10 +754,63 @@ mod tests {
         .collect();
         assert_eq!(h.spawn(&a).unwrap(), "new");
         assert!(h.t_spawn.lock().unwrap().is_some());
-        // cli_opts dolu: reddedilir, spawn çağrılmaz
+        // cli_opts dolu ama set_cli_opts yok: reddedilir, spawn çağrılmaz
         let mut b = a.clone();
         b.iter_mut().find(|(k, _)| k == "cli_opts").unwrap().1 = "{'a': 1}".into();
         assert!(matches!(h.spawn(&b), Err(SpawnErr::Other(_))));
+        // yapısal cli_opts verilince StartRequest'e taşınır; boş/yok = red
+        let mut m = serde_json::Map::new();
+        m.insert("service".into(), Value::from("evren"));
+        let r = request_of(&b, Some(m.clone())).unwrap();
+        assert_eq!(r.cli_opts, Some(m));
+        assert!(request_of(&b, Some(serde_json::Map::new())).is_err());
+        assert!(request_of(&b, None).is_err());
+        assert_eq!(request_of(&a, None).unwrap().cli_opts, None);
+        // set_cli_opts + mark_started: kayda yazılır (Launch.cli_opts)
+        let mut m2 = serde_json::Map::new();
+        m2.insert("service".into(), Value::from("evren"));
+        h.set_cli_opts(Some(m2));
+        assert!(h.cli_opts.lock().unwrap().is_some());
+        h.set_cli_opts(None);
+        assert!(h.cli_opts.lock().unwrap().is_none());
+    }
+
+    #[test]
+    fn mark_started_writes_cli_opts_from_set_cli_opts() {
+        let rig = Rig::new("optsrec");
+        let docs = rig.docs();
+        let h = rig.host(&docs, spawner_ok("new"), clock(), Box::new(|_| true));
+        let mut m = serde_json::Map::new();
+        m.insert("service".into(), Value::from("evren"));
+        for n in ["p_aj1", "p_aj2"] {
+            Instances::new(&docs)
+                .record(
+                    n,
+                    &cops_state::instances::NewInstance {
+                        cwd: "/tmp".into(),
+                        origin: "agent".into(),
+                        launch: Launch {
+                            cli: "ucli".into(),
+                            ..Launch::default()
+                        },
+                        ..Default::default()
+                    },
+                )
+                .unwrap();
+        }
+        h.set_cli_opts(Some(m));
+        h.mark_started("p_aj1", "ucli", "m", "auto", "medium");
+        let rec = Instances::new(&docs).get("p_aj1").expect("kayıt yazılmalı");
+        let text = format!("{rec:?}");
+        assert!(
+            text.contains("service") && text.contains("evren"),
+            "cli_opts kayda yazılmalı: {text}"
+        );
+        // temizlenince sonraki kayıt boş cli_opts yazar
+        h.set_cli_opts(None);
+        h.mark_started("p_aj2", "ucli", "m", "auto", "medium");
+        let rec2 = format!("{:?}", Instances::new(&docs).get("p_aj2").unwrap());
+        assert!(!rec2.contains("evren"));
     }
 
     #[test]
