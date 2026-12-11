@@ -20,10 +20,11 @@ pub const D_PATHS: [&str; 8] = [
 
 /// D+ (saf kısım): belge yazar ama dış dünyaya (canlı oturum taraması) bağımlı yollar. [`handle_plus`] çağıranın verdiği
 /// çözücüyü (`web_steward._resolved_local_name`) kullanır. `service/add` sonraki adım.
-pub const D_PLUS_PATHS: [&str; 3] = [
+pub const D_PLUS_PATHS: [&str; 4] = [
     "/api/steward/skip",
     "/api/steward/service/add",
     "/api/steward/review/pool",
+    "/api/steward/review/where",
 ];
 
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
@@ -111,6 +112,7 @@ pub fn handle_plus(
         "/api/steward/skip" => cx.skip(data, resolve),
         "/api/steward/service/add" => cx.service_add(data),
         "/api/steward/review/pool" => cx.review_pool(data),
+        "/api/steward/review/where" => cx.review_where(data),
         _ => None,
     }
 }
@@ -462,6 +464,129 @@ impl Cx<'_> {
             ("action", s(&action)),
             ("project", s(&project)),
             ("cancelled", Json::Array(Vec::new())),
+        ]))
+    }
+
+    // ── review/where (D+) ────────────────────────────────────────────────────────
+
+    /// `http_review_where` -> `web_review.set_where` (kimlikten bağımsız: uzak projenin SAHİBİ kimliğin `projects.json`'una yazar,
+    /// günlük de sahibin köküne). `sw.upsert_project(...)` + `save_projects` taklidi: dosya yeniden yazılırken her kayıt
+    /// `Project` veri sınıfına göre normalleşir ([`normalize_project`]). Python'a bırakılanlar: sahip reviewer, başka kimlikte
+    /// aynı ad, sahibin dosyasında kayıt/sözlük yok, bozuk belge, kilit zaman aşımı, `~kullanıcı` yolu, sözlük/sayı bozuk alanlar.
+    fn review_where(&self, data: &Map) -> Option<Json> {
+        if let Some(d) = brain(data, "change a project's review location") {
+            return Some(d);
+        }
+        let project = pycompat::strip(&text(data, "project")).to_string();
+        let where_ = pycompat::strip(&text(data, "where")).to_string();
+        if !["ask", "local", "remote", "off"].contains(&where_.as_str()) {
+            return Some(store::error("where must be ask|local|remote|off"));
+        }
+        let (owners, hosts) = crate::resolver::owners_hosts(self.docs, &self.sid)?;
+        let owner = owners.get(&project).filter(|o| !o.is_empty()).cloned();
+        let owner = match owner {
+            Some(o) if hosts.contains_key(&project) => o,
+            _ => return Some(store::error(&format!("not a remote project: {project}"))),
+        };
+        let owner_root = store::root(self.docs, &owner);
+        let projects_path = owner_root.join("projects.json");
+        // `remote_projects`: sahibin `load_projects`ında kayıt olmalı
+        let cur = match self.load(&projects_path)? {
+            Some(Json::Object(m)) => m,
+            _ => return None,
+        };
+        let cur_rec = cur.get(&project).and_then(Json::as_object)?;
+        let mut local_path = String::new();
+        if where_ == "local" {
+            let given = text(data, "local_path");
+            let raw = if !given.is_empty() {
+                given
+            } else {
+                match cur_rec.get("local_path") {
+                    None | Some(Json::Null) => String::new(),
+                    Some(Json::Str(s)) => s.clone(),
+                    Some(v) if !v.truthy() => String::new(),
+                    Some(_) => return None,
+                }
+            };
+            let path = expanduser(pycompat::strip(&raw))?;
+            let is_git = path.starts_with('/')
+                && Path::new(&path).is_dir()
+                && Path::new(&path).join(".git").exists();
+            if !path.starts_with('/') || !is_git {
+                return Some(store::error(
+                    "local requires an absolute path to a git repository",
+                ));
+            }
+            local_path = path;
+        }
+        if reviewer_ids(&store::settings(self.docs)?).contains(&owner) {
+            return None; // `ReviewerRefused`
+        }
+        let prev_local = cur_rec.get("local_path").cloned().unwrap_or_else(|| s(""));
+        {
+            let lock = self.docs.dir().join("steward/.ownership.lock");
+            let _o = FileLock::exclusive_within(&lock, LOCK_WAIT).ok()?;
+            let _l = Self::lock_of(&owner_root)?;
+            // `project_owner(name, exclude=sid)`: başka (reviewer olmayan) kimlikte aynı ad = `OwnedElsewhere`
+            let steward_dir = self.docs.dir().join("steward");
+            let reviewers = reviewer_ids(&store::settings(self.docs)?);
+            for sid in discover_ids(&steward_dir) {
+                if sid == owner || reviewers.contains(&sid) {
+                    continue;
+                }
+                let path = store::root(self.docs, &sid).join("projects.json");
+                if let Some(Json::Object(m)) = self.load(&path)? {
+                    if m.contains_key(&project) {
+                        return None;
+                    }
+                }
+            }
+            let raw = match self.load(&projects_path)? {
+                Some(Json::Object(m)) => m,
+                _ => return None,
+            };
+            if !raw.get(&project).is_some_and(|v| v.as_object().is_some()) {
+                return None; // `ValueError`/yeni kayıt yolu Python'da
+            }
+            let mut out = Map::new();
+            for (name, rec) in &raw {
+                let Some(rec) = rec.as_object().filter(|_| valid_name(name)) else {
+                    continue; // `load_projects` bunları atar, `save_projects` dosyadan düşürür
+                };
+                let mut rec = normalize_project(name, rec)?;
+                if *name == project {
+                    rec.insert("review_where".into(), s(&where_));
+                    if where_ == "local" {
+                        rec.insert("local_path".into(), s(&local_path));
+                    }
+                    rec.insert("updated_at".into(), Json::Float(self.clock.now));
+                }
+                out.insert(name.clone(), Json::Object(rec));
+            }
+            self.save(&projects_path, &Json::Object(out))?;
+        }
+        self.log(
+            &owner_root,
+            "review_where",
+            vec![
+                ("project", s(&project)),
+                ("where", s(&where_)),
+                ("source", s("ui")),
+            ],
+        );
+        Some(store::object([
+            ("ok", Json::Bool(true)),
+            ("project", s(&project)),
+            ("where", s(&where_)),
+            (
+                "local_path",
+                if where_ == "local" {
+                    s(&local_path)
+                } else {
+                    prev_local
+                },
+            ),
         ]))
     }
 
@@ -1321,4 +1446,100 @@ pub(crate) fn discover_ids(steward_dir: &Path) -> Vec<String> {
     ids.sort();
     ids.insert(0, "default".into());
     ids
+}
+
+/// `os.path.expanduser`: `~`/`~/..` için `HOME`; `HOME` yoksa ya da `~kullanıcı` ise `None` (Python parola veritabanına bakar).
+fn expanduser(path: &str) -> Option<String> {
+    expanduser_with(path, std::env::var("HOME").ok())
+}
+
+fn expanduser_with(path: &str, home: Option<String>) -> Option<String> {
+    if !path.starts_with('~') {
+        return Some(path.to_string());
+    }
+    let i = path[1..].find('/').map_or(path.len(), |k| k + 1);
+    if i != 1 {
+        return None;
+    }
+    let home = home?;
+    let joined = format!("{}{}", home.trim_end_matches('/'), &path[i..]);
+    Some(if joined.is_empty() {
+        "/".into()
+    } else {
+        joined
+    })
+}
+
+/// `load_projects` + `dataclasses.asdict(Project)`: bilinmeyen alanlar düşer, eksikler varsayılan olur, `phase`/`host`/`only_task`
+/// düzelir; anahtar sırası veri sınıfınınki. `None` = Python'un farklı yazabileceği tür (dize olmayan faz/host gibi).
+fn normalize_project(name: &str, rec: &Map) -> Option<Map> {
+    const PHASES: [&str; 5] = ["idea", "planning", "planned", "paused", "done"];
+    let mut out = Map::new();
+    let get = |k: &str, d: Json| rec.get(k).cloned().unwrap_or(d);
+    out.insert("name".into(), s(name));
+    let phase = match rec.get("phase") {
+        None => s("planned"),
+        Some(Json::Str(p)) if PHASES.contains(&p.as_str()) => Json::Str(p.clone()),
+        Some(Json::Str(_)) | Some(Json::Null) | Some(Json::Bool(_)) | Some(Json::Int(_)) => {
+            s("planned")
+        }
+        Some(_) => return None,
+    };
+    out.insert("phase".into(), phase);
+    out.insert("kind".into(), get("kind", s("")));
+    out.insert("goal".into(), get("goal", s("")));
+    out.insert("priority".into(), get("priority", Json::Int(3)));
+    out.insert(
+        "cadence_minutes".into(),
+        get("cadence_minutes", Json::Int(240)),
+    );
+    out.insert("notes".into(), get("notes", s("")));
+    out.insert("model".into(), get("model", s("")));
+    out.insert("effort".into(), get("effort", s("")));
+    out.insert("last_visit".into(), get("last_visit", Json::Float(0.0)));
+    out.insert("last_directive".into(), get("last_directive", s("")));
+    out.insert("visits".into(), get("visits", Json::Int(0)));
+    out.insert("created_at".into(), get("created_at", Json::Float(0.0)));
+    out.insert("updated_at".into(), get("updated_at", Json::Float(0.0)));
+    let host = match rec.get("host") {
+        None | Some(Json::Null) => String::new(),
+        Some(Json::Str(h)) => pycompat::strip(h).to_string(),
+        Some(_) => return None,
+    };
+    out.insert("host".into(), s(if host == "local" { "" } else { &host }));
+    out.insert("review_where".into(), get("review_where", s("")));
+    out.insert("local_path".into(), get("local_path", s("")));
+    let only = match rec.get("only_task") {
+        None => false,
+        Some(Json::Bool(b)) => *b,
+        Some(Json::Int(n)) => *n == 1,
+        Some(Json::Str(t)) => matches!(
+            pycompat::lower(pycompat::strip(t)).as_str(),
+            "on" | "true" | "1"
+        ),
+        Some(_) => false,
+    };
+    out.insert("only_task".into(), Json::Bool(only));
+    Some(out)
+}
+
+#[cfg(test)]
+mod where_tests {
+    use super::expanduser_with;
+
+    #[test]
+    fn expanduser_matches_python() {
+        let h = || Some("/home/u/".to_string());
+        assert_eq!(expanduser_with("/a/b", h()).as_deref(), Some("/a/b"));
+        assert_eq!(expanduser_with("rel", h()).as_deref(), Some("rel"));
+        assert_eq!(expanduser_with("~", h()).as_deref(), Some("/home/u"));
+        assert_eq!(expanduser_with("~/r/", h()).as_deref(), Some("/home/u/r/"));
+        assert_eq!(expanduser_with("~", Some("/".into())).as_deref(), Some("/"));
+        assert_eq!(
+            expanduser_with("~", Some(String::new())).as_deref(),
+            Some("/")
+        );
+        assert_eq!(expanduser_with("~x/r", h()), None);
+        assert_eq!(expanduser_with("~/r", None), None);
+    }
 }

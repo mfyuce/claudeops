@@ -358,7 +358,7 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   çalışan işi iptal eder (`cancel_all`, Python `_JOBS`) ve uzak proje, bozuk havuz/`projects`, sahipsiz `add` (`project_cwd` çözücüsü) Python'a (`None`, yazım yok).
   Python her eylemde `ownership()` okur (dual kipte `projects` belgelerini DB'ye yansıtır): Rust da `resolver::owners_hosts` ile her eylemde okur.
 - Parite `tests/post_d.rs` `d_plus_review_pool_parity_with_python` (27 senaryo x 3 kip). `StewardPostHook` yolu otomatik üstlenir (anahtar kapalı).
-- **Sıradaki C9 dilimleri:** `review/where` (`set_where`, projects.json), `review/export` (proje `TODO.md`/`TOBEDECIDED.md` + git; geçici git deposu paritesi),
+- **Sıradaki C9 dilimleri:** (`review/where` §24'te yapıldı) `review/export` (proje `TODO.md`/`TOBEDECIDED.md` + git; geçici git deposu paritesi),
   sonra koşucu (süreç başlatma/kalp atışı/iptal: `cancel_all` ile `disable|remove|only` da o zaman Rust'a).
 
 ## 23. Devir 6 Ara 23:4x (rsstew; sahip: ilerletme dursun, kota %96)
@@ -374,3 +374,16 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 - **Yasaklar/tuzaklar:** ana `TODO.md`/`TOBEDECIDED.md`'ye yazma (izin penceresi kilitler, maddeyi raporda ver); `cops-steward-core`a bağlanma; tek derleme,
   `CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0 CARGO_PROFILE_TEST_DEBUG=0 CARGO_TARGET_DIR=~/.cargo-target/rs-stew`, bitince sil. Kapı: `cargo test -p
   cops-ep-steward -p copsd -p cops-proxy -p cops-local -p cops-parity --no-fail-fast` + clippy `--all-targets -- -D warnings` + fmt.
+
+## 24. C9 ikinci dilim: `review/where` (rsstew)
+
+- `post::handle_plus` `/api/steward/review/where` (D+ 4. yol; `StewardPostHook` yolu otomatik üstlenir, anahtar `front_steward_post_local` KAPALI): `http_review_where`
+  (`brain` reddi) -> `set_where`. Kimlikten bağımsız: uzak projenin SAHİBİ kimliğin `projects.json`'una yazılır, `review_where` günlüğü sahibin köküne. `remote_projects` =
+  `resolver::owners_hosts` (`hosts` + tek sahip) + sahibin dosyasında kayıt. `local`: `expanduser` + mutlak + `.git` var (`is_git_dir`), yol yoksa kayıtlı `local_path`.
+  Yazım `upsert_project`+`save_projects` taklidi: `.ownership.lock` sonra `<kök>/.lock`, tüm kayıtlar `Project` veri sınıfına göre yeniden yazılır (bilinmeyen alan düşer, eksik varsayılan,
+  `phase`/`host`/`only_task` düzelir, sözlük olmayan/geçersiz adlı kayıt düşer), hedefe `review_where` (+`local_path`) + `updated_at`.
+- **Python'a bırakılanlar (`None`, yazım yok):** bilinmeyen kimlik, bozuk/eşlenmemiş `projects.json`, kilit zaman aşımı, sahip reviewer (`ReviewerRefused`), aynı ad başka kimlikte
+  (`OwnedElsewhere`), sahip dosyasında kayıt yok, `~kullanıcı`/`HOME`siz `~` yolu, dize olmayan `phase` (sözlük/dizi) ya da `host`, dize olmayan kayıtlı `local_path` ile `local`.
+- Test: `tests/post_d.rs` `d_plus_review_where_parity_with_python` (34 senaryo x 3 kip; 4'ü Python'a bırakılan: yanıt + belgeler + günlük bayt bayt; geçici git/düz/.git-dosya dizinleri),
+  `post::where_tests::expanduser_matches_python`.
+- Kapı: fmt, clippy `-D warnings`, test (cops-ep-steward, copsd, cops-proxy, cops-local, cops-parity, --no-fail-fast): hepsi yeşil.
