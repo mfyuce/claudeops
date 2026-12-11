@@ -1045,3 +1045,12 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 - Bütçe: sahip VmRSS 150 MB; canlı tepe (HWM) 66 MB = bütçenin %44'ü, güncel %29'u. 9 Ara'daki 156 MB ölçümü (açık anahtarda, `periodic_state.json` 19,5 MB'ı tamamen ayrıştıran eski kod) `7f466fe9` akıtmalı okuma + `tune_malloc` ile kapandı. Bütçe KORUNUR (gevşetme/sıkılaştırma gerekmiyor); alarm eşiği önerisi: VmHWM > 100 MB.
 - Sınır: RssAnon canlıda 34 MB, geçici dizindeki sonda 10-14 MB: fark gerçek durum (hosts/status önbellekleri, açık bağlantılar), arena parçalanması değil; kalem dökümü (`rss_probe`) canlıda koşulmadı (canlı sürece bağlanmaz). `model_usage` imza önbelleğinin CPU etkisi ayrı ölçülmedi; ortalama %1,1 tavanı aşmıyor.
 - B3b-2 açılınca (poller copsd'de) RSS yeniden ölçülmeli: poller gölge yükü + yazıcı durumu ekler.
+
+## Gölge açılış kaydı (copsdev, 11 Ara 2026 23:51)
+- `front_poller_shadow` canlıda 7 Ara 22:48:57'den beri AÇIK (dosya mtime); açılış paniği çözülü, 11 Ara 23:51 front yeniden başlatmasında (`copsd-ent 2ea4425c58c3`, çekirdek `6829c6989f3e`) "poller gölgesi (B3b-1) açık" ve `/api/poller-shadow` kayıtlı, panik yok.
+- 24 sa koşulu SAĞLANDI (kesintisiz ~4 gün; yeniden başlatma 11 Ara 23:51'de gölge sayacını sıfırlamış olabilir). `scripts/poller-shadow-compare.py` 23:51: yuhem ve ulak_31 ok=True, sessions/closed/retired python=rust, fark 0.
+- B3b-2 başlamadan `origin/main`i al; Python `get_cached` kısmı Python-exception TBD'si ister.
+
+## C6a gözden geçirme + wake bağı 11 Ara 23:5x (rsstate)
+- C6a (`cops-ep-settings`, rsproc `86cc310d`) main'de ve KODLU, anahtar `front_settings_local` (kapalı). Bende yapılacak ana kod yoktu; "Bilinen fark"ı kapattım: `SettingsHook::with_wake(ctx.wake)` ile yazımdan sonra `/ws` uyanır (Python `_json_notify` eşi); `docs/rs-ep-settings.md` güncel. Clippy `-D warnings` temiz, `cops-ep-settings` 4 test + `route_force` yeşil.
+- C3 zaten bitti (`Proxy::with_waker`); D2a-5 hazır. Sırada B3b-2 dışında rsstate işi KALMADI (C6a rsproc, C3 kullanıcıları rsstew/rsprov).

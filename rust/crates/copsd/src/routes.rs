@@ -710,8 +710,9 @@ fn register_settings(table: &mut RouteTable, ctx: &RouteCtx) {
     } else {
         docs
     };
-    let hook: Arc<dyn cops_proxy::gate::RouteHook> =
-        Arc::new(cops_ep_settings::SettingsHook::new(Arc::new(docs), dir));
+    let hook: Arc<dyn cops_proxy::gate::RouteHook> = Arc::new(
+        cops_ep_settings::SettingsHook::new(Arc::new(docs), dir).with_wake(ctx.wake.clone()),
+    );
     table.post(cops_ep_settings::merge::SETTINGS_PATH, hook.clone());
     table.post(cops_ep_settings::merge::BYOK_PATH, hook);
 }

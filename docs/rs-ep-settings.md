@@ -27,11 +27,10 @@ Python'a gider ve o yolda HİÇBİR ŞEY yazılmaz (`passed_cases_touch_nothing`
 bool -> on/off, `0`, kaldırma, `byok` ekleme/silme/maske, `/byok` durum + yazma + üç hata). 20 devredilen biçim: dosya değişmez.
 Kilit Python `file_lock` ile AYNI dosyada (`settings.json.lock`, flock): iki yazar birbirini bekler.
 
-## Bilinen fark (yeni)
-Python `_json_notify` yazımdan sonra `/ws` yayıncısını uyandırır. Rust'ın Python'a kanalı yok: panel değişikliği yayıncının
-bir sonraki turunda (en geç `_HEARTBEAT_SECONDS`=30 sn) ya da sonraki `GET /api/status`ta görür. S1 canlıya alımında panelde
-"ayarı değiştir -> gecikmeli yansıma" elle denenmeli; sorun olursa Python'a iç `status-changed` ucu (yeni Python kodu = sahip
-kararı) gerekir.
+## `/ws` uyandırma (kapandı, 11 Ara rsstate)
+Python `_json_notify` yazımdan sonra `/ws` yayıncısını uyandırır. Rust artık C3 köprüsüyle aynısını yapar: `SettingsHook::with_wake(ctx.wake)`;
+`/api/settings` her Rust cevabında, `/api/settings/byok` yalnız gövdede `value` varken (yazma) uyandırır (`should_wake`). Python'a devredilen
+gövdelerde uyandırmayı Python yapar. Canlı denetim S1'de: ayarı değiştir, panel <= 1 sn'de yansımalı.
 
 ## Kapsam dışı (C6a'nın geri kalanı)
 `/api/usage` ve diğer POST aileleri başka izler. `ucli_cost invalidate` Python önbelleği olduğu için `ucli_cost` yamaları
