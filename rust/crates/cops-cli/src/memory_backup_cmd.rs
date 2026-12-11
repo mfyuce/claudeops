@@ -83,11 +83,15 @@ pub fn run(
     };
     let root = cx.projects_root();
     if a.apply {
-        run_prv(&cx, &root, false, &a.only, None, &marks).map_err(|_| "memory_prv: plan Rust'un bilmediği durum")?;
+        run_prv(&cx, &root, false, &a.only, None, &marks)
+            .map_err(|_| "memory_prv: plan Rust'un bilmediği durum")?;
     }
     let (ents, failed) = run_prv(&cx, &root, a.apply, &a.only, None, &marks)
         .map_err(|_| "memory_prv: Rust'un bilmediği durum")?;
-    Ok((format!("{}\n", render_prv(&ents, a.apply)), i32::from(failed > 0)))
+    Ok((
+        format!("{}\n", render_prv(&ents, a.apply)),
+        i32::from(failed > 0),
+    ))
 }
 
 #[cfg(test)]

@@ -215,7 +215,10 @@ mod tests {
         assert_eq!(heavy.home, home);
         assert_eq!(heavy.tmp_root, Path::new("/tmp"));
         assert_eq!(heavy.proc_root, Path::new("/proc"));
-        let chat = h.chat_backup.as_ref().expect("dist var: chat_backup bağı kurulur");
+        let chat = h
+            .chat_backup
+            .as_ref()
+            .expect("dist var: chat_backup bağı kurulur");
         assert_eq!(chat.home, home.to_str().unwrap());
         assert_eq!(chat.repo_dir, td.path().join("repo").to_str().unwrap());
         assert!(!cops_periodic::exec::READY.contains(&"chat_backup"));
@@ -224,7 +227,12 @@ mod tests {
         assert!(h.heavy.is_none() && h.chat_backup.is_none());
         // devir kaydı yok: tick hiçbir iş koşturmaz
         let st = cops_periodic::state::State::open(&sd.join("periodic.db")).unwrap();
-        let ran = cops_periodic::exec::tick_with(&cops_state::StateDir::at(&sd), &st, 1.7e9, &hooks(&sd, home.to_str().unwrap(), Some(&dist)));
+        let ran = cops_periodic::exec::tick_with(
+            &cops_state::StateDir::at(&sd),
+            &st,
+            1.7e9,
+            &hooks(&sd, home.to_str().unwrap(), Some(&dist)),
+        );
         assert!(ran.is_empty());
     }
 }

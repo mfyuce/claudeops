@@ -7,9 +7,9 @@ use cops_periodic::schedule::Unsupported;
 use cops_state::json::Json;
 use indexmap::IndexMap;
 use std::collections::BTreeMap;
+use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 use std::process::Command;
-use std::os::unix::fs::MetadataExt;
 
 extern "C" {
     fn tzset();
@@ -39,7 +39,11 @@ fn py(script: &str, args: &[&str]) -> String {
         .env("PATH", "/usr/bin:/bin")
         .output()
         .expect("python3");
-    assert!(o.status.success(), "python: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     String::from_utf8(o.stdout).unwrap()
 }
 
@@ -194,16 +198,26 @@ impl World {
         format!("{}/.claude/claudeops/backups/chat-mirror", self.home())
     }
     fn reviewer(&self) -> String {
-        format!("{}/.claude/claudeops/steward/stewards/reviewer", self.home())
+        format!(
+            "{}/.claude/claudeops/steward/stewards/reviewer",
+            self.home()
+        )
     }
 }
 
 fn worlds(fixture: &str) -> (World, World) {
-    let p = World { root: tempfile::tempdir().unwrap() };
+    let p = World {
+        root: tempfile::tempdir().unwrap(),
+    };
     std::fs::create_dir_all(p.home()).unwrap();
     py(fixture, &[&p.home()]);
-    let r = World { root: tempfile::tempdir().unwrap() };
-    let st = Command::new("cp").args(["-a", &p.home(), &format!("{}/", r.root.path().display())]).status().unwrap();
+    let r = World {
+        root: tempfile::tempdir().unwrap(),
+    };
+    let st = Command::new("cp")
+        .args(["-a", &p.home(), &format!("{}/", r.root.path().display())])
+        .status()
+        .unwrap();
     assert!(st.success());
     (p, r)
 }
@@ -220,7 +234,13 @@ fn tree(stage: &str) -> Tree {
                 walk(base, &q, out);
             } else {
                 let rel = q.strip_prefix(base).unwrap().to_string_lossy().into_owned();
-                out.insert(rel, (std::fs::read(&q).unwrap(), std::fs::metadata(&q).unwrap().mtime()));
+                out.insert(
+                    rel,
+                    (
+                        std::fs::read(&q).unwrap(),
+                        std::fs::metadata(&q).unwrap().mtime(),
+                    ),
+                );
             }
         }
     }
@@ -250,22 +270,43 @@ fn run_py(w: &World, stamps: &[(String, String)]) -> Run {
     }
     o.push('}');
     std::fs::write(&sin, o).unwrap();
-    let out = py(PYRUN, &[py_dir().to_str().unwrap(), &w.home(), &w.stage(), &sin]);
+    let out = py(
+        PYRUN,
+        &[py_dir().to_str().unwrap(), &w.home(), &w.stage(), &sin],
+    );
     let j = Json::parse(out.trim()).unwrap();
     let st = j.get("stamps").unwrap().as_object().unwrap();
     Run {
         res: norm(&j.get("res").unwrap().to_compact(), w),
-        stamps: st.iter().map(|(k, v)| (norm(k, w), v.as_str().unwrap().to_string())).collect(),
+        stamps: st
+            .iter()
+            .map(|(k, v)| (norm(k, w), v.as_str().unwrap().to_string()))
+            .collect(),
     }
 }
 
 fn run_rs(w: &World, stamps: &mut IndexMap<String, String>) -> Run {
-    let r = stage_dumps(&w.stage(), stamps, &w.home(), &w.mirror(), &w.reviewer()).expect("rust stage_dumps");
-    Run { res: norm(&r.to_compact(), w), stamps: stamps.iter().map(|(k, v)| (norm(k, w), v.clone())).collect() }
+    let r = stage_dumps(&w.stage(), stamps, &w.home(), &w.mirror(), &w.reviewer())
+        .expect("rust stage_dumps");
+    Run {
+        res: norm(&r.to_compact(), w),
+        stamps: stamps
+            .iter()
+            .map(|(k, v)| (norm(k, w), v.clone()))
+            .collect(),
+    }
 }
 
 fn stamps_of(r: &Run, w: &World) -> Vec<(String, String)> {
-    r.stamps.iter().map(|(k, v)| (k.replace("<W>", &w.root.path().display().to_string()), v.clone())).collect()
+    r.stamps
+        .iter()
+        .map(|(k, v)| {
+            (
+                k.replace("<W>", &w.root.path().display().to_string()),
+                v.clone(),
+            )
+        })
+        .collect()
 }
 
 fn sorted(mut v: Vec<(String, String)>) -> Vec<(String, String)> {
@@ -275,19 +316,39 @@ fn sorted(mut v: Vec<(String, String)>) -> Vec<(String, String)> {
 
 fn assert_same(p: &World, r: &World, a: &Run, b: &Run, ctx: &str) {
     assert_eq!(a.res, b.res, "{ctx}: dump_info");
-    assert_eq!(sorted(a.stamps.clone()), sorted(b.stamps.clone()), "{ctx}: dump_stamps");
+    assert_eq!(
+        sorted(a.stamps.clone()),
+        sorted(b.stamps.clone()),
+        "{ctx}: dump_stamps"
+    );
     let (tp, tr) = (tree(&p.stage()), tree(&r.stage()));
-    assert_eq!(tp.keys().collect::<Vec<_>>(), tr.keys().collect::<Vec<_>>(), "{ctx}: dosya kümesi");
+    assert_eq!(
+        tp.keys().collect::<Vec<_>>(),
+        tr.keys().collect::<Vec<_>>(),
+        "{ctx}: dosya kümesi"
+    );
     for (k, (bytes, mt)) in &tp {
         let (b2, m2) = &tr[k];
-        assert_eq!(String::from_utf8_lossy(bytes), String::from_utf8_lossy(b2), "{ctx}: içerik {k}");
+        assert_eq!(
+            String::from_utf8_lossy(bytes),
+            String::from_utf8_lossy(b2),
+            "{ctx}: içerik {k}"
+        );
         assert_eq!(mt, m2, "{ctx}: mtime {k}");
     }
     for w in [p, r] {
-        let mut names: Vec<String> = std::fs::read_dir(w.root.path()).unwrap().flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect();
+        let mut names: Vec<String> = std::fs::read_dir(w.root.path())
+            .unwrap()
+            .flatten()
+            .map(|e| e.file_name().to_string_lossy().into_owned())
+            .collect();
         names.sort();
         names.retain(|n| n != "stamps.json");
-        assert_eq!(names, vec!["home".to_string(), "stage".to_string()], "{ctx}: artık geçici dizin");
+        assert_eq!(
+            names,
+            vec!["home".to_string(), "stage".to_string()],
+            "{ctx}: artık geçici dizin"
+        );
     }
 }
 
@@ -300,7 +361,11 @@ fn parity_full_incremental() {
     let b = run_rs(&r, &mut st);
     assert_same(&p, &r, &a, &b, "ilk koşu");
     eprintln!("ilk koşu: {}", a.res);
-    assert!(a.res.contains("\"dumped\": 17") || a.res.contains("\"dumped\""), "{}", a.res);
+    assert!(
+        a.res.contains("\"dumped\": 17") || a.res.contains("\"dumped\""),
+        "{}",
+        a.res
+    );
     let tp = tree(&p.stage());
     assert!(tp.len() >= 10, "yeterli dosya: {:?}", tp.keys());
     // hata listesi: bozuk/boş/tabloları olmayan db + sır kaynaklı TypeError; sır değeri metne girmez
@@ -330,7 +395,9 @@ fn parity_full_incremental() {
 #[test]
 fn unsafe_session_id_is_a_db_error_not_a_path_escape() {
     set_tz();
-    let w = World { root: tempfile::tempdir().unwrap() };
+    let w = World {
+        root: tempfile::tempdir().unwrap(),
+    };
     let home = w.home();
     py(
         r#"
@@ -346,7 +413,11 @@ th.commit(); th.close()
     );
     let mut st = IndexMap::new();
     let r = stage_dumps(&w.stage(), &mut st, &home, &w.mirror(), &w.reviewer()).unwrap();
-    assert!(r.to_compact().contains("unsafe session id"), "{}", r.to_compact());
+    assert!(
+        r.to_compact().contains("unsafe session id"),
+        "{}",
+        r.to_compact()
+    );
     assert!(st.is_empty(), "başarısız db damgalanmaz");
     assert!(tree(&w.stage()).is_empty());
     assert!(!w.root.path().join("evil.jsonl").exists());
@@ -377,7 +448,10 @@ fn db_files_are_never_modified() {
         }
     }
     after.sort();
-    assert!(before == after, "kaynak db/ev dosyaları değişmemeli (yeni dosya da yok)");
+    assert!(
+        before == after,
+        "kaynak db/ev dosyaları değişmemeli (yeni dosya da yok)"
+    );
 }
 
 fn walkdir(p: &Path) -> Vec<(PathBuf, Vec<String>, Vec<String>)> {
@@ -415,16 +489,28 @@ fn hooks_bridge_roots_and_unsupported_remote_steps() {
     let h2 = LocalDump::for_home(&r.home());
     let (stage2, mut st2) = (format!("{dir}/backups/chat-dump"), IndexMap::new());
     let j2 = h2.stage_dumps(&stage2, &mut st2).unwrap();
-    assert_eq!(j.to_compact().replace(&r.stage(), ""), j2.to_compact().replace(&stage2, ""));
+    assert_eq!(
+        j.to_compact().replace(&r.stage(), ""),
+        j2.to_compact().replace(&stage2, "")
+    );
     // türetilemeyen stage = Unsupported (sessiz yanlış kök yok)
-    assert!(matches!(h2.stage_dumps(&r.stage(), &mut IndexMap::new()), Err(Unsupported)));
+    assert!(matches!(
+        h2.stage_dumps(&r.stage(), &mut IndexMap::new()),
+        Err(Unsupported)
+    ));
     // uzak adımlar kapsam dışı: Unsupported
     assert!(matches!(h.raw_to_remote("gdrive:x"), Err(Unsupported)));
-    assert!(matches!(h.remote_pull("h", "s", "d", "/x"), Err(Unsupported)));
+    assert!(matches!(
+        h.remote_pull("h", "s", "d", "/x"),
+        Err(Unsupported)
+    ));
     assert!(matches!(h.upload_files("gdrive:x", &[]), Err(Unsupported)));
     // tgz yoksa ingest/budama boş
     assert!(h.ingest_remote_archives(&r.mirror()).unwrap().is_empty());
-    assert!(h.prune_remote_archives(&r.mirror(), 3, false).unwrap().is_empty());
+    assert!(h
+        .prune_remote_archives(&r.mirror(), 3, false)
+        .unwrap()
+        .is_empty());
 }
 
 const FIXTURE_RANDOM: &str = r#"

@@ -87,7 +87,13 @@ impl World {
         let mut marks = Vec::new();
         for (name, remote, mark, roster_in, secret) in [
             ("alpha", None, true, true, false),
-            ("beta", Some("git@github.com:mfyuce/beta.git"), false, true, false),
+            (
+                "beta",
+                Some("git@github.com:mfyuce/beta.git"),
+                false,
+                true,
+                false,
+            ),
             ("gamma", None, false, false, false),
             ("delta", None, true, true, true),
         ] {
@@ -202,9 +208,15 @@ impl World {
         dirs.sort();
         for d in dirs {
             let ds = d.display().to_string();
-            out += &format!("remote {}\n", d.strip_prefix(self.remotes()).unwrap().display());
+            out += &format!(
+                "remote {}\n",
+                d.strip_prefix(self.remotes()).unwrap().display()
+            );
             out += &g(&["--git-dir", &ds, "ls-tree", "-r", "main"], &self.root);
-            out += &g(&["--git-dir", &ds, "log", "--format=%H", "main"], &self.root);
+            out += &g(
+                &["--git-dir", &ds, "log", "--format=%H", "main"],
+                &self.root,
+            );
         }
         out
     }
@@ -256,7 +268,11 @@ fn parity_plan_modes() {
     ]);
     assert!(outs[0].1.contains("DRY-RUN"), "{}", outs[0].1);
     assert!(outs[0].1.contains("alpha"), "{}", outs[0].1);
-    assert!(outs[0].1.contains("SIR") || outs[0].1.contains("sır"), "{}", outs[0].1);
+    assert!(
+        outs[0].1.contains("SIR") || outs[0].1.contains("sır"),
+        "{}",
+        outs[0].1
+    );
     assert_eq!(outs[0].0, Some(0));
 }
 

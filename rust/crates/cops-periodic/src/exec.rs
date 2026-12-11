@@ -141,7 +141,10 @@ impl std::fmt::Display for ExecError {
             ExecError::NotReady(j) => write!(f, "{j}: Rust yürütücüsü yok"),
             ExecError::NotOwned => write!(f, "iş Rust'ta değil (önce `cops periodic handover`)"),
             ExecError::Busy => write!(f, "başka bir süreçte periyodik iş çalışıyor (flock)"),
-            ExecError::Unsupported(j) => write!(f, "{j}: Rust bu kenarı bilmiyor, hiçbir şey yazılmadı (Python'a bırakıldı)"),
+            ExecError::Unsupported(j) => write!(
+                f,
+                "{j}: Rust bu kenarı bilmiyor, hiçbir şey yazılmadı (Python'a bırakıldı)"
+            ),
             ExecError::Io(e) => write!(f, "{e}"),
         }
     }
@@ -151,7 +154,11 @@ impl std::error::Error for ExecError {}
 /// Python `_acquire_proc_lock(light=True)`: `<dizin>/periodic_light.lock` üzerinde `LOCK_EX|LOCK_NB`. Dosya kapanınca düşer.
 fn proc_lock(dir: &StateDir, light: bool) -> Result<std::fs::File, ExecError> {
     use std::os::unix::fs::OpenOptionsExt;
-    let p = dir.join(if light { "periodic_light.lock" } else { "periodic.lock" });
+    let p = dir.join(if light {
+        "periodic_light.lock"
+    } else {
+        "periodic.lock"
+    });
     cops_state::paths::guard_write(&p);
     let f = std::fs::OpenOptions::new()
         .create(true)
@@ -268,11 +275,17 @@ pub fn run_job_hooks(
             crate::usage_refresh::exec(dir, h, apply)
         }
         crate::memory_prv::NAME => {
-            let h = hooks.heavy.as_ref().ok_or_else(|| not_ready("memory_prv"))?;
+            let h = hooks
+                .heavy
+                .as_ref()
+                .ok_or_else(|| not_ready("memory_prv"))?;
             exec_memory_prv(dir, h, apply)?
         }
         crate::disk_clean::NAME => {
-            let h = hooks.heavy.as_ref().ok_or_else(|| not_ready("disk_clean"))?;
+            let h = hooks
+                .heavy
+                .as_ref()
+                .ok_or_else(|| not_ready("disk_clean"))?;
             let cfg = job_cfg(dir, &owners, job)?;
             exec_disk_clean(dir, h, &cfg, &mut st, apply, now)?
         }
@@ -329,13 +342,21 @@ fn exec_memory_prv(dir: &StateDir, h: &HeavyHooks, apply: bool) -> Result<JobRes
                 Json::Object(m) => m.get("memory_prv_public"),
                 _ => None,
             };
-            crate::memory_prv::marks_from_json(raw).map_err(|_| unsupported(crate::memory_prv::NAME))?
+            crate::memory_prv::marks_from_json(raw)
+                .map_err(|_| unsupported(crate::memory_prv::NAME))?
         }
     };
-    let cx = crate::memory_prv::Ctx { sys: &*h.memory_sys, home: h.home.clone() };
+    let cx = crate::memory_prv::Ctx {
+        sys: &*h.memory_sys,
+        home: h.home.clone(),
+    };
     let r = crate::memory_prv::run_memory_prv(&cx, apply, &marks)
         .map_err(|_| unsupported(crate::memory_prv::NAME))?;
-    Ok(JobResult { ok: r.ok, msg: r.msg, applied: r.applied })
+    Ok(JobResult {
+        ok: r.ok,
+        msg: r.msg,
+        applied: r.applied,
+    })
 }
 
 fn result_of(j: &Json, apply: bool) -> JobResult {
@@ -422,7 +443,11 @@ pub fn exec_chat_backup(
             format!("{root}/steward/reviews"),
         ],
     };
-    let ctx = crate::chat_backup_run::Ctx { sys: &*h.sys, hooks: &*h.hooks, env: &env };
+    let ctx = crate::chat_backup_run::Ctx {
+        sys: &*h.sys,
+        hooks: &*h.hooks,
+        env: &env,
+    };
     let mut slot = Map::new();
     slot.insert(CHAT_BACKUP.into(), Json::Object(entry));
     let mut state = Json::Object(slot);

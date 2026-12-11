@@ -52,7 +52,9 @@ struct World {
 }
 
 fn world() -> World {
-    let g = SERIAL.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
+    let g = SERIAL
+        .lock()
+        .unwrap_or_else(std::sync::PoisonError::into_inner);
     let td = tempfile::tempdir().unwrap();
     let root = td.path().to_path_buf();
     for d in ["state", "home", "tmp", "proc"] {
@@ -60,7 +62,14 @@ fn world() -> World {
     }
     let dir = StateDir::at(root.join("state"));
     let st = State::open(&root.join("state/periodic.db")).unwrap();
-    World { _g: g, _td: td, root, dir, st, calls: Calls::default() }
+    World {
+        _g: g,
+        _td: td,
+        root,
+        dir,
+        st,
+        calls: Calls::default(),
+    }
 }
 
 impl World {
@@ -76,7 +85,10 @@ impl World {
         }
     }
     fn hooks(&self) -> Hooks {
-        Hooks { heavy: Some(self.heavy()), ..Hooks::default() }
+        Hooks {
+            heavy: Some(self.heavy()),
+            ..Hooks::default()
+        }
     }
     fn run(&self, job: &str, apply: bool) -> Result<cops_periodic::exec::JobResult, ExecError> {
         run_job_hooks(&self.dir, &self.st, job, apply, None, &self.hooks())
@@ -104,8 +116,14 @@ fn default_is_closed_no_handover_means_nothing_runs() {
         assert_eq!(w.run(j, true).unwrap_err(), ExecError::NotOwned, "{j}");
     }
     // chat_backup READY değil: devredilemez ve koşturulamaz
-    assert!(matches!(handover(&w.dir, &w.st, "chat_backup"), Err(HandoverError::NotAllowed(_))));
-    assert_eq!(w.run("chat_backup", true).unwrap_err(), ExecError::NotReady("chat_backup".into()));
+    assert!(matches!(
+        handover(&w.dir, &w.st, "chat_backup"),
+        Err(HandoverError::NotAllowed(_))
+    ));
+    assert_eq!(
+        w.run("chat_backup", true).unwrap_err(),
+        ExecError::NotReady("chat_backup".into())
+    );
 }
 
 #[test]
@@ -114,7 +132,11 @@ fn no_heavy_hook_means_not_ready_and_nothing_written() {
     handover(&w.dir, &w.st, "disk_clean").unwrap();
     let e = run_job_hooks(&w.dir, &w.st, "disk_clean", true, None, &Hooks::default()).unwrap_err();
     assert!(matches!(e, ExecError::NotReady(_)), "{e:?}");
-    assert!(w.st.get("disk_clean").unwrap().is_none_or(|m| !m.contains_key("last_end")));
+    assert!(w
+        .st
+        .get("disk_clean")
+        .unwrap()
+        .is_none_or(|m| !m.contains_key("last_end")));
 }
 
 #[test]
@@ -124,7 +146,10 @@ fn memory_prv_runs_with_real_home_injected_and_heavy_lock() {
     // Python varsayılanı `enabled=off`: devirden sonra da Rust'ta kapalı (tick koşturmaz)
     assert!(tick_with(&w.dir, &w.st, 1_700_000_000.0, &w.hooks()).is_empty());
     let plan = w.run("memory_prv", false).unwrap();
-    assert!(plan.ok && !plan.applied && plan.msg.ends_with("(plan)"), "{plan:?}");
+    assert!(
+        plan.ok && !plan.applied && plan.msg.ends_with("(plan)"),
+        "{plan:?}"
+    );
     let r = w.run("memory_prv", true).unwrap();
     assert!(r.ok && r.applied, "{r:?}");
     assert_eq!(r.msg, "0 proje");
@@ -134,7 +159,9 @@ fn memory_prv_runs_with_real_home_injected_and_heavy_lock() {
     assert!(w.dir.join("periodic.lock").exists());
     assert!(!w.dir.join("periodic_light.lock").exists());
     // mirror: periodic_state.json
-    assert!(std::fs::read_to_string(w.dir.join("periodic_state.json")).unwrap().contains("\"memory_prv\""));
+    assert!(std::fs::read_to_string(w.dir.join("periodic_state.json"))
+        .unwrap()
+        .contains("\"memory_prv\""));
 }
 
 #[test]
@@ -142,16 +169,34 @@ fn memory_prv_marks_come_from_settings_and_unknown_shapes_fall_to_python() {
     let w = world();
     handover(&w.dir, &w.st, "memory_prv").unwrap();
     // tanınan biçim (dize): koşar
-    std::fs::write(w.dir.join("settings.json"), r#"{"memory_prv_public": {"proje": "on"}}"#).unwrap();
+    std::fs::write(
+        w.dir.join("settings.json"),
+        r#"{"memory_prv_public": {"proje": "on"}}"#,
+    )
+    .unwrap();
     assert!(w.run("memory_prv", true).unwrap().ok);
     // kayan nokta: Python `str()` biçimi bilinmiyor -> Unsupported, durum DEĞİŞMEZ
     let before = w.st.get("memory_prv").unwrap();
-    std::fs::write(w.dir.join("settings.json"), r#"{"memory_prv_public": {"proje": 1.5}}"#).unwrap();
-    assert_eq!(w.run("memory_prv", true).unwrap_err(), ExecError::Unsupported("memory_prv".into()));
-    assert_eq!(w.st.get("memory_prv").unwrap(), before, "Unsupported kayıt yazmaz");
+    std::fs::write(
+        w.dir.join("settings.json"),
+        r#"{"memory_prv_public": {"proje": 1.5}}"#,
+    )
+    .unwrap();
+    assert_eq!(
+        w.run("memory_prv", true).unwrap_err(),
+        ExecError::Unsupported("memory_prv".into())
+    );
+    assert_eq!(
+        w.st.get("memory_prv").unwrap(),
+        before,
+        "Unsupported kayıt yazmaz"
+    );
     // bozuk ayar dosyası: aynı
     std::fs::write(w.dir.join("settings.json"), "{bozuk").unwrap();
-    assert!(matches!(w.run("memory_prv", true).unwrap_err(), ExecError::Unsupported(_)));
+    assert!(matches!(
+        w.run("memory_prv", true).unwrap_err(),
+        ExecError::Unsupported(_)
+    ));
 }
 
 fn age(p: &Path, days: f64) {
@@ -183,21 +228,35 @@ fn disk_clean_deletes_only_inside_the_injected_scratch_root_and_logs_to_state_di
 
     // plan: hiçbir şey silinmez
     let plan = w.run("disk_clean", false).unwrap();
-    assert!(plan.ok && !plan.applied && plan.msg.contains("kuru"), "{plan:?}");
+    assert!(
+        plan.ok && !plan.applied && plan.msg.contains("kuru"),
+        "{plan:?}"
+    );
     assert!(scratch.join("p/old/scratchpad/a").exists());
 
     let r = w.run("disk_clean", true).unwrap();
-    assert!(r.ok && r.applied && r.msg.starts_with("disk %42, "), "{r:?}");
+    assert!(
+        r.ok && r.applied && r.msg.starts_with("disk %42, "),
+        "{r:?}"
+    );
     assert!(!scratch.join("p/old").exists(), "eski scratchpad silinmeli");
     assert!(scratch.join("p/new/scratchpad/a").exists(), "taze kalır");
-    assert!(outside.exists() && home_file.exists(), "kök dışı/ulaksec dokunulmaz");
+    assert!(
+        outside.exists() && home_file.exists(),
+        "kök dışı/ulaksec dokunulmaz"
+    );
     // günlük durum dizinine, `detail` iş girdisine
     let log = std::fs::read_to_string(w.dir.join("disk_cleanup.jsonl")).unwrap();
     // Python `run` her koşuyu (plan dahil) günlüğe yazar: plan + apply = 2 satır
     assert_eq!(log.lines().count(), 2, "{log}");
-    assert!(log.lines().last().unwrap().contains("\"applied\": true"), "{log}");
+    assert!(
+        log.lines().last().unwrap().contains("\"applied\": true"),
+        "{log}"
+    );
     let e = w.st.get("disk_clean").unwrap().unwrap();
-    let Some(Json::Object(d)) = e.get("detail") else { panic!("detail yok: {e:?}") };
+    let Some(Json::Object(d)) = e.get("detail") else {
+        panic!("detail yok: {e:?}")
+    };
     assert_eq!(d.get("mode"), Some(&Json::Str("on".into())));
     assert_eq!(d.get("disk_pct"), Some(&Json::Int(42)));
     assert!(w.dir.join("periodic.lock").exists() && !w.dir.join("periodic_light.lock").exists());
@@ -211,11 +270,18 @@ fn disk_clean_unreadable_disk_pct_falls_to_python_without_writing() {
     handover(&w.dir, &w.st, "disk_clean").unwrap();
     let mut h = w.heavy();
     h.disk_pct = Box::new(|| None);
-    let hooks = Hooks { heavy: Some(h), ..Hooks::default() };
+    let hooks = Hooks {
+        heavy: Some(h),
+        ..Hooks::default()
+    };
     let e = run_job_hooks(&w.dir, &w.st, "disk_clean", true, None, &hooks).unwrap_err();
     assert_eq!(e, ExecError::Unsupported("disk_clean".into()));
     assert!(!w.dir.join("disk_cleanup.jsonl").exists());
-    assert!(w.st.get("disk_clean").unwrap().is_none_or(|m| !m.contains_key("last_end")));
+    assert!(w
+        .st
+        .get("disk_clean")
+        .unwrap()
+        .is_none_or(|m| !m.contains_key("last_end")));
 }
 
 #[test]
@@ -232,7 +298,14 @@ fn handback_returns_the_heavy_job_to_python() {
 /// gh/glab/push/ls-remote SAHTE (ağ yok); geri kalan git geçici depoda gerçek.
 struct ChatFake(ChatRealSys);
 impl cops_periodic::chat_backup_run::Sys for ChatFake {
-    fn run(&self, argv: &[String], cwd: Option<&Path>, env: &[(String, String)], t: u64, merge: bool) -> (i32, String) {
+    fn run(
+        &self,
+        argv: &[String],
+        cwd: Option<&Path>,
+        env: &[(String, String)],
+        t: u64,
+        merge: bool,
+    ) -> (i32, String) {
         let a: Vec<&str> = argv.iter().map(String::as_str).collect();
         if a[0] == "gh" || a[0] == "glab" {
             return (0, r#"{"visibility": "private"}"#.into());
@@ -242,7 +315,19 @@ impl cops_periodic::chat_backup_run::Sys for ChatFake {
         }
         if a.contains(&"ls-remote") {
             // sahte uzak her zaman yerel HEAD'de
-            let (rc, head) = self.0.run(&["git".into(), "-C".into(), a[2].into(), "rev-parse".into(), "HEAD".into()], cwd, env, t, false);
+            let (rc, head) = self.0.run(
+                &[
+                    "git".into(),
+                    "-C".into(),
+                    a[2].into(),
+                    "rev-parse".into(),
+                    "HEAD".into(),
+                ],
+                cwd,
+                env,
+                t,
+                false,
+            );
             return (rc, format!("{}\tHEAD", head.trim()));
         }
         self.0.run(argv, cwd, env, t, merge)
@@ -282,7 +367,17 @@ fn chat_world(w: &World) -> (ChatHooks, Json, Map) {
     let ok = std::process::Command::new("git")
         .args(["-C"])
         .arg(&repo)
-        .args(["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "ilk"])
+        .args([
+            "-c",
+            "user.name=t",
+            "-c",
+            "user.email=t@t",
+            "commit",
+            "-q",
+            "--allow-empty",
+            "-m",
+            "ilk",
+        ])
         .env_clear()
         .env("PATH", "/usr/bin:/bin")
         .env("HOME", &home)
@@ -292,7 +387,10 @@ fn chat_world(w: &World) -> (ChatHooks, Json, Map) {
         .unwrap()
         .success();
     assert!(ok);
-    for (n, u) in [("origin", "git@github.com:o/r.git"), ("gitlab", "git@gitlab.com:o/r.git")] {
+    for (n, u) in [
+        ("origin", "git@github.com:o/r.git"),
+        ("gitlab", "git@gitlab.com:o/r.git"),
+    ] {
         let ok = std::process::Command::new("git")
             .args(["-C"])
             .arg(&repo)
@@ -308,12 +406,21 @@ fn chat_world(w: &World) -> (ChatHooks, Json, Map) {
         assert!(ok);
     }
     let raw = cops_periodic::handover::read_raw(&w.dir).unwrap();
-    let mut cfg = load_config(&raw, &Default::default()).get("chat_backup").cloned().unwrap();
+    let mut cfg = load_config(&raw, &Default::default())
+        .get("chat_backup")
+        .cloned()
+        .unwrap();
     cfg.insert("_name".into(), Json::Str("chat_backup".into()));
     // depolar geçici dizinde (varsayılan `~/work/projects/tmp/copschats-prv` ev DIŞI olmasın)
     let mut repos = Map::new();
-    repos.insert("claude".into(), Json::Str(w.root.join("repo").to_string_lossy().into()));
-    cfg.insert("repo_dir".into(), Json::Str(w.root.join("repo").to_string_lossy().into()));
+    repos.insert(
+        "claude".into(),
+        Json::Str(w.root.join("repo").to_string_lossy().into()),
+    );
+    cfg.insert(
+        "repo_dir".into(),
+        Json::Str(w.root.join("repo").to_string_lossy().into()),
+    );
     cfg.insert("repos".into(), Json::Object(repos));
     (h, Json::Object(cfg), Map::new())
 }
@@ -339,7 +446,11 @@ fn snapshot(root: &Path) -> Vec<(String, u64)> {
 fn chat_backup_with_default_dump_db_is_unsupported_and_writes_nothing() {
     let w = world();
     let (h, cfg, mut st) = chat_world(&w);
-    assert_eq!(cfg.get("dump_db"), Some(&Json::Bool(true)), "varsayılan dump_db açık");
+    assert_eq!(
+        cfg.get("dump_db"),
+        Some(&Json::Bool(true)),
+        "varsayılan dump_db açık"
+    );
     st.insert("dump_stamps".into(), Json::Object(Map::new()));
     let before = snapshot(&w.root);
     let st0 = st.clone();
@@ -347,7 +458,11 @@ fn chat_backup_with_default_dump_db_is_unsupported_and_writes_nothing() {
     assert_eq!(e, ExecError::Unsupported("chat_backup".into()));
     assert_eq!(st, st0, "durum girdisi değişmez");
     assert!(!w.dir.join("periodic_manifest.json").exists());
-    assert_eq!(snapshot(&w.root), before, "dosya sisteminde HİÇBİR değişiklik yok (manifest, repo, ayna, kilit)");
+    assert_eq!(
+        snapshot(&w.root),
+        before,
+        "dosya sisteminde HİÇBİR değişiklik yok (manifest, repo, ayna, kilit)"
+    );
     // plan kipinde de aynı: Rust koşmaz
     let _ = exec_chat_backup(&w.dir, &h, &cfg, &mut st, false);
     assert_eq!(snapshot(&w.root), before);
@@ -357,7 +472,9 @@ fn chat_backup_with_default_dump_db_is_unsupported_and_writes_nothing() {
 fn chat_backup_manifest_roundtrip_when_runnable() {
     let w = world();
     let (h, cfg, mut st) = chat_world(&w);
-    let Json::Object(mut c) = cfg else { unreachable!() };
+    let Json::Object(mut c) = cfg else {
+        unreachable!()
+    };
     c.insert("dump_db".into(), Json::Bool(false));
     c.insert("raw_remote".into(), Json::Str(String::new()));
     let cfg = Json::Object(c);
@@ -366,12 +483,18 @@ fn chat_backup_manifest_roundtrip_when_runnable() {
     std::fs::write(w.dir.join("periodic_manifest.json"), "{bozuk").unwrap();
     let r = exec_chat_backup(&w.dir, &h, &cfg, &mut st, true).unwrap();
     assert!(!r.ok && r.msg.starts_with("manifest okunamadı"), "{r:?}");
-    assert_eq!(std::fs::read_to_string(w.dir.join("periodic_manifest.json")).unwrap(), "{bozuk");
+    assert_eq!(
+        std::fs::read_to_string(w.dir.join("periodic_manifest.json")).unwrap(),
+        "{bozuk"
+    );
     std::fs::remove_file(w.dir.join("periodic_manifest.json")).unwrap();
     // manifest yok: koşar, manifest dosyaya yazılır ve durum girdisinden ayrılır
     let r = exec_chat_backup(&w.dir, &h, &cfg, &mut st, true).unwrap();
     assert!(r.ok && r.applied, "{r:?} {st:?}");
-    assert!(!st.contains_key("manifest"), "manifest durum girdisinde kalmamalı");
+    assert!(
+        !st.contains_key("manifest"),
+        "manifest durum girdisinde kalmamalı"
+    );
     assert!(st.contains_key("dump_stamps"));
     let m = std::fs::read_to_string(w.dir.join("periodic_manifest.json")).unwrap();
     assert!(m.contains("_maskver"), "{m}");

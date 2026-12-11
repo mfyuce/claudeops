@@ -92,12 +92,16 @@ fn big_u128(b: &Big) -> Option<u128> {
 }
 
 fn big_bits(b: &Big) -> usize {
-    b.last().map_or(0, |t| (b.len() - 1) * 64 + (64 - t.leading_zeros() as usize))
+    b.last().map_or(0, |t| {
+        (b.len() - 1) * 64 + (64 - t.leading_zeros() as usize)
+    })
 }
 
 /// Python `str(int)`; 4300 basamak sınırını aşan değer `ValueError` (Python 3.11+ varsayılanı).
 fn big_dec(b: &Big) -> R<String> {
-    let limit = || E::Db("ValueError: Exceeds the limit (4300 digits) for integer string conversion".into());
+    let limit = || {
+        E::Db("ValueError: Exceeds the limit (4300 digits) for integer string conversion".into())
+    };
     if big_bits(b) > 14400 {
         return Err(limit());
     }
@@ -167,7 +171,9 @@ fn pb_decode(b: &[u8], depth: u32) -> R<Option<Vec<(Big, PB)>>> {
     let mut out = Vec::new();
     let mut i = 0usize;
     while i < b.len() {
-        let Some((key, ni)) = varint(b, i) else { return Ok(None) };
+        let Some((key, ni)) = varint(b, i) else {
+            return Ok(None);
+        };
         i = ni;
         let (f, wt) = (big_shr3(&key), big_low3(&key));
         if f.is_empty() {
@@ -175,14 +181,20 @@ fn pb_decode(b: &[u8], depth: u32) -> R<Option<Vec<(Big, PB)>>> {
         }
         let v = match wt {
             0 => {
-                let Some((v, ni)) = varint(b, i) else { return Ok(None) };
+                let Some((v, ni)) = varint(b, i) else {
+                    return Ok(None);
+                };
                 i = ni;
                 PB::Int(v)
             }
             2 => {
-                let Some((ln, ni)) = varint(b, i) else { return Ok(None) };
+                let Some((ln, ni)) = varint(b, i) else {
+                    return Ok(None);
+                };
                 i = ni;
-                let Some(ln) = big_u128(&ln).and_then(|x| usize::try_from(x).ok()) else { return Ok(None) };
+                let Some(ln) = big_u128(&ln).and_then(|x| usize::try_from(x).ok()) else {
+                    return Ok(None);
+                };
                 if ln > b.len() - i {
                     return Ok(None);
                 }
@@ -212,12 +224,25 @@ fn pb_decode(b: &[u8], depth: u32) -> R<Option<Vec<(Big, PB)>>> {
 /// Python `str.isprintable` (tek karakter).
 fn is_printable(c: char) -> bool {
     let u = c as u32;
-    NON_PRINTABLE.binary_search_by(|&(a, z)| if u < a { std::cmp::Ordering::Greater } else if u > z { std::cmp::Ordering::Less } else { std::cmp::Ordering::Equal }).is_err()
+    NON_PRINTABLE
+        .binary_search_by(|&(a, z)| {
+            if u < a {
+                std::cmp::Ordering::Greater
+            } else if u > z {
+                std::cmp::Ordering::Less
+            } else {
+                std::cmp::Ordering::Equal
+            }
+        })
+        .is_err()
 }
 
 fn bytes_val(raw: &[u8], depth: u32) -> R<PB> {
     if let Ok(t) = std::str::from_utf8(raw) {
-        if !t.is_empty() && t.chars().all(|c| is_printable(c) || matches!(c, '\n' | '\r' | '\t')) {
+        if !t.is_empty()
+            && t.chars()
+                .all(|c| is_printable(c) || matches!(c, '\n' | '\r' | '\t'))
+        {
             return Ok(PB::Str(t.to_string()));
         }
     }
@@ -372,7 +397,9 @@ fn ro_uri(path: &str) -> String {
 }
 
 fn open_ro(path: &str) -> R<Connection> {
-    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY | OpenFlags::SQLITE_OPEN_URI | OpenFlags::SQLITE_OPEN_NO_MUTEX;
+    let flags = OpenFlags::SQLITE_OPEN_READ_ONLY
+        | OpenFlags::SQLITE_OPEN_URI
+        | OpenFlags::SQLITE_OPEN_NO_MUTEX;
     Connection::open_with_flags(ro_uri(path), flags).map_err(sql_err)
 }
 
@@ -390,7 +417,10 @@ fn val(r: ValueRef<'_>) -> R<V> {
         ValueRef::Null => V::Null,
         ValueRef::Integer(i) => V::Int(i),
         ValueRef::Real(f) => V::Real(f),
-        ValueRef::Text(t) => V::Text(String::from_utf8(t.to_vec()).map_err(|_| E::Db("OperationalError: Could not decode to UTF-8".into()))?),
+        ValueRef::Text(t) => V::Text(
+            String::from_utf8(t.to_vec())
+                .map_err(|_| E::Db("OperationalError: Could not decode to UTF-8".into()))?,
+        ),
         ValueRef::Blob(b) => V::Blob(b.to_vec()),
     })
 }
@@ -459,7 +489,11 @@ fn local_ymd(t: i64) -> Option<(i64, u32, u32)> {
         if libc::localtime_r(&tt, &mut tm).is_null() {
             return None;
         }
-        Some((tm.tm_year as i64 + 1900, (tm.tm_mon + 1) as u32, tm.tm_mday as u32))
+        Some((
+            tm.tm_year as i64 + 1900,
+            (tm.tm_mon + 1) as u32,
+            tm.tm_mday as u32,
+        ))
     }
 }
 
@@ -483,7 +517,10 @@ fn day_ts(ts: f64) -> String {
 
 fn day_re() -> &'static Regex {
     static RE: OnceLock<Regex> = OnceLock::new();
-    RE.get_or_init(|| Regex::new(r"^(\d{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12]\d|0[1-9]|[1-9]| [1-9])$").expect("regex"))
+    RE.get_or_init(|| {
+        Regex::new(r"^(\d{4})-(1[0-2]|0[1-9]|[1-9])-(3[01]|[12]\d|0[1-9]|[1-9]| [1-9])$")
+            .expect("regex")
+    })
 }
 
 fn parse_day(d: &str) -> Option<(i64, u32, u32)> {
@@ -549,7 +586,13 @@ fn slug(proj: &str) -> String {
 
 impl Sink {
     fn new(root: &Path, cli: &str) -> Sink {
-        Sink { root: root.to_path_buf(), cli: cli.into(), written: IndexMap::new(), handles: HashMap::new(), cur: None }
+        Sink {
+            root: root.to_path_buf(),
+            cli: cli.into(),
+            written: IndexMap::new(),
+            handles: HashMap::new(),
+            cur: None,
+        }
     }
     fn close_all(&mut self) {
         for h in self.handles.values_mut() {
@@ -570,13 +613,23 @@ impl Sink {
             let p = self.root.join(&rel);
             std::fs::create_dir_all(p.parent().unwrap_or(&self.root)).map_err(io_err)?;
             let append = self.written.contains_key(&rel);
-            let f = std::fs::OpenOptions::new().write(true).create(true).append(append).truncate(!append).open(&p).map_err(io_err)?;
+            let f = std::fs::OpenOptions::new()
+                .write(true)
+                .create(true)
+                .append(append)
+                .truncate(!append)
+                .open(&p)
+                .map_err(io_err)?;
             self.handles.insert(rel.clone(), std::io::BufWriter::new(f));
             self.written.insert(rel.clone(), ());
         }
         let mut line = row.text();
         line.push('\n');
-        self.handles.get_mut(&rel).expect("handle").write_all(line.as_bytes()).map_err(io_err)
+        self.handles
+            .get_mut(&rel)
+            .expect("handle")
+            .write_all(line.as_bytes())
+            .map_err(io_err)
     }
     fn finish(mut self) -> R<Vec<String>> {
         for h in self.handles.values_mut() {
@@ -588,7 +641,11 @@ impl Sink {
 }
 
 fn io_err(e: std::io::Error) -> E {
-    let n = if e.kind() == std::io::ErrorKind::PermissionDenied { "PermissionError" } else { "OSError" };
+    let n = if e.kind() == std::io::ErrorKind::PermissionDenied {
+        "PermissionError"
+    } else {
+        "OSError"
+    };
     E::Db(format!("{n}: {}", e.kind()))
 }
 
@@ -597,7 +654,9 @@ fn io_err(e: std::io::Error) -> E {
 fn dump_codex(th: &str, st: &str, sink: &mut Sink) -> R<()> {
     let stc = open_ro(st)?;
     let mut meta: HashMap<String, (V, V)> = HashMap::new();
-    for (k, c, t) in rows(&stc, "select id,cwd,title from threads", 3, |v| Ok((v[0].clone(), v[1].clone(), v[2].clone())))? {
+    for (k, c, t) in rows(&stc, "select id,cwd,title from threads", 3, |v| {
+        Ok((v[0].clone(), v[1].clone(), v[2].clone()))
+    })? {
         meta.insert(key_of(&k), (c, t));
     }
     let c = open_ro(th)?;
@@ -611,20 +670,38 @@ fn dump_codex(th: &str, st: &str, sink: &mut Sink) -> R<()> {
             v.push(val(r.get_ref(i).map_err(sql_err)?)?);
         }
         let (tid, turn, iid, ordn, ms, js, typ) = (&v[0], &v[1], &v[2], &v[3], &v[4], &v[5], &v[6]);
-        let (cwd, title) = meta.get(&key_of(tid)).cloned().unwrap_or((V::Text(UNKNOWN.into()), V::Text(String::new())));
+        let (cwd, title) = meta
+            .get(&key_of(tid))
+            .cloned()
+            .unwrap_or((V::Text(UNKNOWN.into()), V::Text(String::new())));
         // Python `json.loads(js)`: str/bytes kabul; ayrıştırılamayan str olduğu gibi, bytes ise sonradan `TypeError` (json.dumps).
         let item = match js {
             V::Text(t) => match Json::parse(t) {
                 Ok(j) => J::Raw(j.to_compact()),
                 Err(_) => J::Str(t.clone()),
             },
-            V::Blob(b) => match std::str::from_utf8(b).ok().and_then(|t| Json::parse(t).ok()) {
+            V::Blob(b) => match std::str::from_utf8(b)
+                .ok()
+                .and_then(|t| Json::parse(t).ok())
+            {
                 Some(j) => J::Raw(j.to_compact()),
                 None => return Err(terr("Object of type bytes is not JSON serializable")),
             },
-            V::Null => return Err(terr("the JSON object must be str, bytes or bytearray, not NoneType")),
-            V::Int(_) => return Err(terr("the JSON object must be str, bytes or bytearray, not int")),
-            V::Real(_) => return Err(terr("the JSON object must be str, bytes or bytearray, not float")),
+            V::Null => {
+                return Err(terr(
+                    "the JSON object must be str, bytes or bytearray, not NoneType",
+                ))
+            }
+            V::Int(_) => {
+                return Err(terr(
+                    "the JSON object must be str, bytes or bytearray, not int",
+                ))
+            }
+            V::Real(_) => {
+                return Err(terr(
+                    "the JSON object must be str, bytes or bytearray, not float",
+                ))
+            }
         };
         let proj = if truthy(&cwd) {
             match &cwd {
@@ -643,7 +720,9 @@ fn dump_codex(th: &str, st: &str, sink: &mut Sink) -> R<()> {
         } else {
             UNKNOWN.into()
         };
-        let V::Text(sess) = tid else { return Err(terr("can only concatenate str")) };
+        let V::Text(sess) = tid else {
+            return Err(terr("can only concatenate str"));
+        };
         let row = J::Obj(vec![
             ("ordinal".into(), vj(ordn)?),
             ("ts_ms".into(), vj(ms)?),
@@ -676,7 +755,12 @@ fn blob_opt(v: &V) -> R<Option<&[u8]>> {
 }
 
 fn gemini_cwd(c: &Connection) -> R<String> {
-    let pls = rows(c, "select step_payload from steps where step_payload is not null order by idx limit 15", 1, |v| Ok(v[0].clone()))?;
+    let pls = rows(
+        c,
+        "select step_payload from steps where step_payload is not null order by idx limit 15",
+        1,
+        |v| Ok(v[0].clone()),
+    )?;
     for pl in pls {
         let Some(b) = blob_opt(&pl)? else { continue };
         if let Some(d) = pb_decode(b, 0)? {
@@ -698,11 +782,19 @@ struct Summary {
 
 /// Python `_summary` (önbelleksiz; geçici hata = o ana dek okunan satırlar).
 fn summary(db: &str) -> Option<Summary> {
-    let sdb = Path::new(db).parent()?.parent()?.join("conversation_summaries.db");
+    let sdb = Path::new(db)
+        .parent()?
+        .parent()?
+        .join("conversation_summaries.db");
     let fname = Path::new(db).file_name()?.to_string_lossy().into_owned();
-    let want: String = fname.chars().take(fname.chars().count().saturating_sub(3)).collect();
+    let want: String = fname
+        .chars()
+        .take(fname.chars().count().saturating_sub(3))
+        .collect();
     let mut found: Option<Summary> = None;
-    let Ok(sc) = open_ro(&sdb.to_string_lossy()) else { return None };
+    let Ok(sc) = open_ro(&sdb.to_string_lossy()) else {
+        return None;
+    };
     let Ok(mut st) = sc.prepare("select conversation_id,title,workspace_uris,last_modified_time from conversation_summaries") else { return None };
     let Ok(mut q) = st.query([]) else { return None };
     while let Ok(Some(r)) = q.next() {
@@ -720,9 +812,17 @@ fn summary(db: &str) -> Option<Summary> {
         };
         let u = first_uri(&uris);
         let project = u.strip_prefix("file://").map(str::to_string).unwrap_or(u);
-        let title = if truthy(&v[1]) { v[1].clone() } else { V::Text(String::new()) };
+        let title = if truthy(&v[1]) {
+            v[1].clone()
+        } else {
+            V::Text(String::new())
+        };
         if *cid == want {
-            found = Some(Summary { project, title, last_modified: v[3].clone() });
+            found = Some(Summary {
+                project,
+                title,
+                last_modified: v[3].clone(),
+            });
         }
     }
     found
@@ -742,7 +842,10 @@ fn first_uri(uris: &str) -> String {
 }
 
 fn dump_gemini(db: &str, sink: &mut Sink) -> R<()> {
-    let sess = Path::new(db).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default();
+    let sess = Path::new(db)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default();
     let sess: String = {
         let n = sess.chars().count();
         sess.chars().take(n.saturating_sub(3)).collect()
@@ -754,7 +857,9 @@ fn dump_gemini(db: &str, sink: &mut Sink) -> R<()> {
         _ => gemini_cwd(&c)?,
     };
     let mut sday = UNKNOWN.to_string();
-    for md0 in rows(&c, "select metadata from steps order by idx", 1, |v| Ok(v[0].clone()))? {
+    for md0 in rows(&c, "select metadata from steps order by idx", 1, |v| {
+        Ok(v[0].clone())
+    })? {
         let d0 = match blob_opt(&md0)? {
             None => UNKNOWN.to_string(),
             Some(b) => match pb_decode(b, 0)?.and_then(|d| first_ts(&d)) {
@@ -769,7 +874,11 @@ fn dump_gemini(db: &str, sink: &mut Sink) -> R<()> {
     }
     if sday == UNKNOWN {
         if let Some(s) = &summ {
-            let lm = if truthy(&s.last_modified) { vstr(&s.last_modified)? } else { String::new() };
+            let lm = if truthy(&s.last_modified) {
+                vstr(&s.last_modified)?
+            } else {
+                String::new()
+            };
             let head: String = lm.chars().take(10).collect();
             sday = valid_day(&head);
         }
@@ -785,7 +894,12 @@ fn dump_gemini(db: &str, sink: &mut Sink) -> R<()> {
         )]);
         sink.push(&proj, &sday, &sess, &row)?;
     }
-    let steps = rows(&c, "select idx,step_type,status,metadata,step_payload,render_info from steps order by idx", 6, Ok)?;
+    let steps = rows(
+        &c,
+        "select idx,step_type,status,metadata,step_payload,render_info from steps order by idx",
+        6,
+        Ok,
+    )?;
     for v in steps {
         let mdd = match blob_opt(&v[3])? {
             Some(b) => pb_decode(b, 0)?,
@@ -805,7 +919,14 @@ fn dump_gemini(db: &str, sink: &mut Sink) -> R<()> {
         let payload = match &pld {
             Some(p) if !p.is_empty() => jsonable(p)?,
             _ => match pl {
-                Some(b) => J::Str(b.iter().map(|x| format!("{x:02x}")).collect::<String>().chars().take(200).collect()),
+                Some(b) => J::Str(
+                    b.iter()
+                        .map(|x| format!("{x:02x}"))
+                        .collect::<String>()
+                        .chars()
+                        .take(200)
+                        .collect(),
+                ),
                 None => J::Null,
             },
         };
@@ -824,7 +945,12 @@ fn dump_gemini(db: &str, sink: &mut Sink) -> R<()> {
         let d = ts.map_or_else(|| UNKNOWN.to_string(), |t| day_ts(t as f64));
         sink.push(&proj, if d == UNKNOWN { &sday } else { &d }, &sess, &row)?;
     }
-    for v in rows(&c, "select idx,data,size from gen_metadata order by idx", 3, Ok)? {
+    for v in rows(
+        &c,
+        "select idx,data,size from gen_metadata order by idx",
+        3,
+        Ok,
+    )? {
         let d = match blob_opt(&v[1])? {
             Some(b) => pb_decode(b, 0)?,
             None => None,
@@ -833,7 +959,10 @@ fn dump_gemini(db: &str, sink: &mut Sink) -> R<()> {
             Some(x) if !x.is_empty() => jsonable(x)?,
             _ => J::Null,
         };
-        let row = J::Obj(vec![("gen_metadata_idx".into(), vj(&v[0])?), ("data".into(), data)]);
+        let row = J::Obj(vec![
+            ("gen_metadata_idx".into(), vj(&v[0])?),
+            ("data".into(), data),
+        ]);
         sink.push(&proj, &sday, &sess, &row)?;
     }
     Ok(())
@@ -855,7 +984,13 @@ fn join(a: &str, b: &str) -> String {
 
 /// `os.listdir` (okunamazsa boş); glob `*` joker adı gizli (`.` ile başlayan) dosyaları eşleştirmez.
 fn names(dir: &str) -> Vec<String> {
-    std::fs::read_dir(dir).map(|r| r.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect()).unwrap_or_default()
+    std::fs::read_dir(dir)
+        .map(|r| {
+            r.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
+        .unwrap_or_default()
 }
 
 fn visible(n: &str) -> bool {
@@ -874,7 +1009,10 @@ fn glob_conv(base: &str) -> Vec<String> {
         if !lexists(&conv) {
             continue;
         }
-        for f in names(&conv).into_iter().filter(|n| visible(n) && n.ends_with(".db")) {
+        for f in names(&conv)
+            .into_iter()
+            .filter(|n| visible(n) && n.ends_with(".db"))
+        {
             out.push(join(&conv, &f));
         }
     }
@@ -903,7 +1041,10 @@ fn slug_keep(s: &str) -> String {
 }
 
 fn base_name(p: &str) -> String {
-    Path::new(p).file_name().map(|n| n.to_string_lossy().into_owned()).unwrap_or_default()
+    Path::new(p)
+        .file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn parent_name(p: &str, up: usize) -> String {
@@ -916,7 +1057,12 @@ fn parent_name(p: &str, up: usize) -> String {
 
 /// `glob(mir/*/extract)` (sıralı).
 fn glob_extracts(mir: &str) -> Vec<String> {
-    let mut v: Vec<String> = names(mir).into_iter().filter(|n| visible(n)).map(|n| join(&join(mir, &n), "extract")).filter(|p| lexists(p)).collect();
+    let mut v: Vec<String> = names(mir)
+        .into_iter()
+        .filter(|n| visible(n))
+        .map(|n| join(&join(mir, &n), "extract"))
+        .filter(|p| lexists(p))
+        .collect();
     v.sort();
     v
 }
@@ -924,7 +1070,11 @@ fn glob_extracts(mir: &str) -> Vec<String> {
 pub fn db_sources(home: &str, mirror: &str, reviewer: &str) -> Vec<DbSource> {
     let mut out: Vec<DbSource> = Vec::new();
     let mut seen: HashSet<(String, String)> = HashSet::new();
-    let src = |cli: &str, sub: &str, p: &str| DbSource { cli: cli.into(), sub: sub.into(), path: p.into() };
+    let src = |cli: &str, sub: &str, p: &str| DbSource {
+        cli: cli.into(),
+        sub: sub.into(),
+        path: p.into(),
+    };
     for base in [join(home, ".gemini"), join(mirror, "gemini")] {
         for p in glob_conv(&base) {
             let key = (parent_name(&p, 2), base_name(&p));
@@ -935,7 +1085,10 @@ pub fn db_sources(home: &str, mirror: &str, reviewer: &str) -> Vec<DbSource> {
     }
     for base in [reviewer.to_string(), join(&join(mirror, "reviewer"), "agy")] {
         let mut ps: Vec<String> = Vec::new();
-        for h in names(&base).into_iter().filter(|n| n.starts_with("agy_home")) {
+        for h in names(&base)
+            .into_iter()
+            .filter(|n| n.starts_with("agy_home"))
+        {
             let gem = join(&join(&base, &h), ".gemini");
             if lexists(&gem) {
                 ps.extend(glob_conv(&gem));
@@ -957,7 +1110,10 @@ pub fn db_sources(home: &str, mirror: &str, reviewer: &str) -> Vec<DbSource> {
         }
     }
     for base in [join(home, ".codex"), join(mirror, "codex")] {
-        let (th, st) = (join(&base, "thread_history_1.sqlite"), join(&base, "state_5.sqlite"));
+        let (th, st) = (
+            join(&base, "thread_history_1.sqlite"),
+            join(&base, "state_5.sqlite"),
+        );
         if Path::new(&th).exists() && Path::new(&st).exists() {
             out.push(src("codex", "", &th));
             break;
@@ -965,7 +1121,10 @@ pub fn db_sources(home: &str, mirror: &str, reviewer: &str) -> Vec<DbSource> {
     }
     for ex in glob_extracts(mirror) {
         let rh = host_slug(&parent_name(&ex, 1));
-        let (th, st) = (join(&join(&ex, ".codex"), "thread_history_1.sqlite"), join(&join(&ex, ".codex"), "state_5.sqlite"));
+        let (th, st) = (
+            join(&join(&ex, ".codex"), "thread_history_1.sqlite"),
+            join(&join(&ex, ".codex"), "state_5.sqlite"),
+        );
         if Path::new(&th).exists() && Path::new(&st).exists() {
             out.push(src("codex", &rh, &th));
         }
@@ -1033,7 +1192,11 @@ fn mtime_f(p: &Path) -> std::io::Result<f64> {
 }
 
 fn set_mtime(p: &Path, t: f64) -> std::io::Result<()> {
-    let st = if t >= 0.0 { UNIX_EPOCH + Duration::from_secs_f64(t) } else { UNIX_EPOCH - Duration::from_secs_f64(-t) };
+    let st = if t >= 0.0 {
+        UNIX_EPOCH + Duration::from_secs_f64(t)
+    } else {
+        UNIX_EPOCH - Duration::from_secs_f64(-t)
+    };
     File::options().write(true).open(p)?.set_modified(st)
 }
 
@@ -1065,7 +1228,10 @@ fn mkdtemp(parent: &Path) -> std::io::Result<PathBuf> {
     use std::os::unix::fs::DirBuilderExt;
     static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
     loop {
-        let nanos = SystemTime::now().duration_since(UNIX_EPOCH).map(|d| d.subsec_nanos()).unwrap_or(0);
+        let nanos = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map(|d| d.subsec_nanos())
+            .unwrap_or(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
         let p = parent.join(format!(".stage-new-{}-{nanos:x}-{n}", std::process::id()));
         match std::fs::DirBuilder::new().mode(0o700).create(&p) {
@@ -1078,7 +1244,13 @@ fn mkdtemp(parent: &Path) -> std::io::Result<PathBuf> {
 
 /// Python `stage_dumps(stage, stamps, home)`: değişen db'leri `stage/<cli>/...` altına JSONL döker; `stamps` yerinde güncellenir.
 /// Dönüş `{dumped, skipped, errors, files}`. Hata db başına yutulur; stage/tmp dizini kurulamazsa (Python'da istisna) [`Unsupported`] (`stamps` o noktaya dek güncellenmiş olabilir, çağıran sonucu atarsa yazılmaz).
-pub fn stage_dumps(stage: &str, stamps: &mut IndexMap<String, String>, home: &str, mirror: &str, reviewer: &str) -> Result<Json, Unsupported> {
+pub fn stage_dumps(
+    stage: &str,
+    stamps: &mut IndexMap<String, String>,
+    home: &str,
+    mirror: &str,
+    reviewer: &str,
+) -> Result<Json, Unsupported> {
     let (mut dumped, mut skipped, mut files) = (0i64, 0i64, 0i64);
     let mut errors: Vec<String> = Vec::new();
     for s in db_sources(home, mirror, reviewer) {
@@ -1096,9 +1268,19 @@ pub fn stage_dumps(stage: &str, stamps: &mut IndexMap<String, String>, home: &st
         let tmp = mkdtemp(abs.parent().unwrap_or(Path::new("/"))).map_err(|_| Unsupported)?;
         let res: R<Vec<String>> = (|| {
             let rels = if s.cli == "codex" {
-                let cli = if s.sub.is_empty() { "codex".to_string() } else { format!("codex/{}", s.sub) };
+                let cli = if s.sub.is_empty() {
+                    "codex".to_string()
+                } else {
+                    format!("codex/{}", s.sub)
+                };
                 let mut sink = Sink::new(&tmp, &cli);
-                let st = join(&Path::new(p).parent().map(|x| x.to_string_lossy().into_owned()).unwrap_or_default(), "state_5.sqlite");
+                let st = join(
+                    &Path::new(p)
+                        .parent()
+                        .map(|x| x.to_string_lossy().into_owned())
+                        .unwrap_or_default(),
+                    "state_5.sqlite",
+                );
                 dump_codex(p, &st, &mut sink)?;
                 sink.finish()?
             } else {
@@ -1122,7 +1304,10 @@ pub fn stage_dumps(stage: &str, stamps: &mut IndexMap<String, String>, home: &st
     let mut m = Map::new();
     m.insert("dumped".into(), Json::Int(dumped));
     m.insert("skipped".into(), Json::Int(skipped));
-    m.insert("errors".into(), Json::Array(errors.into_iter().map(Json::Str).collect()));
+    m.insert(
+        "errors".into(),
+        Json::Array(errors.into_iter().map(Json::Str).collect()),
+    );
     m.insert("files".into(), Json::Int(files));
     Ok(Json::Object(m))
 }
@@ -1143,10 +1328,20 @@ pub struct LocalDump {
 impl LocalDump {
     /// Gerçek ev: ayna `<durum dizini>/backups/chat-mirror`, reviewer `<durum dizini>/steward/stewards/reviewer`; dizin `stage`den türetilir.
     pub fn for_home(home: &str) -> Self {
-        LocalDump { home: home.into(), claudeops_dir: None, mirror: None, reviewer: None }
+        LocalDump {
+            home: home.into(),
+            claudeops_dir: None,
+            mirror: None,
+            reviewer: None,
+        }
     }
     pub fn with_roots(home: &str, mirror: &str, reviewer: &str) -> Self {
-        LocalDump { home: home.into(), claudeops_dir: None, mirror: Some(mirror.into()), reviewer: Some(reviewer.into()) }
+        LocalDump {
+            home: home.into(),
+            claudeops_dir: None,
+            mirror: Some(mirror.into()),
+            reviewer: Some(reviewer.into()),
+        }
     }
     fn roots(&self, stage: &str) -> Result<(String, String), Unsupported> {
         if let (Some(m), Some(r)) = (&self.mirror, &self.reviewer) {
@@ -1159,15 +1354,26 @@ impl LocalDump {
                 if !p.ends_with("backups/chat-dump") {
                     return Err(Unsupported);
                 }
-                p.parent().and_then(Path::parent).ok_or(Unsupported)?.to_string_lossy().into_owned()
+                p.parent()
+                    .and_then(Path::parent)
+                    .ok_or(Unsupported)?
+                    .to_string_lossy()
+                    .into_owned()
             }
         };
-        Ok((join(&join(&dir, "backups"), "chat-mirror"), join(&join(&join(&dir, "steward"), "stewards"), "reviewer")))
+        Ok((
+            join(&join(&dir, "backups"), "chat-mirror"),
+            join(&join(&join(&dir, "steward"), "stewards"), "reviewer"),
+        ))
     }
 }
 
 impl Hooks for LocalDump {
-    fn stage_dumps(&self, stage: &str, stamps: &mut IndexMap<String, String>) -> Result<Json, Unsupported> {
+    fn stage_dumps(
+        &self,
+        stage: &str,
+        stamps: &mut IndexMap<String, String>,
+    ) -> Result<Json, Unsupported> {
         let (m, r) = self.roots(stage)?;
         stage_dumps(stage, stamps, &self.home, &m, &r)
     }

@@ -155,7 +155,9 @@ pub fn route(args: &[OsString]) -> Route {
                 .collect();
             match strs.and_then(|v| memory_backup_cmd::parse(&v)) {
                 Some(m) => Route::Simple(Simple::MemoryBackup(m)),
-                None => Route::Delegate("memory-backup: Python kipi ya da Rust'un bilmediği argüman biçimi"),
+                None => Route::Delegate(
+                    "memory-backup: Python kipi ya da Rust'un bilmediği argüman biçimi",
+                ),
             }
         }
         Some("routing") if args.len() == 2 && args[1] == "show" => {
