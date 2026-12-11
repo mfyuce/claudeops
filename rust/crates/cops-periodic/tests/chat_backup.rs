@@ -14,7 +14,10 @@ fn py_dir() -> PathBuf {
 }
 
 fn user_base() -> String {
-    let o = Command::new("/usr/bin/python3").args(["-c", "import site; print(site.getuserbase())"]).output().unwrap();
+    let o = Command::new("/usr/bin/python3")
+        .args(["-c", "import site; print(site.getuserbase())"])
+        .output()
+        .unwrap();
     String::from_utf8(o.stdout).unwrap().trim().to_string()
 }
 
@@ -26,7 +29,10 @@ fn python(script: &str, input: &serde_json::Value, home: &Path, cdir: &Path) -> 
         .env_clear()
         .env("HOME", home)
         .env("CLAUDEOPS_DIR", cdir)
-        .env("TZ", std::env::var("TZ").unwrap_or_else(|_| "Europe/Istanbul".into()))
+        .env(
+            "TZ",
+            std::env::var("TZ").unwrap_or_else(|_| "Europe/Istanbul".into()),
+        )
         .env("PATH", "/usr/bin:/bin")
         .env("PYTHONUSERBASE", user_base())
         .stdin(Stdio::piped())
@@ -34,9 +40,17 @@ fn python(script: &str, input: &serde_json::Value, home: &Path, cdir: &Path) -> 
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    ch.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+    ch.stdin
+        .take()
+        .unwrap()
+        .write_all(input.to_string().as_bytes())
+        .unwrap();
     let o = ch.wait_with_output().unwrap();
-    assert!(o.status.success(), "python: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     serde_json::from_slice(&o.stdout).unwrap()
 }
 
@@ -93,10 +107,16 @@ fn secret_corpus() -> Vec<Vec<u8>> {
     // çok satırlı + çok uzun satır
     let mut long = String::new();
     for i in 0..2000 {
-        long.push_str(&format!("satır {i} password=abcd{i} bearer {} \n", "x".repeat(30)));
+        long.push_str(&format!(
+            "satır {i} password=abcd{i} bearer {} \n",
+            "x".repeat(30)
+        ));
     }
     v.push(long.into_bytes());
-    let huge = format!("{{\"text\":\"{}\"}} AKIAABCDEFGHIJKLMNOP", "a".repeat(2_000_000));
+    let huge = format!(
+        "{{\"text\":\"{}\"}} AKIAABCDEFGHIJKLMNOP",
+        "a".repeat(2_000_000)
+    );
     v.push(huge.into_bytes());
     v.push(format!("password={}", "z".repeat(500_000)).into_bytes());
     v.push(format!("password: \"{}\"", "q w ".repeat(100_000)).into_bytes());
@@ -108,7 +128,8 @@ fn secret_corpus() -> Vec<Vec<u8>> {
 fn redact_matches_python() {
     let corpus = secret_corpus();
     let tmp = tempfile::tempdir().unwrap();
-    let input = serde_json::Value::Array(corpus.iter().map(|b| serde_json::json!(hex(b))).collect());
+    let input =
+        serde_json::Value::Array(corpus.iter().map(|b| serde_json::json!(hex(b))).collect());
     let py = python(PY_REDACT, &input, tmp.path(), tmp.path());
     assert_eq!(py["ver"], MASK_VER);
     assert_eq!(py["redact"], REDACT);
@@ -137,7 +158,8 @@ fn redact_is_idempotent_and_hides_values() {
 
 fn set_mtime(p: &Path, secs: u64, nanos: u32) {
     let f = std::fs::OpenOptions::new().write(true).open(p).unwrap();
-    f.set_modified(SystemTime::UNIX_EPOCH + Duration::new(secs, nanos)).unwrap();
+    f.set_modified(SystemTime::UNIX_EPOCH + Duration::new(secs, nanos))
+        .unwrap();
 }
 
 fn put(root: &Path, rel: &str, data: &[u8], mt: u64) -> PathBuf {
@@ -156,25 +178,73 @@ fn fixture(home: &Path, cdir: &Path) {
     put(home, ".claude/projects/-p1/s1.jsonl", secret, t0);
     put(home, ".claude/projects/-p1/s2.jsonl", b"{}\n", t0 + 10);
     put(home, ".claude/projects/-p1/notes.txt", b"x", t0);
-    put(home, ".claude/projects/-p1/memory/MEMORY.md", b"hafiza password=abcdefgh\n", t0 + 5);
+    put(
+        home,
+        ".claude/projects/-p1/memory/MEMORY.md",
+        b"hafiza password=abcdefgh\n",
+        t0 + 5,
+    );
     put(home, ".claude/projects/-p1/memory/x.md.tmp", b"t", t0);
     put(home, ".claude/projects/-p1/memory/y.md.bak-1", b"t", t0);
-    put(home, ".claude/projects/-p1/memory/z.pre-update-backup.md", b"t", t0);
+    put(
+        home,
+        ".claude/projects/-p1/memory/z.pre-update-backup.md",
+        b"t",
+        t0,
+    );
     put(home, ".claude/projects/-p1/memory/bin.dat", b"a\0b\0c", t0);
     put(home, ".claude/projects/.hidden/memory/h.md", b"gizli", t0);
     put(home, ".claude/history.jsonl", b"{\"h\":1}\n", t0 + 1);
     put(home, ".codex/sessions/2026/12/r.jsonl", b"{}\n", t0);
-    put(home, ".codex/sessions/2026/12/r2.jsonl.zst", b"\x28\xb5\x2f\xfd zstd", t0);
+    put(
+        home,
+        ".codex/sessions/2026/12/r2.jsonl.zst",
+        b"\x28\xb5\x2f\xfd zstd",
+        t0,
+    );
     put(home, ".codex/memories/m.md", b"codex hafiza", t0);
-    put(home, ".codex/memories_1.sqlite", b"SQLite format 3\0xxxx", t0);
+    put(
+        home,
+        ".codex/memories_1.sqlite",
+        b"SQLite format 3\0xxxx",
+        t0,
+    );
     put(home, ".gemini/GEMINI.md", b"# gemini", t0);
     put(home, ".gemini/antigravity/knowledge/k.md", b"bilgi", t0);
-    put(home, ".gemini/antigravity/brain/conv/.git/config", b"[core]", t0);
-    put(home, ".gemini/antigravity/brain/conv/.gitmodules/a.txt", b"a", t0);
-    put(home, ".gemini/antigravity/brain/conv/plan.md", b"plan password=abcdefgh", t0);
-    put(home, ".gemini/antigravity/brain/conv/Tmp.DB", b"SQLite format 3\0", t0);
-    std::os::unix::fs::symlink(home.join(".gemini/antigravity/brain/conv/plan.md"), home.join(".gemini/antigravity/brain/conv/link.md")).unwrap();
-    std::os::unix::fs::symlink(home.join(".codex"), home.join(".gemini/antigravity/brain/dirlink")).unwrap();
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/.git/config",
+        b"[core]",
+        t0,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/.gitmodules/a.txt",
+        b"a",
+        t0,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/plan.md",
+        b"plan password=abcdefgh",
+        t0,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/Tmp.DB",
+        b"SQLite format 3\0",
+        t0,
+    );
+    std::os::unix::fs::symlink(
+        home.join(".gemini/antigravity/brain/conv/plan.md"),
+        home.join(".gemini/antigravity/brain/conv/link.md"),
+    )
+    .unwrap();
+    std::os::unix::fs::symlink(
+        home.join(".codex"),
+        home.join(".gemini/antigravity/brain/dirlink"),
+    )
+    .unwrap();
     put(home, ".copilot/data.db", b"SQLite format 3\0cop", t0);
     put(home, ".copilot/command-history-state.json", b"{}", t0);
     put(home, ".copilot/session-state/s/events.jsonl", b"{}\n", t0);
@@ -187,14 +257,29 @@ fn fixture(home: &Path, cdir: &Path) {
     put(cdir, "ucli-state/sess1/chat/a.jsonl", b"{}\n", t0);
     put(cdir, "ucli-state/.gizli/a.jsonl", b"{}\n", t0);
     put(home, ".claude/claudeops/ucli_usage/u1.jsonl", b"{}\n", t0);
-    put(home, ".claude/claudeops/ucli-state/shared1/a.jsonl", b"{}\n", t0);
+    put(
+        home,
+        ".claude/claudeops/ucli-state/shared1/a.jsonl",
+        b"{}\n",
+        t0,
+    );
     put(cdir, "backups/chat-dump/codex/d.jsonl", b"{}\n", t0);
     put(cdir, "backups/chat-dump/gemini/g.jsonl", b"{}\n", t0);
     // ayna: aynı hedefte daha eski dosya (canlı kazanır), farklı hedefte yalnız aynada
     put(&mir, "claude-projects/-p1/s1.jsonl", b"eski ayna", t0 - 100);
     put(&mir, "claude-projects/-p1/silinmis.jsonl", b"{}\n", t0);
-    put(&mir, "claude-projects/-p1/s2.jsonl", b"daha yeni ayna", t0 + 500);
-    put(&mir, "claude-projects/-p1/memory/MEMORY.md", b"ayna hafiza", t0 + 7);
+    put(
+        &mir,
+        "claude-projects/-p1/s2.jsonl",
+        b"daha yeni ayna",
+        t0 + 500,
+    );
+    put(
+        &mir,
+        "claude-projects/-p1/memory/MEMORY.md",
+        b"ayna hafiza",
+        t0 + 7,
+    );
     put(&mir, "ucli/u.jsonl", b"{}\n", t0);
     put(&mir, "reviewer/reviews/r.io.jsonl", b"{}\n", t0);
     put(&mir, "reviewer/claude_cfg-projects/c/s.jsonl", b"{}\n", t0);
@@ -205,18 +290,48 @@ fn fixture(home: &Path, cdir: &Path) {
     put(&mir, "copilot/data.db", b"x", t0);
     put(&mir, ".nokta/extract/x.jsonl", b"x", t0);
     // uzak host arşivleri
-    put(&mir, "ulak 31!/extract/.claude/projects/-r/s.jsonl", b"{}\n", t0);
-    put(&mir, "ulak 31!/extract/.claude/projects/-r/memory/m.md", b"x", t0);
+    put(
+        &mir,
+        "ulak 31!/extract/.claude/projects/-r/s.jsonl",
+        b"{}\n",
+        t0,
+    );
+    put(
+        &mir,
+        "ulak 31!/extract/.claude/projects/-r/memory/m.md",
+        b"x",
+        t0,
+    );
     put(&mir, "ulak 31!/extract/.claude/history.jsonl", b"{}\n", t0);
-    put(&mir, "ulak 31!/extract/.codex/sessions/c.jsonl", b"{}\n", t0);
+    put(
+        &mir,
+        "ulak 31!/extract/.codex/sessions/c.jsonl",
+        b"{}\n",
+        t0,
+    );
     put(&mir, "ulak 31!/extract/.codex/memories/m.md", b"x", t0);
     put(&mir, "ulak 31!/extract/.gemini/GEMINI.md", b"x", t0);
-    put(&mir, "ulak 31!/extract/.gemini/antigravity-ide/knowledge/k.md", b"x", t0);
-    put(&mir, "ulak 31!/extract/.gemini/antigravity-ide/brain/a/.git/HEAD", b"x", t0);
+    put(
+        &mir,
+        "ulak 31!/extract/.gemini/antigravity-ide/knowledge/k.md",
+        b"x",
+        t0,
+    );
+    put(
+        &mir,
+        "ulak 31!/extract/.gemini/antigravity-ide/brain/a/.git/HEAD",
+        b"x",
+        t0,
+    );
     put(&mir, "yuhem/extract/projects/-q/s.jsonl", b"{}\n", t0);
     put(&mir, "yuhem/extract/projects/-q/memory/m.md", b"x", t0);
     // reviews kökleri
-    put(&home.join("repo"), "reviews/pr/mode/model/r.io.jsonl", b"{}\n", t0);
+    put(
+        &home.join("repo"),
+        "reviews/pr/mode/model/r.io.jsonl",
+        b"{}\n",
+        t0,
+    );
     put(&home.join("stw"), "reviewer/rev.io.jsonl", b"{}\n", t0);
     put(&home.join("stw"), "default/rev.io.jsonl", b"{}\n", t0 + 3);
     // 46 MB ikili hafıza dosyası: iki parça
@@ -261,13 +376,20 @@ json.dump(out, sys.stdout)
 fn sha256_hex(data: &[u8]) -> String {
     // sha256 için ek bağımlılık yok: python alt süreci
     let mut ch = Command::new("python3")
-        .args(["-I", "-c", "import sys,hashlib;print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())"])
+        .args([
+            "-I",
+            "-c",
+            "import sys,hashlib;print(hashlib.sha256(sys.stdin.buffer.read()).hexdigest())",
+        ])
         .stdin(Stdio::piped())
         .stdout(Stdio::piped())
         .spawn()
         .unwrap();
     ch.stdin.take().unwrap().write_all(data).unwrap();
-    String::from_utf8(ch.wait_with_output().unwrap().stdout).unwrap().trim().to_string()
+    String::from_utf8(ch.wait_with_output().unwrap().stdout)
+        .unwrap()
+        .trim()
+        .to_string()
 }
 
 struct Run {
@@ -288,14 +410,21 @@ fn make_repos(base: &Path) -> (serde_json::Value, Vec<(String, PathBuf)>) {
     }
     // "claude" depo yoksa repo_dir'e düşer: ayrıca repo_dir ver, repos'tan claude'u çıkar
     m.remove("claude");
-    (serde_json::json!({"repo_dir": repos[0].1.to_str().unwrap(), "repos": m, "max_file_mb": 0.0005}), repos)
+    (
+        serde_json::json!({"repo_dir": repos[0].1.to_str().unwrap(), "repos": m, "max_file_mb": 0.0005}),
+        repos,
+    )
 }
 
 fn run_case(name: &str, other_cdir: bool) {
     let tmp = tempfile::tempdir().unwrap();
     let home = tmp.path().join("home");
     std::fs::create_dir_all(&home).unwrap();
-    let cdir = if other_cdir { tmp.path().join("baska-cdir") } else { home.join(".claude/claudeops") };
+    let cdir = if other_cdir {
+        tmp.path().join("baska-cdir")
+    } else {
+        home.join(".claude/claudeops")
+    };
     fixture(&home, &cdir);
     let (cfg_json, repos) = make_repos(tmp.path());
     let run = Run {
@@ -304,7 +433,10 @@ fn run_case(name: &str, other_cdir: bool) {
             claudeops_dir: cdir.to_str().unwrap().into(),
             repo_dir: home.join("repo").to_str().unwrap().into(),
             hostname: "Maki ne.local".into(),
-            steward_reviews: vec![home.join("stw/reviewer").to_str().unwrap().into(), home.join("stw/default").to_str().unwrap().into()],
+            steward_reviews: vec![
+                home.join("stw/reviewer").to_str().unwrap().into(),
+                home.join("stw/default").to_str().unwrap().into(),
+            ],
         },
         cfg: Cfg::from_json(&Json::parse(&cfg_json.to_string()).unwrap()),
         cfg_json,
@@ -312,19 +444,42 @@ fn run_case(name: &str, other_cdir: bool) {
     };
     // Rust planı (manifestsiz), sonra elle manifest: biri imzalı (değişmedi), biri geriye gitmiş, biri bozuk işaret
     let plan0 = plan_chat_backup(&run.cfg, &HashMap::new(), &run.env).unwrap();
-    assert!(plan0.changed.len() > 30, "{name}: fixture az: {}", plan0.changed.len());
+    assert!(
+        plan0.changed.len() > 30,
+        "{name}: fixture az: {}",
+        plan0.changed.len()
+    );
     let n = plan0.changed.len();
     let mut manifest: HashMap<String, String> = HashMap::new();
-    manifest.insert(plan0.changed[n - 1].src.clone(), plan0.changed[n - 1].sig.clone());
+    manifest.insert(
+        plan0.changed[n - 1].src.clone(),
+        plan0.changed[n - 1].sig.clone(),
+    );
     manifest.insert(plan0.changed[n - 3].src.clone(), "yanlis:imza".into());
-    manifest.insert(format!("{DEST_PFX}{}", plan0.changed[n - 2].dest), (plan0.changed[n - 2].mt as i64 + 1000).to_string());
-    manifest.insert(format!("{DEST_PFX}{}", plan0.changed[n - 4].dest), "bozuk".into());
-    manifest.insert(format!("{DEST_PFX}{}", plan0.changed[n - 5].dest), " +1_0 ".into());
+    manifest.insert(
+        format!("{DEST_PFX}{}", plan0.changed[n - 2].dest),
+        (plan0.changed[n - 2].mt as i64 + 1000).to_string(),
+    );
+    manifest.insert(
+        format!("{DEST_PFX}{}", plan0.changed[n - 4].dest),
+        "bozuk".into(),
+    );
+    manifest.insert(
+        format!("{DEST_PFX}{}", plan0.changed[n - 5].dest),
+        " +1_0 ".into(),
+    );
     let plan = plan_chat_backup(&run.cfg, &manifest, &run.env).unwrap();
-    assert!(plan.changed.len() + 2 == plan0.changed.len(), "{name}: manifest etkisiz");
+    assert!(
+        plan.changed.len() + 2 == plan0.changed.len(),
+        "{name}: manifest etkisiz"
+    );
     assert!(!plan.marks.is_empty());
 
-    let repos_json: serde_json::Map<String, serde_json::Value> = run.repos.iter().map(|(g, d)| (g.clone(), serde_json::json!(d.to_str().unwrap()))).collect();
+    let repos_json: serde_json::Map<String, serde_json::Value> = run
+        .repos
+        .iter()
+        .map(|(g, d)| (g.clone(), serde_json::json!(d.to_str().unwrap())))
+        .collect();
     let input = serde_json::json!({
         "repo_dir": run.env.repo_dir, "host": run.env.hostname, "reviews": run.env.steward_reviews,
         "cfg": run.cfg_json, "manifest": manifest, "repos": repos_json,
@@ -332,13 +487,36 @@ fn run_case(name: &str, other_cdir: bool) {
     let py = python(PY_PLAN, &input, &home, &cdir);
 
     // kaynak listesi (sıra dahil)
-    let rs_src: Vec<Vec<String>> = local_sources(&run.env).into_iter().map(|s| vec![s.src, s.prefix, s.kind]).collect();
-    let py_src: Vec<Vec<String>> = py["sources"].as_array().unwrap().iter().map(|r| r.as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect()).collect();
+    let rs_src: Vec<Vec<String>> = local_sources(&run.env)
+        .into_iter()
+        .map(|s| vec![s.src, s.prefix, s.kind])
+        .collect();
+    let py_src: Vec<Vec<String>> = py["sources"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            r.as_array()
+                .unwrap()
+                .iter()
+                .map(|x| x.as_str().unwrap().to_string())
+                .collect()
+        })
+        .collect();
     assert_eq!(rs_src, py_src, "{name}: kaynaklar");
     // plan
     assert_eq!(plan.repo, py["repo"].as_str().unwrap());
-    assert_eq!(plan.seen as u64, py["seen"].as_u64().unwrap(), "{name}: seen");
-    let py_marks: std::collections::BTreeMap<String, String> = py["marks"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
+    assert_eq!(
+        plan.seen as u64,
+        py["seen"].as_u64().unwrap(),
+        "{name}: seen"
+    );
+    let py_marks: std::collections::BTreeMap<String, String> = py["marks"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+        .collect();
     assert_eq!(plan.marks, py_marks, "{name}: marks");
     let pc = py["changed"].as_array().unwrap();
     assert_eq!(plan.changed.len(), pc.len(), "{name}: changed sayisi");
@@ -369,13 +547,35 @@ fn run_case(name: &str, other_cdir: bool) {
         }
     }
     db.sort();
-    let py_files: std::collections::BTreeMap<String, String> = py["files"].as_object().unwrap().iter().map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())).collect();
-    assert_eq!(files.keys().collect::<Vec<_>>(), py_files.keys().collect::<Vec<_>>(), "{name}: dosya kumesi");
+    let py_files: std::collections::BTreeMap<String, String> = py["files"]
+        .as_object()
+        .unwrap()
+        .iter()
+        .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+        .collect();
+    assert_eq!(
+        files.keys().collect::<Vec<_>>(),
+        py_files.keys().collect::<Vec<_>>(),
+        "{name}: dosya kumesi"
+    );
     assert_eq!(files, py_files, "{name}: dosya icerigi");
-    assert_eq!(redacted as u64, py["redacted"].as_u64().unwrap(), "{name}: maskelenen");
-    let py_db: Vec<String> = py["db"].as_array().unwrap().iter().map(|x| x.as_str().unwrap().to_string()).collect();
+    assert_eq!(
+        redacted as u64,
+        py["redacted"].as_u64().unwrap(),
+        "{name}: maskelenen"
+    );
+    let py_db: Vec<String> = py["db"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|x| x.as_str().unwrap().to_string())
+        .collect();
     assert_eq!(db, py_db, "{name}: db");
-    assert!(files.keys().any(|k| k.contains(".part000")) && files.keys().any(|k| k.contains(".part001")), "{name}: parcalama denenmedi");
+    assert!(
+        files.keys().any(|k| k.contains(".part000"))
+            && files.keys().any(|k| k.contains(".part001")),
+        "{name}: parcalama denenmedi"
+    );
     assert!(redacted >= 1);
     assert!(!db.is_empty());
 }
@@ -392,7 +592,20 @@ fn plan_and_prepare_match_python_second_instance() {
 
 #[test]
 fn day_of_matches_python() {
-    let cases = [0.0, 1.5, 1_700_000_000.0, 1_700_000_000.9999996, 1_700_000_000.0000004, 86399.9999995, -5.5, 253402300799.0, 1e18, -1e18, f64::INFINITY, f64::NAN];
+    let cases = [
+        0.0,
+        1.5,
+        1_700_000_000.0,
+        1_700_000_000.9999996,
+        1_700_000_000.0000004,
+        86399.9999995,
+        -5.5,
+        253402300799.0,
+        1e18,
+        -1e18,
+        f64::INFINITY,
+        f64::NAN,
+    ];
     let tmp = tempfile::tempdir().unwrap();
     let script = r#"
 import sys, json, datetime
@@ -404,8 +617,24 @@ for c in cs:
     out.append(periodic._day_of(c if c != "nan" else float("nan")) if c not in ("inf",) else periodic._day_of(float("inf")))
 json.dump(out, sys.stdout)
 "#;
-    let input: Vec<serde_json::Value> = cases.iter().map(|c| if c.is_nan() { "nan".into() } else if c.is_infinite() { "inf".into() } else { serde_json::json!(c) }).collect();
-    let py = python(script, &serde_json::Value::Array(input), tmp.path(), tmp.path());
+    let input: Vec<serde_json::Value> = cases
+        .iter()
+        .map(|c| {
+            if c.is_nan() {
+                "nan".into()
+            } else if c.is_infinite() {
+                "inf".into()
+            } else {
+                serde_json::json!(c)
+            }
+        })
+        .collect();
+    let py = python(
+        script,
+        &serde_json::Value::Array(input),
+        tmp.path(),
+        tmp.path(),
+    );
     let today = day_of(f64::NAN);
     for (c, p) in cases.iter().zip(py.as_array().unwrap()) {
         let r = day_of(*c);
@@ -418,15 +647,46 @@ json.dump(out, sys.stdout)
 fn cfg_group_repo_rules() {
     let home = "/h";
     let c = |s: &str| Cfg::from_json(&Json::parse(s).unwrap());
-    assert_eq!(c(r#"{"repo_dir":"~/r"}"#).group_repo("claude", home).unwrap(), "/h/r");
-    assert_eq!(c(r#"{"repo_dir":"~/r"}"#).group_repo("codex", home).unwrap(), "");
-    assert_eq!(c(r#"{"repo_dir":"/a","repos":{"claude":"/b","codex":""}}"#).group_repo("claude", home).unwrap(), "/b");
-    assert_eq!(c(r#"{"repo_dir":"/a","repos":{"claude":""}}"#).group_repo("claude", home).unwrap(), "/a");
-    assert_eq!(c(r#"{"repos":[1]}"#).group_repo("claude", home).unwrap(), "");
-    assert!(c(r#"{"repo_dir":"~kim/x"}"#).group_repo("claude", home).is_err());
+    assert_eq!(
+        c(r#"{"repo_dir":"~/r"}"#)
+            .group_repo("claude", home)
+            .unwrap(),
+        "/h/r"
+    );
+    assert_eq!(
+        c(r#"{"repo_dir":"~/r"}"#)
+            .group_repo("codex", home)
+            .unwrap(),
+        ""
+    );
+    assert_eq!(
+        c(r#"{"repo_dir":"/a","repos":{"claude":"/b","codex":""}}"#)
+            .group_repo("claude", home)
+            .unwrap(),
+        "/b"
+    );
+    assert_eq!(
+        c(r#"{"repo_dir":"/a","repos":{"claude":""}}"#)
+            .group_repo("claude", home)
+            .unwrap(),
+        "/a"
+    );
+    assert_eq!(
+        c(r#"{"repos":[1]}"#).group_repo("claude", home).unwrap(),
+        ""
+    );
+    assert!(c(r#"{"repo_dir":"~kim/x"}"#)
+        .group_repo("claude", home)
+        .is_err());
     assert!(c(r#"{"repo_dir":5}"#).group_repo("claude", home).is_err());
-    assert_eq!(c(r#"{"max_file_mb":0}"#).limit_bytes().unwrap(), 50 * 1024 * 1024);
-    assert_eq!(c(r#"{"max_file_mb":500}"#).limit_bytes().unwrap(), 95 * 1024 * 1024);
+    assert_eq!(
+        c(r#"{"max_file_mb":0}"#).limit_bytes().unwrap(),
+        50 * 1024 * 1024
+    );
+    assert_eq!(
+        c(r#"{"max_file_mb":500}"#).limit_bytes().unwrap(),
+        95 * 1024 * 1024
+    );
 }
 
 #[test]
@@ -442,7 +702,12 @@ fn missing_sources_yield_empty_plan_and_no_secret_in_errors() {
     let tmp = tempfile::tempdir().unwrap();
     let env = Env {
         home: tmp.path().join("yok").to_str().unwrap().into(),
-        claudeops_dir: tmp.path().join("yok/.claude/claudeops").to_str().unwrap().into(),
+        claudeops_dir: tmp
+            .path()
+            .join("yok/.claude/claudeops")
+            .to_str()
+            .unwrap()
+            .into(),
         repo_dir: tmp.path().join("yok/repo").to_str().unwrap().into(),
         hostname: String::new(),
         steward_reviews: vec![],

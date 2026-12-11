@@ -63,7 +63,15 @@ static SECRETS: LazyLock<Vec<(Regex, bool)>> = LazyLock::new(|| {
         ),
     ];
     defs.into_iter()
-        .map(|(p, g)| (RegexBuilder::new(&p).backtrack_limit(usize::MAX).build().expect("sir kalibi"), g))
+        .map(|(p, g)| {
+            (
+                RegexBuilder::new(&p)
+                    .backtrack_limit(usize::MAX)
+                    .build()
+                    .expect("sir kalibi"),
+                g,
+            )
+        })
         .collect()
 });
 
@@ -140,11 +148,19 @@ pub fn group_of(prefix: &str) -> String {
     let norm = prefix.replace('\\', "/");
     let parts: Vec<&str> = norm.split('/').collect();
     if parts[0] == "memory" && parts.len() > 2 {
-        return if parts[2] == "copilot" { "claude".into() } else { parts[2].into() };
+        return if parts[2] == "copilot" {
+            "claude".into()
+        } else {
+            parts[2].into()
+        };
     }
     let base = if parts.len() > 1 { parts[1] } else { parts[0] };
     let g = base.split('-').next().unwrap_or("");
-    if g == "copilot" { "claude".into() } else { g.into() }
+    if g == "copilot" {
+        "claude".into()
+    } else {
+        g.into()
+    }
 }
 
 // ------------------------------------------------------------------ yapılandırma
@@ -183,7 +199,9 @@ impl Cfg {
         if !r.truthy() {
             return Ok(String::new());
         }
-        let Json::Str(s) = r else { return Err(Unsupported) };
+        let Json::Str(s) = r else {
+            return Err(Unsupported);
+        };
         expanduser(&s, home)
     }
 
@@ -245,12 +263,18 @@ pub struct Source {
 }
 
 fn src(s: String, p: &str, k: &str) -> Source {
-    Source { src: s, prefix: p.to_string(), kind: k.to_string() }
+    Source {
+        src: s,
+        prefix: p.to_string(),
+        kind: k.to_string(),
+    }
 }
 
 /// Python `glob.glob(join(dir, "*", leaf))`: nokta ile başlayan ad `*`e uymaz; `leaf` var olmalı (`lexists`); sıralı tam yollar.
 fn glob_star(dir: &str, leaf: &str) -> Vec<String> {
-    let Ok(rd) = std::fs::read_dir(dir) else { return Vec::new() };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return Vec::new();
+    };
     let mut out: Vec<String> = Vec::new();
     for e in rd.flatten() {
         let name = e.file_name();
@@ -269,7 +293,11 @@ fn glob_star(dir: &str, leaf: &str) -> Vec<String> {
 
 fn host_of(extract_dir: &str) -> String {
     // basename(dirname(hdir))
-    let parent = Path::new(extract_dir).parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).unwrap_or("");
+    let parent = Path::new(extract_dir)
+        .parent()
+        .and_then(|p| p.file_name())
+        .and_then(|n| n.to_str())
+        .unwrap_or("");
     sanitize_host(parent)
 }
 
@@ -278,32 +306,53 @@ pub fn ucli_chat_roots(home: &str) -> Vec<(String, String)> {
     let top = pj(home, "work");
     let mut out: Vec<(String, String)> = Vec::new();
     fn walk(root: &str, top: &str, home: &str, out: &mut Vec<(String, String)>) {
-        let Ok(rd) = std::fs::read_dir(root) else { return };
+        let Ok(rd) = std::fs::read_dir(root) else {
+            return;
+        };
         let mut dirs: Vec<String> = Vec::new();
         for e in rd.flatten() {
-            let Some(name) = e.file_name().to_str().map(str::to_string) else { continue };
+            let Some(name) = e.file_name().to_str().map(str::to_string) else {
+                continue;
+            };
             let p = pj(root, &name);
             if std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false) {
                 dirs.push(name);
             }
         }
-        let base = Path::new(root).file_name().and_then(|n| n.to_str()).unwrap_or("");
+        let base = Path::new(root)
+            .file_name()
+            .and_then(|n| n.to_str())
+            .unwrap_or("");
         let chat = pj(root, "chat");
-        let chat_is_link = std::fs::symlink_metadata(&chat).map(|m| m.file_type().is_symlink()).unwrap_or(false);
+        let chat_is_link = std::fs::symlink_metadata(&chat)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false);
         if base == ".ucli" && dirs.iter().any(|d| d == "chat") && !chat_is_link {
-            let parent = Path::new(root).parent().and_then(|p| p.to_str()).unwrap_or("");
-            let rel = parent.strip_prefix(home).unwrap_or(parent).trim_start_matches('/').replace('/', "__");
+            let parent = Path::new(root)
+                .parent()
+                .and_then(|p| p.to_str())
+                .unwrap_or("");
+            let rel = parent
+                .strip_prefix(home)
+                .unwrap_or(parent)
+                .trim_start_matches('/')
+                .replace('/', "__");
             out.push((chat, rel));
         }
         if root != top {
-            let rel = root.strip_prefix(top).unwrap_or(root).trim_start_matches('/');
+            let rel = root
+                .strip_prefix(top)
+                .unwrap_or(root)
+                .trim_start_matches('/');
             if rel.matches('/').count() >= 4 {
                 return;
             }
         }
         for d in dirs {
             let p = pj(root, &d);
-            let is_link = std::fs::symlink_metadata(&p).map(|m| m.file_type().is_symlink()).unwrap_or(true);
+            let is_link = std::fs::symlink_metadata(&p)
+                .map(|m| m.file_type().is_symlink())
+                .unwrap_or(true);
             if !is_link {
                 walk(&p, top, home, out);
             }
@@ -317,21 +366,37 @@ pub fn ucli_chat_roots(home: &str) -> Vec<(String, String)> {
 /// Python `_instance_sources`.
 fn instance_sources(env: &Env, mir: &str) -> Vec<Source> {
     let shared = pj(&pj(&env.home, ".claude"), "claudeops");
-    let mut roots: Vec<(String, String)> = vec![(pj(mir, "ucli-state"), String::new()), (pj(&shared, "ucli-state"), String::new())];
+    let mut roots: Vec<(String, String)> = vec![
+        (pj(mir, "ucli-state"), String::new()),
+        (pj(&shared, "ucli-state"), String::new()),
+    ];
     let mut out = Vec::new();
     let real = |p: &str| realpath(Path::new(p)).to_string_lossy().into_owned();
     if real(&env.claudeops_dir) != real(&shared) {
         let tag = &sha1_hex(real(&env.claudeops_dir).as_bytes())[..8];
-        out.push(src(pj(&env.claudeops_dir, "ucli_usage"), &format!("local/claude-ucli-usage-{tag}"), "text"));
+        out.push(src(
+            pj(&env.claudeops_dir, "ucli_usage"),
+            &format!("local/claude-ucli-usage-{tag}"),
+            "text",
+        ));
         roots.push((pj(&env.claudeops_dir, "ucli-state"), format!("@{tag}")));
     }
     for (root, suffix) in roots {
-        let Ok(rd) = std::fs::read_dir(&root) else { continue };
-        let mut names: Vec<String> = rd.flatten().filter_map(|e| e.file_name().to_str().map(str::to_string)).collect();
+        let Ok(rd) = std::fs::read_dir(&root) else {
+            continue;
+        };
+        let mut names: Vec<String> = rd
+            .flatten()
+            .filter_map(|e| e.file_name().to_str().map(str::to_string))
+            .collect();
         names.sort();
         for n in names {
             let d = pj(&root, &n);
-            if std::fs::metadata(&d).map(|m| m.is_dir()).unwrap_or(false) && !std::fs::symlink_metadata(&d).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
+            if std::fs::metadata(&d).map(|m| m.is_dir()).unwrap_or(false)
+                && !std::fs::symlink_metadata(&d)
+                    .map(|m| m.file_type().is_symlink())
+                    .unwrap_or(false)
+            {
                 out.push(src(d, &format!("local/claude-ucli/{n}{suffix}"), "text"));
             }
         }
@@ -344,61 +409,136 @@ fn memory_sources(env: &Env, mir: &str) -> Vec<Source> {
     let home = env.home.as_str();
     let host = {
         let h = sanitize_host(&env.hostname);
-        if h.is_empty() { "host".to_string() } else { h }
+        if h.is_empty() {
+            "host".to_string()
+        } else {
+            h
+        }
     };
     let mut out = Vec::new();
-    for base in [pj(&pj(home, ".claude"), "projects"), pj(mir, "claude-projects")] {
+    for base in [
+        pj(&pj(home, ".claude"), "projects"),
+        pj(mir, "claude-projects"),
+    ] {
         for d in glob_star(&base, "memory") {
-            let proj = Path::new(&d).parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).unwrap_or("").to_string();
+            let proj = Path::new(&d)
+                .parent()
+                .and_then(|p| p.file_name())
+                .and_then(|n| n.to_str())
+                .unwrap_or("")
+                .to_string();
             out.push(src(d, &format!("memory/{host}/claude/{proj}"), "mem"));
         }
     }
     for base in [home.to_string(), pj(mir, "codex")] {
-        let root = if base == home { pj(&base, ".codex") } else { base.clone() };
-        out.push(src(pj(&root, "memories"), &format!("memory/{host}/codex/memories"), "mem"));
-        out.push(src(pj(&root, "memories_1.sqlite"), &format!("memory/{host}/codex/memories"), "mem"));
+        let root = if base == home {
+            pj(&base, ".codex")
+        } else {
+            base.clone()
+        };
+        out.push(src(
+            pj(&root, "memories"),
+            &format!("memory/{host}/codex/memories"),
+            "mem",
+        ));
+        out.push(src(
+            pj(&root, "memories_1.sqlite"),
+            &format!("memory/{host}/codex/memories"),
+            "mem",
+        ));
     }
-    let subs = ["antigravity", "antigravity-cli", "antigravity-ide", "antigravity-backup"];
+    let subs = [
+        "antigravity",
+        "antigravity-cli",
+        "antigravity-ide",
+        "antigravity-backup",
+    ];
     for base in [pj(home, ".gemini"), pj(mir, "gemini")] {
         for sub in subs {
-            out.push(src(pj(&pj(&base, sub), "knowledge"), &format!("memory/{host}/gemini/{sub}-knowledge"), "mem"));
+            out.push(src(
+                pj(&pj(&base, sub), "knowledge"),
+                &format!("memory/{host}/gemini/{sub}-knowledge"),
+                "mem",
+            ));
         }
-        out.push(src(pj(&base, "GEMINI.md"), &format!("memory/{host}/gemini/GEMINI"), "mem"));
+        out.push(src(
+            pj(&base, "GEMINI.md"),
+            &format!("memory/{host}/gemini/GEMINI"),
+            "mem",
+        ));
     }
     for hdir in glob_star(mir, "extract") {
         let rh = host_of(&hdir);
         for pr in [pj(&pj(&hdir, ".claude"), "projects"), pj(&hdir, "projects")] {
             for d in glob_star(&pr, "memory") {
-                let proj = Path::new(&d).parent().and_then(|p| p.file_name()).and_then(|n| n.to_str()).unwrap_or("").to_string();
+                let proj = Path::new(&d)
+                    .parent()
+                    .and_then(|p| p.file_name())
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("")
+                    .to_string();
                 out.push(src(d, &format!("memory/{rh}/claude/{proj}"), "mem"));
             }
         }
-        out.push(src(pj(&pj(&hdir, ".codex"), "memories"), &format!("memory/{rh}/codex/memories"), "mem"));
+        out.push(src(
+            pj(&pj(&hdir, ".codex"), "memories"),
+            &format!("memory/{rh}/codex/memories"),
+            "mem",
+        ));
         for sub in subs {
-            out.push(src(pj(&pj(&pj(&hdir, ".gemini"), sub), "knowledge"), &format!("memory/{rh}/gemini/{sub}-knowledge"), "mem"));
+            out.push(src(
+                pj(&pj(&pj(&hdir, ".gemini"), sub), "knowledge"),
+                &format!("memory/{rh}/gemini/{sub}-knowledge"),
+                "mem",
+            ));
         }
-        out.push(src(pj(&pj(&hdir, ".gemini"), "GEMINI.md"), &format!("memory/{rh}/gemini/GEMINI"), "mem"));
+        out.push(src(
+            pj(&pj(&hdir, ".gemini"), "GEMINI.md"),
+            &format!("memory/{rh}/gemini/GEMINI"),
+            "mem",
+        ));
     }
     for cop in [pj(home, ".copilot"), pj(mir, "copilot")] {
-        out.push(src(pj(&cop, "data.db"), &format!("memory/{host}/copilot/data"), "mem"));
-        out.push(src(pj(&cop, "command-history-state.json"), &format!("memory/{host}/copilot/data"), "mem"));
+        out.push(src(
+            pj(&cop, "data.db"),
+            &format!("memory/{host}/copilot/data"),
+            "mem",
+        ));
+        out.push(src(
+            pj(&cop, "command-history-state.json"),
+            &format!("memory/{host}/copilot/data"),
+            "mem",
+        ));
     }
     out
 }
 
 /// Python `_brain_sources`.
 fn brain_sources(env: &Env, mir: &str) -> Vec<Source> {
-    let subs = ["antigravity", "antigravity-cli", "antigravity-ide", "antigravity-backup"];
+    let subs = [
+        "antigravity",
+        "antigravity-cli",
+        "antigravity-ide",
+        "antigravity-backup",
+    ];
     let mut out = Vec::new();
     for base in [pj(&env.home, ".gemini"), pj(mir, "gemini")] {
         for s in subs {
-            out.push(src(pj(&pj(&base, s), "brain"), &format!("local/gemini-brain/{s}"), "raw"));
+            out.push(src(
+                pj(&pj(&base, s), "brain"),
+                &format!("local/gemini-brain/{s}"),
+                "raw",
+            ));
         }
     }
     for hdir in glob_star(mir, "extract") {
         let rh = host_of(&hdir);
         for s in subs {
-            out.push(src(pj(&pj(&pj(&hdir, ".gemini"), s), "brain"), &format!("local/gemini-brain-hosts/{rh}/{s}"), "raw"));
+            out.push(src(
+                pj(&pj(&pj(&hdir, ".gemini"), s), "brain"),
+                &format!("local/gemini-brain-hosts/{rh}/{s}"),
+                "raw",
+            ));
         }
     }
     out
@@ -417,8 +557,16 @@ pub fn local_sources(env: &Env) -> Vec<Source> {
         src(pj(&mir, "claude-projects"), "local/claude-projects", t),
         src(pj(&dot_claude, "projects"), "local/claude-projects", t),
         src(pj(&dot_claude, "history.jsonl"), "local/claude-history", t),
-        src(pj(&pj(&mir, "codex"), "sessions"), "local/codex-sessions", t),
-        src(pj(&pj(home, ".codex"), "sessions"), "local/codex-sessions", t),
+        src(
+            pj(&pj(&mir, "codex"), "sessions"),
+            "local/codex-sessions",
+            t,
+        ),
+        src(
+            pj(&pj(home, ".codex"), "sessions"),
+            "local/codex-sessions",
+            t,
+        ),
         src(pj(&stage, "codex"), "local/codex-dump", t),
         src(pj(&stage, "gemini"), "local/gemini-dump", t),
         src(pj(&mir, "ucli"), "local/claude-ucli", t),
@@ -428,25 +576,62 @@ pub fn local_sources(env: &Env) -> Vec<Source> {
         out.push(src(r.clone(), "local/claude-reviews", t));
     }
     out.extend([
-        src(pj(&pj(&mir, "reviewer"), "claude_cfg-projects"), "local/claude-reviewer-projects", t),
         src(
-            pj(&pj(&pj(&pj(&pj(&env.claudeops_dir, "steward"), "stewards"), "reviewer"), "claude_cfg"), "projects"),
+            pj(&pj(&mir, "reviewer"), "claude_cfg-projects"),
             "local/claude-reviewer-projects",
             t,
         ),
-        src(pj(&pj(&mir, "reviewer"), "reviews"), "local/claude-reviews", t),
-        src(pj(&pj(&mir, "copilot"), "session-state"), "local/copilot-sessions", t),
-        src(pj(&pj(home, ".copilot"), "session-state"), "local/copilot-sessions", t),
+        src(
+            pj(
+                &pj(
+                    &pj(
+                        &pj(&pj(&env.claudeops_dir, "steward"), "stewards"),
+                        "reviewer",
+                    ),
+                    "claude_cfg",
+                ),
+                "projects",
+            ),
+            "local/claude-reviewer-projects",
+            t,
+        ),
+        src(
+            pj(&pj(&mir, "reviewer"), "reviews"),
+            "local/claude-reviews",
+            t,
+        ),
+        src(
+            pj(&pj(&mir, "copilot"), "session-state"),
+            "local/copilot-sessions",
+            t,
+        ),
+        src(
+            pj(&pj(home, ".copilot"), "session-state"),
+            "local/copilot-sessions",
+            t,
+        ),
         src(pj(&mir, "ucli-usage"), "local/claude-ucli-usage", t),
-        src(pj(&pj(&dot_claude, "claudeops"), "ucli_usage"), "local/claude-ucli-usage", t),
+        src(
+            pj(&pj(&dot_claude, "claudeops"), "ucli_usage"),
+            "local/claude-ucli-usage",
+            t,
+        ),
     ]);
     for hdir in glob_star(&mir, "extract") {
         let rh = host_of(&hdir);
         for pr in [pj(&pj(&hdir, ".claude"), "projects"), pj(&hdir, "projects")] {
             out.push(src(pr, &format!("local/claude-{rh}-projects"), t));
         }
-        out.push(src(pj(&pj(&hdir, ".claude"), "history.jsonl"), &format!("local/claude-{rh}-history"), t));
-        out.push(src(pj(&pj(&hdir, ".codex"), "sessions"), &format!("local/codex-{rh}-sessions"), t));
+        out.push(src(
+            pj(&pj(&hdir, ".claude"), "history.jsonl"),
+            &format!("local/claude-{rh}-history"),
+            t,
+        ));
+        out.push(src(
+            pj(&pj(&hdir, ".codex"), "sessions"),
+            &format!("local/codex-{rh}-sessions"),
+            t,
+        ));
     }
     for (d, n) in ucli_chat_roots(home) {
         out.push(src(d, &format!("local/claude-ucli/{n}"), t));
@@ -461,20 +646,31 @@ pub fn local_sources(env: &Env) -> Vec<Source> {
 
 /// Python `_walk_files(src, kind)`: tek dosya ise kendisi; dizinde `os.walk` (sembolik dizine inmez), sıralı.
 pub fn walk_files(srcp: &str, kind: &str) -> R<Vec<String>> {
-    if std::fs::metadata(srcp).map(|m| m.is_file()).unwrap_or(false) {
+    if std::fs::metadata(srcp)
+        .map(|m| m.is_file())
+        .unwrap_or(false)
+    {
         return Ok(vec![srcp.to_string()]);
     }
     let mut out: Vec<String> = Vec::new();
     fn walk(root: &str, kind: &str, out: &mut Vec<String>) -> R<()> {
-        let Ok(rd) = std::fs::read_dir(root) else { return Ok(()) };
+        let Ok(rd) = std::fs::read_dir(root) else {
+            return Ok(());
+        };
         let mut subdirs: Vec<String> = Vec::new();
         for e in rd.flatten() {
             // UTF-8 olmayan ad: Python `surrogateescape` sıralaması bilinmiyor
-            let Some(name) = e.file_name().to_str().map(str::to_string) else { return Err(Unsupported) };
+            let Some(name) = e.file_name().to_str().map(str::to_string) else {
+                return Err(Unsupported);
+            };
             let p = pj(root, &name);
             let lft = e.file_type().ok();
             let is_link = lft.map(|t| t.is_symlink()).unwrap_or(false);
-            let is_dir = if is_link { std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false) } else { lft.map(|t| t.is_dir()).unwrap_or(false) };
+            let is_dir = if is_link {
+                std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false)
+            } else {
+                lft.map(|t| t.is_dir()).unwrap_or(false)
+            };
             if is_dir {
                 if !is_link {
                     subdirs.push(p);
@@ -483,9 +679,16 @@ pub fn walk_files(srcp: &str, kind: &str) -> R<Vec<String>> {
             }
             let take = match kind {
                 "raw" => std::fs::metadata(&p).map(|m| m.is_file()).unwrap_or(false) && !is_link,
-                "mem" => !MEM_SKIP.iter().any(|s| name.ends_with(s)) && !name.contains(".pre-update-backup") && !name.contains(".bak-"),
+                "mem" => {
+                    !MEM_SKIP.iter().any(|s| name.ends_with(s))
+                        && !name.contains(".pre-update-backup")
+                        && !name.contains(".bak-")
+                }
                 "text" => TEXT_EXT.iter().any(|x| name.ends_with(x)),
-                _ => BIN_EXT.iter().chain(TEXT_EXT.iter()).any(|x| name.ends_with(x)),
+                _ => BIN_EXT
+                    .iter()
+                    .chain(TEXT_EXT.iter())
+                    .any(|x| name.ends_with(x)),
             };
             if take {
                 out.push(p);
@@ -527,7 +730,9 @@ pub struct Plan {
 
 /// Python `_day_of`: yerel saat `YYYY-MM-DD`; aralık dışı/bozuk mtime bugüne düşer.
 pub fn day_of(mt: f64) -> String {
-    day_of_opt(mt).unwrap_or_else(|| local_ymd(unsafe { libc::time(std::ptr::null_mut()) } as i64).unwrap_or_default())
+    day_of_opt(mt).unwrap_or_else(|| {
+        local_ymd(unsafe { libc::time(std::ptr::null_mut()) } as i64).unwrap_or_default()
+    })
 }
 
 fn day_of_opt(mt: f64) -> Option<String> {
@@ -573,7 +778,12 @@ fn py_int(s: &str) -> R<Option<i128>> {
         Some(b) => (true, b),
         None => (false, t.strip_prefix('+').unwrap_or(t)),
     };
-    if body.is_empty() || body.starts_with('_') || body.ends_with('_') || body.contains("__") || !body.chars().all(|c| c.is_ascii_digit() || c == '_') {
+    if body.is_empty()
+        || body.starts_with('_')
+        || body.ends_with('_')
+        || body.contains("__")
+        || !body.chars().all(|c| c.is_ascii_digit() || c == '_')
+    {
         return Ok(None);
     }
     let digits: String = body.chars().filter(|c| *c != '_').collect();
@@ -583,7 +793,9 @@ fn py_int(s: &str) -> R<Option<i128>> {
 
 /// Python `_dest_marks`.
 pub fn dest_marks(ents: &[&Entry]) -> BTreeMap<String, String> {
-    ents.iter().map(|e| (format!("{DEST_PFX}{}", e.dest), (e.mt as i64).to_string())).collect()
+    ents.iter()
+        .map(|e| (format!("{DEST_PFX}{}", e.dest), (e.mt as i64).to_string()))
+        .collect()
 }
 
 /// Python `manifest` (`str -> str`) belge değerinden; tam sayı değerleri metne çevrilir, başkası `Unsupported`.
@@ -614,23 +826,46 @@ pub fn plan_chat_backup(cfg: &Cfg, manifest: &HashMap<String, String>, env: &Env
     plan_with_sources(cfg, manifest, env, &local_sources(env))
 }
 
-pub fn plan_with_sources(cfg: &Cfg, manifest: &HashMap<String, String>, env: &Env, sources: &[Source]) -> R<Plan> {
+pub fn plan_with_sources(
+    cfg: &Cfg,
+    manifest: &HashMap<String, String>,
+    env: &Env,
+    sources: &[Source],
+) -> R<Plan> {
     let mut best: BTreeMap<String, Entry> = BTreeMap::new();
     let mut seen = 0usize;
     for sd in sources {
         if std::fs::metadata(&sd.src).is_err() {
             continue;
         }
-        let is_dir = std::fs::metadata(&sd.src).map(|m| m.is_dir()).unwrap_or(false);
+        let is_dir = std::fs::metadata(&sd.src)
+            .map(|m| m.is_dir())
+            .unwrap_or(false);
         for f in walk_files(&sd.src, &sd.kind)? {
-            let Ok(st) = std::fs::metadata(&f) else { continue };
+            let Ok(st) = std::fs::metadata(&f) else {
+                continue;
+            };
             seen += 1;
             let rel = if is_dir {
-                f.strip_prefix(sd.src.trim_end_matches('/')).unwrap_or(&f).trim_start_matches('/').to_string()
+                f.strip_prefix(sd.src.trim_end_matches('/'))
+                    .unwrap_or(&f)
+                    .trim_start_matches('/')
+                    .to_string()
             } else {
-                Path::new(&f).file_name().and_then(|n| n.to_str()).unwrap_or("").to_string()
+                Path::new(&f)
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .unwrap_or("")
+                    .to_string()
             };
-            let dest = pj(&sd.prefix, &if sd.kind == "raw" { safe_rel(&rel) } else { rel });
+            let dest = pj(
+                &sd.prefix,
+                &if sd.kind == "raw" {
+                    safe_rel(&rel)
+                } else {
+                    rel
+                },
+            );
             let mt = st.mtime() as f64 + st.mtime_nsec() as f64 * 1e-9;
             let size = st.size();
             if let Some(cur) = best.get(&dest) {
@@ -661,7 +896,10 @@ pub fn plan_with_sources(cfg: &Cfg, manifest: &HashMap<String, String>, env: &En
             unchanged.push(e);
             continue;
         }
-        let mark = manifest.get(&format!("{DEST_PFX}{}", e.dest)).map(String::as_str).unwrap_or("0");
+        let mark = manifest
+            .get(&format!("{DEST_PFX}{}", e.dest))
+            .map(String::as_str)
+            .unwrap_or("0");
         let regress = match py_int(mark)? {
             Some(v) => (e.mt as i64 as i128) < v,
             None => false,
@@ -670,16 +908,24 @@ pub fn plan_with_sources(cfg: &Cfg, manifest: &HashMap<String, String>, env: &En
             changed.push(e.clone());
         }
     }
-    Ok(Plan { repo: cfg.group_repo("claude", &env.home)?, seen, changed, marks: dest_marks(&unchanged) })
+    Ok(Plan {
+        repo: cfg.group_repo("claude", &env.home)?,
+        seen,
+        changed,
+        marks: dest_marks(&unchanged),
+    })
 }
 
 // ------------------------------------------------------------------ bayt hazırlığı (`_is_db` + `_write_changed` içindeki saf kısım)
 
-static DB_NAME: LazyLock<regex::Regex> = LazyLock::new(|| regex::Regex::new(r"(?i)\.(?:db|sqlite3?)(?:-wal|-journal)?$").expect("db kalibi"));
+static DB_NAME: LazyLock<regex::Regex> = LazyLock::new(|| {
+    regex::Regex::new(r"(?i)\.(?:db|sqlite3?)(?:-wal|-journal)?$").expect("db kalibi")
+});
 
 /// Python `_is_db`.
 pub fn is_db(path: &str, head: &[u8]) -> bool {
-    head.starts_with(b"SQLite format 3\0") || DB_NAME.is_match(path.strip_suffix('\n').unwrap_or(path))
+    head.starts_with(b"SQLite format 3\0")
+        || DB_NAME.is_match(path.strip_suffix('\n').unwrap_or(path))
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -687,11 +933,17 @@ pub enum Prepared {
     /// İkili veritabanı / büyük ikili ham dosya: repoya girmez, `raw_remote`a gider.
     Db,
     /// Yazılacak `(repo içi yol, bayt)` listesi ve maskelenen yer sayısı.
-    Blobs { blobs: Vec<(String, Vec<u8>)>, redacted: usize },
+    Blobs {
+        blobs: Vec<(String, Vec<u8>)>,
+        redacted: usize,
+    },
 }
 
 fn parts(dest: &str, data: &[u8], chunk: usize) -> Vec<(String, Vec<u8>)> {
-    data.chunks(chunk).enumerate().map(|(i, c)| (format!("{dest}.part{i:03}"), c.to_vec())).collect()
+    data.chunks(chunk)
+        .enumerate()
+        .map(|(i, c)| (format!("{dest}.part{i:03}"), c.to_vec()))
+        .collect()
 }
 
 /// Python `_write_changed` içinde dosya yazımından ÖNCEki bayt kararları: veritabanı mı, ham/metin, sır maskesi, `CHUNK_MB` parçalama.
@@ -717,12 +969,20 @@ pub fn prepare(ent: &Entry, raw: &[u8], cfg: &Cfg) -> R<Prepared> {
         kind = "bin";
     }
     if kind == "bin" {
-        let blobs = if raw.len() <= chunk { vec![(ent.dest.clone(), raw.to_vec())] } else { parts(&ent.dest, raw, chunk) };
+        let blobs = if raw.len() <= chunk {
+            vec![(ent.dest.clone(), raw.to_vec())]
+        } else {
+            parts(&ent.dest, raw, chunk)
+        };
         return Ok(Prepared::Blobs { blobs, redacted: 0 });
     }
     let (text, n) = redact(&String::from_utf8_lossy(raw))?;
     let blob = text.into_bytes();
-    let blobs = if blob.len() > limit { parts(&ent.dest, &blob, chunk) } else { vec![(ent.dest.clone(), blob)] };
+    let blobs = if blob.len() > limit {
+        parts(&ent.dest, &blob, chunk)
+    } else {
+        vec![(ent.dest.clone(), blob)]
+    };
     Ok(Prepared::Blobs { blobs, redacted: n })
 }
 
@@ -752,7 +1012,12 @@ fn sha1_hex(data: &[u8]) -> String {
                 40..=59 => ((b & c) | (b & d) | (c & d), 0x8F1BBCDC),
                 _ => (b ^ c ^ d, 0xCA62C1D6),
             };
-            let t = a.rotate_left(5).wrapping_add(f).wrapping_add(e).wrapping_add(k).wrapping_add(*wi);
+            let t = a
+                .rotate_left(5)
+                .wrapping_add(f)
+                .wrapping_add(e)
+                .wrapping_add(k)
+                .wrapping_add(*wi);
             e = d;
             d = c;
             c = b.rotate_left(30);
