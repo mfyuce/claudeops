@@ -188,10 +188,8 @@ pub fn check_session(
         ("no_review_item", checks.no_review_item),
     ];
     // done/paused projenin açık kalmış oturumu: iş/bulgu denetimi yok (proje zaten kapalı)
-    let failed = order
-        .iter()
-        .filter(|(k, _)| !inactive || !matches!(*k, "no_work" | "no_review_item"))
-        .find(|(_, ok)| !ok);
+    let failed =
+        order.iter().filter(|(k, _)| !inactive || !matches!(*k, "no_work" | "no_review_item")).find(|(_, ok)| !ok);
     let mut why = failed.map_or_else(String::new, |(k, _)| (*k).to_string());
     if why == "no_review_item" && !review_why.is_empty() {
         why = format!("no_review_item:{review_why}");
@@ -270,7 +268,8 @@ pub fn plan_no_work_close(
         if decided {
             continue; // bu boşta dönem için zaten karar verildi (dry'da son etkinlik değişmez)
         }
-        let head = if inactive { format!("proje {}, oturum açık kalmış: ", proj.phase) } else { "iş yok: ".to_string() };
+        let head =
+            if inactive { format!("proje {}, oturum açık kalmış: ", proj.phase) } else { "iş yok: ".to_string() };
         let why = format!("{head}{} dk boşta, bekleyen bir şey yok", res.idle_min as i64);
         let payload = doc(json!({
             "project": v.project(), "idle_secs": (res.idle_min * 60.0) as i64,

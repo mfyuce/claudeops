@@ -125,7 +125,8 @@ fn plan_keeps_input_state_and_writes_only_directive_time() {
     let lessons = vec![(line_hash(&line), line)];
     let projects: IndexMap<String, Project> =
         [("cli".to_string(), Project { name: "cli".into(), ..Project::default() })].into_iter().collect();
-    let view: SessionView = serde_json::from_value(json!({"name": "cli", "running": true, "busy": false})).expect("view");
+    let view: SessionView =
+        serde_json::from_value(json!({"name": "cli", "running": true, "busy": false})).expect("view");
     let state: Doc = serde_json::from_value(json!({"x": 1, "last_directive_at": {"b": 2.0}})).expect("state");
     let before = state.clone();
     let plan = |v: &[SessionView]| plan_lesson_deliveries(v, &projects, &lessons, &state, 7.0, "cli", &[], None);

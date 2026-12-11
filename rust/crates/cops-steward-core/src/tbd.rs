@@ -182,9 +182,8 @@ pub fn open_items(text: &str) -> Result<Vec<Item>, BadValue> {
         let rx = pyc::py_regex(&if ci { format!("(?i){pattern}") } else { pattern });
         let mentioned = |l: &str| if ci { pyc::is_match(&rx, &pyc::ci_input(l)) } else { pyc::is_match(&rx, l) };
         let outside = |k: usize| !(*i..*j).contains(&k);
-        let elsewhere = (0..lines.len()).any(|k| {
-            outside(k) && cl.get(k).copied().unwrap_or(false) && lines.get(k).is_some_and(|l| mentioned(l))
-        });
+        let elsewhere = (0..lines.len())
+            .any(|k| outside(k) && cl.get(k).copied().unwrap_or(false) && lines.get(k).is_some_and(|l| mentioned(l)));
         if elsewhere {
             continue;
         }

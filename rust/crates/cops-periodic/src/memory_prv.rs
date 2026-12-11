@@ -100,7 +100,9 @@ impl Sys for RealSys {
                         String::from_utf8_lossy(&buf).into_owned(),
                     );
                 }
-                Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(15)),
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(15))
+                }
                 _ => {
                     #[allow(clippy::disallowed_methods)] // yalnız bu işlevin kendi başlattığı çocuk
                     let _ = child.kill();
@@ -142,7 +144,8 @@ impl Ctx<'_> {
         self.home.join(".claude/claudeops/memory-prv-created.log")
     }
     fn mirror_root(&self) -> PathBuf {
-        self.home.join(".claude/claudeops/backups/chat-mirror/claude-projects")
+        self.home
+            .join(".claude/claudeops/backups/chat-mirror/claude-projects")
     }
     /// Python `gitdir_of`.
     pub fn gitdir_of(&self, name: &str) -> PathBuf {
@@ -233,7 +236,11 @@ static REMOTE_RE: LazyLock<Option<Regex>> = LazyLock::new(|| {
 /// Python `parse_remote`: (`github`|`gitlab`, `sahip/ad`) ya da None (başka host = şirket içi/bilinmeyen).
 pub fn parse_remote(url: &str) -> Option<(&'static str, String)> {
     let c = REMOTE_RE.as_ref()?.captures(url.trim())?;
-    let kind = if &c[1] == "github.com" { "github" } else { "gitlab" };
+    let kind = if &c[1] == "github.com" {
+        "github"
+    } else {
+        "gitlab"
+    };
     Some((kind, c[2].to_string()))
 }
 
@@ -258,7 +265,11 @@ pub fn remotes_of(cx: &Ctx, repo: &Path) -> Vec<(String, String)> {
 /// Python `visibility_of`: "private" | "public" | None (sorgu başarısız/belirsiz). GitLab `internal` = private.
 pub fn visibility_of(cx: &Ctx, kind: &str, path: &str) -> Option<&'static str> {
     let (rc, out) = if kind == "github" {
-        cx.run(&["gh", "repo", "view", path, "--json", "visibility"], None, 60)
+        cx.run(
+            &["gh", "repo", "view", path, "--json", "visibility"],
+            None,
+            60,
+        )
     } else {
         cx.run(&["glab", "repo", "view", path, "-F", "json"], None, 60)
     };
@@ -266,7 +277,12 @@ pub fn visibility_of(cx: &Ctx, kind: &str, path: &str) -> Option<&'static str> {
         return None;
     }
     let j = Json::parse(&out).ok()?;
-    let s = j.as_object()?.get("visibility")?.as_str()?.trim().to_lowercase();
+    let s = j
+        .as_object()?
+        .get("visibility")?
+        .as_str()?
+        .trim()
+        .to_lowercase();
     match s.as_str() {
         "internal" | "private" => Some("private"),
         "public" => Some("public"),
@@ -298,7 +314,9 @@ pub fn marks_from_json(raw: Option<&Json>) -> R<BTreeMap<String, String>> {
 /// Python `roster_cwds`: `roster.tsv` -> realpath(cwd) -> ad. Eksik/okunamayan dosya = boş; geçersiz UTF-8 = [`Unsupported`].
 pub fn roster_cwds(cx: &Ctx, path: Option<&Path>) -> R<BTreeMap<PathBuf, String>> {
     let mut res = BTreeMap::new();
-    let p = path.map(Path::to_path_buf).unwrap_or_else(|| cx.roster_path());
+    let p = path
+        .map(Path::to_path_buf)
+        .unwrap_or_else(|| cx.roster_path());
     let Ok(bytes) = std::fs::read(&p) else {
         return Ok(res);
     };
@@ -309,7 +327,10 @@ pub fn roster_cwds(cx: &Ctx, path: Option<&Path>) -> R<BTreeMap<PathBuf, String>
         }
         let parts: Vec<&str> = ln.trim_end_matches('\n').split('\t').collect();
         if parts.len() >= 2 && !parts[1].trim().is_empty() {
-            res.insert(realpath(&cx.expanduser(parts[1].trim())), parts[0].trim().to_string());
+            res.insert(
+                realpath(&cx.expanduser(parts[1].trim())),
+                parts[0].trim().to_string(),
+            );
         }
     }
     Ok(res)
@@ -326,11 +347,17 @@ fn cwd_from_dir(dir: &Path) -> String {
         .collect();
     files.sort_by_key(|a| std::cmp::Reverse(a.0));
     for (_, fp) in files {
-        let Ok(bytes) = std::fs::read(&fp) else { continue };
+        let Ok(bytes) = std::fs::read(&fp) else {
+            continue;
+        };
         let text = String::from_utf8_lossy(&bytes);
         for line in text.split_inclusive('\n').take(30) {
             let Ok(j) = Json::parse(line) else { continue };
-            if let Some(c) = j.as_object().and_then(|o| o.get("cwd")).and_then(Json::as_str) {
+            if let Some(c) = j
+                .as_object()
+                .and_then(|o| o.get("cwd"))
+                .and_then(Json::as_str)
+            {
                 if !c.trim().is_empty() {
                     return c.trim().to_string();
                 }
@@ -373,7 +400,9 @@ pub fn changed_files(memdir: &Path, dest: &Path) -> R<(BTreeMap<String, String>,
         }
         let bytes = std::fs::read(&src).map_err(|_| Unsupported)?;
         texts.insert(f.clone(), String::from_utf8_lossy(&bytes).into_owned());
-        let same = std::fs::read(dest.join(&f)).map(|d| d == bytes).unwrap_or(false);
+        let same = std::fs::read(dest.join(&f))
+            .map(|d| d == bytes)
+            .unwrap_or(false);
         if !same {
             changed.push(f);
         }
@@ -422,7 +451,10 @@ pub struct Ent {
 impl Ent {
     fn new(projdir: &Path, memdir: &Path) -> Ent {
         Ent {
-            proj: projdir.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default(),
+            proj: projdir
+                .file_name()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default(),
             memdir: memdir.to_path_buf(),
             status: Status::Skip,
             reason: String::new(),
@@ -505,14 +537,19 @@ pub fn plan_prv(
     ent.roster_name = Some(rname.clone());
     if !Path::new(&cwd).is_dir() {
         ent.status = Status::Remote;
-        ent.reason = "uzak proje (dizin bu makinede yok): hafıza oradaki ~/.claude/projects altında".into();
+        ent.reason =
+            "uzak proje (dizin bu makinede yok): hafıza oradaki ~/.claude/projects altında".into();
         return Ok(ent);
     }
     let (texts, _) = changed_files(memdir, &Path::new(&cwd).join("memory"))?;
     if texts.is_empty() {
         return Ok(ent.skip("kaynak boş"));
     }
-    let (rc, top) = cx.run(&["git", "rev-parse", "--show-toplevel"], Some(Path::new(&cwd)), 60);
+    let (rc, top) = cx.run(
+        &["git", "rev-parse", "--show-toplevel"],
+        Some(Path::new(&cwd)),
+        60,
+    );
     let has_repo = rc == 0 && !top.trim().is_empty();
     let mark = marks.get(rname);
     let flagged = mark.is_some();
@@ -533,7 +570,8 @@ pub fn plan_prv(
         }
         if !vis.contains(&"public") {
             ent.status = Status::Private;
-            ent.reason = "private/yerel repo: -prv gerekmez, hafıza repoda kalır (dokunulmaz)".into();
+            ent.reason =
+                "private/yerel repo: -prv gerekmez, hafıza repoda kalır (dokunulmaz)".into();
             return Ok(ent);
         }
         ent.why = "public repo".into();
@@ -544,7 +582,12 @@ pub fn plan_prv(
     if !hits.is_empty() {
         return Ok(ent.skip(format!("sır taraması: {} (sahibe bildir)", hits.join("; "))));
     }
-    let mut name = slug(&rcwd.file_name().map(|s| s.to_string_lossy().into_owned()).unwrap_or_default());
+    let mut name = slug(
+        &rcwd
+            .file_name()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default(),
+    );
     match mark.map(String::as_str) {
         Some(m) if !m.is_empty() && m != "on" => name = slug(m.strip_suffix("-prv").unwrap_or(m)),
         Some(_) if name == "v1" || name == "v2" => name = slug(rname),
@@ -576,7 +619,11 @@ pub fn plan_prv(
         }
         let (rc, tracked) = cx.run(&["git", "ls-files", "--", "memory"], Some(&rcwd), 60);
         ent.tracked = if rc == 0 {
-            tracked.lines().filter(|x| !x.is_empty()).map(String::from).collect()
+            tracked
+                .lines()
+                .filter(|x| !x.is_empty())
+                .map(String::from)
+                .collect()
         } else {
             Vec::new()
         };
@@ -584,7 +631,11 @@ pub fn plan_prv(
             acts.push(format!(
                 "git rm --cached memory ({} dosya; geçmiş kalır{})",
                 ent.tracked.len(),
-                if ent.company { ", ŞİRKET repo: itme YOK" } else { ", push" }
+                if ent.company {
+                    ", ŞİRKET repo: itme YOK"
+                } else {
+                    ", push"
+                }
             ));
         }
     }
@@ -592,7 +643,10 @@ pub fn plan_prv(
     if gd.is_dir() {
         let (rc, wt) = cx.g(&gd, &["config", "core.worktree"], None, 120);
         if rc != 0 || realpath(Path::new(wt.trim())) != rcwd {
-            return Ok(ent.skip(format!("{} başka bir work-tree'ye bağlı: sahibe bildir", gd.display())));
+            return Ok(ent.skip(format!(
+                "{} başka bir work-tree'ye bağlı: sahibe bildir",
+                gd.display()
+            )));
         }
         let (_, rem) = cx.g(&gd, &["remote"], None, 120);
         let have: HashSet<&str> = rem.split_whitespace().collect();
@@ -613,12 +667,18 @@ pub fn plan_prv(
                 continue;
             }
             let Some(ex) = remote_repo_exists(cx, kind, &ent.prv) else {
-                return Ok(ent.skip(format!("{kind} oturumu/durumu doğrulanamadı (oluşturma denenmez)")));
+                return Ok(ent.skip(format!(
+                    "{kind} oturumu/durumu doğrulanamadı (oluşturma denenmez)"
+                )));
             };
             acts.push(format!(
                 "{kind} {OWNER}/{} {}",
                 ent.prv,
-                if ex { "mevcut: remote ekle" } else { "OLUŞTUR (private)" }
+                if ex {
+                    "mevcut: remote ekle"
+                } else {
+                    "OLUŞTUR (private)"
+                }
             ));
             ent.creates.push((kind.to_string(), ent.prv.clone(), ex));
         }
@@ -683,12 +743,21 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
             if rc != 0 || !staged.trim().is_empty() {
                 return Ok("HATA: ana repoda hazırlanmış (staged) değişiklik var, untrack yapılmadı (sahibe bildir)".into());
             }
-            let (rc, _) = cx.run(&["git", "rm", "-r", "--cached", "-q", "--", "memory"], Some(repo), 60);
+            let (rc, _) = cx.run(
+                &["git", "rm", "-r", "--cached", "-q", "--", "memory"],
+                Some(repo),
+                60,
+            );
             if rc != 0 {
                 return Ok("HATA: git rm --cached".into());
             }
             let (rc, _) = cx.run(
-                &["git", "commit", "-m", "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)"],
+                &[
+                    "git",
+                    "commit",
+                    "-m",
+                    "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)",
+                ],
                 Some(repo),
                 60,
             );
@@ -696,7 +765,11 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
                 return Ok("HATA: untrack commit".into());
             }
             if !ent.company {
-                let (_, br) = cx.run(&["git", "rev-parse", "--abbrev-ref", "HEAD"], Some(repo), 60);
+                let (_, br) = cx.run(
+                    &["git", "rev-parse", "--abbrev-ref", "HEAD"],
+                    Some(repo),
+                    60,
+                );
                 let refspec = format!("HEAD:refs/heads/{}", br.trim());
                 for (rn, _) in &ent.remotes {
                     cx.run(&["git", "push", rn, &refspec], Some(repo), 120);
@@ -724,28 +797,66 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
                 let _ = std::fs::create_dir_all(dir);
             }
             use std::io::Write;
-            if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(cx.created_log()) {
+            if let Ok(mut f) = std::fs::OpenOptions::new()
+                .create(true)
+                .append(true)
+                .open(cx.created_log())
+            {
                 let _ = writeln!(f, "{} {kind} {full}", local_stamp());
             }
         }
         let gds = gd.display().to_string();
-        let (rc, _) = cx.run(&["git", "init", "-q", "--bare", "-b", "main", &gds], None, 60);
+        let (rc, _) = cx.run(
+            &["git", "init", "-q", "--bare", "-b", "main", &gds],
+            None,
+            60,
+        );
         if rc != 0 {
             return Ok("HATA: git init".into());
         }
         let repo_s = repo.display().to_string();
         cx.g(gd, &["config", "core.bare", "false"], None, 120);
         cx.g(gd, &["config", "core.worktree", &repo_s], None, 120);
-        cx.g(gd, &["config", "status.showUntrackedFiles", "no"], None, 120);
+        cx.g(
+            gd,
+            &["config", "status.showUntrackedFiles", "no"],
+            None,
+            120,
+        );
         if ent.targets.contains(&"origin") {
-            cx.g(gd, &["remote", "add", "origin", &format!("git@github.com:{OWNER}/{}.git", ent.prv)], None, 120);
+            cx.g(
+                gd,
+                &[
+                    "remote",
+                    "add",
+                    "origin",
+                    &format!("git@github.com:{OWNER}/{}.git", ent.prv),
+                ],
+                None,
+                120,
+            );
         }
-        cx.g(gd, &["remote", "add", "gitlab", &format!("git@gitlab.com:{OWNER}/{}.git", ent.prv)], None, 120);
+        cx.g(
+            gd,
+            &[
+                "remote",
+                "add",
+                "gitlab",
+                &format!("git@gitlab.com:{OWNER}/{}.git", ent.prv),
+            ],
+            None,
+            120,
+        );
         let first = ent.targets[0];
         let (rc, _) = cx.g(gd, &["fetch", "-q", first, "main"], Some(repo), 120);
         if rc == 0 {
             // repo zaten vardı ve main'i var: geçmişini koru (mixed reset: çalışma ağacına dokunmaz)
-            cx.g(gd, &["reset", "-q", &format!("{first}/main")], Some(repo), 120);
+            cx.g(
+                gd,
+                &["reset", "-q", &format!("{first}/main")],
+                Some(repo),
+                120,
+            );
         }
     }
     let dest = repo.join("memory");
@@ -756,10 +867,17 @@ pub fn apply_prv(cx: &Ctx, ent: &Ent) -> R<String> {
     }
     let mut paths: Vec<String> = ent.changed.iter().map(|f| format!("memory/{f}")).collect();
     if ent.readme_changed {
-        write_file(&dest.join("README.md"), prv_readme(name, &ent.memdir).as_bytes())?;
+        write_file(
+            &dest.join("README.md"),
+            prv_readme(name, &ent.memdir).as_bytes(),
+        )?;
         paths.push("memory/README.md".into());
     }
-    let tail = if msgs.is_empty() { String::new() } else { format!("; {}", msgs.join("; ")) };
+    let tail = if msgs.is_empty() {
+        String::new()
+    } else {
+        format!("; {}", msgs.join("; "))
+    };
     if paths.is_empty() {
         return Ok(format!("değişiklik yok{tail}"));
     }
@@ -824,7 +942,11 @@ pub fn run_prv(
         }
     };
     let mut names: Vec<String> = std::fs::read_dir(root)
-        .map(|rd| rd.flatten().map(|e| e.file_name().to_string_lossy().into_owned()).collect())
+        .map(|rd| {
+            rd.flatten()
+                .map(|e| e.file_name().to_string_lossy().into_owned())
+                .collect()
+        })
         .unwrap_or_default();
     names.sort();
     let mut ents: Vec<Ent> = Vec::new();
@@ -901,7 +1023,11 @@ pub fn run_memory_prv(cx: &Ctx, apply: bool, marks: &BTreeMap<String, String>) -
     let ok: Vec<&Ent> = ents.iter().filter(|e| e.status == Status::Ok).collect();
     let mut created: BTreeSet<String> = BTreeSet::new();
     for e in &ok {
-        if apply && e.result.as_deref().is_some_and(|r| r.starts_with("yedeklendi")) {
+        if apply
+            && e.result
+                .as_deref()
+                .is_some_and(|r| r.starts_with("yedeklendi"))
+        {
             for (_k, n, ex) in &e.creates {
                 if !ex {
                     created.insert(n.clone());
@@ -932,7 +1058,14 @@ pub fn run_memory_prv(cx: &Ctx, apply: bool, marks: &BTreeMap<String, String>) -
     if !apply {
         msg += " (plan)";
     }
-    Ok(JobResult { ok: failed == 0, msg, applied: apply, created, secret, skipped })
+    Ok(JobResult {
+        ok: failed == 0,
+        msg,
+        applied: apply,
+        created,
+        secret,
+        skipped,
+    })
 }
 
 fn pad(s: &str, w: usize) -> String {
@@ -949,13 +1082,26 @@ pub fn render_prv(ents: &[Ent], apply: bool) -> String {
     let mut out: Vec<String> = vec![
         format!(
             "memory-backup -prv kipi ({})",
-            if apply { "APPLY" } else { "DRY-RUN: hiçbir şey yazılmadı, hiçbir repo oluşturulmadı" }
+            if apply {
+                "APPLY"
+            } else {
+                "DRY-RUN: hiçbir şey yazılmadı, hiçbir repo oluşturulmadı"
+            }
         ),
         String::new(),
     ];
     let ok: Vec<&Ent> = ents.iter().filter(|e| e.status == Status::Ok).collect();
-    let priv_: Vec<&Ent> = ents.iter().filter(|e| e.status == Status::Private).collect();
-    out.push(format!("{} {} {} {} PLAN", pad("PROJE", 28), pad("PRV", 10), pad("NEDEN", 18), pad("REMOTE", 8)));
+    let priv_: Vec<&Ent> = ents
+        .iter()
+        .filter(|e| e.status == Status::Private)
+        .collect();
+    out.push(format!(
+        "{} {} {} {} PLAN",
+        pad("PROJE", 28),
+        pad("PRV", 10),
+        pad("NEDEN", 18),
+        pad("REMOTE", 8)
+    ));
     for e in &ok {
         let plan = match &e.result {
             Some(r) if !r.is_empty() => r.clone(),
@@ -975,7 +1121,11 @@ pub fn render_prv(ents: &[Ent], apply: bool) -> String {
         let mut names: Vec<String> = priv_.iter().map(|e| roster_or_proj(e)).collect();
         names.sort();
         out.push(String::new());
-        out.push(format!("DOKUNULMAYAN private/yerel repolar ({}): {}", priv_.len(), names.join(", ")));
+        out.push(format!(
+            "DOKUNULMAYAN private/yerel repolar ({}): {}",
+            priv_.len(),
+            names.join(", ")
+        ));
     }
     let rest: Vec<&Ent> = ents
         .iter()

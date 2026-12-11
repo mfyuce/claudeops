@@ -761,7 +761,8 @@ mod tests {
         let text = "x\u{1}\"é\u{7f}\\\n\u{8}";
         let v = serde_json::json!({"a": [1, 2.0, -0.0, 1e16, 0.0001, text], "b": null, "c": true, "": {}});
         let want_text = "\"x\\u0001\\\"é\u{7f}\\\\\\n\\b\"";
-        let want = format!("{{\"a\": [1, 2.0, -0.0, 1e+16, 0.0001, {want_text}], \"b\": null, \"c\": true, \"\": {{}}}}");
+        let want =
+            format!("{{\"a\": [1, 2.0, -0.0, 1e+16, 0.0001, {want_text}], \"b\": null, \"c\": true, \"\": {{}}}}");
         assert_eq!(json_dumps(&v), want);
         assert_eq!(json_dumps(&serde_json::json!([])), "[]");
     }
