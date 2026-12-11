@@ -1518,3 +1518,298 @@ fn d_plus_review_where_parity_with_python() {
     }
     std::fs::remove_dir_all(&tmp).unwrap();
 }
+
+// ── D+: note, project/remove ────────────────────────────────────────────────────────────────────────────────────────────
+
+/// Python'un istisna verdiği (`ReviewerRefused`/`OwnedElsewhere`/`ValueError` 500) ya da Rust'ın BİLEREK bıraktığı senaryolar.
+const NR_PY_ONLY: [&str; 6] = [
+    "nt reviewer sahip",
+    "nt çakışan ad",
+    "nt bilinmeyen kimlik",
+    "nt bozuk json",
+    "rm bilinmeyen kimlik",
+    "rm bozuk json",
+];
+
+fn nr_scenarios() -> Vec<Sc> {
+    let projects = r#"{"alpha": {"phase": "paused", "notes": "eski", "host": "local", "only_task": "on", "extra": [1], "priority": "2", "updated_at": 5}, "beta-x": {"host": " yuhem ", "visits": 3}, "dup": {}, "junk": 5, "Bad Name": {}, "gamma": {"phase": "bogus"}}"#;
+    let iso = r#"{"isop": {"goal": "g"}, "dup": {"phase": "done"}}"#;
+    let long = "x".repeat(4100);
+    let uni = "ğüşiöçİ ".repeat(700);
+    let mk = |name: &'static str, path: &'static str, query: &'static str, body: String| Sc {
+        name,
+        path,
+        query,
+        body: leak(body),
+        files: vec![
+            ("steward/projects.json", projects),
+            ("steward/stewards/iso/projects.json", iso),
+            (
+                "steward/stewards/rev/projects.json",
+                r#"{"revp": {"host": "yuhem"}}"#,
+            ),
+        ],
+    };
+    let n = |name: &'static str, query: &'static str, body: &str| {
+        mk(name, "/api/steward/note", query, body.to_string())
+    };
+    let r = |name: &'static str, query: &'static str, body: &str| {
+        mk(name, "/api/steward/project/remove", query, body.to_string())
+    };
+    let mut v = vec![
+        n(
+            "nt tipik",
+            "",
+            r#"{"project": "alpha", "text": "yeni not"}"#,
+        ),
+        n(
+            "nt name alanı",
+            "",
+            r#"{"name": "alpha", "text": "yeni not"}"#,
+        ),
+        n(
+            "nt project öncelikli",
+            "",
+            r#"{"project": "beta-x", "name": "alpha", "text": "a"}"#,
+        ),
+        n(
+            "nt project boş name",
+            "",
+            r#"{"project": "", "name": "alpha", "text": "a"}"#,
+        ),
+        n(
+            "nt boşluklu",
+            "",
+            r#"{"project": " alpha ", "text": "  boşluk\n "}"#,
+        ),
+        n("nt metin yok", "", r#"{"project": "alpha"}"#),
+        n("nt metin boş", "", r#"{"project": "alpha", "text": ""}"#),
+        n(
+            "nt metin boşluk",
+            "",
+            r#"{"project": "alpha", "text": " \t\n "}"#,
+        ),
+        n("nt ad geçersiz", "", r#"{"project": "Alpha", "text": "a"}"#),
+        n("nt ad rakam", "", r#"{"project": 5, "text": "a"}"#),
+        n("nt ad boş", "", r#"{"text": "a"}"#),
+        n(
+            "nt ad uzun",
+            "",
+            &format!(r#"{{"project": "{}", "text": "a"}}"#, "a".repeat(49)),
+        ),
+        n(
+            "nt bilinmeyen proje",
+            "",
+            r#"{"project": "yok", "text": "a"}"#,
+        ),
+        n(
+            "nt kirli ad kaydı",
+            "",
+            r#"{"project": "junk", "text": "a"}"#,
+        ),
+        n(
+            "nt geçersiz ad kaydı",
+            "",
+            r#"{"project": "Bad Name", "text": "a"}"#,
+        ),
+        n("nt faz düzelir", "", r#"{"project": "gamma", "text": "a"}"#),
+        n(
+            "nt host düzelir",
+            "",
+            r#"{"project": "beta-x", "text": "a"}"#,
+        ),
+        n(
+            "nt uzun not",
+            "",
+            &format!(r#"{{"project": "alpha", "text": "{long}"}}"#),
+        ),
+        n(
+            "nt unicode",
+            "",
+            &format!(r#"{{"project": "alpha", "text": "{uni}"}}"#),
+        ),
+        n(
+            "nt unicode kısa",
+            "",
+            r#"{"project": "alpha", "text": "ğ  x "}"#,
+        ),
+        n(
+            "nt emoji",
+            "",
+            r#"{"project": "alpha", "text": "😀 tamam"}"#,
+        ),
+        n("nt sayı metin", "", r#"{"project": "alpha", "text": 42}"#),
+        n(
+            "nt liste metin",
+            "",
+            r#"{"project": "alpha", "text": [1, "a"]}"#,
+        ),
+        n("nt bool metin", "", r#"{"project": "alpha", "text": true}"#),
+        n(
+            "nt false metin",
+            "",
+            r#"{"project": "alpha", "text": false}"#,
+        ),
+        n(
+            "nt iso projesi iso",
+            "steward=iso",
+            r#"{"project": "isop", "text": "n"}"#,
+        ),
+        n(
+            "nt iso projesi iso gövde",
+            "",
+            r#"{"project": "isop", "text": "n", "steward": "iso"}"#,
+        ),
+        n(
+            "nt iso projesi varsayılandan",
+            "",
+            r#"{"project": "isop", "text": "n"}"#,
+        ),
+        n(
+            "nt actor brain",
+            "",
+            r#"{"project": "alpha", "text": "n", "actor": "brain"}"#,
+        ),
+        n("nt gövdesiz", "", "{}"),
+        n("nt çakışan ad", "", r#"{"project": "dup", "text": "n"}"#),
+        n(
+            "nt reviewer sahip",
+            "steward=rev",
+            r#"{"project": "revp", "text": "n"}"#,
+        ),
+        n(
+            "nt bilinmeyen kimlik",
+            "steward=nope",
+            r#"{"project": "alpha", "text": "n"}"#,
+        ),
+        r("rm tipik", "", r#"{"name": "alpha"}"#),
+        r("rm kaynak", "", r#"{"name": "alpha", "source": "cli"}"#),
+        r("rm kaynak boş", "", r#"{"name": "alpha", "source": ""}"#),
+        r("rm kaynak sayı", "", r#"{"name": "alpha", "source": 7}"#),
+        r("rm boşluklu", "", r#"{"name": "  beta-x "}"#),
+        r("rm bilinmeyen", "", r#"{"name": "yok"}"#),
+        r("rm ad boş", "", r#"{"name": ""}"#),
+        r("rm ad yok", "", "{}"),
+        r("rm ad sayı", "", r#"{"name": 5}"#),
+        r("rm ad tırnaklı", "", r#"{"name": "it's"}"#),
+        r("rm ad çift tırnaklı", "", r#"{"name": "a'b\"c"}"#),
+        r("rm ad unicode", "", r#"{"name": "ğü\n\t\\"}"#),
+        r("rm ad geçersiz kayıt", "", r#"{"name": "Bad Name"}"#),
+        r("rm kirli kayıt", "", r#"{"name": "junk"}"#),
+        r("rm kalanlar düzelir", "", r#"{"name": "dup"}"#),
+        r("rm faz düzelir", "", r#"{"name": "gamma"}"#),
+        r("rm iso projesi iso", "steward=iso", r#"{"name": "isop"}"#),
+        r("rm iso projesi varsayılandan", "", r#"{"name": "isop"}"#),
+        r(
+            "rm iso başkasının adı",
+            "steward=iso",
+            r#"{"name": "alpha"}"#,
+        ),
+        r("rm reviewer kimliği", "steward=rev", r#"{"name": "revp"}"#),
+        r(
+            "rm actor brain",
+            "",
+            r#"{"name": "alpha", "actor": "brain"}"#,
+        ),
+        r(
+            "rm bilinmeyen kimlik",
+            "steward=nope",
+            r#"{"name": "alpha"}"#,
+        ),
+    ];
+    let mut bad =
+        |name: &'static str, path: &'static str, body: &'static str, projects: &'static str| {
+            v.push(Sc {
+                name,
+                path,
+                query: "",
+                body,
+                files: vec![("steward/projects.json", projects)],
+            });
+        };
+    bad(
+        "nt bozuk json",
+        "/api/steward/note",
+        r#"{"project": "alpha", "text": "n"}"#,
+        "{bad",
+    );
+    bad(
+        "rm bozuk json",
+        "/api/steward/project/remove",
+        r#"{"name": "alpha"}"#,
+        "{bad",
+    );
+    bad(
+        "nt dosya liste",
+        "/api/steward/note",
+        r#"{"project": "alpha", "text": "n"}"#,
+        "[1]",
+    );
+    bad(
+        "rm dosya liste",
+        "/api/steward/project/remove",
+        r#"{"name": "alpha"}"#,
+        "[1]",
+    );
+    bad(
+        "nt dosya yok",
+        "/api/steward/note",
+        r#"{"project": "alpha", "text": "n"}"#,
+        "null",
+    );
+    // son kayıt silinince boş sözlük yazılır
+    bad(
+        "rm son kayıt",
+        "/api/steward/project/remove",
+        r#"{"name": "alpha"}"#,
+        r#"{"alpha": {}}"#,
+    );
+    bad(
+        "nt boş kayıt",
+        "/api/steward/note",
+        r#"{"project": "alpha", "text": "n"}"#,
+        r#"{"alpha": {}}"#,
+    );
+    v
+}
+
+#[test]
+fn d_plus_note_and_project_remove_parity_with_python() {
+    for p in ["/api/steward/note", "/api/steward/project/remove"] {
+        assert!(D_PLUS_PATHS.contains(&p));
+    }
+    let scs = nr_scenarios();
+    assert!(scs.len() >= 40);
+    for bk in BACKENDS {
+        for sc in &scs {
+            let (pe, re) = (fresh_where(bk, sc), fresh_where(bk, sc));
+            if NR_PY_ONLY.contains(&sc.name) {
+                let strip = |mut m: std::collections::BTreeMap<String, Vec<u8>>| {
+                    m.retain(|k, _| {
+                        !k.ends_with(".lock") && k != "diag.log" && !k.starts_with("claudeops.db")
+                    });
+                    m
+                };
+                let before = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(rust_plus(&re, bk, sc, &[]), None, "{bk:?} {}", sc.name);
+                let after = strip(snapshot(&re.state).into_iter().collect());
+                assert_eq!(after, before, "{bk:?} {}: yazmamalı", sc.name);
+                continue;
+            }
+            let py = python_plus(&pe, bk, sc, &[]);
+            let rs = rust_plus(&re, bk, sc, &[]);
+            assert_eq!(
+                rs.as_deref(),
+                Some(py.as_str()),
+                "{bk:?} {}: yanıt",
+                sc.name
+            );
+            assert_eq!(
+                state_of(&re, bk),
+                state_of(&pe, bk),
+                "{bk:?} {}: belgeler",
+                sc.name
+            );
+        }
+    }
+}

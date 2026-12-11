@@ -20,11 +20,13 @@ pub const D_PATHS: [&str; 8] = [
 
 /// D+ (saf kısım): belge yazar ama dış dünyaya (canlı oturum taraması) bağımlı yollar. [`handle_plus`] çağıranın verdiği
 /// çözücüyü (`web_steward._resolved_local_name`) kullanır. `service/add` sonraki adım.
-pub const D_PLUS_PATHS: [&str; 4] = [
+pub const D_PLUS_PATHS: [&str; 6] = [
     "/api/steward/skip",
     "/api/steward/service/add",
     "/api/steward/review/pool",
     "/api/steward/review/where",
+    "/api/steward/note",
+    "/api/steward/project/remove",
 ];
 
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
@@ -113,6 +115,8 @@ pub fn handle_plus(
         "/api/steward/service/add" => cx.service_add(data),
         "/api/steward/review/pool" => cx.review_pool(data),
         "/api/steward/review/where" => cx.review_where(data),
+        "/api/steward/note" => cx.note(data),
+        "/api/steward/project/remove" => cx.project_remove(data),
         _ => None,
     }
 }
@@ -588,6 +592,144 @@ impl Cx<'_> {
                 },
             ),
         ]))
+    }
+
+    // ── note, project/remove (D+) ────────────────────────────────────────────────
+
+    /// `project_owner(name, exclude=exclude)`: başka (reviewer olmayan) kimlikte aynı ad var mı. `None` = okunamadı.
+    fn owned_elsewhere(&self, exclude: &str, project: &str) -> Option<bool> {
+        let steward_dir = self.docs.dir().join("steward");
+        let reviewers = reviewer_ids(&store::settings(self.docs)?);
+        for sid in discover_ids(&steward_dir) {
+            if sid == exclude || reviewers.contains(&sid) {
+                continue;
+            }
+            let path = store::root(self.docs, &sid).join("projects.json");
+            if let Some(Json::Object(m)) = self.load(&path)? {
+                if m.contains_key(project) {
+                    return Some(true);
+                }
+            }
+        }
+        Some(false)
+    }
+
+    /// `load_projects(sid)` + `name in`: `Some(true)` kayıt var (nesne), `Some(false)` yok/sözlük değil; `None` okunamadı.
+    fn has_project(&self, name: &str) -> Option<bool> {
+        Some(match self.load(&self.file("projects.json"))? {
+            Some(Json::Object(m)) => {
+                valid_name(name) && m.get(name).is_some_and(|v| v.as_object().is_some())
+            }
+            _ => false,
+        })
+    }
+
+    /// `http_note` -> `upsert_project(name, paths=sid, notes=text)`. Python'a bırakılanlar: sahip reviewer, başka kimlikte aynı ad,
+    /// bozuk belge, kilit zaman aşımı, kilit altında kaybolan kayıt, Python'un farklı yazacağı alan türü.
+    fn note(&self, data: &Map) -> Option<Json> {
+        let raw = if data.get("project").is_some_and(Json::truthy) {
+            text(data, "project")
+        } else {
+            text(data, "name")
+        };
+        let name = pycompat::strip(&raw).to_string();
+        let note = pycompat::strip(&text(data, "text")).to_string();
+        if !valid_name(&name) || note.is_empty() {
+            return Some(store::error("project and text are required"));
+        }
+        if !self.has_project(&name)? {
+            return Some(store::error("not a steward project"));
+        }
+        if reviewer_ids(&store::settings(self.docs)?).contains(&self.sid) {
+            return None; // `ReviewerRefused`
+        }
+        let path = self.file("projects.json");
+        {
+            let lock = self.docs.dir().join("steward/.ownership.lock");
+            let _o = FileLock::exclusive_within(&lock, LOCK_WAIT).ok()?;
+            let _l = Self::lock_of(&self.root)?;
+            if self.owned_elsewhere(&self.sid, &name)? {
+                return None; // `OwnedElsewhere`
+            }
+            let Some(Json::Object(cur)) = self.load(&path)? else {
+                return None;
+            };
+            if !cur.get(&name).is_some_and(|v| v.as_object().is_some()) {
+                return None;
+            }
+            let mut out = Map::new();
+            for (n, rec) in &cur {
+                let Some(rec) = rec.as_object().filter(|_| valid_name(n)) else {
+                    continue;
+                };
+                let mut rec = normalize_project(n, rec)?;
+                if *n == name {
+                    rec.insert("notes".into(), s(pycompat::prefix_chars(&note, 4000)));
+                    rec.insert("updated_at".into(), Json::Float(self.clock.now));
+                }
+                out.insert(n.clone(), Json::Object(rec));
+            }
+            self.save(&path, &Json::Object(out))?;
+        }
+        self.log(
+            &self.root,
+            "note",
+            vec![
+                ("name", s(&name)),
+                ("chars", Json::Int(note.chars().count() as i64)),
+            ],
+        );
+        Some(store::object([("ok", Json::Bool(true))]))
+    }
+
+    /// `http_project_remove` -> `remove_project(name, sid)`: kaydı çıkarır, kalanlar `Project`e göre yeniden yazılır.
+    /// Python'a bırakılanlar: bozuk belge, kilit zaman aşımı, kilit altında değişen kayıt.
+    fn project_remove(&self, data: &Map) -> Option<Json> {
+        if let Some(d) = brain(data, "remove a project") {
+            return Some(d);
+        }
+        let name = pycompat::strip(&text(data, "name")).to_string();
+        let miss = || {
+            Some(store::error(&format!(
+                "not a project of steward {}: {}",
+                self.sid,
+                pycompat::repr_str(&name)
+            )))
+        };
+        let path = self.file("projects.json");
+        {
+            // Python kilitleri okumadan ÖNCE alır (kayıt yoksa da `.lock` dosyaları oluşur)
+            let lock = self.docs.dir().join("steward/.ownership.lock");
+            let _o = FileLock::exclusive_within(&lock, LOCK_WAIT).ok()?;
+            let _l = Self::lock_of(&self.root)?;
+            if !self.has_project(&name)? {
+                return miss();
+            }
+            let Some(Json::Object(cur)) = self.load(&path)? else {
+                return None;
+            };
+            let mut out = Map::new();
+            for (n, rec) in &cur {
+                let Some(rec) = rec.as_object().filter(|_| valid_name(n)) else {
+                    continue;
+                };
+                if *n == name {
+                    continue;
+                }
+                out.insert(n.clone(), Json::Object(normalize_project(n, rec)?));
+            }
+            self.save(&path, &Json::Object(out))?;
+        }
+        let source = text(data, "source");
+        self.log(
+            &self.root,
+            "project_remove",
+            vec![
+                ("name", s(&name)),
+                ("source", s(if source.is_empty() { "ui" } else { &source })),
+            ],
+        );
+        Some(store::object([("ok", Json::Bool(true))]))
     }
 
     // ── service/add (D+) ─────────────────────────────────────────────────────────

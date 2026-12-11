@@ -358,8 +358,8 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
   çalışan işi iptal eder (`cancel_all`, Python `_JOBS`) ve uzak proje, bozuk havuz/`projects`, sahipsiz `add` (`project_cwd` çözücüsü) Python'a (`None`, yazım yok).
   Python her eylemde `ownership()` okur (dual kipte `projects` belgelerini DB'ye yansıtır): Rust da `resolver::owners_hosts` ile her eylemde okur.
 - Parite `tests/post_d.rs` `d_plus_review_pool_parity_with_python` (27 senaryo x 3 kip). `StewardPostHook` yolu otomatik üstlenir (anahtar kapalı).
-- **Sıradaki C9 dilimleri:** (`review/where` §24'te yapıldı) `review/export` (proje `TODO.md`/`TOBEDECIDED.md` + git; geçici git deposu paritesi),
-  sonra koşucu (süreç başlatma/kalp atışı/iptal: `cancel_all` ile `disable|remove|only` da o zaman Rust'a).
+- **Sıradaki C9 dilimleri:** (`review/where` §24'te yapıldı; `review/export` §25'te DEĞERLENDİRİLDİ, kod yazılmadı: proje klasörü çözücüsü gelene dek bekliyor)
+  koşucu (süreç başlatma/kalp atışı/iptal: `cancel_all` ile `disable|remove|only` da o zaman Rust'a).
 
 ## 23. Devir 6 Ara 23:4x (rsstew; sahip: ilerletme dursun, kota %96)
 
@@ -387,3 +387,32 @@ Kodlama C0 (`RouteTable::post`) + C3 sonrası; o güne dek `copsd`e bağlanmaz, 
 - Test: `tests/post_d.rs` `d_plus_review_where_parity_with_python` (34 senaryo x 3 kip; 4'ü Python'a bırakılan: yanıt + belgeler + günlük bayt bayt; geçici git/düz/.git-dosya dizinleri),
   `post::where_tests::expanduser_matches_python`.
 - Kapı: fmt, clippy `-D warnings`, test (cops-ep-steward, copsd, cops-proxy, cops-local, cops-parity, --no-fail-fast): hepsi yeşil.
+
+## 25. C9 üçüncü dilim değerlendirmesi: `review/export` TAŞINMADI (rsstew)
+
+- Kaynak: `web_steward.http_review_export` -> `web_review.export_findings` (+ `review.py` `export_root`, `row_in_repo`, `stale_reason`, `changed_after_review`, `appended_export`).
+  Uç git commit/push YAPMAZ (yalnız `git log -1` okur); asıl yazım proje klasörüne (`TODO.md`/`TOBEDECIDED.md`/`RTODO.md`/`RTBD.md`) ve `findings.json`a.
+- **Engel (kod yazılmadı): proje klasörü çözücüsü.** Python `project_cwd(proje)` = `_project_cwd`: (1) `_name_host` uzak ise `""`, (2) CANLI `fleet_status` (`_act`, roster + süreç),
+  (3) `instances.get_instance`, (4) `find_sessions` taraması; sıra belirleyici. Aynı çözücü `export_root`ta bulgunun `where` önekindeki BAŞKA projeler için de çağrılır
+  (`claudeops/...` -> o projenin deposu). Rust'ta bu zincirin tamamı yok (`cops-ep-session` `Roster::fleet_status` ayrı sandık ve `cops-ep-steward` ona bağlı değil; `live_resolver` yalnız
+  ADI çözer, klasörü değil). Yanlış klasör = bulguların BAŞKA projenin TODO'suna yazılması ve bulgunun `exported` işaretlenmesi: geri alınamaz, sessiz. Bu yüzden yarım çözücüyle
+  "güvenli kenar" kurulamadı (her yerel proje çağrısı çözücüye ihtiyaç duyar; `None`'a düşmeyen kol kalmaz).
+- Ek yüzey (çözücü gelirse yapılacak): `changed_after_review` `git -C <kök> --literal-pathspecs log -1 --format=%ct` alt süreci (10 sn zaman aşımı, hata = `False`); `_export_write_path` sembolik
+  bağ kuralları (worktree not bağı, uid, `.git` dosyası); `_worktree_main`; yerel saat damgası (`%Y-%m-%d`); `redact_secrets` (`cops_review_core::redact` + `redaction_matches_python` korumasıyla);
+  eskimiş bulgunun `rejected` yazımı ile dışa aktarma yazımının ayrı `save_findings` çağrıları (ara hata = yarım durum: Rust'ta tek geçişte sıralanmalı).
+  `by=""` olduğu için uç `export_sensitive`/`body_sensitive` (steward_advance) yoluna girmez; uzak proje (`_export_remote`, `RemoteReviewDriver`) her hâlde Python'da kalır.
+- **Önkoşul (sıradaki iş):** önce `project_cwd` çözücüsünün Rust eşi (fleet + instances + tarama sırası, Python parite testiyle) ayrı dilim olarak; sonra `review/export` bu bölümdeki listeyle.
+  Anahtar `front_steward_post_local` KAPALI; kod, test ve Python'a dokunulmadı.
+
+## 26. D+ beşinci ve altıncı uç: `note`, `project/remove` (rsstew)
+
+- `post::handle_plus` iki yol daha üstlenir (`D_PLUS_PATHS` 6 yol; `StewardPostHook` otomatik alır, anahtar `front_steward_post_local` KAPALI). Kimlik `resolve_sid` (gövde `steward` / sorgu).
+- `note` = `http_note`: ad `project` doğruysa o, değilse `name` (`str(x or "")`, strip); metin strip. `valid_name` ya da boş metin -> `project and text are required`; kimliğin `projects.json`unda nesne kaydı yok -> `not a steward project`
+  (kilitsiz, yazımsız). Sonra `upsert_project(notes=...)` taklidi: `.ownership.lock` + `<kök>/.lock`, başka (reviewer olmayan) kimlikte aynı ad kontrolü, tüm kayıtlar `normalize_project` ile yeniden yazılır,
+  hedefe `notes` (ilk 4000 KARAKTER) + `updated_at`; günlük `note` (`name`, `chars` = kırpılmamış karakter sayısı). Sayı/liste/bool metin Python `str()` eşiyle.
+- `project/remove` = `http_project_remove` (`brain` reddi: `brain cannot remove a project`) -> `remove_project`: kilitler OKUMADAN önce alınır (kayıt yoksa da `.lock` dosyaları oluşur; parite bunu yakaladı), kayıt yoksa
+  `not a project of steward <sid>: <repr(ad)>` (`pycompat::repr_str`), varsa silinir, kalanlar yeniden yazılır, günlük `project_remove` (`name`, `source` boşsa `ui`). Oturuma/roster'a dokunmaz (Python da dokunmaz).
+- **Python'a bırakılanlar (`None`, yazım yok):** bilinmeyen kimlik, bozuk/sayı-güvensiz `projects.json`, kilit zaman aşımı, kilit altında kaybolan kayıt, yeniden yazımda Python'un farklı çevireceği alan türleri
+  (`normalize_project` `None`), ve yalnız `note`: sahip kimlik reviewer (`ReviewerRefused`), aynı ad başka kimlikte (`OwnedElsewhere`). `project/remove` reviewer/çakışma denetimi yapmaz (Python da yapmaz).
+- Python'da bulunan, DEĞİŞTİRİLMEYEN gözlem: `http_note` yeni kayıt yolunu (kilit altında kayıt kaybolursa `upsert_project` yeni proje açar, `must_exist` verilmiyor) yarışta kullanabilir; Rust bu durumda Python'a bırakır.
+- Test: `tests/post_d.rs` `d_plus_note_and_project_remove_parity_with_python` (56 senaryo x 3 kip; 6'sı Python'a bırakılan: yanıt + belgeler + `.lock` varlığı + günlük bayt bayt). ~6 dk.
