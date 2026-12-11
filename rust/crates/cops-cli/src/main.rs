@@ -255,6 +255,16 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             code
         }
+        Simple::CleanupBackups(keep) => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            let (text, code) =
+                cops_cli::cleanup_backups_cmd::run(*keep, &roots.claudeops_dir, now).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {

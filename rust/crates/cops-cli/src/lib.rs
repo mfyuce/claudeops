@@ -13,6 +13,7 @@
 pub mod argp;
 pub mod cache_cmd;
 pub mod chat_mirror_cmd;
+pub mod cleanup_backups_cmd;
 pub mod config_cmd;
 pub mod db_cmd;
 pub mod delegate;
@@ -67,6 +68,8 @@ pub enum Simple {
     Periodic(periodic_cmd::PeriodicArgs),
     /// `memory-backup [--apply] [--dry-run] [--only AD,AD]` (CLI-4; `--mark-public`/`--legacy-repo` Python'da)
     MemoryBackup(memory_backup_cmd::MbArgs),
+    /// `cleanup-backups [--keep N]` (CLI-4; yalnız dry-run, `--apply` Python'da); değer = keep
+    CleanupBackups(i64),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -160,6 +163,18 @@ pub fn route(args: &[OsString]) -> Route {
                 ),
             }
         }
+        Some("cleanup-backups") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| cleanup_backups_cmd::parse(&v)) {
+                Some(k) => Route::Simple(Simple::CleanupBackups(k)),
+                None => Route::Delegate(
+                    "cleanup-backups: --apply ya da Rust'un bilmediği argüman biçimi",
+                ),
+            }
+        }
         Some("routing") if args.len() == 2 && args[1] == "show" => {
             Route::Simple(Simple::RoutingShow)
         }
@@ -199,6 +214,14 @@ mod tests {
             Route::Delegate(_)
         ));
         assert!(matches!(r(&["memory-backup", "-h"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["cleanup-backups", "--keep=2"]),
+            Route::Simple(Simple::CleanupBackups(2))
+        ));
+        assert!(matches!(
+            r(&["cleanup-backups", "--apply"]),
+            Route::Delegate(_)
+        ));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [
