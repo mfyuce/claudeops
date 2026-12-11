@@ -55,7 +55,8 @@ impl World {
         std::fs::create_dir_all(p.parent().unwrap()).unwrap();
         let mut f = std::fs::File::create(p).unwrap();
         f.write_all(&vec![b'x'; bytes]).unwrap();
-        f.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs_f64(NOW - age_days * DAY)).unwrap();
+        f.set_modified(SystemTime::UNIX_EPOCH + Duration::from_secs_f64(NOW - age_days * DAY))
+            .unwrap();
     }
 }
 
@@ -64,9 +65,25 @@ fn age_symlink(p: &Path, age_days: f64) {
     use std::os::unix::ffi::OsStrExt;
     let c = std::ffi::CString::new(p.as_os_str().as_bytes()).unwrap();
     let t = (NOW - age_days * DAY) as libc::time_t;
-    let ts = [libc::timespec { tv_sec: t, tv_nsec: 0 }, libc::timespec { tv_sec: t, tv_nsec: 0 }];
+    let ts = [
+        libc::timespec {
+            tv_sec: t,
+            tv_nsec: 0,
+        },
+        libc::timespec {
+            tv_sec: t,
+            tv_nsec: 0,
+        },
+    ];
     // SAFETY: geçerli NUL'lu yol ve iki zaman damgası; AT_SYMLINK_NOFOLLOW bağın kendisine uygulanır.
-    let rc = unsafe { libc::utimensat(libc::AT_FDCWD, c.as_ptr(), ts.as_ptr(), libc::AT_SYMLINK_NOFOLLOW) };
+    let rc = unsafe {
+        libc::utimensat(
+            libc::AT_FDCWD,
+            c.as_ptr(),
+            ts.as_ptr(),
+            libc::AT_SYMLINK_NOFOLLOW,
+        )
+    };
     assert_eq!(rc, 0);
 }
 
@@ -79,7 +96,10 @@ fn listing(root: &Path) -> BTreeMap<String, String> {
             let rel = p.strip_prefix(base).unwrap().to_string_lossy().into_owned();
             let m = std::fs::symlink_metadata(&p).unwrap();
             if m.file_type().is_symlink() {
-                let t = std::fs::read_link(&p).unwrap().to_string_lossy().replace(&*base.to_string_lossy(), "@");
+                let t = std::fs::read_link(&p)
+                    .unwrap()
+                    .to_string_lossy()
+                    .replace(&*base.to_string_lossy(), "@");
                 out.insert(rel, format!("L>{t}"));
             } else if m.is_dir() {
                 out.insert(rel, "D".into());
@@ -130,15 +150,35 @@ fn build(w: &World) {
     w.file(&p.join("live/Cargo.toml"), 100.0, 10);
     w.file(&p.join("live/target/debug/b.o"), 0.5, 10); // hedefin tamamı yaşlanmasın
     for (unit, files) in [
-        ("serde-aaa", vec!["deps/libserde-aaa.rlib", "deps/libserde-aaa.rmeta", "deps/serde-aaa.d"]),
-        ("foo-bar-bbb", vec!["deps/libfoo_bar-bbb.rlib", "build/foo-bar-bbb/out"]),
+        (
+            "serde-aaa",
+            vec![
+                "deps/libserde-aaa.rlib",
+                "deps/libserde-aaa.rmeta",
+                "deps/serde-aaa.d",
+            ],
+        ),
+        (
+            "foo-bar-bbb",
+            vec!["deps/libfoo_bar-bbb.rlib", "build/foo-bar-bbb/out"],
+        ),
     ] {
-        w.file(&dbg.join(".fingerprint").join(unit).join("invoked.timestamp"), 30.0, 3);
+        w.file(
+            &dbg.join(".fingerprint")
+                .join(unit)
+                .join("invoked.timestamp"),
+            30.0,
+            3,
+        );
         for f in files {
             w.file(&dbg.join(f), 30.0, 1000);
         }
     }
-    w.file(&dbg.join(".fingerprint/tokio-ccc/invoked.timestamp"), 1.0, 3);
+    w.file(
+        &dbg.join(".fingerprint/tokio-ccc/invoked.timestamp"),
+        1.0,
+        3,
+    );
     w.file(&dbg.join("deps/libtokio-ccc.rlib"), 90.0, 5000);
     w.file(&dbg.join("deps/libother-zzz.rlib"), 90.0, 7);
     // 4) scratchpad: eski silinir, yeni kalır, tutulan kalır, 3 gün sınırı, scratchpad içi etiketli derleme dizinleri
@@ -151,7 +191,11 @@ fn build(w: &World) {
     w.file(&s.join("q/tg/scratchpad/tgt-old/CACHEDIR.TAG"), 5.0, 5);
     w.file(&s.join("q/tg/scratchpad/tgt-old/debug/x"), 5.0, 50);
     w.file(&s.join("q/tg/scratchpad/tgt-new/CACHEDIR.TAG"), 0.2, 5);
-    w.file(&s.join("q/tg/scratchpad/deep/er/tgt-deep/CACHEDIR.TAG"), 5.0, 5);
+    w.file(
+        &s.join("q/tg/scratchpad/deep/er/tgt-deep/CACHEDIR.TAG"),
+        5.0,
+        5,
+    );
     w.file(&s.join("q/tg/scratchpad/CACHEDIR.TAG"), 5.0, 5); // scratchpad'in kendisi sayılmaz
     w.file(&s.join("loose-file"), 10.0, 5); // proje düzeyinde dosya: aday değil
     let out = w.root.join("outside_scratch");
@@ -223,9 +267,17 @@ fn py_run(w: &World, s: &Scn) -> serde_json::Value {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    ch.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+    ch.stdin
+        .take()
+        .unwrap()
+        .write_all(input.to_string().as_bytes())
+        .unwrap();
     let o = ch.wait_with_output().unwrap();
-    assert!(o.status.success(), "python: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     serde_json::from_slice(&o.stdout).unwrap()
 }
 
@@ -240,7 +292,14 @@ impl Sys for NoSys {
     }
 }
 
-fn ctx<'a>(w: &World, sys: &'a dyn Sys, disk: &'a dyn Fn() -> Option<i64>, comp: &'a dyn Fn() -> bool, held: &'a dyn Fn(&Path) -> bool, uid_off: bool) -> Ctx<'a> {
+fn ctx<'a>(
+    w: &World,
+    sys: &'a dyn Sys,
+    disk: &'a dyn Fn() -> Option<i64>,
+    comp: &'a dyn Fn() -> bool,
+    held: &'a dyn Fn(&Path) -> bool,
+    uid_off: bool,
+) -> Ctx<'a> {
     Ctx {
         sys,
         home: w.home(),
@@ -262,8 +321,18 @@ fn rust_run(w: &World, s: &Scn) -> (serde_json::Value, serde_json::Value, Vec<se
     let cfg = Json::parse(&s.cfg.to_string()).unwrap();
     let mut state = Json::object();
     let res = run_disk_clean(&c, &cfg, s.apply, NOW, &mut state).unwrap();
-    let log = std::fs::read_to_string(w.log()).map(|t| t.lines().map(|l| serde_json::from_str(l).unwrap()).collect()).unwrap_or_default();
-    (serde_json::from_str(&res.to_compact()).unwrap(), serde_json::from_str(&state.to_compact()).unwrap(), log)
+    let log = std::fs::read_to_string(w.log())
+        .map(|t| {
+            t.lines()
+                .map(|l| serde_json::from_str(l).unwrap())
+                .collect()
+        })
+        .unwrap_or_default();
+    (
+        serde_json::from_str(&res.to_compact()).unwrap(),
+        serde_json::from_str(&state.to_compact()).unwrap(),
+        log,
+    )
 }
 
 /// `idle_days` tamamen aynı (tam gün yaşları); dünya kök yolu `@` ile değiştirilir.
@@ -287,20 +356,44 @@ fn parity(name: &str, s: Scn) {
     let mut log_v = serde_json::Value::Array(std::mem::take(&mut log));
     scrub(&mut pylog, &wp.root.to_string_lossy());
     scrub(&mut log_v, &wr.root.to_string_lossy());
-    if s.apply && s.cfg["mode"] == "on" && !s.compilers && !s.uid_off && s.cfg["cargo_idle_days"] == 14 {
-        assert!(py["state"]["disk_clean"]["detail"]["removed"].as_i64().unwrap() >= 5, "{name}: fixture gerçekten silmeli");
+    if s.apply
+        && s.cfg["mode"] == "on"
+        && !s.compilers
+        && !s.uid_off
+        && s.cfg["cargo_idle_days"] == 14
+    {
+        assert!(
+            py["state"]["disk_clean"]["detail"]["removed"]
+                .as_i64()
+                .unwrap()
+                >= 5,
+            "{name}: fixture gerçekten silmeli"
+        );
     }
     assert_eq!(py["res"], res, "{name}: iş sözlüğü");
     assert_eq!(py["state"], state, "{name}: durum");
-    assert_eq!(listing(&wp.root), listing(&wr.root), "{name}: kalan dosya ağacı");
+    assert_eq!(
+        listing(&wp.root),
+        listing(&wr.root),
+        "{name}: kalan dosya ağacı"
+    );
     assert_eq!(pylog, log_v, "{name}: günlük");
     if !s.apply || s.cfg["mode"] == "dry" {
-        assert_eq!(listing(&wr.root), before, "{name}: kuru koşu HİÇBİR şeyi silmemeli");
+        assert_eq!(
+            listing(&wr.root),
+            before,
+            "{name}: kuru koşu HİÇBİR şeyi silmemeli"
+        );
     }
 }
 
 fn scn(cfg: serde_json::Value, apply: bool) -> Scn {
-    Scn { cfg, apply, compilers: false, uid_off: false }
+    Scn {
+        cfg,
+        apply,
+        compilers: false,
+        uid_off: false,
+    }
 }
 
 #[test]
@@ -316,14 +409,23 @@ fn parity_apply_sweep_on() {
 #[test]
 fn parity_apply_sweep_off_cargo_off() {
     parity("sweep off", scn(cfg_json("off", &[]), true));
-    parity("cargo off", scn(cfg_json("on", &[("cargo", "off".into())]), true));
-    parity("scratch off", scn(cfg_json("on", &[("scratch", "false".into())]), true));
+    parity(
+        "cargo off",
+        scn(cfg_json("on", &[("cargo", "off".into())]), true),
+    );
+    parity(
+        "scratch off",
+        scn(cfg_json("on", &[("scratch", "false".into())]), true),
+    );
 }
 
 #[test]
 fn parity_plan_deletes_nothing() {
     parity("plan apply=false", scn(cfg_json("on", &[]), false));
-    parity("mode=dry", scn(cfg_json("on", &[("mode", "dry".into())]), true));
+    parity(
+        "mode=dry",
+        scn(cfg_json("on", &[("mode", "dry".into())]), true),
+    );
 }
 
 #[test]
@@ -344,14 +446,38 @@ fn parity_foreign_uid_blocks_everything() {
 fn parity_custom_thresholds() {
     parity(
         "eşikler",
-        scn(cfg_json("on", &[("cargo_idle_days", 40.into()), ("scratch_idle_days", 9.5.into()), ("scratch_cargo_idle_days", 6.into())]), true),
+        scn(
+            cfg_json(
+                "on",
+                &[
+                    ("cargo_idle_days", 40.into()),
+                    ("scratch_idle_days", 9.5.into()),
+                    ("scratch_cargo_idle_days", 6.into()),
+                ],
+            ),
+            true,
+        ),
     );
 }
 
 #[test]
 fn python_helper_parity_parse_size_fmt_bytes() {
-    let sizes = ["14.8GB", "1.5 GiB", "0B", "1,5MB", "bozuk", "", "12", "3.2 kb", "7 TB", "100MiB", "2.5GIB", "5 xyz", "0.0B", "-3MB"];
-    let nums: [i64; 10] = [0, 1, 1023, 1024, 1536, 1048575, 1048576, 123456789, 5 * 1024 * 1024 * 1024, 7 * 1024i64.pow(4)];
+    let sizes = [
+        "14.8GB", "1.5 GiB", "0B", "1,5MB", "bozuk", "", "12", "3.2 kb", "7 TB", "100MiB",
+        "2.5GIB", "5 xyz", "0.0B", "-3MB",
+    ];
+    let nums: [i64; 10] = [
+        0,
+        1,
+        1023,
+        1024,
+        1536,
+        1048575,
+        1048576,
+        123456789,
+        5 * 1024 * 1024 * 1024,
+        7 * 1024i64.pow(4),
+    ];
     let code = format!(
         "import sys, json\nsys.path.insert(0, sys.argv[1])\nfrom claudeops import disk_clean as dc\n\
          print(json.dumps({{'sizes': [dc._parse_size(x) for x in {}], 'fmt': [dc.fmt_bytes(x) for x in {}]}}))",
@@ -386,7 +512,17 @@ fn run_plain(w: &World, cfg: &serde_json::Value, apply: bool) -> RunResult {
 
 fn cfg_abs(w: &World, roots: &[PathBuf]) -> serde_json::Value {
     let _ = w;
-    cfg_json("on", &[("cargo_roots", roots.iter().map(|r| r.to_string_lossy().into_owned()).collect::<Vec<_>>().into())])
+    cfg_json(
+        "on",
+        &[(
+            "cargo_roots",
+            roots
+                .iter()
+                .map(|r| r.to_string_lossy().into_owned())
+                .collect::<Vec<_>>()
+                .into(),
+        )],
+    )
 }
 
 #[test]
@@ -395,7 +531,11 @@ fn protected_ulaksec_and_huggingface_survive() {
     let h = w.home();
     // ulaksec projesi: eski, Cargo.toml'lu target (Python silerdi); huggingface önbelleği ve ~/.cache altındaki her şey
     w.file(&h.join("work/projects/ulaksec/Cargo.toml"), 200.0, 10);
-    w.file(&h.join("work/projects/ulaksec/target/debug/a.o"), 200.0, 100);
+    w.file(
+        &h.join("work/projects/ulaksec/target/debug/a.o"),
+        200.0,
+        100,
+    );
     w.file(&h.join("work/projects/x/huggingface/Cargo.toml"), 200.0, 10);
     w.file(&h.join("work/projects/x/huggingface/target/a"), 200.0, 10);
     w.file(&h.join(".cache/huggingface/hub/models/blob"), 400.0, 1000);
@@ -406,11 +546,22 @@ fn protected_ulaksec_and_huggingface_survive() {
     w.file(&h.join("work/projects/ok/Cargo.toml"), 200.0, 10);
     w.file(&h.join("work/projects/ok/target/a"), 200.0, 10);
     let before = listing(&w.root);
-    let cfg = cfg_abs(&w, &[h.join("work/projects"), h.join(".cache"), h.join(".cache/proj"), h.join(".cache/huggingface"), h.join(".cache/.cargo-target-x")]);
+    let cfg = cfg_abs(
+        &w,
+        &[
+            h.join("work/projects"),
+            h.join(".cache"),
+            h.join(".cache/proj"),
+            h.join(".cache/huggingface"),
+            h.join(".cache/.cargo-target-x"),
+        ],
+    );
     let r = run_plain(&w, &cfg, true);
     let after = listing(&w.root);
     assert!(!after.contains_key("home/work/projects/ok/target"));
-    for k in before.keys().filter(|k| k.contains("ulaksec") || k.contains("huggingface") || k.starts_with("home/.cache")) {
+    for k in before.keys().filter(|k| {
+        k.contains("ulaksec") || k.contains("huggingface") || k.starts_with("home/.cache")
+    }) {
         assert!(after.contains_key(k), "korunan silindi: {k}");
     }
     assert_eq!(r.removed, 1, "yalnız ok/target");
@@ -419,7 +570,10 @@ fn protected_ulaksec_and_huggingface_survive() {
     w.file(&w.scratch().join("-home-u-ulaksec/sess/a"), 50.0, 10);
     run_plain(&w, &cfg, true);
     assert!(w.scratch().join("ulaksec/sess/a").exists());
-    assert!(!w.scratch().join("-home-u-ulaksec/sess").exists(), "kodlanmış ad korunan DEĞİL (Python ile aynı)");
+    assert!(
+        !w.scratch().join("-home-u-ulaksec/sess").exists(),
+        "kodlanmış ad korunan DEĞİL (Python ile aynı)"
+    );
 }
 
 #[test]
@@ -431,7 +585,10 @@ fn protected_hf_via_default_glob_root_and_scratch_cache() {
     w.file(&h.join(".cargo-target-ok/huggingface/b"), 100.0, 10);
     let cfg = cfg_json("off", &[]);
     run_plain(&w, &cfg, true);
-    assert!(!h.join(".cargo-target-ok").exists(), "bileşenleri korunan olmayan kök silinir (kök adı hf değil)");
+    assert!(
+        !h.join(".cargo-target-ok").exists(),
+        "bileşenleri korunan olmayan kök silinir (kök adı hf değil)"
+    );
     w.file(&h.join(".cargo-target-hf/huggingface/b"), 100.0, 10);
     // kök adı doğrudan korunan bileşen taşırsa (örn. glob `.cargo-target-*` kökü `.../huggingface` altında) silinmez
     let root = h.join(".cache/huggingface/.cargo-target-z");
@@ -466,12 +623,25 @@ fn symlinks_never_followed_or_deleted() {
     symlink(&outside, w.scratch().join("p/lnksess")).unwrap();
     symlink(&outside, w.scratch().join("lnkproj")).unwrap();
     run_plain(&w, &cfg_json("on", &[]), true);
-    assert!(outside.join("target/a").exists() && outside.join("data/precious").exists() && outside.join("Cargo.toml").exists());
-    assert!(std::fs::symlink_metadata(h.join(".cargo-target-link")).is_ok(), "kök bağı silinmedi");
+    assert!(
+        outside.join("target/a").exists()
+            && outside.join("data/precious").exists()
+            && outside.join("Cargo.toml").exists()
+    );
+    assert!(
+        std::fs::symlink_metadata(h.join(".cargo-target-link")).is_ok(),
+        "kök bağı silinmedi"
+    );
     assert!(std::fs::symlink_metadata(h.join("work/projects/lnk")).is_ok());
     assert!(std::fs::symlink_metadata(h.join("work/projects/t2/target")).is_ok());
-    assert!(!h.join("work/projects/t3/target").exists(), "bağın bulunduğu eski target silinir");
-    assert!(outside.join("data/precious").exists(), "içerideki bağın HEDEFİ silinmez");
+    assert!(
+        !h.join("work/projects/t3/target").exists(),
+        "bağın bulunduğu eski target silinir"
+    );
+    assert!(
+        outside.join("data/precious").exists(),
+        "içerideki bağın HEDEFİ silinmez"
+    );
     assert!(std::fs::symlink_metadata(w.scratch().join("p/lnksess")).is_ok());
     assert!(std::fs::symlink_metadata(w.scratch().join("lnkproj")).is_ok());
     assert!(!w.scratch().join("p/real").exists());
@@ -493,16 +663,33 @@ fn roots_with_dotdot_relative_or_outside_are_refused() {
     // `home/proj/../../outside` = outside; yol `..` içerir
     let sneaky = h.join("proj/../../outside");
     let r = run_plain(&w, &cfg_abs(&w, &[sneaky]), true);
-    assert!(w.root.join("outside/target/a").exists(), "`..` ile köke girilen dizin silinmedi");
+    assert!(
+        w.root.join("outside/target/a").exists(),
+        "`..` ile köke girilen dizin silinmedi"
+    );
     assert_eq!(r.removed, 0);
-    assert!(r.items.iter().any(|i| i.why.contains("güvensiz")), "{:?}", r.items.iter().map(|i| &i.why).collect::<Vec<_>>());
+    assert!(
+        r.items.iter().any(|i| i.why.contains("güvensiz")),
+        "{:?}",
+        r.items.iter().map(|i| &i.why).collect::<Vec<_>>()
+    );
     // göreli kök
-    let r = run_plain(&w, &cfg_json("on", &[("cargo_roots", serde_json::json!(["relative/dir"]))]), true);
+    let r = run_plain(
+        &w,
+        &cfg_json(
+            "on",
+            &[("cargo_roots", serde_json::json!(["relative/dir"]))],
+        ),
+        true,
+    );
     assert_eq!(r.removed, 0);
     // kökün kendisi (target olmayan ad) silinmez: kök bir `target` adlı dizin olsa bile aday olmaz
     w.file(&h.join("lone/target/a"), 300.0, 10);
     let r = run_plain(&w, &cfg_abs(&w, &[h.join("lone/target")]), true);
-    assert!(h.join("lone/target/a").exists(), "kök olarak verilen dizin kendisi silinmez");
+    assert!(
+        h.join("lone/target/a").exists(),
+        "kök olarak verilen dizin kendisi silinmez"
+    );
     assert_eq!(r.removed, 0);
 }
 
@@ -518,7 +705,11 @@ fn plan_never_deletes_even_with_sweep_on_and_docker_on() {
         }
         fn run(&self, a: &[String], _: u64) -> Result<Out, String> {
             self.0.lock().unwrap().push(a.to_vec());
-            Ok(Out { rc: 0, stdout: "Total reclaimed space: 1GB\n".into(), stderr: String::new() })
+            Ok(Out {
+                rc: 0,
+                stdout: "Total reclaimed space: 1GB\n".into(),
+                stderr: String::new(),
+            })
         }
     }
     let fake = Fake(Mutex::new(vec![]));
@@ -530,9 +721,15 @@ fn plan_never_deletes_even_with_sweep_on_and_docker_on() {
     let r = run(&c, &cfg, false, NOW).unwrap();
     assert_eq!((r.removed, r.freed_bytes), (0, 0));
     assert_eq!(listing(&w.root), before);
-    assert!(fake.0.lock().unwrap().is_empty(), "plan docker prune ÇALIŞTIRMAZ");
+    assert!(
+        fake.0.lock().unwrap().is_empty(),
+        "plan docker prune ÇALIŞTIRMAZ"
+    );
     let d = r.items.iter().find(|i| i.kind == "docker").unwrap();
-    assert_eq!((d.docker_ran, d.why.as_str()), (Some(false), "kuru çalıştırma"));
+    assert_eq!(
+        (d.docker_ran, d.why.as_str()),
+        (Some(false), "kuru çalıştırma")
+    );
 }
 
 #[test]
@@ -551,7 +748,11 @@ fn docker_only_through_sys() {
             assert_eq!(t, 300);
             self.calls.lock().unwrap().push(a.to_vec());
             match self.out {
-                Ok((rc, o, e)) => Ok(Out { rc, stdout: o.into(), stderr: e.into() }),
+                Ok((rc, o, e)) => Ok(Out {
+                    rc,
+                    stdout: o.into(),
+                    stderr: e.into(),
+                }),
                 Err(c) => Err(c.into()),
             }
         }
@@ -561,23 +762,60 @@ fn docker_only_through_sys() {
         let comp = || false;
         let held = |_: &Path| false;
         let c = ctx(&w, f, &disk, &comp, &held, false);
-        let cfg = Json::parse(&cfg_json("off", &[("docker", docker.into()), ("cargo", "off".into()), ("scratch", "off".into())]).to_string()).unwrap();
+        let cfg = Json::parse(
+            &cfg_json(
+                "off",
+                &[
+                    ("docker", docker.into()),
+                    ("cargo", "off".into()),
+                    ("scratch", "off".into()),
+                ],
+            )
+            .to_string(),
+        )
+        .unwrap();
         run(&c, &cfg, true, NOW).unwrap()
     };
-    let ok = Fake { calls: Mutex::new(vec![]), out: Ok((0, "x\nTotal reclaimed space: 14.8GB\n", "")), has: true };
+    let ok = Fake {
+        calls: Mutex::new(vec![]),
+        out: Ok((0, "x\nTotal reclaimed space: 14.8GB\n", "")),
+        has: true,
+    };
     let r = go(&ok, "on");
     assert_eq!(r.freed_bytes, 14_800_000_000);
-    assert_eq!(ok.calls.lock().unwrap()[0], ["docker", "builder", "prune", "-f", "--filter", "until=72h"]);
-    let off = Fake { calls: Mutex::new(vec![]), out: Ok((0, "", "")), has: true };
+    assert_eq!(
+        ok.calls.lock().unwrap()[0],
+        ["docker", "builder", "prune", "-f", "--filter", "until=72h"]
+    );
+    let off = Fake {
+        calls: Mutex::new(vec![]),
+        out: Ok((0, "", "")),
+        has: true,
+    };
     go(&off, "off");
     assert!(off.calls.lock().unwrap().is_empty());
-    let none = Fake { calls: Mutex::new(vec![]), out: Ok((0, "", "")), has: false };
+    let none = Fake {
+        calls: Mutex::new(vec![]),
+        out: Ok((0, "", "")),
+        has: false,
+    };
     assert_eq!(go(&none, "on").items[0].why, "docker yok");
     assert!(none.calls.lock().unwrap().is_empty());
-    let bad = Fake { calls: Mutex::new(vec![]), out: Ok((1, "", "  boom\n")), has: true };
+    let bad = Fake {
+        calls: Mutex::new(vec![]),
+        out: Ok((1, "", "  boom\n")),
+        has: true,
+    };
     let it = go(&bad, "1").items.remove(0);
-    assert_eq!((it.docker_ran, it.why.as_str(), it.bytes), (Some(false), "boom", 0));
-    let to = Fake { calls: Mutex::new(vec![]), out: Err("TimeoutExpired"), has: true };
+    assert_eq!(
+        (it.docker_ran, it.why.as_str(), it.bytes),
+        (Some(false), "boom", 0)
+    );
+    let to = Fake {
+        calls: Mutex::new(vec![]),
+        out: Err("TimeoutExpired"),
+        has: true,
+    };
     assert_eq!(go(&to, "true").items[0].why, "TimeoutExpired");
 }
 
@@ -589,7 +827,13 @@ fn age_thresholds_with_injected_now() {
     w.file(&h.join(".cargo-target-b/x"), 13.99, 10);
     w.file(&w.scratch().join("p/s3/x"), 3.0, 10);
     w.file(&w.scratch().join("p/s299/x"), 2.99, 10);
-    let cfg = cfg_json("off", &[("cargo_roots", serde_json::json!([format!("{}/.cargo-target*", h.display())]))]);
+    let cfg = cfg_json(
+        "off",
+        &[(
+            "cargo_roots",
+            serde_json::json!([format!("{}/.cargo-target*", h.display())]),
+        )],
+    );
     let r = run_plain(&w, &cfg, true);
     assert!(!h.join(".cargo-target-a").exists() && h.join(".cargo-target-b").exists());
     assert!(!w.scratch().join("p/s3").exists() && w.scratch().join("p/s299").exists());
@@ -599,7 +843,13 @@ fn age_thresholds_with_injected_now() {
     let comp = || false;
     let held = |_: &Path| false;
     let c = ctx(&w, &NoSys, &disk, &comp, &held, false);
-    let r2 = run(&c, &Json::parse(&cfg.to_string()).unwrap(), true, NOW + 30.0 * DAY).unwrap();
+    let r2 = run(
+        &c,
+        &Json::parse(&cfg.to_string()).unwrap(),
+        true,
+        NOW + 30.0 * DAY,
+    )
+    .unwrap();
     assert_eq!(r2.removed, 2);
     assert!(!h.join(".cargo-target-b").exists() && !w.scratch().join("p/s299").exists());
 }
@@ -618,24 +868,46 @@ fn held_and_compiler_scans_use_injected_proc() {
     symlink(sess.join("scratchpad/a"), w.proc_().join("78/fd/3")).unwrap();
     assert!(held_by_process(&sess, &w.proc_(), real_uid()));
     assert!(!held_by_process(&other, &w.proc_(), real_uid()));
-    assert!(!held_by_process(&sess, &w.proc_(), real_uid() + 1), "yabancı uid'li süreç sayılmaz");
-    assert!(held_by_process(&sess, &w.root.join("yok-proc"), real_uid()), "proc okunamazsa güvenli taraf = tutuluyor");
+    assert!(
+        !held_by_process(&sess, &w.proc_(), real_uid() + 1),
+        "yabancı uid'li süreç sayılmaz"
+    );
+    assert!(
+        held_by_process(&sess, &w.root.join("yok-proc"), real_uid()),
+        "proc okunamazsa güvenli taraf = tutuluyor"
+    );
     // Ctx varsayılanı (held=None) proc_root taramasını kullanır: tutulan oturum silinmez, diğeri silinir
     let disk = || Some(1i64);
     let comp = || false;
-    let c = Ctx { sys: &NoSys, home: w.home(), tmp_root: w.tmp(), proc_root: w.proc_(), uid: real_uid(), log: None, disk_pct: &disk, compilers: Some(&comp), held: None };
+    let c = Ctx {
+        sys: &NoSys,
+        home: w.home(),
+        tmp_root: w.tmp(),
+        proc_root: w.proc_(),
+        uid: real_uid(),
+        log: None,
+        disk_pct: &disk,
+        compilers: Some(&comp),
+        held: None,
+    };
     let cfg = Json::parse(&cfg_json("off", &[("cargo", "off".into())]).to_string()).unwrap();
     let r = run(&c, &cfg, true, NOW).unwrap();
     assert!(sess.exists(), "süreç içindeyken silinmez");
     assert!(!other.exists());
     assert_eq!(r.removed, 1);
-    assert!(r.items.iter().any(|i| i.why == "bir süreç içinde çalışıyor"));
+    assert!(r
+        .items
+        .iter()
+        .any(|i| i.why == "bir süreç içinde çalışıyor"));
     // derleyici taraması
     assert!(!compilers_running(&w.proc_()));
     std::fs::create_dir_all(w.proc_().join("9")).unwrap();
     std::fs::write(w.proc_().join("9/comm"), "rustc\n").unwrap();
     assert!(compilers_running(&w.proc_()));
-    assert!(compilers_running(&w.root.join("yok-proc")), "okunamayan proc = çalışıyor say");
+    assert!(
+        compilers_running(&w.root.join("yok-proc")),
+        "okunamayan proc = çalışıyor say"
+    );
     // log=None: günlük yazılmaz
     assert!(!w.log().exists());
 }
@@ -648,7 +920,11 @@ fn unsupported_edges_and_job_message() {
     let held = |_: &Path| false;
     let c = ctx(&w, &NoSys, &disk, &comp, &held, false);
     // cargo_roots dize (Python karakterlerine ayırırdı), liste ögesi dize değil, state nesne değil
-    for cfgv in [serde_json::json!({"cargo_roots": "~/x"}), serde_json::json!({"cargo_roots": [1]}), serde_json::json!({"mode": [1]})] {
+    for cfgv in [
+        serde_json::json!({"cargo_roots": "~/x"}),
+        serde_json::json!({"cargo_roots": [1]}),
+        serde_json::json!({"mode": [1]}),
+    ] {
         let cfg = Json::parse(&cfgv.to_string()).unwrap();
         assert_eq!(run(&c, &cfg, true, NOW).err(), Some(Unsupported));
     }
@@ -662,17 +938,55 @@ fn unsupported_edges_and_job_message() {
     let mut st = Json::object();
     let comp_on = || true;
     let c3 = ctx(&w, &NoSys, &disk, &comp_on, &held, false);
-    let o = run_disk_clean(&c3, &Json::parse(r#"{"scratch":"off"}"#).unwrap(), false, NOW, &mut st).unwrap();
-    assert_eq!(o.get("msg").unwrap().as_str().unwrap(), "disk %7, kuru: 0 aday, 0 B | cargo/rustc çalışıyor: cargo target atlandı");
-    let o = run_disk_clean(&c3, &Json::parse(r#"{"scratch":"off"}"#).unwrap(), true, NOW, &mut st).unwrap();
-    assert_eq!(o.get("msg").unwrap().as_str().unwrap(), "disk %7, 0 silindi, 0 B boşaldı | cargo/rustc çalışıyor: cargo target atlandı");
+    let o = run_disk_clean(
+        &c3,
+        &Json::parse(r#"{"scratch":"off"}"#).unwrap(),
+        false,
+        NOW,
+        &mut st,
+    )
+    .unwrap();
+    assert_eq!(
+        o.get("msg").unwrap().as_str().unwrap(),
+        "disk %7, kuru: 0 aday, 0 B | cargo/rustc çalışıyor: cargo target atlandı"
+    );
+    let o = run_disk_clean(
+        &c3,
+        &Json::parse(r#"{"scratch":"off"}"#).unwrap(),
+        true,
+        NOW,
+        &mut st,
+    )
+    .unwrap();
+    assert_eq!(
+        o.get("msg").unwrap().as_str().unwrap(),
+        "disk %7, 0 silindi, 0 B boşaldı | cargo/rustc çalışıyor: cargo target atlandı"
+    );
 }
 
 #[test]
 fn real_sys_which_and_run() {
     assert!(RealSys.which("sh"));
     assert!(!RealSys.which("bu-program-yok-zzz"));
-    let o = RealSys.run(&["sh".into(), "-c".into(), "echo hi; echo err >&2; exit 3".into()], 10).unwrap();
-    assert_eq!((o.rc, o.stdout.as_str(), o.stderr.as_str()), (3, "hi\n", "err\n"));
-    assert_eq!(RealSys.run(&["bu-program-yok-zzz".into()], 10).err().as_deref(), Some("OSError"));
+    let o = RealSys
+        .run(
+            &[
+                "sh".into(),
+                "-c".into(),
+                "echo hi; echo err >&2; exit 3".into(),
+            ],
+            10,
+        )
+        .unwrap();
+    assert_eq!(
+        (o.rc, o.stdout.as_str(), o.stderr.as_str()),
+        (3, "hi\n", "err\n")
+    );
+    assert_eq!(
+        RealSys
+            .run(&["bu-program-yok-zzz".into()], 10)
+            .err()
+            .as_deref(),
+        Some("OSError")
+    );
 }

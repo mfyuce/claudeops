@@ -4,8 +4,11 @@
 //! Dış dünya: git/gh/glab çağrıları [`Sys`] (TEK çıkış kapısı; Python `_git` + `memory_backup._run`); ağ/rclone/uzak çekme/arşiv açma/db dökümü [`Hooks`]
 //! arkasında, varsayılan [`NoHooks`] bunları YAPMAZ: uzak çekme/db dökümü/ham yükleme gereken yol [`Unsupported`] (çağıran Python'a bırakır).
 //! Bu modül hiçbir işe/READY listesine bağlı DEĞİL (copsd bağı sonra). Gerçek `~/.claude`a, ağa dokunmaz: ev dizini [`Env`] ile enjekte.
-use crate::chat_backup::{day_of, manifest_from_json, plan_chat_backup, prepare, py_int, Cfg, Entry, Env, Plan, Prepared, DEST_PFX, MASK_VER};
 use crate::chat_backup::pj;
+use crate::chat_backup::{
+    day_of, manifest_from_json, plan_chat_backup, prepare, py_int, Cfg, Entry, Env, Plan, Prepared,
+    DEST_PFX, MASK_VER,
+};
 use crate::chat_index;
 use crate::schedule::Unsupported;
 use cops_state::json::{py_float_repr, Json, Map};
@@ -23,14 +26,23 @@ pub const MASKVER_KEY: &str = "_maskver";
 pub const BATCH_FILES: usize = 500;
 pub const BATCH_BYTES: u64 = 300 * 1024 * 1024;
 const RAW_ATTR: &str = "local/gemini-brain*/** -text -filter -ident -working-tree-encoding";
-const OFF_WORDS: [&str; 10] = ["off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", ""];
+const OFF_WORDS: [&str; 10] = [
+    "off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", "",
+];
 
 // ------------------------------------------------------------------ dış dünya
 
 /// Tek süreç çıkış kapısı. `(rc, çıktı)`: `merge_stderr` doğruysa stdout+stderr (Python `_git`), değilse yalnız stdout (Python `_run`);
 /// başlatılamaz/zaman aşımı = `(127, "")`. `env` = ek ortam değişkenleri. Asla panik/hata vermez.
 pub trait Sys {
-    fn run(&self, argv: &[String], cwd: Option<&Path>, env: &[(String, String)], timeout_secs: u64, merge_stderr: bool) -> (i32, String);
+    fn run(
+        &self,
+        argv: &[String],
+        cwd: Option<&Path>,
+        env: &[(String, String)],
+        timeout_secs: u64,
+        merge_stderr: bool,
+    ) -> (i32, String);
 }
 
 /// Gerçek süreç çalıştırıcı. `base_env` `Some` ise süreç ortamı YERİNE o kullanılır (testte yalıtık ortam); `None` = miras.
@@ -40,10 +52,22 @@ pub struct RealSys {
 }
 
 impl Sys for RealSys {
-    fn run(&self, argv: &[String], cwd: Option<&Path>, env: &[(String, String)], timeout_secs: u64, merge_stderr: bool) -> (i32, String) {
-        let Some((bin, args)) = argv.split_first() else { return (127, String::new()) };
+    fn run(
+        &self,
+        argv: &[String],
+        cwd: Option<&Path>,
+        env: &[(String, String)],
+        timeout_secs: u64,
+        merge_stderr: bool,
+    ) -> (i32, String) {
+        let Some((bin, args)) = argv.split_first() else {
+            return (127, String::new());
+        };
         let mut cmd = Command::new(bin);
-        cmd.args(args).stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
+        cmd.args(args)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
         if let Some(c) = cwd {
             cmd.current_dir(c);
         }
@@ -52,7 +76,9 @@ impl Sys for RealSys {
             cmd.envs(b.iter().map(|(k, v)| (k, v)));
         }
         cmd.envs(env.iter().map(|(k, v)| (k, v)));
-        let Ok(mut child) = cmd.spawn() else { return (127, String::new()) };
+        let Ok(mut child) = cmd.spawn() else {
+            return (127, String::new());
+        };
         let (Some(mut so), Some(mut se)) = (child.stdout.take(), child.stderr.take()) else {
             #[allow(clippy::disallowed_methods)] // yalnız bu işlevin kendi başlattığı çocuk
             let _ = child.kill();
@@ -91,7 +117,9 @@ impl Sys for RealSys {
                     }
                     return (st.code().unwrap_or(-1), s);
                 }
-                Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(10)),
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(10))
+                }
                 _ => {
                     #[allow(clippy::disallowed_methods)] // yalnız bu işlevin kendi başlattığı çocuk
                     let _ = child.kill();
@@ -122,7 +150,11 @@ pub trait Hooks {
     }
     /// `chat_dump.ingest_remote_archives(mir)`; varsayılan: `mir/*/*.tgz` yoksa boş, varsa [`Unsupported`].
     fn ingest_remote_archives(&self, mirror: &str) -> R<IndexMap<String, Json>> {
-        if has_tgz(mirror) { Err(Unsupported) } else { Ok(IndexMap::new()) }
+        if has_tgz(mirror) {
+            Err(Unsupported)
+        } else {
+            Ok(IndexMap::new())
+        }
     }
     /// `chat_dump.stage_dumps(STAGE_DIR, stamps)`; dönüş = Python sözlüğü (`dumped`, `skipped`, `errors`, `files`).
     fn stage_dumps(&self, _stage: &str, _stamps: &mut IndexMap<String, String>) -> R<Json> {
@@ -133,12 +165,25 @@ pub trait Hooks {
         Err(Unsupported)
     }
     /// `chat_dump.upload_files(remote, [(src, dest)])`: `{yüklenemeyen kaynak: hata}`.
-    fn upload_files(&self, _remote: &str, _files: &[(String, String)]) -> R<IndexMap<String, String>> {
+    fn upload_files(
+        &self,
+        _remote: &str,
+        _files: &[(String, String)],
+    ) -> R<IndexMap<String, String>> {
         Err(Unsupported)
     }
     /// `chat_dump.prune_remote_archives(mir, keep, apply)`: `[(yol, bayt)]`; varsayılan: `mir/*/*.tgz` yoksa boş, varsa [`Unsupported`].
-    fn prune_remote_archives(&self, mirror: &str, _keep: i64, _apply: bool) -> R<Vec<(String, u64)>> {
-        if has_tgz(mirror) { Err(Unsupported) } else { Ok(Vec::new()) }
+    fn prune_remote_archives(
+        &self,
+        mirror: &str,
+        _keep: i64,
+        _apply: bool,
+    ) -> R<Vec<(String, u64)>> {
+        if has_tgz(mirror) {
+            Err(Unsupported)
+        } else {
+            Ok(Vec::new())
+        }
     }
 }
 
@@ -147,10 +192,17 @@ pub struct NoHooks;
 impl Hooks for NoHooks {}
 
 fn has_tgz(mir: &str) -> bool {
-    let Ok(rd) = std::fs::read_dir(mir) else { return false };
+    let Ok(rd) = std::fs::read_dir(mir) else {
+        return false;
+    };
     rd.flatten().any(|h| {
         h.path().is_dir()
-            && std::fs::read_dir(h.path()).map(|r| r.flatten().any(|f| f.file_name().to_string_lossy().ends_with(".tgz"))).unwrap_or(false)
+            && std::fs::read_dir(h.path())
+                .map(|r| {
+                    r.flatten()
+                        .any(|f| f.file_name().to_string_lossy().ends_with(".tgz"))
+                })
+                .unwrap_or(false)
     })
 }
 
@@ -169,7 +221,13 @@ impl Ctx<'_> {
     fn git(&self, repo: &str, args: &[&str], timeout: u64) -> (i32, String) {
         self.gitx(repo, args, timeout, &[])
     }
-    fn gitx(&self, repo: &str, args: &[&str], timeout: u64, extra: &[(String, String)]) -> (i32, String) {
+    fn gitx(
+        &self,
+        repo: &str,
+        args: &[&str],
+        timeout: u64,
+        extra: &[(String, String)],
+    ) -> (i32, String) {
         let mut a = sv(&["git", "-C", repo]);
         a.extend(args.iter().map(|s| (*s).to_string()));
         let mut env = vec![("GIT_TERMINAL_PROMPT".to_string(), "0".to_string())];
@@ -179,7 +237,15 @@ impl Ctx<'_> {
     /// Python `_git_dated`.
     fn git_dated(&self, repo: &str, day: &str, args: &[&str]) -> (i32, String) {
         let d = format!("{day}T12:00:00");
-        self.gitx(repo, args, 300, &[("GIT_AUTHOR_DATE".into(), d.clone()), ("GIT_COMMITTER_DATE".into(), d)])
+        self.gitx(
+            repo,
+            args,
+            300,
+            &[
+                ("GIT_AUTHOR_DATE".into(), d.clone()),
+                ("GIT_COMMITTER_DATE".into(), d),
+            ],
+        )
     }
     fn log(&self, m: &str) {
         self.hooks.log(m);
@@ -187,7 +253,11 @@ impl Ctx<'_> {
 }
 
 fn gh_cred(url: &str) -> Vec<&'static str> {
-    if url.contains("github.com") { vec!["-c", "credential.helper=!gh auth git-credential"] } else { vec![] }
+    if url.contains("github.com") {
+        vec!["-c", "credential.helper=!gh auth git-credential"]
+    } else {
+        vec![]
+    }
 }
 
 fn trunc(s: &str, n: usize) -> String {
@@ -199,14 +269,22 @@ fn tail(s: &str, n: usize) -> String {
 }
 
 fn py_split_ws(s: &str) -> Vec<&str> {
-    s.split(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c)).filter(|x| !x.is_empty()).collect()
+    s.split(|c: char| c.is_whitespace() || ('\u{1c}'..='\u{1f}').contains(&c))
+        .filter(|x| !x.is_empty())
+        .collect()
 }
 
 // ------------------------------------------------------------------ uzak/private denetimi (memory_backup eşleri)
 
 /// `memory_backup.remotes_of`: `git remote -v`, `(push)` ile biten satırlar `ad -> url`.
 fn remotes_of(ctx: &Ctx, repo: &str) -> IndexMap<String, String> {
-    let (rc, out) = ctx.sys.run(&sv(&["git", "remote", "-v"]), Some(Path::new(repo)), &[], 60, false);
+    let (rc, out) = ctx.sys.run(
+        &sv(&["git", "remote", "-v"]),
+        Some(Path::new(repo)),
+        &[],
+        60,
+        false,
+    );
     let mut res = IndexMap::new();
     if rc == 0 {
         for ln in out.lines() {
@@ -226,15 +304,28 @@ fn parse_remote(url: &str) -> Option<(&'static str, String)> {
     });
     let t = url.trim();
     let c = RX.captures(t)?;
-    Some((if &c[1] == "github.com" { "github" } else { "gitlab" }, c[2].to_string()))
+    Some((
+        if &c[1] == "github.com" {
+            "github"
+        } else {
+            "gitlab"
+        },
+        c[2].to_string(),
+    ))
 }
 
 /// `memory_backup.is_private`: YALNIZ görünürlük "private" okunduysa doğru; `why`ye neden eklenir.
 fn is_private(ctx: &Ctx, kind: &str, path: &str, why: &mut Vec<String>) -> R<bool> {
-    let argv = if kind == "github" { sv(&["gh", "repo", "view", path, "--json", "visibility"]) } else { sv(&["glab", "repo", "view", path, "-F", "json"]) };
+    let argv = if kind == "github" {
+        sv(&["gh", "repo", "view", path, "--json", "visibility"])
+    } else {
+        sv(&["glab", "repo", "view", path, "-F", "json"])
+    };
     let (rc, out) = ctx.sys.run(&argv, None, &[], 60, false);
     if rc != 0 {
-        why.push(format!("sorgu başarısız rc={rc}: ağ/DNS ya da giriş olabilir"));
+        why.push(format!(
+            "sorgu başarısız rc={rc}: ağ/DNS ya da giriş olabilir"
+        ));
         return Ok(false);
     }
     let v = match Json::parse(&out) {
@@ -270,13 +361,20 @@ fn private_remotes(ctx: &Ctx, repo: &str) -> R<(IndexMap<String, String>, Vec<St
     let mut bad = Vec::new();
     for (name, url) in &rems {
         let pr = parse_remote(url);
-        let mut why: Vec<String> = if pr.is_some() { vec![] } else { vec!["tanınmayan remote adresi".into()] };
+        let mut why: Vec<String> = if pr.is_some() {
+            vec![]
+        } else {
+            vec!["tanınmayan remote adresi".into()]
+        };
         let ok = match &pr {
             Some((k, p)) => is_private(ctx, k, p, &mut why)?,
             None => false,
         };
         if !ok {
-            bad.push(format!("{name}{}", why.iter().map(|w| format!(" ({w})")).collect::<String>()));
+            bad.push(format!(
+                "{name}{}",
+                why.iter().map(|w| format!(" ({w})")).collect::<String>()
+            ));
         }
     }
     Ok((rems, bad))
@@ -285,7 +383,13 @@ fn private_remotes(ctx: &Ctx, repo: &str) -> R<(IndexMap<String, String>, Vec<St
 /// Python `_check_repo`: `(remote'lar, hata)`; hata boşsa kullanılabilir.
 fn check_repo(ctx: &Ctx, repo: &str) -> R<(Option<IndexMap<String, String>>, String)> {
     if repo.is_empty() || !Path::new(repo).join(".git").exists() {
-        return Ok((None, format!("repo yok: {}", if repo.is_empty() { "(ayarsız)" } else { repo })));
+        return Ok((
+            None,
+            format!(
+                "repo yok: {}",
+                if repo.is_empty() { "(ayarsız)" } else { repo }
+            ),
+        ));
     }
     let (rems, bad) = private_remotes(ctx, repo)?;
     if rems.is_empty() {
@@ -335,9 +439,21 @@ fn push_stepped(ctx: &Ctx, repo: &str, name: &str, url: &str) -> bool {
         return false;
     }
     let old = ls.split_whitespace().next().unwrap_or("").to_string();
-    let range = if old.is_empty() { "HEAD".to_string() } else { format!("{old}..HEAD") };
-    let (rc, lst) = ctx.git(repo, &["rev-list", "--reverse", "--first-parent", &range], 300);
-    let shas: Vec<String> = if rc == 0 { lst.split_whitespace().map(str::to_string).collect() } else { vec![] };
+    let range = if old.is_empty() {
+        "HEAD".to_string()
+    } else {
+        format!("{old}..HEAD")
+    };
+    let (rc, lst) = ctx.git(
+        repo,
+        &["rev-list", "--reverse", "--first-parent", &range],
+        300,
+    );
+    let shas: Vec<String> = if rc == 0 {
+        lst.split_whitespace().map(str::to_string).collect()
+    } else {
+        vec![]
+    };
     for sha in &shas {
         let spec = format!("{sha}:refs/heads/{br}");
         let mut a: Vec<&str> = cred.clone();
@@ -353,7 +469,11 @@ fn push_stepped(ctx: &Ctx, repo: &str, name: &str, url: &str) -> bool {
 
 /// Python `_literal`.
 pub fn literal(path: &str) -> String {
-    if path.chars().any(|c| "*?[\\".contains(c)) || path.starts_with(':') { format!(":(literal){path}") } else { path.to_string() }
+    if path.chars().any(|c| "*?[\\".contains(c)) || path.starts_with(':') {
+        format!(":(literal){path}")
+    } else {
+        path.to_string()
+    }
 }
 
 /// Python `_batches`.
@@ -362,7 +482,9 @@ pub fn batches(repo: &str, files: &[String]) -> Vec<Vec<String>> {
     let mut cur: Vec<String> = Vec::new();
     let mut size = 0u64;
     for f in files {
-        let n = std::fs::symlink_metadata(Path::new(repo).join(f)).map(|m| m.len()).unwrap_or(0);
+        let n = std::fs::symlink_metadata(Path::new(repo).join(f))
+            .map(|m| m.len())
+            .unwrap_or(0);
         if !cur.is_empty() && (cur.len() >= BATCH_FILES || size + n > BATCH_BYTES) {
             out.push(std::mem::take(&mut cur));
             size = 0;
@@ -421,20 +543,33 @@ fn raw_attributes(ctx: &Ctx, repo: &str) {
     }
     let p = r.join(".git").join("info").join("attributes");
     let res = (|| -> std::io::Result<()> {
-        let old = if p.exists() { std::fs::read_to_string(&p)? } else { String::new() };
+        let old = if p.exists() {
+            std::fs::read_to_string(&p)?
+        } else {
+            String::new()
+        };
         if !old.contains(RAW_ATTR) {
             if let Some(d) = p.parent() {
                 std::fs::create_dir_all(d)?;
             }
-            let mut f = std::fs::OpenOptions::new().append(true).create(true).open(&p)?;
+            let mut f = std::fs::OpenOptions::new()
+                .append(true)
+                .create(true)
+                .open(&p)?;
             use std::io::Write;
-            let pre = if old.is_empty() || old.ends_with('\n') { "" } else { "\n" };
+            let pre = if old.is_empty() || old.ends_with('\n') {
+                ""
+            } else {
+                "\n"
+            };
             f.write_all(format!("{pre}{RAW_ATTR}\n").as_bytes())?;
         }
         Ok(())
     })();
     if let Err(e) = res {
-        ctx.log(&format!("periodic chat_backup: info/attributes yazılamadı: {e}"));
+        ctx.log(&format!(
+            "periodic chat_backup: info/attributes yazılamadı: {e}"
+        ));
     }
 }
 
@@ -466,7 +601,12 @@ fn put(dest: &Path, blob: &[u8]) -> std::io::Result<bool> {
     let tmp = std::path::PathBuf::from(tmp);
     {
         use std::io::Write;
-        let mut f = std::fs::OpenOptions::new().write(true).create(true).truncate(true).mode(0o600).open(&tmp)?;
+        let mut f = std::fs::OpenOptions::new()
+            .write(true)
+            .create(true)
+            .truncate(true)
+            .mode(0o600)
+            .open(&tmp)?;
         f.write_all(blob)?;
     }
     std::fs::rename(&tmp, dest)?;
@@ -477,9 +617,13 @@ fn put(dest: &Path, blob: &[u8]) -> std::io::Result<bool> {
 fn list_parts(repo: &str, base: &str) -> Vec<String> {
     let full = pj(repo, base);
     let fp = Path::new(&full);
-    let (Some(dir), Some(name)) = (fp.parent(), fp.file_name().and_then(|n| n.to_str())) else { return vec![] };
+    let (Some(dir), Some(name)) = (fp.parent(), fp.file_name().and_then(|n| n.to_str())) else {
+        return vec![];
+    };
     let prefix = format!("{name}.part");
-    let Ok(rd) = std::fs::read_dir(dir) else { return vec![] };
+    let Ok(rd) = std::fs::read_dir(dir) else {
+        return vec![];
+    };
     let mut v: Vec<String> = rd
         .flatten()
         .filter_map(|e| e.file_name().to_str().map(str::to_string))
@@ -490,8 +634,19 @@ fn list_parts(repo: &str, base: &str) -> Vec<String> {
         })
         .collect();
     v.sort();
-    let bdir = Path::new(base).parent().map(|p| p.to_string_lossy().into_owned()).unwrap_or_default();
-    v.into_iter().map(|n| if bdir.is_empty() { n } else { format!("{bdir}/{n}") }).collect()
+    let bdir = Path::new(base)
+        .parent()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    v.into_iter()
+        .map(|n| {
+            if bdir.is_empty() {
+                n
+            } else {
+                format!("{bdir}/{n}")
+            }
+        })
+        .collect()
 }
 
 /// `_write_changed` istatistiği.
@@ -507,19 +662,29 @@ pub struct Stats {
 }
 
 /// Python `_write_changed`. `repos` = grup -> doğrulanmış repo yolu (olmayan/boş = o grup atlanır).
-pub fn write_changed(plan: &Plan, repos: &HashMap<String, String>, cfg: &Cfg) -> R<(Vec<String>, IndexMap<String, String>, Stats)> {
+pub fn write_changed(
+    plan: &Plan,
+    repos: &HashMap<String, String>,
+    cfg: &Cfg,
+) -> R<(Vec<String>, IndexMap<String, String>, Stats)> {
     cfg.limit_bytes()?;
     let mut written: Vec<String> = Vec::new();
     let mut sigs: IndexMap<String, String> = IndexMap::new();
     let mut stats = Stats::default();
     for ent in &plan.changed {
-        let group = if ent.group.is_empty() { "claude".to_string() } else { ent.group.clone() };
+        let group = if ent.group.is_empty() {
+            "claude".to_string()
+        } else {
+            ent.group.clone()
+        };
         let repo = repos.get(&group).cloned().unwrap_or_default();
         if repo.is_empty() || !Path::new(&repo).join(".git").exists() {
             *stats.skipped_group.entry(group).or_insert(0) += 1;
             continue;
         }
-        let Ok(raw) = std::fs::read(&ent.src) else { continue };
+        let Ok(raw) = std::fs::read(&ent.src) else {
+            continue;
+        };
         let blobs = match prepare(ent, &raw, cfg)? {
             Prepared::Db => {
                 stats.db.push(ent.clone());
@@ -539,7 +704,13 @@ pub fn write_changed(plan: &Plan, repos: &HashMap<String, String>, cfg: &Cfg) ->
             if !keep.contains(stale.as_str()) && Path::new(&pj(&repo, &stale)).is_file() {
                 std::fs::remove_file(pj(&repo, &stale)).map_err(|_| Unsupported)?;
                 written.push(stale.clone());
-                stats.days.entry(group.clone()).or_default().entry(ent.day.clone()).or_default().push(stale);
+                stats
+                    .days
+                    .entry(group.clone())
+                    .or_default()
+                    .entry(ent.day.clone())
+                    .or_default()
+                    .push(stale);
                 changed = true;
             }
         }
@@ -553,7 +724,13 @@ pub fn write_changed(plan: &Plan, repos: &HashMap<String, String>, cfg: &Cfg) ->
                 Ok(true) => {
                     changed = true;
                     written.push(rel.clone());
-                    stats.days.entry(group.clone()).or_default().entry(ent.day.clone()).or_default().push(rel.clone());
+                    stats
+                        .days
+                        .entry(group.clone())
+                        .or_default()
+                        .entry(ent.day.clone())
+                        .or_default()
+                        .push(rel.clone());
                 }
                 Ok(false) => {}
             }
@@ -566,7 +743,10 @@ pub fn write_changed(plan: &Plan, repos: &HashMap<String, String>, cfg: &Cfg) ->
             stats.unchanged += 1;
         }
         sigs.insert(ent.src.clone(), ent.sig.clone());
-        sigs.insert(format!("{DEST_PFX}{}", ent.dest), (ent.mt as i64).to_string());
+        sigs.insert(
+            format!("{DEST_PFX}{}", ent.dest),
+            (ent.mt as i64).to_string(),
+        );
     }
     Ok((written, sigs, stats))
 }
@@ -619,7 +799,11 @@ fn today_iso() -> String {
 }
 
 fn obj_str(m: &IndexMap<String, String>) -> Json {
-    Json::Object(m.iter().map(|(k, v)| (k.clone(), Json::Str(v.clone()))).collect())
+    Json::Object(
+        m.iter()
+            .map(|(k, v)| (k.clone(), Json::Str(v.clone())))
+            .collect(),
+    )
 }
 
 fn int_of(j: &Json) -> R<i64> {
@@ -644,12 +828,17 @@ fn fail(mut res: Map, msg: String) -> R<Json> {
 pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -> R<Json> {
     let cfg = Cfg::from_json(cfg_j);
     let home = ctx.env.home.as_str();
-    let Json::Object(st) = state else { return Err(Unsupported) };
+    let Json::Object(st) = state else {
+        return Err(Unsupported);
+    };
     // manifest = dict(state.chat_backup.manifest or {})
     let cb0 = st.get("chat_backup").cloned().unwrap_or(Json::Null);
     let (man_j, stamps_j) = match &cb0 {
         Json::Null => (Json::Null, Json::Null),
-        Json::Object(m) => (m.get("manifest").cloned().unwrap_or(Json::Null), m.get("dump_stamps").cloned().unwrap_or(Json::Null)),
+        Json::Object(m) => (
+            m.get("manifest").cloned().unwrap_or(Json::Null),
+            m.get("dump_stamps").cloned().unwrap_or(Json::Null),
+        ),
         v if !v.truthy() => (Json::Null, Json::Null),
         _ => return Err(Unsupported),
     };
@@ -660,7 +849,19 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
     }
     // HashMap sırası bozar: özgün sıra için yeniden kur
     if let Json::Object(o) = &man_j {
-        manifest = o.iter().map(|(k, v)| (k.clone(), match v { Json::Str(s) => s.clone(), Json::Int(i) => i.to_string(), _ => String::new() })).collect();
+        manifest = o
+            .iter()
+            .map(|(k, v)| {
+                (
+                    k.clone(),
+                    match v {
+                        Json::Str(s) => s.clone(),
+                        Json::Int(i) => i.to_string(),
+                        _ => String::new(),
+                    },
+                )
+            })
+            .collect();
     }
     if !manifest.is_empty() && manifest.get(MASKVER_KEY).map(String::as_str) != Some(MASK_VER) {
         manifest.retain(|k, _| k.starts_with(DEST_PFX));
@@ -679,12 +880,19 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
                 }
                 hosts.sort();
                 for (host, sess) in hosts {
-                    let dest = pj(&pj(&mirror, &host), &format!("{host}-chat-backup-{day}.tgz"));
+                    let dest = pj(
+                        &pj(&mirror, &host),
+                        &format!("{host}-chat-backup-{day}.tgz"),
+                    );
                     if Path::new(&dest).exists() {
                         continue;
                     }
                     let r = ctx.hooks.remote_pull(&host, &sess, &day, &dest)?;
-                    ctx.log(&format!("periodic chat_backup: remote_pull {host}: {}{}", r.msg, if r.ok { "" } else { " HATA" }));
+                    ctx.log(&format!(
+                        "periodic chat_backup: remote_pull {host}: {}{}",
+                        r.msg,
+                        if r.ok { "" } else { " HATA" }
+                    ));
                     if !r.ok && !r.skipped {
                         warns.push(trunc(&format!("uzak çekme {host}: {}", r.msg), 120));
                     }
@@ -697,7 +905,10 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
     }
     if apply && local {
         let ing = ctx.hooks.ingest_remote_archives(&mirror)?;
-        ctx.log(&format!("periodic chat_backup: uzak arşiv {} host", ing.len()));
+        ctx.log(&format!(
+            "periodic chat_backup: uzak arşiv {} host",
+            ing.len()
+        ));
         let mut keys: Vec<&String> = ing.keys().collect();
         keys.sort();
         for h in keys {
@@ -717,7 +928,9 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
         match &stamps_j {
             Json::Object(o) if !o.is_empty() => {
                 for (k, v) in o {
-                    let Json::Str(s) = v else { return Err(Unsupported) };
+                    let Json::Str(s) = v else {
+                        return Err(Unsupported);
+                    };
                     stamps.insert(k.clone(), s.clone());
                 }
             }
@@ -725,7 +938,10 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
             v if !v.truthy() => {}
             _ => return Err(Unsupported),
         }
-        let mut di = ctx.hooks.stage_dumps(&pj(&ctx.env.claudeops_dir, "backups/chat-dump"), &mut stamps)?;
+        let mut di = ctx.hooks.stage_dumps(
+            &pj(&ctx.env.claudeops_dir, "backups/chat-dump"),
+            &mut stamps,
+        )?;
         set_cb(st, "dump_stamps", obj_str(&stamps))?;
         if let Some(rr) = cfg_j.get("raw_remote").filter(|v| v.truthy()) {
             let e = ctx.hooks.raw_to_remote(&py_str(rr)?)?;
@@ -735,7 +951,10 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
         }
         dump_info = Some(di);
     }
-    let manifest_h: HashMap<String, String> = manifest.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
+    let manifest_h: HashMap<String, String> = manifest
+        .iter()
+        .map(|(k, v)| (k.clone(), v.clone()))
+        .collect();
     let plan = plan_chat_backup(&cfg, &manifest_h, ctx.env)?;
     let mut res = Map::new();
     res.insert("ok".into(), Json::Bool(true));
@@ -773,26 +992,53 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
         let m = format!("{} ({hint})", missing["claude"]);
         return fail(res, m);
     }
-    let per: IndexMap<String, usize> = groups.iter().map(|g| (g.clone(), plan.changed.iter().filter(|e| &e.group == g).count())).collect();
+    let per: IndexMap<String, usize> = groups
+        .iter()
+        .map(|g| {
+            (
+                g.clone(),
+                plan.changed.iter().filter(|e| &e.group == g).count(),
+            )
+        })
+        .collect();
     if apply {
         let mut ms: Vec<(&String, &String)> = missing.iter().collect();
         ms.sort();
         for (g, err) in ms {
             if per.get(g).copied().unwrap_or(0) > 0 {
-                warns.push(trunc(&format!("{g} grubu ATLANDI ({} dosya yazılmadı): {err}", per[g]), 160));
+                warns.push(trunc(
+                    &format!("{g} grubu ATLANDI ({} dosya yazılmadı): {err}", per[g]),
+                    160,
+                ));
             }
         }
     }
     let missing_j = obj_str(&missing);
     if !apply {
-        let per_repr = format!("{{{}}}", per.iter().map(|(g, n)| format!("{}: {n}", repr_str(g))).collect::<Vec<_>>().join(", "));
+        let per_repr = format!(
+            "{{{}}}",
+            per.iter()
+                .map(|(g, n)| format!("{}: {n}", repr_str(g)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
         let mut ms: Vec<&String> = missing.keys().collect();
         ms.sort();
         let msg = format!(
             "plan: {} yeni/değişen dosya ({} taranan); yazılmadı; gruplar {per_repr}{}",
             plan.changed.len(),
             plan.seen,
-            if missing.is_empty() { String::new() } else { format!("; repo'suz atlanacak: [{}]", ms.iter().map(|s| repr_str(s)).collect::<Vec<_>>().join(", ")) }
+            if missing.is_empty() {
+                String::new()
+            } else {
+                format!(
+                    "; repo'suz atlanacak: [{}]",
+                    ms.iter()
+                        .map(|s| repr_str(s))
+                        .collect::<Vec<_>>()
+                        .join(", ")
+                )
+            }
         );
         res.insert("msg".into(), Json::Str(msg));
         res.insert("missing".into(), missing_j);
@@ -803,11 +1049,17 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
         let repo = &grepo[g];
         if tree_mb(repo) > max_repo {
             let lim = py_str(cfg_j.get("max_repo_mb").unwrap_or(&Json::Null))?;
-            let m = format!("{g}: .git {} MB > sınır {lim} MB: sahibe sor", tree_mb(repo) as i64);
+            let m = format!(
+                "{g}: .git {} MB > sınır {lim} MB: sahibe sor",
+                tree_mb(repo) as i64
+            );
             return fail(res, m);
         }
     }
-    let wrepos: HashMap<String, String> = remotes.keys().map(|g| (g.clone(), grepo[g].clone())).collect();
+    let wrepos: HashMap<String, String> = remotes
+        .keys()
+        .map(|g| (g.clone(), grepo[g].clone()))
+        .collect();
     let (written, mut sigs, mut stats) = write_changed(&plan, &wrepos, &cfg)?;
     res.insert("applied".into(), Json::Bool(true));
     res.insert("written".into(), Json::Int(written.len() as i64));
@@ -815,7 +1067,10 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
     res.insert("skipped_big".into(), Json::Array(vec![]));
     res.insert("missing".into(), missing_j);
     if let Some(first) = stats.write_err.first() {
-        warns.push(trunc(&format!("{} dosya yazılamadı: {first}", stats.write_err.len()), 160));
+        warns.push(trunc(
+            &format!("{} dosya yazılamadı: {first}", stats.write_err.len()),
+            160,
+        ));
     }
     if !stats.db.is_empty() {
         let raw_remote = match cfg_j.get("raw_remote") {
@@ -823,9 +1078,16 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
             _ => String::new(),
         };
         if raw_remote.is_empty() {
-            warns.push(format!("{} veritabanı/büyük ikili YEDEKLENMEDİ (repoya girmez, raw_remote boş)", stats.db.len()));
+            warns.push(format!(
+                "{} veritabanı/büyük ikili YEDEKLENMEDİ (repoya girmez, raw_remote boş)",
+                stats.db.len()
+            ));
         } else {
-            let files: Vec<(String, String)> = stats.db.iter().map(|e| (e.src.clone(), e.dest.clone())).collect();
+            let files: Vec<(String, String)> = stats
+                .db
+                .iter()
+                .map(|e| (e.src.clone(), e.dest.clone()))
+                .collect();
             let bad = ctx.hooks.upload_files(&raw_remote, &files)?;
             for e in &stats.db {
                 if !bad.contains_key(&e.src) {
@@ -834,7 +1096,13 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
                 }
             }
             if let Some(f) = bad.values().next() {
-                warns.push(trunc(&format!("{} veritabanı/büyük ikili ham yedeğe yüklenemedi: {f}", bad.len()), 160));
+                warns.push(trunc(
+                    &format!(
+                        "{} veritabanı/büyük ikili ham yedeğe yüklenemedi: {f}",
+                        bad.len()
+                    ),
+                    160,
+                ));
             }
         }
     }
@@ -844,11 +1112,26 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
     let mut push_err: Vec<String> = Vec::new();
     let gkeys: Vec<String> = stats.days.keys().cloned().collect();
     for g in gkeys {
-        let Some(rems) = remotes.get(&g) else { continue };
+        let Some(rems) = remotes.get(&g) else {
+            continue;
+        };
         let repo = grepo[&g].clone();
         let mut days = stats.days.remove(&g).unwrap_or_default();
         raw_attributes(ctx, &repo);
-        let (rc, por) = ctx.git(&repo, &["status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--", "local", "memory"], 300);
+        let (rc, por) = ctx.git(
+            &repo,
+            &[
+                "status",
+                "--porcelain",
+                "-z",
+                "--untracked-files=all",
+                "--ignored",
+                "--",
+                "local",
+                "memory",
+            ],
+            300,
+        );
         if rc == 0 {
             let planned: BTreeSet<String> = days.values().flatten().cloned().collect();
             for rel in porcelain_z_paths(&por) {
@@ -896,7 +1179,11 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
                 }
                 out
             };
-            let files: Vec<String> = lst.split('\0').filter(|x| !x.is_empty()).map(str::to_string).collect();
+            let files: Vec<String> = lst
+                .split('\0')
+                .filter(|x| !x.is_empty())
+                .map(str::to_string)
+                .collect();
             match chat_index::write_index(&repo, &files, &host)? {
                 Err(e) => ctx.log(&format!("periodic chat_backup: INDEX hatası {e}")),
                 Ok(idx) => {
@@ -904,23 +1191,34 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
                     a.extend(idx.iter().map(String::as_str));
                     let (rc_a, out_a) = ctx.git(&repo, &a, 300);
                     if rc_a != 0 {
-                        warns.push(trunc(&format!("{g} INDEX git add: {}", tail(&out_a, 80)), 120));
+                        warns.push(trunc(
+                            &format!("{g} INDEX git add: {}", tail(&out_a, 80)),
+                            120,
+                        ));
                     } else {
                         let mut d: Vec<&str> = vec!["diff", "--cached", "--quiet", "--"];
                         d.extend(idx.iter().map(String::as_str));
                         if ctx.git(&repo, &d, 300).0 != 0 {
-                            let mut c: Vec<&str> = vec!["commit", "-q", "-m", "INDEX guncellendi", "--"];
+                            let mut c: Vec<&str> =
+                                vec!["commit", "-q", "-m", "INDEX guncellendi", "--"];
                             c.extend(idx.iter().map(String::as_str));
                             let (rc_c, out_c) = ctx.git_dated(&repo, &today_iso(), &c);
                             if rc_c != 0 {
-                                warns.push(trunc(&format!("{g} INDEX git commit: {}", tail(&out_c, 80)), 120));
+                                warns.push(trunc(
+                                    &format!("{g} INDEX git commit: {}", tail(&out_c, 80)),
+                                    120,
+                                ));
                             }
                         }
                     }
                 }
             }
         }
-        let head = ctx.git(&repo, &["rev-parse", "HEAD"], 300).1.trim().to_string();
+        let head = ctx
+            .git(&repo, &["rev-parse", "HEAD"], 300)
+            .1
+            .trim()
+            .to_string();
         let head12: String = head.chars().take(12).collect();
         for (name, url) in rems {
             if days.is_empty() {
@@ -996,9 +1294,19 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
             Some(v) if v.truthy() => int_of(v)?,
             _ => 3,
         };
-        let pr = ctx.hooks.prune_remote_archives(&mirror, keep, mode == "on")?;
+        let pr = ctx
+            .hooks
+            .prune_remote_archives(&mirror, keep, mode == "on")?;
         if !pr.is_empty() {
-            ctx.log(&format!("periodic chat_backup: uzak tgz budama ({}): {} dosya", if mode == "on" { "SİLİNDİ" } else { "KURU ÇALIŞTIRMA" }, pr.len()));
+            ctx.log(&format!(
+                "periodic chat_backup: uzak tgz budama ({}): {} dosya",
+                if mode == "on" {
+                    "SİLİNDİ"
+                } else {
+                    "KURU ÇALIŞTIRMA"
+                },
+                pr.len()
+            ));
         }
     }
     let mut ok = true;
@@ -1009,10 +1317,18 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
             res.insert("ok".into(), Json::Bool(false));
         }
     }
-    let mut msg = format!("{} dosya yazıldı/gönderildi, {} sır maskelendi", written.len(), stats.redacted);
+    let mut msg = format!(
+        "{} dosya yazıldı/gönderildi, {} sır maskelendi",
+        written.len(),
+        stats.redacted
+    );
     if let Some(di) = &dump_info {
         let n = |k: &str| di.get(k).and_then(Json::as_i64).unwrap_or(0);
-        msg.push_str(&format!("; db dökümü {} db/{} dosya", n("dumped"), n("files")));
+        msg.push_str(&format!(
+            "; db dökümü {} db/{} dosya",
+            n("dumped"),
+            n("files")
+        ));
         if !ok {
             let first = match di.get("errors") {
                 Some(Json::Array(a)) if !a.is_empty() => py_str(&a[0])?,
@@ -1022,7 +1338,15 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
         }
     }
     if !stats.skipped_group.is_empty() {
-        let r = format!("{{{}}}", stats.skipped_group.iter().map(|(g, n)| format!("{}: {n}", repr_str(g))).collect::<Vec<_>>().join(", "));
+        let r = format!(
+            "{{{}}}",
+            stats
+                .skipped_group
+                .iter()
+                .map(|(g, n)| format!("{}: {n}", repr_str(g)))
+                .collect::<Vec<_>>()
+                .join(", ")
+        );
         msg.push_str(&format!("; repo'suz atlanan: {r}"));
     }
     if !warns.is_empty() {
@@ -1030,7 +1354,10 @@ pub fn run_chat_backup(ctx: &Ctx, cfg_j: &Json, apply: bool, state: &mut Json) -
     }
     res.insert("msg".into(), Json::Str(msg));
     if !warns.is_empty() {
-        res.insert("warnings".into(), Json::Array(warns.iter().map(|w| Json::Str(w.clone())).collect()));
+        res.insert(
+            "warnings".into(),
+            Json::Array(warns.iter().map(|w| Json::Str(w.clone())).collect()),
+        );
     }
     Ok(Json::Object(res))
 }
@@ -1041,7 +1368,9 @@ fn dump_failed(di: &Json) -> bool {
 }
 
 fn set_cb(st: &mut Map, key: &str, val: Json) -> R<()> {
-    let e = st.entry("chat_backup".into()).or_insert_with(|| Json::Object(Map::new()));
+    let e = st
+        .entry("chat_backup".into())
+        .or_insert_with(|| Json::Object(Map::new()));
     match e {
         Json::Object(m) => {
             m.insert(key.into(), val);
@@ -1059,7 +1388,10 @@ mod tests {
     fn literal_and_porcelain() {
         assert_eq!(literal("a[1].png"), ":(literal)a[1].png");
         assert_eq!(literal("ok.txt"), "ok.txt");
-        assert_eq!(porcelain_z_paths("?? a b\0R  new\0old\0 M c\0"), vec!["a b", "new", "c"]);
+        assert_eq!(
+            porcelain_z_paths("?? a b\0R  new\0old\0 M c\0"),
+            vec!["a b", "new", "c"]
+        );
     }
 
     #[test]

@@ -97,17 +97,26 @@ fn lines(path: &Path, size: u64, out: &mut Vec<Map>) -> R<std::io::Result<()>> {
     let mut tail = Vec::new();
     if size > HEAD {
         let pos = HEAD.max(size.saturating_sub(TAIL));
-        if let Err(e) = f.seek(SeekFrom::Start(pos)).and_then(|_| f.read_to_end(&mut tail)) {
+        if let Err(e) = f
+            .seek(SeekFrom::Start(pos))
+            .and_then(|_| f.read_to_end(&mut tail))
+        {
             return Ok(Err(e));
         }
     }
-    let mut chunks: Vec<&[u8]> = vec![if size > HEAD { rsplit1_first(&head, b'\n') } else { &head }];
+    let mut chunks: Vec<&[u8]> = vec![if size > HEAD {
+        rsplit1_first(&head, b'\n')
+    } else {
+        &head
+    }];
     if !tail.is_empty() {
         chunks.push(split1_last(&tail, b'\n'));
     }
     for ch in chunks {
         for ln in splitlines(ch) {
-            let Ok(s) = std::str::from_utf8(ln) else { continue };
+            let Ok(s) = std::str::from_utf8(ln) else {
+                continue;
+            };
             match Json::parse(s) {
                 Ok(Json::Object(m)) => out.push(m),
                 Ok(_) => {}
@@ -130,13 +139,21 @@ fn text_of(v: &Json) -> String {
     match v {
         Json::Str(s) => s.clone(),
         Json::Object(m) => {
-            let c = m.get("content").filter(|x| x.truthy()).or_else(|| m.get("text").filter(|x| x.truthy()));
+            let c = m
+                .get("content")
+                .filter(|x| x.truthy())
+                .or_else(|| m.get("text").filter(|x| x.truthy()));
             match c {
                 Some(x) => text_of(x),
                 None => String::new(),
             }
         }
-        Json::Array(a) => a.iter().filter(|x| matches!(x, Json::Str(_) | Json::Object(_))).map(text_of).collect::<Vec<_>>().join(" "),
+        Json::Array(a) => a
+            .iter()
+            .filter(|x| matches!(x, Json::Str(_) | Json::Object(_)))
+            .map(text_of)
+            .collect::<Vec<_>>()
+            .join(" "),
         _ => String::new(),
     }
 }
@@ -153,7 +170,15 @@ fn local_hms(t: i64) -> Option<String> {
         if !(1..=9999).contains(&y) {
             return None;
         }
-        Some(format!("{:04}-{:02}-{:02}T{:02}:{:02}:{:02}", y, tm.tm_mon + 1, tm.tm_mday, tm.tm_hour, tm.tm_min, tm.tm_sec))
+        Some(format!(
+            "{:04}-{:02}-{:02}T{:02}:{:02}:{:02}",
+            y,
+            tm.tm_mon + 1,
+            tm.tm_mday,
+            tm.tm_hour,
+            tm.tm_min,
+            tm.tm_sec
+        ))
     }
 }
 
@@ -203,8 +228,19 @@ fn iso(v: &Json) -> R<String> {
 
 fn valid_day(d: &str) -> String {
     let b = d.as_bytes();
-    let ok = b.len() == 10 && b.iter().enumerate().all(|(i, c)| if i == 4 || i == 7 { *c == b'-' } else { c.is_ascii_digit() });
-    if ok { d.to_string() } else { String::new() }
+    let ok = b.len() == 10
+        && b.iter().enumerate().all(|(i, c)| {
+            if i == 4 || i == 7 {
+                *c == b'-'
+            } else {
+                c.is_ascii_digit()
+            }
+        });
+    if ok {
+        d.to_string()
+    } else {
+        String::new()
+    }
 }
 
 struct Class {
@@ -233,7 +269,14 @@ fn classify(rel: &str) -> Option<Class> {
     let p: Vec<&str> = norm.split('/').collect();
     let last = p[p.len() - 1];
     let cls = |kind, cli: &str, host: Option<&str>, project: &str, session: String, day: &str| {
-        Some(Class { kind, cli: cli.to_string(), host: host.map(str::to_string), project: project.to_string(), session, day: day.to_string() })
+        Some(Class {
+            kind,
+            cli: cli.to_string(),
+            host: host.map(str::to_string),
+            project: project.to_string(),
+            session,
+            day: day.to_string(),
+        })
     };
     if p[0] == "memory" && p.len() >= 5 {
         return cls("memory", p[2], Some(p[1]), p[3], p[4..].join("/"), "");
@@ -246,7 +289,14 @@ fn classify(rel: &str) -> Option<Class> {
         return None;
     }
     if area == "claude-reviewer-projects" {
-        return cls("chat", "claude-reviewer", None, if p.len() > 3 { p[2] } else { "" }, stem(last), "");
+        return cls(
+            "chat",
+            "claude-reviewer",
+            None,
+            if p.len() > 3 { p[2] } else { "" },
+            stem(last),
+            "",
+        );
     }
     if area == "copilot-sessions" && p.len() >= 4 {
         return cls("chat", "copilot", None, "", p[2].to_string(), "");
@@ -257,7 +307,11 @@ fn classify(rel: &str) -> Option<Class> {
             for suf in ["projects", "sessions"] {
                 if let Some(h) = rest.strip_suffix(&format!("-{suf}")) {
                     if !h.is_empty() {
-                        let proj = if suf == "projects" && p.len() > 3 { p[2] } else { "" };
+                        let proj = if suf == "projects" && p.len() > 3 {
+                            p[2]
+                        } else {
+                            ""
+                        };
                         return cls("chat", cli, Some(h), proj, stem(last), "");
                     }
                 }
@@ -277,7 +331,14 @@ fn classify(rel: &str) -> Option<Class> {
         return cls("chat", "codex", None, p[2], stem(last), p[3]);
     }
     if area == "gemini-dump" && p.len() >= 6 {
-        return cls("chat", &format!("gemini/{}", p[2]), None, p[3], stem(last), p[4]);
+        return cls(
+            "chat",
+            &format!("gemini/{}", p[2]),
+            None,
+            p[3],
+            stem(last),
+            p[4],
+        );
     }
     if area == "codex-sessions" {
         return cls("chat", "codex", None, "", stem(last), "");
@@ -301,9 +362,13 @@ fn first_truthy<'a>(c: &[Option<&'a Json>]) -> Option<&'a Json> {
 
 /// Python `entry`.
 pub fn entry(repo: &str, rel: &str, host: &str) -> R<Option<Row>> {
-    let Some(c) = classify(rel) else { return Ok(None) };
+    let Some(c) = classify(rel) else {
+        return Ok(None);
+    };
     let full = Path::new(repo).join(rel);
-    let Ok(md) = std::fs::metadata(&full) else { return Ok(None) };
+    let Ok(md) = std::fs::metadata(&full) else {
+        return Ok(None);
+    };
     let size = md.len();
     let day = valid_day(&c.day);
     let mut e = Row {
@@ -333,7 +398,11 @@ pub fn entry(repo: &str, rel: &str, host: &str) -> R<Option<Row>> {
             None => String::new(),
         };
         if !ts.is_empty() {
-            first = if !first.is_empty() && first <= ts { first } else { ts.clone() };
+            first = if !first.is_empty() && first <= ts {
+                first
+            } else {
+                ts.clone()
+            };
             last = if last >= ts { last } else { ts };
         }
         let pl = match d.get("payload") {
@@ -353,7 +422,13 @@ pub fn entry(repo: &str, rel: &str, host: &str) -> R<Option<Row>> {
             Some(s @ Json::Str(_)) => Some(s),
             _ => None,
         };
-        let t = first_truthy(&[d.get("customTitle"), d.get("title"), sm.get("title"), summ_str, pl.get("title")]);
+        let t = first_truthy(&[
+            d.get("customTitle"),
+            d.get("title"),
+            sm.get("title"),
+            summ_str,
+            pl.get("title"),
+        ]);
         if let Some(Json::Str(t)) = t {
             if e.title.is_empty() {
                 e.title = t.chars().take(100).collect();
@@ -383,7 +458,10 @@ pub fn build(repo: &str, files: &[String], host: &str) -> R<Vec<Row>> {
             out.push(x);
         }
     }
-    out.sort_by(|a, b| (&a.kind, &a.cli, &a.project, &a.first, &a.session).cmp(&(&b.kind, &b.cli, &b.project, &b.first, &b.session)));
+    out.sort_by(|a, b| {
+        (&a.kind, &a.cli, &a.project, &a.first, &a.session)
+            .cmp(&(&b.kind, &b.cli, &b.project, &b.first, &b.session))
+    });
     Ok(out)
 }
 
@@ -397,7 +475,14 @@ pub fn render_md(entries: &[Row], name: &str) -> String {
     }
     let mut agg: BTreeMap<(String, String, String), Agg> = BTreeMap::new();
     for e in entries {
-        let a = agg.entry((e.kind.clone(), e.cli.clone(), e.project.clone())).or_insert(Agg { n: 0, first: String::new(), last: String::new(), bytes: 0 });
+        let a = agg
+            .entry((e.kind.clone(), e.cli.clone(), e.project.clone()))
+            .or_insert(Agg {
+                n: 0,
+                first: String::new(),
+                last: String::new(),
+                bytes: 0,
+            });
         a.n += 1;
         a.bytes += e.bytes;
         if !e.first.is_empty() && (a.first.is_empty() || e.first < a.first) {
@@ -447,9 +532,14 @@ pub fn write_index(repo: &str, files: &[String], host: &str) -> R<std::io::Resul
         jl.push_str(&e.to_json().to_compact());
         jl.push('\n');
     }
-    let name = Path::new(repo.trim_end_matches('/')).file_name().and_then(|n| n.to_str()).unwrap_or("").to_string();
+    let name = Path::new(repo.trim_end_matches('/'))
+        .file_name()
+        .and_then(|n| n.to_str())
+        .unwrap_or("")
+        .to_string();
     let md = render_md(&ents, &name);
-    let r = std::fs::write(Path::new(repo).join("INDEX.jsonl"), jl).and_then(|_| std::fs::write(Path::new(repo).join("INDEX.md"), md));
+    let r = std::fs::write(Path::new(repo).join("INDEX.jsonl"), jl)
+        .and_then(|_| std::fs::write(Path::new(repo).join("INDEX.md"), md));
     Ok(r.map(|_| vec!["INDEX.jsonl".to_string(), "INDEX.md".to_string()]))
 }
 

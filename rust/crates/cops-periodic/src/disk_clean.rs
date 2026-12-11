@@ -23,7 +23,15 @@ use std::time::{Duration, Instant};
 
 pub const NAME: &str = "disk_clean";
 const COMPILERS: [&str; 2] = ["cargo", "rustc"];
-const SKIP_DIRS: [&str; 7] = [".git", "node_modules", "target", ".venv", "venv", "__pycache__", ".cache"];
+const SKIP_DIRS: [&str; 7] = [
+    ".git",
+    "node_modules",
+    "target",
+    ".venv",
+    "venv",
+    "__pycache__",
+    ".cache",
+];
 /// Korunan ad bileşenleri (CLAUDE.md "Güvenlik": `ulaksec` + `~/.cache/huggingface`). Python'da AÇIK liste yoktu, bu ek korumadır.
 const PROTECTED_NAMES: [&str; 2] = ["ulaksec", "huggingface"];
 const DAY: f64 = 86400.0;
@@ -49,13 +57,19 @@ pub struct RealSys;
 
 impl Sys for RealSys {
     fn which(&self, prog: &str) -> bool {
-        let Some(path) = std::env::var_os("PATH") else { return false };
+        let Some(path) = std::env::var_os("PATH") else {
+            return false;
+        };
         std::env::split_paths(&path).any(|d| {
-            std::fs::metadata(d.join(prog)).map(|m| m.is_file() && m.mode() & 0o111 != 0).unwrap_or(false)
+            std::fs::metadata(d.join(prog))
+                .map(|m| m.is_file() && m.mode() & 0o111 != 0)
+                .unwrap_or(false)
         })
     }
     fn run(&self, argv: &[String], timeout_secs: u64) -> Result<Out, String> {
-        let Some((bin, args)) = argv.split_first() else { return Err("OSError".into()) };
+        let Some((bin, args)) = argv.split_first() else {
+            return Err("OSError".into());
+        };
         let mut child = Command::new(bin)
             .args(args)
             .stdin(Stdio::null())
@@ -63,7 +77,10 @@ impl Sys for RealSys {
             .stderr(Stdio::piped())
             .spawn()
             .map_err(|_| "OSError".to_string())?;
-        let (mut so, mut se) = (child.stdout.take().ok_or("OSError")?, child.stderr.take().ok_or("OSError")?);
+        let (mut so, mut se) = (
+            child.stdout.take().ok_or("OSError")?,
+            child.stderr.take().ok_or("OSError")?,
+        );
         let (tx, rx) = std::sync::mpsc::channel();
         let tx2 = tx.clone();
         std::thread::spawn(move || {
@@ -83,7 +100,11 @@ impl Sys for RealSys {
                     let (mut o, mut e) = (Vec::new(), Vec::new());
                     for _ in 0..2 {
                         if let Ok((k, b)) = rx.recv_timeout(Duration::from_secs(5)) {
-                            if k == 0 { o = b } else { e = b }
+                            if k == 0 {
+                                o = b
+                            } else {
+                                e = b
+                            }
                         }
                     }
                     return Ok(Out {
@@ -92,7 +113,9 @@ impl Sys for RealSys {
                         stderr: String::from_utf8_lossy(&e).into_owned(),
                     });
                 }
-                Ok(None) if Instant::now() < deadline => std::thread::sleep(Duration::from_millis(15)),
+                Ok(None) if Instant::now() < deadline => {
+                    std::thread::sleep(Duration::from_millis(15))
+                }
                 _ => {
                     #[allow(clippy::disallowed_methods)] // yalnız bu işlevin kendi başlattığı çocuk
                     let _ = child.kill();
@@ -167,14 +190,18 @@ pub fn real_disk_pct() -> Option<i64> {
 
 /// Python `compilers_running`: cargo/rustc (HERHANGİ bir kullanıcının) çalışıyor mu; `proc` okunamazsa güvenli taraf = çalışıyor.
 pub fn compilers_running(proc: &Path) -> bool {
-    let Ok(rd) = std::fs::read_dir(proc) else { return true };
+    let Ok(rd) = std::fs::read_dir(proc) else {
+        return true;
+    };
     for e in rd.flatten() {
         let n = e.file_name();
         let Some(s) = n.to_str() else { continue };
         if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
             continue;
         }
-        let Ok(b) = std::fs::read(e.path().join("comm")) else { continue };
+        let Ok(b) = std::fs::read(e.path().join("comm")) else {
+            continue;
+        };
         let comm = String::from_utf8_lossy(&b);
         if COMPILERS.contains(&comm.trim()) {
             return true;
@@ -187,7 +214,9 @@ pub fn compilers_running(proc: &Path) -> bool {
 pub fn held_by_process(path: &Path, proc: &Path, uid: u32) -> bool {
     let real = realpath(path);
     let pre = format!("{}/", real.to_string_lossy());
-    let Ok(rd) = std::fs::read_dir(proc) else { return true };
+    let Ok(rd) = std::fs::read_dir(proc) else {
+        return true;
+    };
     for e in rd.flatten() {
         let n = e.file_name();
         let Some(s) = n.to_str() else { continue };
@@ -204,7 +233,9 @@ pub fn held_by_process(path: &Path, proc: &Path, uid: u32) -> bool {
             links.extend(fds.flatten().map(|f| f.path()));
         }
         for l in links {
-            let Ok(t) = std::fs::read_link(&l) else { continue };
+            let Ok(t) = std::fs::read_link(&l) else {
+                continue;
+            };
             let t = t.to_string_lossy().into_owned();
             if format!("{t}/").starts_with(&pre) || t == pre.trim_end_matches('/') {
                 return true;
@@ -226,9 +257,13 @@ pub fn tree_info(path: &Path, newer_than: Option<f64>, uid: u32) -> (i64, f64, b
     let (mut total, mut newest, mut ours) = (0i64, 0.0f64, true);
     let mut stack = vec![path.to_path_buf()];
     while let Some(d) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&d) else { continue };
+        let Ok(rd) = std::fs::read_dir(&d) else {
+            continue;
+        };
         for e in rd.flatten() {
-            let Ok(st) = std::fs::symlink_metadata(e.path()) else { continue };
+            let Ok(st) = std::fs::symlink_metadata(e.path()) else {
+                continue;
+            };
             if st.uid() != uid {
                 ours = false;
             }
@@ -265,7 +300,11 @@ fn path_bytes(p: &Path, uid: u32) -> i64 {
 
 fn is_protected(p: &Path, home: &Path) -> bool {
     p.starts_with(home.join(".cache"))
-        || p.components().any(|c| c.as_os_str().to_str().is_some_and(|s| PROTECTED_NAMES.contains(&s)))
+        || p.components().any(|c| {
+            c.as_os_str()
+                .to_str()
+                .is_some_and(|s| PROTECTED_NAMES.contains(&s))
+        })
 }
 
 /// Silme öncesi son denetim (yalnız Rust; bkz. modül başı).
@@ -289,19 +328,30 @@ pub enum Kind {
 impl Guard {
     /// `Ok(())` ya da ret nedeni.
     pub fn check(&self, kind: Kind, p: &Path) -> Result<(), &'static str> {
-        if !p.is_absolute() || p.as_os_str().as_bytes().split(|b| *b == b'/').any(|s| s == b"." || s == b"..") {
+        if !p.is_absolute()
+            || p.as_os_str()
+                .as_bytes()
+                .split(|b| *b == b'/')
+                .any(|s| s == b"." || s == b"..")
+        {
             return Err("güvensiz yol (göreli, . ya da ..)");
         }
         if p == Path::new("/") || p == self.home || p == self.tmp_root || p == self.scratch_root {
             return Err("kök silinmez");
         }
-        if self.home.starts_with(p) || self.tmp_root.starts_with(p) || self.scratch_root.starts_with(p) {
+        if self.home.starts_with(p)
+            || self.tmp_root.starts_with(p)
+            || self.scratch_root.starts_with(p)
+        {
             return Err("kökün üstü silinmez");
         }
         if is_protected(p, &self.home) {
             return Err("korunan yol");
         }
-        if std::fs::symlink_metadata(p).map(|m| m.file_type().is_symlink()).unwrap_or(false) {
+        if std::fs::symlink_metadata(p)
+            .map(|m| m.file_type().is_symlink())
+            .unwrap_or(false)
+        {
             return Err("sembolik bağ");
         }
         let inside = |root: &Path| p.starts_with(root) && p != root;
@@ -309,7 +359,10 @@ impl Guard {
             Kind::Cargo => {
                 self.cargo_roots.iter().any(|r| inside(r))
                     || self.cargo_roots.iter().any(|r| {
-                        p == r && r.file_name().and_then(|n| n.to_str()).is_some_and(|n| n.starts_with(".cargo-target"))
+                        p == r
+                            && r.file_name()
+                                .and_then(|n| n.to_str())
+                                .is_some_and(|n| n.starts_with(".cargo-target"))
                     })
             }
             Kind::CargoSweep => self.cargo_roots.iter().any(|r| inside(r)),
@@ -399,7 +452,9 @@ fn is_file(p: &Path) -> bool {
 }
 
 fn is_real_dir(p: &Path) -> bool {
-    std::fs::symlink_metadata(p).map(|m| m.is_dir()).unwrap_or(false)
+    std::fs::symlink_metadata(p)
+        .map(|m| m.is_dir())
+        .unwrap_or(false)
 }
 
 /// Python `_find_targets`: `.cargo-target*` kökleri ve kök altında (derinlik <= 5) `target/` (yanında Cargo.toml ya da CACHEDIR.TAG).
@@ -419,14 +474,22 @@ pub fn find_targets(roots: &[PathBuf], home: &Path) -> Vec<PathBuf> {
             if depth > 5 {
                 continue;
             }
-            let Ok(rd) = std::fs::read_dir(&d) else { continue };
+            let Ok(rd) = std::fs::read_dir(&d) else {
+                continue;
+            };
             let mut subs: Vec<(String, PathBuf, bool)> = Vec::new(); // (ad, yol, sembolik)
             for e in rd.flatten() {
                 let p = e.path();
-                let Ok(lm) = std::fs::symlink_metadata(&p) else { continue };
+                let Ok(lm) = std::fs::symlink_metadata(&p) else {
+                    continue;
+                };
                 let link = lm.file_type().is_symlink();
                 // os.walk sınıflaması: sembolik bağ hedefi dizinse `dirs`te
-                let is_dir = if link { std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false) } else { lm.is_dir() };
+                let is_dir = if link {
+                    std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false)
+                } else {
+                    lm.is_dir()
+                };
                 if is_dir {
                     subs.push((e.file_name().to_string_lossy().into_owned(), p, link));
                 }
@@ -448,7 +511,13 @@ pub fn find_targets(roots: &[PathBuf], home: &Path) -> Vec<PathBuf> {
 }
 
 /// Python `cargo_candidates`.
-pub fn cargo_candidates(roots: &[PathBuf], idle_days: f64, now: f64, home: &Path, uid: u32) -> Vec<Item> {
+pub fn cargo_candidates(
+    roots: &[PathBuf],
+    idle_days: f64,
+    now: f64,
+    home: &Path,
+    uid: u32,
+) -> Vec<Item> {
     let cutoff = now - idle_days * DAY;
     find_targets(roots, home)
         .into_iter()
@@ -462,7 +531,15 @@ pub fn cargo_candidates(roots: &[PathBuf], idle_days: f64, now: f64, home: &Path
             } else {
                 format!("son {} günde değişmiş", fmt_g(idle_days))
             };
-            Item { kind: "cargo", path: d, bytes: size, idle_days: Some(round1((now - newest) / DAY)), eligible: elig, why, ..Default::default() }
+            Item {
+                kind: "cargo",
+                path: d,
+                bytes: size,
+                idle_days: Some(round1((now - newest) / DAY)),
+                eligible: elig,
+                why,
+                ..Default::default()
+            }
         })
         .collect()
 }
@@ -486,13 +563,17 @@ fn unit_age(fp_dir: &Path) -> f64 {
     if newest != 0.0 {
         newest
     } else {
-        std::fs::symlink_metadata(fp_dir).map(|m| mtime_of(&m)).unwrap_or(0.0)
+        std::fs::symlink_metadata(fp_dir)
+            .map(|m| mtime_of(&m))
+            .unwrap_or(0.0)
     }
 }
 
 fn profile_dirs(target: &Path) -> Vec<PathBuf> {
     let mut out = Vec::new();
-    let Ok(rd) = std::fs::read_dir(target) else { return out };
+    let Ok(rd) = std::fs::read_dir(target) else {
+        return out;
+    };
     for e in rd.flatten() {
         let p = e.path();
         if !is_real_dir(&p) {
@@ -502,7 +583,9 @@ fn profile_dirs(target: &Path) -> Vec<PathBuf> {
             out.push(p);
             continue;
         }
-        let Ok(rd2) = std::fs::read_dir(&p) else { continue };
+        let Ok(rd2) = std::fs::read_dir(&p) else {
+            continue;
+        };
         for e2 in rd2.flatten() {
             let p2 = e2.path();
             if is_real_dir(&p2) && p2.join(".fingerprint").is_dir() {
@@ -515,13 +598,21 @@ fn profile_dirs(target: &Path) -> Vec<PathBuf> {
 }
 
 /// Python `cargo_sweep_candidates` (artifact düzeyi; profil başına tek aday).
-pub fn cargo_sweep_candidates(roots: &[PathBuf], idle_days: f64, now: f64, home: &Path, uid: u32) -> Vec<Item> {
+pub fn cargo_sweep_candidates(
+    roots: &[PathBuf],
+    idle_days: f64,
+    now: f64,
+    home: &Path,
+    uid: u32,
+) -> Vec<Item> {
     let cutoff = now - idle_days * DAY;
     let mut out = Vec::new();
     for t in find_targets(roots, home) {
         for prof in profile_dirs(&t) {
             let fp = prof.join(".fingerprint");
-            let Ok(rd) = std::fs::read_dir(&fp) else { continue };
+            let Ok(rd) = std::fs::read_dir(&fp) else {
+                continue;
+            };
             let mut stale: Vec<String> = Vec::new();
             for e in rd.flatten() {
                 let p = e.path();
@@ -543,7 +634,9 @@ pub fn cargo_sweep_candidates(roots: &[PathBuf], idle_days: f64, now: f64, home:
             let want: BTreeSet<String> = stale.iter().map(|u| norm(u)).collect();
             let mut paths: Vec<PathBuf> = stale.iter().map(|u| fp.join(u)).collect();
             for sub in ["deps", "build", "examples"] {
-                let Ok(rd) = std::fs::read_dir(prof.join(sub)) else { continue };
+                let Ok(rd) = std::fs::read_dir(prof.join(sub)) else {
+                    continue;
+                };
                 let mut es: Vec<_> = rd.flatten().collect();
                 es.sort_by_key(|e| e.file_name());
                 for e in es {
@@ -553,7 +646,9 @@ pub fn cargo_sweep_candidates(roots: &[PathBuf], idle_days: f64, now: f64, home:
                         Some(rest) if want.contains(&norm(rest)) => rest.to_string(),
                         _ => base,
                     };
-                    let link = std::fs::symlink_metadata(e.path()).map(|m| m.file_type().is_symlink()).unwrap_or(false);
+                    let link = std::fs::symlink_metadata(e.path())
+                        .map(|m| m.file_type().is_symlink())
+                        .unwrap_or(false);
                     if want.contains(&norm(&cand)) && !link {
                         paths.push(e.path());
                     }
@@ -589,7 +684,15 @@ fn scratch_root_ok(root: &Path, uid: u32) -> bool {
     }
 }
 
-fn judge(ctx: &Ctx, kind: &'static str, d: &Path, cutoff: f64, idle_days: f64, now: f64, with_held: bool) -> Item {
+fn judge(
+    ctx: &Ctx,
+    kind: &'static str,
+    d: &Path,
+    cutoff: f64,
+    idle_days: f64,
+    now: f64,
+    with_held: bool,
+) -> Item {
     let (size, newest, ours) = tree_info(d, Some(cutoff), ctx.uid);
     let (mut elig, mut why) = (newest <= cutoff && ours, String::new());
     if !ours {
@@ -600,7 +703,15 @@ fn judge(ctx: &Ctx, kind: &'static str, d: &Path, cutoff: f64, idle_days: f64, n
         elig = false;
         why = "bir süreç içinde çalışıyor".into();
     }
-    Item { kind, path: d.to_path_buf(), bytes: size, idle_days: Some(round1((now - newest) / DAY)), eligible: elig, why, ..Default::default() }
+    Item {
+        kind,
+        path: d.to_path_buf(),
+        bytes: size,
+        idle_days: Some(round1((now - newest) / DAY)),
+        eligible: elig,
+        why,
+        ..Default::default()
+    }
 }
 
 /// Python `scratch_candidates`: `<tmp>/claude-<uid>/<proje>/<oturum>`.
@@ -629,14 +740,22 @@ fn walk_tagged(sp: &Path) -> Vec<PathBuf> {
     let mut tagged = Vec::new();
     let mut stack = vec![(sp.to_path_buf(), 0usize)];
     while let Some((dp, depth)) = stack.pop() {
-        let Ok(rd) = std::fs::read_dir(&dp) else { continue };
+        let Ok(rd) = std::fs::read_dir(&dp) else {
+            continue;
+        };
         let mut subs = Vec::new();
         let mut has_tag = false;
         for e in rd.flatten() {
             let p = e.path();
-            let Ok(lm) = std::fs::symlink_metadata(&p) else { continue };
+            let Ok(lm) = std::fs::symlink_metadata(&p) else {
+                continue;
+            };
             let link = lm.file_type().is_symlink();
-            let is_dir = if link { std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false) } else { lm.is_dir() };
+            let is_dir = if link {
+                std::fs::metadata(&p).map(|m| m.is_dir()).unwrap_or(false)
+            } else {
+                lm.is_dir()
+            };
             if is_dir {
                 subs.push((p, link));
             } else if e.file_name() == "CACHEDIR.TAG" {
@@ -678,7 +797,15 @@ pub fn scratch_cargo_candidates(ctx: &Ctx, idle_days: f64, now: f64) -> R<Vec<It
                 continue;
             }
             for d in walk_tagged(&sp) {
-                out.push(judge(ctx, "scratch_cargo", &d, cutoff, idle_days, now, true));
+                out.push(judge(
+                    ctx,
+                    "scratch_cargo",
+                    &d,
+                    cutoff,
+                    idle_days,
+                    now,
+                    true,
+                ));
             }
         }
     }
@@ -746,8 +873,15 @@ pub fn parse_size(s: &str) -> i64 {
     let (num, unit) = if parts.len() == 1 {
         let t = first.trim_end_matches(['B', 'K', 'M', 'G', 'T', 'i', 'I', 'b']);
         let t = if t.is_empty() { "0" } else { t };
-        let u: String = first.chars().filter(|c| c.is_alphabetic()).collect::<String>().to_uppercase();
-        (t.parse::<f64>(), if u.is_empty() { "B".to_string() } else { u })
+        let u: String = first
+            .chars()
+            .filter(|c| c.is_alphabetic())
+            .collect::<String>()
+            .to_uppercase();
+        (
+            t.parse::<f64>(),
+            if u.is_empty() { "B".to_string() } else { u },
+        )
     } else {
         (first.parse::<f64>(), parts[1].to_uppercase())
     };
@@ -759,15 +893,30 @@ pub fn parse_size(s: &str) -> i64 {
 
 /// Python `docker_prune`.
 pub fn docker_prune(sys: &dyn Sys, apply: bool, until: &str) -> Item {
-    let mk = |ran: bool, why: &str, bytes: i64| Item { kind: "docker", why: why.into(), bytes, docker_ran: Some(ran), ..Default::default() };
+    let mk = |ran: bool, why: &str, bytes: i64| Item {
+        kind: "docker",
+        why: why.into(),
+        bytes,
+        docker_ran: Some(ran),
+        ..Default::default()
+    };
     if !sys.which("docker") {
         return mk(false, "docker yok", 0);
     }
     if !apply {
         return mk(false, "kuru çalıştırma", 0);
     }
-    let argv: Vec<String> =
-        ["docker", "builder", "prune", "-f", "--filter", &format!("until={until}")].iter().map(|s| s.to_string()).collect();
+    let argv: Vec<String> = [
+        "docker",
+        "builder",
+        "prune",
+        "-f",
+        "--filter",
+        &format!("until={until}"),
+    ]
+    .iter()
+    .map(|s| s.to_string())
+    .collect();
     let r = match sys.run(&argv, 300) {
         Ok(r) => r,
         Err(cls) => return mk(false, &cls, 0),
@@ -778,7 +927,11 @@ pub fn docker_prune(sys: &dyn Sys, apply: bool, until: &str) -> Item {
             freed = parse_size(line.split_once(':').map(|x| x.1).unwrap_or("").trim());
         }
     }
-    let why: String = if r.rc == 0 { String::new() } else { r.stderr.trim().chars().take(120).collect() };
+    let why: String = if r.rc == 0 {
+        String::new()
+    } else {
+        r.stderr.trim().chars().take(120).collect()
+    };
     mk(r.rc == 0, &why, freed)
 }
 
@@ -873,7 +1026,11 @@ fn match_seg(pat: &[char], name: &[char]) -> bool {
 pub fn glob(pattern: &str) -> Vec<PathBuf> {
     let abs = pattern.starts_with('/');
     let segs: Vec<&str> = pattern.split('/').filter(|s| !s.is_empty()).collect();
-    let mut cur: Vec<PathBuf> = vec![if abs { PathBuf::from("/") } else { PathBuf::from(".") }];
+    let mut cur: Vec<PathBuf> = vec![if abs {
+        PathBuf::from("/")
+    } else {
+        PathBuf::from(".")
+    }];
     let relative = !abs;
     for (i, seg) in segs.iter().enumerate() {
         let last = i + 1 == segs.len();
@@ -881,14 +1038,24 @@ pub fn glob(pattern: &str) -> Vec<PathBuf> {
         let magic = seg.contains(['*', '?', '[']);
         for base in &cur {
             if !magic {
-                let p = if relative && base == Path::new(".") { PathBuf::from(seg) } else { base.join(seg) };
-                let ok = if last { std::fs::symlink_metadata(&p).is_ok() } else { p.is_dir() };
+                let p = if relative && base == Path::new(".") {
+                    PathBuf::from(seg)
+                } else {
+                    base.join(seg)
+                };
+                let ok = if last {
+                    std::fs::symlink_metadata(&p).is_ok()
+                } else {
+                    p.is_dir()
+                };
                 if ok {
                     next.push(p);
                 }
                 continue;
             }
-            let Ok(rd) = std::fs::read_dir(base) else { continue };
+            let Ok(rd) = std::fs::read_dir(base) else {
+                continue;
+            };
             let pc: Vec<char> = seg.chars().collect();
             for e in rd.flatten() {
                 let n = e.file_name().to_string_lossy().into_owned();
@@ -899,7 +1066,11 @@ pub fn glob(pattern: &str) -> Vec<PathBuf> {
                 if !match_seg(&pc, &nc) {
                     continue;
                 }
-                let p = if relative && base == Path::new(".") { PathBuf::from(&n) } else { base.join(&n) };
+                let p = if relative && base == Path::new(".") {
+                    PathBuf::from(&n)
+                } else {
+                    base.join(&n)
+                };
                 if last || p.is_dir() {
                     next.push(p);
                 }
@@ -920,7 +1091,9 @@ fn roots_of(ctx: &Ctx, cfg: &Json) -> R<Vec<PathBuf>> {
     };
     let mut out = Vec::new();
     for r in list {
-        let Json::Str(s) = r else { return Err(Unsupported) };
+        let Json::Str(s) = r else {
+            return Err(Unsupported);
+        };
         let p = ctx.expanduser(s);
         let ps = p.to_string_lossy().into_owned();
         if ps.contains(['*', '?', '[']) {
@@ -950,7 +1123,11 @@ pub struct RunResult {
 
 impl RunResult {
     pub fn mode(&self) -> &'static str {
-        if self.applied { "on" } else { "dry" }
+        if self.applied {
+            "on"
+        } else {
+            "dry"
+        }
     }
     fn head(&self) -> Map {
         let mut m = Map::new();
@@ -962,7 +1139,10 @@ impl RunResult {
         m.insert("candidate_bytes".into(), Json::Int(self.candidate_bytes));
         m.insert("removed".into(), Json::Int(self.removed));
         m.insert("freed_bytes".into(), Json::Int(self.freed_bytes));
-        m.insert("notes".into(), Json::Array(self.notes.iter().map(|n| Json::Str(n.clone())).collect()));
+        m.insert(
+            "notes".into(),
+            Json::Array(self.notes.iter().map(|n| Json::Str(n.clone())).collect()),
+        );
         m.insert("at".into(), Json::Float(self.at));
         m
     }
@@ -973,8 +1153,12 @@ impl RunResult {
     /// Python günlük satırı (`disk_cleanup.jsonl`).
     pub fn log_json(&self) -> Json {
         let mut m = self.head();
-        let items: Vec<Json> =
-            self.items.iter().filter(|i| i.eligible || i.dry_only || i.kind == "docker").map(Item::log_json).collect();
+        let items: Vec<Json> = self
+            .items
+            .iter()
+            .filter(|i| i.eligible || i.dry_only || i.kind == "docker")
+            .map(Item::log_json)
+            .collect();
         m.insert("items".into(), Json::Array(items));
         Json::Object(m)
     }
@@ -1011,7 +1195,9 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
         }
     }
     if !is_off(&sweep) && !ctx.compilers_running() {
-        for mut it in scratch_cargo_candidates(ctx, num_or(cfg, "scratch_cargo_idle_days", 1.0)?, now)? {
+        for mut it in
+            scratch_cargo_candidates(ctx, num_or(cfg, "scratch_cargo_idle_days", 1.0)?, now)?
+        {
             if sweep == "dry" {
                 it.dry_only = true;
             }
@@ -1019,7 +1205,11 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
         }
     }
     if !is_off(&cfg_lower(cfg, "scratch", "on")?) {
-        items.extend(scratch_candidates(ctx, num_or(cfg, "scratch_idle_days", 3.0)?, now)?);
+        items.extend(scratch_candidates(
+            ctx,
+            num_or(cfg, "scratch_idle_days", 3.0)?,
+            now,
+        )?);
     }
     let (mut freed, mut removed) = (0i64, 0i64);
     for it in items.iter_mut() {
@@ -1030,7 +1220,10 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
         if it.eligible && do_ && it.kind == "cargo_sweep" {
             let mut n_ok = 0;
             for p in &it.paths {
-                let r = if std::fs::symlink_metadata(p).map(|m| m.is_dir()).unwrap_or(false) {
+                let r = if std::fs::symlink_metadata(p)
+                    .map(|m| m.is_dir())
+                    .unwrap_or(false)
+                {
                     remove_dir(&guard, Kind::CargoSweep, p)
                 } else {
                     remove_file(&guard, Kind::CargoSweep, p)
@@ -1060,7 +1253,10 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
             }
         }
     }
-    if matches!(cfg_lower(cfg, "docker", "off")?.as_str(), "on" | "1" | "true") {
+    if matches!(
+        cfg_lower(cfg, "docker", "off")?.as_str(),
+        "on" | "1" | "true"
+    ) {
         let d = docker_prune(ctx.sys, do_, "72h");
         freed += d.bytes;
         items.push(d);
@@ -1068,7 +1264,17 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
     let elig: Vec<&Item> = items.iter().filter(|i| i.eligible).collect();
     let (candidates, candidate_bytes) = (elig.len() as i64, elig.iter().map(|i| i.bytes).sum());
     let disk_pct = (ctx.disk_pct)().ok_or(Unsupported)?;
-    let res = RunResult { applied: do_, disk_pct, candidates, candidate_bytes, removed, freed_bytes: freed, notes, at: now, items };
+    let res = RunResult {
+        applied: do_,
+        disk_pct,
+        candidates,
+        candidate_bytes,
+        removed,
+        freed_bytes: freed,
+        notes,
+        at: now,
+        items,
+    };
     write_log(ctx, &res);
     Ok(res)
 }
@@ -1079,7 +1285,11 @@ fn write_log(ctx: &Ctx, res: &RunResult) {
         let _ = std::fs::create_dir_all(dir);
     }
     use std::io::Write;
-    if let Ok(mut f) = std::fs::OpenOptions::new().create(true).append(true).open(path) {
+    if let Ok(mut f) = std::fs::OpenOptions::new()
+        .create(true)
+        .append(true)
+        .open(path)
+    {
         let _ = writeln!(f, "{}", res.log_json().to_compact());
     }
 }
@@ -1092,11 +1302,23 @@ pub fn run_disk_clean(ctx: &Ctx, cfg: &Json, apply: bool, now: f64, state: &mut 
         Some(Json::Str(s)) => s.clone(),
         Some(_) => return Err(Unsupported),
     };
-    let Json::Object(sm) = state else { return Err(Unsupported) };
+    let Json::Object(sm) = state else {
+        return Err(Unsupported);
+    };
     let slot = sm.entry(name).or_insert_with(Json::object);
-    let Json::Object(slot) = slot else { return Err(Unsupported) };
+    let Json::Object(slot) = slot else {
+        return Err(Unsupported);
+    };
     let mut d = Map::new();
-    for k in ["mode", "disk_pct", "candidates", "candidate_bytes", "removed", "freed_bytes", "notes"] {
+    for k in [
+        "mode",
+        "disk_pct",
+        "candidates",
+        "candidate_bytes",
+        "removed",
+        "freed_bytes",
+        "notes",
+    ] {
         if let Some(v) = r.head().shift_remove(k) {
             d.insert(k.into(), v);
         }
@@ -1104,9 +1326,17 @@ pub fn run_disk_clean(ctx: &Ctx, cfg: &Json, apply: bool, now: f64, state: &mut 
     slot.insert("detail".into(), Json::Object(d));
     let mut msg = format!("disk %{}, ", r.disk_pct);
     if r.applied {
-        msg += &format!("{} silindi, {} boşaldı", r.removed, fmt_bytes(r.freed_bytes));
+        msg += &format!(
+            "{} silindi, {} boşaldı",
+            r.removed,
+            fmt_bytes(r.freed_bytes)
+        );
     } else {
-        msg += &format!("kuru: {} aday, {}", r.candidates, fmt_bytes(r.candidate_bytes));
+        msg += &format!(
+            "kuru: {} aday, {}",
+            r.candidates,
+            fmt_bytes(r.candidate_bytes)
+        );
     }
     if !r.notes.is_empty() {
         msg += &format!(" | {}", r.notes.join("; "));
@@ -1136,30 +1366,50 @@ mod tests {
     fn guard_refuses_unsafe_paths() {
         let td = tempfile::tempdir().unwrap();
         let d = td.path();
-        for p in ["home/proj/a/target", "home/.cargo-target-x/rel", "tmp/claude-1/p/s"] {
+        for p in [
+            "home/proj/a/target",
+            "home/.cargo-target-x/rel",
+            "tmp/claude-1/p/s",
+        ] {
             std::fs::create_dir_all(d.join(p)).unwrap();
         }
         let gd = g(d);
         assert!(gd.check(Kind::Cargo, &d.join("home/proj/a/target")).is_ok());
-        assert!(gd.check(Kind::Cargo, &d.join("home/.cargo-target-x")).is_ok(), "cargo-target kökü kendisi silinebilir");
+        assert!(
+            gd.check(Kind::Cargo, &d.join("home/.cargo-target-x"))
+                .is_ok(),
+            "cargo-target kökü kendisi silinebilir"
+        );
         assert!(gd.check(Kind::Scratch, &d.join("tmp/claude-1/p/s")).is_ok());
         // kök, ev, tmp, üstleri
-        assert!(gd.check(Kind::Cargo, &d.join("home/proj")).is_err(), "kökün kendisi");
+        assert!(
+            gd.check(Kind::Cargo, &d.join("home/proj")).is_err(),
+            "kökün kendisi"
+        );
         assert!(gd.check(Kind::Cargo, &d.join("home")).is_err());
         assert!(gd.check(Kind::Scratch, &d.join("tmp")).is_err());
         assert!(gd.check(Kind::Scratch, &d.join("tmp/claude-1")).is_err());
         assert!(gd.check(Kind::Cargo, d).is_err(), "üst");
         assert!(gd.check(Kind::Cargo, Path::new("/")).is_err());
         // `..` ve göreli
-        assert!(gd.check(Kind::Cargo, &d.join("home/proj/../../tmp")).is_err());
-        assert!(gd.check(Kind::Cargo, &d.join("home/proj/./a/target")).is_err());
+        assert!(gd
+            .check(Kind::Cargo, &d.join("home/proj/../../tmp"))
+            .is_err());
+        assert!(gd
+            .check(Kind::Cargo, &d.join("home/proj/./a/target"))
+            .is_err());
         assert!(gd.check(Kind::Cargo, Path::new("home/proj/a")).is_err());
         // kök dışı
         assert!(gd.check(Kind::Cargo, &d.join("tmp/claude-1/p/s")).is_err());
-        assert!(gd.check(Kind::Scratch, &d.join("home/proj/a/target")).is_err());
+        assert!(gd
+            .check(Kind::Scratch, &d.join("home/proj/a/target"))
+            .is_err());
         // sembolik bağ
         symlink(d.join("tmp"), d.join("home/proj/lnk")).unwrap();
-        assert_eq!(gd.check(Kind::Cargo, &d.join("home/proj/lnk")), Err("sembolik bağ"));
+        assert_eq!(
+            gd.check(Kind::Cargo, &d.join("home/proj/lnk")),
+            Err("sembolik bağ")
+        );
     }
 
     #[test]
@@ -1167,7 +1417,12 @@ mod tests {
         let td = tempfile::tempdir().unwrap();
         let d = td.path();
         let gd = g(d);
-        for p in ["home/proj/ulaksec/target", "home/proj/x/huggingface/y", "home/.cache/huggingface/hub", "home/.cache/foo"] {
+        for p in [
+            "home/proj/ulaksec/target",
+            "home/proj/x/huggingface/y",
+            "home/.cache/huggingface/hub",
+            "home/.cache/foo",
+        ] {
             std::fs::create_dir_all(d.join(p)).unwrap();
             assert_eq!(gd.check(Kind::Cargo, &d.join(p)), Err("korunan yol"), "{p}");
         }
@@ -1177,14 +1432,30 @@ mod tests {
     fn glob_basics() {
         let td = tempfile::tempdir().unwrap();
         let d = td.path();
-        for p in [".cargo-target-a", ".cargo-target-b/x", "vis/.hid", "vis/a1", "vis/b2"] {
+        for p in [
+            ".cargo-target-a",
+            ".cargo-target-b/x",
+            "vis/.hid",
+            "vis/a1",
+            "vis/b2",
+        ] {
             std::fs::create_dir_all(d.join(p)).unwrap();
         }
         let r = glob(&format!("{}/.cargo-target*", d.display()));
-        assert_eq!(r, vec![d.join(".cargo-target-a"), d.join(".cargo-target-b")]);
-        assert_eq!(glob(&format!("{}/vis/*", d.display())), vec![d.join("vis/a1"), d.join("vis/b2")], "gizli ad * ile eşleşmez");
+        assert_eq!(
+            r,
+            vec![d.join(".cargo-target-a"), d.join(".cargo-target-b")]
+        );
+        assert_eq!(
+            glob(&format!("{}/vis/*", d.display())),
+            vec![d.join("vis/a1"), d.join("vis/b2")],
+            "gizli ad * ile eşleşmez"
+        );
         assert_eq!(glob(&format!("{}/vis/[ab]?", d.display())).len(), 2);
-        assert_eq!(glob(&format!("{}/vis/[!a]?", d.display())), vec![d.join("vis/b2")]);
+        assert_eq!(
+            glob(&format!("{}/vis/[!a]?", d.display())),
+            vec![d.join("vis/b2")]
+        );
         assert!(glob(&format!("{}/yok*", d.display())).is_empty());
     }
 

@@ -52,15 +52,23 @@ fn base_env(home: &Path) -> Vec<(String, String)> {
 
 fn git_in(dir: &Path, home: &Path, args: &[&str]) -> String {
     let mut c = Command::new("git");
-    c.args(args).current_dir(dir).env_clear().envs(base_env(home));
+    c.args(args)
+        .current_dir(dir)
+        .env_clear()
+        .envs(base_env(home));
     let o = c.output().unwrap();
-    assert!(o.status.success(), "git {args:?}: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "git {args:?}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     String::from_utf8_lossy(&o.stdout).into_owned()
 }
 
 fn set_mtime(p: &Path, secs: u64) {
     let f = std::fs::OpenOptions::new().write(true).open(p).unwrap();
-    f.set_modified(SystemTime::UNIX_EPOCH + Duration::new(secs, 123_456_789)).unwrap();
+    f.set_modified(SystemTime::UNIX_EPOCH + Duration::new(secs, 123_456_789))
+        .unwrap();
 }
 
 struct World {
@@ -99,29 +107,65 @@ impl World {
             git_in(d, &w.home, &["init", "-q", "-b", "main"]);
             for (n, k) in [("origin", "gh"), ("gitlab", "gl")] {
                 let b = w.remotes.join(format!("{k}-{g}.git"));
-                git_in(&w.remotes, &w.home, &["init", "-q", "--bare", "-b", "main", b.to_str().unwrap()]);
+                git_in(
+                    &w.remotes,
+                    &w.home,
+                    &["init", "-q", "--bare", "-b", "main", b.to_str().unwrap()],
+                );
                 git_in(d, &w.home, &["remote", "add", n, b.to_str().unwrap()]);
             }
         }
         // kaynaklar
         let u = "{\"type\":\"user\",\"timestamp\":\"2026-12-01T10:00:00Z\",\"cwd\":\"/w/p1\",\"message\":{\"content\":[{\"type\":\"text\",\"text\":\"Merhaba dünya password=hunter2xyz\"}]}}\n{\"type\":\"assistant\",\"timestamp\":1700000100000,\"message\":\"x\"}\n{\"k\":\"sk-ant-api03-ABCDEFGH12345678\"}\n";
         w.put(".claude/projects/-p1/s1.jsonl", u.as_bytes(), T0);
-        w.put(".claude/projects/-p1/s2.jsonl", b"{\"title\":\"Ikinci\",\"ts\":1700100000}\n", T0 + 2 * DAY);
-        w.put(".claude/projects/-p1/s3.jsonl", "{\"summary\":\"üçüncü özet\"}\n".as_bytes(), T0 + 5 * DAY);
-        w.put(".claude/projects/-p1/memory/MEMORY.md", b"hafiza password=abcdefgh\n", T0 + 5);
+        w.put(
+            ".claude/projects/-p1/s2.jsonl",
+            b"{\"title\":\"Ikinci\",\"ts\":1700100000}\n",
+            T0 + 2 * DAY,
+        );
+        w.put(
+            ".claude/projects/-p1/s3.jsonl",
+            "{\"summary\":\"üçüncü özet\"}\n".as_bytes(),
+            T0 + 5 * DAY,
+        );
+        w.put(
+            ".claude/projects/-p1/memory/MEMORY.md",
+            b"hafiza password=abcdefgh\n",
+            T0 + 5,
+        );
         w.put(".claude/projects/-p1/memory/bin.dat", b"a\0b\0c", T0);
         w.put(".claude/projects/-p2/x.jsonl", b"{}\n", T0 + DAY);
         w.put(".claude/history.jsonl", b"{\"h\":1}\n", T0 + 1);
-        w.put(".codex/sessions/2026/12/r.jsonl", b"{\"payload\":{\"cwd\":\"/c\",\"title\":\"kodeks\"}}\n", T0 + DAY);
-        w.put(".codex/sessions/2026/12/r2.jsonl.zst", b"\x28\xb5\x2f\xfd zstd", T0 + 3 * DAY);
+        w.put(
+            ".codex/sessions/2026/12/r.jsonl",
+            b"{\"payload\":{\"cwd\":\"/c\",\"title\":\"kodeks\"}}\n",
+            T0 + DAY,
+        );
+        w.put(
+            ".codex/sessions/2026/12/r2.jsonl.zst",
+            b"\x28\xb5\x2f\xfd zstd",
+            T0 + 3 * DAY,
+        );
         w.put(".codex/memories/m.md", b"codex hafiza", T0);
         w.put(".codex/memories_1.sqlite", b"SQLite format 3\0xxxx", T0);
         w.put(".gemini/GEMINI.md", b"# gemini", T0);
-        w.put(".gemini/antigravity/brain/conv/plan.md", b"plan password=abcdefgh", T0);
+        w.put(
+            ".gemini/antigravity/brain/conv/plan.md",
+            b"plan password=abcdefgh",
+            T0,
+        );
         w.put(".copilot/data.db", b"SQLite format 3\0cop", T0);
-        w.put(".copilot/session-state/s/events.jsonl", b"{}\n", T0 + 4 * DAY);
+        w.put(
+            ".copilot/session-state/s/events.jsonl",
+            b"{}\n",
+            T0 + 4 * DAY,
+        );
         w.put("work/a/b/.ucli/chat/c1.jsonl", b"{}\n", T0);
-        w.put(".claude/claudeops/backups/chat-dump/codex/d.jsonl", b"{}\n", T0 + 3 * DAY);
+        w.put(
+            ".claude/claudeops/backups/chat-dump/codex/d.jsonl",
+            b"{}\n",
+            T0 + 3 * DAY,
+        );
         w.put("repo/reviews/pr/mode/model/r.io.jsonl", b"{}\n", T0);
         // yazma çatışması: repoda `local/claude-projects/-p2` DOSYA, kaynak `-p2/x.jsonl` altında
         std::fs::create_dir_all(w.claude.join("local/claude-projects")).unwrap();
@@ -135,7 +179,10 @@ impl World {
             claudeops_dir: self.cdir.to_str().unwrap().into(),
             repo_dir: self.home.join("repo").to_str().unwrap().into(),
             hostname: HOST.into(),
-            steward_reviews: vec![self.home.join("stw/reviewer").to_str().unwrap().into(), self.home.join("stw/default").to_str().unwrap().into()],
+            steward_reviews: vec![
+                self.home.join("stw/reviewer").to_str().unwrap().into(),
+                self.home.join("stw/default").to_str().unwrap().into(),
+            ],
         }
     }
 
@@ -162,15 +209,34 @@ impl World {
         let mut out = String::new();
         for (g, d) in [("claude", &self.claude), ("codex", &self.codex)] {
             out.push_str(&format!("== {g}\n"));
-            let has = Command::new("git").args(["rev-parse", "-q", "--verify", "HEAD"]).current_dir(d).env_clear().envs(base_env(&self.home)).output().unwrap().status.success();
+            let has = Command::new("git")
+                .args(["rev-parse", "-q", "--verify", "HEAD"])
+                .current_dir(d)
+                .env_clear()
+                .envs(base_env(&self.home))
+                .output()
+                .unwrap()
+                .status
+                .success();
             if has {
-                out.push_str(&git_in(d, &self.home, &["log", "--format=%H|%an|%aI|%cI|%s"]));
+                out.push_str(&git_in(
+                    d,
+                    &self.home,
+                    &["log", "--format=%H|%an|%aI|%cI|%s"],
+                ));
                 out.push_str(&git_in(d, &self.home, &["ls-files", "-s"]));
             }
-            out.push_str(&git_in(d, &self.home, &["status", "--porcelain", "--ignored"]));
+            out.push_str(&git_in(
+                d,
+                &self.home,
+                &["status", "--porcelain", "--ignored"],
+            ));
             for k in ["gh", "gl"] {
                 let b = self.remotes.join(format!("{k}-{g}.git"));
-                out.push_str(&format!("-- {k}\n{}", git_in(&b, &self.home, &["for-each-ref"])));
+                out.push_str(&format!(
+                    "-- {k}\n{}",
+                    git_in(&b, &self.home, &["for-each-ref"])
+                ));
             }
         }
         self.norm(&out)
@@ -178,7 +244,23 @@ impl World {
 
     fn secrets_absent(&self) {
         for d in [&self.claude, &self.codex] {
-            let o = Command::new("git").args(["grep", "-q", "-e", "hunter2xyz", "-e", "ABCDEFGH1234", "-e", "abcdefgh", "HEAD"]).current_dir(d).env_clear().envs(base_env(&self.home)).output().unwrap();
+            let o = Command::new("git")
+                .args([
+                    "grep",
+                    "-q",
+                    "-e",
+                    "hunter2xyz",
+                    "-e",
+                    "ABCDEFGH1234",
+                    "-e",
+                    "abcdefgh",
+                    "HEAD",
+                ])
+                .current_dir(d)
+                .env_clear()
+                .envs(base_env(&self.home))
+                .output()
+                .unwrap();
             // HEAD yoksa (hiç commit) rc 128, bulunamadı rc 1; bulundu rc 0
             assert_ne!(o.status.code(), Some(0), "commit edilen içerikte sır kaldı");
         }
@@ -231,7 +313,12 @@ struct Scn {
     vis: HashMap<String, String>,
 }
 
-fn py_run(w: &World, cfg: &serde_json::Value, state: &serde_json::Value, s: &Scn) -> serde_json::Value {
+fn py_run(
+    w: &World,
+    cfg: &serde_json::Value,
+    state: &serde_json::Value,
+    s: &Scn,
+) -> serde_json::Value {
     let input = serde_json::json!({
         "repo_dir": w.home.join("repo").to_str().unwrap(), "host": HOST,
         "reviews": [w.home.join("stw/reviewer").to_str().unwrap(), w.home.join("stw/default").to_str().unwrap()],
@@ -249,9 +336,17 @@ fn py_run(w: &World, cfg: &serde_json::Value, state: &serde_json::Value, s: &Scn
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    ch.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+    ch.stdin
+        .take()
+        .unwrap()
+        .write_all(input.to_string().as_bytes())
+        .unwrap();
     let o = ch.wait_with_output().unwrap();
-    assert!(o.status.success(), "python: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     serde_json::from_slice(&o.stdout).unwrap()
 }
 
@@ -264,10 +359,21 @@ struct FakeSys {
 }
 
 impl Sys for FakeSys {
-    fn run(&self, argv: &[String], cwd: Option<&Path>, env: &[(String, String)], t: u64, merge: bool) -> (i32, String) {
+    fn run(
+        &self,
+        argv: &[String],
+        cwd: Option<&Path>,
+        env: &[(String, String)],
+        t: u64,
+        merge: bool,
+    ) -> (i32, String) {
         self.calls.lock().unwrap().push(argv.to_vec());
         if argv[0] == "gh" || argv[0] == "glab" {
-            let v = self.vis.get(&format!("{}:{}", argv[0], argv[3])).cloned().unwrap_or_else(|| "private".into());
+            let v = self
+                .vis
+                .get(&format!("{}:{}", argv[0], argv[3]))
+                .cloned()
+                .unwrap_or_else(|| "private".into());
             if v == "fail" {
                 return (1, String::new());
             }
@@ -277,7 +383,10 @@ impl Sys for FakeSys {
         if argv.len() == 3 && argv[..3] == ["git", "remote", "-v"] {
             for (k, host) in [("gh", "github.com"), ("gl", "gitlab.com")] {
                 for g in ["claude", "codex"] {
-                    out = out.replace(&format!("{}/{k}-{g}.git", self.remotes.display()), &format!("https://{host}/test/{g}"));
+                    out = out.replace(
+                        &format!("{}/{k}-{g}.git", self.remotes.display()),
+                        &format!("https://{host}/test/{g}"),
+                    );
                 }
             }
         }
@@ -291,24 +400,63 @@ struct Stub {
 }
 
 impl Hooks for Stub {
-    fn stage_dumps(&self, _s: &str, _st: &mut IndexMap<String, String>) -> Result<Json, Unsupported> {
+    fn stage_dumps(
+        &self,
+        _s: &str,
+        _st: &mut IndexMap<String, String>,
+    ) -> Result<Json, Unsupported> {
         self.dump.clone().ok_or(Unsupported)
     }
     fn raw_to_remote(&self, _r: &str) -> Result<String, Unsupported> {
         Ok(String::new())
     }
-    fn upload_files(&self, _r: &str, files: &[(String, String)]) -> Result<IndexMap<String, String>, Unsupported> {
+    fn upload_files(
+        &self,
+        _r: &str,
+        files: &[(String, String)],
+    ) -> Result<IndexMap<String, String>, Unsupported> {
         assert!(self.upload);
-        Ok(files.iter().filter(|(s, _)| s.contains("copilot")).map(|(s, _)| (s.clone(), "rc=1 boom".to_string())).collect())
+        Ok(files
+            .iter()
+            .filter(|(s, _)| s.contains("copilot"))
+            .map(|(s, _)| (s.clone(), "rc=1 boom".to_string()))
+            .collect())
     }
 }
 
-fn rs_run(w: &World, cfg: &serde_json::Value, state: &mut Json, s: &Scn) -> Result<serde_json::Value, Unsupported> {
-    let sys = FakeSys { inner: RealSys { base_env: Some(base_env(&w.home)) }, remotes: w.remotes.clone(), vis: s.vis.clone(), calls: Mutex::new(vec![]) };
-    let hooks = Stub { dump: s.dump.as_ref().map(|d| Json::parse(&d.to_string()).unwrap()), upload: s.upload };
+fn rs_run(
+    w: &World,
+    cfg: &serde_json::Value,
+    state: &mut Json,
+    s: &Scn,
+) -> Result<serde_json::Value, Unsupported> {
+    let sys = FakeSys {
+        inner: RealSys {
+            base_env: Some(base_env(&w.home)),
+        },
+        remotes: w.remotes.clone(),
+        vis: s.vis.clone(),
+        calls: Mutex::new(vec![]),
+    };
+    let hooks = Stub {
+        dump: s
+            .dump
+            .as_ref()
+            .map(|d| Json::parse(&d.to_string()).unwrap()),
+        upload: s.upload,
+    };
     let env = w.env();
-    let ctx = Ctx { sys: &sys, hooks: &hooks, env: &env };
-    let r = run_chat_backup(&ctx, &Json::parse(&cfg.to_string()).unwrap(), s.apply, state)?;
+    let ctx = Ctx {
+        sys: &sys,
+        hooks: &hooks,
+        env: &env,
+    };
+    let r = run_chat_backup(
+        &ctx,
+        &Json::parse(&cfg.to_string()).unwrap(),
+        s.apply,
+        state,
+    )?;
     Ok(serde_json::from_str(&r.to_compact()).unwrap())
 }
 
@@ -326,7 +474,13 @@ impl Pair {
         let t = tempfile::tempdir().unwrap();
         let py = World::new(&t.path().join("py"));
         let rs = World::new(&t.path().join("rs"));
-        Pair { _t: t, py, rs, py_state: serde_json::json!({}), rs_state: Json::parse("{}").unwrap() }
+        Pair {
+            _t: t,
+            py,
+            rs,
+            py_state: serde_json::json!({}),
+            rs_state: Json::parse("{}").unwrap(),
+        }
     }
 
     fn both(&self, f: impl Fn(&World)) {
@@ -340,14 +494,23 @@ impl Pair {
         let rc = self.rs.cfg(extra_cfg);
         let pr = py_run(&self.py, &pc, &self.py_state, s);
         self.py_state = pr["state"].clone();
-        let rr = rs_run(&self.rs, &rc, &mut self.rs_state, s).unwrap_or_else(|_| panic!("{name}: Rust Unsupported"));
-        let pres = serde_json::from_str::<serde_json::Value>(&self.py.norm(&pr["res"].to_string())).unwrap();
-        let rres = serde_json::from_str::<serde_json::Value>(&self.rs.norm(&rr.to_string())).unwrap();
+        let rr = rs_run(&self.rs, &rc, &mut self.rs_state, s)
+            .unwrap_or_else(|_| panic!("{name}: Rust Unsupported"));
+        let pres = serde_json::from_str::<serde_json::Value>(&self.py.norm(&pr["res"].to_string()))
+            .unwrap();
+        let rres =
+            serde_json::from_str::<serde_json::Value>(&self.rs.norm(&rr.to_string())).unwrap();
         assert_eq!(rres, pres, "{name}: sonuç");
-        let rst: serde_json::Value = serde_json::from_str(&self.rs.norm(&self.rs_state.to_compact())).unwrap();
-        let pst: serde_json::Value = serde_json::from_str(&self.py.norm(&self.py_state.to_string())).unwrap();
+        let rst: serde_json::Value =
+            serde_json::from_str(&self.rs.norm(&self.rs_state.to_compact())).unwrap();
+        let pst: serde_json::Value =
+            serde_json::from_str(&self.py.norm(&self.py_state.to_string())).unwrap();
         assert_eq!(rst, pst, "{name}: durum");
-        assert_eq!(self.rs.snapshot(), self.py.snapshot(), "{name}: repo anlık görüntüsü");
+        assert_eq!(
+            self.rs.snapshot(),
+            self.py.snapshot(),
+            "{name}: repo anlık görüntüsü"
+        );
         self.py.secrets_absent();
         self.rs.secrets_absent();
         pres
@@ -355,7 +518,11 @@ impl Pair {
 }
 
 fn apply() -> Scn {
-    Scn { apply: true, dump: Some(serde_json::json!({"dumped": 2, "skipped": 1, "errors": [], "files": 3})), ..Default::default() }
+    Scn {
+        apply: true,
+        dump: Some(serde_json::json!({"dumped": 2, "skipped": 1, "errors": [], "files": 3})),
+        ..Default::default()
+    }
 }
 
 #[test]
@@ -367,7 +534,12 @@ fn full_sequence_parity() {
     assert!(r1["written"].as_u64().unwrap() > 10);
     assert!(r1["redacted"].as_u64().unwrap() >= 3);
     let msg = r1["msg"].as_str().unwrap();
-    assert!(msg.contains("db dökümü 2 db/3 dosya") && msg.contains("FileExistsError") && msg.contains("ATLANDI"), "{msg}");
+    assert!(
+        msg.contains("db dökümü 2 db/3 dosya")
+            && msg.contains("FileExistsError")
+            && msg.contains("ATLANDI"),
+        "{msg}"
+    );
     // gün başına ayrı commit
     let log = git_in(&p.rs.claude, &p.rs.home, &["log", "--format=%aI|%s"]);
     assert!(log.matches("sohbet yedegi").count() >= 4, "{log}");
@@ -375,20 +547,50 @@ fn full_sequence_parity() {
     // idempotent ikinci koşu: yeni commit yok
     let n1 = git_in(&p.rs.claude, &p.rs.home, &["rev-list", "--count", "HEAD"]);
     let r2 = p.step("ikinci koşu", serde_json::json!({}), &a);
-    assert_eq!(git_in(&p.rs.claude, &p.rs.home, &["rev-list", "--count", "HEAD"]), n1);
+    assert_eq!(
+        git_in(&p.rs.claude, &p.rs.home, &["rev-list", "--count", "HEAD"]),
+        n1
+    );
     assert_eq!(r2["ok"], true);
     // dosya büyüdü: .part000'a bölünür, bütün dosya silinir
-    let big = format!("{{\"text\":\"{}\"}} password=hunter2xyz sk-ant-api03-ABCDEFGH12345678\n", "a".repeat(2 * 1024 * 1024));
-    p.both(|w| w.put(".claude/projects/-p1/s1.jsonl", big.as_bytes(), T0 + 7 * DAY));
+    let big = format!(
+        "{{\"text\":\"{}\"}} password=hunter2xyz sk-ant-api03-ABCDEFGH12345678\n",
+        "a".repeat(2 * 1024 * 1024)
+    );
+    p.both(|w| {
+        w.put(
+            ".claude/projects/-p1/s1.jsonl",
+            big.as_bytes(),
+            T0 + 7 * DAY,
+        )
+    });
     let r3 = p.step("büyüdü", serde_json::json!({}), &a);
     assert_eq!(r3["ok"], true, "{r3}");
     let ls = git_in(&p.rs.claude, &p.rs.home, &["ls-files"]);
-    assert!(ls.contains("local/claude-projects/-p1/s1.jsonl.part000") && !ls.lines().any(|l| l == "local/claude-projects/-p1/s1.jsonl"), "{ls}");
+    assert!(
+        ls.contains("local/claude-projects/-p1/s1.jsonl.part000")
+            && !ls
+                .lines()
+                .any(|l| l == "local/claude-projects/-p1/s1.jsonl"),
+        "{ls}"
+    );
     // küçüldü: parça silinir, bütün dosya geri gelir
-    p.both(|w| w.put(".claude/projects/-p1/s1.jsonl", b"{\"k\":1}\n", T0 + 8 * DAY));
+    p.both(|w| {
+        w.put(
+            ".claude/projects/-p1/s1.jsonl",
+            b"{\"k\":1}\n",
+            T0 + 8 * DAY,
+        )
+    });
     p.step("küçüldü", serde_json::json!({}), &a);
     let ls = git_in(&p.rs.claude, &p.rs.home, &["ls-files"]);
-    assert!(!ls.contains(".part000") && ls.lines().any(|l| l == "local/claude-projects/-p1/s1.jsonl"), "{ls}");
+    assert!(
+        !ls.contains(".part000")
+            && ls
+                .lines()
+                .any(|l| l == "local/claude-projects/-p1/s1.jsonl"),
+        "{ls}"
+    );
     // yeniden hiçbir şey yok
     p.step("son noop", serde_json::json!({}), &a);
     // maske sürümü eski: tüm kaynaklar yeniden maskelenir, repo değişmez
@@ -408,10 +610,20 @@ fn full_sequence_parity() {
 #[test]
 fn plan_mode_parity() {
     let mut p = Pair::new();
-    let r = p.step("plan", serde_json::json!({}), &Scn { apply: false, ..Default::default() });
+    let r = p.step(
+        "plan",
+        serde_json::json!({}),
+        &Scn {
+            apply: false,
+            ..Default::default()
+        },
+    );
     assert_eq!(r["applied"], false);
     assert!(r["msg"].as_str().unwrap().starts_with("plan: "), "{r}");
-    assert!(r["msg"].as_str().unwrap().contains("repo'suz atlanacak: ['gemini']"));
+    assert!(r["msg"]
+        .as_str()
+        .unwrap()
+        .contains("repo'suz atlanacak: ['gemini']"));
 }
 
 #[test]
@@ -420,20 +632,44 @@ fn private_check_failures() {
     let mut vis = HashMap::new();
     vis.insert("gh:test/claude".to_string(), "public".to_string());
     vis.insert("gh:test/codex".to_string(), "public".to_string());
-    let r = p.step("claude public", serde_json::json!({}), &Scn { vis, ..apply() });
+    let r = p.step(
+        "claude public",
+        serde_json::json!({}),
+        &Scn { vis, ..apply() },
+    );
     assert_eq!(r["ok"], false);
-    assert!(r["msg"].as_str().unwrap().contains("private doğrulanamadı: origin (görünürlük public)"), "{r}");
+    assert!(
+        r["msg"]
+            .as_str()
+            .unwrap()
+            .contains("private doğrulanamadı: origin (görünürlük public)"),
+        "{r}"
+    );
     let mut vis = HashMap::new();
     vis.insert("gh:test/claude".to_string(), "fail".to_string());
     vis.insert("gh:test/codex".to_string(), "fail".to_string());
-    let r = p.step("sorgu başarısız", serde_json::json!({}), &Scn { vis, ..apply() });
-    assert!(r["msg"].as_str().unwrap().contains("ağı ve girişi denetle"), "{r}");
+    let r = p.step(
+        "sorgu başarısız",
+        serde_json::json!({}),
+        &Scn { vis, ..apply() },
+    );
+    assert!(
+        r["msg"].as_str().unwrap().contains("ağı ve girişi denetle"),
+        "{r}"
+    );
     // yalnız codex doğrulanamaz: claude yazılır, codex ATLANDI uyarısı
     let mut vis = HashMap::new();
     vis.insert("glab:test/codex".to_string(), "fail".to_string());
-    let r = p.step("codex doğrulanamadı", serde_json::json!({}), &Scn { vis, ..apply() });
+    let r = p.step(
+        "codex doğrulanamadı",
+        serde_json::json!({}),
+        &Scn { vis, ..apply() },
+    );
     assert_eq!(r["ok"], true);
-    assert!(r["msg"].as_str().unwrap().contains("codex grubu ATLANDI"), "{r}");
+    assert!(
+        r["msg"].as_str().unwrap().contains("codex grubu ATLANDI"),
+        "{r}"
+    );
 }
 
 #[test]
@@ -452,8 +688,17 @@ fn push_rejected_then_retry() {
     p.both(|w| hook(w, true));
     let r = p.step("push reddedildi", serde_json::json!({}), &apply());
     assert_eq!(r["ok"], false);
-    assert!(r["msg"].as_str().unwrap().contains("claude push gitlab:"), "{r}");
-    assert!(p.rs_state.get("chat_backup").and_then(|c| c.get("manifest")).is_none(), "manifest yazılmamalı");
+    assert!(
+        r["msg"].as_str().unwrap().contains("claude push gitlab:"),
+        "{r}"
+    );
+    assert!(
+        p.rs_state
+            .get("chat_backup")
+            .and_then(|c| c.get("manifest"))
+            .is_none(),
+        "manifest yazılmamalı"
+    );
     p.both(|w| hook(w, false));
     let r = p.step("yeniden dene", serde_json::json!({}), &apply());
     assert_eq!(r["ok"], true, "{r}");
@@ -464,14 +709,23 @@ fn dump_error_and_raw_upload() {
     let mut p = Pair::new();
     let s = Scn {
         apply: true,
-        dump: Some(serde_json::json!({"dumped": 0, "skipped": 0, "errors": ["x.db: OperationalError: kilitli"], "files": 0})),
+        dump: Some(
+            serde_json::json!({"dumped": 0, "skipped": 0, "errors": ["x.db: OperationalError: kilitli"], "files": 0}),
+        ),
         upload: true,
         ..Default::default()
     };
-    let r = p.step("döküm hatası + ham yükleme", serde_json::json!({"raw_remote": "gdrive:chat-raw"}), &s);
+    let r = p.step(
+        "döküm hatası + ham yükleme",
+        serde_json::json!({"raw_remote": "gdrive:chat-raw"}),
+        &s,
+    );
     assert_eq!(r["ok"], false);
     let m = r["msg"].as_str().unwrap();
-    assert!(m.contains("DÖKÜM HATASI x.db") && m.contains("ham yedeğe yüklenemedi"), "{m}");
+    assert!(
+        m.contains("DÖKÜM HATASI x.db") && m.contains("ham yedeğe yüklenemedi"),
+        "{m}"
+    );
     // raw_remote boş: veritabanları uyarı verir
     let mut q = Pair::new();
     let r = q.step("ham yok", serde_json::json!({}), &apply());
@@ -481,9 +735,16 @@ fn dump_error_and_raw_upload() {
 #[test]
 fn repo_size_limit_and_no_local() {
     let mut p = Pair::new();
-    let r = p.step("boyut sınırı", serde_json::json!({"max_repo_mb": 0.0001}), &apply());
+    let r = p.step(
+        "boyut sınırı",
+        serde_json::json!({"max_repo_mb": 0.0001}),
+        &apply(),
+    );
     assert_eq!(r["ok"], false);
-    assert!(r["msg"].as_str().unwrap().contains("sınır 0.0001 MB"), "{r}");
+    assert!(
+        r["msg"].as_str().unwrap().contains("sınır 0.0001 MB"),
+        "{r}"
+    );
     let r = p.step("local yok", serde_json::json!({"sources": []}), &apply());
     assert_eq!(r["msg"], "kaynak listesinde 'local' yok");
 }
@@ -493,20 +754,40 @@ fn default_hooks_refuse_network_paths() {
     set_tz();
     let t = tempfile::tempdir().unwrap();
     let w = World::new(t.path());
-    let sys = FakeSys { inner: RealSys { base_env: Some(base_env(&w.home)) }, remotes: w.remotes.clone(), vis: HashMap::new(), calls: Mutex::new(vec![]) };
+    let sys = FakeSys {
+        inner: RealSys {
+            base_env: Some(base_env(&w.home)),
+        },
+        remotes: w.remotes.clone(),
+        vis: HashMap::new(),
+        calls: Mutex::new(vec![]),
+    };
     let env = w.env();
-    let ctx = Ctx { sys: &sys, hooks: &NoHooks, env: &env };
+    let ctx = Ctx {
+        sys: &sys,
+        hooks: &NoHooks,
+        env: &env,
+    };
     // varsayılan: db dökümü gerekir -> Unsupported
     let mut st = Json::parse("{}").unwrap();
     let cfg = Json::parse(&w.cfg(serde_json::json!({})).to_string()).unwrap();
     assert!(run_chat_backup(&ctx, &cfg, true, &mut st).is_err());
     // uzak çekme ayarlı -> Unsupported
-    let cfg = Json::parse(&w.cfg(serde_json::json!({"dump_db": "off", "remote_pull": {"yuhem": "shell_yuhem"}})).to_string()).unwrap();
+    let cfg = Json::parse(
+        &w.cfg(serde_json::json!({"dump_db": "off", "remote_pull": {"yuhem": "shell_yuhem"}}))
+            .to_string(),
+    )
+    .unwrap();
     assert!(run_chat_backup(&ctx, &cfg, true, &mut st).is_err());
     // dump kapalı, uzak yok: koşar (bu bir ağ/repo yazan koşudur; yalnız geçici dünyada)
     let cfg = Json::parse(&w.cfg(serde_json::json!({"dump_db": "off"})).to_string()).unwrap();
     let r = run_chat_backup(&ctx, &cfg, true, &mut st).unwrap();
     assert_eq!(r.get("ok"), Some(&Json::Bool(true)));
     // sembolik gerçek gh/glab çağrısı olmadı
-    assert!(sys.calls.lock().unwrap().iter().all(|c| c[0] == "git" || c[0] == "gh" || c[0] == "glab"));
+    assert!(sys
+        .calls
+        .lock()
+        .unwrap()
+        .iter()
+        .all(|c| c[0] == "git" || c[0] == "gh" || c[0] == "glab"));
 }
