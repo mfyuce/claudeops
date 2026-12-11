@@ -4255,3 +4255,8 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: `parity_write` ~150 vektör (V1, V4 POST, V8, V9) Python `web_agents.handle_post` ile durum+gövde+ops günlüğü+defter baytı eşit. `real_ops` 6 test özel soketle: `foo` ölür `foobar` kalır, ön ek/olmayan/boş/belirsiz/yarış = kill yok, maskeli pane'e send yok.
 - Sınır: gövdenin JSON nesnesi olması web.py 400 katmanında (burada yok); `provider.prepare_input` (ucli için kimlik dönüşümü varsayıldı, bağda doğrula); `RealAgentOps` canlıda `RealHost` ister (copsd bağı).
 - Sıradaki: A2 `start` (`reserve_child` + `apply_start` fresh/hidden/cli_opts, V10-V16); A3 #526 cevabına bağlı.
+
+## 12 Ara (devamı 8): `cops-ep-agents` A2 start
+- `start.rs`: `plan_start(ctx, &dyn StartOps, caller, body)` §1.3 sırası, effort, üst kuralları, `reserve_child` (kilit spawn kilidinden önce bırakılır), `cli_opts` V16, başarısızlık V15. `RealAgentOps` `StartOps` uygular: açılış tek yoldan `apply_start`; `cli_opts` `ucli_opts::validate_opts` ile doğrulanır; `register`/`forget` `Instances` (`origin=agent`); `parent_lookup` yoksa 409; adı çalışan oturum açılmaz. Parite `parity_start` 259 vektör (V1, V10-V16), `real_start` 6 test (özel soket, sahte Host).
+- **ENGEL (gerçek açılış çalışmaz):** `cops-ep-session::real_host::request_of` `cli_opts != None` reddeder, `Host::mark_started` `cli_opts` taşımaz ⇒ `RealAgentOps::start` `RealHost` üstünde 502 (kapalı yön). Çözüm cops-ep-session'da: `cli_opts` ayrıştırma + `mark_started`a taşıma. Sıradaki iş bu.
+- Diğer: `Proc` `permission_mode` taşımaz (üst bilgisi `with_parent_lookup`ta bağda); `with_emit_child` bağda (TBD#349); `archive_session_files` portlanmadı; Python `start_begin/end` olayları yok. Soru TBD#527 (ask_edit+edit Python'da 502).

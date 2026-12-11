@@ -3,7 +3,7 @@
 //! Dış olgular [`AgentsEnv`]den gelir (gerçek uygulama [`real_env::RealAgentsEnv`]); planlayıcılar yanıtı ([`Reply`]:
 //! gövde + durum) Python ile bayt eşit üretir (`cops_ep_state::pyjson::dumps`, anahtar sırası dahil).
 //!
-//! Kapsam DIŞI (A1-A3): `start/send/stop`, `parent_closed`, reaper. Bağ YOK: rota/copsd yok.
+//! Kapsam DIŞI (A3): `parent_closed`, reaper (A1: `send/stop` [`write`]; A2: `start` [`start`]). Bağ YOK: rota/copsd yok.
 //!
 //! Bilinen sınırlar (gizlenmez):
 //! - Python'da yakalanmayan istisna (ör. `last_input_at` listeyse `TypeError`, `created` sayısal olmayan dizgeyse
@@ -23,9 +23,11 @@ use std::collections::HashSet;
 pub mod ask;
 pub mod real_env;
 pub mod real_ops;
+pub mod start;
 pub mod write;
 
 pub use ask::Question;
+pub use start::{plan_start, ParentSession, StartFail, StartOps};
 pub use write::{dispatch_post, fold_text, plan_send, plan_stop, AgentOps, StopErr};
 
 /// `/api/agents/*` kapalıyken her uç.
@@ -262,15 +264,17 @@ pub(crate) fn child_for_py(
 
 // -- planlayıcılar ------------------------------------------------------------------------------------------------
 
-/// `GET /api/agents/models`: `{ok, models:[{id, service, efforts[, startable:false, reason]}]}`. Evren canlı modelleri +
-/// anahtarı girili hizmetlerin modelleri (anahtarsız hizmet listelenmez); yinelenen model kimliğinde ilki.
-pub fn plan_models(ctx: &Ctx<'_>) -> Reply {
-    let env = ctx.env;
-    let settings = env.settings();
-    if !settings.ucli_agents_enabled() {
-        return err(DISABLED, 403);
-    }
-    let mut out: Vec<Json> = Vec::new();
+/// `models_catalog` satırı (start_block hariç).
+pub(crate) struct CatalogEntry {
+    pub id: String,
+    pub service: String,
+    pub efforts: Vec<String>,
+}
+
+/// `models_catalog` (start_block'suz): Evren canlı modelleri + anahtarı girili hizmetlerin modelleri; anahtarsız hizmet
+/// listelenmez; yinelenen model kimliğinde ilki.
+pub(crate) fn catalog(env: &dyn AgentsEnv, settings: &Settings) -> Vec<CatalogEntry> {
+    let mut out: Vec<CatalogEntry> = Vec::new();
     let mut seen: HashSet<String> = HashSet::new();
     for svc in settings.ucli_services() {
         let ids = if svc.id == "evren" {
@@ -284,23 +288,37 @@ pub fn plan_models(ctx: &Ctx<'_>) -> Reply {
             if m.is_empty() || !seen.insert(m.clone()) {
                 continue;
             }
-            let mut row = Map::new();
-            row.insert("id".into(), Json::from(m.clone()));
-            row.insert("service".into(), Json::from(svc.id.clone()));
-            row.insert(
-                "efforts".into(),
-                Json::Array(
-                    efforts_for(&settings, &svc.id, &m)
-                        .into_iter()
-                        .map(Json::from)
-                        .collect(),
-                ),
-            );
-            for (k, v) in env.start_block(&settings, &svc.id, &m) {
-                row.insert(k, v);
-            }
-            out.push(Json::Object(row));
+            out.push(CatalogEntry {
+                efforts: efforts_for(settings, &svc.id, &m),
+                id: m,
+                service: svc.id.clone(),
+            });
         }
+    }
+    out
+}
+
+/// `GET /api/agents/models`: `{ok, models:[{id, service, efforts[, startable:false, reason]}]}`. Evren canlı modelleri +
+/// anahtarı girili hizmetlerin modelleri (anahtarsız hizmet listelenmez); yinelenen model kimliğinde ilki.
+pub fn plan_models(ctx: &Ctx<'_>) -> Reply {
+    let env = ctx.env;
+    let settings = env.settings();
+    if !settings.ucli_agents_enabled() {
+        return err(DISABLED, 403);
+    }
+    let mut out: Vec<Json> = Vec::new();
+    for e in catalog(env, &settings) {
+        let mut row = Map::new();
+        row.insert("id".into(), Json::from(e.id.clone()));
+        row.insert("service".into(), Json::from(e.service.clone()));
+        row.insert(
+            "efforts".into(),
+            Json::Array(e.efforts.iter().cloned().map(Json::from).collect()),
+        );
+        for (k, v) in env.start_block(&settings, &e.service, &e.id) {
+            row.insert(k, v);
+        }
+        out.push(Json::Object(row));
     }
     Reply {
         body: obj(vec![("ok", Json::Bool(true)), ("models", Json::Array(out))]),

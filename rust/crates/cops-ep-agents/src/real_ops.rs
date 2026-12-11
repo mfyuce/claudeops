@@ -6,14 +6,22 @@
 //! * `send` = Python `_term_input(exact=True, auto=True)`: tam ad, tmux destekli, oturum var, (isteğe bağlı) açık diyalog
 //!   reddi, `MaskGuard::RefuseMasked` ile `send_text` (maskeli/bilinmeyen pane'e GÖNDERME). Metin argv'ye girmez.
 
+use crate::start::{ParentSession, StartFail, StartOps};
 use crate::write::{AgentOps, StopErr};
-use cops_ep_session::{apply_stop, Call, Host, Plan, Proc};
-use cops_state::Json;
+use cops_ep_session::{apply_start, apply_stop, Call, Host, Plan, Proc};
+use cops_providers::settings::Settings;
+use cops_providers::ucli_opts;
+use cops_state::instances::{Instances, Launch, NewInstance};
+use cops_state::{Json, StateDocs};
 use cops_tmux::{MaskGuard, Tmux, TmuxError};
 use std::time::Duration;
 
 type DialogFn<'a> = Box<dyn Fn(&Proc) -> String + 'a>;
 type NotifyFn<'a> = Box<dyn Fn() + 'a>;
+type ParentFn<'a> = Box<dyn Fn(&str) -> Option<ParentSession> + 'a>;
+type EmitFn<'a> = Box<dyn Fn(&str, &str) -> Result<(), String> + 'a>;
+type SettingsFn<'a> = Box<dyn Fn() -> Settings + 'a>;
+type DiagFn<'a> = Box<dyn Fn(&str, &[(&str, String)]) + 'a>;
 
 pub struct RealAgentOps<'a> {
     host: &'a dyn Host,
@@ -21,6 +29,13 @@ pub struct RealAgentOps<'a> {
     settle: Duration,
     open_dialog: Option<DialogFn<'a>>,
     notify: Option<NotifyFn<'a>>,
+    // -- A2 (start) --
+    parent_lookup: Option<ParentFn<'a>>,
+    emit_child: Option<EmitFn<'a>>,
+    settings: Option<SettingsFn<'a>>,
+    diag: Option<DiagFn<'a>>,
+    docs: Option<&'a StateDocs>,
+    display: String,
 }
 
 impl<'a> RealAgentOps<'a> {
@@ -32,7 +47,51 @@ impl<'a> RealAgentOps<'a> {
             settle: Duration::ZERO,
             open_dialog: None,
             notify: None,
+            parent_lookup: None,
+            emit_child: None,
+            settings: None,
+            diag: None,
+            docs: None,
+            display: String::new(),
         }
+    }
+
+    /// `ops.sessions()` içinden üst oturum kaydı (`cli`, `permission_mode`, `cwd`, `pid`). `Proc` izin kipini taşımaz,
+    /// bu yüzden çağıran (copsd bağı) verir; verilmezse HİÇBİR üst bulunmaz ve `start` 409 döner (kapalı yön).
+    pub fn with_parent_lookup(mut self, f: impl Fn(&str) -> Option<ParentSession> + 'a) -> Self {
+        self.parent_lookup = Some(Box::new(f));
+        self
+    }
+
+    /// `authz.emit_child("", parent, child)` (sahiplik üst -> çocuk; çok kullanıcıda kimliksiz spawn reddi burada).
+    /// Verilmezse yok sayılır (çekirdek OSS: yetkilendirici kurulu değil).
+    pub fn with_emit_child(mut self, f: impl Fn(&str, &str) -> Result<(), String> + 'a) -> Self {
+        self.emit_child = Some(Box::new(f));
+        self
+    }
+
+    /// `load_settings()` (çocuğun `cli_opts` doğrulaması için). Verilmezse varsayılan ayarlar.
+    pub fn with_settings(mut self, f: impl Fn() -> Settings + 'a) -> Self {
+        self.settings = Some(Box::new(f));
+        self
+    }
+
+    /// `diag_log(event, **fields)` (kimlik bilgisi taşımaz).
+    pub fn with_diag(mut self, f: impl Fn(&str, &[(&str, String)]) + 'a) -> Self {
+        self.diag = Some(Box::new(f));
+        self
+    }
+
+    /// Instance kayıtları (`register`/`forget`; `origin=agent`). Verilmezse `register` hata verir (kapalı yön).
+    pub fn with_instances(mut self, docs: &'a StateDocs) -> Self {
+        self.docs = Some(docs);
+        self
+    }
+
+    /// `detect_display()` (spawn çağrısına geçer).
+    pub fn with_display(mut self, display: impl Into<String>) -> Self {
+        self.display = display.into();
+        self
     }
 
     /// Metinle Enter arası bekleme (`provider.input_settle_delay()`).
@@ -137,6 +196,139 @@ impl AgentOps for RealAgentOps<'_> {
     fn notify_status_changed(&self) {
         if let Some(f) = &self.notify {
             f();
+        }
+    }
+
+    fn as_start(&self) -> Option<&dyn StartOps> {
+        Some(self)
+    }
+}
+
+/// `Value` -> `Py` (cli_opts değerleri JSON ile aynı biçimde yazılır).
+fn py_of(v: &serde_json::Value) -> cops_providers::pyjson::Py {
+    cops_providers::pyjson::Py::parse(&v.to_string()).unwrap_or(cops_providers::pyjson::Py::Null)
+}
+
+impl StartOps for RealAgentOps<'_> {
+    fn parent_session(&self, name: &str) -> Option<ParentSession> {
+        self.parent_lookup.as_ref().and_then(|f| f(name))
+    }
+
+    fn name_taken(&self, name: &str) -> bool {
+        self.host.registered(name) || self.host.scan().iter().any(|p| p.name == name)
+    }
+
+    fn emit_child(&self, parent: &str, name: &str) -> Result<(), String> {
+        match &self.emit_child {
+            Some(f) => f(parent, name),
+            None => Ok(()),
+        }
+    }
+
+    fn register(
+        &self,
+        name: &str,
+        cwd: &str,
+        model: &str,
+        permission_mode: &str,
+        effort: &str,
+    ) -> Result<(), String> {
+        let docs = self.docs.ok_or_else(|| "InstancesUnwired".to_string())?;
+        let new = NewInstance {
+            blueprint: None,
+            cwd: cwd.into(),
+            origin: "agent".into(),
+            created_at: None,
+            launch: Launch {
+                cli: "ucli".into(),
+                model: model.into(),
+                permission_mode: permission_mode.into(),
+                effort: effort.into(),
+                cli_opts: Default::default(),
+            },
+        };
+        Instances::new(docs)
+            .record(name, &new)
+            .map(|_| ())
+            .map_err(|_| "InstancesError".to_string())
+    }
+
+    fn forget(&self, name: &str) -> Result<(), String> {
+        let docs = self.docs.ok_or_else(|| "InstancesUnwired".to_string())?;
+        Instances::new(docs)
+            .forget(name)
+            .map(|_| ())
+            .map_err(|_| "InstancesError".to_string())
+    }
+
+    /// `web._start(name, fresh=True, cli="ucli", hidden=True, cli_opts=...)`: `cli_opts` doğrulanır (`validate_cli_opts`),
+    /// açılış TEK yoldan: `apply_start` (kilit, spawn, bekleme, erken ölüm; `GuardLock` burada, kayıt kilidi dışarıda).
+    fn start(
+        &self,
+        name: &str,
+        cwd: &str,
+        model: &str,
+        permission_mode: &str,
+        effort: &str,
+        cli_opts: &[(String, cops_providers::pyjson::Py)],
+    ) -> Result<(), StartFail> {
+        if self.host.scan().iter().any(|p| p.name == name) {
+            return Err(StartFail::Error(format!("already_running: {name}")));
+        }
+        let raw = serde_json::Value::Object(
+            cli_opts
+                .iter()
+                .map(|(k, v)| (k.clone(), v.to_value()))
+                .collect(),
+        );
+        let settings = self
+            .settings
+            .as_ref()
+            .map_or_else(|| Settings::from_json(""), |f| f());
+        let clean = ucli_opts::validate_opts(&raw, &settings, &|| {
+            Err("exec_toolchain bu yolda desteklenmiyor".to_string())
+        })
+        .map_err(StartFail::Error)?;
+        let opts_text = if clean.is_empty() {
+            "None".to_string()
+        } else {
+            py_of(&serde_json::Value::Object(clean)).py_repr()
+        };
+        let kv = |k: &str, v: &str| (k.to_string(), v.to_string());
+        let plan = Plan {
+            calls: vec![Call::Spawn(vec![
+                kv("name", name),
+                kv("cwd", cwd),
+                kv("model", model),
+                kv("display", &self.display),
+                kv("permission_mode", permission_mode),
+                kv("effort", effort),
+                kv("force_new", "True"),
+                kv("cli", "ucli"),
+                kv("hidden", "True"),
+                kv("cli_opts", &opts_text),
+            ])],
+            reply: Json::Null,
+            implemented: true,
+            undo: None,
+        };
+        let applied = apply_start(self.host, "tr", &plan, true);
+        if applied.reply.get("ok") == Some(&Json::Bool(true)) {
+            return Ok(());
+        }
+        Err(StartFail::Error(
+            applied
+                .reply
+                .get("error")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+        ))
+    }
+
+    fn diag(&self, event: &str, fields: &[(&str, String)]) {
+        if let Some(f) = &self.diag {
+            f(event, fields);
         }
     }
 }

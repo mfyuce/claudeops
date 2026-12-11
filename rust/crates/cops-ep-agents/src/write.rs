@@ -30,6 +30,10 @@ pub trait AgentOps {
     fn stop(&self, name: &str) -> Result<(), StopErr>;
     /// `web_ws.notify_status_changed()` (yalnız başarılı `/api/agents/*` POST'undan sonra).
     fn notify_status_changed(&self);
+    /// A2: `start` yeteneği. `None` = bu uygulayıcı oturum açamaz: `/api/agents/start` 501 (kapalı yön).
+    fn as_start(&self) -> Option<&dyn crate::start::StartOps> {
+        None
+    }
 }
 
 /// `ucli_agents.fold_text`: çok satırı tek satıra katlar; kontrol karakterleri boşluk; en çok 20000 karakter; `/`, `!`, `@`
@@ -145,7 +149,7 @@ fn stop_inner(
 }
 
 /// web.py `do_POST` `/api/agents/*` dalı: kimlik yoksa 401; ayar kapalıysa 403; `send`/`stop`; başarıda
-/// `notify_status_changed`. `start` A2'de (burada 501, Python'da çalışır: bağsız olduğu için gizlenmez); bilinmeyen yol 404.
+/// `notify_status_changed`. `start` A2'de ([`AgentOps::as_start`] yoksa 501, Python'da çalışır: bağsız olduğu için gizlenmez); bilinmeyen yol 404.
 pub fn dispatch_post(
     ctx: &Ctx<'_>,
     ops: &dyn AgentOps,
@@ -162,7 +166,10 @@ pub fn dispatch_post(
     let reply = match path {
         "/api/agents/send" => plan_send(ctx, ops, &caller, body),
         "/api/agents/stop" => plan_stop(ctx, ops, &caller, body),
-        "/api/agents/start" => err("not implemented (A2)", 501),
+        "/api/agents/start" => match ops.as_start() {
+            Some(s) => crate::start::plan_start(ctx, s, &caller, body),
+            None => err("not implemented (A2)", 501),
+        },
         _ => err("not found", 404),
     };
     if reply.status == 200 && reply.body.get("ok") == Some(&Json::Bool(true)) {
