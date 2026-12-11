@@ -328,6 +328,58 @@ impl UcliEnv for RealUcliEnv {
         out
     }
 
+    fn ask_root(&self) -> String {
+        self.paths.ucli_ask_root()
+    }
+
+    fn write_json(&self, path: &str, doc: &Json, mode: u32) -> Result<(), Raised> {
+        cops_state::fsutil::atomic_write_json(std::path::Path::new(path), doc, Some(mode))
+            .map_err(|e| Raised(cops_providers::real::oserr::class_name(&e).to_string()))
+    }
+
+    fn write_text(&self, path: &str, text: &str, mode: u32) -> Result<(), Raised> {
+        cops_state::fsutil::atomic_write_text(std::path::Path::new(path), text, Some(mode))
+            .map_err(|e| Raised(cops_providers::real::oserr::class_name(&e).to_string()))
+    }
+
+    fn make_dir(&self, path: &str, mode: u32) -> Result<(), Raised> {
+        use std::os::unix::fs::DirBuilderExt;
+        std::fs::DirBuilder::new()
+            .recursive(true)
+            .mode(mode)
+            .create(path)
+            .map_err(|e| Raised(cops_providers::real::oserr::class_name(&e).to_string()))
+    }
+
+    fn lock(&self, path: &str) -> Result<Box<dyn std::any::Any>, Raised> {
+        cops_state::fsutil::FileLock::acquire(std::path::Path::new(path))
+            .map(|l| Box::new(l) as Box<dyn std::any::Any>)
+            .map_err(|e| Raised(cops_providers::real::oserr::class_name(&e).to_string()))
+    }
+
+    fn audit_append(&self, line: &str) -> Result<(), Raised> {
+        use std::io::Write;
+        use std::os::unix::fs::OpenOptionsExt;
+        let root = self.paths.ucli_checks_root();
+        let map =
+            |e: std::io::Error| Raised(cops_providers::real::oserr::class_name(&e).to_string());
+        self.make_dir(&root, 0o700)?;
+        let mut f = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .custom_flags(libc::O_NOFOLLOW)
+            .mode(0o600)
+            .open(format!("{root}/audit.jsonl"))
+            .map_err(map)?;
+        f.write_all(format!("{line}\n").as_bytes()).map_err(map)
+    }
+
+    fn local_stamp(&self) -> String {
+        chrono::Local::now()
+            .format("%Y-%m-%dT%H:%M:%S%z")
+            .to_string()
+    }
+
     fn compare_files(&self, since: f64) -> Result<Vec<FileRow>, Raised> {
         let real = |p: &str| {
             std::fs::canonicalize(p)

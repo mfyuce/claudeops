@@ -1733,3 +1733,394 @@ fn slice2_vectors() -> Vec<V> {
     ));
     v
 }
+
+// -- dilim 2b: POST ask / checks-mode (yalnız yazılım hazırlığı) -------------------------------------------------------
+
+const PROBE_POST: &str = include_str!("probe_post.py");
+
+type PostOut = Result<(u16, String, Value), String>;
+
+fn norm_at(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find("\"at\": \"") {
+        out.push_str(&rest[..i + 7]);
+        let tail = &rest[i + 7..];
+        let j = tail.find('"').unwrap();
+        out.push('T');
+        rest = &tail[j..];
+    }
+    out + rest
+}
+
+fn snap_files(spec: &Value) -> Value {
+    let mut m = serde_json::Map::new();
+    for p in spec["watch"].as_array().into_iter().flatten() {
+        let p = p.as_str().unwrap();
+        m.insert(
+            p.to_string(),
+            std::fs::read_to_string(p).map_or(Value::Null, |t| Value::String(norm_at(&t))),
+        );
+    }
+    Value::Object(m)
+}
+
+fn rust_post(e: &Env, spec: &Value) -> Vec<PostOut> {
+    let net = Arc::new(FakeNet::default());
+    let env = rust_env(e, &net, spec);
+    spec["reqs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| {
+            let who = match r.get("principal") {
+                Some(p) => cops_ep_ucli::post::Caller {
+                    uid: p["uid"].as_str().unwrap().into(),
+                    ip: "127.0.0.1".into(),
+                },
+                None => cops_ep_ucli::post::Caller {
+                    uid: "owner".into(),
+                    ip: "127.0.0.1".into(),
+                },
+            };
+            let body = cops_providers::pyjson::Py::parse(&r["body"].to_string()).unwrap();
+            let reply =
+                cops_ep_ucli::post::dispatch_post(&env, r["path"].as_str().unwrap(), &body, &who)
+                    .expect("tanınan yol");
+            if reply.status == 500 {
+                return Err("raised".into());
+            }
+            Ok((
+                reply.status,
+                String::from_utf8(reply.body_bytes()).unwrap(),
+                snap_files(spec),
+            ))
+        })
+        .collect()
+}
+
+fn oracle_post(e: &Env, spec: &Value) -> Vec<PostOut> {
+    let py = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../py")
+        .canonicalize()
+        .unwrap();
+    let userbase = std::env::var_os("PYTHONUSERBASE")
+        .map(PathBuf::from)
+        .or_else(|| std::env::var_os("HOME").map(|h| PathBuf::from(h).join(".local")))
+        .unwrap_or_default();
+    let mut child = Command::new("python3")
+        .args([
+            "-B",
+            "-c",
+            &format!("import sys\nsys.path.insert(0, sys.argv[1])\n{PROBE_POST}"),
+        ])
+        .arg(py)
+        .env_clear()
+        .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+        .env("LANG", "C.UTF-8")
+        .env("HOME", e.root.join("home"))
+        .env("CLAUDEOPS_DIR", &e.state)
+        .env("CLAUDEOPS_EXTENSIONS", "")
+        .env("PYTHONUSERBASE", userbase)
+        .env("CLAUDEOPS_STORE_BACKEND", "files")
+        .current_dir(&e.root)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .expect("python3");
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(spec.to_string().as_bytes())
+        .unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert!(
+        o.status.success(),
+        "python hata:\n{}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let out: Vec<Value> = serde_json::from_slice(o.stdout.trim_ascii_end()).unwrap();
+    out.into_iter()
+        .map(|r| {
+            if r.get("raised").is_some() {
+                return Err("raised".into());
+            }
+            Ok((
+                r["s"].as_u64().unwrap() as u16,
+                r["b"].as_str().unwrap().to_string(),
+                r["files"].clone(),
+            ))
+        })
+        .collect()
+}
+
+fn post_vec(tag: &str, reqs: Value) -> V {
+    V {
+        tag: tag.into(),
+        spec: json!({
+            "reqs": reqs,
+            "instances": {"s1": {"cwd": "@ROOT@/work", "cli_opts": {"ucli_checks": {"max": "full"}}},
+                           "lo": {"cwd": "@ROOT@/work", "cli_opts": {"ucli_checks": {"max": "restricted"}}},
+                           "plain": {"cwd": "@ROOT@/work"}},
+            "watch": ["@SD:@ROOT@/work@/s1.checks.json", "@SD:@ROOT@/work@/lo.checks.json",
+                      "@STATE@/ucli_checks/audit.jsonl", "@STATE@/ucli_ask/s1/answer.json"],
+            "dirs": ["@ROOT@/work"],
+            "files": {},
+        }),
+    }
+}
+
+fn post_vectors() -> Vec<V> {
+    let mode = |name: &str, m: &str, confirm: Value| json!({"path": "/api/ucli/checks-mode", "body": {"name": name, "mode": m, "confirm": confirm}});
+    let ask = |b: Value| json!({"path": "/api/ucli/ask", "body": b});
+    let q = |id: Value| json!({"id": id, "header": "H çş", "question": "Q?", "options": ["a", 2, null]});
+    let qfile = "@STATE@/ucli_ask/s1/question.json";
+    let mut v = vec![
+        post_vec("pm no instance", json!([mode("zz", "off", json!(false))])),
+        post_vec("pm no checks", json!([mode("plain", "off", json!(false))])),
+        post_vec("pm bad mode", json!([mode("s1", "weird", json!(true))])),
+        post_vec("pm empty mode", json!([mode("s1", "", json!(true))])),
+        post_vec(
+            "pm widen no confirm",
+            json!([mode("s1", "restricted", json!(false))]),
+        ),
+        post_vec(
+            "pm widen confirm",
+            json!([mode("s1", "restricted", json!(true))]),
+        ),
+        post_vec(
+            "pm seq chain",
+            json!([
+                mode("s1", "restricted", json!(true)),
+                mode("s1", "full", json!(1)),
+                mode("s1", "restricted", json!(false)),
+                mode("s1", "off", json!(null)),
+                mode("s1", "off", json!(false)),
+                mode("s1", "full", json!("yes"))
+            ]),
+        ),
+        post_vec(
+            "pm over cap",
+            json!([
+                mode("lo", "full", json!(true)),
+                mode("lo", "restricted", json!(true))
+            ]),
+        ),
+        post_vec(
+            "pm no name key",
+            json!([{"path": "/api/ucli/checks-mode", "body": {"mode": "off"}}]),
+        ),
+        post_vec(
+            "pm user principal",
+            json!([{"path": "/api/ucli/checks-mode", "body": {"name": "s1", "mode": "restricted", "confirm": true},
+            "principal": {"uid": "ali", "roles": ["admin"], "kind": "human"}}]),
+        ),
+        post_vec("pm non-ascii name", json!([mode("çş", "off", json!(true))])),
+    ];
+    // mevcut mod dosyası
+    let sd = "@SD:@ROOT@/work@/s1.checks.json";
+    for (tag, content) in [
+        (
+            "pm existing seq 7",
+            r#"{"v":1,"mode":"restricted","seq":7}"#,
+        ),
+        ("pm existing bad json", "not json"),
+        ("pm existing seq text", r#"{"mode":"full","seq":"x"}"#),
+        ("pm existing seq neg", r#"{"mode":"full","seq":-3}"#),
+        ("pm existing mode weird", r#"{"mode":"weird","seq":2}"#),
+        ("pm existing not dict", "[1,2]"),
+        (
+            "pm existing seq float",
+            r#"{"mode":"restricted","seq":2.9}"#,
+        ),
+        (
+            "pm existing seq big",
+            r#"{"mode":"restricted","seq":99999999999999999999}"#,
+        ),
+    ] {
+        let mut x = post_vec(
+            tag,
+            json!([
+                mode("s1", "full", json!(true)),
+                mode("s1", "off", json!(false))
+            ]),
+        );
+        x.spec["files"][sd] = json!(content);
+        v.push(x);
+    }
+    // ask
+    v.push(post_vec(
+        "ask no file",
+        json!([
+            ask(json!({"name": "s1"})),
+            ask(json!({"name": "s1", "id": 1, "text": "x"}))
+        ]),
+    ));
+    for (tag, qf, reqs) in [
+        (
+            "ask pending",
+            q(json!(5)).to_string(),
+            json!([ask(json!({"name": "s1"}))]),
+        ),
+        (
+            "ask answer ok",
+            q(json!(5)).to_string(),
+            json!([ask(json!({"name": "s1", "id": 5, "text": "evet çş"}))]),
+        ),
+        (
+            "ask answer str id",
+            q(json!(5)).to_string(),
+            json!([ask(json!({"name": "s1", "id": "5", "text": "t"}))]),
+        ),
+        (
+            "ask answer float id",
+            q(json!(5)).to_string(),
+            json!([ask(json!({"name": "s1", "id": 5.9, "text": "t"}))]),
+        ),
+        (
+            "ask answer bool id",
+            q(json!(1)).to_string(),
+            json!([ask(json!({"name": "s1", "id": true, "text": "t"}))]),
+        ),
+        (
+            "ask bool question id",
+            q(json!(true)).to_string(),
+            json!([
+                ask(json!({"name": "s1"})),
+                ask(json!({"name": "s1", "id": 1, "text": "t"}))
+            ]),
+        ),
+        (
+            "ask stale id",
+            q(json!(5)).to_string(),
+            json!([ask(json!({"name": "s1", "id": 6, "text": "t"}))]),
+        ),
+        (
+            "ask bad id",
+            q(json!(5)).to_string(),
+            json!([
+                ask(json!({"name": "s1", "id": "abc"})),
+                ask(json!({"name": "s1", "id": null})),
+                ask(json!({"name": "s1", "id": [1]})),
+                ask(json!({"name": "s1", "id": {}}))
+            ]),
+        ),
+        (
+            "ask no text",
+            q(json!(5)).to_string(),
+            json!([ask(json!({"name": "s1", "id": 5}))]),
+        ),
+        (
+            "ask text non-str",
+            q(json!(5)).to_string(),
+            json!([ask(json!({"name": "s1", "id": 5, "text": 12}))]),
+        ),
+        (
+            "ask too large",
+            q(json!(5)).to_string(),
+            json!([ask(
+                json!({"name": "s1", "id": 5, "text": "x".repeat(65537)})
+            )]),
+        ),
+        (
+            "ask max size",
+            q(json!(5)).to_string(),
+            json!([ask(
+                json!({"name": "s1", "id": 5, "text": "x".repeat(65536)})
+            )]),
+        ),
+        (
+            "ask bad name",
+            q(json!(5)).to_string(),
+            json!([
+                ask(json!({"name": "../s1"})),
+                ask(json!({"name": "../s1", "id": 5, "text": "t"})),
+                ask(json!({"name": 7}))
+            ]),
+        ),
+        (
+            "ask broken question",
+            "{\"id\": \"x\"}".to_string(),
+            json!([ask(json!({"name": "s1"}))]),
+        ),
+        (
+            "ask question no options",
+            json!({"id": 3}).to_string(),
+            json!([ask(json!({"name": "s1"}))]),
+        ),
+        (
+            "ask options non list",
+            json!({"id": 3, "options": "ab", "header": 5, "question": null}).to_string(),
+            json!([ask(json!({"name": "s1"}))]),
+        ),
+        (
+            "ask big id",
+            "{\"id\": 99999999999999999999}".to_string(),
+            json!([
+                ask(json!({"name": "s1"})),
+                ask(json!({"name": "s1", "id": 7}))
+            ]),
+        ),
+    ] {
+        let mut x = post_vec(tag, reqs);
+        x.spec["files"][qfile] = json!(qf);
+        v.push(x);
+    }
+    v
+}
+
+fn run_post(v: &V) -> Result<(), String> {
+    let e = Env::new();
+    let spec: Value = serde_json::from_str(&e.fill(&v.spec.to_string())).unwrap();
+    e.materialize(&spec);
+    // Python ve Rust AYNI başlangıç dosyalarıyla ayrı ortamlarda koşmalı (yazanlar iki tarafı bozmasın)
+    let e2 = Env::new();
+    let spec2: Value = serde_json::from_str(&e2.fill(&v.spec.to_string())).unwrap();
+    e2.materialize(&spec2);
+    let want = oracle_post(&e, &spec);
+    let got = rust_post(&e2, &spec2);
+    // yollar ortama göre farklı: kök/durum yolu ad-hoc normalize
+    let norm = |o: &PostOut, e: &Env| -> PostOut {
+        o.clone().map(|(s, b, f)| {
+            let t = f
+                .to_string()
+                .replace(&e.root.to_string_lossy().into_owned(), "@ROOT@")
+                .replace(&e.state.to_string_lossy().into_owned(), "@STATE@");
+            // oturum durum dizini adı yol karmasını içerir (`work-<hex>`): ortama göre değişir
+            let mut out = String::new();
+            let mut rest = t.as_str();
+            while let Some(i) = rest.find("/work-") {
+                out.push_str(&rest[..i + 6]);
+                let tail = &rest[i + 6..];
+                let n = tail.bytes().take_while(u8::is_ascii_hexdigit).count();
+                out.push('H');
+                rest = &tail[n..];
+            }
+            out.push_str(rest);
+            (s, b, serde_json::from_str(&out).unwrap())
+        })
+    };
+    let w: Vec<_> = want.iter().map(|o| norm(o, &e)).collect();
+    let g: Vec<_> = got.iter().map(|o| norm(o, &e2)).collect();
+    if w == g {
+        Ok(())
+    } else {
+        Err(format!("{}:\n  rust   {g:?}\n  python {w:?}", v.tag))
+    }
+}
+
+#[test]
+fn post_endpoints_match_python() {
+    let all = post_vectors();
+    let bad: Vec<String> = all.iter().filter_map(|v| run_post(v).err()).collect();
+    assert!(
+        bad.is_empty(),
+        "{} / {} vektör ayrıştı:\n{}",
+        bad.len(),
+        all.len(),
+        bad.join("\n")
+    );
+    assert!(all.len() >= 35, "{}", all.len());
+}
