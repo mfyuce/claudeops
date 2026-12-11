@@ -1032,3 +1032,16 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 - Kapı: son koşu fmt + clippy temiz, `cargo test -p cops-ep-status -p copsd` 100 geçti; `e76639b6`/`38594310` sonrası TAM workspace testi koşulmadı (birleştirmede koşulmalı).
 - Sıradaki: (1) `front_poller_shadow` canlıda 24 sa + `scripts/poller-shadow-compare.py` tutarlıysa B3b-2 (önce `origin/main`i al); (2) §14.4 canlı kabul; (3) copsd restart sonrası VmRSS/CPU yeniden ölç.
 - cops'un ekleyeceği TODO maddeleri: `chat_backup.manifest` ayrı dosyaya (Python); `needs_ho` git çağrılarını `.git` imzasına bağlama (parite kararı); `tune_malloc` + `model_usage` canlı ölçümü.
+
+## Dalga 3 yeniden başlangıç 11 Ara (rsstate)
+- `rs/state` `origin/main` `f3c7f4c4`e fast-forward alındı (izlenmeyen `docs/rust-*.md` kopyaları artık gitignore'da, engel yok).
+- Dalga 3 planı §4 sırası: B3b -> D2a-4/5 -> C3 -> C6a. D2a-4/5 ve C3 kodda; C6a rsproc'ta. `front_poller_shadow` açılış paniği main'de ÇÖZÜLÜ (uç `/api/poller-shadow`, `tests/poller_shadow_route.rs` açık anahtarla kaydı sınar): `cargo test -p copsd --test poller_shadow_route` geçti (`CARGO_BUILD_JOBS=4`).
+- Bu turda yeni kod yok. Kalan iş B3b-2 (Python poller kapanır, `hosts.json` tek yazarı copsd) `front_poller_shadow` canlıda >= 24 sa + `scripts/poller-shadow-compare.py` tutarlılığına bağlı; açılış canlıda copsdev'de, gözlem sonucu gelmeden başlanmaz. Python `get_cached` kısmı commit-gate gereği Python-exception TBD'si ister.
+- Sıradaki: copsdev gölgeyi açıp saatini yazınca B3b-2; ondan önce yapılabilir başka rsstate işi yok (C6a rsproc'ta). `~/.cargo-target/rs-state` silindi.
+
+## Canlı ölçüm + VmRSS bütçesi 11 Ara 23:2x (rsstate; yalnız /proc okuma, canlıya dokunulmadı)
+- Canlı ön sunucu `copsd-ent` pid 1321975, 9 Ara 05:46'dan beri (2 gün 17 sa), ikili `tune_malloc` (`da09e07b`, 6 Ara) SONRASI derlendi, anahtarlar: `front_status_local`, `front_hosts_local`, `front_poller_shadow` (dosya 7 Ara 22:48), `front_force_proxy`.
+- Ölçüm: VmRSS 43,5 MB (60 sn'de 43,49-43,50, sabit), VmHWM 66,2 MB, RssAnon 34,0 MB, RssFile 9,5 MB; toplam CPU 45 dk / 65,5 sa = ortalama %1,1. Ortam değişkeni `MALLOC_ARENA_MAX` yok (yalnız `tune_malloc` etkili).
+- Bütçe: sahip VmRSS 150 MB; canlı tepe (HWM) 66 MB = bütçenin %44'ü, güncel %29'u. 9 Ara'daki 156 MB ölçümü (açık anahtarda, `periodic_state.json` 19,5 MB'ı tamamen ayrıştıran eski kod) `7f466fe9` akıtmalı okuma + `tune_malloc` ile kapandı. Bütçe KORUNUR (gevşetme/sıkılaştırma gerekmiyor); alarm eşiği önerisi: VmHWM > 100 MB.
+- Sınır: RssAnon canlıda 34 MB, geçici dizindeki sonda 10-14 MB: fark gerçek durum (hosts/status önbellekleri, açık bağlantılar), arena parçalanması değil; kalem dökümü (`rss_probe`) canlıda koşulmadı (canlı sürece bağlanmaz). `model_usage` imza önbelleğinin CPU etkisi ayrı ölçülmedi; ortalama %1,1 tavanı aşmıyor.
+- B3b-2 açılınca (poller copsd'de) RSS yeniden ölçülmeli: poller gölge yükü + yazıcı durumu ekler.
