@@ -1054,3 +1054,6 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 ## C6a gözden geçirme + wake bağı 11 Ara 23:5x (rsstate)
 - C6a (`cops-ep-settings`, rsproc `86cc310d`) main'de ve KODLU, anahtar `front_settings_local` (kapalı). Bende yapılacak ana kod yoktu; "Bilinen fark"ı kapattım: `SettingsHook::with_wake(ctx.wake)` ile yazımdan sonra `/ws` uyanır (Python `_json_notify` eşi); `docs/rs-ep-settings.md` güncel. Clippy `-D warnings` temiz, `cops-ep-settings` 4 test + `route_force` yeşil.
 - C3 zaten bitti (`Proxy::with_waker`); D2a-5 hazır. Sırada B3b-2 dışında rsstate işi KALMADI (C6a rsproc, C3 kullanıcıları rsstew/rsprov).
+
+### Gölge sayacı (copsdev, 12 Ara 2026 02:42)
+- Her `claudeops-front` yeniden başlatması 24 sa gözlem sayacını sıfırlar (11 Ara 23:51, 12 Ara 00:23, 00:47, 01:13, 02:42). SON yeniden başlatma: **12 Ara 02:42** (`copsd-ent` çekirdek `283b78f0b2ca`); `front_poller_shadow` dosyası açık (mtime 7 Ara 22:48:57). 24 sa dolum: **13 Ara 02:42** (arada front yeniden başlatılmazsa). 02:42'de `poller-shadow-compare.py` 6 satırda fark 0.
