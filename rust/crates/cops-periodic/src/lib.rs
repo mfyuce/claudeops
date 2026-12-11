@@ -2,7 +2,10 @@
 pub mod api;
 pub mod api_balance;
 pub mod chat_backup;
+pub mod chat_backup_run;
+pub mod chat_index;
 pub mod config;
+pub mod disk_clean;
 pub mod exec;
 pub mod handover;
 pub mod host_probe;
