@@ -1032,3 +1032,9 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 - Kapı: son koşu fmt + clippy temiz, `cargo test -p cops-ep-status -p copsd` 100 geçti; `e76639b6`/`38594310` sonrası TAM workspace testi koşulmadı (birleştirmede koşulmalı).
 - Sıradaki: (1) `front_poller_shadow` canlıda 24 sa + `scripts/poller-shadow-compare.py` tutarlıysa B3b-2 (önce `origin/main`i al); (2) §14.4 canlı kabul; (3) copsd restart sonrası VmRSS/CPU yeniden ölç.
 - cops'un ekleyeceği TODO maddeleri: `chat_backup.manifest` ayrı dosyaya (Python); `needs_ho` git çağrılarını `.git` imzasına bağlama (parite kararı); `tune_malloc` + `model_usage` canlı ölçümü.
+
+## Dalga 3 yeniden başlangıç 11 Ara (rsstate)
+- `rs/state` `origin/main` `f3c7f4c4`e fast-forward alındı (izlenmeyen `docs/rust-*.md` kopyaları artık gitignore'da, engel yok).
+- Dalga 3 planı §4 sırası: B3b -> D2a-4/5 -> C3 -> C6a. D2a-4/5 ve C3 kodda; C6a rsproc'ta. `front_poller_shadow` açılış paniği main'de ÇÖZÜLÜ (uç `/api/poller-shadow`, `tests/poller_shadow_route.rs` açık anahtarla kaydı sınar): `cargo test -p copsd --test poller_shadow_route` geçti (`CARGO_BUILD_JOBS=4`).
+- Bu turda yeni kod yok. Kalan iş B3b-2 (Python poller kapanır, `hosts.json` tek yazarı copsd) `front_poller_shadow` canlıda >= 24 sa + `scripts/poller-shadow-compare.py` tutarlılığına bağlı; açılış canlıda copsdev'de, gözlem sonucu gelmeden başlanmaz. Python `get_cached` kısmı commit-gate gereği Python-exception TBD'si ister.
+- Sıradaki: copsdev gölgeyi açıp saatini yazınca B3b-2; ondan önce yapılabilir başka rsstate işi yok (C6a rsproc'ta). `~/.cargo-target/rs-state` silindi.
