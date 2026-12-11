@@ -485,6 +485,7 @@ dependencies = [
  "cops-providers",
  "cops-state",
  "cops-tmux",
+ "fancy-regex",
  "indexmap",
  "libc",
  "regex",
