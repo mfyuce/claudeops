@@ -415,6 +415,31 @@ fn register_desktop(table: &mut RouteTable, ctx: &RouteCtx) {
     );
 }
 
+/// C6d ses (`docs/rs-ep-desktop.md` "Ses akışı"): `GET /api/audio/state` + `GET /api/audio/live.mp3`. YALNIZ durum dizininde
+/// [`cops_ep_desktop::audio::ACTIVATION_FILE`] varsa, tek kullanıcıda kaydedilir (varsayılan KAPALI).
+fn register_audio(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_desktop::audio::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    if ctx.multi_user {
+        return eprintln!("copsd: /api/audio Python'da: yerel uç yetki kancası takılı");
+    }
+    let hooks =
+        cops_ep_desktop::audio::AudioHooks::new(Arc::new(cops_ep_desktop::audio::SystemAudio));
+    table.get(
+        cops_ep_desktop::audio::STATE_PATH,
+        Arc::new(cops_ep_desktop::audio::StateHook(hooks.clone())),
+    );
+    table.stream_get(
+        cops_ep_desktop::audio::LIVE_PATH,
+        Arc::new(cops_ep_desktop::audio::LiveHook(hooks)),
+    );
+}
+
 /// D2a-3 (`docs/rs-ep-status.md`): `GET /api/status`. YALNIZ durum dizininde [`cops_ep_status::ACTIVATION_FILE`] varsa
 /// (açılışta bakılır) kaydedilir. Yetki kancası takılıyken (çok kullanıcı; K3 süzgeci Rust'ta yok), `--dist`/`HOME` yokken
 /// ya da `--instances` durum dizini dışındayken KAYDEDİLMEZ.
@@ -742,6 +767,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_files(table, ctx);
     register_upload(table, ctx);
     register_desktop(table, ctx);
+    register_audio(table, ctx);
     register_steward(table, ctx);
     register_steward_post(table, ctx);
     register_index(table, ctx);
