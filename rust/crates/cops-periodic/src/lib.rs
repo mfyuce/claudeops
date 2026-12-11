@@ -5,6 +5,7 @@ pub mod config;
 pub mod exec;
 pub mod handover;
 pub mod host_probe;
+pub mod memory_prv;
 pub mod model_watch;
 pub mod notify;
 pub mod orphan;

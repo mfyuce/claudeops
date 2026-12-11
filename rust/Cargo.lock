@@ -483,6 +483,7 @@ dependencies = [
  "cops-tmux",
  "indexmap",
  "libc",
+ "regex",
  "rusqlite",
  "serde_json",
  "tempfile",
