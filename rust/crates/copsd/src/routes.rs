@@ -289,18 +289,12 @@ impl cops_ep_status::SliceSource for PySlice {
 const SLICE_LIMIT: usize = 4 * 1024 * 1024;
 const SLICE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// C6b (`docs/rs-ep-files.md`): `POST /api/files/ticket` + `GET /readfile/*`. YALNIZ durum dizininde
-/// [`cops_ep_files::ACTIVATION_FILE`] varsa, tek kullanıcıda, `HOME` ve `web.token` varken kaydedilir (varsayılan KAPALI).
-fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
-    let tickets_on = ctx.state_dir.join(cops_ep_files::ACTIVATION_FILE).is_file();
-    let upload_on = ctx
-        .state_dir
-        .join(cops_ep_files::UPLOAD_ACTIVATION_FILE)
-        .is_file();
-    if !tickets_on && !upload_on {
-        return;
-    }
-    let refuse = |why: &str| eprintln!("copsd: /readfile ve /api/files/ticket Python'da: {why}");
+/// Yerel dosya uçlarının ortak bağlamı (`HOME` ve `web.token` ister, çok kullanıcıda yok).
+fn files_cfg(ctx: &RouteCtx, what: &str) -> Option<Arc<cops_ep_files::hooks::FilesCfg>> {
+    let refuse = |why: &str| {
+        eprintln!("copsd: {what} Python'da: {why}");
+        None
+    };
     if ctx.multi_user {
         return refuse("yerel uç yetki kancası takılı");
     }
@@ -308,29 +302,77 @@ fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
         return refuse("HOME yok");
     };
     let home = std::path::Path::new(home);
-    let cfg = Arc::new(cops_ep_files::hooks::FilesCfg::system(
+    Some(Arc::new(cops_ep_files::hooks::FilesCfg::system(
         cops_auth::Token::from_file(&ctx.ws.token_file),
         cops_procscan::Config::for_dirs(home, &ctx.state_dir),
         home.join(".claude").join("projects"),
-    ));
-    if tickets_on {
-        table.post(
-            cops_ep_files::hooks::TICKET_PATH,
-            Arc::new(cops_ep_files::hooks::TicketHook(cfg.clone())),
-        );
-        table.own_auth(
-            "GET",
-            cops_ep_files::hooks::READFILE_PATTERN,
-            Arc::new(cops_ep_files::hooks::ReadfileHook(cfg.clone())),
-        );
+    )))
+}
+
+/// C6b (`docs/rs-ep-files.md`): `POST /api/files/ticket` + `GET /readfile/*`. YALNIZ durum dizininde
+/// [`cops_ep_files::ACTIVATION_FILE`] varsa, tek kullanıcıda, `HOME` ve `web.token` varken kaydedilir (varsayılan KAPALI).
+fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx.state_dir.join(cops_ep_files::ACTIVATION_FILE).is_file() {
+        return;
     }
-    // Akışlı yükleme (TBD#483 s.2): AYRI anahtar (`front_upload_local`), aynı koşullar.
-    if upload_on {
-        table.stream_post(
-            cops_ep_files::upload::UPLOAD_PATH,
-            Arc::new(cops_ep_files::upload::UploadHook(cfg)),
-        );
+    let Some(cfg) = files_cfg(ctx, "/readfile ve /api/files/ticket") else {
+        return;
+    };
+    table.post(
+        cops_ep_files::hooks::TICKET_PATH,
+        Arc::new(cops_ep_files::hooks::TicketHook(cfg.clone())),
+    );
+    table.own_auth(
+        "GET",
+        cops_ep_files::hooks::READFILE_PATTERN,
+        Arc::new(cops_ep_files::hooks::ReadfileHook(cfg)),
+    );
+}
+
+/// Akışlı yükleme (TBD#483 s.2, B3a-2): `POST /api/files/upload` TEK kancada. Yerel dal AYRI anahtar
+/// (`front_upload_local`), uzak `host` dalı AYRI anahtar (`front_upload_remote`; ayrıca istek başına `front_hosts_local`
+/// ister). Varsayılan KAPALI; çok kullanıcıda kayıt YOK.
+fn register_upload(table: &mut RouteTable, ctx: &RouteCtx) {
+    let local_on = ctx
+        .state_dir
+        .join(cops_ep_files::UPLOAD_ACTIVATION_FILE)
+        .is_file();
+    let remote_on = ctx
+        .state_dir
+        .join(cops_ep_hosts::upload::REMOTE_UPLOAD_ACTIVATION_FILE)
+        .is_file();
+    if !local_on && !remote_on {
+        return;
     }
+    if ctx.multi_user {
+        eprintln!("copsd: /api/files/upload Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let local: Option<Arc<dyn cops_proxy::gate::StreamHook>> = if local_on {
+        files_cfg(ctx, "/api/files/upload (yerel)")
+            .map(|c| Arc::new(cops_ep_files::upload::UploadHook(c)) as _)
+    } else {
+        None
+    };
+    if !remote_on {
+        if let Some(l) = local {
+            table.stream_post(cops_ep_files::upload::UPLOAD_PATH, l);
+        }
+        return;
+    }
+    let cfg = Arc::new(cops_ep_hosts::RemoteCfg {
+        client: Arc::new(cops_hosts::HostClient::default()),
+        hosts: Arc::new(cops_ep_hosts::StateHosts {
+            docs: ctx.state.clone(),
+            path: ctx.state_dir.join("hosts.json"),
+        }),
+        state_dir: ctx.state_dir.clone(),
+    });
+    table.stream_post(
+        cops_ep_files::upload::UPLOAD_PATH,
+        Arc::new(cops_ep_hosts::upload::RemoteUploadHook::new(cfg, local)),
+    );
+    eprintln!("copsd: /api/files/upload uzak host dalı (B3a-2) açık");
 }
 
 /// C6d (`docs/rs-ep-desktop.md`): `GET /desktop/viewer.js|gestures.js` + `/ws/desktop` (uzakgoz ham bayt köprüsü). YALNIZ durum
@@ -698,6 +740,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_ws(table, ctx, term);
     register_status(table, ctx);
     register_files(table, ctx);
+    register_upload(table, ctx);
     register_desktop(table, ctx);
     register_steward(table, ctx);
     register_steward_post(table, ctx);

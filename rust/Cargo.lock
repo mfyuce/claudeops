@@ -290,12 +290,14 @@ dependencies = [
 name = "cops-ep-hosts"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-state",
  "cops-ep-term",
  "cops-hosts",
  "cops-proxy",
  "cops-state",
+ "http-body-util",
  "serde_json",
  "tokio",
 ]
@@ -978,6 +980,7 @@ dependencies = [
  "http",
  "http-body",
  "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]
