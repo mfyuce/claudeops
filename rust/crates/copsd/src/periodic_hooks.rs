@@ -185,5 +185,46 @@ pub fn hooks(state_dir: &Path, home: &str, dist: Option<&Path>) -> Hooks {
             .and_then(|r| model_fetch(state_dir, home, r)),
         host_probe: host_probe_hooks(state_dir),
         usage: crate::periodic_usage::Config::system(state_dir, home).hooks(),
+        // `memory_prv` + `disk_clean`: gerçek ev, `/tmp`, `/proc`, `statvfs("/")`. Devir kaydı yoksa hiçbir şey koşmaz.
+        heavy: Path::new(home)
+            .is_absolute()
+            .then(|| cops_periodic::exec::HeavyHooks::system(Path::new(home))),
+        // `chat_backup`: READY'de DEĞİL (`exec::WIRED_NOT_READY`); bağ kurulur, `NoHooks` `dump_db` açıkken `Unsupported` verir.
+        chat_backup: dist
+            .and_then(repo_dir)
+            .and_then(|r| r.to_str())
+            .map(|r| cops_periodic::exec::ChatHooks::system(home, r)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Dilim 11 bağları: ağır işler yalnız mutlak evle, `chat_backup` yalnız `<depo>/py/webui/dist` ile kurulur; hiçbiri iş koşturmaz
+    /// (devir kaydı yoksa `tick` hiçbir şey yapmaz). Gerçek ev/`/tmp`'ye dokunulmaz: yalnız kurucu denenir.
+    #[test]
+    fn heavy_and_chat_hooks_wiring() {
+        let td = tempfile::tempdir().unwrap();
+        let sd = td.path().join("state");
+        std::fs::create_dir_all(&sd).unwrap();
+        let home = td.path().join("home");
+        let dist = td.path().join("repo/py/webui/dist");
+        let h = hooks(&sd, home.to_str().unwrap(), Some(&dist));
+        let heavy = h.heavy.as_ref().expect("mutlak ev: ağır bağ kurulur");
+        assert_eq!(heavy.home, home);
+        assert_eq!(heavy.tmp_root, Path::new("/tmp"));
+        assert_eq!(heavy.proc_root, Path::new("/proc"));
+        let chat = h.chat_backup.as_ref().expect("dist var: chat_backup bağı kurulur");
+        assert_eq!(chat.home, home.to_str().unwrap());
+        assert_eq!(chat.repo_dir, td.path().join("repo").to_str().unwrap());
+        assert!(!cops_periodic::exec::READY.contains(&"chat_backup"));
+        // göreli ev ve dist yok: bağ kurulmaz (iş NotReady)
+        let h = hooks(&sd, "home", None);
+        assert!(h.heavy.is_none() && h.chat_backup.is_none());
+        // devir kaydı yok: tick hiçbir iş koşturmaz
+        let st = cops_periodic::state::State::open(&sd.join("periodic.db")).unwrap();
+        let ran = cops_periodic::exec::tick_with(&cops_state::StateDir::at(&sd), &st, 1.7e9, &hooks(&sd, home.to_str().unwrap(), Some(&dist)));
+        assert!(ran.is_empty());
     }
 }
