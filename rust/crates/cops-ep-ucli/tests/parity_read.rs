@@ -83,6 +83,52 @@ impl Env {
                 json!({"instances": i}).to_string().as_bytes(),
             );
         }
+        if let Some(rows) = spec.get("metrics") {
+            let c = rusqlite::Connection::open(self.state.join("ucli_metrics.db")).unwrap();
+            c.execute_batch(
+                "PRAGMA journal_mode=WAL; CREATE TABLE IF NOT EXISTS samples(session TEXT NOT NULL, ts REAL NOT NULL, \
+                 rss_kib INT, cpu_pct REAL, io_r INT, io_w INT, procs INT, disk_b INT NULL); \
+                 CREATE INDEX IF NOT EXISTS samples_session_ts ON samples(session, ts);",
+            )
+            .unwrap();
+            for r in rows.as_array().unwrap() {
+                let cell = |i: usize| -> rusqlite::types::Value {
+                    match &r[i] {
+                        Value::Null => rusqlite::types::Value::Null,
+                        Value::String(t) => rusqlite::types::Value::Text(t.clone()),
+                        Value::Number(n) if n.is_i64() => {
+                            rusqlite::types::Value::Integer(n.as_i64().unwrap())
+                        }
+                        Value::Number(n) => rusqlite::types::Value::Real(n.as_f64().unwrap()),
+                        _ => panic!("hücre"),
+                    }
+                };
+                c.execute(
+                    "INSERT INTO samples VALUES(?,?,?,?,?,?,?,?)",
+                    rusqlite::params![
+                        cell(0),
+                        cell(1),
+                        cell(2),
+                        cell(3),
+                        cell(4),
+                        cell(5),
+                        cell(6),
+                        cell(7)
+                    ],
+                )
+                .unwrap();
+            }
+        }
+        if spec.get("metrics_empty_db").is_some() {
+            rusqlite::Connection::open(self.state.join("ucli_metrics.db")).unwrap();
+        }
+        if spec.get("metrics_garbage_db").is_some() {
+            std::fs::write(
+                self.state.join("ucli_metrics.db"),
+                b"not a database at all, just text\n".repeat(200),
+            )
+            .unwrap();
+        }
         for d in spec["dirs"].as_array().into_iter().flatten() {
             std::fs::create_dir_all(d.as_str().unwrap()).unwrap();
         }
@@ -186,7 +232,7 @@ impl SearchUrl for NoSearch {
     }
 }
 
-fn rust_env(e: &Env, net: &Arc<FakeNet>) -> RealUcliEnv {
+fn rust_env(e: &Env, net: &Arc<FakeNet>, spec: &Value) -> RealUcliEnv {
     let paths = e.paths();
     let docs = Arc::new(StateDocs::isolated(
         StateDir::at(&paths.claudeops_dir),
@@ -205,8 +251,22 @@ fn rust_env(e: &Env, net: &Arc<FakeNet>) -> RealUcliEnv {
         .with_cwd(e.root.to_string_lossy().into_owned());
     let models = Arc::new(ModelSources::new(Arc::new(FakeIo(net.clone()))));
     let now = net.now.clone();
+    let vars: std::collections::BTreeMap<String, String> = spec["env"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
+        .collect();
+    let git: std::collections::BTreeMap<String, Option<String>> = spec["git"]
+        .as_object()
+        .into_iter()
+        .flatten()
+        .map(|(k, v)| (k.clone(), v.as_str().map(String::from)))
+        .collect();
     RealUcliEnv::new(paths, Arc::new(probe), models, docs)
         .with_clock(move || f64::from_bits(now.load(Ordering::SeqCst)))
+        .with_env_vars(vars)
+        .with_git(move |_src, args| git.get(&args.join(" ")).cloned().flatten())
 }
 
 // -- iki taraf ------------------------------------------------------------------------------------------------------
@@ -231,7 +291,7 @@ fn viewer_of(req: &Value) -> Viewer {
 
 fn rust_side(e: &Env, spec: &Value) -> Vec<Outcome> {
     let net = Arc::new(FakeNet::default());
-    let env = rust_env(e, &net);
+    let env = rust_env(e, &net, spec);
     spec["reqs"]
         .as_array()
         .unwrap()
@@ -288,6 +348,13 @@ fn oracle(e: &Env, spec: &Value) -> Vec<Outcome> {
     .env("CLAUDEOPS_EXTENSIONS", "")
     .env("PYTHONUSERBASE", userbase)
     .env("CLAUDEOPS_STORE_BACKEND", "files")
+    .envs(
+        spec["env"]
+            .as_object()
+            .into_iter()
+            .flatten()
+            .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())),
+    )
     .current_dir(&e.root)
     .stdin(Stdio::piped())
     .stdout(Stdio::piped())
@@ -1103,6 +1170,7 @@ fn vectors() -> Vec<V> {
             .set("settings", json!({"ucli_limits": {"state_dir": "1"}}))
             .file(&format!("{CH}/s1.jsonl"), json!(lines(&[("user", "old")]))),
     );
+    v.extend(slice2_vectors());
     v
 }
 
@@ -1165,7 +1233,7 @@ fn read_endpoints_match_python() {
         bad.len(),
         bad.join("\n")
     );
-    assert!(n >= 180, "vektör sayısı {n}");
+    assert!(n >= 270, "vektör sayısı {n}");
 }
 
 fn one(v: V) -> (u16, String) {
@@ -1239,12 +1307,11 @@ fn api_key_stays_in_header_only() {
 fn unknown_path_falls_through() {
     let e = Env::new();
     let net = Arc::new(FakeNet::default());
-    let env = rust_env(&e, &net);
+    let env = rust_env(&e, &net, &json!({}));
     for p in [
-        "/api/ucli/metrics",
-        "/api/ucli/metrics/sessions",
-        "/api/ucli/compare",
-        "/api/ucli/freshness",
+        "/api/ucli/metrics/x",
+        "/api/ucli/compare/x",
+        "/api/ucli/freshness/x",
         "/api/io/ask",
         "/api/ucli/ask",
         "/api/ucli/service-models/x",
@@ -1261,4 +1328,408 @@ fn unknown_path_falls_through() {
             "{p}"
         );
     }
+}
+
+// -- dilim 2: metrics, metrics/sessions, compare, freshness -----------------------------------------------------------
+
+const HOME_USAGE: &str = "@ROOT@/home/.claude/claudeops/ucli_usage";
+const OWN_USAGE: &str = "@STATE@/ucli_usage";
+
+fn mrow(s: &str, ts: f64, rss: i64, cpu: f64, ior: i64, iow: i64, procs: i64) -> Value {
+    json!([s, ts, rss, cpu, ior, iow, procs, null])
+}
+
+fn base_metrics() -> Value {
+    json!([
+        mrow("a", 10.0, 100, 1.5, 1000, 500, 2),
+        mrow("a", 20.0, 300, 2.25, 1500, 700, 3),
+        mrow("a", 30.0, 200, 0.5, 2500, 900, 3),
+        mrow("b", 15.0, 50, 10.0, 10, 10, 1),
+        mrow("b", 25.0, 60, 20.0, 40, 30, 1),
+        ["c", 5.0, null, null, null, null, 1, 4096]
+    ])
+}
+
+fn rec(items: &[Value]) -> String {
+    items.iter().map(|v| v.to_string() + "\n").collect()
+}
+
+fn usage_file(model: &str, reqs: &[(f64, f64, i64, i64)]) -> String {
+    let mut items = vec![json!({"event": "task_start", "model": model})];
+    for (t, secs, inp, out) in reqs {
+        items.push(json!({"event": "request", "t": t, "seconds": secs,
+            "usage": {"input_tokens": inp, "output_tokens": out, "cache_read_input_tokens": 7, "cache_creation_input_tokens": 3}}));
+    }
+    rec(&items)
+}
+
+fn slice2_vectors() -> Vec<V> {
+    let mut v: Vec<V> = Vec::new();
+    let m = |tag: &str, q: &str| get(tag, "/api/ucli/metrics", q).set("metrics", base_metrics());
+    // UA11 metrics
+    v.push(get("mt no name", "/api/ucli/metrics", ""));
+    v.push(get("mt no db", "/api/ucli/metrics", "name=a"));
+    v.push(m("mt a", "name=a"));
+    v.push(m("mt missing name", "name=zz"));
+    v.push(m("mt since", "name=a&since=20"));
+    v.push(m("mt since float", "name=a&since=20.5"));
+    v.push(m("mt since text", "name=a&since=abc"));
+    v.push(m("mt since nan", "name=a&since=nan"));
+    v.push(m("mt since inf", "name=a&since=inf"));
+    v.push(m("mt since -inf", "name=a&since=-inf"));
+    v.push(m("mt since underscore", "name=a&since=1_0"));
+    v.push(m("mt since space", "name=a&since=%2015%20"));
+    v.push(m("mt since exp", "name=a&since=1e1"));
+    v.push(m("mt since empty", "name=a&since="));
+    v.push(m("mt limit 2", "name=a&limit=2"));
+    v.push(m("mt limit 0", "name=a&limit=0"));
+    v.push(m("mt limit neg", "name=a&limit=-5"));
+    v.push(m("mt limit big", "name=a&limit=99999999999999999999999"));
+    v.push(m(
+        "mt limit neg big",
+        "name=a&limit=-99999999999999999999999",
+    ));
+    v.push(m("mt limit float", "name=a&limit=5.0"));
+    v.push(m("mt limit text", "name=a&limit=x"));
+    v.push(m("mt limit space", "name=a&limit=%203%20"));
+    v.push(m("mt limit underscore", "name=a&limit=1_0"));
+    v.push(m("mt limit empty", "name=a&limit="));
+    v.push(m("mt b", "name=b"));
+    v.push(m("mt nulls", "name=c"));
+    v.push(m("mt since after all", "name=a&since=999"));
+    v.push(m("mt both bad", "name=a&since=x&limit=y"));
+    v.push(get("mt io decreasing", "/api/ucli/metrics", "name=d").set(
+        "metrics",
+        json!([
+            mrow("d", 1.0, 10, 1.0, 900, 900, 1),
+            mrow("d", 2.0, 20, 2.0, 100, 100, 1)
+        ]),
+    ));
+    v.push(
+        get("mt non-ascii", "/api/ucli/metrics", "name=%C3%A7%C4%B1k").set(
+            "metrics",
+            json!([
+                mrow("çık", 1.0, 5, 0.333, 1, 1, 1),
+                mrow("çık", 2.0, 7, 0.666, 2, 2, 1)
+            ]),
+        ),
+    );
+    v.push(get("mt cpu rounding", "/api/ucli/metrics", "name=r").set(
+        "metrics",
+        json!([
+            mrow("r", 1.0, 1, 0.125, 0, 0, 1),
+            mrow("r", 2.0, 1, 0.375, 0, 0, 1),
+            mrow("r", 3.0, 1, 0.1, 0, 0, 1)
+        ]),
+    ));
+    v.push(get("mt empty db", "/api/ucli/metrics", "name=a").set("metrics_empty_db", json!(true)));
+    v.push(
+        get("mt garbage db", "/api/ucli/metrics", "name=a").set("metrics_garbage_db", json!(true)),
+    );
+    v.push(get("mts no db", "/api/ucli/metrics/sessions", ""));
+    v.push(get("mts", "/api/ucli/metrics/sessions", "").set("metrics", base_metrics()));
+    v.push(
+        get("mts empty db", "/api/ucli/metrics/sessions", "").set("metrics_empty_db", json!(true)),
+    );
+    v.push(
+        get("mts garbage db", "/api/ucli/metrics/sessions", "")
+            .set("metrics_garbage_db", json!(true)),
+    );
+
+    // UA13 freshness
+    let bin = "@ROOT@/b/ucli";
+    let src = "@ROOT@/src";
+    let fr = |tag: &str, info: Option<&str>, git: Value, mkdir: bool| {
+        let mut x = get(tag, "/api/ucli/freshness", "")
+            .set("env", json!({"UCLI_BIN": bin, "UNIFIED_CLI_DIR": src}));
+        if let Some(i) = info {
+            x = x.file("@ROOT@/b/ucli.info", json!(i));
+        }
+        if mkdir {
+            x = x.set("dirs", json!([src]));
+        }
+        x.set("git", git)
+    };
+    let heads = |head: Value, count: Value| json!({"rev-parse --short HEAD": head, "rev-list --count abc123..HEAD": count});
+    v.push(fr("fr no info", None, json!({}), true));
+    v.push(fr("fr no source_git", Some("foo=bar\n"), json!({}), true));
+    v.push(fr("fr dash", Some("source_git=-\n"), json!({}), true));
+    v.push(fr("fr empty value", Some("source_git=\n"), json!({}), true));
+    v.push(fr(
+        "fr no src dir",
+        Some("source_git=abc123\n"),
+        heads(json!("abc123"), json!("0")),
+        false,
+    ));
+    v.push(fr(
+        "fr same head",
+        Some("source_git=abc123\n"),
+        heads(json!("abc123"), json!("0")),
+        true,
+    ));
+    v.push(fr(
+        "fr behind 3",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!("3")),
+        true,
+    ));
+    v.push(fr(
+        "fr behind 0",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!("0")),
+        true,
+    ));
+    v.push(fr(
+        "fr behind text",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!("zz")),
+        true,
+    ));
+    v.push(fr(
+        "fr count none",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!(null)),
+        true,
+    ));
+    v.push(fr(
+        "fr count empty",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!("")),
+        true,
+    ));
+    v.push(fr(
+        "fr head none",
+        Some("source_git=abc123\n"),
+        heads(json!(null), json!("3")),
+        true,
+    ));
+    v.push(fr(
+        "fr head empty",
+        Some("source_git=abc123\n"),
+        heads(json!(""), json!("3")),
+        true,
+    ));
+    v.push(fr(
+        "fr spaced key",
+        Some("  source_git = abc123  \n"),
+        heads(json!("def456"), json!("5")),
+        true,
+    ));
+    v.push(fr(
+        "fr dup key",
+        Some("source_git=zzz\nsource_git=abc123\n"),
+        heads(json!("def456"), json!("2")),
+        true,
+    ));
+    v.push(fr(
+        "fr crlf",
+        Some("source_git=abc123\r\nother=1\r\n"),
+        heads(json!("def456"), json!("2")),
+        true,
+    ));
+    v.push(fr(
+        "fr no equals",
+        Some("source_git abc123\n"),
+        json!({}),
+        true,
+    ));
+    v.push(fr(
+        "fr behind neg",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!("-4")),
+        true,
+    ));
+    v.push(fr(
+        "fr behind huge",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!("99999999999999999999")),
+        true,
+    ));
+    v.push(fr(
+        "fr unicode built",
+        Some("source_git=ç1\n"),
+        json!({"rev-parse --short HEAD": "d2", "rev-list --count ç1..HEAD": "1"}),
+        true,
+    ));
+    {
+        let mut x = fr("fr non-utf8 info", None, json!({}), true);
+        x.spec["bytes"] = json!({"@ROOT@/b/ucli.info": "736f757263655f6769743dff0a"});
+        v.push(x);
+    }
+    let uz = |tag: &str, info: Option<&str>, git: Value| {
+        let mut x = get(tag, "/api/uzakgoz/freshness", "").set(
+            "env",
+            json!({"UZAKGOZ_BIN": "@ROOT@/b/uzakgoz", "UZAKGOZ_DIR": src}),
+        );
+        if let Some(i) = info {
+            x = x.file("@ROOT@/b/uzakgoz.info", json!(i));
+        }
+        x.set("dirs", json!([src])).set("git", git)
+    };
+    v.push(uz("uz no info", None, json!({})));
+    v.push(uz(
+        "uz behind",
+        Some("source_git=abc123\n"),
+        heads(json!("def456"), json!("4")),
+    ));
+    v.push(uz(
+        "uz same",
+        Some("source_git=abc123\n"),
+        heads(json!("abc123"), json!("0")),
+    ));
+
+    // UA12 compare
+    let cp = |tag: &str, q: &str| get(tag, "/api/ucli/compare", q);
+    let two = || {
+        cp("x", "")
+            .file(
+                &format!("{HOME_USAGE}/s1.jsonl"),
+                json!(usage_file(
+                    "claude-opus-5-5",
+                    &[(1_000_000.0, 1.5, 1000, 200), (1_120_000.0, 2.5, 3000, 400)]
+                )),
+            )
+            .file(
+                &format!("{HOME_USAGE}/s2.jsonl"),
+                json!(usage_file(
+                    "claude-sonnet-5-5",
+                    &[(2_000_000.0, 0.5, 500, 50)]
+                )),
+            )
+    };
+    v.push(cp("cmp empty", ""));
+    v.push(cp("cmp since bad", "since=abc"));
+    v.push(cp("cmp since nan", "since=nan"));
+    let t = |mut x: V, tag: &str| {
+        x.tag = tag.into();
+        x
+    };
+    v.push(t(two(), "cmp two claude"));
+    v.push(t(
+        two().set(
+            "metrics",
+            json!([
+                mrow("s1", 1.0, 100, 2.0, 10, 10, 1),
+                mrow("s1", 2.0, 300, 4.0, 30, 20, 1),
+                mrow("s2", 1.0, 50, 1.0, 1, 1, 1)
+            ]),
+        ),
+        "cmp with res",
+    ));
+    v.push(t(
+        two().set(
+            "metrics",
+            json!([
+                mrow("s1", 1.0, 100, 2.0, 10, 10, 1),
+                mrow("clionly", 5.0, 80, 3.0, 5, 5, 2),
+                mrow("clionly", 9.0, 90, 4.0, 9, 9, 2)
+            ]),
+        ),
+        "cmp cli only",
+    ));
+    v.push(t(
+        two()
+            .set("metrics", json!([mrow("clionly", 5.0, 80, 3.0, 5, 5, 2)]))
+            .req("/api/ucli/compare", "since=6", json!({})),
+        "cmp cli since",
+    ));
+    v.push(t(two().file(&format!("{HOME_USAGE}/other/e1.jsonl"), json!(rec(&[json!({"event":"task_start","model":"glm-5"}), json!({"event":"request","t":5000,"seconds":0.25,"usage":{"prompt_tokens":10,"completion_tokens":5,"cached_tokens":2}})]))), "cmp other"));
+    v.push(t(
+        two()
+            .file(
+                &format!("{OWN_USAGE}/s3.jsonl"),
+                json!(usage_file("claude-opus-5-5", &[(9_000_000.0, 1.0, 10, 10)])),
+            )
+            .file(
+                &format!("{OWN_USAGE}/other/e2.jsonl"),
+                json!(rec(&[
+                    json!({"event":"request","t":1,"seconds":1,"usage":{"output_tokens":9}})
+                ])),
+            ),
+        "cmp own dir",
+    ));
+    v.push(t(
+        two().file(
+            &format!("{OWN_USAGE}/s1.jsonl"),
+            json!(usage_file("claude-opus-5-5", &[(9_000_000.0, 1.0, 10, 10)])),
+        ),
+        "cmp same name both dirs",
+    ));
+    v.push(t(
+        two()
+            .file(&format!("{HOME_USAGE}/notes.txt"), json!("x"))
+            .set("dirs", json!([format!("{HOME_USAGE}/dir.jsonl")])),
+        "cmp ignores non jsonl and dirs",
+    ));
+    v.push(t(two().file(&format!("{HOME_USAGE}/bad.jsonl"), json!("not json\n[1,2]\n\"x\"\n{\"event\":\"request\",\"t\":\"x\",\"seconds\":\"y\",\"usage\":[1]}\n{\"event\":\"request\",\"t\":true,\"seconds\":false}\n")), "cmp bad lines"));
+    v.push(t(
+        two().file(
+            &format!("{HOME_USAGE}/nomodel.jsonl"),
+            json!(rec(&[
+                json!({"event":"request","t":1000,"seconds":1,"usage":{"input_tokens":100}}),
+                json!({"event":"request","t":2000,"seconds":1})
+            ])),
+        ),
+        "cmp no model",
+    ));
+    v.push(t(two().file(&format!("{HOME_USAGE}/crlf.jsonl"), json!("{\"event\":\"task_start\",\"model\":\"m\"}\r{\"event\":\"request\",\"t\":10,\"seconds\":1}\r\n{\"event\":\"request\",\"t\":20,\"seconds\":1}\n")), "cmp cr lines"));
+    v.push(t(two().file(&format!("{HOME_USAGE}/torn.jsonl"), json!("{\"event\":\"request\",\"t\":10,\"seconds\":1}\n{\"event\":\"request\",\"t\":20,\"sec")), "cmp torn last line"));
+    v.push(t(
+        two().file(
+            &format!("{HOME_USAGE}/zero.jsonl"),
+            json!(rec(&[
+                json!({"event":"request","t":0,"seconds":2.5}),
+                json!({"event":"request","t":500.0,"seconds":0.1})
+            ])),
+        ),
+        "cmp t zero",
+    ));
+    v.push(t(
+        two().file(
+            &format!("{HOME_USAGE}/short.jsonl"),
+            json!(usage_file(
+                "claude-opus-5-5",
+                &[(1000.0, 1.0, 10, 10), (30_000.0, 1.0, 10, 10)]
+            )),
+        ),
+        "cmp short span",
+    ));
+    v.push(t(
+        two().file(&format!("{HOME_USAGE}/empty.jsonl"), json!("")),
+        "cmp empty file",
+    ));
+    v.push(t(
+        two().file(
+            &format!("{HOME_USAGE}/multi.jsonl"),
+            json!(rec(&[
+                json!({"event":"task_start","model":"a"}),
+                json!({"event":"task_start"}),
+                json!({"event":"task_start","model":"claude-haiku-5-5"})
+            ])),
+        ),
+        "cmp multi task",
+    ));
+    v.push(t(
+        two().file(
+            &format!("{HOME_USAGE}/nan.jsonl"),
+            json!(
+                "{\"event\":\"request\",\"t\":1,\"seconds\":1,\"usage\":{\"input_tokens\":NaN}}\n"
+            ),
+        ),
+        "cmp nan tokens",
+    ));
+    v.push(t(two().file(&format!("{HOME_USAGE}/inf.jsonl"), json!("{\"event\":\"request\",\"t\":1,\"seconds\":1,\"usage\":{\"input_tokens\":Infinity}}\n")), "cmp inf tokens"));
+    v.push(t(two().file(&format!("{HOME_USAGE}/fl.jsonl"), json!("{\"event\":\"request\",\"t\":1,\"seconds\":1,\"usage\":{\"input_tokens\":12.9,\"output_tokens\":-3.7,\"prompt_tokens\":0,\"cached_tokens\":\"5\"}}\n")), "cmp float tokens"));
+    v.push(t(
+        two().req("/api/ucli/compare", "since=1000000000", json!({})).set("mtimes", json!({format!("{HOME_USAGE}/s1.jsonl"): 1_000_000_100u64, format!("{HOME_USAGE}/s2.jsonl"): 500u64})),
+        "cmp since mtime",
+    ));
+    v.push(t(
+        two()
+            .set("mtimes", json!({format!("{HOME_USAGE}/s1.jsonl"): 100u64}))
+            .req("/api/ucli/compare", "since=50", json!({}))
+            .req("/api/ucli/compare", "since=150", json!({})),
+        "cmp since multi",
+    ));
+    v
 }

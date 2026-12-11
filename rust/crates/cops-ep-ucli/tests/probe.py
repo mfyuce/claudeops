@@ -40,6 +40,16 @@ def _open(req, timeout):
 
 uso._open_no_redirect = _open
 
+# `freshness(..., git=_git)` varsayılanı tanım anında bağlanır: varsayılan demetini değiştir (alt süreç YOK).
+from claudeops import ucli_freshness as uf
+_git_map = spec.get("git") or {}
+def _fake_git(src, *args):
+    return _git_map.get(" ".join(args))
+_d = list(uf.freshness.__defaults__)
+_d[2] = _fake_git
+uf.freshness.__defaults__ = tuple(_d)
+uf.uzakgoz_freshness.__defaults__ = (_fake_git,)
+
 
 class FH(web._Handler):
     def __init__(self, path):

@@ -2,6 +2,8 @@
 //! sohbet dizinleri) ve `cops-state` oturum kayıtları. Hiçbir şey yazmaz. Ağ/alt süreç [`ModelSources`]in `ModelIo`sundadır
 //! (testte sahte).
 
+use crate::compare::FileRow;
+use crate::metrics::Row;
 use crate::{to_py, Raised, UcliEnv};
 use cops_providers::bg_work::{Clock, Zone};
 use cops_providers::pyjson::Py;
@@ -11,6 +13,7 @@ use cops_providers::settings::Settings;
 use cops_providers::ucli::{self, InstructionsCheck};
 use cops_providers::{approval, ChatTurn, Live, LiveProbe, ModelSources, Paths};
 use cops_state::instances::Instances;
+use cops_state::Json;
 use cops_state::StateDocs;
 use std::io::Read;
 use std::os::unix::fs::MetadataExt;
@@ -30,7 +33,11 @@ pub struct RealUcliEnv {
     models: Arc<ModelSources>,
     docs: Arc<StateDocs>,
     approvals: ApprovalStore,
+    env_vars: Option<std::collections::BTreeMap<String, String>>,
+    git: Option<GitFn>,
 }
+
+type GitFn = Box<dyn Fn(&str, &[&str]) -> Option<String> + Send + Sync>;
 
 fn wall_now() -> f64 {
     SystemTime::now()
@@ -54,11 +61,45 @@ impl RealUcliEnv {
                 Settings::from_json(&std::fs::read_to_string(&path).unwrap_or_default())
             }),
             clock: Box::new(wall_now),
+            env_vars: None,
+            git: None,
             paths,
             probe,
             models,
             docs,
         }
+    }
+
+    /// Süreç ortamı yerine sabit ortam (test).
+    pub fn with_env_vars(
+        mut self,
+        vars: std::collections::BTreeMap<String, String>,
+    ) -> RealUcliEnv {
+        self.env_vars = Some(vars);
+        self
+    }
+
+    /// `git` çağrısını değiştirir (test; gerçek alt süreç yerine).
+    pub fn with_git(
+        mut self,
+        f: impl Fn(&str, &[&str]) -> Option<String> + Send + Sync + 'static,
+    ) -> RealUcliEnv {
+        self.git = Some(Box::new(f));
+        self
+    }
+
+    fn metrics_db(&self) -> Option<rusqlite::Connection> {
+        let path = format!("{}/ucli_metrics.db", self.paths.claudeops_dir);
+        if !std::path::Path::new(&path).exists() {
+            return None;
+        }
+        let c = rusqlite::Connection::open_with_flags(
+            &path,
+            rusqlite::OpenFlags::SQLITE_OPEN_READ_ONLY | rusqlite::OpenFlags::SQLITE_OPEN_NO_MUTEX,
+        )
+        .ok()?;
+        c.busy_timeout(std::time::Duration::from_secs(10)).ok()?;
+        Some(c)
     }
 
     pub fn with_clock(mut self, f: impl Fn() -> f64 + Send + Sync + 'static) -> RealUcliEnv {
@@ -184,5 +225,177 @@ impl UcliEnv for RealUcliEnv {
     fn chat_history(&self, cwd: &str, session: &str) -> Option<Vec<ChatTurn>> {
         let settings = self.settings();
         self.live(&settings).read_chat_history(cwd, session)
+    }
+
+    fn env_var(&self, name: &str) -> Option<String> {
+        match &self.env_vars {
+            Some(m) => m.get(name).cloned(),
+            None => std::env::var(name).ok(),
+        }
+    }
+
+    fn home_dir(&self) -> String {
+        self.paths.home.clone()
+    }
+
+    fn bin_dir(&self) -> String {
+        format!("{}/bin", self.paths.repo_dir)
+    }
+
+    fn read_info(&self, path: &str) -> Result<Option<String>, Raised> {
+        let Some(data) = self.read_mode_file(path) else {
+            return Ok(None);
+        };
+        String::from_utf8(data)
+            .map(Some)
+            .map_err(|_| Raised("UnicodeDecodeError".into()))
+    }
+
+    fn git(&self, src: &str, args: &[&str]) -> Option<String> {
+        if let Some(f) = &self.git {
+            return f(src, args);
+        }
+        use std::process::{Command, Stdio};
+        // 10 sn sınırı `timeout` ile (süreç öldürme çağrısı yok; zaman aşımı = çıkış kodu != 0)
+        let out = Command::new("timeout")
+            .args(["10", "git", "-C"])
+            .arg(src)
+            .args(args)
+            .stdin(Stdio::null())
+            .stderr(Stdio::null())
+            .output()
+            .ok()?;
+        out.status
+            .success()
+            .then(|| cops_state::pycompat::strip(&String::from_utf8_lossy(&out.stdout)).to_string())
+    }
+
+    fn metrics_samples(&self, name: &str, since: f64, limit: i64) -> Vec<Row> {
+        let Some(c) = self.metrics_db() else {
+            return Vec::new();
+        };
+        let Ok(mut st) = c.prepare(
+            "SELECT session,ts,rss_kib,cpu_pct,io_r,io_w,procs,disk_b FROM samples WHERE session=?1 AND ts>=?2 \
+             ORDER BY ts DESC LIMIT ?3",
+        ) else {
+            return Vec::new();
+        };
+        let Ok(rows) = st.query_map(rusqlite::params![name, since, limit], |r| {
+            let mut row: Row = Default::default();
+            for (i, slot) in row.iter_mut().enumerate() {
+                *slot = value_json(r.get_ref(i)?);
+            }
+            Ok(row)
+        }) else {
+            return Vec::new();
+        };
+        let mut out: Vec<Row> = Vec::new();
+        for r in rows {
+            match r {
+                Ok(r) => out.push(r),
+                Err(_) => return Vec::new(), // `except sqlite3.Error: rows = []`
+            }
+        }
+        out.reverse();
+        out
+    }
+
+    fn metrics_sessions(&self) -> Vec<(Json, Json, Json)> {
+        let Some(c) = self.metrics_db() else {
+            return Vec::new();
+        };
+        let Ok(mut st) = c.prepare(
+            "SELECT session, MAX(ts), COUNT(*) FROM samples GROUP BY session ORDER BY MAX(ts) DESC",
+        ) else {
+            return Vec::new();
+        };
+        let Ok(rows) = st.query_map([], |r| {
+            Ok((
+                value_json(r.get_ref(0)?),
+                value_json(r.get_ref(1)?),
+                value_json(r.get_ref(2)?),
+            ))
+        }) else {
+            return Vec::new();
+        };
+        let mut out = Vec::new();
+        for r in rows {
+            match r {
+                Ok(r) => out.push(r),
+                Err(_) => return Vec::new(),
+            }
+        }
+        out
+    }
+
+    fn compare_files(&self, since: f64) -> Result<Vec<FileRow>, Raised> {
+        let real = |p: &str| {
+            std::fs::canonicalize(p)
+                .map_or_else(|_| p.to_string(), |c| c.to_string_lossy().into_owned())
+        };
+        let usage = self.paths.ucli_usage_dir();
+        let other = format!("{usage}/other");
+        let mut out = Vec::new();
+        for (base, source) in [(usage, "claude"), (other, "other")] {
+            let mut found: Vec<(String, String)> = Vec::new();
+            for d in self.paths.usage_read_dirs(&base, &real) {
+                let Ok(entries) = std::fs::read_dir(&d) else {
+                    continue;
+                };
+                for e in entries.flatten() {
+                    if let Some(n) = e.file_name().to_str() {
+                        found.push((n.to_string(), format!("{d}/{n}")));
+                    }
+                }
+            }
+            found.sort();
+            for (n, p) in found {
+                let Some(name) = n.strip_suffix(".jsonl") else {
+                    continue;
+                };
+                let Ok(meta) = std::fs::metadata(&p) else {
+                    continue; // `os.path.isfile` / `getmtime` hatası
+                };
+                if !meta.is_file() {
+                    continue;
+                }
+                if since != 0.0 && (meta.mtime() as f64 + meta.mtime_nsec() as f64 * 1e-9) < since {
+                    continue;
+                }
+                let s = crate::scan::scan_file(&p)?;
+                let usd = (source == "claude").then(|| {
+                    cops_review_core::report::usage_cost_usd(
+                        &p,
+                        "",
+                        0.0,
+                        cops_providers::cost::CACHE_1H_WRITE_MULT,
+                    )
+                    .unwrap_or(0.0)
+                });
+                out.push(FileRow {
+                    session: name.to_string(),
+                    source,
+                    model: s.model,
+                    tasks: s.tasks,
+                    requests: s.requests,
+                    wait_s: s.wait_s,
+                    span_s: s.span_s,
+                    tokens: s.tokens,
+                    usd,
+                });
+            }
+        }
+        Ok(out)
+    }
+}
+
+fn value_json(v: rusqlite::types::ValueRef<'_>) -> Json {
+    use rusqlite::types::ValueRef as V;
+    match v {
+        V::Null => Json::Null,
+        V::Integer(i) => Json::Int(i),
+        V::Real(f) => Json::Float(f),
+        V::Text(t) => Json::Str(String::from_utf8_lossy(t).into_owned()),
+        V::Blob(_) => Json::Null,
     }
 }
