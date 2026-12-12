@@ -2,14 +2,14 @@
 //! `STAGE_DIR` altına, `dump_stamps` ile artımlı. Python karşılığı: `py/claudeops/chat_dump.py` (`pb_decode`, `dump_codex`, `dump_gemini`,
 //! `write_jsonl`, `_db_sources`, `_merge_stage`, `stage_dumps`). Şartname `py/tests/test_chat_dump.py` + `tests/chat_dump.rs` parite testi.
 //!
-//! KAPSAM DIŞI (Hooks arkasında [`Unsupported`] kalır): `ingest_remote_archives` (tgz açma), `remote_pull`. Dilim 13: `raw_to_remote`, `upload_files` (rclone, `with_rclone` ile) ve tgz budama `LocalDump`ta (`tests/chat_remote_steps.rs`).
+//! KAPSAM DIŞI (Hooks arkasında [`Unsupported`] kalır): `remote_pull`un GERÇEK panel HTTP aktarımı (mantık `chat_pull.rs`ta, aktarım fabrikası `with_transport` ile enjekte). Dilim 13: `raw_to_remote`, `upload_files` (rclone, `with_rclone` ile) ve tgz budama `LocalDump`ta (`tests/chat_remote_steps.rs`).
 //! Python dökümü sır MASKELEMEZ (maskeleme `chat_backup.prepare` aşamasında, stage dosyaları yedeklenirken); bu modül de maskelemez.
 //!
 //! Bilinçli sapmalar (Python'da yol aşırma/çökme olan kenarlar): oturum kimliğinde `/` ya da NUL, ya da yalnız noktalardan oluşan proje
 //! dilimi (`.`/`..`) Python'da stage dışına yazabilir; burada oturum hata listesine girer / dilim `bilinmiyor` olur. Python'un `json.loads`unun
 //! kabul eden her şeyi `cops_state::json` de kabul eder (`NaN`/`Infinity` dahil); 4300 basamağı aşan protobuf tamsayısı Python gibi db hatasıdır. `str.isprintable` tablosu
 //! üretim anındaki Python Unicode sürümündendir (`chat_dump_nonprint.rs`).
-use crate::chat_backup_run::{Hooks, Sys};
+use crate::chat_backup_run::{Hooks, PullResult, Sys};
 use crate::chat_dump_nonprint::NON_PRINTABLE;
 use crate::schedule::Unsupported;
 use cops_state::json::{py_float_repr, Json, Map};
@@ -1140,12 +1140,21 @@ pub struct LocalDump {
     pub reviewer: Option<String>,
     /// rclone adımları (`raw_to_remote`, `upload_files`) için süreç kapısı + `socket.gethostname()`; `None` = bu adımlar [`Unsupported`].
     pub rclone: Option<(Box<dyn Sys + Send + Sync>, String)>,
+    /// `remote_pull` için aktarım fabrikası `(host, shell oturumu) -> Transport`; `None` = [`Unsupported`] (gerçek panel HTTP aktarımı yok).
+    pub transport: Option<TransportFactory>,
 }
+
+/// `(host, shell oturumu)` -> uzak shell aktarımı (bkz. [`crate::chat_pull::Transport`]).
+pub type TransportFactory = Box<dyn Fn(&str, &str) -> Box<dyn crate::chat_pull::Transport> + Send + Sync>;
 
 impl LocalDump {
     /// rclone çağrıları `sys` üzerinden (testte sahte, canlıda `RealSys`); `hostname` uzak yolun host dilimi.
     pub fn with_rclone(mut self, sys: Box<dyn Sys + Send + Sync>, hostname: &str) -> Self {
         self.rclone = Some((sys, hostname.into()));
+        self
+    }
+    pub fn with_transport(mut self, f: TransportFactory) -> Self {
+        self.transport = Some(f);
         self
     }
     pub fn with_claudeops_dir(mut self, dir: &str) -> Self {
@@ -1154,10 +1163,10 @@ impl LocalDump {
     }
     /// Gerçek ev: ayna `<durum dizini>/backups/chat-mirror`, reviewer `<durum dizini>/steward/stewards/reviewer`; dizin `stage`den türetilir.
     pub fn for_home(home: &str) -> Self {
-        LocalDump { home: home.into(), claudeops_dir: None, mirror: None, reviewer: None, rclone: None }
+        LocalDump { home: home.into(), claudeops_dir: None, mirror: None, reviewer: None, rclone: None, transport: None }
     }
     pub fn with_roots(home: &str, mirror: &str, reviewer: &str) -> Self {
-        LocalDump { home: home.into(), claudeops_dir: None, mirror: Some(mirror.into()), reviewer: Some(reviewer.into()), rclone: None }
+        LocalDump { home: home.into(), claudeops_dir: None, mirror: Some(mirror.into()), reviewer: Some(reviewer.into()), rclone: None, transport: None }
     }
     fn roots(&self, stage: &str) -> Result<(String, String), Unsupported> {
         if let (Some(m), Some(r)) = (&self.mirror, &self.reviewer) {
@@ -1254,6 +1263,24 @@ impl Hooks for LocalDump {
             }
         }
         Ok(errs.join("; "))
+    }
+
+    /// Python `chat_remote.pull(PanelTransport(host, sess), host, day, dest)`: `dest` arşivin yerel yolu. Aktarım fabrikası yoksa [`Unsupported`].
+    fn remote_pull(&self, host: &str, session: &str, day: &str, dest: &str) -> Result<PullResult, Unsupported> {
+        let f = self.transport.as_ref().ok_or(Unsupported)?;
+        let tx = f(host, session);
+        let t0 = std::time::Instant::now();
+        Ok(crate::chat_pull::pull(
+            tx.as_ref(),
+            host,
+            day,
+            dest,
+            None,
+            3600.0,
+            15.0,
+            &|s| std::thread::sleep(Duration::from_secs_f64(s)),
+            &|| t0.elapsed().as_secs_f64(),
+        ))
     }
 
     /// Python `ingest_remote_archives` (tgz -> `extract/`, güvensiz veri; bkz. [`crate::chat_ingest`]).
