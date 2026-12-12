@@ -4367,6 +4367,9 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Bilinen fark: uzak yanıtın `assistant` alanı metin DEĞİLSE Python onu olduğu gibi döndürür (sonra kırılır), Rust boş metin sayar. Gerçek `RemoteIo` (`cops-hosts` proxy_get `/api/term/chat` mode=last + `/api/term/output` + viewport_text) YAZILMADI.
 - Sıradaki: gerçek `OrchHost` (yerel gönderim/bekleme + uzak `RemoteIo`), sonra orch HTTP bağı copsdev'de.
 
+# O14 orch_store db/dual paritesi (12 Ara 2026, rs-prov) — BİTTİ, yalnız test (üretim kodu değişmedi)
+- `cops-orch-store/tests/parity.rs`: `orch_store_{db,dual}_mode_matches_python` (Python `CLAUDEOPS_STORE_BACKEND` ile). Kapsam: Python yazar/Rust okur, ayna bayat/bozuk/silinince db'de DB, dual'de dosya kazanır, list_runs, Rust yazar/Python okur. Rust db yazımı DB'yi kendisi oluşturmaz ("DB yok" hatası, bilinçli): test Python'a önce açtırır. db'de KALICI DB hatasında Rust hata döner, Python dosyaya yazar (bilinçli sapma, statedocs.rs:8; testlenmedi).
+
 # OrchHost (12 Ara 2026, rs-prov) — `cops-ep-orch/src/host.rs` BİTTİ (bağsız, anahtar yok)
 - `RealOrchHost<P: Pane>` = `OrchHost` gerçek uygulaması: `eligible_index` (V1Env scan + tmux + has_conversation, uzak `OrchEnv::cached_hosts` `tmux:true` satırları), `fetch_exchange`/`send_prompt`/`wait_reply` yerel (`PaneTurnIo` + `push_check` sarmalı `PushIo`) ve uzak (`remote_exchange`, `remote_busy_now`, `wait_for_reply_remote`; hatada meşgul, 401/403/404 kalıcı). Dış dünya `OrchEnv` (proxy_get/proxy_action/cached_hosts/wall/notify/diag) üzerinden; üretim uygulayıcısı (`cops-hosts` poller + WS bildirimi) SONRAKİ dilim.
 - Test: 3 birim (uzak şekil/fatal, meşgul hatası, Exchange gidiş-dönüş). Yerel yol Python paritesi (gerçek tmux) YOK; `PaneTurnIo` zaten testli.
