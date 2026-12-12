@@ -1256,6 +1256,11 @@ impl Hooks for LocalDump {
         Ok(errs.join("; "))
     }
 
+    /// Python `ingest_remote_archives` (tgz -> `extract/`, güvensiz veri; bkz. [`crate::chat_ingest`]).
+    fn ingest_remote_archives(&self, mirror: &str) -> Result<IndexMap<String, Json>, Unsupported> {
+        Ok(crate::chat_ingest::ingest_remote_archives(mirror))
+    }
+
     /// Python `prune_remote_archives`: host başına en yeni `keep` tgz kalır; yalnız en yeni arşiv doğrulanmışsa (`extract/.done` damgası) silinir.
     fn prune_remote_archives(
         &self,
@@ -1331,7 +1336,7 @@ impl Hooks for LocalDump {
 }
 
 /// Python `_arch_stamp`: `ad:boyut:mtime_ns`.
-fn arch_stamp(tgz: &str) -> Option<String> {
+pub(crate) fn arch_stamp(tgz: &str) -> Option<String> {
     use std::os::unix::fs::MetadataExt;
     let m = std::fs::metadata(tgz).ok()?;
     let ns = m.mtime() as i128 * 1_000_000_000 + m.mtime_nsec() as i128;
