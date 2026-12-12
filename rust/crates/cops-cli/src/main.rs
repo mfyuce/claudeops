@@ -309,6 +309,37 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             code
         }
+        Simple::Token(ta) => {
+            let r = cops_cli::token_cmd::Roots {
+                home: std::path::Path::new(&roots.home),
+                claudeops_dir: std::path::Path::new(&roots.claudeops_dir),
+            };
+            let (text, code) = match ta {
+                cops_cli::token_cmd::TokenArgs::Rotate { apply } => {
+                    cops_cli::token_cmd::run_rotate(*apply, &r, &mut cops_cli::token_cmd::os_rng)
+                }
+                cops_cli::token_cmd::TokenArgs::Link => match cops_cli::token_cmd::write_link(&r) {
+                    Ok(p) => (format!("bağlantı yazıldı: {} (0600)\n", p.display()), 0),
+                    Err(e) => (format!("cops token link: {e}\n"), 1),
+                },
+                cops_cli::token_cmd::TokenArgs::MailSent => {
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .ok()?
+                        .as_secs();
+                    cops_cli::token_cmd::run_mail_sent(&r, now)
+                }
+                cops_cli::token_cmd::TokenArgs::Finalize => cops_cli::token_cmd::run_finalize(&r),
+                cops_cli::token_cmd::TokenArgs::Redact(logs) => {
+                    // eski token argv'ye girmez: stdin'den
+                    let mut old = String::new();
+                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut old).ok()?;
+                    cops_cli::token_cmd::run_redact(logs, &old)
+                }
+            };
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
         Simple::UcliPush(pa) => {
             let repo = || {
                 let py = delegate::locate(&locate_input(Some(&roots))).ok()?;

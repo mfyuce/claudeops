@@ -33,6 +33,9 @@ enum Source {
 struct Value {
     raw: Vec<u8>,
     cookie: String,
+    /// Geçiş süresindeki ESKİ token (`<dosya>.prev`, bkz. [`read_prev`]): yalnız aday karşılaştırma ve çerez için; bearer/hmac
+    /// ve yeni çerez basımı HEP güncel token ile.
+    prev: Option<(Vec<u8>, String)>,
 }
 
 impl Value {
@@ -43,7 +46,11 @@ impl Value {
         } else {
             hex(&hmac_sha256(&raw, b"claudeops-ext-session"))
         };
-        Value { raw, cookie }
+        Value {
+            raw,
+            cookie,
+            prev: None,
+        }
     }
 
     /// Okunamayan ya da grup/diğer izni olan dosya = boş (kapalı). İzin ve içerik aynı açık dosyadan okunur.
@@ -56,12 +63,61 @@ impl Value {
                 .is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o077 == 0)
                 && f.read_to_string(&mut raw).is_ok()
         });
-        Value::new(if ok { &raw } else { "" })
+        let mut v = Value::new(if ok { &raw } else { "" });
+        if !v.raw.is_empty() {
+            let mut prev = path.as_os_str().to_owned();
+            prev.push(".prev");
+            v.prev = read_prev(std::path::Path::new(&prev), now_secs());
+        }
+        v
     }
 
     fn matches(&self, cand: &str) -> bool {
-        !self.raw.is_empty() && cand.is_ascii() && ct_eq(self.raw.as_slice(), cand.as_bytes())
+        if self.raw.is_empty() || !cand.is_ascii() {
+            return false;
+        }
+        // İkisi de sabit zamanlı; `|` kısa devre yapmaz
+        ct_eq(self.raw.as_slice(), cand.as_bytes())
+            | self
+                .prev
+                .as_ref()
+                .is_some_and(|(p, _)| ct_eq(p.as_slice(), cand.as_bytes()))
     }
+}
+
+fn now_secs() -> u64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs())
+}
+
+/// Geçiş süresi dosyası (`web.token.prev`, `cops token rotate` yazar, 0600): ilk satır eski token, ikinci satır `pending`
+/// (posta gönderimi doğrulanana dek SÜRESİZ geçerli) ya da düşme anı (epoch sn). Bozuk/izinli/süresi dolmuş = yok.
+fn read_prev(path: &std::path::Path, now: u64) -> Option<(Vec<u8>, String)> {
+    use std::io::Read;
+    use std::os::unix::fs::PermissionsExt;
+    let mut f = std::fs::File::open(path).ok()?;
+    let m = f.metadata().ok()?;
+    if !m.is_file() || m.permissions().mode() & 0o077 != 0 {
+        return None;
+    }
+    let mut text = String::new();
+    f.read_to_string(&mut text).ok()?;
+    let mut lines = text.lines();
+    let raw = py_strip(lines.next()?).as_bytes().to_vec();
+    if raw.is_empty() {
+        return None;
+    }
+    match lines.next().map(py_strip)? {
+        "pending" => {}
+        t => {
+            if now >= t.parse::<u64>().ok()? {
+                return None;
+            }
+        }
+    }
+    let cookie = hex(&hmac_sha256(&raw, b"claudeops-ext-session"));
+    Some((raw, cookie))
 }
 
 /// Sabit zamanlı bayt eşitliği (uzunluk farkı da tüm uzunluk boyunca gezer; erken çıkış yok).
@@ -203,6 +259,9 @@ impl Token {
             let (k, v) = part.split_once('=').unwrap_or((part, ""));
             if k == COOKIE_NAME {
                 ok |= ct_eq(v.as_bytes(), v_now.cookie.as_bytes());
+                if let Some((_, pc)) = &v_now.prev {
+                    ok |= ct_eq(v.as_bytes(), pc.as_bytes());
+                }
             }
         }
         ok
@@ -248,6 +307,60 @@ mod tests {
         let closed = Token::new("");
         assert!(!closed.authorized("token=", None), "boş token = kapalı");
         assert!(!closed.authorized("", Some("Bearer ")));
+    }
+
+    #[test]
+    fn previous_token_stays_valid_in_grace_file_until_it_expires() {
+        use std::os::unix::fs::PermissionsExt;
+        let d = std::env::temp_dir().join(format!("cops-auth-grace-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&d);
+        std::fs::create_dir_all(&d).unwrap();
+        let w = |name: &str, body: &str, mode: u32| {
+            let p = d.join(name);
+            std::fs::write(&p, body).unwrap();
+            std::fs::set_permissions(&p, std::fs::Permissions::from_mode(mode)).unwrap();
+        };
+        w("web.token", "yeniyeniyeni\n", 0o600);
+        let t = Token::from_file(&d.join("web.token"));
+        assert!(!t.authorized("token=eskieski", None), "prev dosyası yok");
+        w("web.token.prev", "eskieski\npending\n", 0o600);
+        assert!(t.authorized("token=eskieski", None), "pending = süresiz");
+        assert!(t.authorized("", Some("Bearer eskieski")));
+        assert!(t.authorized("token=yeniyeniyeni", None));
+        assert!(!t.authorized("token=baskasi", None));
+        let old_cookie = Value::new("eskieski").cookie;
+        assert!(
+            t.cookie_ok(&format!("cops_ext={old_cookie}")),
+            "eski çerez de geçerli"
+        );
+        assert_eq!(
+            t.bearer_value().as_deref(),
+            Some("Bearer yeniyeniyeni"),
+            "bearer HEP yeni"
+        );
+        assert_eq!(t.cookie_value(), Some(Value::new("yeniyeniyeni").cookie));
+        let soon = now_secs() + 3600;
+        w("web.token.prev", &format!("eskieski\n{soon}\n"), 0o600);
+        assert!(t.authorized("token=eskieski", None), "süre dolmadı");
+        w(
+            "web.token.prev",
+            &format!("eskieski\n{}\n", now_secs() - 1),
+            0o600,
+        );
+        assert!(!t.authorized("token=eskieski", None), "süre doldu");
+        assert!(!t.cookie_ok(&format!("cops_ext={old_cookie}")));
+        w("web.token.prev", "eskieski\npending\n", 0o644);
+        assert!(
+            !t.authorized("token=eskieski", None),
+            "izinli prev dosyası yok sayılır"
+        );
+        w("web.token.prev", "eskieski\nbozuk\n", 0o600);
+        assert!(!t.authorized("token=eskieski", None), "bozuk satır = yok");
+        // yeni token boş/okunamaz: prev tek başına KAPIYI AÇMAZ
+        w("web.token", "", 0o600);
+        w("web.token.prev", "eskieski\npending\n", 0o600);
+        assert!(!t.authorized("token=eskieski", None));
+        let _ = std::fs::remove_dir_all(&d);
     }
 
     #[test]

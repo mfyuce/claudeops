@@ -33,6 +33,7 @@ pub mod steward_cmd_e;
 pub mod steward_cmd_e2;
 pub mod steward_cmd_e3;
 pub mod stuck_cmd;
+pub mod token_cmd;
 pub mod ucli_cost_cmd;
 pub mod ucli_push_cmd;
 pub mod usage_cmd;
@@ -85,6 +86,8 @@ pub enum Simple {
     Steward(steward_cmd::StewardArgs, Option<String>),
     /// `ucli-push HOST --session S [--dir D] [--filename F] [--binary B] [--port N] [--dry-run]` (CLI-2; ağ: yalnız 127.0.0.1)
     UcliPush(ucli_push_cmd::PushArgs),
+    /// `token rotate [--apply] [--show-address]`, `token redact LOG...` (TBD#510 a; yalnız Rust'ta)
+    Token(token_cmd::TokenArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -220,6 +223,16 @@ pub fn route(args: &[OsString]) -> Route {
                 None => Route::Delegate("ucli-push: Rust'un bilmediği argüman biçimi"),
             }
         }
+        Some("token") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| token_cmd::parse(&v)) {
+                Some(t) => Route::Simple(Simple::Token(t)),
+                None => Route::Delegate("token: Rust'un bilmediği argüman biçimi"),
+            }
+        }
         Some("routing") if args.len() == 2 && args[1] == "show" => {
             Route::Simple(Simple::RoutingShow)
         }
@@ -248,6 +261,11 @@ mod tests {
             Route::Simple(Simple::Usage(_))
         ));
         assert!(matches!(r(&["usage", "--day"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["token", "rotate", "--apply"]),
+            Route::Simple(Simple::Token(_))
+        ));
+        assert!(matches!(r(&["token", "rotate", "--x"]), Route::Delegate(_)));
         assert!(matches!(r(&["stuck"]), Route::Simple(Simple::Stuck(_))));
         assert!(matches!(r(&["stuck", "--recover"]), Route::Delegate(_)));
         assert!(matches!(
