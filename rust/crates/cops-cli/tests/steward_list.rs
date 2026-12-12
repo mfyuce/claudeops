@@ -496,9 +496,8 @@ fn identity_env_and_other_forms_are_delegated() {
     let sb = Sandbox::new();
     put(&sb, "projects.json", project_set().as_bytes());
     for a in [
-        &["steward", "-s", "default", "list"][..],
-        &["steward", "--steward", "default", "projects"],
-        &["steward", "-s", "iso", "cards"],
+        // `-s default`/`-s iso` (tanımlı kimlik) F1'den beri Rust'ta; ayarda olmayan kimlik Python'a (tests/steward_sid.rs)
+        &["steward", "-s", "nope", "cards"][..],
         &["steward", "list", "x"],
         &["steward", "li"],
         &["steward", "proj"],

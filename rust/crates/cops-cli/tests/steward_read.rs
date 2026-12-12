@@ -533,10 +533,8 @@ fn identity_env_and_help_are_delegated() {
             .as_bytes(),
     );
     for args in [
-        &["steward", "-s", "default", "questions"][..],
-        &["steward", "-s", "zz", "questions"],
-        &["steward", "--steward", "default", "log"],
-        &["steward", "--steward=default", "ideas"],
+        // `-s default`/`--steward=default` F1'den beri Rust'ta (tests/steward_sid.rs)
+        &["steward", "-s", "zz", "questions"][..],
         &["steward", "-s", "Zz", "persona"],
         &["steward", "questions", "-h"],
         &["steward", "questions", "--help"],

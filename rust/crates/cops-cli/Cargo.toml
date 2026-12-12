@@ -22,6 +22,8 @@ cops-procscan = { path = "../cops-procscan" }
 cops-providers = { path = "../cops-providers" }
 cops-tmux = { path = "../cops-tmux" }
 cops-state = { path = "../cops-state" }
+# CLI-2 dilim F2: `steward status` uzak host sağlığı için panel GET (yalnız 127.0.0.1, upstream_guard, token dosyadan Bearer)
+cops-loopback = { path = "../cops-loopback" }
 cops-periodic = { path = "../cops-periodic" }
 cops-review-core = { path = "../cops-review-core" }
 # CLI-2 dilim A (steward salt okur): okuyucular/saf metin işlevleri. UYARI: steward-core serde_json `preserve_order` açar

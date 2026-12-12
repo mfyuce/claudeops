@@ -297,9 +297,9 @@ pub fn list(docs: &StateDocs, settings: &Settings) -> Option<String> {
     Some(out)
 }
 
-pub fn projects(docs: &StateDocs, phase: Option<&str>, now: f64) -> Option<String> {
+pub fn projects(docs: &StateDocs, sid: &str, phase: Option<&str>, now: f64) -> Option<String> {
     let mut rows = Vec::new();
-    for (n, m) in load_projects_of(docs, "default")? {
+    for (n, m) in load_projects_of(docs, sid)? {
         rows.push(proj(n, &m)?);
     }
     rows.sort_by(|a, b| (a.priority, &a.phase, &a.name).cmp(&(b.priority, &b.phase, &b.name)));
@@ -359,7 +359,7 @@ fn updated_at(c: &Map) -> Option<f64> {
 }
 
 /// `(text, exit_code)`.
-pub fn cards(docs: &StateDocs, name: Option<&str>, now: f64) -> Option<(String, i32)> {
+pub fn cards(docs: &StateDocs, sid: &str, name: Option<&str>, now: f64) -> Option<(String, i32)> {
     if let Some(name) = name {
         let path = docs
             .dir()
@@ -395,7 +395,7 @@ pub fn cards(docs: &StateDocs, name: Option<&str>, now: f64) -> Option<(String, 
     }
     let cards = load_cards(docs)?;
     let mut projects = Vec::new();
-    for (n, m) in load_projects_of(docs, "default")? {
+    for (n, m) in load_projects_of(docs, sid)? {
         projects.push((n, m));
     }
     let mut out = String::new();

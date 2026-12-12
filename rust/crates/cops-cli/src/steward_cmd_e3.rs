@@ -2,11 +2,11 @@
 //! YALNIZ salt okur: hiçbir dosya/DB yazmaz, ağa çıkmaz. Tek alt süreç: bayat-ikili uyarısı için salt okunur `git`
 //! (`rev-parse --short HEAD`, `rev-list --count`; Python gibi 10 sn sınırı, aşılırsa "bilgi yok").
 //!
-//! Python'a devir (argv aynen; `Err`): `-s/--steward`, status'a ek argüman (`parse`), `COPS_STEWARD`/`CLAUDEOPS_DB_URL`
+//! Python'a devir (argv aynen; `Err`): geçersiz/ayarda olmayan `-s/--steward` kimliği (Python hata metnini verir), status'a ek argüman (`parse`), `COPS_STEWARD`/`CLAUDEOPS_DB_URL`
 //! dolu, bozuk/okunamayan/`i64` dışı sayılı belge (settings, projects, questions, ideas, state, jobs, cards, services),
 //! Python'un farklı biçimleyebileceği alan türü (dize olmayan `brain_*`/`mode`, sayı olmayan `last_tick`, `ho_pending`
 //! dizi/nesne dışı, `kind`/`ts` türü...), tanınmayan günlük satırı (Rust'ın ayrıştıramadığı ve `outcome` geçen), 64 MiB
-//! üstü günlük, UZAK proje (Python panele HTTP atar: "uzak host sağlığı"), `UCLI_BIN`/`UZAKGOZ_BIN` yokken Python
+//! üstü günlük, panel yanıtı/hatası Python'dan farklı sonuçlanabilecek durumlar (`Panel::Delegate`: `http_proxy`, yönlendirme, BOM/NaN'lı JSON, `age`/`api`/`reason` türü, token dosyası, g/ç hatası), `UCLI_BIN`/`UZAKGOZ_BIN` yokken Python
 //! kaynağının konumu çözülemiyor, `HOME` yok/boş (`~` açılımı), UTF-8 olmayan `bin/*.info` ya da git çıktısı, NUL içeren
 //! derlenen sürüm.
 
@@ -224,6 +224,155 @@ fn freshness_lines(bundled_persona: &dyn Fn() -> Option<PathBuf>) -> Result<Vec<
     Ok(out)
 }
 
+// ── uzak host sağlığı (panel GET /api/steward/state) ──────────────────────────
+
+/// Panel yanıtı. Python `_api`: HER hata (`ApiError`) "bilinmiyor"a düşer; Python'un farklı davranacağı ya da çökeceği
+/// durumlarda `Delegate`.
+pub enum Panel {
+    Reply(Json),
+    Unknown,
+    Delegate(&'static str),
+}
+
+/// `GET path_query` 127.0.0.1:`port`'a (Python `mcp_queue._api`: `Authorization: Bearer <web.token>`, 15 sn). Token YALNIZ
+/// dosyadan, istek anında okunur; argv/ortam/hata metnine girmez. Dinleyici `upstream_guard` ile doğrulanır (doğrulanamazsa
+/// hiçbir bayt gitmez ve Python'a devredilir).
+pub fn panel_fetch(port: u16, token_file: &Path, path_query: &str) -> Panel {
+    // urllib `http_proxy` ortamını izler; Rust izlemez
+    if ["http_proxy", "HTTP_PROXY"]
+        .iter()
+        .any(|k| std::env::var_os(k).is_some_and(|v| !v.is_empty()))
+    {
+        return Panel::Delegate("http_proxy ortamı");
+    }
+    let addr = std::net::SocketAddr::from(([127, 0, 0, 1], port));
+    let mut client = cops_loopback::Client::new(addr, token_file);
+    client.timeout = Duration::from_secs(15);
+    match client.request("GET", path_query, None) {
+        Ok(r) => match r.status {
+            200..=299 => parse_reply(&r.body),
+            300..=399 => Panel::Delegate("yönlendirme (urllib izler)"),
+            400..=599 => Panel::Unknown, // HTTPError -> ApiError
+            _ => Panel::Delegate("beklenmeyen HTTP durumu"),
+        },
+        Err(cops_loopback::Error::Token) => match std::fs::read(token_file) {
+            Err(_) => Panel::Unknown,
+            Ok(b) => match String::from_utf8(b) {
+                Ok(t) if pycompat::strip(&t).is_empty() => Panel::Unknown,
+                _ => Panel::Delegate("token dosyası Python'un göndereceğinden farklı"),
+            },
+        },
+        Err(cops_loopback::Error::Io(m)) if m.starts_with("bağlanılamadı") || m == "zaman aşımı" => {
+            Panel::Unknown
+        }
+        Err(_) => Panel::Delegate("panel bağlantısı/yanıtı Python'dan farklı sonuçlanabilir"),
+    }
+}
+
+fn parse_reply(body: &[u8]) -> Panel {
+    // UnicodeDecodeError -> ApiError
+    let Ok(text) = std::str::from_utf8(body) else {
+        return Panel::Unknown;
+    };
+    if text.starts_with('\u{feff}') {
+        return Panel::Delegate("BOM");
+    }
+    match Json::parse(text) {
+        Ok(j) => Panel::Reply(j),
+        // Python NaN/Infinity/eşsiz vekili kabul eder: o durumda karar Python'un
+        Err(_) if text.contains("NaN") || text.contains("Infinity") || text.contains("\\ud") => {
+            Panel::Delegate("Rust'ın reddettiği JSON'u Python kabul edebilir")
+        }
+        Err(_) => Panel::Unknown, // JSONDecodeError -> ApiError
+    }
+}
+
+fn real_now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
+}
+
+/// `str(x)` (skaler): kap türleri devir.
+fn scalar_str(v: &Json) -> Option<String> {
+    fstr(Some(v))
+}
+
+/// `_ago(time.time() - float(x))`: yalnız makul `Int`/`Float` (dize/bool/liste: devir).
+fn ago_of(v: &Json) -> Result<String, &'static str> {
+    #[allow(clippy::cast_precision_loss)]
+    let f = match v {
+        Json::Int(i) => *i as f64,
+        Json::Float(f) if f.is_finite() => *f,
+        _ => return Err("age/last_try türü"),
+    };
+    if f.abs() > 1e12 {
+        return Err("age/last_try büyük");
+    }
+    let ts = real_now() - f;
+    Ok(ago(ts, real_now()))
+}
+
+/// Python `_remote_health_line` (`hosts` sıralı, tekil).
+fn remote_health_line(
+    sid: &str,
+    hosts: &[String],
+    fetch: &dyn Fn(&str) -> Panel,
+) -> Result<String, &'static str> {
+    let pq = if sid == "default" {
+        "/api/steward/state".to_string()
+    } else {
+        format!("/api/steward/state?steward={sid}")
+    };
+    let unknown = || format!("bilinmiyor (panel yanıt vermedi)  {}", hosts.join(", "));
+    let reply = match fetch(&pq) {
+        Panel::Reply(j) => j,
+        Panel::Unknown => return Ok(unknown()),
+        Panel::Delegate(why) => return Err(why),
+    };
+    let health = match &reply {
+        Json::Object(m) if m.get("ok").is_some_and(Json::truthy) => match m.get("remote_hosts") {
+            Some(Json::Object(h)) => h,
+            _ => return Ok(unknown()),
+        },
+        _ => return Ok(unknown()),
+    };
+    let mut parts = Vec::new();
+    for h in hosts {
+        let Some(Json::Object(e)) = health.get(h) else {
+            parts.push(format!("{h}=bilinmiyor"));
+            continue;
+        };
+        let api = match e.get("api") {
+            None | Some(Json::Null) => "?".to_string(),
+            Some(v) => scalar_str(v).ok_or("api türü")?,
+        };
+        let age = match e.get("age") {
+            None | Some(Json::Null) => String::new(),
+            Some(v) => format!(", {} önce", ago_of(v)?),
+        };
+        let mut why = String::new();
+        if let Some(r) = e.get("reason").filter(|r| r.truthy()) {
+            let lt = match e.get("last_try") {
+                None | Some(Json::Null) => String::new(),
+                Some(v) => format!(", son deneme {} önce", ago_of(v)?),
+            };
+            why = format!(" [{}{lt}]", scalar_str(r).ok_or("reason türü")?);
+        }
+        let label = match e.get("state") {
+            Some(Json::Str(s)) => match s.as_str() {
+                "ok" => "taze",
+                "down" => "kapalı",
+                "backoff" => "geri çekilmede",
+                _ => "bilinmiyor",
+            },
+            _ => "bilinmiyor",
+        };
+        parts.push(format!("{h}={label} (api:{api}{age}){why}"));
+    }
+    Ok(parts.join("  "))
+}
+
 // ── belge okuyucuları ─────────────────────────────────────────────────────────
 
 /// `f"{x}"` (skaler): `None`/Null `None`, bool `True`/`False`, sayı, dize; kap türleri devir.
@@ -253,8 +402,8 @@ fn stamp_or_zero(v: Option<&Json>) -> Option<f64> {
 }
 
 /// Durum belgesi (`{}` yoksa/nesne değilse): hem `Json` hem `serde_json` biçimi.
-fn state_doc(docs: &StateDocs) -> Option<(Json, Doc)> {
-    let path = store::root(docs, "default").join("state.json");
+fn state_doc(docs: &StateDocs, sid: &str) -> Option<(Json, Doc)> {
+    let path = store::root(docs, sid).join("state.json");
     match b::doc(docs, &path)? {
         Some(j @ Json::Object(_)) => match e::to_value(&j)? {
             Value::Object(m) => Some((j, m)),
@@ -265,8 +414,8 @@ fn state_doc(docs: &StateDocs) -> Option<(Json, Doc)> {
 }
 
 /// `sj.load_jobs`: kök dizi değilse boş; nesne olmayan öğe atlanır.
-fn load_jobs(docs: &StateDocs) -> Option<Vec<Doc>> {
-    let path = store::root(docs, "default").join("jobs.json");
+fn load_jobs(docs: &StateDocs, sid: &str) -> Option<Vec<Doc>> {
+    let path = store::root(docs, sid).join("jobs.json");
     let Some(Json::Array(rows)) = b::doc(docs, &path)? else {
         return Some(vec![]);
     };
@@ -302,8 +451,8 @@ fn lines(data: &[u8]) -> Vec<&[u8]> {
 }
 
 /// Son 24 saatin `outcome` kayıtları: tür -> [etkili, etkisiz] (türe göre sıralı).
-fn outcomes(docs: &StateDocs, now: f64) -> Result<Vec<(String, [u32; 2])>, &'static str> {
-    let path = store::root(docs, "default").join("log.jsonl");
+fn outcomes(docs: &StateDocs, sid: &str, now: f64) -> Result<Vec<(String, [u32; 2])>, &'static str> {
+    let path = store::root(docs, sid).join("log.jsonl");
     let data = match std::fs::metadata(&path) {
         Ok(m) if m.is_file() && m.len() > MAX_LOG_BYTES => return Err("günlük çok büyük"),
         Ok(m) if m.is_file() => std::fs::read(&path).unwrap_or_default(),
@@ -366,16 +515,18 @@ fn head(s: &str, n: usize) -> String {
 pub fn status(
     docs: &StateDocs,
     settings: &Settings,
+    sid: &str,
     bundled_persona: &dyn Fn() -> Option<PathBuf>,
     now: f64,
+    panel: &dyn Fn(&str) -> Panel,
 ) -> Result<String, &'static str> {
     for k in ["mode", "brain_name", "brain_cli", "brain_model", "brain_effort"] {
-        if !e::plain_string(settings, k) {
+        if !e::plain_string(settings, sid, k) {
             return Err("dize olmayan steward ayarı");
         }
     }
     let cfg = settings
-        .steward_config("default")
+        .steward_config(sid)
         .map_err(|_| "değnekçi yapılandırması")?;
     let int_field = |k: &str| -> Result<i64, &'static str> {
         match cfg.get(k) {
@@ -386,9 +537,11 @@ pub fn status(
 
     // projeler
     let mut projects: Vec<(String, Project)> = Vec::new();
-    for (name, m) in b::load_projects_of(docs, "default").ok_or("projects.json okunamadı/bozuk")? {
-        if !b::host_of(m.get("host")).ok_or("dize olmayan host")?.is_empty() {
-            return Err("uzak proje: uzak host sağlığı panelden okunur");
+    let mut remote: Vec<(String, String)> = Vec::new();
+    for (name, m) in b::load_projects_of(docs, sid).ok_or("projects.json okunamadı/bozuk")? {
+        let host = b::host_of(m.get("host")).ok_or("dize olmayan host")?;
+        if !host.is_empty() {
+            remote.push((name.clone(), host));
         }
         let phase = match m.get("phase") {
             Some(Json::Str(s)) if b::PHASES.contains(&s.as_str()) => s.clone(),
@@ -406,9 +559,9 @@ pub fn status(
         ));
     }
     let cards = b::load_cards(docs).ok_or("kart belgesi")?;
-    let qs: Vec<Question> = e::records(docs, "questions.json").ok_or("soru belgesi")?;
-    let ideas: Vec<Idea> = e::records(docs, "ideas.json").ok_or("fikir belgesi")?;
-    let (st_json, st) = state_doc(docs).ok_or("state.json okunamadı/bozuk")?;
+    let qs: Vec<Question> = e::records(docs, sid, "questions.json").ok_or("soru belgesi")?;
+    let ideas: Vec<Idea> = e::records(docs, sid, "ideas.json").ok_or("fikir belgesi")?;
+    let (st_json, st) = state_doc(docs, sid).ok_or("state.json okunamadı/bozuk")?;
     if store::has_big_int(&st_json) {
         return Err("state sayı güvensiz");
     }
@@ -420,6 +573,14 @@ pub fn status(
     };
 
     let mut out = String::new();
+    if sid != "default" {
+        out.push_str(&format!("kimlik: {sid}"));
+        if !cfg.str_of("label").is_empty() {
+            out.push_str(&format!(" ({})", cfg.str_of("label")));
+        }
+        out.push('\n');
+    }
+    let sflag = e::sflag(sid);
     let enabled = cfg.bool_of("enabled");
     let brain_model = match cfg.str_of("brain_model") {
         "" => "varsayılan",
@@ -501,7 +662,7 @@ pub fn status(
         _ => {}
     }
 
-    let oc = outcomes(docs, now)?;
+    let oc = outcomes(docs, sid, now)?;
     if !oc.is_empty() {
         let items: Vec<String> = oc
             .iter()
@@ -561,6 +722,23 @@ pub fn status(
         out.push_str(&format!("yalnız görev: {}\n", only_task.join(", ")));
     }
 
+    if !remote.is_empty() {
+        let mut named: Vec<String> = remote.iter().map(|(n, h)| format!("{n}@{h}")).collect();
+        named.sort();
+        out.push_str(&format!(
+            "uzak projeler: {}   uzak eylem: {}\n",
+            named.join(", "),
+            if cfg.bool_of("remote_actions") { "açık" } else { "kapalı" }
+        ));
+        let mut hosts: Vec<String> = remote.iter().map(|(_, h)| h.clone()).collect();
+        hosts.sort();
+        hosts.dedup();
+        out.push_str(&format!(
+            "uzak host sağlığı: {}\n",
+            remote_health_line(sid, &hosts, panel)?
+        ));
+    }
+
     let owners = b::ownership_owners(docs, settings).ok_or("sahiplik belgeleri")?;
     let mut mine: Vec<&str> = projects
         .iter()
@@ -575,7 +753,7 @@ pub fn status(
         ));
     }
 
-    let js = load_jobs(docs).ok_or("jobs.json okunamadı/bozuk")?;
+    let js = load_jobs(docs, sid).ok_or("jobs.json okunamadı/bozuk")?;
     if !js.is_empty() {
         let open_n = js.iter().filter(|j| jobs::is_open(j)).count();
         let mut wait_n = 0;
@@ -588,7 +766,7 @@ pub fn status(
             }
         }
         out.push_str(&format!(
-            "iş kuyruğu: {open_n} açık, {wait_n} iletilmemiş (py/cops steward jobs)\n"
+            "iş kuyruğu: {open_n} açık, {wait_n} iletilmemiş (py/cops steward{sflag} jobs)\n"
         ));
     }
 
@@ -601,7 +779,7 @@ pub fn status(
         ));
     }
     if !enabled {
-        out.push_str("\naçmak için: py/cops steward on   (ya da panel Ayarlar) — hiçbir şey kendiliğinden başlamaz\n");
+        out.push_str(&format!("\naçmak için: py/cops steward{sflag} on   (ya da panel Ayarlar) — hiçbir şey kendiliğinden başlamaz\n"));
     }
     for l in freshness_lines(bundled_persona)? {
         out.push_str(&l);

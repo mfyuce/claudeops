@@ -73,21 +73,37 @@ pub fn parse_summary(rest: &[&str]) -> Option<(Option<String>, Option<String>)> 
 }
 
 /// `steward` bloğunda `key` yok ya da dize mi (Python `str(val).strip()` ile Rust ayarı aynı çıksın).
-pub(crate) fn plain_string(settings: &Settings, key: &str) -> bool {
-    match settings.get("steward") {
+pub(crate) fn plain_string(settings: &Settings, sid: &str, key: &str) -> bool {
+    let ok = |b: Option<&Json>| match b {
         Some(Json::Object(m)) => matches!(m.get(key), None | Some(Json::Str(_))),
         _ => true,
+    };
+    // `default`: `steward` bloğu; özel kimlik: kimliğin kendi bloğu (+ makine geneli anahtarlar `steward`tan): ikisi de denetlenir
+    ok(settings.get("steward"))
+        && (sid == "default" || ok(settings.get("stewards").and_then(|s| s.get(sid))))
+}
+
+/// `_sflag(sid)`.
+pub(crate) fn sflag(sid: &str) -> String {
+    if sid == "default" {
+        String::new()
+    } else {
+        format!(" -s {sid}")
     }
 }
 
 /// `brain` (status) satırı. `running`: `_project_running(brain_adı)`; `None` = Python'a.
-pub fn brain_status(settings: &Settings, running: &dyn Fn(&str) -> Option<bool>) -> Option<String> {
+pub fn brain_status(
+    settings: &Settings,
+    sid: &str,
+    running: &dyn Fn(&str) -> Option<bool>,
+) -> Option<String> {
     for k in ["brain_name", "brain_cli", "brain_model", "brain_effort"] {
-        if !plain_string(settings, k) {
+        if !plain_string(settings, sid, k) {
             return None;
         }
     }
-    let cfg = settings.steward_config("default").ok()?;
+    let cfg = settings.steward_config(sid).ok()?;
     let name = cfg.str_of("brain_name");
     let up = running(name)?;
     let model = match cfg.str_of("brain_model") {
@@ -95,7 +111,7 @@ pub fn brain_status(settings: &Settings, running: &dyn Fn(&str) -> Option<bool>)
         m => m,
     };
     Some(format!(
-        "beyin {name}: {}  ({} {model} {}); başlatmak için: py/cops steward brain start\n",
+        "beyin {name}: {}  ({} {model} {}); başlatmak için: py/cops steward{} brain start\n",
         if up {
             "çalışıyor"
         } else {
@@ -103,6 +119,7 @@ pub fn brain_status(settings: &Settings, running: &dyn Fn(&str) -> Option<bool>)
         },
         cfg.str_of("brain_cli"),
         cfg.str_of("brain_effort"),
+        sflag(sid),
     ))
 }
 
@@ -126,8 +143,8 @@ pub(crate) fn to_value(j: &Json) -> Option<Value> {
 
 /// Soru/fikir listesi: kök dizi değilse boş; kimliği doğru-benzeri olmayan ya da nesne olmayan öğe atlanır; zorunlu alan
 /// eksik/tür uyuşmuyorsa `None`.
-pub(crate) fn records<T: FromDict>(docs: &StateDocs, file: &str) -> Option<Vec<T>> {
-    let path = store::root(docs, "default").join(file);
+pub(crate) fn records<T: FromDict>(docs: &StateDocs, sid: &str, file: &str) -> Option<Vec<T>> {
+    let path = store::root(docs, sid).join(file);
     let doc = store::load(docs, &path)?;
     if doc.as_ref().is_some_and(store::unsafe_number) {
         return None;
@@ -234,16 +251,17 @@ fn orphans(state_dir: &Path) -> Option<Value> {
     Some(serde_json::json!({"servers": counts.0, "procs": counts.1}))
 }
 
-/// `summary_text(date, lang, "default")` çıktısı (`print(text, end="")`).
+/// `summary_text(date, lang, sid)` çıktısı (`print(text, end="")`).
 pub fn summary(
     docs: &StateDocs,
     settings: &Settings,
+    sid: &str,
     date: &str,
     lang: Option<&str>,
 ) -> Option<String> {
-    let cfg = settings.steward_config("default").ok()?;
+    let cfg = settings.steward_config(sid).ok()?;
     let lang = lang.unwrap_or_else(|| cfg.str_of("lang")).to_string();
-    let root = store::root(docs, "default");
+    let root = store::root(docs, sid);
 
     let state_doc = store::load(docs, &root.join("state.json"))?;
     if state_doc.as_ref().is_some_and(store::unsafe_number) {
@@ -256,8 +274,8 @@ pub fn summary(
         },
         _ => serde_json::Map::new(),
     };
-    let questions = records::<Question>(docs, "questions.json")?;
-    let ideas = records::<Idea>(docs, "ideas.json")?;
+    let questions = records::<Question>(docs, sid, "questions.json")?;
+    let ideas = records::<Idea>(docs, sid, "ideas.json")?;
 
     let log = root.join("log.jsonl");
     let bytes = match std::fs::metadata(&log) {
