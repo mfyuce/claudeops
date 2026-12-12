@@ -33,7 +33,7 @@ pub fn valid_name(name: &str) -> bool {
 }
 
 /// Tek belge: `Some(None)` = yok; `None` = Python'a (bozuk/vekil/`i64` dışı/sonlu olmayan sayı/açılamayan DB).
-fn doc(docs: &StateDocs, path: &Path) -> Option<Option<Json>> {
+pub(crate) fn doc(docs: &StateDocs, path: &Path) -> Option<Option<Json>> {
     let d = store::load(docs, path)?;
     if d.as_ref().is_some_and(store::unsafe_number) {
         return None;
@@ -52,7 +52,7 @@ fn exists_file(path: &Path) -> Result<bool, ()> {
 }
 
 /// `load_projects` ham girdileri: geçerli adlı, nesne değerli kayıtlar (sırası belge sırası). Kök nesne değilse boş.
-fn project_entries(d: Option<Json>) -> Vec<(String, Map)> {
+pub(crate) fn project_entries(d: Option<Json>) -> Vec<(String, Map)> {
     let Some(Json::Object(m)) = d else {
         return vec![];
     };
@@ -97,7 +97,7 @@ fn only_task(v: Option<&Json>) -> bool {
 }
 
 /// `normalize_host(host)`: `str(host or "").strip()`, `local` = yerel. Dize/yanlış-benzeri dışı = devir.
-fn host_of(v: Option<&Json>) -> Option<String> {
+pub(crate) fn host_of(v: Option<&Json>) -> Option<String> {
     let h = match v {
         None => String::new(),
         Some(j) if !j.truthy() => String::new(),
@@ -138,7 +138,7 @@ fn proj(name: String, m: &Map) -> Option<Proj> {
     })
 }
 
-fn load_projects_of(docs: &StateDocs, sid: &str) -> Option<Vec<(String, Map)>> {
+pub(crate) fn load_projects_of(docs: &StateDocs, sid: &str) -> Option<Vec<(String, Map)>> {
     let path = store::root(docs, sid).join("projects.json");
     Some(project_entries(doc(docs, &path)?))
 }

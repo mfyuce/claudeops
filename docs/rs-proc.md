@@ -347,3 +347,14 @@ Dal `rs/proc` ucu `1c505571` (bu not ayrı commit), iki remote'ta; canlıda DEĞ
 3. CLI-2 D (ertelendi, gerekçe yukarıda): `ucli-push`, `cards --refresh`, loopback HTTP istemcisi (`cops_proxy::upstream_guard`).
 4. Canlıya almadan önce copsdev: `memory_prv` dry-run vs Python `render_prv`; `disk_clean` `cargo_sweep=dry` günlüğü vs Python; `stage_dumps` gerçek ev kopya stage'de yan yana.
 5. CLI-5/6 (yıkıcı/tmux/`watch`): C2/C5 canlı ve temiz olmadan başlama.
+
+## Devir notu 12 Ara gece (rsproc) — C7 dilim 13-15 + CLI-2 E2a
+Dal `rs/proc`, iki remote'ta; canlıda DEĞİL, anahtar/READY değişmedi. Süren alt ajan/arka plan işim YOK.
+
+**Biten:** `55596f1c` `raw_to_remote`+`upload_files` (rclone, `LocalDump::with_rclone`) + tgz budama; `fb0ecdaf` `ingest_remote_archives` (`chat_ingest.rs`, yeni bağımlılık `tar`+`flate2`, ara dizinler 0700 bilinçli sıkı sapma); `542016d6` `chat_remote.pull` mantığı (`chat_pull.rs`, 14 senaryo parite, `LocalDump::with_transport`); CLI-2 E2a `steward exclude-check` (`steward_cmd_e2.rs`, Python ile bayt parite, 6 senaryo).
+
+**Sıradaki:**
+1. `chat_backup` READY için tek eksik: GERÇEK panel HTTP aktarımı (`PanelTransport`: `/api/term/input`, `/api/term/output`, `/api/files/list|download`), CLI-2 D ile ortak loopback istemcisi (`cops_proxy::upstream_guard`, token yalnız dosyadan). Sonra `exec.rs` `ChatHooks::system`a `with_rclone/with_transport/with_claudeops_dir` bağla ve READY'ye al.
+2. CLI-2 E2b: `steward status` (git alt süreci `ucli_freshness`/`uzakgoz_freshness`, uzak sağlık satırı HTTP), `-s SID` (`resolve_sid`).
+3. Canlıdan önce copsdev: `memory_prv`/`disk_clean`/`stage_dumps` yan yana karşılaştırma (önceki nottaki gibi).
+Dersler: `cargo fmt` repoyu toptan yeniden biçimler, kullanma; `pgrep -f` bekleme döngüsü kendini eşler.

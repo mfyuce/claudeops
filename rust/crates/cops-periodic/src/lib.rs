@@ -6,6 +6,8 @@ pub mod chat_backup_run;
 pub mod chat_dump;
 mod chat_dump_nonprint;
 pub mod chat_index;
+pub mod chat_ingest;
+pub mod chat_pull;
 pub mod config;
 pub mod disk_clean;
 pub mod exec;

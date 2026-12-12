@@ -16,6 +16,7 @@
 
 use crate::steward_cmd_b as steward_b;
 use crate::steward_cmd_e as steward_e;
+use crate::steward_cmd_e2 as steward_e2;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -51,6 +52,8 @@ pub enum StewardArgs {
         date: Option<String>,
         lang: Option<String>,
     },
+    /// Dilim E2a: `exclude-check`.
+    ExcludeCheck,
 }
 
 /// Python `DRY_REPORT_HOURS`.
@@ -106,6 +109,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         }),
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
+        ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
         ["summary", rest @ ..] => {
             steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
         }
@@ -292,6 +296,9 @@ pub fn run(
         return Err("CLAUDEOPS_DB_URL dolu");
     }
     let docs = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
+    if matches!(a, StewardArgs::ExcludeCheck) {
+        return steward_e2::exclude_check(&docs);
+    }
     let settings = store::settings(&docs).ok_or("settings.json okunamadı/bozuk")?;
     let docs_ref = &docs;
     let other = |r: Option<(String, i32)>| r.ok_or("dilim B: Rust'ın biçimlemediği belge/alan");
@@ -342,6 +349,7 @@ fn run_a(
         | StewardArgs::Cards { .. }
         | StewardArgs::QuotaStatus => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
+        StewardArgs::ExcludeCheck => Err("dilim E2a"),
         StewardArgs::Questions { all } => {
             let q = if *all { "status=all" } else { "status=open" };
             let j = lists::questions(docs, q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
@@ -441,6 +449,7 @@ mod tests {
             p(&["dry-report", "--hours", "0.5"]),
             Some(StewardArgs::DryReport { hours: 0.5 })
         );
+        assert_eq!(p(&["exclude-check"]), Some(StewardArgs::ExcludeCheck));
     }
 
     #[test]
@@ -477,7 +486,8 @@ mod tests {
             &["brain", "stop"],
             &["brain", "--port", "1"],
             &["brain", "st"],
-            &["exclude-check"],
+            &["exclude-check", "x"],
+            &["exclude-check", "--all"],
             &["idea", "x"],
             &["directive", "a", "b"],
         ] {

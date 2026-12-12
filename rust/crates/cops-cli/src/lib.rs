@@ -28,6 +28,7 @@ pub mod selfcmd;
 pub mod steward_cmd;
 pub mod steward_cmd_b;
 pub mod steward_cmd_e;
+pub mod steward_cmd_e2;
 pub mod stuck_cmd;
 pub mod ucli_cost_cmd;
 pub mod usage_cmd;

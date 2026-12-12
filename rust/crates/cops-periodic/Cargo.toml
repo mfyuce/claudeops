@@ -16,6 +16,9 @@ regex = "1"
 # C7 dilim 9a: chat_backup sır maskesinin Python kalıpları ileri/negatif ileri bakış (`(?=`, `(?!`) kullanır; aynı sürüm cops-providers/steward-core'da var
 fancy-regex = "0.14"
 indexmap = "2"
+# dilim 14: ingest_remote_archives (güvensiz tgz açma; elle tar ayrıştırıcı yazılmaz)
+tar = { version = "0.4", default-features = false }
+flate2 = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 [dev-dependencies]
