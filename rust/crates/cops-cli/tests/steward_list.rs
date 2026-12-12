@@ -317,9 +317,7 @@ fn cards_name_forms_and_directory_entry() {
     check(&sb, &["steward", "cards", "dizin"], false, "dizin adı");
     // yazan/devredilen biçimler
     for a in [
-        &["steward", "cards", "--refresh"][..],
-        &["steward", "cards", "a", "--refresh"],
-        &["steward", "cards", "../a"],
+        &["steward", "cards", "../a"][..],
         &["steward", "cards", "A"],
         &["steward", "cards", "a", "b"],
         &["steward", "cards", "--port", "1"],

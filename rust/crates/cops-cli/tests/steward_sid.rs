@@ -391,7 +391,6 @@ fn unknown_invalid_reserved_and_odd_forms_go_to_python() {
         &["steward", "questions", "--steward=iso"],
         &["steward", "status", "-s", "iso"],
         &["steward", "-s", "iso", "-s", "kim", "questions"],
-        &["steward", "-s", "iso"],
         &["steward", "-s"],
         &["steward", "--steward"],
         &["steward", "-s", "-h", "questions"],
@@ -503,4 +502,49 @@ fn sid_data_variants() {
         "ayarsız iso",
     );
     assert_eq!(run(&sb, &bin(), &v, &[], true).status.code(), Some(125));
+}
+
+/// Alt komutsuz `steward -s SID` Python'da `status`a düşer (`run()`): Rust `-s SID` tek başına `status` eşler, çıktı bayt-eşit.
+#[test]
+fn bare_sid_falls_back_to_status() {
+    let sb = Sandbox::new();
+    fixture(&sb);
+    for sid in ["iso", "kim", "default", "rev"] {
+        for form in [
+            vec!["-s".to_string(), sid.to_string()],
+            vec![format!("--steward={sid}")],
+            vec!["--steward".to_string(), sid.to_string()],
+        ] {
+            let mut a: Vec<&str> = vec!["steward"];
+            a.extend(form.iter().map(String::as_str));
+            let out = parity(&sb, &a, &[], true);
+            let bare = String::from_utf8_lossy(&out.stdout).into_owned();
+            // `status` açıkça verilmiş haliyle aynı olmalı
+            let mut b = a.clone();
+            b.push("status");
+            let explicit = parity(&sb, &b, &[], true);
+            assert_eq!(bare, String::from_utf8_lossy(&explicit.stdout), "{a:?}");
+        }
+    }
+    // tanımsız/geçersiz kimlik: Python hata metnini kendisi verir (devir)
+    for sid in ["nope", "Bad", "x"] {
+        let v = ["steward", "-s", sid];
+        let py = run(&sb, &py_cops(), &v, &[], false);
+        let rs = run(&sb, &bin(), &v, &[], false);
+        same(&py, &rs, &format!("{v:?}"));
+        assert_eq!(
+            run(&sb, &bin(), &v, &[], true).status.code(),
+            Some(125),
+            "{v:?}"
+        );
+    }
+    // COPS_STEWARD dolu: Python karar verir
+    let v = ["steward", "-s", "iso"];
+    let env = [("COPS_STEWARD", "kim")];
+    same(
+        &run(&sb, &py_cops(), &v, &env, false),
+        &run(&sb, &bin(), &v, &env, false),
+        "env",
+    );
+    assert_eq!(run(&sb, &bin(), &v, &env, true).status.code(), Some(125));
 }

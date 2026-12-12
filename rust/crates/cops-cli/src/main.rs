@@ -309,6 +309,16 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             code
         }
+        Simple::UcliPush(pa) => {
+            let repo = || {
+                let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
+                cops_cli::ucli_push_cmd::repo_of_py_dir(py.py_dir()?)
+            };
+            let (text, code) =
+                cops_cli::ucli_push_cmd::run(pa, &roots.claudeops_dir, &repo).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {

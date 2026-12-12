@@ -21,17 +21,20 @@ pub mod front;
 pub mod label_cmd;
 pub mod list;
 pub mod memory_backup_cmd;
+pub mod panel_api;
 pub mod periodic_cmd;
 pub mod pyenv;
 pub mod routing_cmd;
 pub mod selfcmd;
 pub mod steward_cmd;
 pub mod steward_cmd_b;
+pub mod steward_cmd_cards;
 pub mod steward_cmd_e;
 pub mod steward_cmd_e2;
 pub mod steward_cmd_e3;
 pub mod stuck_cmd;
 pub mod ucli_cost_cmd;
+pub mod ucli_push_cmd;
 pub mod usage_cmd;
 
 use std::ffi::OsString;
@@ -80,6 +83,8 @@ pub enum Simple {
     Label(label_cmd::LabelArgs),
     /// `steward questions|ideas|log|persona|dry-report` (CLI-2 dilim A; yazan/kimlikli kipler Python'da)
     Steward(steward_cmd::StewardArgs, Option<String>),
+    /// `ucli-push HOST --session S [--dir D] [--filename F] [--binary B] [--port N] [--dry-run]` (CLI-2; ağ: yalnız 127.0.0.1)
+    UcliPush(ucli_push_cmd::PushArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -203,6 +208,16 @@ pub fn route(args: &[OsString]) -> Route {
             match strs.and_then(|v| steward_cmd::parse_sid(&v)) {
                 Some((s, sid)) => Route::Simple(Simple::Steward(s, sid)),
                 None => Route::Delegate("steward: Rust'un bilmediği alt komut/argüman biçimi"),
+            }
+        }
+        Some("ucli-push") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| ucli_push_cmd::parse(&v)) {
+                Some(p) => Route::Simple(Simple::UcliPush(p)),
+                None => Route::Delegate("ucli-push: Rust'un bilmediği argüman biçimi"),
             }
         }
         Some("routing") if args.len() == 2 && args[1] == "show" => {

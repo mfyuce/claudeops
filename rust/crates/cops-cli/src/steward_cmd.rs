@@ -59,6 +59,11 @@ pub enum StewardArgs {
     Status {
         port: u16,
     },
+    /// `cards [NAME] --refresh [--port N]`: panele yenileme işi bırakır (POST; yalnız 127.0.0.1).
+    CardsRefresh {
+        name: Option<String>,
+        port: u16,
+    },
 }
 
 /// `mcp_queue.DEFAULT_PORT`.
@@ -114,6 +119,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["cards", n] if steward_b::valid_name(n) => Some(StewardArgs::Cards {
             name: Some((*n).to_string()),
         }),
+        ["cards", rest @ ..] if rest.contains(&"--refresh") => parse_cards_refresh(rest),
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
@@ -131,11 +137,53 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
     }
 }
 
+/// `cards` SONRASI, `--refresh` içeren biçimler (argparse'ın `NAME` isteğe bağlı konumsalı seçeneklerden SONRA gelirse
+/// farklı davranabileceğinden ad yalnız ÖNDE kabul edilir): `[NAME] (--refresh | --port N)...` (her seçenek en çok bir kez).
+fn parse_cards_refresh(rest: &[&str]) -> Option<StewardArgs> {
+    let (name, mut opts) = match rest.first() {
+        Some(n) if !n.starts_with('-') => (Some((*n).to_string()), &rest[1..]),
+        _ => (None, rest),
+    };
+    if name.as_deref().is_some_and(|n| !steward_b::valid_name(n)) {
+        return None;
+    }
+    let (mut refresh, mut port) = (false, None);
+    while let Some((o, tail)) = opts.split_first() {
+        match *o {
+            "--refresh" if !refresh => {
+                refresh = true;
+                opts = tail;
+            }
+            "--port" if port.is_none() => {
+                let (v, tail) = tail.split_first()?;
+                if !digits(v, 5) {
+                    return None;
+                }
+                port = Some(v.parse::<u16>().ok().filter(|p| *p != 0)?);
+                opts = tail;
+            }
+            _ => return None,
+        }
+    }
+    refresh.then_some(StewardArgs::CardsRefresh {
+        name,
+        port: port.unwrap_or(DEFAULT_PANEL_PORT),
+    })
+}
+
 /// Kimlik seçeneği: `-s SID`, `--steward SID`, `--steward=SID` (yalnız komutun ÖNÜNDE; argparse kısaltmaları, `-sSID`,
 /// boş/kısa/rezerve/geçersiz biçimli değer, yinelenen seçenek Python'a). `None` = Python'a. Dönüş: (komut, açık kimlik).
 pub fn parse_sid(args: &[String]) -> Option<(StewardArgs, Option<String>)> {
     let token_ok = |v: &str| cops_state::steward_settings::valid_steward_id(v);
+    // alt komutsuz `steward -s SID` = Python `run()` = `status` (varsayılan port)
+    let bare = || StewardArgs::Status {
+        port: DEFAULT_PANEL_PORT,
+    };
     match args {
+        [f, v] if (f == "-s" || f == "--steward") && token_ok(v) => Some((bare(), Some(v.clone()))),
+        [f] if f.starts_with("--steward=") && token_ok(&f["--steward=".len()..]) => {
+            Some((bare(), Some(f["--steward=".len()..].to_string())))
+        }
         [f, v, rest @ ..] if (f == "-s" || f == "--steward") && token_ok(v) => {
             parse(rest).map(|a| (a, Some(v.clone())))
         }
@@ -375,6 +423,16 @@ pub fn run_sid(
             return steward_e3::status(docs_ref, &settings, sid, bundled_persona, now, &fetch)
                 .map(|t| (t, 0));
         }
+        StewardArgs::CardsRefresh { name, port } => {
+            let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
+            return crate::steward_cmd_cards::run(
+                *port,
+                name.as_deref(),
+                sid,
+                &token_file,
+                &token_file.to_string_lossy(),
+            );
+        }
         StewardArgs::Brain => {
             return other(steward_e::brain_status(&settings, sid, brain_running).map(|t| (t, 0)))
         }
@@ -414,6 +472,7 @@ fn run_a(
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
         StewardArgs::Status { .. } => Err("dilim E2b"),
+        StewardArgs::CardsRefresh { .. } => Err("cards --refresh"),
         StewardArgs::Questions { all } => {
             let q = format!("status={}&steward={sid}", if *all { "all" } else { "open" });
             let j = lists::questions(docs, &q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
