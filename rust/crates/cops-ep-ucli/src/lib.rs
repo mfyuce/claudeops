@@ -4,7 +4,7 @@
 //! başlatmaz. Dış olgular [`UcliEnv`]den gelir (gerçek uygulama [`real_env::RealUcliEnv`]); planlayıcılar yanıtı
 //! ([`Reply`]: gövde + durum) Python ile bayt eşit üretir (`cops_ep_state::pyjson::dumps`, anahtar sırası dahil).
 //!
-//! Kapsam DIŞI (gizlenmez): `metrics`, `metrics/sessions`, `compare`, `freshness`, `uzakgoz/freshness` (Rust okuyucusu
+//! Kapsam DIŞI (gizlenmez): `metrics`, `metrics/sessions`, `compare`, (freshness uçları SİLİNDİ, TBD#529) (Rust okuyucusu
 //! yok), bütün POST uçları, `host=` ile uzak yönlendirme (planlayıcı YEREL; uzak mı yerel mi çağıran karar verir),
 //! kimlik/K2 kapısı (çağıran `dispatch_get`ten ÖNCE uygular; `approvals` yalnız [`Viewer`]i alır).
 //!
@@ -26,7 +26,6 @@ use cops_state::{Json, Map};
 use std::collections::BTreeMap;
 
 pub mod compare;
-pub mod fresh;
 pub mod metrics;
 pub mod post;
 pub mod post_checks;
@@ -89,14 +88,6 @@ pub trait UcliEnv {
     fn chat_history(&self, cwd: &str, session: &str) -> Option<Vec<ChatTurn>>;
     /// `os.environ.get(name)`.
     fn env_var(&self, name: &str) -> Option<String>;
-    /// `os.path.expanduser("~")`.
-    fn home_dir(&self) -> String;
-    /// Depo `bin/` dizini (`ucli_freshness._DEFAULT_BIN`in dizini).
-    fn bin_dir(&self) -> String;
-    /// `open(path, encoding="utf-8").read()`: `Ok(None)` = `OSError` (yok/okunamaz); UTF-8 olmayan = `UnicodeDecodeError`.
-    fn read_info(&self, path: &str) -> Result<Option<String>, Raised>;
-    /// `ucli_freshness._git(src, *args)`: `git -C src ...` 10 sn; çıkış 0 ise kırpılmış stdout, aksi `None`.
-    fn git(&self, src: &str, args: &[&str]) -> Option<String>;
     /// `ucli_metrics.query` satırları (artan `ts`); DB yok/hata = boş.
     fn metrics_samples(&self, name: &str, since: f64, limit: i64) -> Vec<metrics::Row>;
     /// `ucli_metrics.list_sessions`: `(name, last_ts, n)`.
@@ -387,7 +378,7 @@ fn get_mode(env: &dyn UcliEnv, state_dir: &str, session: &str) -> Result<(String
     if !valid_session_name(session) {
         return off();
     }
-    let Some(raw) = env.read_mode_file(&format!("{state_dir}/{session}.checks.json")) else {
+    let Some(raw) = env.read_mode_file(&post::mode_file_path(state_dir, session)) else {
         return off();
     };
     let Some(d) = std::str::from_utf8(&raw).ok().and_then(Py::parse) else {
@@ -581,12 +572,10 @@ pub fn plan_io_history(ctx: &Ctx<'_>, raw_query: &str) -> Reply {
 // -- yönlendirme -----------------------------------------------------------------------------------------------------
 
 /// Bu crate'in GET yolları (`do_GET` dallarının alt kümesi).
-pub const GET_PATHS: [&str; 13] = [
+pub const GET_PATHS: [&str; 11] = [
     "/api/ucli/metrics",
     "/api/ucli/metrics/sessions",
     "/api/ucli/compare",
-    "/api/ucli/freshness",
-    "/api/uzakgoz/freshness",
     "/api/ucli/service-models",
     "/api/ucli/approvals",
     "/api/ucli/checks",
@@ -612,8 +601,6 @@ pub fn dispatch_get(ctx: &Ctx<'_>, path: &str, raw_query: &str, viewer: &Viewer)
         "/api/ucli/metrics" => metrics::plan_metrics(ctx, raw_query),
         "/api/ucli/metrics/sessions" => metrics::plan_metrics_sessions(ctx),
         "/api/ucli/compare" => compare::plan_compare(ctx, raw_query),
-        "/api/ucli/freshness" => fresh::plan_freshness(ctx),
-        "/api/uzakgoz/freshness" => fresh::plan_uzakgoz_freshness(ctx),
         _ => return None,
     })
 }
