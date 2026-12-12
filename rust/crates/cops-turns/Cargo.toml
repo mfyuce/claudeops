@@ -1,0 +1,12 @@
+[package]
+name = "cops-turns"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 C6c ortak `turns` portu (`py/claudeops/turns.py` `wait_for_reply`): saf bekleme döngüsü + [`TurnIo`] özelliği
+# (saat/uyku/transkript/ekran olguları çağıranda). Bağ YOK; `/v1` ve `orch` ileride bunu kullanır.
+[dependencies]
+
+[dev-dependencies]
+serde_json = "1"

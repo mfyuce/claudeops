@@ -4306,3 +4306,9 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: sahte `ucli` betikleriyle (yardım çıkışı 0/1/2/sinyal, doğrulama JSON/çöp/UTF-8 dışı/uzun hata, eksik/çalıştırılamaz ikili) gerçek `do_POST`a karşı 114 POST vektörü (37 eski + 77 yeni) eşit: durum+gövde, `owner.json`, `ucli_checks/` dizin listesi (ad:kip), sahte ucli günlüğü (argv + doğrulanan kayıt metni).
 - Sınırlar: yakalanan çıktı 64 MiB (aşarsa `MemoryError` -> 500; Python sınırsız); `LockError` Rust'ta 500; doğrulama zaman aşımı (20 sn) vektörlenmedi; `which` yalnız çalıştırılabilir dosya arar.
 - Sıradaki: ortak `turns` portu (`wait_for_reply`, saf `decide` + `TurnIo`), sonra `/v1`, `orch`.
+
+## 12 Ara (devamı 16): ortak `turns` portu (`cops-turns`), yalnız kütüphane
+- Yeni crate `cops-turns` (üye satırı rust/Cargo.toml: birleşmede çakışabilir): `wait_for_reply<I: TurnIo>(io, baseline, WaitOpts)` Python `turns.wait_for_reply` ile adım adım aynı (iptal denetimi uyku öncesi+sonrası, `push_check` önceliği, canlı sid keşfi, 5 ardışık boş okumada vazgeç, desen/debounce stratejileri, `require_marker`). Dış olgular `TurnIo` (monotonik saat, uyku, iptal, push, discover, last_exchange, busy_now, assistant); sahte saatle test edilir. Bağ yok, kimse çağırmıyor.
+- Parite: gerçek `turns.wait_for_reply` (sahte saat/uyku/sağlayıcı/`is_busy_now`), 34 senaryo: sonuç + `last_exchange` sid dizisi + uyku/iptal/push/busy çağrı sayıları eşit.
+- `busy_now` (capture-pane 8 satır, `strip_ansi`, Python regex) uygulaması çağıranda; gerçek `TurnIo` (cops-tmux + cops-providers) henüz YOK, `/v1` portuyla birlikte yazılır.
+- Sıradaki: `/v1` B0 (`GET /v1/models` + saf doğrulama/zarf), sonra B2 `chat/completions` planlayıcısı.
