@@ -55,6 +55,8 @@ impl V1Host for H<'_> {
             None => Ok(Sess {
                 name: "sess".into(),
                 sid: self.c["sid"].as_str().map(String::from),
+                cwd: "/w".into(),
+                cli: "claude".into(),
             }),
         }
     }

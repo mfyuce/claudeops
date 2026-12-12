@@ -321,6 +321,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-orch"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-agents",
+ "cops-ep-state",
+ "cops-orch-core",
+ "cops-orch-store",
+ "cops-state",
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-ep-periodic"
 version = "0.1.0"
 dependencies = [
@@ -465,6 +478,8 @@ version = "0.1.0"
 dependencies = [
  "cops-ep-agents",
  "cops-ep-state",
+ "cops-ep-term",
+ "cops-procscan",
  "cops-providers",
  "cops-state",
  "cops-turns",
@@ -513,6 +528,23 @@ dependencies = [
  "rusqlite",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "cops-orch-core"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "cops-steward-core",
+ "serde_json",
+]
+
+[[package]]
+name = "cops-orch-store"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "serde_json",
 ]
 
 [[package]]

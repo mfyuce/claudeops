@@ -13,6 +13,9 @@ use cops_state::Json;
 pub struct Sess {
     pub name: String,
     pub sid: Option<String>,
+    pub cwd: String,
+    /// `Session.cli` (sağlayıcı adı).
+    pub cli: String,
 }
 
 pub trait V1Host {
