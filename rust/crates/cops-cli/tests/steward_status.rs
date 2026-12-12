@@ -445,14 +445,19 @@ fn freshness_stale_and_fresh() {
 }
 
 #[test]
-fn remote_project_is_delegated() {
+fn remote_project_without_token_is_native() {
+    // F2: uzak proje artık Rust'ta; sandbox'ta web.token YOK: iki taraf da bağlanmadan "bilinmiyor" der (canlı panele gidilmez)
     let sb = Sandbox::new();
     put(
         &sb,
         "steward/projects.json",
         &json!({"yerel": {}, "uzak": {"host": "yuhem"}}),
     );
-    delegated(&sb, "uzak", &["steward", "status"], &[]);
+    let out = check(&sb, "uzak, token yok");
+    assert!(
+        out.contains("uzak host sağlığı: bilinmiyor (panel yanıt vermedi)  yuhem"),
+        "{out}"
+    );
 }
 
 #[test]

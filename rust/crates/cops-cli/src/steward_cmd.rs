@@ -55,10 +55,14 @@ pub enum StewardArgs {
     },
     /// Dilim E2a: `exclude-check`.
     ExcludeCheck,
-    /// Dilim E2b: `status` (argümansız).
-    Status,
+    /// Dilim E2b/F2: `status [--port N]` (panel portu; varsayılan 8765, uzak host sağlığı için).
+    Status {
+        port: u16,
+    },
 }
 
+/// `mcp_queue.DEFAULT_PORT`.
+pub const DEFAULT_PANEL_PORT: u16 = 8765;
 /// Python `DRY_REPORT_HOURS`.
 const DRY_HOURS: f64 = 72.0;
 /// Günlük bundan büyükse Python'a (`cops-steward-core` günlüğü belleğe alır).
@@ -113,11 +117,32 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
-        ["status"] => Some(StewardArgs::Status),
+        ["status"] => Some(StewardArgs::Status {
+            port: DEFAULT_PANEL_PORT,
+        }),
+        ["status", "--port", v] if digits(v, 5) => {
+            let port: u16 = v.parse().ok().filter(|p| *p != 0)?;
+            Some(StewardArgs::Status { port })
+        }
         ["summary", rest @ ..] => {
             steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
         }
         _ => None,
+    }
+}
+
+/// Kimlik seçeneği: `-s SID`, `--steward SID`, `--steward=SID` (yalnız komutun ÖNÜNDE; argparse kısaltmaları, `-sSID`,
+/// boş/kısa/rezerve/geçersiz biçimli değer, yinelenen seçenek Python'a). `None` = Python'a. Dönüş: (komut, açık kimlik).
+pub fn parse_sid(args: &[String]) -> Option<(StewardArgs, Option<String>)> {
+    let token_ok = |v: &str| cops_state::steward_settings::valid_steward_id(v);
+    match args {
+        [f, v, rest @ ..] if (f == "-s" || f == "--steward") && token_ok(v) => {
+            parse(rest).map(|a| (a, Some(v.clone())))
+        }
+        [f, rest @ ..] if f.starts_with("--steward=") && token_ok(&f["--steward=".len()..]) => {
+            parse(rest).map(|a| (a, Some(f["--steward=".len()..].to_string())))
+        }
+        _ => parse(args).map(|a| (a, None)),
     }
 }
 
@@ -285,9 +310,23 @@ fn read_log(path: &Path) -> Result<Option<Vec<u8>>, &'static str> {
     }
 }
 
-/// `Err` = Python'a devret. `bundled_persona`: Python `steward.BUNDLED_PERSONA` yolu (yalnız override boşsa çağrılır; `None` = devir). `now`: epoch saniye.
+/// [`run_sid`] kimliksiz (`default`).
 pub fn run(
     a: &StewardArgs,
+    claudeops_dir: &str,
+    bundled_persona: &dyn Fn() -> Option<PathBuf>,
+    brain_running: &dyn Fn(&str) -> Option<bool>,
+    now: f64,
+) -> Result<(String, i32), &'static str> {
+    run_sid(a, None, claudeops_dir, bundled_persona, brain_running, now)
+}
+
+/// `sid`: açık `-s/--steward` değeri (`None` = default). Geçersiz ya da ayarda tanımlı olmayan kimlikte Python'un hata
+/// metnini/çıkış kodunu kendisi vermesi için `Err` (`list` kimliği hiç kullanmaz: Python da doğrulamaz).
+/// `Err` = Python'a devret. `bundled_persona`: Python `steward.BUNDLED_PERSONA` yolu (yalnız override boşsa çağrılır; `None` = devir). `now`: epoch saniye.
+pub fn run_sid(
+    a: &StewardArgs,
+    sid: Option<&str>,
     claudeops_dir: &str,
     bundled_persona: &dyn Fn() -> Option<PathBuf>,
     brain_running: &dyn Fn(&str) -> Option<bool>,
@@ -300,28 +339,44 @@ pub fn run(
         return Err("CLAUDEOPS_DB_URL dolu");
     }
     let docs = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
-    if matches!(a, StewardArgs::ExcludeCheck) {
-        return steward_e2::exclude_check(&docs);
+    let sid = sid.unwrap_or("default");
+    if sid == "default" && matches!(a, StewardArgs::ExcludeCheck) {
+        return steward_e2::exclude_check(&docs, "default");
     }
     let settings = store::settings(&docs).ok_or("settings.json okunamadı/bozuk")?;
+    if !matches!(a, StewardArgs::List) {
+        // `resolve_sid`: geçersiz/ayarda olmayan kimlikte Python hata metnini ve çıkış kodunu kendisi verir
+        if !cops_state::steward_settings::valid_steward_id(sid)
+            || !settings.steward_ids().iter().any(|s| s == sid)
+        {
+            return Err("geçersiz ya da ayarda tanımlı olmayan değnekçi kimliği");
+        }
+    }
+    if matches!(a, StewardArgs::ExcludeCheck) {
+        return steward_e2::exclude_check(&docs, sid);
+    }
     let docs_ref = &docs;
     let other = |r: Option<(String, i32)>| r.ok_or("dilim B: Rust'ın biçimlemediği belge/alan");
     match a {
         StewardArgs::List => return other(steward_b::list(docs_ref, &settings).map(|t| (t, 0))),
         StewardArgs::Projects { phase } => {
-            return other(steward_b::projects(docs_ref, phase.as_deref(), now).map(|t| (t, 0)))
+            return other(steward_b::projects(docs_ref, sid, phase.as_deref(), now).map(|t| (t, 0)))
         }
         StewardArgs::Cards { name } => {
-            return other(steward_b::cards(docs_ref, name.as_deref(), now))
+            return other(steward_b::cards(docs_ref, sid, name.as_deref(), now))
         }
         StewardArgs::QuotaStatus => {
             return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
         }
-        StewardArgs::Status => {
-            return steward_e3::status(docs_ref, &settings, bundled_persona, now).map(|t| (t, 0));
+        StewardArgs::Status { port } => {
+            // Python `mcp_queue.TOKEN_FILE` = `CLAUDEOPS_DIR/web.token`
+            let token_file = Path::new(claudeops_dir).join("web.token");
+            let fetch = |pq: &str| steward_e3::panel_fetch(*port, &token_file, pq);
+            return steward_e3::status(docs_ref, &settings, sid, bundled_persona, now, &fetch)
+                .map(|t| (t, 0));
         }
         StewardArgs::Brain => {
-            return other(steward_e::brain_status(&settings, brain_running).map(|t| (t, 0)))
+            return other(steward_e::brain_status(&settings, sid, brain_running).map(|t| (t, 0)))
         }
         StewardArgs::Summary { date, lang } => {
             let today;
@@ -335,18 +390,19 @@ pub fn run(
                 }
             };
             return other(
-                steward_e::summary(&docs, &settings, date, lang.as_deref()).map(|t| (t, 0)),
+                steward_e::summary(&docs, &settings, sid, date, lang.as_deref()).map(|t| (t, 0)),
             );
         }
         _ => {}
     }
-    run_a(a, &docs, &settings, bundled_persona, now).map(|t| (t, 0))
+    run_a(a, &docs, &settings, sid, bundled_persona, now).map(|t| (t, 0))
 }
 
 fn run_a(
     a: &StewardArgs,
     docs: &StateDocs,
     settings: &cops_state::settings::Settings,
+    sid: &str,
     bundled_persona: &dyn Fn() -> Option<PathBuf>,
     now: f64,
 ) -> Result<String, &'static str> {
@@ -357,21 +413,21 @@ fn run_a(
         | StewardArgs::QuotaStatus => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
-        StewardArgs::Status => Err("dilim E2b"),
+        StewardArgs::Status { .. } => Err("dilim E2b"),
         StewardArgs::Questions { all } => {
-            let q = if *all { "status=all" } else { "status=open" };
-            let j = lists::questions(docs, q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
+            let q = format!("status={}&steward={sid}", if *all { "all" } else { "open" });
+            let j = lists::questions(docs, &q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
             let rows = rows_of(j, "questions").ok_or("soru listesi biçimi")?;
             questions_text(&rows, now).ok_or("soru alanı Rust'ın biçimlemediği türde")
         }
         StewardArgs::Ideas { all } => {
-            let q = if *all { "status=all" } else { "status=new" };
-            let j = lists::ideas(docs, q).ok_or("fikir belgesi Rust'ın okuyamadığı durumda")?;
+            let q = format!("status={}&steward={sid}", if *all { "all" } else { "new" });
+            let j = lists::ideas(docs, &q).ok_or("fikir belgesi Rust'ın okuyamadığı durumda")?;
             let rows = rows_of(j, "ideas").ok_or("fikir listesi biçimi")?;
             ideas_text(&rows).ok_or("fikir alanı Rust'ın biçimlemediği türde")
         }
         StewardArgs::Log { n } => {
-            let j = steward_log::answer(docs, &format!("n={n}"))
+            let j = steward_log::answer(docs, &format!("n={n}&steward={sid}"))
                 .ok_or("günlük Rust'ın okuyamadığı durumda")?;
             let Json::Object(mut m) = j else {
                 return Err("günlük biçimi");
@@ -388,6 +444,26 @@ fn run_a(
                 Some(Json::Str(s)) => s.clone(),
                 Some(v) if !v.truthy() => String::new(),
                 Some(_) => return Err("metin olmayan steward_persona_text"),
+            };
+            // `sid == "default"` ? paylaşılan : `steward_config(sid).persona_text or shared`
+            let shared = if sid == "default" {
+                shared
+            } else {
+                let own_raw = settings
+                    .get("stewards")
+                    .and_then(|s| s.get(sid))
+                    .and_then(|b| b.as_object())
+                    .and_then(|b| b.get("persona_text"));
+                if own_raw.is_some_and(|v| !matches!(v, Json::Str(_))) {
+                    return Err("metin olmayan stewards.<sid>.persona_text");
+                }
+                let cfg = settings
+                    .steward_config(sid)
+                    .map_err(|_| "değnekçi yapılandırması")?;
+                match cfg.str_of("persona_text") {
+                    "" => shared,
+                    own => own.to_string(),
+                }
             };
             let bundled_ok = std::cell::Cell::new(true);
             let out = prompts::persona_text(&shared, &|| {
@@ -412,12 +488,12 @@ fn run_a(
             Ok(format!("{out}\n"))
         }
         StewardArgs::DryReport { hours } => {
-            let root = store::root(docs, "default");
+            let root = store::root(docs, sid);
             let rotated = read_log(&root.join("log.jsonl.1"))?;
             let current = read_log(&root.join("log.jsonl"))?;
             let rep = report::dry_report(&[rotated.as_deref(), current.as_deref()], *hours, now);
             let cfg = settings
-                .steward_config("default")
+                .steward_config(sid)
                 .map_err(|_| "değnekçi yapılandırması")?;
             report::dry_report_text(&rep, *hours, cfg.str_of("lang")).map_err(|_| "rapor değeri")
         }
@@ -458,7 +534,11 @@ mod tests {
             Some(StewardArgs::DryReport { hours: 0.5 })
         );
         assert_eq!(p(&["exclude-check"]), Some(StewardArgs::ExcludeCheck));
-        assert_eq!(p(&["status"]), Some(StewardArgs::Status));
+        assert_eq!(p(&["status"]), Some(StewardArgs::Status { port: 8765 }));
+        assert_eq!(
+            p(&["status", "--port", "0080"]),
+            Some(StewardArgs::Status { port: 80 })
+        );
     }
 
     #[test]
@@ -491,6 +571,14 @@ mod tests {
             &["status", "x"],
             &["status", "--all"],
             &["status", "-s", "iso"],
+            &["status", "--port", "0"],
+            &["status", "--port", "65536"],
+            &["status", "--port", "-1"],
+            &["status", "--port", "+80"],
+            &["status", "--port=80"],
+            &["status", "--port"],
+            &["status", "--por", "80"],
+            &["status", "--port", "80", "x"],
             &["-s", "iso", "status"],
             &["summary", "--save"],
             &["summary", "--date", "2026-02-30"],

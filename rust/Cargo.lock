@@ -238,6 +238,7 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-steward",
+ "cops-loopback",
  "cops-periodic",
  "cops-procscan",
  "cops-providers",

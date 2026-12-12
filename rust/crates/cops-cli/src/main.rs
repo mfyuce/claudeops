@@ -279,7 +279,7 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             code
         }
-        Simple::Steward(sa) => {
+        Simple::Steward(sa, sid) => {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)
                 .ok()?
@@ -297,9 +297,15 @@ fn run_simple(c: &Simple) -> Option<i32> {
             let running = |name: &str| {
                 cops_cli::steward_cmd_e::running_in(&cops_procscan::Config::from_env()?, name)
             };
-            let (text, code) =
-                cops_cli::steward_cmd::run(sa, &roots.claudeops_dir, &bundled, &running, now)
-                    .ok()?;
+            let (text, code) = cops_cli::steward_cmd::run_sid(
+                sa,
+                sid.as_deref(),
+                &roots.claudeops_dir,
+                &bundled,
+                &running,
+                now,
+            )
+            .ok()?;
             buf.extend_from_slice(text.as_bytes());
             code
         }

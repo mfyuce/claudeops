@@ -79,7 +79,7 @@ pub enum Simple {
     /// `label`, `label NAME`, `label --find X`, `label defs` (CLI-2; yazan kipler Python'da)
     Label(label_cmd::LabelArgs),
     /// `steward questions|ideas|log|persona|dry-report` (CLI-2 dilim A; yazan/kimlikli kipler Python'da)
-    Steward(steward_cmd::StewardArgs),
+    Steward(steward_cmd::StewardArgs, Option<String>),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -200,8 +200,8 @@ pub fn route(args: &[OsString]) -> Route {
                 .iter()
                 .map(|a| a.to_str().map(str::to_string))
                 .collect();
-            match strs.and_then(|v| steward_cmd::parse(&v)) {
-                Some(s) => Route::Simple(Simple::Steward(s)),
+            match strs.and_then(|v| steward_cmd::parse_sid(&v)) {
+                Some((s, sid)) => Route::Simple(Simple::Steward(s, sid)),
                 None => Route::Delegate("steward: Rust'un bilmediği alt komut/argüman biçimi"),
             }
         }
@@ -250,10 +250,14 @@ mod tests {
         ));
         assert!(matches!(
             r(&["steward", "questions", "--all"]),
-            Route::Simple(Simple::Steward(_))
+            Route::Simple(Simple::Steward(_, None))
         ));
         assert!(matches!(
             r(&["steward", "-s", "iso", "questions"]),
+            Route::Simple(Simple::Steward(_, Some(_)))
+        ));
+        assert!(matches!(
+            r(&["steward", "-s", "Bad", "questions"]),
             Route::Delegate(_)
         ));
         assert!(matches!(r(&["steward"]), Route::Delegate(_)));

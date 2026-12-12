@@ -182,8 +182,8 @@ fn format_report(rows: &[Row]) -> String {
 }
 
 /// `Err` = Python'a devret. Dönüş: (stdout metni, çıkış kodu).
-pub fn exclude_check(docs: &StateDocs) -> Result<(String, i32), &'static str> {
-    let entries = b::load_projects_of(docs, "default").ok_or("projects.json okunamadı/bozuk")?;
+pub fn exclude_check(docs: &StateDocs, sid: &str) -> Result<(String, i32), &'static str> {
+    let entries = b::load_projects_of(docs, sid).ok_or("projects.json okunamadı/bozuk")?;
     let inst = match Instances::new(docs).read_strict() {
         Ok(j) => j,
         Err(_) => return Err("instances belgesi okunamadı/bozuk"),
