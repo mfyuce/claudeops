@@ -4370,6 +4370,7 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 # OrchHost (12 Ara 2026, rs-prov) — `cops-ep-orch/src/host.rs` BİTTİ (bağsız, anahtar yok)
 - `RealOrchHost<P: Pane>` = `OrchHost` gerçek uygulaması: `eligible_index` (V1Env scan + tmux + has_conversation, uzak `OrchEnv::cached_hosts` `tmux:true` satırları), `fetch_exchange`/`send_prompt`/`wait_reply` yerel (`PaneTurnIo` + `push_check` sarmalı `PushIo`) ve uzak (`remote_exchange`, `remote_busy_now`, `wait_for_reply_remote`; hatada meşgul, 401/403/404 kalıcı). Dış dünya `OrchEnv` (proxy_get/proxy_action/cached_hosts/wall/notify/diag) üzerinden; üretim uygulayıcısı (`cops-hosts` poller + WS bildirimi) SONRAKİ dilim.
 - Test: 3 birim (uzak şekil/fatal, meşgul hatası, Exchange gidiş-dönüş). Yerel yol Python paritesi (gerçek tmux) YOK; `PaneTurnIo` zaten testli.
+- Bulgu: `cops-hosts` vekili (`HostClient`, `Federation` önbelleği) ASENKRON (hyper); `OrchEnv` (bloklayan) üretim uygulayıcısı runtime tutamacı + `Federation` durumu ister = copsd bağı işi (copsdev). Rust tarafında saf kalan: orch_store db/dual paritesi (O14), yapılmadı.
 - Sıradaki: `OrchEnv` üretim uygulayıcısı + `/api/orch/*` copsd bağı (copsdev kararı, C5a 7 gün temiz olmadan YOK); #526-#529 cevapsız.
 
 # SON DEVİR 2 (12 Ara 2026 gece, rs-prov, dalga 3; bağlam ~250K) — yeni oturum YALNIZ bu bölümü okusun (eski "SON DEVİR" aşağıda, `/v1` maddesi artık BİTTİ)
