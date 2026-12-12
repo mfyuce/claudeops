@@ -51,19 +51,30 @@ pub fn urlencode(pairs: &[(&str, &str)]) -> String {
         let mut o = String::new();
         for b in s.bytes() {
             match b {
-                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' => o.push(b as char),
+                b'A'..=b'Z' | b'a'..=b'z' | b'0'..=b'9' | b'_' | b'.' | b'-' | b'~' => {
+                    o.push(b as char)
+                }
                 b' ' => o.push('+'),
                 _ => o.push_str(&format!("%{b:02X}")),
             }
         }
         o
     };
-    pairs.iter().map(|(k, v)| format!("{}={}", q(k), q(v))).collect::<Vec<_>>().join("&")
+    pairs
+        .iter()
+        .map(|(k, v)| format!("{}={}", q(k), q(v)))
+        .collect::<Vec<_>>()
+        .join("&")
 }
 
 impl Client {
     pub fn new(addr: SocketAddr, token_file: impl Into<PathBuf>) -> Self {
-        Client { addr, token_file: token_file.into(), guard: Guard::system(), timeout: Duration::from_secs(90) }
+        Client {
+            addr,
+            token_file: token_file.into(),
+            guard: Guard::system(),
+            timeout: Duration::from_secs(90),
+        }
     }
 
     fn token(&self) -> Result<String, Error> {
@@ -76,7 +87,12 @@ impl Client {
     }
 
     /// `path_query` `/` ile başlar. `json`: gövde (POST). Hiçbir bayt, dinleyici doğrulanmadan gönderilmez.
-    pub fn request(&self, method: &str, path_query: &str, json: Option<&[u8]>) -> Result<Response, Error> {
+    pub fn request(
+        &self,
+        method: &str,
+        path_query: &str,
+        json: Option<&[u8]>,
+    ) -> Result<Response, Error> {
         if !self.addr.ip().to_canonical().is_loopback() {
             return Err(Error::NotLoopback);
         }
@@ -85,12 +101,18 @@ impl Client {
         }
         let token = self.token()?;
         let deadline = Instant::now() + self.timeout;
-        let mut s = TcpStream::connect_timeout(&self.addr, self.timeout).map_err(|e| Error::Io(format!("bağlanılamadı: {}", e.kind())))?;
-        self.guard.check(self.addr).map_err(|e| Error::Refused(e.to_string()))?;
+        let mut s = TcpStream::connect_timeout(&self.addr, self.timeout)
+            .map_err(|e| Error::Io(format!("bağlanılamadı: {}", e.kind())))?;
+        self.guard
+            .check(self.addr)
+            .map_err(|e| Error::Refused(e.to_string()))?;
         let _ = s.set_nodelay(true);
         let mut head = format!("{method} {path_query} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {token}\r\nConnection: close\r\nAccept: */*\r\n", self.addr);
         if let Some(b) = json {
-            head += &format!("Content-Type: application/json\r\nContent-Length: {}\r\n", b.len());
+            head += &format!(
+                "Content-Type: application/json\r\nContent-Length: {}\r\n",
+                b.len()
+            );
         }
         head += "\r\n";
         let io = |e: std::io::Error| Error::Io(format!("g/ç hatası: {}", e.kind()));
@@ -104,10 +126,15 @@ impl Client {
 }
 
 fn read_some(s: &mut TcpStream, buf: &mut [u8], deadline: Instant) -> Result<usize, Error> {
-    let left = deadline.checked_duration_since(Instant::now()).ok_or_else(|| Error::Io("zaman aşımı".into()))?;
-    s.set_read_timeout(Some(left.max(Duration::from_millis(1)))).map_err(|e| Error::Io(e.kind().to_string()))?;
+    let left = deadline
+        .checked_duration_since(Instant::now())
+        .ok_or_else(|| Error::Io("zaman aşımı".into()))?;
+    s.set_read_timeout(Some(left.max(Duration::from_millis(1))))
+        .map_err(|e| Error::Io(e.kind().to_string()))?;
     s.read(buf).map_err(|e| match e.kind() {
-        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => Error::Io("zaman aşımı".into()),
+        std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut => {
+            Error::Io("zaman aşımı".into())
+        }
         k => Error::Io(format!("okuma hatası: {k}")),
     })
 }
@@ -134,10 +161,16 @@ fn read_response(s: &mut TcpStream, deadline: Instant) -> Result<Response, Error
     };
     let head = String::from_utf8_lossy(&buf[..end]).into_owned();
     let mut lines = head.split("\r\n");
-    let status: u16 = lines.next().and_then(|l| l.split(' ').nth(1)).and_then(|c| c.parse().ok()).ok_or(Error::Protocol("durum satırı"))?;
+    let status: u16 = lines
+        .next()
+        .and_then(|l| l.split(' ').nth(1))
+        .and_then(|c| c.parse().ok())
+        .ok_or(Error::Protocol("durum satırı"))?;
     let (mut clen, mut chunked) = (None::<usize>, false);
     for l in lines {
-        let Some((k, v)) = l.split_once(':') else { continue };
+        let Some((k, v)) = l.split_once(':') else {
+            continue;
+        };
         let (k, v) = (k.trim().to_ascii_lowercase(), v.trim());
         if k == "content-length" {
             clen = Some(v.parse().map_err(|_| Error::Protocol("content-length"))?);
@@ -162,7 +195,15 @@ fn read_response(s: &mut TcpStream, deadline: Instant) -> Result<Response, Error
                     return Err(Error::Protocol("kesik parça"));
                 }
             };
-            let sz = usize::from_str_radix(String::from_utf8_lossy(&rest[..nl]).split(';').next().unwrap_or("").trim(), 16).map_err(|_| Error::Protocol("parça boyutu"))?;
+            let sz = usize::from_str_radix(
+                String::from_utf8_lossy(&rest[..nl])
+                    .split(';')
+                    .next()
+                    .unwrap_or("")
+                    .trim(),
+                16,
+            )
+            .map_err(|_| Error::Protocol("parça boyutu"))?;
             rest.drain(..nl + 2);
             if sz == 0 {
                 break;

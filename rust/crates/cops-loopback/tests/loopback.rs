@@ -30,7 +30,14 @@ fn serve(h: Handler) -> (SocketAddr, Log) {
                 }
             };
             let head = String::from_utf8_lossy(&buf[..end.min(buf.len())]).into_owned();
-            let clen: usize = head.lines().find_map(|l| l.to_ascii_lowercase().strip_prefix("content-length:").map(|v| v.trim().parse().unwrap())).unwrap_or(0);
+            let clen: usize = head
+                .lines()
+                .find_map(|l| {
+                    l.to_ascii_lowercase()
+                        .strip_prefix("content-length:")
+                        .map(|v| v.trim().parse().unwrap())
+                })
+                .unwrap_or(0);
             let mut body = buf.get(end + 4..).unwrap_or(&[]).to_vec();
             while body.len() < clen {
                 let n = s.read(&mut t).unwrap_or(0);
@@ -77,14 +84,22 @@ fn token_never_in_errors_and_missing_token_sends_nothing() {
     let (a, log) = serve(Box::new(|_, _, _| resp(200, "{}")));
     let c = Client::new(a, td.path().join("yok"));
     assert!(matches!(c.request("GET", "/", None), Err(Error::Token)));
-    assert!(log.lock().unwrap().is_empty(), "token yoksa bağlantı bile kurulmaz");
+    assert!(
+        log.lock().unwrap().is_empty(),
+        "token yoksa bağlantı bile kurulmaz"
+    );
     let bad = td.path().join("bad");
     std::fs::write(&bad, "a b\nSECRETX").unwrap();
     let e = Client::new(a, bad).request("GET", "/", None).unwrap_err();
     assert!(!e.to_string().contains("SECRETX"));
     // kapalı port: hata metni token içermez
-    let dead = TcpListener::bind("127.0.0.1:0").unwrap().local_addr().unwrap();
-    let e = Client::new(dead, tok(&td, "SECRETY")).request("GET", "/", None).unwrap_err();
+    let dead = TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap();
+    let e = Client::new(dead, tok(&td, "SECRETY"))
+        .request("GET", "/", None)
+        .unwrap_err();
     assert!(!format!("{e} {e:?}").contains("SECRETY"));
 }
 
@@ -92,11 +107,20 @@ fn token_never_in_errors_and_missing_token_sends_nothing() {
 fn refuses_non_loopback_and_bad_paths() {
     let td = tempfile::tempdir().unwrap();
     let c = Client::new("10.1.2.3:80".parse().unwrap(), tok(&td, "T"));
-    assert!(matches!(c.request("GET", "/", None), Err(Error::NotLoopback)));
+    assert!(matches!(
+        c.request("GET", "/", None),
+        Err(Error::NotLoopback)
+    ));
     let (a, log) = serve(Box::new(|_, _, _| resp(200, "{}")));
     let c = Client::new(a, tok(&td, "T"));
-    assert!(matches!(c.request("GET", "/a b", None), Err(Error::Protocol(_))));
-    assert!(matches!(c.request("GET", "/a\r\nX: y", None), Err(Error::Protocol(_))));
+    assert!(matches!(
+        c.request("GET", "/a b", None),
+        Err(Error::Protocol(_))
+    ));
+    assert!(matches!(
+        c.request("GET", "/a\r\nX: y", None),
+        Err(Error::Protocol(_))
+    ));
     assert!(log.lock().unwrap().is_empty());
 }
 
@@ -106,9 +130,15 @@ fn guard_refusal_sends_no_bytes() {
     let (a, log) = serve(Box::new(|_, _, _| resp(200, "{}")));
     let mut c = Client::new(a, tok(&td, "T"));
     c.guard.uid = Some(c.guard.uid.unwrap() + 12345); // dinleyici başka kullanıcıya ait sayılsın
-    assert!(matches!(c.request("GET", "/", None), Err(Error::Refused(_))));
+    assert!(matches!(
+        c.request("GET", "/", None),
+        Err(Error::Refused(_))
+    ));
     std::thread::sleep(Duration::from_millis(100));
-    assert!(log.lock().unwrap().iter().all(|(h, _)| h.is_empty()), "istek baytı gitmedi");
+    assert!(
+        log.lock().unwrap().iter().all(|(h, _)| h.is_empty()),
+        "istek baytı gitmedi"
+    );
 }
 
 #[test]
@@ -126,7 +156,10 @@ fn parses_chunked_and_close_delimited_and_limits() {
         }
     }));
     let c = Client::new(a, tok(&td, "T"));
-    assert_eq!(c.request("GET", "/chunked", None).unwrap().body, b"hello world");
+    assert_eq!(
+        c.request("GET", "/chunked", None).unwrap().body,
+        b"hello world"
+    );
     let r = c.request("GET", "/close", None).unwrap();
     assert_eq!((r.status, &r.body[..]), (404, &b"raw"[..]));
     assert!(c.request("GET", "/trunc", None).is_err());
@@ -151,7 +184,10 @@ fn timeout_is_enforced() {
 
 #[test]
 fn urlencode_matches_python() {
-    assert_eq!(urlencode(&[("a b", "x/y&z"), ("n", "é~_.-")]), "a+b=x%2Fy%26z&n=%C3%A9~_.-");
+    assert_eq!(
+        urlencode(&[("a b", "x/y&z"), ("n", "é~_.-")]),
+        "a+b=x%2Fy%26z&n=%C3%A9~_.-"
+    );
 }
 
 #[test]
@@ -173,35 +209,75 @@ fn panel_transport_runs_a_full_pull_against_the_fake_panel() {
         }
         if path.starts_with("/api/files/list") {
             let done = *st.lock().unwrap() == 1;
-            let es = if done { format!(r#"[{{"name":"{p}000","is_dir":false}},{{"name":".chatpull-yuhem-20261212.done","is_dir":false}},{{"name":"d","is_dir":true}}]"#) } else { "[]".into() };
-            return resp(200, &format!(r#"{{"ok":true,"path":"/home/u/e3","entries":{es}}}"#));
+            let es = if done {
+                format!(
+                    r#"[{{"name":"{p}000","is_dir":false}},{{"name":".chatpull-yuhem-20261212.done","is_dir":false}},{{"name":"d","is_dir":true}}]"#
+                )
+            } else {
+                "[]".into()
+            };
+            return resp(
+                200,
+                &format!(r#"{{"ok":true,"path":"/home/u/e3","entries":{es}}}"#),
+            );
         }
         if path.starts_with("/api/files/download") {
             return resp(200, "ARCHIVEBYTES");
         }
         resp(404, "{}")
     }));
-    let tx = PanelTransport { client: Client::new(a, tok(&td, "TT")), host: "yuhem".into(), session: "shell_yuhem".into() };
+    let tx = PanelTransport {
+        client: Client::new(a, tok(&td, "TT")),
+        host: "yuhem".into(),
+        session: "shell_yuhem".into(),
+    };
     assert!(tx.idle().unwrap());
     let dest = td.path().join("o/out.tgz");
-    let r = pull(&tx, "yuhem", "20261212", dest.to_str().unwrap(), None, 60.0, 0.01, &|_| {}, &{
-        let t0 = std::time::Instant::now();
-        move || t0.elapsed().as_secs_f64()
-    });
+    let r = pull(
+        &tx,
+        "yuhem",
+        "20261212",
+        dest.to_str().unwrap(),
+        None,
+        60.0,
+        0.01,
+        &|_| {},
+        &{
+            let t0 = std::time::Instant::now();
+            move || t0.elapsed().as_secs_f64()
+        },
+    );
     assert!(r.ok, "{}", r.msg);
     assert_eq!(std::fs::read(&dest).unwrap(), b"ARCHIVEBYTES");
     let l = log.lock().unwrap();
     assert!(l.iter().all(|(h, _)| h.contains("Bearer TT")));
-    assert!(l.iter().filter(|(h, _)| h.starts_with("GET")).all(|(h, _)| h.lines().next().unwrap().contains("host=yuhem")), "host yönlendirmesi");
-    assert!(l.iter().any(|(h, b)| h.starts_with("POST /api/term/input") && String::from_utf8_lossy(b).contains(r#""host":"yuhem""#) && String::from_utf8_lossy(b).contains(r#""auto":true"#)));
+    assert!(
+        l.iter()
+            .filter(|(h, _)| h.starts_with("GET"))
+            .all(|(h, _)| h.lines().next().unwrap().contains("host=yuhem")),
+        "host yönlendirmesi"
+    );
+    assert!(l.iter().any(|(h, b)| h.starts_with("POST /api/term/input")
+        && String::from_utf8_lossy(b).contains(r#""host":"yuhem""#)
+        && String::from_utf8_lossy(b).contains(r#""auto":true"#)));
 }
 
 #[test]
 fn panel_transport_errors_are_runtime_error_text() {
     let td = tempfile::tempdir().unwrap();
     let (a, _) = serve(Box::new(|_, _, _| resp(200, r#"{"ok":false,"error":"x"}"#)));
-    let tx = PanelTransport { client: Client::new(a, tok(&td, "TT")), host: "h".into(), session: "s".into() };
-    assert!(tx.send("x").unwrap_err().starts_with("RuntimeError: term/input"));
-    assert!(tx.root().unwrap_err().starts_with("RuntimeError: files/list"));
+    let tx = PanelTransport {
+        client: Client::new(a, tok(&td, "TT")),
+        host: "h".into(),
+        session: "s".into(),
+    };
+    assert!(tx
+        .send("x")
+        .unwrap_err()
+        .starts_with("RuntimeError: term/input"));
+    assert!(tx
+        .root()
+        .unwrap_err()
+        .starts_with("RuntimeError: files/list"));
     assert!(!tx.idle().unwrap());
 }

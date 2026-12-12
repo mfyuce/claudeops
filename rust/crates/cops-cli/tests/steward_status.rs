@@ -84,8 +84,17 @@ fn check_env(sb: &Sandbox, what: &str, env: &[(&str, String)]) -> String {
     same(&py, &rs, what);
     let alone = run(sb, &bin(), &args, env, true);
     same(&py, &alone, &format!("{what}: Python'suz"));
-    assert_eq!(before, snapshot(&sb.state()), "{what}: Rust durum dizinini değiştirdi");
-    assert_eq!(py.status.code(), Some(0), "{what}: {}", String::from_utf8_lossy(&py.stderr));
+    assert_eq!(
+        before,
+        snapshot(&sb.state()),
+        "{what}: Rust durum dizinini değiştirdi"
+    );
+    assert_eq!(
+        py.status.code(),
+        Some(0),
+        "{what}: {}",
+        String::from_utf8_lossy(&py.stderr)
+    );
     String::from_utf8_lossy(&py.stdout).into_owned()
 }
 
@@ -95,14 +104,22 @@ fn check(sb: &Sandbox, what: &str) -> String {
 
 fn delegated(sb: &Sandbox, what: &str, args: &[&str], env: &[(&str, String)]) {
     let o = run(sb, &bin(), args, env, true);
-    assert_eq!(o.status.code(), Some(125), "{what}: {}", String::from_utf8_lossy(&o.stderr));
+    assert_eq!(
+        o.status.code(),
+        Some(125),
+        "{what}: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
 }
 
 #[test]
 fn empty_state() {
     let sb = Sandbox::new();
     let out = check(&sb, "boş");
-    assert!(out.contains("KAPALI") && out.contains("açmak için"), "{out}");
+    assert!(
+        out.contains("KAPALI") && out.contains("açmak için"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -116,8 +133,18 @@ fn settings_variants() {
             "brain_effort": "low", "card_refresh": false}}),
     );
     let out = check(&sb, "açık");
-    assert!(out.contains("AÇIK") && out.contains("mod=act") && out.contains("codex m-1 low") && !out.contains("açmak için"), "{out}");
-    put(&sb, "settings.json", &json!({"steward": {"enabled": false, "mode": "observe", "brain_model": ""}}));
+    assert!(
+        out.contains("AÇIK")
+            && out.contains("mod=act")
+            && out.contains("codex m-1 low")
+            && !out.contains("açmak için"),
+        "{out}"
+    );
+    put(
+        &sb,
+        "settings.json",
+        &json!({"steward": {"enabled": false, "mode": "observe", "brain_model": ""}}),
+    );
     let out = check(&sb, "kapalı");
     assert!(out.contains("varsayılan"), "{out}");
 }
@@ -165,9 +192,21 @@ fn questions_ideas_cards() {
             {"id": "i3", "text": "c", "created_at": t, "status": "dropped"},
         ]),
     );
-    put(&sb, "steward/cards/kitap.json", &json!({"summarized": true, "stale": true, "next_step": "x"}));
-    put(&sb, "steward/cards/ham_p.json", &json!({"summarized": false}));
-    put(&sb, "steward/cards/serbest.json", &json!({"next_step": "y"}));
+    put(
+        &sb,
+        "steward/cards/kitap.json",
+        &json!({"summarized": true, "stale": true, "next_step": "x"}),
+    );
+    put(
+        &sb,
+        "steward/cards/ham_p.json",
+        &json!({"summarized": false}),
+    );
+    put(
+        &sb,
+        "steward/cards/serbest.json",
+        &json!({"next_step": "y"}),
+    );
     put(&sb, "steward/cards/Bad.json", &json!({"summarized": false}));
     put_raw(&sb, "steward/cards/dizi.json", "[1,2]");
     let out = check(&sb, "sorular");
@@ -212,20 +251,44 @@ fn state_outcomes_loops_api_errors() {
     .join("\n");
     put_raw(&sb, "steward/log.jsonl", &format!("{log}\n"));
     let out = check(&sb, "durum");
-    assert!(out.contains("sonuç (24 sa, etkili/etkisiz): None 0/1  nudge 1/1  restart 1/0"), "{out}");
-    assert!(out.contains("BEYİN degnekci") && out.contains("BIRAKILDI"), "{out}");
-    assert!(out.contains("handover bekleyen: alfa, beta") && out.contains("döngü durduruldu: nudge -> alfa"), "{out}");
+    assert!(
+        out.contains("sonuç (24 sa, etkili/etkisiz): None 0/1  nudge 1/1  restart 1/0"),
+        "{out}"
+    );
+    assert!(
+        out.contains("BEYİN degnekci") && out.contains("BIRAKILDI"),
+        "{out}"
+    );
+    assert!(
+        out.contains("handover bekleyen: alfa, beta")
+            && out.contains("döngü durduruldu: nudge -> alfa"),
+        "{out}"
+    );
 }
 
 #[test]
 fn ho_pending_list_and_empty() {
     let sb = Sandbox::new();
-    put(&sb, "steward/state.json", &json!({"ho_pending": ["a", "b"], "pending_items": null}));
+    put(
+        &sb,
+        "steward/state.json",
+        &json!({"ho_pending": ["a", "b"], "pending_items": null}),
+    );
     let out = check(&sb, "liste");
-    assert!(out.contains("handover bekleyen: a, b") && out.contains("bekleyen madde: None"), "{out}");
-    put(&sb, "steward/state.json", &json!({"ho_pending": {}, "pending_items": "x", "last_tick": 0}));
+    assert!(
+        out.contains("handover bekleyen: a, b") && out.contains("bekleyen madde: None"),
+        "{out}"
+    );
+    put(
+        &sb,
+        "steward/state.json",
+        &json!({"ho_pending": {}, "pending_items": "x", "last_tick": 0}),
+    );
     let out = check(&sb, "boş sözlük");
-    assert!(!out.contains("handover") && out.contains("son tick: -"), "{out}");
+    assert!(
+        !out.contains("handover") && out.contains("son tick: -"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -236,12 +299,33 @@ fn ownership_conflict() {
         "settings.json",
         &json!({"stewards": {"iso": {"label": "i"}, "rev": {"role": "reviewer"}, "zeta": {}}}),
     );
-    put(&sb, "steward/projects.json", &json!({"ortak": {"phase": "planned"}, "tek": {}, "ucluk": {}}));
-    put(&sb, "steward/stewards/iso/projects.json", &json!({"ortak": {}, "ucluk": {}}));
-    put(&sb, "steward/stewards/zeta/projects.json", &json!({"ucluk": {}, "baska": {}}));
-    put(&sb, "steward/stewards/rev/projects.json", &json!({"tek": {}}));
+    put(
+        &sb,
+        "steward/projects.json",
+        &json!({"ortak": {"phase": "planned"}, "tek": {}, "ucluk": {}}),
+    );
+    put(
+        &sb,
+        "steward/stewards/iso/projects.json",
+        &json!({"ortak": {}, "ucluk": {}}),
+    );
+    put(
+        &sb,
+        "steward/stewards/zeta/projects.json",
+        &json!({"ucluk": {}, "baska": {}}),
+    );
+    put(
+        &sb,
+        "steward/stewards/rev/projects.json",
+        &json!({"tek": {}}),
+    );
     let out = check(&sb, "çakışma");
-    assert!(out.contains("'ortak' (default, iso)") && out.contains("'ucluk' (default, iso, zeta)") && !out.contains("'tek'"), "{out}");
+    assert!(
+        out.contains("'ortak' (default, iso)")
+            && out.contains("'ucluk' (default, iso, zeta)")
+            && !out.contains("'tek'"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -278,11 +362,22 @@ fn freshness_stale_and_fresh() {
         let o = Command::new("git")
             .arg("-C")
             .arg(d)
-            .args(["-c", "user.email=a@b", "-c", "user.name=t", "-c", "commit.gpgsign=false"])
+            .args([
+                "-c",
+                "user.email=a@b",
+                "-c",
+                "user.name=t",
+                "-c",
+                "commit.gpgsign=false",
+            ])
             .args(a)
             .output()
             .unwrap();
-        assert!(o.status.success(), "{a:?}: {}", String::from_utf8_lossy(&o.stderr));
+        assert!(
+            o.status.success(),
+            "{a:?}: {}",
+            String::from_utf8_lossy(&o.stderr)
+        );
         String::from_utf8(o.stdout).unwrap().trim().to_string()
     };
     let mk = |name: &str, n: usize| {
@@ -306,7 +401,11 @@ fn freshness_stale_and_fresh() {
     let bin = sb.t.path().join("fbin");
     fs::create_dir_all(&bin).unwrap();
     let env = |u_built: &str, z_built: &str| {
-        fs::write(bin.join("ucli.info"), format!("x=1\r\nsource_git = {u_built}\n")).unwrap();
+        fs::write(
+            bin.join("ucli.info"),
+            format!("x=1\r\nsource_git = {u_built}\n"),
+        )
+        .unwrap();
         fs::write(bin.join("uzakgoz.info"), format!("source_git={z_built}\n")).unwrap();
         vec![
             ("UCLI_BIN", bin.join("ucli").display().to_string()),
@@ -316,15 +415,28 @@ fn freshness_stale_and_fresh() {
         ]
     };
     let out = check_env(&sb, "iki bayat", &env(&u_first, &z_first));
-    assert!(out.contains(&format!("bin/ucli 3 commit geride (derlenen {u_first}, HEAD {u_head})")), "{out}");
-    assert!(out.contains(&format!("bin/uzakgoz 1 commit geride (derlenen {z_first}, HEAD {z_head})")), "{out}");
+    assert!(
+        out.contains(&format!(
+            "bin/ucli 3 commit geride (derlenen {u_first}, HEAD {u_head})"
+        )),
+        "{out}"
+    );
+    assert!(
+        out.contains(&format!(
+            "bin/uzakgoz 1 commit geride (derlenen {z_first}, HEAD {z_head})"
+        )),
+        "{out}"
+    );
     let out = check_env(&sb, "taze", &env(&u_head, &z_head));
     assert!(!out.contains("geride"), "{out}");
     let out = check_env(&sb, "kaynak '-' ve bilinmeyen sürüm", &env("-", "deadbee"));
     assert!(!out.contains("geride"), "{out}");
     // kapalı kimlik + bayat: uyarı "açmak için" satırından SONRA
     let out = check_env(&sb, "sıra", &env(&u_first, &z_head));
-    assert!(out.find("açmak için").unwrap() < out.find("bin/ucli").unwrap(), "{out}");
+    assert!(
+        out.find("açmak için").unwrap() < out.find("bin/ucli").unwrap(),
+        "{out}"
+    );
     // kaynak dizini yok: uyarı yok
     let mut e = env(&u_first, &z_first);
     e[2].1 = sb.t.path().join("yok").display().to_string();
@@ -335,7 +447,11 @@ fn freshness_stale_and_fresh() {
 #[test]
 fn remote_project_is_delegated() {
     let sb = Sandbox::new();
-    put(&sb, "steward/projects.json", &json!({"yerel": {}, "uzak": {"host": "yuhem"}}));
+    put(
+        &sb,
+        "steward/projects.json",
+        &json!({"yerel": {}, "uzak": {"host": "yuhem"}}),
+    );
     delegated(&sb, "uzak", &["steward", "status"], &[]);
 }
 
@@ -346,24 +462,62 @@ fn delegated_inputs() {
     check(&sb, "sağlam taban");
     delegated(&sb, "-s", &["steward", "-s", "iso", "status"], &[]);
     delegated(&sb, "ek argüman", &["steward", "status", "x"], &[]);
-    delegated(&sb, "COPS_STEWARD", &["steward", "status"], &[("COPS_STEWARD", "iso".into())]);
-    delegated(&sb, "DB_URL", &["steward", "status"], &[("CLAUDEOPS_DB_URL", "postgres://x".into())]);
+    delegated(
+        &sb,
+        "COPS_STEWARD",
+        &["steward", "status"],
+        &[("COPS_STEWARD", "iso".into())],
+    );
+    delegated(
+        &sb,
+        "DB_URL",
+        &["steward", "status"],
+        &[("CLAUDEOPS_DB_URL", "postgres://x".into())],
+    );
     for (what, rel, body) in [
         ("settings bozuk", "settings.json", "{bozuk"),
-        ("settings dize olmayan brain", "settings.json", r#"{"steward":{"brain_name":5}}"#),
+        (
+            "settings dize olmayan brain",
+            "settings.json",
+            r#"{"steward":{"brain_name":5}}"#,
+        ),
         ("projects bozuk", "steward/projects.json", "{bozuk"),
         ("questions bozuk", "steward/questions.json", "[bozuk"),
-        ("questions alan türü", "steward/questions.json", r#"[{"id":"q","project":"p","text":5,"created_at":1}]"#),
+        (
+            "questions alan türü",
+            "steward/questions.json",
+            r#"[{"id":"q","project":"p","text":5,"created_at":1}]"#,
+        ),
         ("ideas bozuk", "steward/ideas.json", "[bozuk"),
         ("state bozuk", "steward/state.json", "{bozuk"),
-        ("state last_tick dize", "steward/state.json", r#"{"last_tick":"5"}"#),
-        ("state ho_pending dize", "steward/state.json", r#"{"ho_pending":"ab"}"#),
-        ("state loop_guard dize", "steward/state.json", r#"{"loop_guard":"x"}"#),
+        (
+            "state last_tick dize",
+            "steward/state.json",
+            r#"{"last_tick":"5"}"#,
+        ),
+        (
+            "state ho_pending dize",
+            "steward/state.json",
+            r#"{"ho_pending":"ab"}"#,
+        ),
+        (
+            "state loop_guard dize",
+            "steward/state.json",
+            r#"{"loop_guard":"x"}"#,
+        ),
         ("jobs bozuk", "steward/jobs.json", "[bozuk"),
-        ("jobs attempts dize", "steward/jobs.json", r#"[{"id":"1","state":"done","attempts":"x"}]"#),
+        (
+            "jobs attempts dize",
+            "steward/jobs.json",
+            r#"[{"id":"1","state":"done","attempts":"x"}]"#,
+        ),
         ("kart bozuk", "steward/cards/kart.json", "{bozuk"),
         ("services bozuk", "steward/services.json", "{bozuk"),
-        ("log outcome ts int", "steward/log.jsonl", "{\"event\":\"outcome\",\"ts\":5}\n"),
+        (
+            "log outcome ts int",
+            "steward/log.jsonl",
+            "{\"event\":\"outcome\",\"ts\":5}\n",
+        ),
     ] {
         let sb = Sandbox::new();
         put(&sb, "steward/projects.json", &json!({"yerel": {}}));
@@ -376,13 +530,18 @@ fn delegated_inputs() {
 fn log_cr_null_ts_and_invalid_utf8_parity() {
     let sb = Sandbox::new();
     put(&sb, "steward/projects.json", &json!({"yerel": {}}));
-    let mut raw = b"{\"event\":\"outcome\",\"ts\":\"9999\",\"kind\":\"k\",\"result\":\"changed\"}\r\n\
+    let mut raw =
+        b"{\"event\":\"outcome\",\"ts\":\"9999\",\"kind\":\"k\",\"result\":\"changed\"}\r\n\
 {\"event\":\"outcome\",\"ts\":\"9999\",\"kind\":\"k\",\"result\":\"no\"}\r\
-{\"event\":\"outcome\",\"ts\":null,\"kind\":\"z\"}\n".to_vec();
+{\"event\":\"outcome\",\"ts\":null,\"kind\":\"z\"}\n"
+            .to_vec();
     raw.extend_from_slice(b"\xff\xfeoutcome\n[1]\n\n");
     fs::write(sb.state().join("steward/log.jsonl"), raw).unwrap();
     let out = check(&sb, "CR/null ts/UTF-8 dışı satırlar");
-    assert!(out.contains("sonuç (24 sa, etkili/etkisiz): k 1/1"), "{out}");
+    assert!(
+        out.contains("sonuç (24 sa, etkili/etkisiz): k 1/1"),
+        "{out}"
+    );
 }
 
 #[test]
@@ -395,9 +554,16 @@ fn log_nan_field_parity_and_unparsable_outcome_is_delegated() {
         "{\"event\":\"outcome\",\"ts\":\"9999\",\"kind\":\"k\",\"x\":NaN}\n",
     );
     let out = check(&sb, "NaN alanı");
-    assert!(out.contains("sonuç (24 sa, etkili/etkisiz): k 0/1"), "{out}");
+    assert!(
+        out.contains("sonuç (24 sa, etkili/etkisiz): k 0/1"),
+        "{out}"
+    );
     // ayrıştırılamayan ve `outcome` geçen satır: Rust devreder, Python yine aynı çıktıyı verir
-    put_raw(&sb, "steward/log.jsonl", "{\"event\":\"outcome\",\"ts\":\"9999\",\"x\":\"\\ud800\"\n");
+    put_raw(
+        &sb,
+        "steward/log.jsonl",
+        "{\"event\":\"outcome\",\"ts\":\"9999\",\"x\":\"\\ud800\"\n",
+    );
     delegated(&sb, "ayrıştırılamayan", &["steward", "status"], &[]);
     let py = run(&sb, &py_cops(), &["steward", "status"], &[], false);
     let rs = run(&sb, &bin(), &["steward", "status"], &[], false);

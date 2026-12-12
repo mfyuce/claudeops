@@ -110,7 +110,10 @@ fn read_info(bin_path: &str) -> Result<Vec<(String, String)>, &'static str> {
         if k.is_empty() {
             continue;
         }
-        let (k, v) = (pycompat::strip(k).to_string(), pycompat::strip(v).to_string());
+        let (k, v) = (
+            pycompat::strip(k).to_string(),
+            pycompat::strip(v).to_string(),
+        );
         match out.iter_mut().find(|(ek, _)| *ek == k) {
             Some(slot) => slot.1 = v,
             None => out.push((k, v)),
@@ -172,7 +175,9 @@ fn env_nonempty(k: &str) -> Option<String> {
         .map(|v| v.to_string_lossy().into_owned())
 }
 
-fn freshness_lines(bundled_persona: &dyn Fn() -> Option<PathBuf>) -> Result<Vec<String>, &'static str> {
+fn freshness_lines(
+    bundled_persona: &dyn Fn() -> Option<PathBuf>,
+) -> Result<Vec<String>, &'static str> {
     // dize olmayan (UTF-8 dışı) ortam değeri: Python `surrogateescape` ile yol kurar; Rust farklı olabilir
     for k in ["UCLI_BIN", "UNIFIED_CLI_DIR", "UZAKGOZ_BIN", "UZAKGOZ_DIR"] {
         if std::env::var_os(k).is_some_and(|v| v.to_str().is_none()) {
@@ -186,7 +191,10 @@ fn freshness_lines(bundled_persona: &dyn Fn() -> Option<PathBuf>) -> Result<Vec<
         }
     };
     let bin_dir = |name: &str| -> Result<String, &'static str> {
-        Ok(repo_bin(bundled_persona)?.join(name).to_string_lossy().into_owned())
+        Ok(repo_bin(bundled_persona)?
+            .join(name)
+            .to_string_lossy()
+            .into_owned())
     };
     let ucli_bin = match env_nonempty("UCLI_BIN") {
         Some(v) => v,
@@ -369,7 +377,13 @@ pub fn status(
     bundled_persona: &dyn Fn() -> Option<PathBuf>,
     now: f64,
 ) -> Result<String, &'static str> {
-    for k in ["mode", "brain_name", "brain_cli", "brain_model", "brain_effort"] {
+    for k in [
+        "mode",
+        "brain_name",
+        "brain_cli",
+        "brain_model",
+        "brain_effort",
+    ] {
         if !e::plain_string(settings, k) {
             return Err("dize olmayan steward ayarı");
         }
@@ -387,7 +401,10 @@ pub fn status(
     // projeler
     let mut projects: Vec<(String, Project)> = Vec::new();
     for (name, m) in b::load_projects_of(docs, "default").ok_or("projects.json okunamadı/bozuk")? {
-        if !b::host_of(m.get("host")).ok_or("dize olmayan host")?.is_empty() {
+        if !b::host_of(m.get("host"))
+            .ok_or("dize olmayan host")?
+            .is_empty()
+        {
             return Err("uzak proje: uzak host sağlığı panelden okunur");
         }
         let phase = match m.get("phase") {
@@ -596,7 +613,11 @@ pub fn status(
         out.push_str(&format!(
             "  ? [{}] {}: {}\n",
             q.id,
-            if q.project.is_empty() { "-" } else { &q.project },
+            if q.project.is_empty() {
+                "-"
+            } else {
+                &q.project
+            },
             head(&q.text, 120)
         ));
     }
