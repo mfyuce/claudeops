@@ -6,10 +6,10 @@
 //! ve ASLA fırlatmaz/panik etmez. R5: reaper çift çalışmasın diye [`ReapMode`] (`Off` | `Shadow` | `Active`): `Shadow`
 //! yalnız günlüğe yazar, defter/oturum/token'a DOKUNMAZ.
 //!
-//! Python'dan KASITLI fark (kapalı yön, gizlenmez): `ops.stop` sonucu [`StopErr::Failed`] ise çocuk işaretlenmez (Python
-//! yalnız İSTİSNADA atlar, `{ok:false}` sözlüğünü yok sayıp işaretler: canlı çocuk "stopped" görünüp yetim kalırdı).
-//! `NotRunning` Python'daki gibi işaretlenir. Python'daki zayıflık korunur: keşif (`ops.sessions`) `parent_closed` içinde
-//! hata verirse `_running` boş kabul edilir, çocuklar `ops.stop` OLMADAN işaretlenir.
+//! TBD#528 (a) (Python da düzeltildi, artık fark yok): `ops.stop` sonucu [`StopErr::Failed`] (istisna ya da `{ok:false}` sözlüğü)
+//! ise çocuk işaretlenmez, sonraki reap yeniden dener; `NotRunning` (`error == "not_running"`) işaretlenir. Keşif
+//! (`ops.sessions`) `parent_closed` içinde hata verirse HİÇBİR çocuk işaretlenmez ve token geçersiz kılınmaz (eskiden `_running`
+//! boş kabul edilir, çocuklar `ops.stop` OLMADAN işaretlenirdi).
 
 use crate::write::{AgentOps, StopErr};
 use crate::{enabled, AgentsEnv};
@@ -108,7 +108,8 @@ fn stop_children(
     parent: &str,
     reason: &str,
 ) -> Result<Vec<String>, String> {
-    let running = env.sessions().unwrap_or_default();
+    // TBD#528 (a)(2): keşif hatası = hata (Python gibi istisna yayılır): hiçbir çocuk işaretlenmez, token geçersiz kılınmaz
+    let running = env.sessions()?;
     let mut stopped = Vec::new();
     for (name, rec) in env.registry().children_of(parent) {
         if rec_str(&rec, "status") == Some("stopped") {

@@ -38,6 +38,8 @@ def run_step(step):
         calls.append(["stop", name])
         if name in (spec.get("stop_raises") or []):
             raise RuntimeError("kill failed")
+        if name in (spec.get("stop_fail_dict") or []):
+            return {"ok": False, "error": "kill failed"}
         if name in (spec.get("stop_not_running") or []):
             return {"ok": False, "error": "not_running"}
         return {"ok": True}

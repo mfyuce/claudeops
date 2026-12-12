@@ -163,7 +163,10 @@ fn rust_side(spec_text: &str) -> Outcome {
     };
     let ops = FakeOps {
         calls: RefCell::new(vec![]),
-        raises: strings(spec.get("stop_raises")),
+        raises: strings(spec.get("stop_raises"))
+            .into_iter()
+            .chain(strings(spec.get("stop_fail_dict")))
+            .collect(),
         not_running: strings(spec.get("stop_not_running")),
     };
     let misses = Misses::new();
@@ -352,7 +355,7 @@ fn vectors() -> Vec<V> {
         json!([pc("p", &["p_aj1", "p_aj3"])]),
     ));
     v.push(base(
-        "v17-kesif-hatasi-stopsuz-isaretler",
+        "v17-kesif-hatasi-hicbir-sey-isaretlenmez",
         json!([{"op": "parent_closed", "name": "p", "sessions_error": true}]),
     ));
     v.push(base(
@@ -407,6 +410,21 @@ fn vectors() -> Vec<V> {
     v.push(
         base("v18-hepsi-firlatir", json!([pc("p", &all)]))
             .set("stop_raises", json!(["p_aj1", "p_aj3"])),
+    );
+    // TBD#528 (a)(1): `{ok:false}` sözlüğü de başarısızlık: çocuk işaretlenmez (iki tarafta aynı)
+    v.push(
+        base(
+            "v18-stop-ok-false-sozlugu-isaretlenmez",
+            json!([pc("p", &all)]),
+        )
+        .set("stop_fail_dict", json!(["p_aj1"])),
+    );
+    v.push(
+        base(
+            "v18-ok-false-sonra-yeniden-dener",
+            json!([pc("p", &all), pc("p", &all)]),
+        )
+        .set("stop_fail_dict", json!(["p_aj1"])),
     );
     v.push(
         base("v18-stop-not-running-isaretlenir", json!([pc("p", &all)]))

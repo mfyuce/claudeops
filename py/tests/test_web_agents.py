@@ -105,8 +105,28 @@ class StartTests(WaBase):
             self.assertTrue(self.start(mode="edit")[0]["ok"])
             self.assertTrue(self.start(mode="read")[0]["ok"])
         starts = [c for c in self.ops.calls if c[0] == "start"]
-        self.assertEqual(starts[0][5], {"service": "evren", "ask_dir": True, "ask_edit": True, "max_cost_usd": 2.0})
+        self.assertEqual(starts[0][5], {"service": "evren", "ask_dir": True, "ask_edit": True,
+                                        "permission_mode": "allow-edit", "max_cost_usd": 2.0})
         self.assertEqual(starts[1][5], {"service": "evren", "ask_dir": True, "max_cost_usd": 2.0})
+
+    def test_edit_mode_with_ask_edit_validates_without_exec_write(self):
+        """TBD#527 (b): ask_edit + edit modu eskiden 'ask_edit için exec_write gerekli' ile 502 veriyordu."""
+        from claudeops.ucli_session_opts import validate_opts
+        base = {"service": "evren", "ask_edit": True}
+        self.assertIn("exec_write", validate_opts(base)[1])
+        out, err = validate_opts({**base, "permission_mode": "allow-edit"})
+        self.assertEqual(err, "")
+        self.assertTrue(out["ask_edit"])
+        self.assertNotIn("permission_mode", out, "ipucu çıktıya girmez")
+        self.assertIn("exec_write", validate_opts({**base, "permission_mode": "read-only"})[1])
+
+    def test_edit_agent_start_with_ask_edit_setting_reaches_the_real_validator(self):
+        from claudeops.ucli_session_opts import validate_opts
+        self.ops.live["p"].permission_mode = "allow-edit"
+        with mock.patch.object(ag, "ask_edit_enabled", lambda: True):
+            self.assertTrue(self.start(mode="edit")[0]["ok"])
+        raw = next(c for c in self.ops.calls if c[0] == "start")[5]
+        self.assertEqual(validate_opts(raw)[1], "")
 
     def test_child_sink_called_before_register(self):
         from claudeops import authz
@@ -290,6 +310,29 @@ class LifecycleTests(WaBase):
         self.assertEqual([c for c in self.ops.calls if c[0] == "stop"], [("stop", "p_aj1"), ("stop", "p_aj2")])
         self.assertIsNone(ag.parent_for_token(tok))
         self.assertEqual(ag.get_child("p_aj1")["status"], "stopped")
+
+    def test_parent_closed_does_not_mark_a_child_whose_stop_returned_ok_false(self):
+        """TBD#528 (a)(1): `{ok:false}` sözlüğü başarısızlıktır; çocuk işaretlenmez, sonraki kapanışta yeniden denenir."""
+        self.start()
+        self.ops.stop = lambda name: {"ok": False, "error": "kill failed"}
+        self.assertEqual(wa.parent_closed("p", self.ops), [])
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+
+    def test_parent_closed_marks_a_child_whose_stop_says_not_running(self):
+        self.start()
+        self.ops.stop = lambda name: {"ok": False, "error": "not_running"}
+        self.assertEqual(wa.parent_closed("p", self.ops), ["p_aj1"])
+        self.assertEqual(ag.get_child("p_aj1")["status"], "stopped")
+
+    def test_parent_closed_marks_nothing_and_keeps_the_token_when_discovery_fails(self):
+        """TBD#528 (a)(2): keşif hatası "çalışan yok" sayılmaz; çocuklar ops.stop OLMADAN işaretlenmez."""
+        tok = open(ag.issue_token("p")).read()
+        self.start()
+        self.ops.sessions = mock.Mock(side_effect=RuntimeError("boom"))
+        self.assertEqual(wa.parent_closed("p", self.ops), [])
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+        self.assertEqual([c for c in self.ops.calls if c[0] == "stop"], [])
+        self.assertEqual(ag.parent_for_token(tok), "p", "token geçersiz kılınmadı: sonraki reap yeniden dener")
 
     def test_reap_debounces_then_closes_orphans(self):
         self.start()

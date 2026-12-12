@@ -296,6 +296,7 @@ fn start_inner(
     }
     if mode == "edit" && ask_edit_enabled(&settings) {
         cli_opts.push(("ask_edit".into(), Py::Bool(true)));
+        cli_opts.push(("permission_mode".into(), Py::Str("allow-edit".into())));
     }
     if cap > 0.0 {
         cli_opts.push(("max_cost_usd".into(), Py::Float(cap)));

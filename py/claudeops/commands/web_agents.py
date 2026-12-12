@@ -283,6 +283,7 @@ def _start(data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
         cli_opts["ask_dir"] = True      # çocuğun soruları terminalde takılmaz: panelde sahibe düşer (S5)
     if mode == "edit" and ag.ask_edit_enabled():
         cli_opts["ask_edit"] = True     # her düzenleme onay bekler; onay `ask_dir` kanalından gelir
+        cli_opts["permission_mode"] = "allow-edit"      # TBD#527 (b): doğrulayıcıya ipucu (exec_write istemesin); çıktıya girmez
     if cap > 0:
         cli_opts["max_cost_usd"] = cap
     name, why = ag.reserve_child(parent, set(running), ops.name_taken,
@@ -325,16 +326,23 @@ def _discard(name: str, ops) -> None:
 # -- yaşam döngüsü ---------------------------------------------------------------------------------------------------
 
 def _stop_children(parent: str, ops, reason: str) -> List[str]:
-    running = _running(ops)
+    # TBD#528 (a)(2): keşif hatasında "çalışan yok" SANMA (çocuklar ops.stop OLMADAN işaretlenir, canlı süreç yetim kalırdı):
+    # istisna yayılır, `parent_closed` yakalar (hiçbir çocuk işaretlenmez, token geçersiz kılınmaz); sonraki reap yeniden dener.
+    running = {s.name: s for s in ops.sessions()}
     stopped: List[str] = []
     for name, rec in ag.children_of(parent).items():
         if rec.get("status") == "stopped":
             continue
         if name in running:
             try:
-                ops.stop(name)
+                res = ops.stop(name)
             except Exception as e:
                 diag_log("ucli_agent_stop_failed", name=name, error=e.__class__.__name__)
+                continue
+            # TBD#528 (a)(1): `{ok:false, error}` de başarısızlıktır (yalnız "not_running" = zaten yok, işaretlenir); işaretlenirse
+            # canlı çocuk "stopped" görünüp yetim kalırdı. İşaretlenmeyen sonraki reap'te yeniden denenir.
+            if isinstance(res, dict) and res.get("ok") is False and res.get("error") != "not_running":
+                diag_log("ucli_agent_stop_failed", name=name, error=str(res.get("error") or "stop failed")[:80])
                 continue
         ag.mark_stopped(name, reason)
         stopped.append(name)
