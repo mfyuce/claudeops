@@ -2,6 +2,8 @@
 //! (`_json_notify(result)` durum vermez); burada da [`Reply::status`] hep 200. `notify`: çağıranın `notify_status_changed`
 //! çağırıp çağırmayacağı (`start`/`cancel`/`draft` evet, `result` hayır).
 
+pub mod start;
+
 use cops_ep_agents::Reply;
 use cops_orch_core::{END_MARKER, VERDICT_MARKER};
 use cops_orch_store::OrchStore;
@@ -32,7 +34,7 @@ pub struct Out {
     pub notify: bool,
 }
 
-fn obj(pairs: Vec<(&str, Json)>) -> Json {
+pub(crate) fn obj(pairs: Vec<(&str, Json)>) -> Json {
     let mut m = Map::new();
     for (k, v) in pairs {
         m.insert(k.into(), v);
@@ -40,7 +42,7 @@ fn obj(pairs: Vec<(&str, Json)>) -> Json {
     Json::Object(m)
 }
 
-fn ok_false(msg: &str) -> Json {
+pub(crate) fn ok_false(msg: &str) -> Json {
     obj(vec![("ok", Json::Bool(false)), ("error", Json::from(msg))])
 }
 
@@ -48,7 +50,7 @@ fn ok_true() -> Json {
     obj(vec![("ok", Json::Bool(true))])
 }
 
-fn out(body: Json, notify: bool) -> Out {
+pub(crate) fn out(body: Json, notify: bool) -> Out {
     Out {
         reply: Reply { body, status: 200 },
         notify,
@@ -101,6 +103,49 @@ impl OrchState {
                 Ok(())
             }
         }
+    }
+
+    /// `_LOCK` altında etkin koşu rezervasyonu: başka koşu etkinse (`briefing|working|deciding` ya da diske henüz yazılmamış
+    /// ama iptal olayı kayıtlı) hata; değilse yeni kimlik etkin olur ve iptal bayrağı kaydedilir.
+    pub fn reserve(
+        &self,
+        store: &OrchStore<'_>,
+        new_id: &dyn Fn() -> String,
+    ) -> Result<String, String> {
+        let mut g = self.lock();
+        if let Some(active) = g.active.clone() {
+            let loaded = store.load_run(&active);
+            let pending = loaded.is_none() && g.cancels.contains_key(&active);
+            let live = loaded.as_ref().is_some_and(|r| {
+                matches!(
+                    r.get("status"),
+                    Some(Json::Str(s)) if matches!(s.as_str(), "briefing" | "working" | "deciding")
+                )
+            });
+            if pending || live {
+                return Err(format!(
+                    "a run is already active ({active}) — cancel it or wait for it to finish"
+                ));
+            }
+        }
+        let id = new_id();
+        g.active = Some(id.clone());
+        g.cancels
+            .insert(id.clone(), Arc::new(AtomicBool::new(false)));
+        Ok(id)
+    }
+
+    /// Kurulum hatasında rezervasyonu geri al (Python `except BaseException`).
+    pub fn release(&self, run_id: &str) {
+        let mut g = self.lock();
+        if g.active.as_deref() == Some(run_id) {
+            g.active = None;
+        }
+        g.cancels.remove(run_id);
+    }
+
+    pub fn cancel_flag(&self, run_id: &str) -> Option<Arc<AtomicBool>> {
+        self.lock().cancels.get(run_id).cloned()
     }
 
     /// `_push_result`.

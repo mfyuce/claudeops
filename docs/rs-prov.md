@@ -4346,6 +4346,11 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Bilinen fark: `draft` yazım hatası Python'da yakalanmayan 500; burada `{ok:false,error}` 200 (yalnız disk hatası). Bağ yok.
 - Sıradaki: `start` (preflight + koşucu) = C3, `cops-turns`/`PaneTurnIo` hazır; uzak katılımcı `_wait_for_reply_remote` ayrı.
 
+## 12 Ara (devamı 24): `cops-ep-orch` C3a `start` ön yarısı (doğrulama, preflight, rezervasyon, koşu kaydı), yalnız hazırlık
+- `start.rs`: `parse_start` (participants/task/verdict_hint/`worker_timeout` `float(x or 900)` tuzakları: "1e3", "inf", true, liste, 1e308, BigInt taşması = 500), `preflight` (`Eligible` özelliği = `_eligible_index`), `OrchState::reserve/release` (`_LOCK` altında etkin koşu: `briefing|working|deciding` ya da diske yazılmamış + iptal kaydı), `begin_run` (kayıt Python `asdict` sırasıyla yazılır, durum `briefing`/`working`) ve `http_start` -> `(Out, Option<Plan>)`. Plan = koşucu girdisi; İŞ PARÇACIĞINI ÇAĞIRAN AÇAR (henüz koşucu YOK).
+- Parite: gerçek `http_start` (sahte `_eligible_index`/`_run_thread`/saat/kimlik), ~50 senaryo: yanıt baytı + kaydedilen koşu DOSYASI bayt eşit (rol/ad/üçlü çakışma/uzak host/boş task/yinelenen başlatma durum çeşitleri/bekleyen koşu). Katılımcı nesne değilse Python `AttributeError` = Rust 500.
+- Sıradaki (C3b): istem kurucuları `_inline_or_file`/`_write_private` (>4000 karakter dosya, 0600, O_EXCL|O_NOFOLLOW), sonra `_run_turn`/`_one_worker`/`_run_decider`/`_run_thread` (`cops-turns` + `PaneTurnIo` + `OrchState::begin_wait/end_wait`); uzak katılımcı `_wait_for_reply_remote` en sonda.
+
 # SON DEVİR (12 Ara 2026, rs-prov, dalga 3; bağlam ~250K) — yeni oturum YALNIZ bu bölümü okusun
 **Durum:** commit'li iş `rs/prov` son commit'e kadar iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işim YOK. `~/.cargo-target/rs-prov` her commit sonrası `cargo clean`. Hiçbir anahtar açılmadı, copsd bağı/rota yok, canlıya dokunulmadı. Birleştirme/anahtar copsdev'de; hazır commit satırı cevap sonuna `copsdev'e hazır: <dal> <sha>`.
 **Bu oturumda biten (hepsi bağsız):** `cops-ep-ucli` checks POST (`fc01f601`, 114 POST vektörü), `cops-turns` (`3c3430e5`, 34 senaryo), `cops-ep-v1` B0 (`9e114f93`) + B2 planlayıcı (bu commit). `rust/Cargo.toml` üye satırları (`cops-turns`, `cops-ep-v1`) birleşmede çakışabilir.
