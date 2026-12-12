@@ -19,6 +19,17 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
+## Devir 12 Ara 2026 (rsstew, dalga 3; dal rs/stew)
+
+- **Biten (hepsi `cops-ep-steward`, anahtar `front_steward_post_local` KAPALI, Python paritesi, ayrıntı `docs/rs-ep-steward.md`):** C9 `review/where` (§24), C4 D+ `note` + `project/remove` (§26), `projdir::project_cwd/project_cli` çözücüsü (§27), C9 `review/export` (§28), `projdir::live_scan` gerçek tarama kapanışı (§29), `identity/transfer` (§30). `cops-steward-core` fmt-only `style:` commit'i `3e9c11f4`. C8a saf dilimlerinin tamamı (keepwarm, nowork, lessons, advance, quota, jobs1/2, tbd, compose) daha önce bitti.
+- **Kalan işler ve bağımlılıkları:**
+  - C9 koşucusu (`review/run|cancel|verify`, `disable|remove|only` çalışan işi iptal eder): C5b (oturum açma, rsprov) ve C6c (ucli alt süreci) gerekir.
+  - C4 ayar yazma ailesi (`config|quota|enable|review/exclude|identity/create|identity/remove`): C4 kapsamı DEĞİL, ayar yazma ailesi Rust'a geçince.
+  - C8 motoru: C8a saf çekirdek hazır; C8b gölge kip B3b (uzak önbellek) ve C7 (zamanlayıcı kalıbı) ister, C8c K1 onayı ister. Motor sınıfı uçlar (`directive|restart|stop|handover|brain|up|shutdown|tick|tour|cards/refresh|job/submit|register|ask|answer|project`, `idea/export`) C8'e kalır.
+  - C8a K1 (Python istisnası): TBD#488 onay satırı sahipten gelmeden BAŞLAMA; satırı ajan yazmaz.
+- **Bilinen sınırlar:** `reviews_root` Rust'ta `docs.dir()`, Python'da `STEWARD_DIR` (sembolik bağ yazımı farkı `review/export` metnini değiştirir); `cops-procscan` `usage::tests::cache_first_none_then_value_and_error_keeps_last_good` yük altında bir kez flaky; `identity/transfer` geri alma en iyi çaba, yalnız `files` kipinde sınandı.
+- **Kurallar:** `cargo fmt --all` koşma (`-p`/`rustfmt <dosya>`); `CARGO_TARGET_DIR=~/.cargo-target/rs-stew` + `CARGO_BUILD_JOBS=4`, iş bitince sil. Süren alt ajan/arka plan işim YOK.
+
 ## Durum ve devir (27 Kas 2026): BİRLEŞTİRMEYE HAZIR (kapsam: `steward.py` saf kararları); AÇIK maddeler aşağıda
 
 `parity/map.py --check` temiz (EKSİK 0). `steward.py` öğelerinde `AÇIK` kalmadı; bu "eşlik tamam" DEMEK DEĞİL: diğer
