@@ -34,6 +34,7 @@ cops-ep-hosts = { path = "../cops-ep-hosts" }
 cops-ep-settings = { path = "../cops-ep-settings" }
 cops-ep-periodic = { path = "../cops-ep-periodic" }
 cops-periodic = { path = "../cops-periodic" }
+cops-loopback = { path = "../cops-loopback" }
 # C7 usage_refresh: güven diyaloğu mantığı (`trust::handle`)
 cops-ep-session = { path = "../cops-ep-session" }
 cops-hosts = { path = "../cops-hosts" }

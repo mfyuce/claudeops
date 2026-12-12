@@ -193,8 +193,31 @@ pub fn hooks(state_dir: &Path, home: &str, dist: Option<&Path>) -> Hooks {
         chat_backup: dist
             .and_then(repo_dir)
             .and_then(|r| r.to_str())
-            .map(|r| cops_periodic::exec::ChatHooks::system(home, r)),
+            .map(|r| chat_hooks(state_dir, home, r)),
     }
+}
+
+/// Yerel panelin dinlediği adres (`copsd` dış adresi; ön sunucu kapalıyken Python aynı adreste): `PanelTransport` buraya konuşur, `host=` ile uzağa vekiller.
+const PANEL_ADDR: &str = "127.0.0.1:8765";
+
+/// `chat_backup` bağı: yerel döküm + rclone (`RealSys`) + panel aktarımı. Token `<durum dizini>/web.token`dan istek anında okunur; dosya yoksa
+/// `remote_pull` hata olarak raporlanır (iş yine Python'a devredilmez). READY'ye alma kararı ayrı (`exec::WIRED_NOT_READY`).
+pub fn chat_hooks(state_dir: &Path, home: &str, repo: &str) -> cops_periodic::exec::ChatHooks {
+    let mut c = cops_periodic::exec::ChatHooks::system(home, repo);
+    let token = state_dir.join("web.token");
+    let dump = cops_periodic::chat_dump::LocalDump::for_home(home)
+        .with_claudeops_dir(&state_dir.to_string_lossy())
+        .with_rclone(Box::new(cops_periodic::chat_backup_run::RealSys::default()), &c.hostname)
+        .with_transport(Box::new(move |host, session| {
+            let addr: std::net::SocketAddr = PANEL_ADDR.parse().expect("sabit adres");
+            Box::new(cops_loopback::PanelTransport {
+                client: cops_loopback::Client::new(addr, token.clone()),
+                host: host.to_string(),
+                session: session.to_string(),
+            })
+        }));
+    c.hooks = Box::new(dump);
+    c
 }
 
 #[cfg(test)]
@@ -218,6 +241,9 @@ mod tests {
         let chat = h.chat_backup.as_ref().expect("dist var: chat_backup bağı kurulur");
         assert_eq!(chat.home, home.to_str().unwrap());
         assert_eq!(chat.repo_dir, td.path().join("repo").to_str().unwrap());
+        // fabrikalı bağ: aktarım var (token dosyası yok: istek anında Token hatası, bağlantı bile kurulmaz), rclone kapısı var
+        let r = chat.hooks.remote_pull("yuhem", "shell_yuhem", "20261212", td.path().join("o.tgz").to_str().unwrap());
+        assert!(r.is_ok_and(|p| !p.ok && !p.skipped), "Unsupported değil, token yok hatası");
         assert!(!cops_periodic::exec::READY.contains(&"chat_backup"));
         // göreli ev ve dist yok: bağ kurulmaz (iş NotReady)
         let h = hooks(&sd, "home", None);

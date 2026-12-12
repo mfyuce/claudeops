@@ -642,6 +642,7 @@ dependencies = [
  "cops-ep-steward",
  "cops-ep-term",
  "cops-hosts",
+ "cops-loopback",
  "cops-metrics",
  "cops-parity",
  "cops-periodic",
