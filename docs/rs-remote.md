@@ -1,0 +1,62 @@
+# C10: uzak hostlarda copsd (rs/remote)
+
+Durum (12 Ara 2026): musl derlemesi + kurulum betiği + uzak salt okuma ölçümü HAZIR. Uzak hostlara HİÇBİR ŞEY kurulmadı/yazılmadı.
+Gerçek kurulum S10 (sahip görünür adımı): sahip onayıyla `--apply`.
+
+## 1. Hangi ikili: `copsd` (OSS), `copsd-ent` DEĞİL
+Uzak paneller enterprise eklentisi içermez (yuhem/ulak_31 çekirdeği `237d6658`, `ent_multi_user` yok). Ön kapı olarak `copsd` yeter;
+yerelde `copsd-ent` koşar (auth/fwd). Uzak hosta çok kullanıcı gelirse `copsd-ent` ayrıca derlenir (`crates/copsd-ent` kök çalışma alanı DIŞINDA,
+aynı musl ayarı `--manifest-path` ile; denenmedi).
+
+## 2. musl statik derleme
+- `rust/.cargo/config.toml`: yalnız `x86_64-unknown-linux-musl` hedefinde linker `musl-gcc`, `+crt-static`, `relocation-model=static`,
+  `CC_x86_64_unknown_linux_musl=musl-gcc` (rusqlite `bundled` C kodu için). Varsayılan glibc derlemesi DEĞİŞMEZ.
+- ÖNEMLİ: `relocation-model=static` olmadan çıktı static-PIE olur ve `musl-gcc` ile ilk çalıştırmada SEGFAULT verir (denendi: `--version` çöktü).
+- Önkoşul: `rustup target add x86_64-unknown-linux-musl`, `musl-tools` (yerelde `/usr/bin/musl-gcc` var).
+- Derleme: `cd rust && CARGO_TARGET_DIR=~/.cargo-target/rs-remote CARGO_BUILD_JOBS=4 cargo build --release --target x86_64-unknown-linux-musl -p copsd` (~2,6 dk).
+- Çıktı `~/.cargo-target/rs-remote/x86_64-unknown-linux-musl/release/copsd`: 17.315.104 bayt, "statically linked", `ldd`: dinamik değil,
+  `--version` = `copsd a23f96bf3e8e`; xz -9e sonrası ~5,2 MB (base64 ~7 MB, 1500 karakterlik 4495 parça).
+- Yerel kanıt: izole durum dizini + boş portla başlatıldı, `/` -> 502 (upstream yok, beklenen), `metrics.db` oluştu, mount/yerel uç "web.token yok" diye kapalı mesajı verdi.
+  Gerçek uçtan uca (uzak python arkasında) ancak kurulumda sınanır.
+
+## 3. Uzak risk ölçümü (12 Ara, YALNIZ okuma; `rsh.py run`)
+| | ulak_31 (`shell_ulak`, kullanıcı `claudeops` uid 1002) | yuhem (`shell_yuhem20261206`, `gpuadmin` uid 1000) |
+|---|---|---|
+| mimari | x86_64, çekirdek 6.8.0-149 | x86_64, 6.8.0-155 |
+| OS / glibc | Ubuntu 22.04.5, 2.35 | Ubuntu 24.04.5, 2.39 (musl glibc'den bağımsız) |
+| `$HOME/.claude` bağlama | `/` rw,relatime (noexec YOK) | `/` rw (noexec YOK) |
+| `systemctl --user` | running, Linger=yes | running, Linger=yes |
+| uzak web birimi | `/usr/bin/python3 -m claudeops web` (bash -ic), WD `/home/claudeops/claudeops/py` | `…/ancient-script-pipeline/cc/claudeops/py/.venv/bin/python3 -m claudeops web` |
+| dış 8765 / iç 28765 | 8765 dolu (Python), 28765 boş | aynı |
+| disk | 160 GB boş | 4,5 TB boş |
+| uzak çekirdek | `237d6658` (`front` komutu VAR) | `237d6658` (VAR) |
+| ek | `claudeops-tunnel.service` (cloudflared) 8765'e bakar: copsd 8765'i alınca tünel DEĞİŞMEDEN çalışır | tünel birimi yok |
+| DNS | nsswitch `files dns`, 1 nameserver | `files mdns4_minimal [NOTFOUND=return] dns` |
+
+Sonuç ve riskler (strangler R6):
+- Mimari/noexec/`systemctl --user`: engel YOK. Linger açık: oturum kapansa da birimler yaşar.
+- musl DNS: musl `nsswitch`/mdns okumaz, yalnız `resolv.conf`. Ön kapının `--upstream` değeri IP (127.0.0.1:28765); uzak panelin başka host
+  adlarını çözmesi Python'da kalır. copsd'nin ada bağlanan uzak istemcisi (cops-hosts) uzakta kullanılırsa yuhem'in mdns/`NOTFOUND=return` zinciri yerine yalnız DNS kullanılır: sınanmadı.
+- Uzak Python kendi python'uyla koşar: betik `claudeops-web.service`ten python'u ve WorkingDirectory'yi okur (yuhem `.venv`, ulak sistem python3).
+  `front on` planı iki hostta da temiz ayrıştı (ExecStart tanındı, drop-in çakışması yok); tek engel "ikili yok" (kurulumda kalkar).
+- `--dist`: ulak `/home/claudeops/claudeops/py/webui/dist` VAR; yuhem'in dist'i `~/claudeops/...`de YOK ama planın yazdığı yol `cc/claudeops/py/webui/dist`
+  (betik planı gösterir; kurulum öncesi o yolun varlığına bakılmalı, yoksa uzakta `npm run build` ya da yerelden dist aktarımı AYRI iş).
+- Çok kullanıcılı makine (yuhem): `$(whoami)` süzgeci; birim kullanıcı birimidir, başka tenant'ın 8765'üne dokunmaz. 8765 ve 28765 yuhem'de başka kullanıcıda doluysa plan ENGEL verir.
+
+## 4. Kurulum betiği: `scripts/remote-front-install.sh`
+- `--self-test`: kanal olmadan xz+base64 turu (sha256).
+- Kuru koşu (varsayılan, uzakta YAZMAZ): ön kontrol + uzak `front status` + `front on` planı. İki hostta çalıştırıldı, çıktı yukarıdaki tablo.
+- `--apply`: parçalı aktarım (`printf >> copsd.new.b64`, 8 satır/çağrı), uzakta `base64 -d | xz -dc`, sha256 DOĞRULA (uyuşmazsa DURUR), `--version`,
+  `copsd.prev` yedeği, rozet `~/.claude/claudeops/bin/copsd.version`, uzak `front on --apply --bin ... --internal 127.0.0.1:28765`, sağlık (8765 -> 401 beklenir).
+- `--rollback --apply`: uzakta `front off --apply`.
+- Aktarım kodlaması yerelde kanıtlandı (4495 parçanın hepsi `printf >>` ile yazılıp çözüldü, sha256 eşit). KANAL hızı/üst sınırı uzakta ölçülmedi
+  (yazma yasaktı); bellek: ortak panoda uzun satır ulaşmaz, o yüzden 1500 karakter; takılırsa `CHUNK=800`, `PERCALL=4`.
+- Kanal uyarısı: kabuk MEŞGULSE yazma (betik önce `rsh.py tail` ile bakmaz; elle bak). `shell_ulak` adı `rsh.py list`ten alındı (`shell_ulak20261002` listede yok).
+
+## 5. S10 için sıradaki (sahip onayıyla)
+1. Yerelde canlı panel sağlam; ulak_31 için `scripts/remote-front-install.sh --host ulak_31 --shell shell_ulak --apply` (önce küçük host).
+2. 8765'te 401 + `/api/front/stats` izle; sonra yuhem (dist yolu doğrula; panel kesintisi: Python restart'ı).
+3. Sorun: `--rollback --apply`. Uzak tünel URL'i etkilenmez (cloudflared 8765'e bakar).
+
+## Devir notu
+Bu dosya + betik + `.cargo/config.toml` rs/remote'ta. Süren iş yok. Kalan: yalnız sahip onaylı kurulum (S10), ve uzak `dist` yolu doğrulaması.

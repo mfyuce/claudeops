@@ -1,0 +1,9 @@
+# C10 (uzak hostlarda copsd): statik musl ikilisi. Yalnız `--target x86_64-unknown-linux-musl` verildiğinde etkili;
+# varsayılan (glibc) derlemeyi DEĞİŞTİRMEZ. Önkoşul: `rustup target add x86_64-unknown-linux-musl` + `musl-gcc` (musl-tools).
+# `rusqlite` `bundled` C kodunu `CC_x86_64_unknown_linux_musl` ile derler. docs/rs-remote.md
+[target.x86_64-unknown-linux-musl]
+linker = "musl-gcc"
+rustflags = ["-C", "target-feature=+crt-static", "-C", "relocation-model=static"]
+
+[env]
+CC_x86_64_unknown_linux_musl = "musl-gcc"
