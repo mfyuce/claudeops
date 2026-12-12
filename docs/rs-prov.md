@@ -4312,3 +4312,8 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: gerçek `turns.wait_for_reply` (sahte saat/uyku/sağlayıcı/`is_busy_now`), 34 senaryo: sonuç + `last_exchange` sid dizisi + uyku/iptal/push/busy çağrı sayıları eşit.
 - `busy_now` (capture-pane 8 satır, `strip_ansi`, Python regex) uygulaması çağıranda; gerçek `TurnIo` (cops-tmux + cops-providers) henüz YOK, `/v1` portuyla birlikte yazılır.
 - Sıradaki: `/v1` B0 (`GET /v1/models` + saf doğrulama/zarf), sonra B2 `chat/completions` planlayıcısı.
+
+## 12 Ara (devamı 17): `cops-ep-v1` B0 (`/v1` saf kısımları), yalnız kütüphane
+- Yeni crate `cops-ep-v1` (üye satırı rust/Cargo.toml, `cops-turns`ın yanında): `v1_error`, `models_body`, `message_text`, `last_user_text`, `parse_request` (oturum çözümünden ÖNCEKİ 400 dalları), `resolve_failed`/`no_conversation`/`transcript_unreadable`/`send_failed`/`reply_timeout`/`unauthorized` zarfları, `completion`, `stream_chunks`, `sse_body`. Kimlik (`chatcmpl-` + 24 hex) ve zaman çağıranda.
+- Parite: gerçek `web._v1_message_text/_last_user_text/_v1_chat_completion` (doğrulama dalları, 13 girdi)/`_v1_models`/`_v1_stream_chunks` (sabit token_hex/time) bayt eşit.
+- Kapsam dışı (sıradaki B2): oturum çözümü (`_term_resolve lang=en`), `has_conversation`, `last_exchange` baseline, `snapshot_for_live_sid`, `tmux_send_keys`, oturum başına kilit, gerçek `TurnIo` (cops-tmux + cops-providers) ve `GET /v1/models` için uygun-oturum listesi (`find_sessions` + tmux-backed + `has_conversation`). Bağ yok.
