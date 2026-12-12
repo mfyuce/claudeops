@@ -77,6 +77,16 @@ impl Client {
 
     /// `path_query` `/` ile başlar. `json`: gövde (POST). Hiçbir bayt, dinleyici doğrulanmadan gönderilmez.
     pub fn request(&self, method: &str, path_query: &str, json: Option<&[u8]>) -> Result<Response, Error> {
+        self.request_with(method, path_query, json.map(|_| "application/json"), json)
+    }
+
+    /// [`Client::request`]in genel hali: gövde (JSON ya da ikili) ve `Content-Type` çağıranın. Gövde varsa `content_type` de verilmeli
+    /// (`None` iken başlık yazılmaz); `Content-Length` hep gövdeden. Başlıkta CR/LF/denetim karakteri reddedilir.
+    pub fn request_with(&self, method: &str, path_query: &str, content_type: Option<&str>, body: Option<&[u8]>) -> Result<Response, Error> {
+        if content_type.is_some_and(|c| c.bytes().any(|b| b < 0x20 || b == 0x7f)) {
+            return Err(Error::Protocol("geçersiz içerik türü"));
+        }
+        let json = body;
         if !self.addr.ip().to_canonical().is_loopback() {
             return Err(Error::NotLoopback);
         }
@@ -90,7 +100,10 @@ impl Client {
         let _ = s.set_nodelay(true);
         let mut head = format!("{method} {path_query} HTTP/1.1\r\nHost: {}\r\nAuthorization: Bearer {token}\r\nConnection: close\r\nAccept: */*\r\n", self.addr);
         if let Some(b) = json {
-            head += &format!("Content-Type: application/json\r\nContent-Length: {}\r\n", b.len());
+            if let Some(ct) = content_type {
+                head += &format!("Content-Type: {ct}\r\n");
+            }
+            head += &format!("Content-Length: {}\r\n", b.len());
         }
         head += "\r\n";
         let io = |e: std::io::Error| Error::Io(format!("g/ç hatası: {}", e.kind()));

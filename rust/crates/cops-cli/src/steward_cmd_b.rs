@@ -5,7 +5,7 @@
 //! izlenir; Python'un farklı davranabileceği her durum `None` (= Python'a devir) döner: alan türü uyuşmazlığı, bozuk belge
 //! (Python kanıt yedeği yazar), `i64` dışı/sonlu olmayan sayı, dosya olmayan kart girdisi.
 //!
-//! Devredilenler: `cards --refresh` (API yazar), `quota check|mode|limit|...` (süreç koşar/yazar), `-s`, `-h`,
+//! Devredilenler: `quota check|mode|limit|...` (süreç koşar/yazar), `-s`, `-h`,
 //! kısaltmalar, `--phase=X`, geçersiz faz, ek argüman.
 
 use crate::steward_cmd::{ago, pad};

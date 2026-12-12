@@ -205,3 +205,21 @@ fn panel_transport_errors_are_runtime_error_text() {
     assert!(tx.root().unwrap_err().starts_with("RuntimeError: files/list"));
     assert!(!tx.idle().unwrap());
 }
+
+#[test]
+fn request_with_sends_binary_body_and_custom_content_type() {
+    let td = tempfile::tempdir().unwrap();
+    let (addr, log) = serve(Box::new(|_, _, _| resp(200, r#"{"ok":true}"#)));
+    let c = Client::new(addr, tok(&td, "gizli-tok"));
+    let body: Vec<u8> = (0u8..=255).collect();
+    let r = c.request_with("POST", "/api/files/upload?x=1", Some("application/octet-stream"), Some(&body)).unwrap();
+    assert_eq!(r.status, 200);
+    let l = log.lock().unwrap();
+    let (head, got) = &l[0];
+    assert!(head.starts_with("POST /api/files/upload?x=1 HTTP/1.1"));
+    assert!(head.contains("Content-Type: application/octet-stream"));
+    assert!(head.contains(&format!("Content-Length: {}", body.len())));
+    assert!(!head.contains("application/json"));
+    assert_eq!(got, &body);
+    assert!(matches!(c.request_with("POST", "/x", Some("a\r\nb"), Some(b"")), Err(Error::Protocol(_))));
+}
