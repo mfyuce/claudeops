@@ -30,7 +30,7 @@ fn new() -> Json {
 }
 
 /// `steward.Question`.
-const QUESTION: &[Field] = &[
+pub(crate) const QUESTION: &[Field] = &[
     ("id", None),
     ("project", None),
     ("text", None),

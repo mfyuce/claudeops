@@ -1,0 +1,157 @@
+//! Gerçek [`TurnIo`] (`/v1` ve ileride `orch` için): ekran (`Pane::capture`), transkript (`Live::last_exchange`,
+//! `Live::discover_live_sid`) ve saat/uyku (`Pane::monotonic/sleep`) olguları. Bağ yok; kimse kurmuyor.
+
+use cops_providers::py_re;
+use cops_providers::pyjson::Py;
+use cops_providers::tui::{strip_ansi, Pane};
+use cops_providers::{Cli, Live};
+use cops_turns::TurnIo;
+use std::cell::RefCell;
+use std::collections::BTreeSet;
+use std::sync::atomic::{AtomicBool, Ordering};
+
+/// `is_busy_now`in yakaladığı geçmiş satırı (Python `tmux_capture(name, lines=8)`).
+pub const BUSY_CAPTURE_LINES: u32 = 8;
+
+pub struct PaneTurnIo<'a, P: Pane> {
+    pub pane: &'a P,
+    pub live: &'a Live<'a>,
+    pub cli: Cli,
+    pub name: &'a str,
+    pub cwd: &'a str,
+    /// `live_snapshot` (yalnız sid yokken).
+    pub snapshot: Option<&'a BTreeSet<String>>,
+    /// `cancel` olayı; yoksa hiç iptal yok.
+    pub cancel: Option<&'a AtomicBool>,
+    busy: BusyMatcher,
+}
+
+/// `is_busy_now`: son 8 satır, `strip_ansi`, desen arama (desen önbellekli); capture başarısızsa `false`.
+#[derive(Default)]
+pub struct BusyMatcher {
+    re: RefCell<Option<(String, Option<fancy_regex::Regex>)>>,
+}
+
+impl BusyMatcher {
+    pub fn busy_now<P: Pane>(&self, pane: &P, name: &str, pattern: &str) -> bool {
+        match pane.capture(name, BUSY_CAPTURE_LINES) {
+            None => false,
+            Some(text) => self.matches(pattern, &strip_ansi(&text)),
+        }
+    }
+
+    /// Derlenemeyen desen = eşleşme yok (Python `re.error` fırlatırdı; desenler sağlayıcı sabitleri, oluşmaz).
+    fn matches(&self, pattern: &str, text: &str) -> bool {
+        let mut slot = self.re.borrow_mut();
+        if slot.as_ref().is_none_or(|(p, _)| p != pattern) {
+            *slot = Some((
+                pattern.to_string(),
+                py_re::compile(pattern, |t| t.to_string()).ok(),
+            ));
+        }
+        slot.as_ref()
+            .and_then(|(_, r)| r.as_ref())
+            .is_some_and(|r| r.is_match(text).unwrap_or(false))
+    }
+}
+
+impl<'a, P: Pane> PaneTurnIo<'a, P> {
+    pub fn new(
+        pane: &'a P,
+        live: &'a Live<'a>,
+        cli: Cli,
+        name: &'a str,
+        cwd: &'a str,
+        snapshot: Option<&'a BTreeSet<String>>,
+        cancel: Option<&'a AtomicBool>,
+    ) -> Self {
+        PaneTurnIo {
+            pane,
+            live,
+            cli,
+            name,
+            cwd,
+            snapshot,
+            cancel,
+            busy: BusyMatcher::default(),
+        }
+    }
+}
+
+impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
+    type Exchange = cops_providers::chat::Exchange;
+
+    fn now(&self) -> f64 {
+        self.pane.monotonic()
+    }
+    fn sleep(&self, secs: f64) {
+        self.pane.sleep(secs);
+    }
+    fn cancelled(&self) -> bool {
+        self.cancel.is_some_and(|c| c.load(Ordering::SeqCst))
+    }
+    fn push_check(&self) -> Option<String> {
+        None
+    }
+    fn discover_live_sid(&self) -> Option<String> {
+        self.live.discover_live_sid(self.cli, self.snapshot)
+    }
+    fn last_exchange(&self, sid: Option<&str>) -> Option<Self::Exchange> {
+        self.live.last_exchange(self.cli, self.cwd, sid)
+    }
+    fn busy_now(&self, pattern: &str) -> bool {
+        self.busy.busy_now(self.pane, self.name, pattern)
+    }
+    fn assistant(ex: &Self::Exchange) -> String {
+        match &ex.assistant {
+            Py::Str(s) => s.clone(),
+            _ => String::new(),
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use cops_providers::tui::{Key, PaneSendError};
+    use cops_providers::Diag;
+
+    struct Screen(Option<String>, std::cell::Cell<u32>);
+    impl Pane for Screen {
+        fn send_text(&self, _: &str, _: &str, _: f64) -> Result<(), PaneSendError> {
+            unreachable!()
+        }
+        fn send_key(&self, _: &str, _: Key) -> Result<(), PaneSendError> {
+            unreachable!()
+        }
+        fn capture(&self, _: &str, lines: u32) -> Option<String> {
+            self.1.set(lines);
+            self.0.clone()
+        }
+        fn monotonic(&self) -> f64 {
+            0.0
+        }
+        fn sleep(&self, _: f64) {}
+        fn diag(&self, _: &Diag) {}
+    }
+
+    #[test]
+    fn busy_strips_ansi_and_captures_eight_lines() {
+        let m = BusyMatcher::default();
+        let s = Screen(
+            Some("\x1b[1mesc to\x1b[0m interrupt".into()),
+            Default::default(),
+        );
+        assert!(m.busy_now(&s, "x", "esc to interrupt"));
+        assert_eq!(s.1.get(), 8);
+        assert!(!m.busy_now(&s, "x", "never here"));
+    }
+
+    #[test]
+    fn capture_failure_and_bad_pattern_are_not_busy() {
+        let m = BusyMatcher::default();
+        assert!(!m.busy_now(&Screen(None, Default::default()), "x", "a"));
+        let s = Screen(Some("a(".into()), Default::default());
+        assert!(!m.busy_now(&s, "x", "a("));
+    }
+}

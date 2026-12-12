@@ -251,7 +251,9 @@ def validate_opts(raw: Any) -> Tuple[Dict[str, Any], str]:
             continue
         if v not in (True, 1, "true", "on", "1", "yes"):
             return {}, f"{key} true/false olmalı"
-        if key == "ask_edit" and not out.get("exec_write"):
+        # TBD#527 (b): alt ajan edit modu exec katmanı OLMADAN `--allow-edit`'i permission_mode'dan alır; çağıran (`web_agents`) bunu
+        # `permission_mode: "allow-edit"` ipucuyla bildirir (ipucu çıktıya GİRMEZ; gerçek yetki yine argv'deki --allow-edit'tir).
+        if key == "ask_edit" and not out.get("exec_write") and raw.get("permission_mode") != "allow-edit":
             return {}, "ask_edit için exec_write (--allow-edit) gerekli"
         if key == "approval_dir" and not out.get("ask_edit"):
             return {}, "approval_dir için ask_edit (ve exec_write) gerekli"

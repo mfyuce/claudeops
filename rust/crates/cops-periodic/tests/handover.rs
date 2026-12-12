@@ -184,7 +184,8 @@ fn enabled_off_before_handover_stays_off_everywhere() {
 #[test]
 fn only_the_quartet_and_no_double_handover() {
     let (_d, dir, st) = setup(None);
-    for j in ["chat_backup", "memory_prv", "disk_clean", "nojob"] {
+    // dilim 11: `memory_prv`/`disk_clean` devredilebilir; `chat_backup` BİLEREK değil (READY'de yok: NoHooks + dump_db = hiç koşmaz)
+    for j in ["chat_backup", "nojob"] {
         assert!(
             matches!(handover(&dir, &st, j), Err(HandoverError::NotAllowed(_))),
             "{j}"

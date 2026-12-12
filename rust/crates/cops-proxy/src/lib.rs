@@ -951,6 +951,7 @@ impl Proxy {
                 routes::Hook::Route(h) => h.route(&view).map(|limit| (e, limit)),
                 routes::Hook::Upgrade(u) => u.route(&view).then_some((e, 0)),
                 routes::Hook::Stream(h) => h.route(&view).then_some((e, 0)),
+                routes::Hook::StreamGet(h) => h.route(&view).then_some((e, 0)),
             });
         let Some((entry, limit)) = claimed else {
             return Err(req);
@@ -977,6 +978,26 @@ impl Proxy {
                 return match self.stream_entry(sh.clone(), view, req).await {
                     Ok(r) => Ok((r, entry.pattern)),
                     Err(req) => Err(req),
+                };
+            }
+            routes::Hook::StreamGet(sg) => {
+                let auth = req
+                    .headers()
+                    .get(AUTHORIZATION)
+                    .and_then(|v| v.to_str().ok());
+                if !token.authorized(&view.raw_query, auth) {
+                    return Ok((
+                        json_resp(
+                            StatusCode::UNAUTHORIZED,
+                            serde_json::json!({"ok": false, "error": "unauthorized"}),
+                        ),
+                        entry.pattern,
+                    ));
+                }
+                return match gate::stream_get_open_call(sg.clone(), view).await {
+                    gate::StreamGetStart::Pass => Err(req),
+                    gate::StreamGetStart::Respond(r) => Ok((hook_response(r), entry.pattern)),
+                    gate::StreamGetStart::Stream(r) => Ok((stream_response(r), entry.pattern)),
                 };
             }
             routes::Hook::Upgrade(u) => {
@@ -1407,6 +1428,24 @@ async fn upgrade_response(
             })
         }
     }
+}
+
+/// Akışlı yanıt: başlıklar hemen, gövde kanaldan; `Connection: close` (Python ses akışı da kapatır).
+fn stream_response(r: gate::StreamResponse) -> Response<Body> {
+    let mut b = Response::builder()
+        .status(StatusCode::from_u16(r.status).unwrap_or(StatusCode::INTERNAL_SERVER_ERROR))
+        .header(CONNECTION, "close");
+    for (k, v) in &r.headers {
+        if let (Ok(k), Ok(v)) = (
+            HeaderName::from_bytes(k.as_bytes()),
+            HeaderValue::from_str(v),
+        ) {
+            b = b.header(k, v);
+        }
+    }
+    let body = r.body.map_err(|never| match never {}).boxed();
+    b.body(body)
+        .unwrap_or_else(|_| err(StatusCode::INTERNAL_SERVER_ERROR, "internal error"))
 }
 
 /// [`gate::RouteResponse`] -> HTTP yanıtı (geçersiz başlık atlanır).

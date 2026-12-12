@@ -1,0 +1,18 @@
+[package]
+name = "cops-loopback"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# CLI-2 dilim D: SENKRON loopback HTTP istemcisi (yalnız 127.0.0.1/::1, düz http) + `chat_pull::Transport`ın panel gerçeklemesi.
+# Her bağlantıda `cops_proxy::upstream_guard::Guard` dinleyen sokete bayt göndermeden önce doğrular; token YALNIZ dosyadan, istek anında okunur
+# (argv/ortam/günlük/hata metnine girmez). TLS YOK: uzak hostlara doğrudan gitmez, yerel panel `host=` ile yönlendirir.
+[dependencies]
+cops-proxy = { path = "../cops-proxy" }
+cops-periodic = { path = "../cops-periodic" }
+cops-tmux = { path = "../cops-tmux" }
+serde_json = "1"
+regex = "1"
+
+[dev-dependencies]
+tempfile = "3"

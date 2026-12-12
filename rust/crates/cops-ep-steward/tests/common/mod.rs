@@ -7,7 +7,10 @@ use cops_ep_state::pyjson;
 use cops_ep_steward::Endpoint;
 use cops_state::{Backend, Json};
 use std::collections::BTreeMap;
+use std::fs;
+use std::os::unix::process::CommandExt;
 use std::path::Path;
+use std::process::{Child, Command, Stdio};
 
 pub const BACKENDS: [Backend; 3] = [Backend::Files, Backend::Dual, Backend::Db];
 
@@ -80,4 +83,49 @@ pub fn assert_same(e: &Env, b: Backend, ep: Endpoint, queries: &[&str]) -> Vec<S
         assert_eq!(r.as_deref(), Some(p.as_str()), "{b:?} {} ?{q}", ep.path());
     }
     py
+}
+
+/// `claude --remote-control <ad>` argv'li, `cwd`'si verilen uyku süreci (stdin'den okuyarak bekler; dış komut `exec` ETMEZ, argv
+/// değişmez). Düşerken stdin'i kapatır (kabuk çıkar) ve KENDİ çocuğunu bekler; sinyal yok.
+pub struct Sleeper {
+    child: Child,
+}
+
+impl Sleeper {
+    pub fn spawn(name: &str, cwd: &Path) -> Sleeper {
+        fs::create_dir_all(cwd).unwrap();
+        let child = Command::new("sh")
+            .arg0("claude")
+            .args(["-c", "read x", "--remote-control", name])
+            .current_dir(cwd)
+            .stdin(Stdio::piped())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("sh");
+        let s = Sleeper { child };
+        // argv'nin gerçekten `claude ... --remote-control <ad>` olduğunu doğrula (exec henüz bitmediyse cmdline hâlâ ebeveynin kopyasıdır: en çok 5 sn yokla)
+        let mut cmd = String::new();
+        for _ in 0..500 {
+            let raw = fs::read(format!("/proc/{}/cmdline", s.child.id())).unwrap_or_default();
+            cmd = String::from_utf8_lossy(&raw).replace('\0', " ");
+            if cmd.starts_with("claude ") {
+                break;
+            }
+            std::thread::sleep(std::time::Duration::from_millis(10));
+        }
+        assert!(
+            cmd.starts_with("claude ") && cmd.contains(&format!("--remote-control {name}")),
+            "beklenmeyen argv: {cmd}"
+        );
+        s
+    }
+}
+
+impl Drop for Sleeper {
+    fn drop(&mut self) {
+        // stdin kapanınca `read x` EOF görür, kabuk kendiliğinden çıkar (sinyal yok)
+        drop(self.child.stdin.take());
+        let _ = self.child.wait();
+    }
 }

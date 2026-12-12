@@ -16,6 +16,7 @@ pub mod leftovers;
 pub mod list;
 pub mod mirrors;
 pub mod needs_ho;
+pub mod owner_dialog;
 #[doc(hidden)]
 pub mod proc_cmd;
 pub mod procfs;

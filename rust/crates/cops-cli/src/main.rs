@@ -236,12 +236,118 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(cops_cli::periodic_cmd::list(&roots.claudeops_dir)?.as_bytes());
             0
         }
+        Simple::Periodic(
+            pa @ (cops_cli::periodic_cmd::PeriodicArgs::Add { .. }
+            | cops_cli::periodic_cmd::PeriodicArgs::Set { .. }
+            | cops_cli::periodic_cmd::PeriodicArgs::Rm(_)),
+        ) => {
+            let (code, o) = cops_cli::periodic_cmd::write_cmd(pa, &roots.claudeops_dir)?;
+            buf.extend_from_slice(o.as_bytes());
+            code
+        }
         Simple::Periodic(pa) => {
             let (code, o, e) = cops_cli::periodic_cmd::run(pa, &roots.claudeops_dir);
             buf.extend_from_slice(o.as_bytes());
             if !e.is_empty() {
                 eprint!("{e}");
             }
+            code
+        }
+        Simple::MemoryBackup(ma) => {
+            let (text, code) = cops_cli::memory_backup_cmd::run(
+                ma,
+                std::path::Path::new(&roots.home),
+                std::path::Path::new(&roots.claudeops_dir),
+                &cops_periodic::memory_prv::RealSys,
+            )
+            .ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
+        Simple::CleanupBackups(keep) => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            let (text, code) =
+                cops_cli::cleanup_backups_cmd::run(*keep, &roots.claudeops_dir, now).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
+        Simple::Label(la) => {
+            let (text, code) = cops_cli::label_cmd::run(la, &roots.claudeops_dir).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
+        Simple::Steward(sa, sid) => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            // paketlenmiş persona yalnız override boşken çözülür (`routing show` ile aynı kalıp)
+            let bundled = || {
+                let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
+                Some(
+                    std::fs::canonicalize(py.py_dir()?)
+                        .ok()?
+                        .join("claudeops/data/steward.md"),
+                )
+            };
+            // yalnız `brain status` çağırır: gerçek `/proc` taraması (salt okunur)
+            let running = |name: &str| {
+                cops_cli::steward_cmd_e::running_in(&cops_procscan::Config::from_env()?, name)
+            };
+            let (text, code) = cops_cli::steward_cmd::run_sid(
+                sa,
+                sid.as_deref(),
+                &roots.claudeops_dir,
+                &bundled,
+                &running,
+                now,
+            )
+            .ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
+        Simple::Token(ta) => {
+            let r = cops_cli::token_cmd::Roots {
+                home: std::path::Path::new(&roots.home),
+                claudeops_dir: std::path::Path::new(&roots.claudeops_dir),
+            };
+            let (text, code) = match ta {
+                cops_cli::token_cmd::TokenArgs::Rotate { apply } => {
+                    cops_cli::token_cmd::run_rotate(*apply, &r, &mut cops_cli::token_cmd::os_rng)
+                }
+                cops_cli::token_cmd::TokenArgs::Link => match cops_cli::token_cmd::write_link(&r) {
+                    Ok(p) => (format!("bağlantı yazıldı: {} (0600)\n", p.display()), 0),
+                    Err(e) => (format!("cops token link: {e}\n"), 1),
+                },
+                cops_cli::token_cmd::TokenArgs::MailSent => {
+                    let now = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .ok()?
+                        .as_secs();
+                    cops_cli::token_cmd::run_mail_sent(&r, now)
+                }
+                cops_cli::token_cmd::TokenArgs::Finalize => cops_cli::token_cmd::run_finalize(&r),
+                cops_cli::token_cmd::TokenArgs::Redact(logs) => {
+                    // eski token argv'ye girmez: stdin'den
+                    let mut old = String::new();
+                    std::io::Read::read_to_string(&mut std::io::stdin(), &mut old).ok()?;
+                    cops_cli::token_cmd::run_redact(logs, &old)
+                }
+            };
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
+        Simple::UcliPush(pa) => {
+            let repo = || {
+                let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
+                cops_cli::ucli_push_cmd::repo_of_py_dir(py.py_dir()?)
+            };
+            let (text, code) =
+                cops_cli::ucli_push_cmd::run(pa, &roots.claudeops_dir, &repo).ok()?;
+            buf.extend_from_slice(text.as_bytes());
             code
         }
         Simple::Config => {

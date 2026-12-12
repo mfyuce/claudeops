@@ -44,6 +44,10 @@ if [ -z "${FAKE_NAMED:-}" ]; then
     echo "2026-10-12T05:02:10Z INF |  Your quick Tunnel has been created! Visit it at (it may take some time to be reachable):  |" >&2
     echo "2026-10-12T05:02:10Z INF |  ${FAKE_URL}                                     |" >&2
 fi
+if [ "${FAKE_SCENARIO:-ok}" = gone ]; then
+    # Cloudflare quick tunnel'ı sildi (2026-12-12): süreç canlı, günlük bu satırla dolar.
+    for _ in 1 2 3 4; do echo "2026-12-12T08:10:00Z ERR Register tunnel error from server side error=\"Unauthorized: Tunnel not found\"" >&2; done
+fi
 for _ in $(seq 1 6000); do
     [ -e "$STOP_FILE" ] && exit 0
     sleep 0.05
@@ -392,6 +396,23 @@ class WatchdogTests(unittest.TestCase):
         self.assertEqual(log.count("HTTP 530 veriyor"), 2)
         self.assertEqual(log.count("yeniden yanıt veriyor (HTTP 401)"), 2)
         self.assertNotIn("sonlandırılıyor", log)
+        env.finish(proc)
+
+    def test_a_deleted_tunnel_in_the_log_terminates_cloudflared_although_probes_say_000(self):
+        """12 Ara 11:10: tünel silindi, NXDOMAIN -> yoklama 000 (sayılmaz), cloudflared 'Tunnel not found' döngüsünde."""
+        env = TunnelEnv(self)
+        proc = env.boot(scenario="gone", watch=True, probes=["000"])
+        self.wait_exit_logged(env, proc, "cloudflared sonlandırılıyor")
+        self.assertIn("tünel silinmiş", env.log_text())
+        self.assertNotEqual(proc.returncode, 0)
+        env.wait_for(lambda: any("KOPUK" in c and "sildi" in c for c in env.curl_calls()), "kopuş uyarısı")
+
+    def test_tunnel_not_found_lines_of_an_earlier_run_are_not_counted(self):
+        env = TunnelEnv(self)
+        env.log.write_text("ERR Unauthorized: Tunnel not found\n" * 10)
+        proc = env.boot(watch=True, probes=["401"])
+        self.assertTrue(self.alive_after(env, proc, probes=4))
+        self.assertNotIn("tünel silinmiş", env.log_text())
         env.finish(proc)
 
     def test_no_answer_000_neither_counts_nor_resets(self):

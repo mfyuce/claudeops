@@ -150,3 +150,107 @@ pub fn ports() -> (std::net::TcpListener, String, String) {
     };
     (l, busy, free)
 }
+
+/// Sahte panel: YALNIZ 127.0.0.1:0 (test içinde); gelen her isteği (istek satırı, seçili başlıklar, gövde) kaydeder, yanıtı `handler` üretir.
+pub mod fake {
+    use std::io::{Read, Write};
+    use std::net::TcpListener;
+    use std::sync::{Arc, Mutex};
+
+    /// `(yöntem+yol, [(başlık adı küçük harf, değer)] yalnız authorization/content-type/content-length/host, gövde)`.
+    pub type Seen = (String, Vec<(String, String)>, Vec<u8>);
+    type Handler = Box<dyn Fn(&str, &[u8]) -> Vec<u8> + Send>;
+
+    pub struct Fake {
+        pub port: u16,
+        log: Arc<Mutex<Vec<Seen>>>,
+        handler: Arc<Mutex<Handler>>,
+    }
+
+    impl Fake {
+        pub fn new() -> Fake {
+            let l = TcpListener::bind("127.0.0.1:0").unwrap();
+            let port = l.local_addr().unwrap().port();
+            let log: Arc<Mutex<Vec<Seen>>> = Arc::new(Mutex::new(Vec::new()));
+            let handler: Arc<Mutex<Handler>> =
+                Arc::new(Mutex::new(Box::new(|_, _| http(200, b"{}"))));
+            let (lg, h) = (log.clone(), handler.clone());
+            std::thread::spawn(move || {
+                for s in l.incoming() {
+                    let Ok(mut s) = s else { break };
+                    let mut buf = Vec::new();
+                    let mut t = [0u8; 8192];
+                    let end = loop {
+                        if let Some(p) = buf.windows(4).position(|w| w == b"\r\n\r\n") {
+                            break p;
+                        }
+                        match s.read(&mut t) {
+                            Ok(0) | Err(_) => break buf.len(),
+                            Ok(n) => buf.extend_from_slice(&t[..n]),
+                        }
+                    };
+                    let head = String::from_utf8_lossy(&buf[..end.min(buf.len())]).into_owned();
+                    let mut lines = head.split("\r\n");
+                    let first: Vec<&str> = lines.next().unwrap_or("").split(' ').collect();
+                    let req = format!(
+                        "{} {}",
+                        first.first().unwrap_or(&""),
+                        first.get(1).unwrap_or(&"")
+                    );
+                    let mut hs = Vec::new();
+                    for l in lines {
+                        if let Some((k, v)) = l.split_once(':') {
+                            let k = k.trim().to_ascii_lowercase();
+                            if ["authorization", "content-type", "content-length", "host"]
+                                .contains(&k.as_str())
+                            {
+                                hs.push((k, v.trim().to_string()));
+                            }
+                        }
+                    }
+                    hs.sort();
+                    let clen: usize = hs
+                        .iter()
+                        .find(|(k, _)| k == "content-length")
+                        .and_then(|(_, v)| v.parse().ok())
+                        .unwrap_or(0);
+                    let mut body = buf.get(end + 4..).unwrap_or(&[]).to_vec();
+                    while body.len() < clen {
+                        match s.read(&mut t) {
+                            Ok(0) | Err(_) => break,
+                            Ok(n) => body.extend_from_slice(&t[..n]),
+                        }
+                    }
+                    let reply = (h.lock().unwrap())(&req, &body);
+                    lg.lock().unwrap().push((req, hs, body));
+                    let _ = s.write_all(&reply);
+                }
+            });
+            Fake { port, log, handler }
+        }
+
+        pub fn set(&self, f: impl Fn(&str, &[u8]) -> Vec<u8> + Send + 'static) {
+            *self.handler.lock().unwrap() = Box::new(f);
+        }
+
+        pub fn take(&self) -> Vec<Seen> {
+            std::mem::take(&mut *self.log.lock().unwrap())
+        }
+    }
+
+    pub fn http_ct(status: u16, ctype: &str, body: &[u8]) -> Vec<u8> {
+        let mut v = format!("HTTP/1.1 {status} X\r\nContent-Type: {ctype}\r\nContent-Length: {}\r\nConnection: close\r\n\r\n", body.len()).into_bytes();
+        v.extend_from_slice(body);
+        v
+    }
+
+    pub fn http(status: u16, body: &[u8]) -> Vec<u8> {
+        http_ct(status, "application/json", body)
+    }
+
+    /// Dinleyicisi olmayan bir port.
+    pub fn free_port() -> u16 {
+        let x = TcpListener::bind("127.0.0.1:0").unwrap();
+        x.local_addr().unwrap().port()
+    }
+}

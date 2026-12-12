@@ -13,17 +13,29 @@
 pub mod argp;
 pub mod cache_cmd;
 pub mod chat_mirror_cmd;
+pub mod cleanup_backups_cmd;
 pub mod config_cmd;
 pub mod db_cmd;
 pub mod delegate;
 pub mod front;
+pub mod label_cmd;
 pub mod list;
+pub mod memory_backup_cmd;
+pub mod panel_api;
 pub mod periodic_cmd;
 pub mod pyenv;
 pub mod routing_cmd;
 pub mod selfcmd;
+pub mod steward_cmd;
+pub mod steward_cmd_b;
+pub mod steward_cmd_cards;
+pub mod steward_cmd_e;
+pub mod steward_cmd_e2;
+pub mod steward_cmd_e3;
 pub mod stuck_cmd;
+pub mod token_cmd;
 pub mod ucli_cost_cmd;
+pub mod ucli_push_cmd;
 pub mod usage_cmd;
 
 use std::ffi::OsString;
@@ -64,6 +76,18 @@ pub enum Simple {
     Db(db_cmd::DbArgs),
     /// `periodic handover|handback|owners|rust-run` (C7; yalnız Rust'ta)
     Periodic(periodic_cmd::PeriodicArgs),
+    /// `memory-backup [--apply] [--dry-run] [--only AD,AD]` (CLI-4; `--mark-public`/`--legacy-repo` Python'da)
+    MemoryBackup(memory_backup_cmd::MbArgs),
+    /// `cleanup-backups [--keep N]` (CLI-4; yalnız dry-run, `--apply` Python'da); değer = keep
+    CleanupBackups(i64),
+    /// `label`, `label NAME`, `label --find X`, `label defs` (CLI-2; yazan kipler Python'da)
+    Label(label_cmd::LabelArgs),
+    /// `steward questions|ideas|log|persona|dry-report` (CLI-2 dilim A; yazan/kimlikli kipler Python'da)
+    Steward(steward_cmd::StewardArgs, Option<String>),
+    /// `ucli-push HOST --session S [--dir D] [--filename F] [--binary B] [--port N] [--dry-run]` (CLI-2; ağ: yalnız 127.0.0.1)
+    UcliPush(ucli_push_cmd::PushArgs),
+    /// `token rotate [--apply] [--show-address]`, `token redact LOG...` (TBD#510 a; yalnız Rust'ta)
+    Token(token_cmd::TokenArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -145,6 +169,70 @@ pub fn route(args: &[OsString]) -> Route {
                 None => Route::Delegate("periodic: Python alt komutu"),
             }
         }
+        Some("memory-backup") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| memory_backup_cmd::parse(&v)) {
+                Some(m) => Route::Simple(Simple::MemoryBackup(m)),
+                None => Route::Delegate(
+                    "memory-backup: Python kipi ya da Rust'un bilmediği argüman biçimi",
+                ),
+            }
+        }
+        Some("cleanup-backups") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| cleanup_backups_cmd::parse(&v)) {
+                Some(k) => Route::Simple(Simple::CleanupBackups(k)),
+                None => Route::Delegate(
+                    "cleanup-backups: --apply ya da Rust'un bilmediği argüman biçimi",
+                ),
+            }
+        }
+        Some("label") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| label_cmd::parse(&v)) {
+                Some(l) => Route::Simple(Simple::Label(l)),
+                None => Route::Delegate("label: yazan kip ya da Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("steward") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| steward_cmd::parse_sid(&v)) {
+                Some((s, sid)) => Route::Simple(Simple::Steward(s, sid)),
+                None => Route::Delegate("steward: Rust'un bilmediği alt komut/argüman biçimi"),
+            }
+        }
+        Some("ucli-push") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| ucli_push_cmd::parse(&v)) {
+                Some(p) => Route::Simple(Simple::UcliPush(p)),
+                None => Route::Delegate("ucli-push: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("token") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| token_cmd::parse(&v)) {
+                Some(t) => Route::Simple(Simple::Token(t)),
+                None => Route::Delegate("token: Rust'un bilmediği argüman biçimi"),
+            }
+        }
         Some("routing") if args.len() == 2 && args[1] == "show" => {
             Route::Simple(Simple::RoutingShow)
         }
@@ -173,8 +261,49 @@ mod tests {
             Route::Simple(Simple::Usage(_))
         ));
         assert!(matches!(r(&["usage", "--day"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["token", "rotate", "--apply"]),
+            Route::Simple(Simple::Token(_))
+        ));
+        assert!(matches!(r(&["token", "rotate", "--x"]), Route::Delegate(_)));
         assert!(matches!(r(&["stuck"]), Route::Simple(Simple::Stuck(_))));
         assert!(matches!(r(&["stuck", "--recover"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["memory-backup", "--apply"]),
+            Route::Simple(Simple::MemoryBackup(_))
+        ));
+        assert!(matches!(
+            r(&["memory-backup", "--mark-public", "x"]),
+            Route::Delegate(_)
+        ));
+        assert!(matches!(r(&["memory-backup", "-h"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["cleanup-backups", "--keep=2"]),
+            Route::Simple(Simple::CleanupBackups(2))
+        ));
+        assert!(matches!(
+            r(&["steward", "questions", "--all"]),
+            Route::Simple(Simple::Steward(_, None))
+        ));
+        assert!(matches!(
+            r(&["steward", "-s", "iso", "questions"]),
+            Route::Simple(Simple::Steward(_, Some(_)))
+        ));
+        assert!(matches!(
+            r(&["steward", "-s", "Bad", "questions"]),
+            Route::Delegate(_)
+        ));
+        assert!(matches!(r(&["steward"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["steward", "answer", "q", "x"]),
+            Route::Delegate(_)
+        ));
+        assert!(matches!(
+            r(&["cleanup-backups", "--apply"]),
+            Route::Delegate(_)
+        ));
+        assert!(matches!(r(&["label"]), Route::Simple(Simple::Label(_))));
+        assert!(matches!(r(&["label", "x", "+y"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [
