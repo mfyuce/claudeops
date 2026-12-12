@@ -579,9 +579,10 @@ fn identity_env_and_help_are_delegated() {
         &["steward", "idea", "yeni"],
         &["steward", "ask", "soru?"],
         &["steward", "directive", "a", "b"],
-        &["steward", "summary"],
+        &["steward", "summary", "--save"],
         &["steward", "status"],
-        &["steward", "brain"],
+        &["steward", "brain", "start"],
+        &["steward", "brain", "stop"],
         &["steward"],
     ] {
         let mut c = sb.cmd(&bin());

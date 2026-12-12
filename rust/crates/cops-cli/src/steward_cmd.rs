@@ -15,6 +15,7 @@
 //! UTF-8 olmayan paketlenmiş persona dosyası.
 
 use crate::steward_cmd_b as steward_b;
+use crate::steward_cmd_e as steward_e;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -44,6 +45,12 @@ pub enum StewardArgs {
         name: Option<String>,
     },
     QuotaStatus,
+    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L]`.
+    Brain,
+    Summary {
+        date: Option<String>,
+        lang: Option<String>,
+    },
 }
 
 /// Python `DRY_REPORT_HOURS`.
@@ -98,6 +105,10 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             name: Some((*n).to_string()),
         }),
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
+        ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
+        ["summary", rest @ ..] => {
+            steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
+        }
         _ => None,
     }
 }
@@ -271,6 +282,7 @@ pub fn run(
     a: &StewardArgs,
     claudeops_dir: &str,
     bundled_persona: &dyn Fn() -> Option<PathBuf>,
+    brain_running: &dyn Fn(&str) -> Option<bool>,
     now: f64,
 ) -> Result<(String, i32), &'static str> {
     if std::env::var_os("COPS_STEWARD").is_some_and(|v| !v.is_empty()) {
@@ -294,6 +306,24 @@ pub fn run(
         StewardArgs::QuotaStatus => {
             return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
         }
+        StewardArgs::Brain => {
+            return other(steward_e::brain_status(&settings, brain_running).map(|t| (t, 0)))
+        }
+        StewardArgs::Summary { date, lang } => {
+            let today;
+            let date = match date {
+                Some(d) => d.as_str(),
+                None => {
+                    today = cops_steward_core::pyc::localtime(now)
+                        .format("%Y-%m-%d")
+                        .to_string();
+                    &today
+                }
+            };
+            return other(
+                steward_e::summary(&docs, &settings, date, lang.as_deref()).map(|t| (t, 0)),
+            );
+        }
         _ => {}
     }
     run_a(a, &docs, &settings, bundled_persona, now).map(|t| (t, 0))
@@ -311,6 +341,7 @@ fn run_a(
         | StewardArgs::Projects { .. }
         | StewardArgs::Cards { .. }
         | StewardArgs::QuotaStatus => Err("dilim B"),
+        StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::Questions { all } => {
             let q = if *all { "status=all" } else { "status=open" };
             let j = lists::questions(docs, q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
@@ -440,7 +471,13 @@ mod tests {
             &["persona", "x"],
             &["answer", "q1", "x"],
             &["status"],
-            &["summary"],
+            &["summary", "--save"],
+            &["summary", "--date", "2026-02-30"],
+            &["brain", "start"],
+            &["brain", "stop"],
+            &["brain", "--port", "1"],
+            &["brain", "st"],
+            &["exclude-check"],
             &["idea", "x"],
             &["directive", "a", "b"],
         ] {

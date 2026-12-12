@@ -293,8 +293,13 @@ fn run_simple(c: &Simple) -> Option<i32> {
                         .join("claudeops/data/steward.md"),
                 )
             };
+            // yalnız `brain status` çağırır: gerçek `/proc` taraması (salt okunur)
+            let running = |name: &str| {
+                cops_cli::steward_cmd_e::running_in(&cops_procscan::Config::from_env()?, name)
+            };
             let (text, code) =
-                cops_cli::steward_cmd::run(sa, &roots.claudeops_dir, &bundled, now).ok()?;
+                cops_cli::steward_cmd::run(sa, &roots.claudeops_dir, &bundled, &running, now)
+                    .ok()?;
             buf.extend_from_slice(text.as_bytes());
             code
         }
