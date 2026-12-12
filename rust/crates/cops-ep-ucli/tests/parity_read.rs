@@ -1757,6 +1757,26 @@ fn snap_files(spec: &Value) -> Value {
     let mut m = serde_json::Map::new();
     for p in spec["watch"].as_array().into_iter().flatten() {
         let p = p.as_str().unwrap();
+        if p.ends_with('/') {
+            use std::os::unix::fs::PermissionsExt;
+            let mode =
+                |q: &Path| std::fs::symlink_metadata(q).unwrap().permissions().mode() & 0o7777;
+            let v = std::fs::read_dir(p).map_or(Value::Null, |rd| {
+                let mut names: Vec<String> = rd
+                    .map(|x| x.unwrap().file_name().to_string_lossy().into_owned())
+                    .collect();
+                names.sort();
+                let mut out = vec![Value::String(format!(".:{:o}", mode(Path::new(p))))];
+                out.extend(
+                    names
+                        .iter()
+                        .map(|n| Value::String(format!("{n}:{:o}", mode(&Path::new(p).join(n))))),
+                );
+                Value::Array(out)
+            });
+            m.insert(p.to_string(), v);
+            continue;
+        }
         m.insert(
             p.to_string(),
             std::fs::read_to_string(p).map_or(Value::Null, |t| Value::String(norm_at(&t))),
@@ -1822,6 +1842,13 @@ fn oracle_post(e: &Env, spec: &Value) -> Vec<PostOut> {
         .env("CLAUDEOPS_DIR", &e.state)
         .env("CLAUDEOPS_EXTENSIONS", "")
         .env("PYTHONUSERBASE", userbase)
+        .envs(
+            spec["env"]
+                .as_object()
+                .into_iter()
+                .flatten()
+                .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string())),
+        )
         .env("CLAUDEOPS_STORE_BACKEND", "files")
         .current_dir(&e.root)
         .stdin(Stdio::piped())
@@ -2068,7 +2095,369 @@ fn post_vectors() -> Vec<V> {
         x.spec["files"][qfile] = json!(qf);
         v.push(x);
     }
+    v.extend(checks_post_vectors());
     v
+}
+
+// -- dilim 2c: POST checks (ucli doğrulama alt süreci; sahte `ucli` betiği) ---------------------------------------------
+
+/// Sahte `ucli`: her çağrıyı (geçici dosya yolu normalize) ve doğrulanan kaydın metnini günlüğe yazar.
+fn fake_ucli(help: &str, validate: &str) -> String {
+    format!(
+        "#!/bin/sh\necho \"$@\" | sed 's#--checks-file [^ ]*#--checks-file TMP#' >> \"@ROOT@/fake/log\"\n\
+         if [ \"$3\" = \"--help\" ]; then {help}; fi\ncat \"$4\" >> \"@ROOT@/fake/log\"; echo >> \"@ROOT@/fake/log\"\n{validate}\n"
+    )
+}
+
+fn say(out: &str, rc: i32) -> String {
+    format!("printf '%s' '{out}'; exit {rc}")
+}
+
+struct Ck {
+    tag: String,
+    script: Option<String>,
+    env_bin: Option<&'static str>,
+    registry: Option<(String, u32)>,
+    reqs: Vec<Value>,
+}
+
+fn ck(tag: &str, script: Option<String>, reqs: Vec<Value>) -> Ck {
+    Ck {
+        tag: tag.into(),
+        script,
+        env_bin: None,
+        registry: None,
+        reqs,
+    }
+}
+
+impl Ck {
+    fn reg(mut self, text: &str, mode: u32) -> Ck {
+        self.registry = Some((text.into(), mode));
+        self
+    }
+    fn bin(mut self, b: &'static str) -> Ck {
+        self.env_bin = Some(b);
+        self
+    }
+    fn into_v(self) -> V {
+        let mut env = json!({"PATH": "/usr/bin:/bin"});
+        let mut files = serde_json::Map::new();
+        let mut modes = serde_json::Map::new();
+        if let Some(sc) = &self.script {
+            files.insert("@ROOT@/fake/ucli".into(), json!(sc));
+            modes.insert("@ROOT@/fake/ucli".into(), json!(0o755));
+            env["UCLI_BIN"] = json!("@ROOT@/fake/ucli");
+        }
+        if let Some(b) = self.env_bin {
+            env["UCLI_BIN"] = json!(b);
+        }
+        if let Some((t, m)) = &self.registry {
+            files.insert("@STATE@/ucli_checks/owner.json".into(), json!(t));
+            modes.insert("@STATE@/ucli_checks/owner.json".into(), json!(m));
+        }
+        V {
+            tag: self.tag,
+            spec: json!({
+                "reqs": self.reqs,
+                "env": env,
+                "files": files,
+                "modes": modes,
+                "dirs": ["@ROOT@/fake"],
+                "watch": ["@STATE@/ucli_checks/owner.json", "@STATE@/ucli_checks/", "@ROOT@/fake/log"],
+            }),
+        }
+    }
+}
+
+fn chk_post(body: Value) -> Value {
+    json!({"path": "/api/ucli/checks", "body": body})
+}
+
+fn good() -> Value {
+    json!([{"name": "pods", "argv": ["kubectl", "get", "pods"]},
+           {"name": "çş-ok", "argv": ["echo", "çş\u{1F600}"]}])
+}
+
+fn checks_post_vectors() -> Vec<V> {
+    let ok = fake_ucli("exit 0", &say("{\"ok\": true}", 0));
+    let bad_names = json!([{"name": "Bad", "argv": ["x"]}]);
+    let mut v: Vec<Ck> = vec![
+        ck("pc no binary", None, vec![chk_post(json!({"check": good()}))]),
+        ck("pc ok validated", Some(ok.clone()), vec![chk_post(json!({"check": good()}))]),
+        ck(
+            "pc old binary",
+            Some(fake_ucli("exit 2", &say("{}", 0))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc help rc1",
+            Some(fake_ucli("exit 1", &say("{}", 0))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc help signal",
+            Some(fake_ucli("kill -9 $$", &say("{}", 0))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck("pc missing bin", None, vec![chk_post(json!({"check": good()}))]).bin("@ROOT@/nope/ucli"),
+        ck("pc nonexec bin", None, vec![chk_post(json!({"check": good()}))]).bin("/etc/passwd"),
+        ck(
+            "pc validate errors",
+            Some(fake_ucli(
+                "exit 0",
+                &say(
+                    "{\"ok\": false, \"errors\": [{\"check\": \"pods\", \"field\": \"argv\", \"message\": \"kötü\"}, {\"field\": \"x\"}, {\"check\": \"\", \"message\": null}, \"düz\", 5, {\"check\": 1.5, \"field\": [1], \"message\": {\"a\": true}}]}",
+                    1,
+                ),
+            )),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate errors empty",
+            Some(fake_ucli("exit 0", &say("{\"ok\": false, \"errors\": []}", 1))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate errors not list",
+            Some(fake_ucli("exit 0", &say("{\"ok\": false, \"errors\": \"x\"}", 1))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate ok but rc1",
+            Some(fake_ucli("exit 0", &say("{\"ok\": true}", 1))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate ok string",
+            Some(fake_ucli("exit 0", &say("{\"ok\": \"true\"}", 0))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate garbage",
+            Some(fake_ucli("exit 0", "echo '  garbage out  '; echo 'boom err ' >&2; exit 3")),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate garbage stdout only",
+            Some(fake_ucli("exit 0", "echo '  yalnız çıktı  '; exit 3")),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate garbage long",
+            Some(fake_ucli(
+                "exit 0",
+                &format!("echo '{}' >&2; exit 3", "ş".repeat(400)),
+            )),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate empty out",
+            Some(fake_ucli("exit 0", "exit 0")),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate array",
+            Some(fake_ucli("exit 0", &say("[1]", 0))),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate non utf8",
+            Some(fake_ucli("exit 0", "printf '\\377'; exit 1")),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate crlf",
+            Some(fake_ucli("exit 0", "printf 'x\\r\\ny\\rz' >&2; exit 1")),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+        ck(
+            "pc validate long errors",
+            Some(fake_ucli(
+                "exit 0",
+                &say(
+                    &format!(
+                        "{{\"ok\": false, \"errors\": [{{\"message\": \"{}\"}}]}}",
+                        "é".repeat(700)
+                    ),
+                    1,
+                ),
+            )),
+            vec![chk_post(json!({"check": good()}))],
+        ),
+    ];
+    for (tag, body) in [
+        ("shape no check", json!({})),
+        ("shape check null", json!({"check": null})),
+        ("shape check dict", json!({"check": {}})),
+        ("shape bad name", json!({"check": bad_names})),
+        (
+            "shape dup",
+            json!({"check": [{"name": "a", "argv": ["x"]}, {"name": "a", "argv": ["y"]}]}),
+        ),
+        (
+            "shape empty argv",
+            json!({"check": [{"name": "a", "argv": []}]}),
+        ),
+        (
+            "shape argv non str",
+            json!({"check": [{"name": "a", "argv": ["x", 1]}]}),
+        ),
+        (
+            "shape argv empty str",
+            json!({"check": [{"name": "a", "argv": ["x", ""]}]}),
+        ),
+        ("shape item not dict", json!({"check": [5]})),
+        (
+            "shape too many",
+            json!({"check": (0..201).map(|i| json!({"name": format!("c{i}"), "argv": ["x"]})).collect::<Vec<_>>()}),
+        ),
+        (
+            "shape max ok",
+            json!({"check": (0..200).map(|i| json!({"name": format!("c{i}"), "argv": ["x"]})).collect::<Vec<_>>()}),
+        ),
+        ("shape empty list", json!({"check": []})),
+        (
+            "shape too big",
+            json!({"check": [{"name": "a", "argv": ["x".repeat(270_000)]}]}),
+        ),
+        (
+            "shape name nl",
+            json!({"check": [{"name": "a\n", "argv": ["x"]}]}),
+        ),
+        (
+            "body extra keys",
+            json!({"check": good(), "junk": 1, "version": 9}),
+        ),
+    ] {
+        v.push(ck(
+            &format!("pc {tag}"),
+            Some(ok.clone()),
+            vec![chk_post(body.clone())],
+        ));
+        v.push(ck(&format!("pc {tag} nobin"), None, vec![chk_post(body)]));
+    }
+    let reg3 = r#"{"version": 5, "check": [{"name": "a", "argv": ["x"]}, {"name": "b", "argv": ["y", "çş"]}], "full": {"k": [1, 2.5, null]}}"#;
+    for (tag, sc, reqs) in [
+        (
+            "del ok",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": "a"}))],
+        ),
+        ("del ok nobin", None, vec![chk_post(json!({"delete": "b"}))]),
+        (
+            "del missing",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": "zz"}))],
+        ),
+        (
+            "del numeric",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": 123}))],
+        ),
+        (
+            "del true",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": true}))],
+        ),
+        (
+            "del empty falls to replace",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": "", "check": good()}))],
+        ),
+        (
+            "del zero falls to replace",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": 0}))],
+        ),
+        (
+            "del list name",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": ["a"]}))],
+        ),
+        (
+            "del both",
+            Some(ok.clone()),
+            vec![chk_post(json!({"delete": "a", "check": good()}))],
+        ),
+        (
+            "del probe broken",
+            Some(fake_ucli("exit 1", &say("{}", 0))),
+            vec![chk_post(json!({"delete": "a"}))],
+        ),
+        (
+            "del old binary",
+            Some(fake_ucli("exit 2", &say("{}", 0))),
+            vec![chk_post(json!({"delete": "a"}))],
+        ),
+        (
+            "del validate fails",
+            Some(fake_ucli(
+                "exit 0",
+                &say("{\"ok\": false, \"errors\": [\"kötü\"]}", 1),
+            )),
+            vec![chk_post(json!({"delete": "a"}))],
+        ),
+        (
+            "del twice",
+            Some(ok.clone()),
+            vec![
+                chk_post(json!({"delete": "a"})),
+                chk_post(json!({"delete": "a"})),
+                chk_post(json!({"delete": "b"})),
+            ],
+        ),
+        (
+            "replace then delete",
+            Some(ok.clone()),
+            vec![
+                chk_post(json!({"check": good()})),
+                chk_post(json!({"delete": "pods"})),
+            ],
+        ),
+    ] {
+        v.push(ck(&format!("pc {tag} reg"), sc.clone(), reqs.clone()).reg(reg3, 0o600));
+    }
+    // kayıt dosyası durumları
+    for (tag, content, mode) in [
+        ("reg bad json", "not json", 0o600u32),
+        ("reg bad shape", r#"{"check": 5}"#, 0o600),
+        ("reg perms 644", reg3, 0o644),
+        ("reg not dict", "[1]", 0o600),
+        ("reg extra keys", reg3, 0o600),
+        (
+            "reg dup key",
+            r#"{"check": [], "check": [{"name": "z", "argv": ["q"]}]}"#,
+            0o600,
+        ),
+    ] {
+        v.push(
+            ck(
+                &format!("pc {tag} replace"),
+                Some(ok.clone()),
+                vec![chk_post(json!({"check": good()}))],
+            )
+            .reg(content, mode),
+        );
+        v.push(
+            ck(
+                &format!("pc {tag} delete"),
+                Some(ok.clone()),
+                vec![chk_post(json!({"delete": "z"}))],
+            )
+            .reg(content, mode),
+        );
+    }
+    // kimlik
+    v.push(ck(
+        "pc user principal",
+        Some(ok),
+        vec![
+            json!({"path": "/api/ucli/checks", "body": {"check": good()},
+        "principal": {"uid": "ali", "roles": ["admin"], "kind": "human"}}),
+        ],
+    ));
+    v.into_iter().map(Ck::into_v).collect()
 }
 
 fn run_post(v: &V) -> Result<(), String> {
@@ -2122,5 +2511,5 @@ fn post_endpoints_match_python() {
         all.len(),
         bad.join("\n")
     );
-    assert!(all.len() >= 35, "{}", all.len());
+    assert!(all.len() >= 110, "{}", all.len());
 }

@@ -303,13 +303,14 @@ fn set_mode(
 }
 
 /// Bu crate'in POST yolları.
-pub const POST_PATHS: [&str; 2] = ["/api/ucli/ask", "/api/ucli/checks-mode"];
+pub const POST_PATHS: [&str; 3] = ["/api/ucli/ask", "/api/ucli/checks-mode", "/api/ucli/checks"];
 
 /// `do_POST` dalı: gövde JSON nesnesi, kimlik/K2 geçti. Tanımadığı yol `None`.
 pub fn dispatch_post(env: &dyn UcliEnv, path: &str, body: &Py, who: &Caller) -> Option<Reply> {
     Some(match path {
         "/api/ucli/ask" => plan_ask(env, body),
         "/api/ucli/checks-mode" => plan_checks_mode_set(env, body, who),
+        "/api/ucli/checks" => crate::post_checks::plan_checks_post(env, body, who),
         _ => return None,
     })
 }

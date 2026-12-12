@@ -1,6 +1,8 @@
 import io
 import json
+import os
 import re
+import stat
 import sys
 
 # Kehanet: GERÇEK `web._Handler.do_POST` (`/api/ucli/ask`, `/api/ucli/checks-mode`: kimlik, K2 kapısı, `ucli_ask`,
@@ -36,6 +38,13 @@ class FH(web._Handler):
 def snap():
     out = {}
     for p in spec.get("watch") or []:
+        if p.endswith("/"):      # dizin: ad + izin kipi (sıralı); dizinin kendi kipi "."
+            try:
+                names = sorted(os.listdir(p))
+                out[p] = [".:%o" % stat.S_IMODE(os.stat(p).st_mode)] + ["%s:%o" % (n, stat.S_IMODE(os.lstat(os.path.join(p, n)).st_mode)) for n in names]
+            except OSError:
+                out[p] = None
+            continue
         try:
             with open(p, encoding="utf-8") as f:
                 out[p] = re.sub(r'"at": "[^"]*"', '"at": "T"', f.read())

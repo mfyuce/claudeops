@@ -4300,3 +4300,20 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: gerçek `do_POST` kehaneti (`tests/probe_post.py`), durum+gövde+izlenen dosyalar (`answer.json`, mod dosyası, `audit.jsonl`; `"at"` normalize) 37 vektör eşit.
 - Bilinen fark: `LockError` (Python `_lock_busy` yanıtı) Rust'ta 500 (kilit zaman aşımı); `seq` BigInt mod dosyasında artırılır; Python `file_lock` süreç içi RLock yok, flock aynı.
 - Sıradaki (cevap gelmeden): `checks` POST (ucli doğrulama alt süreci, `save_registry`) ya da ortak `turns` portu; ikisi de bağsız hazırlık.
+
+## 12 Ara (devamı 15): `cops-ep-ucli` `POST /api/ucli/checks` (alt süreç doğrulamalı), yalnız yazılım hazırlığı
+- `post_checks.rs`: `replace_checks`/`delete_check`/`save_registry`/`ucli_validate`/`probe_checks` portu; `UcliEnv`e `checks_root`, `ucli_binary` (`resolve_binary` sırası: ayar, `UCLI_BIN`, `<repo>/bin/ucli`, PATH, kardeş build; yoksa boş), `run_ucli` (yeni süreç grubu, zaman sınırı; `cops_providers::real::process`), `remove_file`, `chmod`. `POST_PATHS` 3. Anahtar kapalı, copsd bağı yok (#529 cevapsız).
+- Parite: sahte `ucli` betikleriyle (yardım çıkışı 0/1/2/sinyal, doğrulama JSON/çöp/UTF-8 dışı/uzun hata, eksik/çalıştırılamaz ikili) gerçek `do_POST`a karşı 114 POST vektörü (37 eski + 77 yeni) eşit: durum+gövde, `owner.json`, `ucli_checks/` dizin listesi (ad:kip), sahte ucli günlüğü (argv + doğrulanan kayıt metni).
+- Sınırlar: yakalanan çıktı 64 MiB (aşarsa `MemoryError` -> 500; Python sınırsız); `LockError` Rust'ta 500; doğrulama zaman aşımı (20 sn) vektörlenmedi; `which` yalnız çalıştırılabilir dosya arar.
+- Sıradaki: ortak `turns` portu (`wait_for_reply`, saf `decide` + `TurnIo`), sonra `/v1`, `orch`.
+
+## 12 Ara (devamı 16): ortak `turns` portu (`cops-turns`), yalnız kütüphane
+- Yeni crate `cops-turns` (üye satırı rust/Cargo.toml: birleşmede çakışabilir): `wait_for_reply<I: TurnIo>(io, baseline, WaitOpts)` Python `turns.wait_for_reply` ile adım adım aynı (iptal denetimi uyku öncesi+sonrası, `push_check` önceliği, canlı sid keşfi, 5 ardışık boş okumada vazgeç, desen/debounce stratejileri, `require_marker`). Dış olgular `TurnIo` (monotonik saat, uyku, iptal, push, discover, last_exchange, busy_now, assistant); sahte saatle test edilir. Bağ yok, kimse çağırmıyor.
+- Parite: gerçek `turns.wait_for_reply` (sahte saat/uyku/sağlayıcı/`is_busy_now`), 34 senaryo: sonuç + `last_exchange` sid dizisi + uyku/iptal/push/busy çağrı sayıları eşit.
+- `busy_now` (capture-pane 8 satır, `strip_ansi`, Python regex) uygulaması çağıranda; gerçek `TurnIo` (cops-tmux + cops-providers) henüz YOK, `/v1` portuyla birlikte yazılır.
+- Sıradaki: `/v1` B0 (`GET /v1/models` + saf doğrulama/zarf), sonra B2 `chat/completions` planlayıcısı.
+
+## 12 Ara (devamı 17): `cops-ep-v1` B0 (`/v1` saf kısımları), yalnız kütüphane
+- Yeni crate `cops-ep-v1` (üye satırı rust/Cargo.toml, `cops-turns`ın yanında): `v1_error`, `models_body`, `message_text`, `last_user_text`, `parse_request` (oturum çözümünden ÖNCEKİ 400 dalları), `resolve_failed`/`no_conversation`/`transcript_unreadable`/`send_failed`/`reply_timeout`/`unauthorized` zarfları, `completion`, `stream_chunks`, `sse_body`. Kimlik (`chatcmpl-` + 24 hex) ve zaman çağıranda.
+- Parite: gerçek `web._v1_message_text/_last_user_text/_v1_chat_completion` (doğrulama dalları, 13 girdi)/`_v1_models`/`_v1_stream_chunks` (sabit token_hex/time) bayt eşit.
+- Kapsam dışı (sıradaki B2): oturum çözümü (`_term_resolve lang=en`), `has_conversation`, `last_exchange` baseline, `snapshot_for_live_sid`, `tmux_send_keys`, oturum başına kilit, gerçek `TurnIo` (cops-tmux + cops-providers) ve `GET /v1/models` için uygun-oturum listesi (`find_sessions` + tmux-backed + `has_conversation`). Bağ yok.
