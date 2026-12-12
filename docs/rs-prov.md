@@ -4367,6 +4367,16 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Bilinen fark: uzak yanıtın `assistant` alanı metin DEĞİLSE Python onu olduğu gibi döndürür (sonra kırılır), Rust boş metin sayar. Gerçek `RemoteIo` (`cops-hosts` proxy_get `/api/term/chat` mode=last + `/api/term/output` + viewport_text) YAZILMADI.
 - Sıradaki: gerçek `OrchHost` (yerel gönderim/bekleme + uzak `RemoteIo`), sonra orch HTTP bağı copsdev'de.
 
+# SON DEVİR 3 (12 Ara 2026, rs-prov, dalga 3) — yeni oturum YALNIZ bu bölümü okusun
+**Durum:** `rs/prov` iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işi yok. `~/.cargo-target/rs-prov` temiz. Hiçbir anahtar açılmadı, copsd bağı yok, canlıya dokunulmadı.
+**Bu turda biten:** `cops-ep-orch` `RealOrchHost` (`host.rs`, `d0d08b66`) ve `cops-orch-store` db/dual Python paritesi (O14, `63000cca`). Saf-Rust işi KALMADI.
+**Kalanlar ve bağlı oldukları:**
+1. `OrchEnv` üretim uygulayıcısı (bloklayan proxy_get/proxy_action/cached_hosts/wall/notify/diag): `cops-hosts` vekili asenkron (hyper) olduğundan runtime tutamacı + `Federation` durumu ister = copsd bağı, copsdev.
+2. `/api/orch/*` copsd bağı + anahtar: copsdev kararı (C5a 7 gün temiz olmadan YOK; restart koşuyu öldürür, `runs` `working` denetimi).
+3. `approvals` POST ve `ucli-resume`: TBD#529 sahipte; #526-#529 cevapsız, yeniden SORMA, DOKUNMA.
+4. Bilinçli fark, testlenmedi: db kipinde kalıcı DB hatasında Rust hata döner, Python dosyaya yazar (`statedocs.rs:8`).
+**Tuzaklar:** her Bash çağrısında `CARGO_TARGET_DIR=~/.cargo-target/rs-prov` + `CARGO_BUILD_JOBS=4`; `cargo fmt -p <crate>`; commit sonrası `cargo clean`; `rust/Cargo.toml` üye satırları birleşmede çakışabilir; `TOBEDECIDED.md` symlink (sed -i bozar).
+
 # O14 orch_store db/dual paritesi (12 Ara 2026, rs-prov) — BİTTİ, yalnız test (üretim kodu değişmedi)
 - `cops-orch-store/tests/parity.rs`: `orch_store_{db,dual}_mode_matches_python` (Python `CLAUDEOPS_STORE_BACKEND` ile). Kapsam: Python yazar/Rust okur, ayna bayat/bozuk/silinince db'de DB, dual'de dosya kazanır, list_runs, Rust yazar/Python okur. Rust db yazımı DB'yi kendisi oluşturmaz ("DB yok" hatası, bilinçli): test Python'a önce açtırır. db'de KALICI DB hatasında Rust hata döner, Python dosyaya yazar (bilinçli sapma, statedocs.rs:8; testlenmedi).
 
@@ -4387,3 +4397,9 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 **Bu oturumda biten (hepsi bağsız):** `cops-ep-ucli` checks POST (`fc01f601`, 114 POST vektörü), `cops-turns` (`3c3430e5`, 34 senaryo), `cops-ep-v1` B0 (`9e114f93`) + B2 planlayıcı (bu commit). `rust/Cargo.toml` üye satırları (`cops-turns`, `cops-ep-v1`) birleşmede çakışabilir.
 **Sıradaki (sırayla):** (1) [BİTTİ, devamı 19+20: `real_turn.rs`, `real_host.rs`; yalnız copsd bağı kaldı] `/v1`: oturum çözümü `cops-ep-term::resolve` (`lang=en` kolu doğrulanmadı), `has_conversation`/`last_exchange`/`snapshot_for_live_sid`/`prepare_input`/`input_settle_delay` `cops-providers`te HAZIR, gönderim `cops-tmux`/`cops-ep-session::real_host`, `busy_now` = capture 8 satır + `strip_ansi` + Python regex (fancy-regex gerekebilir), oturum başına kilit; `GET /v1/models` için uygun-oturum listesi (`find_sessions` + tmux-backed + `has_conversation`). (2) `orch` ailesi (belge `docs/rs-ep-c6c-rest.md` §C, `turns` hazır). (3) #529 "evet" gelirse `approvals` POST/`ucli-resume` (şimdilik DOKUNMA; #526/#527/#528/#529 cevapsız, yeniden SORMA). copsd bağı C5a 7 gün temiz olmadan YOK.
 **Tuzaklar:** `CARGO_TARGET_DIR=~/.cargo-target/rs-prov`, `CARGO_BUILD_JOBS=4`; alt ajan raporuna güvenme, testi kendin koş; parite testlerinde fake `ucli` betiği yazan test ETXTBSY verebilir (flake görürsen serileştir); `post_endpoints_match_python` ~3,5 dk sürer (arka planda koş); `TOBEDECIDED.md` ana checkout'a symlink (sed -i bozar); `docs/rust-wave3-plan.md` ana checkout'ta.
+
+# TBD#529 ucli-proto bağı + freshness silindi (12 Ara 2026, rs-prov) — BİTTİ (kısmen, aşağıdaki sapmalar)
+- `cops-ep-ucli` `ucli-proto` (git rev `cf4bc55`) bağımlısı: ask dosya adları + `MAX_ANSWER_BYTES`, mod dosyası yolu/sürümü/`Level` sıralaması tek yerden. Yeni `tests/proto_compat.rs`: ucli-proto'nun yazdığı soru/mod dosyasını planlayıcılar okur, panel biçimini ucli-proto okur (sapma bekçisi).
+- BİLİNÇLİ OLMAYAN: okuma/yazma gövdeleri ucli-proto'ya DEVREDİLMEDİ. Bu crate Python `json.dumps` bayt biçimini (aralıklı) ve Python hatalarını (bool/BigInt `id`, `seq` taşması, nesne olmayan mod dosyası = 500) taklit eder; ucli-proto tipli (`id: u64`) ve kompakt yazar: devretmek parite testlerini kırar. Devir ancak Python cutover'dan sonra (oracle kalkınca) mümkün. `scan.rs` (usage-log) için aynı: i128 toplamlar.
+- `freshness` + `uzakgoz/freshness` SİLİNDİ: Rust (`fresh.rs`, `UcliEnv::{home_dir,bin_dir,read_info,git}`, `with_git`), Python `web.py` rotaları, `authz.py` kaydı, `test_authz`, `authz_vectors.json` yeniden üretildi, `cops-auth` tablosu eşitlendi, parite vektörleri (270 -> 253). `ucli_freshness.py` modülü KALDI (`cops check` ve `steward status` doğrudan çağırır).
+- YAPILMADI: `metrics`/`compare` genel ölçüm ucu. Genel yol (`/api/metrics`...) Python eşi + authz tablosu + vektör + panel çağıranı ister (yeni özellik = Rust kuralı, Python eşsiz parite olmaz): copsdev/sahip kararı. Veri `ucli_metrics.db`/`ucli_usage` ucli'ye özel adlı; yalnız yol/ad genellemesi kaldı.

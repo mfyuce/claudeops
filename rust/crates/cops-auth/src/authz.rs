@@ -159,7 +159,6 @@ pub const ACTION_TABLE: &[(&str, &str)] = &[
     ("/api/_internal/", "admin.config"),
     ("/api/chat-backup", "admin.config"),
     ("/api/ucli/metrics", "status.read"),
-    ("/api/uzakgoz/freshness", "status.read"),
     ("/api/ucli/checks-mode", "session.control"),
     ("/api/ucli/checks", "admin.config"),
     ("/api/ucli/approvals", "session.chat"),

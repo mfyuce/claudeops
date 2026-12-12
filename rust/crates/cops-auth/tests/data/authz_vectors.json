@@ -3347,51 +3347,6 @@
   ],
   [
    "GET",
-   "/api/uzakgoz/freshness",
-   "status.read"
-  ],
-  [
-   "POST",
-   "/api/uzakgoz/freshness",
-   "status.read"
-  ],
-  [
-   "get",
-   "/api/uzakgoz/freshness",
-   "status.read"
-  ],
-  [
-   "GET",
-   "/api/uzakgoz/freshness/alt",
-   "status.read"
-  ],
-  [
-   "POST",
-   "/api/uzakgoz/freshness/alt",
-   "status.read"
-  ],
-  [
-   "get",
-   "/api/uzakgoz/freshness/alt",
-   "status.read"
-  ],
-  [
-   "GET",
-   "/api/uzakgoz/freshnessx",
-   "status.read"
-  ],
-  [
-   "POST",
-   "/api/uzakgoz/freshnessx",
-   "status.read"
-  ],
-  [
-   "get",
-   "/api/uzakgoz/freshnessx",
-   "status.read"
-  ],
-  [
-   "GET",
    "/api/vscode",
    "admin.desktop"
   ],
@@ -4910,10 +4865,6 @@
   ],
   [
    "/api/ucli/metrics",
-   "status.read"
-  ],
-  [
-   "/api/uzakgoz/freshness",
    "status.read"
   ],
   [

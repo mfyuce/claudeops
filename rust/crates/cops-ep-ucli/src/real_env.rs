@@ -34,10 +34,7 @@ pub struct RealUcliEnv {
     docs: Arc<StateDocs>,
     approvals: ApprovalStore,
     env_vars: Option<std::collections::BTreeMap<String, String>>,
-    git: Option<GitFn>,
 }
-
-type GitFn = Box<dyn Fn(&str, &[&str]) -> Option<String> + Send + Sync>;
 
 fn is_executable_file(p: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -67,7 +64,6 @@ impl RealUcliEnv {
             }),
             clock: Box::new(wall_now),
             env_vars: None,
-            git: None,
             paths,
             probe,
             models,
@@ -81,15 +77,6 @@ impl RealUcliEnv {
         vars: std::collections::BTreeMap<String, String>,
     ) -> RealUcliEnv {
         self.env_vars = Some(vars);
-        self
-    }
-
-    /// `git` çağrısını değiştirir (test; gerçek alt süreç yerine).
-    pub fn with_git(
-        mut self,
-        f: impl Fn(&str, &[&str]) -> Option<String> + Send + Sync + 'static,
-    ) -> RealUcliEnv {
-        self.git = Some(Box::new(f));
         self
     }
 
@@ -237,42 +224,6 @@ impl UcliEnv for RealUcliEnv {
             Some(m) => m.get(name).cloned(),
             None => std::env::var(name).ok(),
         }
-    }
-
-    fn home_dir(&self) -> String {
-        self.paths.home.clone()
-    }
-
-    fn bin_dir(&self) -> String {
-        format!("{}/bin", self.paths.repo_dir)
-    }
-
-    fn read_info(&self, path: &str) -> Result<Option<String>, Raised> {
-        let Some(data) = self.read_mode_file(path) else {
-            return Ok(None);
-        };
-        String::from_utf8(data)
-            .map(Some)
-            .map_err(|_| Raised("UnicodeDecodeError".into()))
-    }
-
-    fn git(&self, src: &str, args: &[&str]) -> Option<String> {
-        if let Some(f) = &self.git {
-            return f(src, args);
-        }
-        use std::process::{Command, Stdio};
-        // 10 sn sınırı `timeout` ile (süreç öldürme çağrısı yok; zaman aşımı = çıkış kodu != 0)
-        let out = Command::new("timeout")
-            .args(["10", "git", "-C"])
-            .arg(src)
-            .args(args)
-            .stdin(Stdio::null())
-            .stderr(Stdio::null())
-            .output()
-            .ok()?;
-        out.status
-            .success()
-            .then(|| cops_state::pycompat::strip(&String::from_utf8_lossy(&out.stdout)).to_string())
     }
 
     fn metrics_samples(&self, name: &str, since: f64, limit: i64) -> Vec<Row> {

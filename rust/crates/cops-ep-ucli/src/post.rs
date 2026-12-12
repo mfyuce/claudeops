@@ -26,7 +26,7 @@ pub struct Caller {
     pub ip: String,
 }
 
-const MAX_ANSWER_BYTES: usize = 64 * 1024;
+const MAX_ANSWER_BYTES: usize = ucli_proto::ask::MAX_ANSWER_BYTES as usize;
 
 fn status(body: Json, code: u16) -> Reply {
     Reply { body, status: code }
@@ -60,7 +60,11 @@ fn ask_pending(env: &dyn UcliEnv, name: &str) -> Option<(Py, Json)> {
     if !name_ok(name, 100) {
         return None;
     }
-    let raw = env.read_mode_file(&format!("{}/{name}/question.json", env.ask_root()))?;
+    let raw = env.read_mode_file(&format!(
+        "{}/{name}/{}",
+        env.ask_root(),
+        ucli_proto::ask::QUESTION_FILE
+    ))?;
     let q = Py::parse(std::str::from_utf8(&raw).ok()?)?;
     let id = q
         .get("id")
@@ -131,19 +135,25 @@ fn ask_inner(env: &dyn UcliEnv, body: &Py) -> Result<Reply, Raised> {
         return Ok(err("answer too large", 409));
     }
     let doc = obj(vec![("id", qid), ("text", Json::from(text))]);
-    env.write_json(&format!("{}/{nm}/answer.json", env.ask_root()), &doc, 0o600)?;
+    env.write_json(
+        &format!("{}/{nm}/{}", env.ask_root(), ucli_proto::ask::ANSWER_FILE),
+        &doc,
+        0o600,
+    )?;
     Ok(ok_reply(obj(vec![("ok", Json::Bool(true))])))
+}
+
+/// `<state_dir>/<session>.checks.json` (ucli-proto'nun adlandırması; Python ile aynı dize).
+pub(crate) fn mode_file_path(state_dir: &str, session: &str) -> String {
+    ucli_proto::checks::mode_file_path(std::path::Path::new(state_dir), session)
+        .to_string_lossy()
+        .into_owned()
 }
 
 // -- /api/ucli/checks-mode -------------------------------------------------------------------------------------------
 
 fn rank(m: &str) -> Option<u8> {
-    match m {
-        "off" => Some(0),
-        "restricted" => Some(1),
-        "full" => Some(2),
-        _ => None,
-    }
+    ucli_proto::checks::Level::from_name(m).map(|l| l as u8)
 }
 
 /// `POST /api/ucli/checks-mode`: `{name, mode, confirm?}`.
@@ -221,7 +231,7 @@ fn set_mode(
     if !name_ok(session, 64) {
         return Ok(err("geçersiz oturum adı", 400));
     }
-    let path = format!("{state_dir}/{session}.checks.json");
+    let path = mode_file_path(state_dir, session);
     env.make_dir(state_dir, 0o700)?;
     let _guard = env.lock(&path)?;
     let (mut cur, mut seq) = ("off".to_string(), 0i128);
@@ -278,7 +288,7 @@ fn set_mode(
         Err(_) => Json::BigInt(next.to_string()),
     };
     let doc = obj(vec![
-        ("v", Json::Int(1)),
+        ("v", Json::Int(ucli_proto::checks::MODE_FILE_VERSION as i64)),
         ("mode", Json::from(mode)),
         ("seq", seq_json()),
         ("set_by", Json::from(user)),

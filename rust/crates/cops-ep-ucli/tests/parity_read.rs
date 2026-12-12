@@ -257,16 +257,9 @@ fn rust_env(e: &Env, net: &Arc<FakeNet>, spec: &Value) -> RealUcliEnv {
         .flatten()
         .map(|(k, v)| (k.clone(), v.as_str().unwrap().to_string()))
         .collect();
-    let git: std::collections::BTreeMap<String, Option<String>> = spec["git"]
-        .as_object()
-        .into_iter()
-        .flatten()
-        .map(|(k, v)| (k.clone(), v.as_str().map(String::from)))
-        .collect();
     RealUcliEnv::new(paths, Arc::new(probe), models, docs)
         .with_clock(move || f64::from_bits(now.load(Ordering::SeqCst)))
         .with_env_vars(vars)
-        .with_git(move |_src, args| git.get(&args.join(" ")).cloned().flatten())
 }
 
 // -- iki taraf ------------------------------------------------------------------------------------------------------
@@ -1233,7 +1226,7 @@ fn read_endpoints_match_python() {
         bad.len(),
         bad.join("\n")
     );
-    assert!(n >= 270, "vektör sayısı {n}");
+    assert!(n >= 250, "vektör sayısı {n}"); // freshness vektörleri silindi (270 -> 253)
 }
 
 fn one(v: V) -> (u16, String) {
@@ -1311,7 +1304,6 @@ fn unknown_path_falls_through() {
     for p in [
         "/api/ucli/metrics/x",
         "/api/ucli/compare/x",
-        "/api/ucli/freshness/x",
         "/api/io/ask",
         "/api/ucli/ask",
         "/api/ucli/service-models/x",
@@ -1435,148 +1427,6 @@ fn slice2_vectors() -> Vec<V> {
         get("mts garbage db", "/api/ucli/metrics/sessions", "")
             .set("metrics_garbage_db", json!(true)),
     );
-
-    // UA13 freshness
-    let bin = "@ROOT@/b/ucli";
-    let src = "@ROOT@/src";
-    let fr = |tag: &str, info: Option<&str>, git: Value, mkdir: bool| {
-        let mut x = get(tag, "/api/ucli/freshness", "")
-            .set("env", json!({"UCLI_BIN": bin, "UNIFIED_CLI_DIR": src}));
-        if let Some(i) = info {
-            x = x.file("@ROOT@/b/ucli.info", json!(i));
-        }
-        if mkdir {
-            x = x.set("dirs", json!([src]));
-        }
-        x.set("git", git)
-    };
-    let heads = |head: Value, count: Value| json!({"rev-parse --short HEAD": head, "rev-list --count abc123..HEAD": count});
-    v.push(fr("fr no info", None, json!({}), true));
-    v.push(fr("fr no source_git", Some("foo=bar\n"), json!({}), true));
-    v.push(fr("fr dash", Some("source_git=-\n"), json!({}), true));
-    v.push(fr("fr empty value", Some("source_git=\n"), json!({}), true));
-    v.push(fr(
-        "fr no src dir",
-        Some("source_git=abc123\n"),
-        heads(json!("abc123"), json!("0")),
-        false,
-    ));
-    v.push(fr(
-        "fr same head",
-        Some("source_git=abc123\n"),
-        heads(json!("abc123"), json!("0")),
-        true,
-    ));
-    v.push(fr(
-        "fr behind 3",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!("3")),
-        true,
-    ));
-    v.push(fr(
-        "fr behind 0",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!("0")),
-        true,
-    ));
-    v.push(fr(
-        "fr behind text",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!("zz")),
-        true,
-    ));
-    v.push(fr(
-        "fr count none",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!(null)),
-        true,
-    ));
-    v.push(fr(
-        "fr count empty",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!("")),
-        true,
-    ));
-    v.push(fr(
-        "fr head none",
-        Some("source_git=abc123\n"),
-        heads(json!(null), json!("3")),
-        true,
-    ));
-    v.push(fr(
-        "fr head empty",
-        Some("source_git=abc123\n"),
-        heads(json!(""), json!("3")),
-        true,
-    ));
-    v.push(fr(
-        "fr spaced key",
-        Some("  source_git = abc123  \n"),
-        heads(json!("def456"), json!("5")),
-        true,
-    ));
-    v.push(fr(
-        "fr dup key",
-        Some("source_git=zzz\nsource_git=abc123\n"),
-        heads(json!("def456"), json!("2")),
-        true,
-    ));
-    v.push(fr(
-        "fr crlf",
-        Some("source_git=abc123\r\nother=1\r\n"),
-        heads(json!("def456"), json!("2")),
-        true,
-    ));
-    v.push(fr(
-        "fr no equals",
-        Some("source_git abc123\n"),
-        json!({}),
-        true,
-    ));
-    v.push(fr(
-        "fr behind neg",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!("-4")),
-        true,
-    ));
-    v.push(fr(
-        "fr behind huge",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!("99999999999999999999")),
-        true,
-    ));
-    v.push(fr(
-        "fr unicode built",
-        Some("source_git=ç1\n"),
-        json!({"rev-parse --short HEAD": "d2", "rev-list --count ç1..HEAD": "1"}),
-        true,
-    ));
-    {
-        let mut x = fr("fr non-utf8 info", None, json!({}), true);
-        x.spec["bytes"] = json!({"@ROOT@/b/ucli.info": "736f757263655f6769743dff0a"});
-        v.push(x);
-    }
-    let uz = |tag: &str, info: Option<&str>, git: Value| {
-        let mut x = get(tag, "/api/uzakgoz/freshness", "").set(
-            "env",
-            json!({"UZAKGOZ_BIN": "@ROOT@/b/uzakgoz", "UZAKGOZ_DIR": src}),
-        );
-        if let Some(i) = info {
-            x = x.file("@ROOT@/b/uzakgoz.info", json!(i));
-        }
-        x.set("dirs", json!([src])).set("git", git)
-    };
-    v.push(uz("uz no info", None, json!({})));
-    v.push(uz(
-        "uz behind",
-        Some("source_git=abc123\n"),
-        heads(json!("def456"), json!("4")),
-    ));
-    v.push(uz(
-        "uz same",
-        Some("source_git=abc123\n"),
-        heads(json!("abc123"), json!("0")),
-    ));
 
     // UA12 compare
     let cp = |tag: &str, q: &str| get(tag, "/api/ucli/compare", q);
