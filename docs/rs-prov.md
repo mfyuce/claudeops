@@ -4367,6 +4367,16 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Bilinen fark: uzak yanıtın `assistant` alanı metin DEĞİLSE Python onu olduğu gibi döndürür (sonra kırılır), Rust boş metin sayar. Gerçek `RemoteIo` (`cops-hosts` proxy_get `/api/term/chat` mode=last + `/api/term/output` + viewport_text) YAZILMADI.
 - Sıradaki: gerçek `OrchHost` (yerel gönderim/bekleme + uzak `RemoteIo`), sonra orch HTTP bağı copsdev'de.
 
+# SON DEVİR 3 (12 Ara 2026, rs-prov, dalga 3) — yeni oturum YALNIZ bu bölümü okusun
+**Durum:** `rs/prov` iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işi yok. `~/.cargo-target/rs-prov` temiz. Hiçbir anahtar açılmadı, copsd bağı yok, canlıya dokunulmadı.
+**Bu turda biten:** `cops-ep-orch` `RealOrchHost` (`host.rs`, `d0d08b66`) ve `cops-orch-store` db/dual Python paritesi (O14, `63000cca`). Saf-Rust işi KALMADI.
+**Kalanlar ve bağlı oldukları:**
+1. `OrchEnv` üretim uygulayıcısı (bloklayan proxy_get/proxy_action/cached_hosts/wall/notify/diag): `cops-hosts` vekili asenkron (hyper) olduğundan runtime tutamacı + `Federation` durumu ister = copsd bağı, copsdev.
+2. `/api/orch/*` copsd bağı + anahtar: copsdev kararı (C5a 7 gün temiz olmadan YOK; restart koşuyu öldürür, `runs` `working` denetimi).
+3. `approvals` POST ve `ucli-resume`: TBD#529 sahipte; #526-#529 cevapsız, yeniden SORMA, DOKUNMA.
+4. Bilinçli fark, testlenmedi: db kipinde kalıcı DB hatasında Rust hata döner, Python dosyaya yazar (`statedocs.rs:8`).
+**Tuzaklar:** her Bash çağrısında `CARGO_TARGET_DIR=~/.cargo-target/rs-prov` + `CARGO_BUILD_JOBS=4`; `cargo fmt -p <crate>`; commit sonrası `cargo clean`; `rust/Cargo.toml` üye satırları birleşmede çakışabilir; `TOBEDECIDED.md` symlink (sed -i bozar).
+
 # O14 orch_store db/dual paritesi (12 Ara 2026, rs-prov) — BİTTİ, yalnız test (üretim kodu değişmedi)
 - `cops-orch-store/tests/parity.rs`: `orch_store_{db,dual}_mode_matches_python` (Python `CLAUDEOPS_STORE_BACKEND` ile). Kapsam: Python yazar/Rust okur, ayna bayat/bozuk/silinince db'de DB, dual'de dosya kazanır, list_runs, Rust yazar/Python okur. Rust db yazımı DB'yi kendisi oluşturmaz ("DB yok" hatası, bilinçli): test Python'a önce açtırır. db'de KALICI DB hatasında Rust hata döner, Python dosyaya yazar (bilinçli sapma, statedocs.rs:8; testlenmedi).
 
