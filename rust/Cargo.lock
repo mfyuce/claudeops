@@ -465,6 +465,8 @@ dependencies = [
  "cops-ep-state",
  "cops-providers",
  "cops-state",
+ "cops-turns",
+ "fancy-regex",
  "serde_json",
 ]
 

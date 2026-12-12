@@ -12,6 +12,8 @@ cops-providers = { path = "../cops-providers" }
 cops-state = { path = "../cops-state" }
 cops-ep-state = { path = "../cops-ep-state" }
 cops-ep-agents = { path = "../cops-ep-agents" }
+cops-turns = { path = "../cops-turns" }
+fancy-regex = "0.14"
 
 [dev-dependencies]
 serde_json = "1"
