@@ -4335,6 +4335,11 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: gerçek `claudeops.orchestration`, 15 metin x (verdict, brief), 10 normalize, 3 istem x 3 kurucu, 9 sonuç senaryosu (oy sayımı, çoğunluk, soyutlama, yinelenen ad, decider dalı); hepsi eşit. Bağ yok.
 - Sıradaki (orch): `orch_store` okuyucuları (C0 `runs`/`run`), sonra `draft`/`cancel`/`result` (PushTable), en son `start` + koşucu (cops-turns hazır).
 
+## 12 Ara (devamı 22): `cops-orch-store` (`orch_store.py`), yalnız kütüphane
+- Yeni crate `cops-orch-store` (üye satırı sonda): `OrchStore{docs,dir}`: `save_run`/`load_run`/`list_runs(limit)` (dosya adına göre azalan, yalnız `.json` nesne)/`save_draft`/`load_draft`/`run_dir`/`run_path` (traversal koruması). Okuma/yazma `StateDocs` (belge adı `orchestration/runs/<id>`, files|dual|db), bozuk dosya `<yol>.corrupt` 0600 kopya, yazım 0600.
+- Parite (dosya kipi): Python yazar/Rust okur (8 kimlik: iyi, bozuk, liste, yok, `../x`, `a/b`, boş; `list_runs` 2 ve 20; taslak; `.corrupt`), Rust yazar/dosyalar Python yazımıyla BAYT eşit + 0600; geçersiz kimlik hataları. db/dual kipi paritesi (O14) YAPILMADI.
+- Sıradaki: `draft`/`cancel`/`result` planlayıcıları + `PushTable` (C1/C2), en son `start` + koşucu.
+
 # SON DEVİR (12 Ara 2026, rs-prov, dalga 3; bağlam ~250K) — yeni oturum YALNIZ bu bölümü okusun
 **Durum:** commit'li iş `rs/prov` son commit'e kadar iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işim YOK. `~/.cargo-target/rs-prov` her commit sonrası `cargo clean`. Hiçbir anahtar açılmadı, copsd bağı/rota yok, canlıya dokunulmadı. Birleştirme/anahtar copsdev'de; hazır commit satırı cevap sonuna `copsdev'e hazır: <dal> <sha>`.
 **Bu oturumda biten (hepsi bağsız):** `cops-ep-ucli` checks POST (`fc01f601`, 114 POST vektörü), `cops-turns` (`3c3430e5`, 34 senaryo), `cops-ep-v1` B0 (`9e114f93`) + B2 planlayıcı (bu commit). `rust/Cargo.toml` üye satırları (`cops-turns`, `cops-ep-v1`) birleşmede çakışabilir.
