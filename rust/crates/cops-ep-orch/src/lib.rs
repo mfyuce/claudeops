@@ -3,6 +3,7 @@
 //! çağırıp çağırmayacağı (`start`/`cancel`/`draft` evet, `result` hayır).
 
 pub mod dispatch;
+pub mod runner;
 pub mod start;
 
 use cops_ep_agents::Reply;
@@ -89,6 +90,14 @@ impl OrchState {
         let mut g = self.lock();
         g.waiting.remove(key);
         g.pushed.remove(key)
+    }
+    /// `_PUSHED.pop(key, None)` (`push_check` ve tur sonu temizliği).
+    pub fn pop_pushed(&self, key: &Key) -> Option<String> {
+        self.lock().pushed.remove(key)
+    }
+    /// Koşu bitişi: `_ACTIVE_RUN_ID` bu koşuysa boşalt, iptal olayını sil.
+    pub fn finish(&self, run_id: &str) {
+        self.release(run_id);
     }
     /// `push_check`: bekleyen anahtara yazılmış yanıt (çıkarmaz; Python `_PUSHED.get`).
     pub fn pushed(&self, key: &Key) -> Option<String> {

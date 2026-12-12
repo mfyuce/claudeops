@@ -69,6 +69,34 @@ pub struct RunResult {
     pub elapsed: f64,
 }
 
+impl RunResult {
+    /// `dataclasses.asdict` sırası.
+    pub fn to_json(&self) -> Json {
+        let mut m = Map::new();
+        m.insert("seq".into(), Json::from(self.seq));
+        for (k, v) in [
+            ("kind", &self.kind),
+            ("role", &self.role),
+            ("host", &self.host),
+            ("name", &self.name),
+            ("cli", &self.cli),
+        ] {
+            m.insert(k.into(), Json::from(v.as_str()));
+        }
+        m.insert("created_at".into(), Json::Float(self.created_at));
+        for (k, v) in [
+            ("status", &self.status),
+            ("verdict", &self.verdict),
+            ("verdict_key", &self.verdict_key),
+            ("text", &self.text),
+        ] {
+            m.insert(k.into(), Json::from(v.as_str()));
+        }
+        m.insert("elapsed".into(), Json::Float(self.elapsed));
+        Json::Object(m)
+    }
+}
+
 pub fn format_worker_bundle(results: &[RunResult]) -> String {
     results
         .iter()
