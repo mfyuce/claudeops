@@ -4340,6 +4340,12 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite (dosya kipi): Python yazar/Rust okur (8 kimlik: iyi, bozuk, liste, yok, `../x`, `a/b`, boş; `list_runs` 2 ve 20; taslak; `.corrupt`), Rust yazar/dosyalar Python yazımıyla BAYT eşit + 0600; geçersiz kimlik hataları. db/dual kipi paritesi (O14) YAPILMADI.
 - Sıradaki: `draft`/`cancel`/`result` planlayıcıları + `PushTable` (C1/C2), en son `start` + koşucu.
 
+## 12 Ara (devamı 23): `cops-ep-orch` C0-C2 (runs, run, draft, cancel, result), yalnız hazırlık
+- Yeni crate `cops-ep-orch` (üye satırı sonda): `OrchState` (etkin koşu, iptal bayrakları `AtomicBool`, `_WAITING`/`_PUSHED` tablosu: `begin_wait`/`end_wait`/`pushed`/`push_result`/`cancel_run`) + `http_runs/http_run/http_draft/http_cancel/http_result` (hepsi HTTP 200; `Out{reply, notify}`: draft ve cancel notify, result/okumalar değil).
+- Parite: gerçek `web_orch.http_*` 26 işlem (yanlış/boş/yinelenen ad, host belirsizliği, `host:""`, tür karışık `run_id`, unicode repr), yanıt baytları + `_PUSHED` + iptal olayı + taslak eşit. Dosya kipi.
+- Bilinen fark: `draft` yazım hatası Python'da yakalanmayan 500; burada `{ok:false,error}` 200 (yalnız disk hatası). Bağ yok.
+- Sıradaki: `start` (preflight + koşucu) = C3, `cops-turns`/`PaneTurnIo` hazır; uzak katılımcı `_wait_for_reply_remote` ayrı.
+
 # SON DEVİR (12 Ara 2026, rs-prov, dalga 3; bağlam ~250K) — yeni oturum YALNIZ bu bölümü okusun
 **Durum:** commit'li iş `rs/prov` son commit'e kadar iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işim YOK. `~/.cargo-target/rs-prov` her commit sonrası `cargo clean`. Hiçbir anahtar açılmadı, copsd bağı/rota yok, canlıya dokunulmadı. Birleştirme/anahtar copsdev'de; hazır commit satırı cevap sonuna `copsdev'e hazır: <dal> <sha>`.
 **Bu oturumda biten (hepsi bağsız):** `cops-ep-ucli` checks POST (`fc01f601`, 114 POST vektörü), `cops-turns` (`3c3430e5`, 34 senaryo), `cops-ep-v1` B0 (`9e114f93`) + B2 planlayıcı (bu commit). `rust/Cargo.toml` üye satırları (`cops-turns`, `cops-ep-v1`) birleşmede çakışabilir.

@@ -315,6 +315,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-orch"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-agents",
+ "cops-ep-state",
+ "cops-orch-core",
+ "cops-orch-store",
+ "cops-state",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-ep-periodic"
 version = "0.1.0"
 dependencies = [
