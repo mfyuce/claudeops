@@ -4300,3 +4300,9 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: gerçek `do_POST` kehaneti (`tests/probe_post.py`), durum+gövde+izlenen dosyalar (`answer.json`, mod dosyası, `audit.jsonl`; `"at"` normalize) 37 vektör eşit.
 - Bilinen fark: `LockError` (Python `_lock_busy` yanıtı) Rust'ta 500 (kilit zaman aşımı); `seq` BigInt mod dosyasında artırılır; Python `file_lock` süreç içi RLock yok, flock aynı.
 - Sıradaki (cevap gelmeden): `checks` POST (ucli doğrulama alt süreci, `save_registry`) ya da ortak `turns` portu; ikisi de bağsız hazırlık.
+
+## 12 Ara (devamı 15): `cops-ep-ucli` `POST /api/ucli/checks` (alt süreç doğrulamalı), yalnız yazılım hazırlığı
+- `post_checks.rs`: `replace_checks`/`delete_check`/`save_registry`/`ucli_validate`/`probe_checks` portu; `UcliEnv`e `checks_root`, `ucli_binary` (`resolve_binary` sırası: ayar, `UCLI_BIN`, `<repo>/bin/ucli`, PATH, kardeş build; yoksa boş), `run_ucli` (yeni süreç grubu, zaman sınırı; `cops_providers::real::process`), `remove_file`, `chmod`. `POST_PATHS` 3. Anahtar kapalı, copsd bağı yok (#529 cevapsız).
+- Parite: sahte `ucli` betikleriyle (yardım çıkışı 0/1/2/sinyal, doğrulama JSON/çöp/UTF-8 dışı/uzun hata, eksik/çalıştırılamaz ikili) gerçek `do_POST`a karşı 114 POST vektörü (37 eski + 77 yeni) eşit: durum+gövde, `owner.json`, `ucli_checks/` dizin listesi (ad:kip), sahte ucli günlüğü (argv + doğrulanan kayıt metni).
+- Sınırlar: yakalanan çıktı 64 MiB (aşarsa `MemoryError` -> 500; Python sınırsız); `LockError` Rust'ta 500; doğrulama zaman aşımı (20 sn) vektörlenmedi; `which` yalnız çalıştırılabilir dosya arar.
+- Sıradaki: ortak `turns` portu (`wait_for_reply`, saf `decide` + `TurnIo`), sonra `/v1`, `orch`.

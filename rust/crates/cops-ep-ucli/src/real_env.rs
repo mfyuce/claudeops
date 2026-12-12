@@ -4,7 +4,7 @@
 
 use crate::compare::FileRow;
 use crate::metrics::Row;
-use crate::{to_py, Raised, UcliEnv};
+use crate::{to_py, Raised, RunOut, UcliEnv};
 use cops_providers::bg_work::{Clock, Zone};
 use cops_providers::pyjson::Py;
 use cops_providers::real::approval::{ApprovalStore, INDEX_MAX_BYTES};
@@ -38,6 +38,11 @@ pub struct RealUcliEnv {
 }
 
 type GitFn = Box<dyn Fn(&str, &[&str]) -> Option<String> + Send + Sync>;
+
+fn is_executable_file(p: &std::path::Path) -> bool {
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::metadata(p).is_ok_and(|m| m.is_file() && m.permissions().mode() & 0o111 != 0)
+}
 
 fn wall_now() -> f64 {
     SystemTime::now()
@@ -372,6 +377,92 @@ impl UcliEnv for RealUcliEnv {
             .open(format!("{root}/audit.jsonl"))
             .map_err(map)?;
         f.write_all(format!("{line}\n").as_bytes()).map_err(map)
+    }
+
+    fn checks_root(&self) -> String {
+        self.paths.ucli_checks_root()
+    }
+
+    fn ucli_binary(&self) -> String {
+        let over = self.settings().provider_bin("ucli");
+        if !over.is_empty() {
+            return over;
+        }
+        if let Some(e) = self.env_var("UCLI_BIN").filter(|s| !s.is_empty()) {
+            return e;
+        }
+        let own = format!("{}/bin/ucli", self.paths.repo_dir);
+        if std::path::Path::new(&own).is_file() {
+            return own;
+        }
+        if let Some(path) = self.env_var("PATH") {
+            for d in path.split(':').filter(|d| !d.is_empty()) {
+                let cand = std::path::Path::new(d).join("ucli");
+                if is_executable_file(&cand) {
+                    return cand.to_string_lossy().into_owned();
+                }
+            }
+        }
+        for profile in ["release", "debug"] {
+            let cand = format!(
+                "{}/work/projects/tmp/unified-cli/target/{profile}/ucli",
+                self.paths.home
+            );
+            if std::path::Path::new(&cand).is_file() {
+                return cand;
+            }
+        }
+        String::new()
+    }
+
+    fn run_ucli(
+        &self,
+        argv: &[String],
+        timeout_secs: f64,
+        capture: bool,
+    ) -> Result<RunOut, String> {
+        use cops_providers::real::process::{run, Capture, RunError, Spec};
+        let cap = if capture {
+            Capture::Bounded(64 * 1024 * 1024)
+        } else {
+            Capture::Discard
+        };
+        let env = match &self.env_vars {
+            Some(m) => {
+                cops_providers::real::Env::fixed(m.iter().map(|(k, v)| (k.clone(), v.clone())))
+            }
+            None => cops_providers::real::Env::process(),
+        };
+        let spec = Spec {
+            argv,
+            cwd: None,
+            env: &env,
+            timeout: std::time::Duration::from_secs_f64(timeout_secs),
+            stdout: cap,
+            stderr: cap,
+        };
+        match run(&spec) {
+            Ok(o) => Ok(RunOut {
+                code: o.code,
+                stdout: o.stdout,
+                stderr: o.stderr,
+            }),
+            Err(RunError::Spawn(e)) | Err(RunError::Io(e)) => {
+                Err(cops_providers::real::oserr::class_name(&e).to_string())
+            }
+            Err(RunError::Timeout) => Err("TimeoutExpired".into()),
+            Err(RunError::Overflow) => Err("MemoryError".into()),
+        }
+    }
+
+    fn remove_file(&self, path: &str) {
+        let _ = std::fs::remove_file(path);
+    }
+
+    fn chmod(&self, path: &str, mode: u32) -> Result<(), Raised> {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(mode))
+            .map_err(|e| Raised(cops_providers::real::oserr::class_name(&e).to_string()))
     }
 
     fn local_stamp(&self) -> String {

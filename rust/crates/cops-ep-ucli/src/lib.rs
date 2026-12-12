@@ -29,6 +29,7 @@ pub mod compare;
 pub mod fresh;
 pub mod metrics;
 pub mod post;
+pub mod post_checks;
 pub mod real_env;
 mod scan;
 
@@ -115,8 +116,28 @@ pub trait UcliEnv {
     fn audit_append(&self, line: &str) -> Result<(), Raised>;
     /// `time.strftime("%Y-%m-%dT%H:%M:%S%z")` (yerel).
     fn local_stamp(&self) -> String;
+    /// `ucli_checks.ROOT` (`<durum dizini>/ucli_checks`).
+    fn checks_root(&self) -> String;
+    /// `ucli_client.resolve_binary()`; bulunamazsa (Python istisnası yakalanır) boş dize.
+    fn ucli_binary(&self) -> String;
+    /// Zaman sınırlı alt süreç (`childgroup._run_grouped`: yeni süreç grubu, stdin boş). `capture=false` çıktıyı atar.
+    /// `Err` = Python istisna sınıf adı (`FileNotFoundError`, `TimeoutExpired`, ...).
+    fn run_ucli(&self, argv: &[String], timeout_secs: f64, capture: bool)
+        -> Result<RunOut, String>;
+    /// `os.unlink(path)` (hata yutulur).
+    fn remove_file(&self, path: &str);
+    /// `os.chmod(path, mode)`.
+    fn chmod(&self, path: &str, mode: u32) -> Result<(), Raised>;
     /// `ucli_ask`/`ucli_checks.set_mode` dışı: `ucli_metrics`/`compare` günlük taraması.
     fn compare_files(&self, since: f64) -> Result<Vec<compare::FileRow>, Raised>;
+}
+
+/// Alt süreç sonucu (`returncode` sinyalle bitişte eksi sinyal numarası).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RunOut {
+    pub code: i32,
+    pub stdout: Vec<u8>,
+    pub stderr: Vec<u8>,
 }
 
 /// Planlayıcı bağlamı.
