@@ -320,9 +320,14 @@ version = "0.1.0"
 dependencies = [
  "cops-ep-agents",
  "cops-ep-state",
+ "cops-ep-term",
+ "cops-ep-v1",
  "cops-orch-core",
  "cops-orch-store",
+ "cops-procscan",
+ "cops-providers",
  "cops-state",
+ "cops-turns",
  "libc",
  "serde_json",
 ]

@@ -12,6 +12,11 @@ cops-orch-store = { path = "../cops-orch-store" }
 cops-ep-agents = { path = "../cops-ep-agents" }
 cops-orch-core = { path = "../cops-orch-core" }
 libc = "0.2"
+cops-providers = { path = "../cops-providers" }
+cops-turns = { path = "../cops-turns" }
+cops-ep-v1 = { path = "../cops-ep-v1" }
+cops-ep-term = { path = "../cops-ep-term" }
+cops-procscan = { path = "../cops-procscan" }
 
 [dev-dependencies]
 serde_json = "1"
