@@ -17,6 +17,7 @@
 use crate::steward_cmd_b as steward_b;
 use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
+use crate::steward_cmd_e3 as steward_e3;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -54,6 +55,8 @@ pub enum StewardArgs {
     },
     /// Dilim E2a: `exclude-check`.
     ExcludeCheck,
+    /// Dilim E2b: `status` (argümansız).
+    Status,
 }
 
 /// Python `DRY_REPORT_HOURS`.
@@ -110,6 +113,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
+        ["status"] => Some(StewardArgs::Status),
         ["summary", rest @ ..] => {
             steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
         }
@@ -313,6 +317,9 @@ pub fn run(
         StewardArgs::QuotaStatus => {
             return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
         }
+        StewardArgs::Status => {
+            return steward_e3::status(docs_ref, &settings, bundled_persona, now).map(|t| (t, 0));
+        }
         StewardArgs::Brain => {
             return other(steward_e::brain_status(&settings, brain_running).map(|t| (t, 0)))
         }
@@ -350,6 +357,7 @@ fn run_a(
         | StewardArgs::QuotaStatus => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
+        StewardArgs::Status => Err("dilim E2b"),
         StewardArgs::Questions { all } => {
             let q = if *all { "status=all" } else { "status=open" };
             let j = lists::questions(docs, q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
@@ -450,6 +458,7 @@ mod tests {
             Some(StewardArgs::DryReport { hours: 0.5 })
         );
         assert_eq!(p(&["exclude-check"]), Some(StewardArgs::ExcludeCheck));
+        assert_eq!(p(&["status"]), Some(StewardArgs::Status));
     }
 
     #[test]
@@ -479,7 +488,10 @@ mod tests {
             &["dry-report", "--hour", "5"],
             &["persona", "x"],
             &["answer", "q1", "x"],
-            &["status"],
+            &["status", "x"],
+            &["status", "--all"],
+            &["status", "-s", "iso"],
+            &["-s", "iso", "status"],
             &["summary", "--save"],
             &["summary", "--date", "2026-02-30"],
             &["brain", "start"],

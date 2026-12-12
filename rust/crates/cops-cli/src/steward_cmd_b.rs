@@ -84,7 +84,7 @@ fn plain_int(v: Option<&Json>, default: i64) -> Option<i64> {
 }
 
 /// `coerce_bool(x) is True`.
-fn only_task(v: Option<&Json>) -> bool {
+pub(crate) fn only_task(v: Option<&Json>) -> bool {
     match v {
         Some(Json::Bool(b)) => *b,
         Some(Json::Int(i)) => *i == 1,
@@ -144,7 +144,7 @@ pub(crate) fn load_projects_of(docs: &StateDocs, sid: &str) -> Option<Vec<(Strin
 }
 
 /// `load_cards()`: ad -> kart (yalnız nesne içerikli, geçerli adlı `*.json`); ada göre sıralı.
-fn load_cards(docs: &StateDocs) -> Option<Vec<(String, Map)>> {
+pub(crate) fn load_cards(docs: &StateDocs) -> Option<Vec<(String, Map)>> {
     let dir = docs.dir().join("steward").join("cards");
     let Ok(rd) = std::fs::read_dir(&dir) else {
         return Some(vec![]); // listdir OSError
@@ -186,7 +186,12 @@ fn head(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-pub fn list(docs: &StateDocs, settings: &Settings) -> Option<String> {
+/// `ownership_index(steward_ids())` sahipleri: proje -> onu gösteren kimlikler (reviewer kimliklerin `projects.json`'u
+/// hesaba katılmaz). `None` = Python'a (bozuk belge).
+pub(crate) fn ownership_owners(
+    docs: &StateDocs,
+    settings: &Settings,
+) -> Option<std::collections::BTreeMap<String, Vec<String>>> {
     let ids = settings.steward_ids();
     // ownership_index(ids): diskteki kimlikler + ayardakiler
     let mut all: BTreeSet<String> = BTreeSet::new();
@@ -241,6 +246,12 @@ pub fn list(docs: &StateDocs, settings: &Settings) -> Option<String> {
             }
         }
     }
+    Some(owners)
+}
+
+pub fn list(docs: &StateDocs, settings: &Settings) -> Option<String> {
+    let ids = settings.steward_ids();
+    let owners = ownership_owners(docs, settings)?;
     let mut out = format!(
         "{}{}{}{}  {}LABEL\n",
         pad("ID", 14),

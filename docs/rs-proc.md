@@ -358,3 +358,8 @@ Dal `rs/proc`, iki remote'ta; canlıda DEĞİL, anahtar/READY değişmedi. Süre
 2. CLI-2 E2b: `steward status` (git alt süreci `ucli_freshness`/`uzakgoz_freshness`, uzak sağlık satırı HTTP), `-s SID` (`resolve_sid`).
 3. Canlıdan önce copsdev: `memory_prv`/`disk_clean`/`stage_dumps` yan yana karşılaştırma (önceki nottaki gibi).
 Dersler: `cargo fmt` repoyu toptan yeniden biçimler, kullanma; `pgrep -f` bekleme döngüsü kendini eşler.
+
+## Devir notu 13 Ara (rsproc) — CLI-2 D + chat_backup fabrikası + E2b
+Dal `rs/proc`, iki remote'ta; canlıda DEĞİL. Süren alt ajan/arka plan işim YOK.
+**Biten:** `911b18d5` `cops-loopback` (senkron loopback HTTP istemcisi, `upstream_guard`, token dosyadan Bearer; `PanelTransport`); `07908ea0` copsd `chat_hooks` (LocalDump + rclone + panel aktarımı, adres `127.0.0.1:8765`, `web.token`); E2b `steward status` (`steward_cmd_e3.rs`, 13 senaryo parite; uzak proje varsa komut Python'a; freshness Rust'ta).
+**Sıradaki:** (1) `-s SID` (`resolve_sid`) tüm salt okur komutlarda; (2) `chat_backup` READY kararı copsdev'de (gerçek panelle elle deneme gerekir: `PanelTransport` yalnız sahte sunucuda sınandı; `PANEL_ADDR` sabit 8765, ön sunucu kapalıyken Python orada); (3) `ucli-push`, `cards --refresh` (cops-loopback ile yazılabilir); (4) status'ta uzak proje yolu (uzak sağlık satırı `GET /api/steward/state`, istemci hazır).

@@ -73,7 +73,7 @@ pub fn parse_summary(rest: &[&str]) -> Option<(Option<String>, Option<String>)> 
 }
 
 /// `steward` bloğunda `key` yok ya da dize mi (Python `str(val).strip()` ile Rust ayarı aynı çıksın).
-fn plain_string(settings: &Settings, key: &str) -> bool {
+pub(crate) fn plain_string(settings: &Settings, key: &str) -> bool {
     match settings.get("steward") {
         Some(Json::Object(m)) => matches!(m.get(key), None | Some(Json::Str(_))),
         _ => true,
@@ -120,13 +120,13 @@ pub fn running_in(cfg: &Config, name: &str) -> Option<bool> {
 }
 
 /// serde_json değeri (cops_state `Json` -> `serde_json::Value`, sayılar `i64`/`f64` aralığında: çağıran `unsafe_number`ı eler).
-fn to_value(j: &Json) -> Option<Value> {
+pub(crate) fn to_value(j: &Json) -> Option<Value> {
     serde_json::from_str(&j.to_compact()).ok()
 }
 
 /// Soru/fikir listesi: kök dizi değilse boş; kimliği doğru-benzeri olmayan ya da nesne olmayan öğe atlanır; zorunlu alan
 /// eksik/tür uyuşmuyorsa `None`.
-fn records<T: FromDict>(docs: &StateDocs, file: &str) -> Option<Vec<T>> {
+pub(crate) fn records<T: FromDict>(docs: &StateDocs, file: &str) -> Option<Vec<T>> {
     let path = store::root(docs, "default").join(file);
     let doc = store::load(docs, &path)?;
     if doc.as_ref().is_some_and(store::unsafe_number) {
