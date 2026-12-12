@@ -527,6 +527,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-loopback"
+version = "0.1.0"
+dependencies = [
+ "cops-periodic",
+ "cops-proxy",
+ "cops-tmux",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-metrics"
 version = "0.1.0"
 dependencies = [
@@ -728,6 +740,7 @@ dependencies = [
  "cops-ep-steward",
  "cops-ep-term",
  "cops-hosts",
+ "cops-loopback",
  "cops-metrics",
  "cops-parity",
  "cops-periodic",
