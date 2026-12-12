@@ -270,6 +270,25 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             code
         }
+        Simple::Steward(sa) => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            // paketlenmiş persona yalnız override boşken çözülür (`routing show` ile aynı kalıp)
+            let bundled = || {
+                let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
+                Some(
+                    std::fs::canonicalize(py.py_dir()?)
+                        .ok()?
+                        .join("claudeops/data/steward.md"),
+                )
+            };
+            let text =
+                cops_cli::steward_cmd::run(sa, &roots.claudeops_dir, &bundled, now).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            0
+        }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
             match config_cmd::run(&p, &mut buf).ok()? {
