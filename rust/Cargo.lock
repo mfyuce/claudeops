@@ -458,6 +458,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-v1"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-agents",
+ "cops-ep-state",
+ "cops-providers",
+ "cops-state",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-hosts"
 version = "0.1.0"
 dependencies = [
@@ -648,6 +659,13 @@ dependencies = [
  "regex",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "cops-turns"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
 ]
 
 [[package]]
