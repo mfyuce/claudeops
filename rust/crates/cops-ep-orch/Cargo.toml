@@ -11,6 +11,7 @@ cops-state = { path = "../cops-state" }
 cops-orch-store = { path = "../cops-orch-store" }
 cops-ep-agents = { path = "../cops-ep-agents" }
 cops-orch-core = { path = "../cops-orch-core" }
+libc = "0.2"
 
 [dev-dependencies]
 serde_json = "1"

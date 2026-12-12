@@ -323,6 +323,7 @@ dependencies = [
  "cops-orch-core",
  "cops-orch-store",
  "cops-state",
+ "libc",
  "serde_json",
 ]
 

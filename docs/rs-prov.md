@@ -4351,6 +4351,10 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Parite: gerçek `http_start` (sahte `_eligible_index`/`_run_thread`/saat/kimlik), ~50 senaryo: yanıt baytı + kaydedilen koşu DOSYASI bayt eşit (rol/ad/üçlü çakışma/uzak host/boş task/yinelenen başlatma durum çeşitleri/bekleyen koşu). Katılımcı nesne değilse Python `AttributeError` = Rust 500.
 - Sıradaki (C3b): istem kurucuları `_inline_or_file`/`_write_private` (>4000 karakter dosya, 0600, O_EXCL|O_NOFOLLOW), sonra `_run_turn`/`_one_worker`/`_run_decider`/`_run_thread` (`cops-turns` + `PaneTurnIo` + `OrchState::begin_wait/end_wait`); uzak katılımcı `_wait_for_reply_remote` en sonda.
 
+## 12 Ara (devamı 25): `cops-ep-orch` C3b istem kurucuları (`dispatch.rs`), yalnız hazırlık
+- `write_private` (0600, tmp `O_EXCL|O_NOFOLLOW` + rename), `inline_or_file`, `build_dispatch_prompt`/`build_brief_dispatch`/`build_decider_dispatch` (gövde >4000 KARAKTER ise tam metin `<koşu dizini>/{task,brief_task,decider_bundle}.md`, enjekte edilen: baş 2000 karakter + işaretçi + sözleşme kuyruğu). Parite: gerçek `web_orch._build_*` 12 senaryo (unicode, sınır 3990/4500, geçersiz kimlik `../x`/`a/b`/boş = hata), enjekte metin + dosya içeriği + mod 0600 eşit (kök yolu normalize).
+- Sıradaki: `_run_turn`/`_one_worker`/`_run_decider`/`_run_thread` (koşucu), `PaneTurnIo`ya `push_check` (OrchState `pushed`) gerek: şimdilik `push_check` hep None.
+
 # SON DEVİR (12 Ara 2026, rs-prov, dalga 3; bağlam ~250K) — yeni oturum YALNIZ bu bölümü okusun
 **Durum:** commit'li iş `rs/prov` son commit'e kadar iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işim YOK. `~/.cargo-target/rs-prov` her commit sonrası `cargo clean`. Hiçbir anahtar açılmadı, copsd bağı/rota yok, canlıya dokunulmadı. Birleştirme/anahtar copsdev'de; hazır commit satırı cevap sonuna `copsdev'e hazır: <dal> <sha>`.
 **Bu oturumda biten (hepsi bağsız):** `cops-ep-ucli` checks POST (`fc01f601`, 114 POST vektörü), `cops-turns` (`3c3430e5`, 34 senaryo), `cops-ep-v1` B0 (`9e114f93`) + B2 planlayıcı (bu commit). `rust/Cargo.toml` üye satırları (`cops-turns`, `cops-ep-v1`) birleşmede çakışabilir.

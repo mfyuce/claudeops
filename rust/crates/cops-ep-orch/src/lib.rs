@@ -2,6 +2,7 @@
 //! (`_json_notify(result)` durum vermez); burada da [`Reply::status`] hep 200. `notify`: çağıranın `notify_status_changed`
 //! çağırıp çağırmayacağı (`start`/`cancel`/`draft` evet, `result` hayır).
 
+pub mod dispatch;
 pub mod start;
 
 use cops_ep_agents::Reply;
