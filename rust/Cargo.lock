@@ -510,6 +510,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-orch-core"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "cops-steward-core",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-parity"
 version = "0.1.0"
 dependencies = [

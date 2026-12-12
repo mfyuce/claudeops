@@ -4330,6 +4330,11 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Sınama: kilit testi (aynı ad bekler, farklı ad beklemez); `resolve`/`models`/`wait` sahte `LiveProbe` gerektirdiğinden parite testi YOK (B2 planlayıcı paritesi sürüyor). Bağ yok.
 - Sıradaki: `orch` ailesi (`docs/rs-ep-c6c-rest.md` §C).
 
+## 12 Ara (devamı 21): `cops-orch-core` (`orchestration.py` saf çekirdeği), yalnız kütüphane
+- Yeni crate `cops-orch-core` (üye satırı rust/Cargo.toml sonda: birleşmede çakışabilir; `cops-steward-core::pyc` casefold/splitlines salt okuma bağımlılığı): protokol işaretleri, `build_worker/brief/decider_prompt`, `parse_verdict` (son `COPS-VERDICT:`, 200 karakter), `parse_brief`, `normalize_verdict`, `resolve_outcome` (+decider no-op dalı), `format_worker_bundle`, `build_handoff_message`, `Outcome::to_json` (asdict sırası).
+- Parite: gerçek `claudeops.orchestration`, 15 metin x (verdict, brief), 10 normalize, 3 istem x 3 kurucu, 9 sonuç senaryosu (oy sayımı, çoğunluk, soyutlama, yinelenen ad, decider dalı); hepsi eşit. Bağ yok.
+- Sıradaki (orch): `orch_store` okuyucuları (C0 `runs`/`run`), sonra `draft`/`cancel`/`result` (PushTable), en son `start` + koşucu (cops-turns hazır).
+
 # SON DEVİR (12 Ara 2026, rs-prov, dalga 3; bağlam ~250K) — yeni oturum YALNIZ bu bölümü okusun
 **Durum:** commit'li iş `rs/prov` son commit'e kadar iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işim YOK. `~/.cargo-target/rs-prov` her commit sonrası `cargo clean`. Hiçbir anahtar açılmadı, copsd bağı/rota yok, canlıya dokunulmadı. Birleştirme/anahtar copsdev'de; hazır commit satırı cevap sonuna `copsdev'e hazır: <dal> <sha>`.
 **Bu oturumda biten (hepsi bağsız):** `cops-ep-ucli` checks POST (`fc01f601`, 114 POST vektörü), `cops-turns` (`3c3430e5`, 34 senaryo), `cops-ep-v1` B0 (`9e114f93`) + B2 planlayıcı (bu commit). `rust/Cargo.toml` üye satırları (`cops-turns`, `cops-ep-v1`) birleşmede çakışabilir.
