@@ -1057,3 +1057,7 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 
 ### Gölge sayacı (copsdev, 12 Ara 2026 02:42)
 - Her `claudeops-front` yeniden başlatması 24 sa gözlem sayacını sıfırlar (11 Ara 23:51, 12 Ara 00:23, 00:47, 01:13, 02:42). SON yeniden başlatma: **12 Ara 02:42** (`copsd-ent` çekirdek `283b78f0b2ca`); `front_poller_shadow` dosyası açık (mtime 7 Ara 22:48:57). 24 sa dolum: **13 Ara 02:42** (arada front yeniden başlatılmazsa). 02:42'de `poller-shadow-compare.py` 6 satırda fark 0.
+
+## Canlıya alma 13 Ara 02:54 (copsdev): gölge doğrulaması
+- Front 13 Ara 02:54:49'da yeniden başlatıldı (`copsd-ent 2ea4425c58c3`, çekirdek `9d588d151422`); `front_poller_shadow` dosyası açık (mtime 7 Ara 22:48:57), "poller gölgesi (B3b-1) açık" ve `/api/poller-shadow` kayıtlı, panik yok, HTTP 401.
+- `scripts/poller-shadow-compare.py` 02:56: yuhem (17/4/2) ve ulak_31 (25/2/0) ok=True, sessions/closed/retired python=rust, fark 0, `restarts: 0`. Önceki gözlem (7 Ara'dan 13 Ara 02:42'ye kesintisiz, 24 sa koşulu 02:42'de dolmuştu) temiz; bu restart sayacı yeniden sıfırladı (yeni 24 sa dolumu: 14 Ara 02:54).
