@@ -3,6 +3,7 @@
 //! burada çağıran verir (parite testinde sabitlenir).
 
 pub mod chat;
+pub mod real_turn;
 pub use cops_ep_agents::Reply;
 use cops_providers::pyjson::Py;
 use cops_state::pycompat::strip;
