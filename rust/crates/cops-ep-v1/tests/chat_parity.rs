@@ -1,0 +1,285 @@
+//! Kehanet: gerçek `web._v1_chat_completion` (sahte çözüm/sağlayıcı/tmux/turns/kimlik/saat).
+
+use cops_ep_state::pyjson::dumps;
+use cops_ep_v1::chat::{chat_completion, Out, Sess, V1Host};
+use cops_providers::pyjson::Py;
+use cops_state::Json;
+use serde_json::{json, Value};
+use std::cell::RefCell;
+use std::io::Write;
+use std::process::{Command, Stdio};
+
+const PROBE: &str = r#"
+import json, sys, types
+from unittest import mock
+from claudeops.commands import web
+sc = json.loads(sys.stdin.read())
+out = []
+for c in sc:
+    calls = []
+    class P:
+        def has_conversation(self): calls.append("has"); return c["has"]
+        def last_exchange(self, cwd, sid): calls.append("base"); return {"a": 1} if c["base"] else None
+        def snapshot_for_live_sid(self, cwd): calls.append("snap"); return "SNAP"
+        def prepare_input(self, t): return "P:" + t
+        def input_settle_delay(self): return 0.1
+    s = types.SimpleNamespace(name="sess", cli="claude", cwd="/w", sid=c["sid"])
+    def resolve(m, lang=None):
+        calls.append("resolve:" + m + ":" + str(lang))
+        return (None, {"error": c["err"]}) if c["err"] is not None else (s, None)
+    def send(name, text, settle_delay=None):
+        calls.append("send:%s:%s:%s" % (name, text, settle_delay)); return c["send"]
+    def wait(s_, p, b, snap):
+        calls.append("wait:%s:%s" % (b, snap)); return c["reply"]
+    with mock.patch.object(web, "_term_resolve", resolve), mock.patch.object(web, "get_provider", lambda cli: P()), \
+         mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web.turns, "wait_for_reply", wait), \
+         mock.patch.object(web, "diag_log", lambda *a, **k: None), mock.patch.object(web.secrets, "token_hex", lambda n: "cd" * n), \
+         mock.patch.object(web.time, "time", lambda: 1700000001.5):
+        b, st = web._v1_chat_completion(c["data"])
+    out.append({"b": json.dumps(b), "s": st, "calls": calls})
+print(json.dumps(out))
+"#;
+
+struct H<'a> {
+    c: &'a Value,
+    calls: RefCell<Vec<String>>,
+}
+
+impl V1Host for H<'_> {
+    type Exchange = ();
+    type Snap = ();
+    fn resolve(&self, m: &str) -> Result<Sess, String> {
+        self.calls.borrow_mut().push(format!("resolve:{m}:en"));
+        match self.c["err"].as_str() {
+            Some(e) => Err(e.to_string()),
+            None => Ok(Sess {
+                name: "sess".into(),
+                sid: self.c["sid"].as_str().map(String::from),
+            }),
+        }
+    }
+    fn has_conversation(&self, _: &Sess) -> bool {
+        self.calls.borrow_mut().push("has".into());
+        self.c["has"].as_bool().unwrap()
+    }
+    fn baseline(&self, _: &Sess) -> Option<()> {
+        self.calls.borrow_mut().push("base".into());
+        self.c["base"].as_bool().unwrap().then_some(())
+    }
+    fn snapshot(&self, _: &Sess) {
+        self.calls.borrow_mut().push("snap".into());
+    }
+    fn send(&self, s: &Sess, text: &str) -> bool {
+        self.calls
+            .borrow_mut()
+            .push(format!("send:{}:P:{text}:0.1", s.name));
+        self.c["send"].as_bool().unwrap()
+    }
+    fn wait(&self, _: &Sess, _: &(), snap: Option<&()>) -> Option<String> {
+        self.calls.borrow_mut().push(format!(
+            "wait:{{'a': 1}}:{}",
+            if snap.is_some() { "SNAP" } else { "None" }
+        ));
+        self.c["reply"].as_str().map(String::from)
+    }
+    fn lock(&self, _: &str) -> Box<dyn std::any::Any> {
+        Box::new(())
+    }
+    fn new_id(&self) -> String {
+        format!("chatcmpl-{}", "cd".repeat(12))
+    }
+    fn now(&self) -> i64 {
+        1700000001
+    }
+}
+
+#[test]
+fn chat_completion_matches_python() {
+    let good = json!([{"role": "user", "content": " selam çş "}]);
+    let mk = |data: Value,
+              err: Value,
+              has: bool,
+              base: bool,
+              sid: Value,
+              send: bool,
+              reply: Value| {
+        json!({"data": data, "err": err, "has": has, "base": base, "sid": sid, "send": send, "reply": reply})
+    };
+    let d = |extra: Value| {
+        let mut o = json!({"model": " sess ", "messages": good});
+        for (k, v) in extra.as_object().unwrap() {
+            o[k] = v.clone();
+        }
+        o
+    };
+    let sc = vec![
+        mk(
+            json!([1]),
+            json!(null),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!("r"),
+        ),
+        mk(
+            d(json!({})),
+            json!(null),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!("yanıt çş"),
+        ),
+        mk(
+            d(json!({"stream": true})),
+            json!(null),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!("yanıt"),
+        ),
+        mk(
+            d(json!({})),
+            json!(null),
+            true,
+            true,
+            json!(null),
+            true,
+            json!("yanıt"),
+        ),
+        mk(
+            d(json!({})),
+            json!("not found"),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!("r"),
+        ),
+        mk(
+            d(json!({})),
+            json!(""),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!("r"),
+        ),
+        mk(
+            d(json!({})),
+            json!(null),
+            false,
+            true,
+            json!("S"),
+            true,
+            json!("r"),
+        ),
+        mk(
+            d(json!({})),
+            json!(null),
+            true,
+            false,
+            json!("S"),
+            true,
+            json!("r"),
+        ),
+        mk(
+            d(json!({})),
+            json!(null),
+            true,
+            true,
+            json!(null),
+            false,
+            json!("r"),
+        ),
+        mk(
+            d(json!({})),
+            json!(null),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!(null),
+        ),
+        mk(
+            d(json!({"messages": []})),
+            json!(null),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!("r"),
+        ),
+        mk(
+            d(json!({"model": ""})),
+            json!(null),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!("r"),
+        ),
+        mk(
+            d(json!({})),
+            json!(null),
+            true,
+            true,
+            json!("S"),
+            true,
+            json!(""),
+        ),
+    ];
+    let py = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../py")
+        .canonicalize()
+        .unwrap();
+    let mut child = Command::new("python3")
+        .args([
+            "-B",
+            "-c",
+            &format!("import sys\nsys.path.insert(0, sys.argv[1])\n{PROBE}"),
+        ])
+        .arg(py)
+        .env("CLAUDEOPS_EXTENSIONS", "")
+        .env(
+            "CLAUDEOPS_DIR",
+            std::env::temp_dir().join("cops-ep-v1-chat-parity"),
+        )
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .unwrap();
+    child
+        .stdin
+        .take()
+        .unwrap()
+        .write_all(Value::Array(sc.clone()).to_string().as_bytes())
+        .unwrap();
+    let o = child.wait_with_output().unwrap();
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
+    let want: Vec<Value> = serde_json::from_slice(&o.stdout).unwrap();
+    let mut bad = Vec::new();
+    for (i, c) in sc.iter().enumerate() {
+        let h = H {
+            c,
+            calls: RefCell::new(vec![]),
+        };
+        let data = Py::parse(&c["data"].to_string()).unwrap();
+        let (body, status) = match chat_completion(&h, &data) {
+            Out::Json(r) => (dumps(&r.body), r.status),
+            Out::Stream(v) => (dumps(&Json::Array(v)), 200),
+        };
+        let got = json!({"b": body, "s": status, "calls": *h.calls.borrow()});
+        if got != want[i] {
+            bad.push(format!("#{i}:\n  rust   {got}\n  python {}", want[i]));
+        }
+    }
+    assert!(bad.is_empty(), "{}", bad.join("\n"));
+}

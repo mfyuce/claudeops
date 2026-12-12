@@ -2,6 +2,7 @@
 //! `_v1_chat_completion` doğrulama dalları ve `_v1_stream_chunks`/`_sse_chunks`. Kimlik ve zaman Python'da rastgele/saat;
 //! burada çağıran verir (parite testinde sabitlenir).
 
+pub mod chat;
 pub use cops_ep_agents::Reply;
 use cops_providers::pyjson::Py;
 use cops_state::pycompat::strip;

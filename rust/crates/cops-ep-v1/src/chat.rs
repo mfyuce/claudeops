@@ -1,0 +1,84 @@
+//! `_v1_chat_completion` planlayıcısı (B2): doğrulama, oturum çözümü, baseline, gönderim, bekleme, yanıt kurma. Dış dünya
+//! [`V1Host`]ta (gerçek uygulama sonraki dilim: cops-ep-term çözümü + cops-tmux gönderim + `cops-turns`). Bağ yok.
+
+use crate::{
+    completion, no_conversation, parse_request, reply_timeout, resolve_failed, send_failed,
+    stream_chunks, transcript_unreadable, Reply,
+};
+use cops_providers::pyjson::Py;
+use cops_state::Json;
+
+/// Çözülmüş oturum (`Session`in kullanılan alanları).
+#[derive(Debug, Clone)]
+pub struct Sess {
+    pub name: String,
+    pub sid: Option<String>,
+}
+
+pub trait V1Host {
+    /// `provider.last_exchange` değeri.
+    type Exchange;
+    /// `provider.snapshot_for_live_sid` değeri.
+    type Snap;
+    /// `_term_resolve(model, lang="en")`: `Err(err.get("error") or "")`.
+    fn resolve(&self, model: &str) -> Result<Sess, String>;
+    fn has_conversation(&self, s: &Sess) -> bool;
+    /// `provider.last_exchange(s.cwd, s.sid)`; `None` = transkript okunamaz.
+    fn baseline(&self, s: &Sess) -> Option<Self::Exchange>;
+    /// YALNIZ `s.sid` yokken çağrılır.
+    fn snapshot(&self, s: &Sess) -> Self::Snap;
+    /// `tmux_send_keys(name, prepare_input(text), settle_delay=...)`.
+    fn send(&self, s: &Sess, text: &str) -> bool;
+    /// `turns.wait_for_reply(s, provider, baseline, live_snapshot)`.
+    fn wait(
+        &self,
+        s: &Sess,
+        baseline: &Self::Exchange,
+        snap: Option<&Self::Snap>,
+    ) -> Option<String>;
+    /// Oturum başına kilit (düşünce bırakılır).
+    fn lock(&self, name: &str) -> Box<dyn std::any::Any>;
+    /// `"chatcmpl-" + secrets.token_hex(12)`.
+    fn new_id(&self) -> String;
+    /// `int(time.time())`.
+    fn now(&self) -> i64;
+}
+
+/// Sonuç: tek JSON gövde ya da SSE parça dizisi (durum 200).
+#[derive(Debug, Clone)]
+pub enum Out {
+    Json(Reply),
+    Stream(Vec<Json>),
+}
+
+pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
+    let req = match parse_request(data) {
+        Ok(r) => r,
+        Err(rep) => return Out::Json(rep),
+    };
+    let model = req.model;
+    let s = match host.resolve(&model) {
+        Ok(s) => s,
+        Err(e) => return Out::Json(resolve_failed(&e, &model)),
+    };
+    if !host.has_conversation(&s) {
+        return Out::Json(no_conversation(&model));
+    }
+    let _guard = host.lock(&s.name);
+    let Some(baseline) = host.baseline(&s) else {
+        return Out::Json(transcript_unreadable(&model));
+    };
+    let snap = s.sid.is_none().then(|| host.snapshot(&s));
+    if !host.send(&s, &req.user_text) {
+        return Out::Json(send_failed(&s.name));
+    }
+    let Some(reply) = host.wait(&s, &baseline, snap.as_ref()) else {
+        return Out::Json(reply_timeout(&model));
+    };
+    let (id, created) = (host.new_id(), host.now());
+    if req.want_stream {
+        Out::Stream(stream_chunks(&id, created, &model, &reply))
+    } else {
+        Out::Json(completion(&id, created, &model, &reply))
+    }
+}
