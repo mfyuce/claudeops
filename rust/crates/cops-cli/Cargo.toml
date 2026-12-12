@@ -24,6 +24,10 @@ cops-tmux = { path = "../cops-tmux" }
 cops-state = { path = "../cops-state" }
 cops-periodic = { path = "../cops-periodic" }
 cops-review-core = { path = "../cops-review-core" }
+# CLI-2 dilim A (steward salt okur): okuyucular/saf metin işlevleri. UYARI: steward-core serde_json `preserve_order` açar
+# (docs/rs-b0.md R1): `cargo build -p copsd -p cops-cli` birlikte derlenirse copsd özellikli olur; ayrı derleyin.
+cops-ep-steward = { path = "../cops-ep-steward" }
+cops-steward-core = { path = "../cops-steward-core" }
 libc = "0.2"
 serde_json = "1"
 

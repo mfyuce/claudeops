@@ -1,0 +1,503 @@
+//! `cops steward questions|ideas|log|persona|dry-report` (CLI-2 dilim A; Python `commands/steward.py` `cmd_questions`,
+//! `cmd_ideas`, `cmd_log`, `cmd_persona`, `cmd_dry_report`). YALNIZ salt okunur: Rust hiçbir dosya/DB yazmaz.
+//!
+//! Okuyucular Rust çekirdeğinden gelir (`cops-ep-steward` `lists`/`log`/`store`, `cops-steward-core` `report`/`prompts`);
+//! burada yalnız argüman ayrıştırma ve satır biçimleme var.
+//!
+//! Rust'ta: `steward questions [--all]`, `ideas [--all]`, `log [-n N]` (N 1..=500, ASCII rakam), `persona`,
+//! `dry-report [--hours H]` (H = `rakam{1,6}[.rakam{1,6}]`). Değnekçi kimliği YALNIZ `default` (kimlik seçeneği yok).
+//!
+//! Python'a devir (argv aynen; Rust hiçbir şey yazmadan): `-s/--steward` (çoklu değnekçi), `-h/--help`, kısaltmalar,
+//! öteki alt komutlar (yazanlar dahil), `COPS_STEWARD` ya da `CLAUDEOPS_DB_URL` dolu, `settings.json` okunamayan/UTF-8
+//! olmayan/bozuk/nesne olmayan, durum belgesi bozuk/eşlenmemiş vekilli/`i64` dışı sayılı/açılamayan DB/zorunlu alanı eksik
+//! kayıt, alan türü Python'un biçimlemesinden farklı çıkabilecek kayıt (kimlik/ad/metin dize değil, `options` dizi ya da
+//! öğeleri dize değil, `ts` dize değil, `event` dize değil...), 1e12'den büyük zaman damgası, 64 MiB'den büyük günlük,
+//! UTF-8 olmayan paketlenmiş persona dosyası.
+
+use crate::steward_cmd_b as steward_b;
+use crate::steward_cmd_e as steward_e;
+use cops_ep_steward::{lists, log as steward_log, store};
+use cops_state::{Json, Map, StateDir, StateDocs};
+use cops_steward_core::{prompts, report};
+use std::path::{Path, PathBuf};
+
+#[derive(Debug, Clone, PartialEq)]
+pub enum StewardArgs {
+    Questions {
+        all: bool,
+    },
+    Ideas {
+        all: bool,
+    },
+    Log {
+        n: usize,
+    },
+    Persona,
+    DryReport {
+        hours: f64,
+    },
+    /// Dilim B: `list`, `projects [--phase X]`, `cards [NAME]`, `quota status`.
+    List,
+    Projects {
+        phase: Option<String>,
+    },
+    Cards {
+        name: Option<String>,
+    },
+    QuotaStatus,
+    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L]`.
+    Brain,
+    Summary {
+        date: Option<String>,
+        lang: Option<String>,
+    },
+}
+
+/// Python `DRY_REPORT_HOURS`.
+const DRY_HOURS: f64 = 72.0;
+/// Günlük bundan büyükse Python'a (`cops-steward-core` günlüğü belleğe alır).
+const MAX_LOG_BYTES: u64 = 64 * 1024 * 1024;
+
+fn digits(s: &str, max_len: usize) -> bool {
+    !s.is_empty() && s.len() <= max_len && s.bytes().all(|b| b.is_ascii_digit())
+}
+
+/// `rakam{1,6}` ya da `rakam{1,6}.rakam{1,6}`.
+fn plain_hours(s: &str) -> Option<f64> {
+    let ok = match s.split_once('.') {
+        None => digits(s, 6),
+        Some((a, b)) => digits(a, 6) && digits(b, 6),
+    };
+    if ok {
+        s.parse().ok()
+    } else {
+        None
+    }
+}
+
+/// `args`: `steward`den SONRAKİ argümanlar. `None` = Python'a.
+pub fn parse(args: &[String]) -> Option<StewardArgs> {
+    let a: Vec<&str> = args.iter().map(String::as_str).collect();
+    match a.as_slice() {
+        ["questions"] => Some(StewardArgs::Questions { all: false }),
+        ["questions", "--all"] => Some(StewardArgs::Questions { all: true }),
+        ["ideas"] => Some(StewardArgs::Ideas { all: false }),
+        ["ideas", "--all"] => Some(StewardArgs::Ideas { all: true }),
+        ["log"] => Some(StewardArgs::Log { n: 50 }),
+        ["log", "-n", v] if digits(v, 3) => {
+            let n: usize = v.parse().ok()?;
+            (1..=500).contains(&n).then_some(StewardArgs::Log { n })
+        }
+        ["persona"] => Some(StewardArgs::Persona),
+        ["dry-report"] => Some(StewardArgs::DryReport { hours: DRY_HOURS }),
+        ["dry-report", "--hours", v] => {
+            plain_hours(v).map(|hours| StewardArgs::DryReport { hours })
+        }
+        ["list"] => Some(StewardArgs::List),
+        ["projects"] => Some(StewardArgs::Projects { phase: None }),
+        ["projects", "--phase", v] if steward_b::PHASES.contains(v) => {
+            Some(StewardArgs::Projects {
+                phase: Some((*v).to_string()),
+            })
+        }
+        ["cards"] => Some(StewardArgs::Cards { name: None }),
+        ["cards", n] if steward_b::valid_name(n) => Some(StewardArgs::Cards {
+            name: Some((*n).to_string()),
+        }),
+        ["quota", "status"] => Some(StewardArgs::QuotaStatus),
+        ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
+        ["summary", rest @ ..] => {
+            steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
+        }
+        _ => None,
+    }
+}
+
+/// Python `_ago`.
+pub(crate) fn ago(ts: f64, now: f64) -> String {
+    if ts == 0.0 {
+        return "-".into();
+    }
+    #[allow(clippy::cast_possible_truncation)]
+    let d = ((now - ts) as i64).max(0);
+    if d >= 86400 {
+        format!("{}g", d / 86400)
+    } else if d >= 3600 {
+        format!("{}s", d / 3600)
+    } else if d >= 60 {
+        format!("{}dk", d / 60)
+    } else {
+        format!("{d}sn")
+    }
+}
+
+/// `created_at` gibi zaman damgası: yalnız makul büyüklükte `Int`/`Float` (bool, büyük, sonlu olmayan = devir).
+fn stamp(v: Option<&Json>) -> Option<f64> {
+    #[allow(clippy::cast_precision_loss)]
+    let f = match v? {
+        Json::Int(i) => *i as f64,
+        Json::Float(f) if f.is_finite() => *f,
+        _ => return None,
+    };
+    (f.abs() <= 1e12).then_some(f)
+}
+
+fn text<'a>(row: &'a Map, key: &str) -> Option<&'a str> {
+    row.get(key).and_then(Json::as_str)
+}
+
+/// `x or '-'`: yanlış-benzeri her değer `-`, doğru-benzeri dize kendisi, başka tür devir.
+fn or_dash(v: Option<&Json>) -> Option<String> {
+    match v {
+        None => Some("-".into()),
+        Some(j) if !j.truthy() => Some("-".into()),
+        Some(Json::Str(s)) => Some(s.clone()),
+        Some(_) => None,
+    }
+}
+
+/// `{s:<w}` (Python genişliği kod noktası sayar).
+pub(crate) fn pad(s: &str, w: usize) -> String {
+    let n = s.chars().count();
+    format!("{s}{}", " ".repeat(w.saturating_sub(n)))
+}
+
+fn rows_of(j: Json, key: &str) -> Option<Vec<Map>> {
+    let Json::Object(mut m) = j else { return None };
+    let Some(Json::Array(a)) = m.shift_remove(key) else {
+        return None;
+    };
+    a.into_iter()
+        .map(|r| match r {
+            Json::Object(o) => Some(o),
+            _ => None,
+        })
+        .collect()
+}
+
+fn questions_text(rows: &[Map], now: f64) -> Option<String> {
+    if rows.is_empty() {
+        return Some("soru yok\n".into());
+    }
+    let mut out = String::new();
+    for q in rows {
+        let status = text(q, "status")?;
+        let delivered = q.get("delivered_at").is_some_and(Json::truthy);
+        let mark = if status == "open" {
+            "?"
+        } else if delivered {
+            "✓"
+        } else {
+            "…"
+        };
+        let pending = if status == "open" || delivered {
+            ""
+        } else {
+            "  [teslim bekliyor]"
+        };
+        let created = stamp(q.get("created_at"))?;
+        out.push_str(&format!(
+            "{mark} [{}] {} ({}): {}{pending}\n",
+            text(q, "id")?,
+            or_dash(q.get("project"))?,
+            ago(created, now),
+            text(q, "text")?,
+        ));
+        if q.get("options").is_some_and(Json::truthy) {
+            let Some(Json::Array(opts)) = q.get("options") else {
+                return None;
+            };
+            let mut parts = Vec::new();
+            for (i, o) in opts.iter().enumerate() {
+                parts.push(format!("{}) {}", i + 1, o.as_str()?));
+            }
+            out.push_str(&format!("    {}\n", parts.join("  ")));
+        }
+        if let Some(a) = q.get("answer").filter(|a| a.truthy()) {
+            out.push_str(&format!("    → {}\n", a.as_str()?));
+        }
+    }
+    Some(out)
+}
+
+fn ideas_text(rows: &[Map]) -> Option<String> {
+    if rows.is_empty() {
+        return Some("fikir yok\n".into());
+    }
+    let mut out = String::new();
+    for i in rows {
+        let body: String = text(i, "text")?.chars().take(140).collect();
+        out.push_str(&format!(
+            "[{}] {} {} {body}",
+            text(i, "id")?,
+            pad(text(i, "status")?, 7),
+            pad(&or_dash(i.get("project"))?, 16),
+        ));
+        if let Some(r) = i.get("reason").filter(|r| r.truthy()) {
+            out.push_str(&format!("  (neden: {})", r.as_str()?));
+        }
+        out.push('\n');
+    }
+    Some(out)
+}
+
+fn log_text(entries: &[Json]) -> Option<String> {
+    let mut out = String::new();
+    for e in entries {
+        let Json::Object(m) = e else { return None };
+        let ts = match m.get("ts") {
+            None => "None",
+            Some(Json::Str(s)) => s.as_str(),
+            Some(_) => return None,
+        };
+        let ev = text(m, "event")?;
+        let mut rest = m.clone();
+        rest.shift_remove("ts");
+        rest.shift_remove("event");
+        out.push_str(&format!(
+            "{ts}  {} {}\n",
+            pad(ev, 16),
+            Json::Object(rest).to_compact()
+        ));
+    }
+    Some(out)
+}
+
+/// Python metin kipi: `\r\n` ve tek `\r` -> `\n`.
+fn universal_newlines(s: &str) -> String {
+    s.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+/// `log.jsonl[.1]` ham bayt; yok/okunamaz = `None` (Python `OSError` -> atla); çok büyük = `Err`.
+fn read_log(path: &Path) -> Result<Option<Vec<u8>>, &'static str> {
+    match std::fs::metadata(path) {
+        Ok(m) if m.is_file() && m.len() > MAX_LOG_BYTES => Err("günlük çok büyük"),
+        Ok(m) if m.is_file() => Ok(std::fs::read(path).ok()),
+        _ => Ok(None),
+    }
+}
+
+/// `Err` = Python'a devret. `bundled_persona`: Python `steward.BUNDLED_PERSONA` yolu (yalnız override boşsa çağrılır; `None` = devir). `now`: epoch saniye.
+pub fn run(
+    a: &StewardArgs,
+    claudeops_dir: &str,
+    bundled_persona: &dyn Fn() -> Option<PathBuf>,
+    brain_running: &dyn Fn(&str) -> Option<bool>,
+    now: f64,
+) -> Result<(String, i32), &'static str> {
+    if std::env::var_os("COPS_STEWARD").is_some_and(|v| !v.is_empty()) {
+        return Err("COPS_STEWARD dolu");
+    }
+    if std::env::var_os("CLAUDEOPS_DB_URL").is_some_and(|v| !v.is_empty()) {
+        return Err("CLAUDEOPS_DB_URL dolu");
+    }
+    let docs = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
+    let settings = store::settings(&docs).ok_or("settings.json okunamadı/bozuk")?;
+    let docs_ref = &docs;
+    let other = |r: Option<(String, i32)>| r.ok_or("dilim B: Rust'ın biçimlemediği belge/alan");
+    match a {
+        StewardArgs::List => return other(steward_b::list(docs_ref, &settings).map(|t| (t, 0))),
+        StewardArgs::Projects { phase } => {
+            return other(steward_b::projects(docs_ref, phase.as_deref(), now).map(|t| (t, 0)))
+        }
+        StewardArgs::Cards { name } => {
+            return other(steward_b::cards(docs_ref, name.as_deref(), now))
+        }
+        StewardArgs::QuotaStatus => {
+            return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
+        }
+        StewardArgs::Brain => {
+            return other(steward_e::brain_status(&settings, brain_running).map(|t| (t, 0)))
+        }
+        StewardArgs::Summary { date, lang } => {
+            let today;
+            let date = match date {
+                Some(d) => d.as_str(),
+                None => {
+                    today = cops_steward_core::pyc::localtime(now)
+                        .format("%Y-%m-%d")
+                        .to_string();
+                    &today
+                }
+            };
+            return other(
+                steward_e::summary(&docs, &settings, date, lang.as_deref()).map(|t| (t, 0)),
+            );
+        }
+        _ => {}
+    }
+    run_a(a, &docs, &settings, bundled_persona, now).map(|t| (t, 0))
+}
+
+fn run_a(
+    a: &StewardArgs,
+    docs: &StateDocs,
+    settings: &cops_state::settings::Settings,
+    bundled_persona: &dyn Fn() -> Option<PathBuf>,
+    now: f64,
+) -> Result<String, &'static str> {
+    match a {
+        StewardArgs::List
+        | StewardArgs::Projects { .. }
+        | StewardArgs::Cards { .. }
+        | StewardArgs::QuotaStatus => Err("dilim B"),
+        StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
+        StewardArgs::Questions { all } => {
+            let q = if *all { "status=all" } else { "status=open" };
+            let j = lists::questions(docs, q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
+            let rows = rows_of(j, "questions").ok_or("soru listesi biçimi")?;
+            questions_text(&rows, now).ok_or("soru alanı Rust'ın biçimlemediği türde")
+        }
+        StewardArgs::Ideas { all } => {
+            let q = if *all { "status=all" } else { "status=new" };
+            let j = lists::ideas(docs, q).ok_or("fikir belgesi Rust'ın okuyamadığı durumda")?;
+            let rows = rows_of(j, "ideas").ok_or("fikir listesi biçimi")?;
+            ideas_text(&rows).ok_or("fikir alanı Rust'ın biçimlemediği türde")
+        }
+        StewardArgs::Log { n } => {
+            let j = steward_log::answer(docs, &format!("n={n}"))
+                .ok_or("günlük Rust'ın okuyamadığı durumda")?;
+            let Json::Object(mut m) = j else {
+                return Err("günlük biçimi");
+            };
+            let Some(Json::Array(entries)) = m.shift_remove("entries") else {
+                return Err("günlük biçimi");
+            };
+            log_text(&entries).ok_or("günlük alanı Rust'ın biçimlemediği türde")
+        }
+        StewardArgs::Persona => {
+            // `str(load_settings().get("steward_persona_text") or "")`
+            let shared = match settings.get("steward_persona_text") {
+                None => String::new(),
+                Some(Json::Str(s)) => s.clone(),
+                Some(v) if !v.truthy() => String::new(),
+                Some(_) => return Err("metin olmayan steward_persona_text"),
+            };
+            let bundled_ok = std::cell::Cell::new(true);
+            let out = prompts::persona_text(&shared, &|| {
+                let Some(path) = bundled_persona() else {
+                    bundled_ok.set(false);
+                    return None;
+                };
+                match std::fs::read(path) {
+                    Ok(b) => match String::from_utf8(b) {
+                        Ok(s) => Some(universal_newlines(&s)),
+                        Err(_) => {
+                            bundled_ok.set(false);
+                            None
+                        }
+                    },
+                    Err(_) => None, // OSError -> ""
+                }
+            });
+            if !bundled_ok.get() {
+                return Err("paketlenmiş persona çözülemedi ya da UTF-8 değil");
+            }
+            Ok(format!("{out}\n"))
+        }
+        StewardArgs::DryReport { hours } => {
+            let root = store::root(docs, "default");
+            let rotated = read_log(&root.join("log.jsonl.1"))?;
+            let current = read_log(&root.join("log.jsonl"))?;
+            let rep = report::dry_report(&[rotated.as_deref(), current.as_deref()], *hours, now);
+            let cfg = settings
+                .steward_config("default")
+                .map_err(|_| "değnekçi yapılandırması")?;
+            report::dry_report_text(&rep, *hours, cfg.str_of("lang")).map_err(|_| "rapor değeri")
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn p(a: &[&str]) -> Option<StewardArgs> {
+        parse(&a.iter().map(|s| s.to_string()).collect::<Vec<_>>())
+    }
+
+    #[test]
+    fn accepted_forms() {
+        assert_eq!(
+            p(&["questions"]),
+            Some(StewardArgs::Questions { all: false })
+        );
+        assert_eq!(
+            p(&["questions", "--all"]),
+            Some(StewardArgs::Questions { all: true })
+        );
+        assert_eq!(
+            p(&["ideas", "--all"]),
+            Some(StewardArgs::Ideas { all: true })
+        );
+        assert_eq!(p(&["log"]), Some(StewardArgs::Log { n: 50 }));
+        assert_eq!(p(&["log", "-n", "007"]), Some(StewardArgs::Log { n: 7 }));
+        assert_eq!(p(&["persona"]), Some(StewardArgs::Persona));
+        assert_eq!(
+            p(&["dry-report"]),
+            Some(StewardArgs::DryReport { hours: 72.0 })
+        );
+        assert_eq!(
+            p(&["dry-report", "--hours", "0.5"]),
+            Some(StewardArgs::DryReport { hours: 0.5 })
+        );
+    }
+
+    #[test]
+    fn everything_else_is_delegated() {
+        for a in [
+            &[][..],
+            &["-s", "iso", "questions"],
+            &["--steward", "iso", "log"],
+            &["questions", "--al"],
+            &["questions", "--all", "x"],
+            &["questions", "-h"],
+            &["log", "-n"],
+            &["log", "-n", "0"],
+            &["log", "-n", "501"],
+            &["log", "-n", "-3"],
+            &["log", "-n", "+3"],
+            &["log", "-n", "5_0"],
+            &["log", "-n5"],
+            &["log", "-n", "٣"],
+            &["log", "--n", "3"],
+            &["dry-report", "--hours", "1e3"],
+            &["dry-report", "--hours", "-1"],
+            &["dry-report", "--hours", ".5"],
+            &["dry-report", "--hours", "5."],
+            &["dry-report", "--hours=5"],
+            &["dry-report", "--hours", "1234567"],
+            &["dry-report", "--hour", "5"],
+            &["persona", "x"],
+            &["answer", "q1", "x"],
+            &["status"],
+            &["summary", "--save"],
+            &["summary", "--date", "2026-02-30"],
+            &["brain", "start"],
+            &["brain", "stop"],
+            &["brain", "--port", "1"],
+            &["brain", "st"],
+            &["exclude-check"],
+            &["idea", "x"],
+            &["directive", "a", "b"],
+        ] {
+            assert_eq!(p(a), None, "{a:?}");
+        }
+    }
+
+    #[test]
+    fn ago_units() {
+        assert_eq!(ago(0.0, 1e9), "-");
+        assert_eq!(ago(1e9 - 5.0, 1e9), "5sn");
+        assert_eq!(ago(1e9 - 90.0, 1e9), "1dk");
+        assert_eq!(ago(1e9 - 7300.0, 1e9), "2s");
+        assert_eq!(ago(1e9 - 200_000.0, 1e9), "2g");
+        assert_eq!(ago(2e9, 1e9), "0sn");
+    }
+
+    #[test]
+    fn padding_counts_code_points() {
+        assert_eq!(pad("şş", 4), "şş  ");
+        assert_eq!(pad("abcdefgh", 4), "abcdefgh");
+    }
+}

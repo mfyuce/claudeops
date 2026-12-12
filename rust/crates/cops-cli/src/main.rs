@@ -236,6 +236,15 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(cops_cli::periodic_cmd::list(&roots.claudeops_dir)?.as_bytes());
             0
         }
+        Simple::Periodic(
+            pa @ (cops_cli::periodic_cmd::PeriodicArgs::Add { .. }
+            | cops_cli::periodic_cmd::PeriodicArgs::Set { .. }
+            | cops_cli::periodic_cmd::PeriodicArgs::Rm(_)),
+        ) => {
+            let (code, o) = cops_cli::periodic_cmd::write_cmd(pa, &roots.claudeops_dir)?;
+            buf.extend_from_slice(o.as_bytes());
+            code
+        }
         Simple::Periodic(pa) => {
             let (code, o, e) = cops_cli::periodic_cmd::run(pa, &roots.claudeops_dir);
             buf.extend_from_slice(o.as_bytes());
@@ -267,6 +276,30 @@ fn run_simple(c: &Simple) -> Option<i32> {
         }
         Simple::Label(la) => {
             let (text, code) = cops_cli::label_cmd::run(la, &roots.claudeops_dir).ok()?;
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
+        Simple::Steward(sa) => {
+            let now = std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .ok()?
+                .as_secs_f64();
+            // paketlenmiş persona yalnız override boşken çözülür (`routing show` ile aynı kalıp)
+            let bundled = || {
+                let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
+                Some(
+                    std::fs::canonicalize(py.py_dir()?)
+                        .ok()?
+                        .join("claudeops/data/steward.md"),
+                )
+            };
+            // yalnız `brain status` çağırır: gerçek `/proc` taraması (salt okunur)
+            let running = |name: &str| {
+                cops_cli::steward_cmd_e::running_in(&cops_procscan::Config::from_env()?, name)
+            };
+            let (text, code) =
+                cops_cli::steward_cmd::run(sa, &roots.claudeops_dir, &bundled, &running, now)
+                    .ok()?;
             buf.extend_from_slice(text.as_bytes());
             code
         }

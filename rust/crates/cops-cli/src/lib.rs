@@ -25,6 +25,9 @@ pub mod periodic_cmd;
 pub mod pyenv;
 pub mod routing_cmd;
 pub mod selfcmd;
+pub mod steward_cmd;
+pub mod steward_cmd_b;
+pub mod steward_cmd_e;
 pub mod stuck_cmd;
 pub mod ucli_cost_cmd;
 pub mod usage_cmd;
@@ -73,6 +76,8 @@ pub enum Simple {
     CleanupBackups(i64),
     /// `label`, `label NAME`, `label --find X`, `label defs` (CLI-2; yazan kipler Python'da)
     Label(label_cmd::LabelArgs),
+    /// `steward questions|ideas|log|persona|dry-report` (CLI-2 dilim A; yazan/kimlikli kipler Python'da)
+    Steward(steward_cmd::StewardArgs),
 }
 
 /// `args`: program adından SONRAKİ argümanlar.
@@ -188,6 +193,16 @@ pub fn route(args: &[OsString]) -> Route {
                 None => Route::Delegate("label: yazan kip ya da Rust'un bilmediği argüman biçimi"),
             }
         }
+        Some("steward") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| steward_cmd::parse(&v)) {
+                Some(s) => Route::Simple(Simple::Steward(s)),
+                None => Route::Delegate("steward: Rust'un bilmediği alt komut/argüman biçimi"),
+            }
+        }
         Some("routing") if args.len() == 2 && args[1] == "show" => {
             Route::Simple(Simple::RoutingShow)
         }
@@ -230,6 +245,19 @@ mod tests {
         assert!(matches!(
             r(&["cleanup-backups", "--keep=2"]),
             Route::Simple(Simple::CleanupBackups(2))
+        ));
+        assert!(matches!(
+            r(&["steward", "questions", "--all"]),
+            Route::Simple(Simple::Steward(_))
+        ));
+        assert!(matches!(
+            r(&["steward", "-s", "iso", "questions"]),
+            Route::Delegate(_)
+        ));
+        assert!(matches!(r(&["steward"]), Route::Delegate(_)));
+        assert!(matches!(
+            r(&["steward", "answer", "q", "x"]),
+            Route::Delegate(_)
         ));
         assert!(matches!(
             r(&["cleanup-backups", "--apply"]),

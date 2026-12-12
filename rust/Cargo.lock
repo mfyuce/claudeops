@@ -237,12 +237,14 @@ name = "cops-cli"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-steward",
  "cops-periodic",
  "cops-procscan",
  "cops-providers",
  "cops-proxy",
  "cops-review-core",
  "cops-state",
+ "cops-steward-core",
  "cops-tmux",
  "libc",
  "rusqlite",

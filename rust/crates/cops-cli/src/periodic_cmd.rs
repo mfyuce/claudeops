@@ -22,6 +22,19 @@ pub enum PeriodicArgs {
         job: String,
         apply: bool,
     },
+    /// `add ID [--kind K] ALAN=DEĞER...` (CLI-2 dilim C; YAZAR: `periodic.json`).
+    Add {
+        id: String,
+        kind: String,
+        kv: Vec<String>,
+    },
+    /// `set ID ALAN=DEĞER...` (YAZAR).
+    Set {
+        id: String,
+        kv: Vec<String>,
+    },
+    /// `rm ID` (YAZAR).
+    Rm(String),
 }
 
 /// `None` = Python'a (`list/run/set/add/rm` ve bilinmeyenler).
@@ -42,6 +55,33 @@ pub fn parse(args: &[String]) -> Option<PeriodicArgs> {
                 apply: true,
             })
         }
+        [c, id, rest @ ..] if c == "add" && !id.starts_with('-') => {
+            let (kind, kv) = match rest {
+                [f, k] if f == "--kind" && (k == "command" || k == "prompt") => {
+                    (k.clone(), &rest[2..])
+                }
+                _ => ("command".to_string(), rest),
+            };
+            kv.iter()
+                .all(|a| !a.starts_with('-'))
+                .then(|| PeriodicArgs::Add {
+                    id: id.clone(),
+                    kind,
+                    kv: kv.to_vec(),
+                })
+        }
+        [c, id, kv @ ..]
+            if c == "set"
+                && !id.starts_with('-')
+                && !kv.is_empty()
+                && kv.iter().all(|a| !a.starts_with('-')) =>
+        {
+            Some(PeriodicArgs::Set {
+                id: id.clone(),
+                kv: kv.to_vec(),
+            })
+        }
+        [c, id] if c == "rm" && !id.starts_with('-') => Some(PeriodicArgs::Rm(id.clone())),
         _ => None,
     }
 }
@@ -57,6 +97,11 @@ pub fn run(a: &PeriodicArgs, claudeops_dir: &str) -> (i32, String, String) {
     match a {
         // `list` main'de `list()` ile (Python'a devir seçeneği); buraya gelmez.
         PeriodicArgs::List => (1, String::new(), "list: Rust yolu main'de\n".into()),
+        PeriodicArgs::Add { .. } | PeriodicArgs::Set { .. } | PeriodicArgs::Rm(_) => (
+            1,
+            String::new(),
+            "yazan kipler main'de (write_cmd)\n".into(),
+        ),
         PeriodicArgs::Owners => match st.owners() {
             Ok(o) if o.is_empty() => (
                 0,
@@ -243,6 +288,179 @@ fn pad(s: &str, n: usize) -> String {
     }
 }
 
+use cops_periodic::config::{self, Fail, Owners};
+use cops_periodic::handover::{config_path, read_raw, write_raw};
+use cops_state::json::{Json, Map};
+use cops_state::{fsutil::FileLock, StateDir as Sd};
+
+/// `periodic.json` yazan kipler (Python `periodic_cmd.run` add/set/rm). `None` = Python'a devret; o yolda DOSYAYA yazılmaz.
+/// Python ile aynı `periodic.json.lock` flock'u altında oku-değiştir-yaz; yazım tmp+fsync+rename 0600.
+pub fn write_cmd(a: &PeriodicArgs, claudeops_dir: &str) -> Option<(i32, String)> {
+    let dir = Sd::at(Path::new(claudeops_dir));
+    match a {
+        PeriodicArgs::Add { id, kind, kv } => {
+            let mut f = match kv_parse(kv) {
+                Kv::Pass => return None,
+                Kv::Err(m) => return Some(hata(&m)),
+                Kv::Ok(m) => m,
+            };
+            f.insert("kind".into(), Json::Str(kind.clone()));
+            locked(&dir, |raw| match config::add_custom(raw, id, &f) {
+                Ok(cfg) => Step::Wrote(0, Json::Object(cfg).to_indented() + "\n"),
+                Err(e) => fail(&e),
+            })
+        }
+        PeriodicArgs::Set { id, kv } => {
+            let p = match kv_parse(kv) {
+                Kv::Pass => return None,
+                Kv::Err(m) => return Some(hata(&m)),
+                Kv::Ok(m) => m,
+            };
+            // Devirli iş (periodic.db `owner` kaydı): Rust kaydı doğruluk kaynağı; karışma, devret.
+            let dbp = dir.join("periodic.db");
+            if dbp.exists() {
+                let st = cops_periodic::state::State::open(&dbp).ok()?;
+                if !st.owners().ok()?.is_empty() {
+                    return None;
+                }
+            }
+            locked(&dir, |raw| {
+                match config::set_config(raw, &Owners::new(), id, &p) {
+                    Ok(_) => {
+                        let cfg = config::load_config(raw, &Owners::new())
+                            .shift_remove(id)
+                            .unwrap_or_default();
+                        Step::Wrote(0, Json::Object(cfg).to_indented() + "\n")
+                    }
+                    Err(e) => fail(&e),
+                }
+            })
+        }
+        PeriodicArgs::Rm(id) => locked(&dir, |raw| {
+            if config::remove_custom(raw, id) {
+                Step::Wrote(0, "silindi\n".into())
+            } else {
+                Step::Said(1, "yok ya da yerleşik\n".into())
+            }
+        }),
+        _ => None,
+    }
+}
+
+enum Step {
+    /// Dosyayı yaz, sonra bu çıktıyı ver.
+    Wrote(i32, String),
+    /// Yazmadan bu çıktıyı ver.
+    Said(i32, String),
+    /// Kesin bilinmiyor: yazmadan Python'a.
+    Pass,
+}
+
+fn fail(e: &Fail) -> Step {
+    match e.message() {
+        Some(m) => Step::Said(1, format!("hata: {m}\n")),
+        None => Step::Pass,
+    }
+}
+
+fn hata(m: &str) -> (i32, String) {
+    (1, format!("hata: {m}\n"))
+}
+
+fn locked(dir: &Sd, f: impl FnOnce(&mut Map) -> Step) -> Option<(i32, String)> {
+    let lock = FileLock::acquire(&config_path(dir)).ok()?;
+    let mut raw = read_raw(dir).ok()?;
+    let r = match f(&mut raw) {
+        Step::Pass => None,
+        Step::Said(c, o) => Some((c, o)),
+        Step::Wrote(c, o) => write_raw(dir, &raw).ok().map(|()| (c, o)),
+    };
+    drop(lock);
+    r
+}
+
+enum Kv {
+    Ok(Map),
+    Err(String),
+    Pass,
+}
+
+/// Python `_kv`. Python'un nasıl yorumlayacağından emin olunmayan değer (`float()` yazımları, JSON ayrıntıları) `Pass`.
+fn kv_parse(items: &[String]) -> Kv {
+    let mut out = Map::new();
+    for it in items {
+        let Some((k, v)) = it.split_once('=') else {
+            return Kv::Err(format!("ALAN=DEĞER bekleniyordu: {it}"));
+        };
+        if v.starts_with(['{', '[']) {
+            match json_value(v) {
+                Some(j) => out.insert(k.to_string(), j),
+                None => return Kv::Pass,
+            };
+            continue;
+        }
+        if matches!(
+            k,
+            "interval_hours" | "timeout_s" | "max_file_mb" | "max_repo_mb" | "remote_tgz_keep"
+        ) && !v.is_empty()
+        {
+            match num_value(v) {
+                Some(j) => out.insert(k.to_string(), j),
+                None => return Kv::Pass,
+            };
+            continue;
+        }
+        out.insert(k.to_string(), Json::Str(v.to_string()));
+    }
+    Kv::Ok(out)
+}
+
+/// Python: `f=float(v); int(f) if f==int(f) and "." not in v else f`. Yalnız sade ondalık yazımlar (<= 15 hane); gerisi `None`.
+fn num_value(v: &str) -> Option<Json> {
+    let u = v.strip_prefix(['+', '-']).unwrap_or(v);
+    let (ip, fp) = match u.split_once('.') {
+        Some((i, f)) => (i, Some(f)),
+        None => (u, None),
+    };
+    let digits = |s: &str| (1..=15).contains(&s.len()) && s.bytes().all(|b| b.is_ascii_digit());
+    if !digits(ip) || fp.is_some_and(|f| !digits(f)) {
+        return None;
+    }
+    if fp.is_none() {
+        return v.parse::<i64>().ok().map(Json::Int);
+    }
+    let f = v.parse::<f64>().ok()?;
+    if f == 0.0 && v.starts_with('-') {
+        return None; // -0.0
+    }
+    Some(Json::Float(f))
+}
+
+/// Python `json.loads`: yalnız Rust'ın kesin aynı sonucu verdiği biçimler (NaN/Infinity, büyük sayı, yalnız-vekil kaçışı = `None`).
+fn json_value(v: &str) -> Option<Json> {
+    let b = v.as_bytes();
+    for i in 0..b.len().saturating_sub(5) {
+        if b[i] == b'\\'
+            && b[i + 1] == b'u'
+            && matches!(b[i + 2], b'd' | b'D')
+            && matches!(b[i + 3], b'8'..=b'9' | b'a'..=b'f' | b'A'..=b'F')
+        {
+            return None;
+        }
+    }
+    let j = Json::parse(v).ok()?;
+    fn sane(j: &Json) -> bool {
+        match j {
+            Json::BigInt(_) => false,
+            Json::Float(f) => f.is_finite(),
+            Json::Array(a) => a.iter().all(sane),
+            Json::Object(m) => m.values().all(sane),
+            _ => true,
+        }
+    }
+    sane(&j).then_some(j)
+}
+
 fn report(r: Result<(), HandoverError>, ok_msg: String) -> (i32, String, String) {
     match r {
         Ok(()) => (0, ok_msg, String::new()),
@@ -281,7 +499,6 @@ mod tests {
         for a in [
             &["list", "x"][..],
             &["run", "x"],
-            &["set", "a", "b=c"],
             &["handover"],
             &["handover", "-x"],
             &["owners", "x"],
