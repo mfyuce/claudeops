@@ -4361,6 +4361,12 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - Bilinen sınırlar: gerçek `OrchHost` (tmux gönderim, `PaneTurnIo`+push_check, uzak `_wait_for_reply_remote`, `find_sessions` indeksi) YAZILMADI; Python'da `_save_final` hatası iş parçacığını öldürür, burada yutulur; paralel işçilerde tamamlanma sırası yarışlıdır (Python `as_completed` ile aynı), test `max_parallel=1`.
 - Sıradaki: gerçek `OrchHost` (yerel: `RealV1Host` kalıbı + `OrchState::pop_pushed` push_check'i `TurnIo`ya bağla), uzak `_wait_for_reply_remote` portu (O10: 5 hata, 401/403/404 fatal, busy hatada meşgul), sonra `cops-ep-orch` için `start` HTTP bağı (copsd) = copsdev kararı.
 
+## 12 Ara (devamı 27): `cops-ep-orch` uzak bekleme (`remote_wait.rs` = `_wait_for_reply_remote`), yalnız hazırlık
+- `wait_for_reply_remote<I: RemoteIo>`: desenli/desensiz (debounce) iki strateji, 5 ardışık hata vazgeç, kalıcı hata (401/403/404) hemen, iptal uyku öncesi+sonrası, `push_check` önceliği; dış olgular `RemoteIo` (saat, uyku, `exchange` = `_remote_exchange`, `busy_now` = `_remote_busy_now`: hatada MEŞGUL).
+- Parite: gerçek `_wait_for_reply_remote` 15 senaryo (desen/debounce/boş desen/5 hata/hata sonrası sıfırlama/kalıcı hata/push/iptal/zaman aşımı/marker yok): sonuç + çağrı sırası + sahte saat eşit.
+- Bilinen fark: uzak yanıtın `assistant` alanı metin DEĞİLSE Python onu olduğu gibi döndürür (sonra kırılır), Rust boş metin sayar. Gerçek `RemoteIo` (`cops-hosts` proxy_get `/api/term/chat` mode=last + `/api/term/output` + viewport_text) YAZILMADI.
+- Sıradaki: gerçek `OrchHost` (yerel gönderim/bekleme + uzak `RemoteIo`), sonra orch HTTP bağı copsdev'de.
+
 # SON DEVİR (12 Ara 2026, rs-prov, dalga 3; bağlam ~250K) — yeni oturum YALNIZ bu bölümü okusun
 **Durum:** commit'li iş `rs/prov` son commit'e kadar iki remote'ta (origin, gitlab); commit edilmemiş iş YOK, süren alt ajan/arka plan işim YOK. `~/.cargo-target/rs-prov` her commit sonrası `cargo clean`. Hiçbir anahtar açılmadı, copsd bağı/rota yok, canlıya dokunulmadı. Birleştirme/anahtar copsdev'de; hazır commit satırı cevap sonuna `copsdev'e hazır: <dal> <sha>`.
 **Bu oturumda biten (hepsi bağsız):** `cops-ep-ucli` checks POST (`fc01f601`, 114 POST vektörü), `cops-turns` (`3c3430e5`, 34 senaryo), `cops-ep-v1` B0 (`9e114f93`) + B2 planlayıcı (bu commit). `rust/Cargo.toml` üye satırları (`cops-turns`, `cops-ep-v1`) birleşmede çakışabilir.
