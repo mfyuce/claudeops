@@ -19,6 +19,10 @@
 # settings.json `tunnel_watch` ("on" varsayılan, "off" kapatır); her yoklamada yeniden okunur, yani
 # değişiklik tüneli (ve URL'i) yeniden başlatmadan geçerli olur. Ortam: CLAUDEOPS_TUNNEL_WATCH=0 (bekçiyi
 # HİÇ başlatma), _WATCH_INTERVAL (60 sn), _WATCH_FAILS (3), _WATCH_GRACE (90 sn).
+# İKİNCİ ölü hal (2026-12-12 11:10): Cloudflare quick tunnel'ı SİLDİ, alan adı NXDOMAIN olur, yoklama 530 değil
+# 000 verir (sayılmaz) ve cloudflared "Unauthorized: Tunnel not found" döngüsünde canlı kalır. Bekçi bu
+# çalıştırmanın günlük satırlarında "Tunnel not found" sayar; _WATCH_NOTFOUND (3) satıra varınca cloudflared'ı
+# sonlandırır (HTTP kodundan bağımsız; kopuş uyarısı da gider).
 set -u
 TUNNEL_NAME="${CLAUDEOPS_TUNNEL_NAME:-claudeops}"
 PORT="${CLAUDEOPS_PORT:-8765}"
@@ -59,6 +63,7 @@ WATCH="${CLAUDEOPS_TUNNEL_WATCH:-1}"
 WATCH_INTERVAL="${CLAUDEOPS_TUNNEL_WATCH_INTERVAL:-60}"
 WATCH_FAILS="${CLAUDEOPS_TUNNEL_WATCH_FAILS:-3}"
 WATCH_GRACE="${CLAUDEOPS_TUNNEL_WATCH_GRACE:-90}"
+WATCH_NOTFOUND="${CLAUDEOPS_TUNNEL_WATCH_NOTFOUND:-3}"
 # KOPUŞ UYARISI (2026-10-18, kullanıcı: "tunnel gitti ama uyari gelmedi"): ntfy yalnız YENİ URL'de gidiyordu;
 # 07:48-08:32 arası tünel 530/401 arasında gidip gelirken (her 401 art arda sayacı sıfırlıyor, yeniden başlatma
 # hiç tetiklenmedi) telefona hiçbir şey düşmedi. Bekçi artık sayacı DEĞİŞTİRMEDEN ayrıca uyarır: art arda
@@ -170,7 +175,7 @@ print("on" if v is None else str(v).strip().lower())
 # dalgalı DNS'te teşhis gecikmesin); başka her yanıt (401 panel kimlik doğrulaması dahil) sıfırlar.
 # İlk yoklamadan önce WATCH_GRACE sn beklenir (yeni tünelin adresi hemen yayılmayabilir).
 _watch_tunnel() {
-    local url="$1" pid="$2" fails=0 code enabled=1 hist="" flaps last_alert=0 now why
+    local url="$1" pid="$2" startline="${3:-0}" fails=0 code enabled=1 hist="" flaps last_alert=0 now why gone
     sleep "$WATCH_GRACE"
     while kill -0 "$pid" 2>/dev/null; do
         # Anahtar HER turda okunur: Ayarlar'dan değişiklik tüneli yeniden başlatmadan (URL değişmeden) geçerli olur.
@@ -209,6 +214,14 @@ _watch_tunnel() {
                     fails=0
                     ;;
             esac
+            # Silinmiş tünel: yalnız BU çalıştırmanın satırlarında say (log append; eski çalıştırmalar sayılmaz).
+            gone=$(tail -n "+$((startline + 1))" "$LOG_FILE" 2>/dev/null | grep -c 'Tunnel not found' || true)
+            if [ "${gone:-0}" -ge "$WATCH_NOTFOUND" ]; then
+                _notify_down "$url" "Cloudflare tüneli sildi"
+                echo "[run-tunnel] ⚠ sağlık bekçisi: günlükte $gone kez tünel silinmiş (Cloudflare reddi), cloudflared sonlandırılıyor (systemd yeni tünel açacak)"
+                kill "$pid" 2>/dev/null
+                return 0
+            fi
         else
             [ "$enabled" = 1 ] && echo "[run-tunnel] sağlık bekçisi: Ayarlar'dan KAPATILDI (yoklama durdu)"
             enabled=0
@@ -261,6 +274,6 @@ done
 # Bekçi yalnız URL biliniyorsa başlar (yoklanacak adres yok demek). Çift fork (_notify_retry gibi):
 # iş script'ten kopar; cloudflared ölünce `kill -0` döngüyü bitirir.
 if [ -n "${URL:-}" ] && [ "$WATCH" != 0 ] && [ "$WATCH" != off ]; then
-    ( _watch_tunnel "$URL" "$CLOUDFLARED_PID" & )
+    ( _watch_tunnel "$URL" "$CLOUDFLARED_PID" "$STARTLINE" & )
 fi
 wait "$CLOUDFLARED_PID"
