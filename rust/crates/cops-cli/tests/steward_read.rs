@@ -581,7 +581,7 @@ fn identity_env_and_help_are_delegated() {
         &["steward", "directive", "a", "b"],
         &["steward", "summary"],
         &["steward", "status"],
-        &["steward", "projects"],
+        &["steward", "brain"],
         &["steward"],
     ] {
         let mut c = sb.cmd(&bin());

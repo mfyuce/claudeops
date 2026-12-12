@@ -19,13 +19,14 @@ pub mod db_cmd;
 pub mod delegate;
 pub mod front;
 pub mod label_cmd;
-pub mod steward_cmd;
 pub mod list;
 pub mod memory_backup_cmd;
 pub mod periodic_cmd;
 pub mod pyenv;
 pub mod routing_cmd;
 pub mod selfcmd;
+pub mod steward_cmd;
+pub mod steward_cmd_b;
 pub mod stuck_cmd;
 pub mod ucli_cost_cmd;
 pub mod usage_cmd;
@@ -262,10 +263,7 @@ mod tests {
             Route::Delegate(_)
         ));
         assert!(matches!(r(&["label"]), Route::Simple(Simple::Label(_))));
-        assert!(matches!(
-            r(&["label", "x", "+y"]),
-            Route::Delegate(_)
-        ));
+        assert!(matches!(r(&["label", "x", "+y"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [

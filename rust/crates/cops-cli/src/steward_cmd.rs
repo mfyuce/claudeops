@@ -14,6 +14,7 @@
 //! öğeleri dize değil, `ts` dize değil, `event` dize değil...), 1e12'den büyük zaman damgası, 64 MiB'den büyük günlük,
 //! UTF-8 olmayan paketlenmiş persona dosyası.
 
+use crate::steward_cmd_b as steward_b;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -21,11 +22,28 @@ use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, PartialEq)]
 pub enum StewardArgs {
-    Questions { all: bool },
-    Ideas { all: bool },
-    Log { n: usize },
+    Questions {
+        all: bool,
+    },
+    Ideas {
+        all: bool,
+    },
+    Log {
+        n: usize,
+    },
     Persona,
-    DryReport { hours: f64 },
+    DryReport {
+        hours: f64,
+    },
+    /// Dilim B: `list`, `projects [--phase X]`, `cards [NAME]`, `quota status`.
+    List,
+    Projects {
+        phase: Option<String>,
+    },
+    Cards {
+        name: Option<String>,
+    },
+    QuotaStatus,
 }
 
 /// Python `DRY_REPORT_HOURS`.
@@ -68,12 +86,24 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["dry-report", "--hours", v] => {
             plain_hours(v).map(|hours| StewardArgs::DryReport { hours })
         }
+        ["list"] => Some(StewardArgs::List),
+        ["projects"] => Some(StewardArgs::Projects { phase: None }),
+        ["projects", "--phase", v] if steward_b::PHASES.contains(v) => {
+            Some(StewardArgs::Projects {
+                phase: Some((*v).to_string()),
+            })
+        }
+        ["cards"] => Some(StewardArgs::Cards { name: None }),
+        ["cards", n] if steward_b::valid_name(n) => Some(StewardArgs::Cards {
+            name: Some((*n).to_string()),
+        }),
+        ["quota", "status"] => Some(StewardArgs::QuotaStatus),
         _ => None,
     }
 }
 
 /// Python `_ago`.
-fn ago(ts: f64, now: f64) -> String {
+pub(crate) fn ago(ts: f64, now: f64) -> String {
     if ts == 0.0 {
         return "-".into();
     }
@@ -116,7 +146,7 @@ fn or_dash(v: Option<&Json>) -> Option<String> {
 }
 
 /// `{s:<w}` (Python genişliği kod noktası sayar).
-fn pad(s: &str, w: usize) -> String {
+pub(crate) fn pad(s: &str, w: usize) -> String {
     let n = s.chars().count();
     format!("{s}{}", " ".repeat(w.saturating_sub(n)))
 }
@@ -242,7 +272,7 @@ pub fn run(
     claudeops_dir: &str,
     bundled_persona: &dyn Fn() -> Option<PathBuf>,
     now: f64,
-) -> Result<String, &'static str> {
+) -> Result<(String, i32), &'static str> {
     if std::env::var_os("COPS_STEWARD").is_some_and(|v| !v.is_empty()) {
         return Err("COPS_STEWARD dolu");
     }
@@ -251,21 +281,50 @@ pub fn run(
     }
     let docs = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
     let settings = store::settings(&docs).ok_or("settings.json okunamadı/bozuk")?;
+    let docs_ref = &docs;
+    let other = |r: Option<(String, i32)>| r.ok_or("dilim B: Rust'ın biçimlemediği belge/alan");
     match a {
+        StewardArgs::List => return other(steward_b::list(docs_ref, &settings).map(|t| (t, 0))),
+        StewardArgs::Projects { phase } => {
+            return other(steward_b::projects(docs_ref, phase.as_deref(), now).map(|t| (t, 0)))
+        }
+        StewardArgs::Cards { name } => {
+            return other(steward_b::cards(docs_ref, name.as_deref(), now))
+        }
+        StewardArgs::QuotaStatus => {
+            return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
+        }
+        _ => {}
+    }
+    run_a(a, &docs, &settings, bundled_persona, now).map(|t| (t, 0))
+}
+
+fn run_a(
+    a: &StewardArgs,
+    docs: &StateDocs,
+    settings: &cops_state::settings::Settings,
+    bundled_persona: &dyn Fn() -> Option<PathBuf>,
+    now: f64,
+) -> Result<String, &'static str> {
+    match a {
+        StewardArgs::List
+        | StewardArgs::Projects { .. }
+        | StewardArgs::Cards { .. }
+        | StewardArgs::QuotaStatus => Err("dilim B"),
         StewardArgs::Questions { all } => {
             let q = if *all { "status=all" } else { "status=open" };
-            let j = lists::questions(&docs, q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
+            let j = lists::questions(docs, q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
             let rows = rows_of(j, "questions").ok_or("soru listesi biçimi")?;
             questions_text(&rows, now).ok_or("soru alanı Rust'ın biçimlemediği türde")
         }
         StewardArgs::Ideas { all } => {
             let q = if *all { "status=all" } else { "status=new" };
-            let j = lists::ideas(&docs, q).ok_or("fikir belgesi Rust'ın okuyamadığı durumda")?;
+            let j = lists::ideas(docs, q).ok_or("fikir belgesi Rust'ın okuyamadığı durumda")?;
             let rows = rows_of(j, "ideas").ok_or("fikir listesi biçimi")?;
             ideas_text(&rows).ok_or("fikir alanı Rust'ın biçimlemediği türde")
         }
         StewardArgs::Log { n } => {
-            let j = steward_log::answer(&docs, &format!("n={n}"))
+            let j = steward_log::answer(docs, &format!("n={n}"))
                 .ok_or("günlük Rust'ın okuyamadığı durumda")?;
             let Json::Object(mut m) = j else {
                 return Err("günlük biçimi");
@@ -306,7 +365,7 @@ pub fn run(
             Ok(format!("{out}\n"))
         }
         StewardArgs::DryReport { hours } => {
-            let root = store::root(&docs, "default");
+            let root = store::root(docs, "default");
             let rotated = read_log(&root.join("log.jsonl.1"))?;
             let current = read_log(&root.join("log.jsonl"))?;
             let rep = report::dry_report(&[rotated.as_deref(), current.as_deref()], *hours, now);

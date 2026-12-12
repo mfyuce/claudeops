@@ -284,10 +284,10 @@ fn run_simple(c: &Simple) -> Option<i32> {
                         .join("claudeops/data/steward.md"),
                 )
             };
-            let text =
+            let (text, code) =
                 cops_cli::steward_cmd::run(sa, &roots.claudeops_dir, &bundled, now).ok()?;
             buf.extend_from_slice(text.as_bytes());
-            0
+            code
         }
         Simple::Config => {
             let p = PathBuf::from(cops_cli::pyenv::join(&roots.home, ".claude.json"));
