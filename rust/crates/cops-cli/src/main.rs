@@ -236,6 +236,15 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(cops_cli::periodic_cmd::list(&roots.claudeops_dir)?.as_bytes());
             0
         }
+        Simple::Periodic(
+            pa @ (cops_cli::periodic_cmd::PeriodicArgs::Add { .. }
+            | cops_cli::periodic_cmd::PeriodicArgs::Set { .. }
+            | cops_cli::periodic_cmd::PeriodicArgs::Rm(_)),
+        ) => {
+            let (code, o) = cops_cli::periodic_cmd::write_cmd(pa, &roots.claudeops_dir)?;
+            buf.extend_from_slice(o.as_bytes());
+            code
+        }
         Simple::Periodic(pa) => {
             let (code, o, e) = cops_cli::periodic_cmd::run(pa, &roots.claudeops_dir);
             buf.extend_from_slice(o.as_bytes());
