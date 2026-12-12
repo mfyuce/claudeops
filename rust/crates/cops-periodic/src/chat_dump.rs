@@ -2,14 +2,14 @@
 //! `STAGE_DIR` altına, `dump_stamps` ile artımlı. Python karşılığı: `py/claudeops/chat_dump.py` (`pb_decode`, `dump_codex`, `dump_gemini`,
 //! `write_jsonl`, `_db_sources`, `_merge_stage`, `stage_dumps`). Şartname `py/tests/test_chat_dump.py` + `tests/chat_dump.rs` parite testi.
 //!
-//! KAPSAM DIŞI (Hooks arkasında [`Unsupported`] kalır): `ingest_remote_archives`, `raw_to_remote`, `remote_pull`, `upload_files`, tgz budama.
+//! KAPSAM DIŞI (Hooks arkasında [`Unsupported`] kalır): `ingest_remote_archives` (tgz açma), `remote_pull`. Dilim 13: `raw_to_remote`, `upload_files` (rclone, `with_rclone` ile) ve tgz budama `LocalDump`ta (`tests/chat_remote_steps.rs`).
 //! Python dökümü sır MASKELEMEZ (maskeleme `chat_backup.prepare` aşamasında, stage dosyaları yedeklenirken); bu modül de maskelemez.
 //!
 //! Bilinçli sapmalar (Python'da yol aşırma/çökme olan kenarlar): oturum kimliğinde `/` ya da NUL, ya da yalnız noktalardan oluşan proje
 //! dilimi (`.`/`..`) Python'da stage dışına yazabilir; burada oturum hata listesine girer / dilim `bilinmiyor` olur. Python'un `json.loads`unun
 //! kabul eden her şeyi `cops_state::json` de kabul eder (`NaN`/`Infinity` dahil); 4300 basamağı aşan protobuf tamsayısı Python gibi db hatasıdır. `str.isprintable` tablosu
 //! üretim anındaki Python Unicode sürümündendir (`chat_dump_nonprint.rs`).
-use crate::chat_backup_run::Hooks;
+use crate::chat_backup_run::{Hooks, Sys};
 use crate::chat_dump_nonprint::NON_PRINTABLE;
 use crate::schedule::Unsupported;
 use cops_state::json::{py_float_repr, Json, Map};
@@ -1138,15 +1138,26 @@ pub struct LocalDump {
     pub claudeops_dir: Option<String>,
     pub mirror: Option<String>,
     pub reviewer: Option<String>,
+    /// rclone adımları (`raw_to_remote`, `upload_files`) için süreç kapısı + `socket.gethostname()`; `None` = bu adımlar [`Unsupported`].
+    pub rclone: Option<(Box<dyn Sys + Send + Sync>, String)>,
 }
 
 impl LocalDump {
+    /// rclone çağrıları `sys` üzerinden (testte sahte, canlıda `RealSys`); `hostname` uzak yolun host dilimi.
+    pub fn with_rclone(mut self, sys: Box<dyn Sys + Send + Sync>, hostname: &str) -> Self {
+        self.rclone = Some((sys, hostname.into()));
+        self
+    }
+    pub fn with_claudeops_dir(mut self, dir: &str) -> Self {
+        self.claudeops_dir = Some(dir.into());
+        self
+    }
     /// Gerçek ev: ayna `<durum dizini>/backups/chat-mirror`, reviewer `<durum dizini>/steward/stewards/reviewer`; dizin `stage`den türetilir.
     pub fn for_home(home: &str) -> Self {
-        LocalDump { home: home.into(), claudeops_dir: None, mirror: None, reviewer: None }
+        LocalDump { home: home.into(), claudeops_dir: None, mirror: None, reviewer: None, rclone: None }
     }
     pub fn with_roots(home: &str, mirror: &str, reviewer: &str) -> Self {
-        LocalDump { home: home.into(), claudeops_dir: None, mirror: Some(mirror.into()), reviewer: Some(reviewer.into()) }
+        LocalDump { home: home.into(), claudeops_dir: None, mirror: Some(mirror.into()), reviewer: Some(reviewer.into()), rclone: None }
     }
     fn roots(&self, stage: &str) -> Result<(String, String), Unsupported> {
         if let (Some(m), Some(r)) = (&self.mirror, &self.reviewer) {
@@ -1170,5 +1181,172 @@ impl Hooks for LocalDump {
     fn stage_dumps(&self, stage: &str, stamps: &mut IndexMap<String, String>) -> Result<Json, Unsupported> {
         let (m, r) = self.roots(stage)?;
         stage_dumps(stage, stamps, &self.home, &m, &r)
+    }
+
+    /// Python `raw_to_remote` (rclone copy --update, iş başına hata birikir). rclone kapısı yoksa [`Unsupported`].
+    fn raw_to_remote(&self, remote: &str) -> Result<String, Unsupported> {
+        let (sys, host) = self.rclone.as_ref().ok_or(Unsupported)?;
+        let (mir, rev) = self.roots("")?;
+        let gem: [&str; 4] = [
+            "*/conversations/*.db",
+            "*/conversations/*.db-wal",
+            "*/conversation_summaries.db",
+            "*/conversation_summaries.db-wal",
+        ];
+        let cdx: [&str; 2] = ["*.sqlite", "*.sqlite-wal"];
+        let mut jobs: Vec<(String, String, Vec<&str>)> = vec![
+            (join(&self.home, ".gemini"), "gemini".into(), gem.to_vec()),
+            (join(&mir, "gemini"), "gemini".into(), gem.to_vec()),
+            (join(&self.home, ".codex"), "codex".into(), cdx.to_vec()),
+            (join(&mir, "codex"), "codex".into(), cdx.to_vec()),
+        ];
+        for ex in glob_extracts(&mir) {
+            let rh = host_slug(&parent_name(&ex, 1));
+            jobs.push((join(&ex, ".gemini"), format!("{rh}/gemini"), gem.to_vec()));
+            jobs.push((join(&ex, ".codex"), format!("{rh}/codex"), cdx.to_vec()));
+        }
+        for base in [rev, join(&mir, "reviewer/agy")] {
+            let mut gds: Vec<String> = names(&base)
+                .into_iter()
+                .filter(|n| visible(n) && n.starts_with("agy_home"))
+                .map(|n| join(&join(&base, &n), ".gemini"))
+                .filter(|p| lexists(p))
+                .collect();
+            gds.sort();
+            for gd in gds {
+                jobs.push((
+                    gd.clone(),
+                    format!("reviewer/{}/gemini", parent_name(&gd, 1)),
+                    gem.to_vec(),
+                ));
+            }
+        }
+        for base in [join(&self.home, ".copilot"), join(&mir, "copilot")] {
+            jobs.push((
+                base,
+                "copilot".into(),
+                vec!["/session-store.db", "/session-store.db-wal"],
+            ));
+        }
+        let mut errs: Vec<String> = Vec::new();
+        for (src, name, inc) in jobs {
+            if !Path::new(&src).is_dir() {
+                continue;
+            }
+            let mut cmd: Vec<String> = ["rclone", "copy", "--update", "--transfers", "4"]
+                .iter()
+                .map(|s| s.to_string())
+                .collect();
+            cmd.push(src);
+            cmd.push(format!(
+                "{}/{}/{}",
+                remote.trim_end_matches('/'),
+                host,
+                name
+            ));
+            for i in inc {
+                cmd.push("--include".into());
+                cmd.push(i.into());
+            }
+            let (rc, out) = sys.run(&cmd, None, &[], 10800, true);
+            if let Some(e) = rclone_err(rc, &out) {
+                errs.push(format!("{name}: {e}"));
+            }
+        }
+        Ok(errs.join("; "))
+    }
+
+    /// Python `prune_remote_archives`: host başına en yeni `keep` tgz kalır; yalnız en yeni arşiv doğrulanmışsa (`extract/.done` damgası) silinir.
+    fn prune_remote_archives(
+        &self,
+        mirror: &str,
+        keep: i64,
+        apply: bool,
+    ) -> Result<Vec<(String, u64)>, Unsupported> {
+        let keep = keep.max(1) as usize;
+        let mut out = Vec::new();
+        let mut hosts: Vec<String> = names(mirror).into_iter().filter(|n| visible(n)).collect();
+        hosts.sort();
+        for h in hosts {
+            let hd = join(mirror, &h);
+            let mut tgzs: Vec<(std::time::SystemTime, String)> = names(&hd)
+                .into_iter()
+                .filter(|n| visible(n) && n.ends_with(".tgz"))
+                .filter_map(|n| {
+                    let p = join(&hd, &n);
+                    std::fs::metadata(&p)
+                        .ok()
+                        .and_then(|m| m.modified().ok())
+                        .map(|t| (t, p))
+                })
+                .collect();
+            tgzs.sort();
+            if tgzs.len() <= keep {
+                continue;
+            }
+            let newest = &tgzs[tgzs.len() - 1].1;
+            let Some(stamp) = arch_stamp(newest) else {
+                continue;
+            };
+            match std::fs::read_to_string(join(&join(&hd, "extract"), ".done")) {
+                Ok(d) if d == stamp => {}
+                _ => continue,
+            }
+            for (_, old) in &tgzs[..tgzs.len() - keep] {
+                let Ok(m) = std::fs::metadata(old) else {
+                    continue;
+                };
+                out.push((old.clone(), m.len()));
+                if apply {
+                    let _ = std::fs::remove_file(old);
+                }
+            }
+        }
+        Ok(out)
+    }
+
+    /// Python `upload_files`: `<remote>/<host>/repo-disi/<dest>` (rclone copyto).
+    fn upload_files(
+        &self,
+        remote: &str,
+        files: &[(String, String)],
+    ) -> Result<IndexMap<String, String>, Unsupported> {
+        let (sys, host) = self.rclone.as_ref().ok_or(Unsupported)?;
+        let base = format!("{}/{}/repo-disi", remote.trim_end_matches('/'), host);
+        let mut bad = IndexMap::new();
+        for (src, dest) in files {
+            let cmd: Vec<String> = vec![
+                "rclone".into(),
+                "copyto".into(),
+                src.clone(),
+                format!("{base}/{dest}"),
+            ];
+            let (rc, out) = sys.run(&cmd, None, &[], 3600, true);
+            if let Some(e) = rclone_err(rc, &out) {
+                bad.insert(src.clone(), e);
+            }
+        }
+        Ok(bad)
+    }
+}
+
+/// Python `_arch_stamp`: `ad:boyut:mtime_ns`.
+fn arch_stamp(tgz: &str) -> Option<String> {
+    use std::os::unix::fs::MetadataExt;
+    let m = std::fs::metadata(tgz).ok()?;
+    let ns = m.mtime() as i128 * 1_000_000_000 + m.mtime_nsec() as i128;
+    Some(format!("{}:{}:{}", base_name(tgz), m.len(), ns))
+}
+
+/// Python `rc=<kod> <stderr son 150 karakter>`; başlatılamaz/zaman aşımı (`127`, boş) = `OSError`.
+fn rclone_err(rc: i32, out: &str) -> Option<String> {
+    match rc {
+        0 => None,
+        127 if out.is_empty() => Some("OSError".into()),
+        _ => {
+            let n = out.chars().count();
+            let tail: String = out.chars().skip(n.saturating_sub(150)).collect();
+            Some(format!("rc={rc} {tail}"))
+        }
     }
 }
