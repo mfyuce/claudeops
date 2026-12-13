@@ -85,9 +85,30 @@ fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
                 );
                 return None;
             }
+            let path = ctx.state_dir.join("hosts.json");
+            if cops_ep_hosts::shadow::owner_enabled(&ctx.state_dir) {
+                // B3b-2 yazıcı kipi: adres terfisini copsd yazar. Yazma için ayrı, salt okuma OLMAYAN `StateDocs` (C6a kalıbı).
+                eprintln!("copsd: poller yazıcı kipi (B3b-2) açık: hosts.json terfisi copsd'de");
+                let dir = StateDir::at(&ctx.state_dir);
+                let docs =
+                    StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+                let docs = if ctx.db != dir.db() {
+                    docs.with_db_path(&ctx.db)
+                } else {
+                    docs
+                };
+                let src = cops_ep_hosts::shadow::WritingSource {
+                    docs: Arc::new(docs),
+                    path,
+                };
+                return Some(Arc::new(cops_ep_hosts::shadow::Shadow::start_with(
+                    Arc::new(src),
+                    true,
+                )));
+            }
             let hosts = Arc::new(cops_ep_hosts::StateHosts {
                 docs: ctx.state.clone(),
-                path: ctx.state_dir.join("hosts.json"),
+                path,
             });
             Some(Arc::new(cops_ep_hosts::shadow::Shadow::start(hosts)))
         })

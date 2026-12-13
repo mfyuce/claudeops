@@ -512,3 +512,28 @@ başlatılınca (davranış değişmez, yalnız bellek).
 - **Yapılmayan (neden):** tick hesabının tamamını "girdi imzası"na bağlamak mümkün değil; girdilerin çoğu süreç/tmux/git/Python dilimi
   (canlı). Dosya kaynaklı tek ağır girdi `model_usage` idi. Sıradaki aday: `needs_ho` git çağrılarını `.git` imzasına (HEAD/index mtime) bağlamak
   (oturum başına ~6 git süreci / 30 sn); Python paritesini bozar, ayrı karar.
+
+## 17. B3b-2 Rust yarısı + RSS ölçüm planı (13 Ara, rsstate)
+
+Önkoşul sağlandı: gölge 13 Ara 02:56 temiz (yuhem 17/4/2, ulak_31 25/2/0, fark 0, `restarts: 0`). `origin/main` (`9d588d15`) alındı.
+
+### 17.1 Yapılan (kodda, anahtar KAPALI)
+- `cops-ep-hosts::shadow::WritingSource` (`HostSource`): `promote` = Python `hosts.promote_base_url` eşi. `hosts.json.lock` `flock` altında oku,
+  `record::promote_base_url`, `StateDocs::write("hosts", .., 0600)` (db kipinde DB doğruluk kaynağı + dosya ayna). Bozuk, `Lossy`,
+  düzensiz (`irregular`) belge ya da kayıtsız host = sessiz no-op. Test: `writing_source_promotes_under_lock_and_skips_bad_docs`.
+- Anahtar `<durum dizini>/front_poller_owner` (açılışta; `front_poller_shadow` da şart). `/api/poller-shadow` yanıtına `owner`: `rust|shadow`.
+  `copsd` `shadow_of` yazma için C6a kalıbıyla AYRI salt okuma olmayan `StateDocs` kurar.
+- `note_switch` Rust'ta no-op (Python'daki probe deposu bildirimi; poller sahipliği geçince probe deposu kararı ayrı, TBD#532 kapsamı dışı).
+
+### 17.2 Yapılmayan (Python-exception ister: TBD#532)
+Python poller kapanışı (`poller_owner=rust`), `web_hosts.get_cached` iç uçtan okuma, `/api/_internal/hosts-cache` ucu (consumer Python'dur;
+uç + ön kapı gizlisi doğrulaması onayla birlikte yazılır). Bunlar olmadan anahtarı AÇMA: iki yazar olur (aynı kilit, terfi idempotent, ama
+tek-yazar hedefi sağlanmaz).
+
+### 17.3 RSS/CPU ölçüm planı (anahtar açılınca; canlıdan önce izole, sonra canlıda salt `/proc`)
+- Taban (11 Ara 23:2x): VmRSS 43,5 MB, VmHWM 66,2 MB, RssAnon 34,0 MB, CPU ort. %1,1. Bütçe: VmRSS 150 MB, poller eki RssAnon <= 6 MB, CPU <= %0,2.
+- Adımlar: (1) açmadan önce 60 sn x 5 örnek VmRSS/VmHWM/RssAnon + `utime+stime` farkı (`/proc/<copsd-ent pid>/status|stat`); (2) `front_poller_owner` + front restart;
+  (3) 10 dk, 1 sa, 24 sa sonra aynı ölçüm; (4) `/api/poller-shadow` `poller.restarts` 0 ve `scripts/poller-shadow-compare.py` fark 0; (5) bir adres terfisi
+  provasi: izole sahte uzak host ile `extra_urls` terfisi, `hosts.json` 0600 ve tek yazar doğrulaması (`ls -l`, `.lock`).
+- Alarm: VmHWM > 100 MB ya da RssAnon artışı > 6 MB ya da CPU > %0,2 ise anahtarı kapat (`rm front_poller_owner` + restart).
+- Not: ölçümde `pgrep -f` kullanma (kendini eşler); pid `systemctl --user show claudeops-front -p MainPID`.
