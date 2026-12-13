@@ -690,8 +690,18 @@ fn json_str_into(s: &str, out: &mut String) {
 /// `\r\n` ve `\r` `\n`e çevrilir, satırlar sondaki `\n` ile döner (son satırda yoksa yok). `splitlines`ten farkı:
 /// yalnız bu üç satır sonu ayırır (U+2028, `\x1c` vb. satır İÇİNDE kalır).
 pub fn readlines(text: &str) -> Vec<String> {
-    let text = text.replace("\r\n", "\n").replace('\r', "\n");
-    text.split_inclusive('\n').map(str::to_string).collect()
+    universal_newlines(text).split_inclusive('\n').map(str::to_string).collect()
+}
+
+/// Metin kipinde (`newline=None`) okunan dosyanın `read()`/satır okumasındaki satır sonu çevirisi: `\r\n` ve tek `\r` `\n`
+/// olur (başka karakter satır sonu sayılmaz).
+pub fn universal_newlines(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
+}
+
+/// `s.lower()` (Python tam küçük harf eşlemesi; `İ` -> `i` + U+0307, sözcük sonu `Σ` -> `ς`: Rust `to_lowercase` ile aynı).
+pub fn lower(s: &str) -> String {
+    s.to_lowercase()
 }
 
 /// `"%d" % int(x)` (float): sıfıra doğru keser; Python `int()` tam sayıyı sınırsız tutar, burada da tam ondalık yazılır.
