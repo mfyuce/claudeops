@@ -221,4 +221,20 @@ impl Reader {
             _ => Vec::new(),
         })
     }
+
+    /// `rv.load_findings(...)` nesnesinin kendisi (`advance_candidates` girdisi); yok = boş nesne.
+    pub fn findings_map(&self, rsid: &str) -> R<Doc> {
+        Ok(match self.doc(&self.root(rsid).join("findings.json"))? {
+            Some(Value::Object(m)) => m,
+            _ => Doc::new(),
+        })
+    }
+
+    /// Ders hedefi için `sw.load_state(paths_for(i))` (gölgede koşan kimlikler).
+    pub fn all_states(&self, s: &Settings) -> Vec<Doc> {
+        self.sids(s)
+            .iter()
+            .filter_map(|i| self.state(i).ok())
+            .collect()
+    }
 }

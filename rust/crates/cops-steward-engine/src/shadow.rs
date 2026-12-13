@@ -34,7 +34,7 @@ pub enum Gap {
     TodoCallbacks,
     /// `_fresh_note_project`: `planning` = kayıt kopyası
     FreshNote,
-    /// `_lessons(cfg)`, `_advance_candidates(cfg)`: boş
+    /// (artık kapalı; eski satırlar için ad korunur)
     LessonsAdvance,
     /// `_close_ctx`: sorular/işler/bulgular dosyadan okunur (3b); koşan review, ilerletme adayı ve ders satırı boş
     CloseCtx,
@@ -76,13 +76,7 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         at: now,
         ..ShadowRow::default()
     };
-    let mut gaps: Vec<Gap> = vec![
-        Gap::LessonsAdvance,
-        Gap::CloseCtx,
-        Gap::ProcMemory,
-        Gap::Quota,
-        Gap::WorldExtras,
-    ];
+    let mut gaps: Vec<Gap> = vec![Gap::CloseCtx, Gap::ProcMemory, Gap::Quota, Gap::WorldExtras];
     let res = (|| -> Result<(), String> {
         let settings = reader.settings()?;
         let mut cfg = reader.config(&settings, sid)?;
@@ -143,7 +137,22 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         let gated = |p: &str| fs.open_work_gated(p);
         let owner_todo = |p: &str| fs.owner_todo(p);
         let oldest = |p: &str| Some(fs.oldest_open(p));
-        let close = || read_close_ctx(reader, sid, &cfg, &settings, now);
+        let reviewers: Vec<String> = cops_ep_steward::post::reviewer_ids(&settings)
+            .into_iter()
+            .collect();
+        let lessons = crate::extras::lessons(reader, &cfg, &reviewers);
+        let advance = crate::extras::advance_candidates(reader, &cfg, &reviewers, &world, &cwd_of);
+        let states = reader.all_states(&settings);
+        let close = || {
+            read_close_ctx(
+                reader,
+                sid,
+                &cfg,
+                &settings,
+                now,
+                (&lessons, &states, &advance),
+            )
+        };
         let empty = Doc::new();
         let out = compose_tick(ComposeInput {
             views: &views,
@@ -156,8 +165,8 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
             ideas: &ideas,
             world: Some(&world),
             jobs: &jobs,
-            lessons: &[],
-            advance: &[],
+            lessons: &lessons,
+            advance: &advance,
             close_ctx: &close,
             dialog_stuck: &empty,
             send_fail: &empty,

@@ -16,6 +16,9 @@ pub struct FileCloseIo<'a> {
     pub reader: &'a Reader,
     pub sid: &'a str,
     pub reviewers: Vec<String>,
+    pub lessons: Vec<Lesson>,
+    pub states: Vec<Map<String, Value>>,
+    pub advance: Vec<Map<String, Value>>,
 }
 
 impl CloseIo for FileCloseIo<'_> {
@@ -35,13 +38,13 @@ impl CloseIo for FileCloseIo<'_> {
         self.reader.findings(rsid)
     }
     fn advance_candidates(&mut self) -> Result<Vec<Map<String, Value>>, String> {
-        Ok(Vec::new())
+        Ok(self.advance.clone())
     }
     fn running_keys(&mut self) -> Result<Vec<String>, String> {
         Ok(Vec::new())
     }
     fn lessons(&mut self) -> Result<(Vec<Lesson>, Vec<Map<String, Value>>), String> {
-        Ok((Vec::new(), Vec::new()))
+        Ok((self.lessons.clone(), self.states.clone()))
     }
 }
 
@@ -52,12 +55,16 @@ pub fn read_close_ctx(
     cfg: &Config,
     settings: &cops_state::settings::Settings,
     now: f64,
+    inputs: (&[Lesson], &[Map<String, Value>], &[Map<String, Value>]),
 ) -> (NoWorkCtx, Vec<String>) {
     let reviewers: Vec<String> = post::reviewer_ids(settings).into_iter().collect();
     let mut io = FileCloseIo {
         reader,
         sid,
         reviewers,
+        lessons: inputs.0.to_vec(),
+        states: inputs.1.to_vec(),
+        advance: inputs.2.to_vec(),
     };
     let ctx = close_ctx(cfg.review_auto_approve, &cfg.lessons_project, now, &mut io);
     let nw = serde_json::from_value::<NoWorkCtx>(ctx.to_doc()).unwrap_or_default();

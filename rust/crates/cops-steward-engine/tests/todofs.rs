@@ -142,12 +142,61 @@ fn close_ctx_reads_questions_jobs_findings() {
     let r = Reader::new(d.path());
     let settings = r.settings().unwrap();
     let cfg = r.config(&settings, "default").unwrap();
-    let (ctx, errs) = read_close_ctx(&r, "default", &cfg, &settings, 100.0);
+    let (ctx, errs) = read_close_ctx(&r, "default", &cfg, &settings, 100.0, (&[], &[], &[]));
     assert!(errs.is_empty(), "{errs:?}");
     assert!(ctx.open_q.contains("alfa"));
     assert_eq!(ctx.open_q_since.get("alfa"), Some(&5.0));
     assert_eq!(
         ctx.review.get("gamma").map(String::as_str),
         Some("bulgu:approved")
+    );
+}
+
+#[test]
+fn lessons_and_advance_from_reviewer_dirs() {
+    use cops_steward_engine::extras::{advance_candidates, lessons, todo_status};
+    use cops_steward_engine::reader::Reader;
+    let d = tempfile::tempdir().unwrap();
+    let st = d.path().join("steward");
+    put(
+        &d.path().join("settings.json"),
+        r#"{"steward":{"enabled":true,"advance_findings":true},"stewards":{"rev":{"role":"reviewer","enabled":true}}}"#,
+    );
+    let tag = cops_steward_core::lessons::AUTO_TAG;
+    put(
+        &st.join("stewards/rev/ucli-lessons.md"),
+        &format!("# baslik\n{tag} ders bir\n{tag} ders bir\nnot\n"),
+    );
+    let proj = d.path().join("p");
+    put(&proj.join("TODO.md"), "- [ ] x (review f1)\n");
+    put(
+        &st.join("stewards/rev/findings.json"),
+        &format!(
+            r#"{{"f1":{{"project":"alfa","state":"exported","severity":"high","where":"a.rs","title":"t"}}}}"#
+        ),
+    );
+    let r = Reader::new(d.path());
+    let settings = r.settings().unwrap();
+    let mut cfg = r.config(&settings, "default").unwrap();
+    cfg.lessons_project = "alfa".into();
+    cfg.advance_findings = true;
+    let rv = vec!["rev".to_string()];
+    assert_eq!(lessons(&r, &cfg, &rv).len(), 1);
+    cfg.lessons_project = "off".into();
+    assert!(lessons(&r, &cfg, &rv).is_empty());
+    let cwd_of = |n: &str| {
+        if n == "alfa" {
+            proj.to_string_lossy().into_owned()
+        } else {
+            String::new()
+        }
+    };
+    let world = cops_steward_core::types::World::default();
+    let adv = advance_candidates(&r, &cfg, &rv, &world, &cwd_of);
+    assert_eq!(adv.len(), 1, "{adv:?}");
+    assert_eq!(adv[0].get("todo").and_then(|v| v.as_str()), Some("open"));
+    assert_eq!(
+        todo_status(proj.join("TODO.md").to_str().unwrap(), "", "f1"),
+        "missing"
     );
 }
