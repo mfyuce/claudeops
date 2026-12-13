@@ -57,6 +57,7 @@ from ..config import validate_config
 from ..diaglog import diag_log, diag_log_tail, diag_log_recent_fallback_count
 from ..envnames import is_safe_env_name
 from .. import dist_check as _dist_check
+from .. import token_prev
 from .. import extensions, read_ticket, term_dedup, tunnel_proto, usage_poll, ws_ticket
 from ..discovery import find_sessions, duplicates
 from ..guard import guard_lock
@@ -5191,6 +5192,8 @@ class _Handler(BaseHTTPRequestHandler):
                     return True
             except TypeError:
                 continue
+            if token_prev.matches(given, TOKEN_FILE, self.token):      # `web.token.prev` geçiş süresi (cops-auth ile aynı kurallar)
+                return True
         return False
 
     def _request_view(self):
@@ -5368,7 +5371,8 @@ class _Handler(BaseHTTPRequestHandler):
             extensions.dispatch(route, extensions.RouteRequest(self, method, path))
             return
         by_token = self._authorized()
-        by_cookie = extensions.cookie_ok(self.headers.get("Cookie") or "", self.token)
+        by_cookie = (extensions.cookie_ok(self.headers.get("Cookie") or "", self.token)
+                     or token_prev.cookie_matches(self.headers.get("Cookie") or "", TOKEN_FILE, self.token, extensions.COOKIE_NAME))
         if not (by_token or by_cookie):
             self._unauthorized()
             return
