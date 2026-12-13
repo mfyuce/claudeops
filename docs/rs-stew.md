@@ -135,6 +135,13 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   çözümü). Bilinen farklar: `hosts[]` `last_ok_at` taşımaz (taze = `ok`; stale-while-error bayat satırı taze sayar), geri çekilme
   Python belleği, `session_facts` zenginleştirmesi (son asistan, başlangıç, alt ajan) YOK: `subagent_unknown` kalır.
 
+- **Dilim 3g (`starts_left`) BİTTİ:** `shadow_tick_with(.., starts_left)`; ikili turu Python gibi `max(0, max_starts_total)` ile açar, her
+  kimlikten sonra o satırın uygulanacak `start` eylemi kadar düşer (`world_extras` boşluğu tur içinde kalkar).
+- **KALICI gölge sınırı (boşluk DEĞİL, tasarım):** `proc_memory` (`_DIALOG_STUCK`, `_SEND_FAILS`) ve `close_ctx_live` içindeki koşan
+  review anahtarları (`web_review.running_keys`) Python SÜREÇ BELLEĞİDİR; ayrı süreçteki gölge motor göremez. Karşılaştırma
+  raporunda `gap:proc_memory`/`gap:close_ctx_live` sınıfı olarak kalır; Rust motor kendi belleğini C8c'de (`steward_engine_mem`,
+  TBD#488) taşıyacak. Dilim 4 (golden fikstür) sırada.
+
 ## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.

@@ -49,7 +49,7 @@ pub enum Gap {
     ProcMemory,
     /// kota bekçisi kapsamı/`drain` (`quota_blocking`, `quota_scoped`) uygulanmadı
     Quota,
-    /// `_closed_in_models`, `starts_left` turu bütçesi
+    /// tur başlatma bütçesi (`starts_left`) verilmedi (tek kimlik koşusu)
     WorldExtras,
     /// yerel süreç olguları okunmadı (son cevap, etkinlik, bağlam, diyalog, alt ajan)
     LocalFacts,
@@ -78,12 +78,26 @@ fn to_text<T: serde::Serialize>(v: &T) -> String {
 
 /// Bir gölge tick. Hata (okunamayan belge, zincir hatası) satırın `error` alanına yazılır; panik yok.
 pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) -> ShadowRow {
+    shadow_tick_with(reader, src, sid, now, None)
+}
+
+/// [`shadow_tick`] + turun kalan makine geneli başlatma hakkı (`starts_left`, `None` = sınırsız/bilinmiyor: elle tick gibi).
+pub fn shadow_tick_with(
+    reader: &Reader,
+    src: &mut dyn Sources,
+    sid: &str,
+    now: f64,
+    starts_left: Option<i64>,
+) -> ShadowRow {
     let mut row = ShadowRow {
         sid: sid.to_string(),
         at: now,
         ..ShadowRow::default()
     };
-    let mut gaps: Vec<Gap> = vec![Gap::CloseCtx, Gap::ProcMemory, Gap::WorldExtras];
+    let mut gaps: Vec<Gap> = vec![Gap::CloseCtx, Gap::ProcMemory];
+    if starts_left.is_none() {
+        gaps.push(Gap::WorldExtras);
+    };
     let res = (|| -> Result<(), String> {
         let settings = reader.settings()?;
         let mut cfg = reader.config(&settings, sid)?;
@@ -105,7 +119,7 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         let projects = reader.projects(sid)?;
         let index = reader.ownership_index(&settings)?;
         let state = reader.state(sid)?;
-        let base_world = reader.world(sid, &cfg, &index, &state, None);
+        let base_world = reader.world(sid, &cfg, &index, &state, starts_left);
         let world = &base_world;
         let rows = src.status_rows()?;
         let host_status = src.host_status();

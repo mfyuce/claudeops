@@ -12,7 +12,7 @@
 use cops_steward_engine::compare;
 use cops_steward_engine::live::LiveFacts;
 use cops_steward_engine::reader::{Doc, Reader};
-use cops_steward_engine::shadow::{shadow_tick, Sources};
+use cops_steward_engine::shadow::{shadow_tick_with, Sources};
 use cops_steward_engine::shadowdb::ShadowDb;
 use cops_steward_engine::views::LocalFacts;
 use indexmap::IndexMap;
@@ -126,8 +126,25 @@ fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> b
         args.sids.clone()
     };
     let mut ok = true;
+    // py: `starts_left = max(0, base.max_starts_total)`; her kimlikten sonra o kimliğin BAŞLATTIĞI kadar düşer (gölgede: uygulanacak
+    // `start` eylemi sayısı).
+    let mut left = reader
+        .settings()
+        .and_then(|s| reader.config(&s, "default"))
+        .ok()
+        .map(|c| c.max_starts_total.max(0));
     for sid in sids {
-        let row = shadow_tick(reader, src, &sid, now());
+        let row = shadow_tick_with(reader, src, &sid, now(), left);
+        if let Some(l) = left.as_mut() {
+            let started = serde_json::from_str::<Vec<Value>>(&row.actions)
+                .map(|v| {
+                    v.iter()
+                        .filter(|a| a.get("kind").and_then(Value::as_str) == Some("start"))
+                        .count()
+                })
+                .unwrap_or(0);
+            *l = (*l - started as i64).max(0);
+        }
         let n_actions = serde_json::from_str::<Vec<Value>>(&row.actions)
             .map(|v| v.len())
             .unwrap_or(0);
