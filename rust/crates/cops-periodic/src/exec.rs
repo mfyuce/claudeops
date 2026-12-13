@@ -24,10 +24,11 @@ pub const READY: [&str; 6] = [
     crate::disk_clean::NAME,
 ];
 
-/// Yürütücüsü ve bağı yazılmış ama [`READY`]de OLMAYAN iş: `chat_backup`. Gerekçe: varsayılan `dump_db=true` iken `NoHooks` her koşuda
-/// `Unsupported` verir; iş Rust'a devredilirse Python kapalı, Rust da koşmaz = HİÇ yedek alınmaz (sessiz kayıp). `Unsupported`un güvenle
-/// Python'a düşmesi için devrin kendisinin engellenmesi gerekir; yerel `stage_dumps` Dilim 12'de yazıldı (`chat_dump::LocalDump`); uzak adımlar (`raw_to_remote`, tgz, `remote_pull`, `upload_files`) hâlâ `Unsupported`,
-/// bu yüzden READY'ye girmez (`docs/rs-periodic.md` Dilim 11-12). Yürütücü yine de [`exec_chat_backup`] ile doğrudan çağrılıp sınanabilir.
+/// Yürütücüsü ve bağı yazılmış ama [`READY`]de OLMAYAN iş: `chat_backup`. Gerekçe: devir kararı gerçek panelle elle denemeye bağlı (copsdev).
+/// Bütün `Hooks` adımları Rust'ta var (`stage_dumps` Dilim 12; `raw_to_remote`/`upload_files`/tgz budama 13; `ingest_remote_archives` 14;
+/// `remote_pull` 15; gerçek panel aktarımı copsd `chat_hooks`, `07908ea0`), ama `PanelTransport` yalnız sahte sunucuda sınandı. Bağ kurulamazsa
+/// ya da bir adım `Unsupported` verirse Python kapalıyken Rust yedek almaz (sessiz kayıp), bu yüzden READY'ye girmez (`docs/rs-periodic.md`
+/// Dilim 16). Yürütücü yine de [`exec_chat_backup`] ile doğrudan çağrılıp sınanabilir.
 pub const CHAT_BACKUP: &str = "chat_backup";
 pub const WIRED_NOT_READY: [&str; 1] = [CHAT_BACKUP];
 

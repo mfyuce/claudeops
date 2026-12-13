@@ -12,6 +12,7 @@
 //! yazmaz. Python'un bellek durumundan (R3) yalnız çözüm önbelleği taşınır: süresi Python'la AYNI (30 sn), ama Python'un
 //! `/ws/term` ile paylaştığı önbellekten AYRI (yalnız bu iki ucun). Engelleyen G/Ç `spawn_blocking`te (R5), yanıt tamponlu
 //! (R6). `cops-steward-core`a bağlanmaz (R1).
+pub mod context;
 pub mod err;
 pub mod frame;
 pub mod lite;
@@ -88,6 +89,14 @@ impl Probe for SysProbe {
                 )
             })
             .unwrap_or_default()
+    }
+
+    /// `_is_busy_cached`: `busy_status_pattern` yoksa `None`; ekran okunamazsa `None`. Önbellek YOK (tek atımlık kullanıcı
+    /// eylemi; Python'un 2 sn önbelleği yalnız gürültü azaltır, taze ölçüm daha güvenli yönde).
+    fn busy(&self, name: &str, cli: &str) -> Option<bool> {
+        let pattern = cops_providers::Cli::parse(cli).busy_status_pattern()?;
+        let text = self.tmux.capture_plain(name, 8).ok()?;
+        Some(regex::Regex::new(pattern).ok()?.is_match(&text))
     }
 }
 

@@ -1,5 +1,5 @@
 /**
- * ucli maliyet + kaynak karşılaştırması (GET /api/ucli/compare): model başına özet ve oturum başına satırlar
+ * ucli maliyet + kaynak karşılaştırması (GET /api/status/compare): model başına özet ve oturum başına satırlar
  * (USD/saat, USD/istek, token, azami RSS, ortalama CPU, G/Ç). Claude dışı modelde USD yok ("-" gösterilir).
  * Yoklama yok (elle Yenile); pencere `since` ile sınırlanır. Veri yalnız sayı/metin olarak çizilir.
  */
@@ -37,7 +37,7 @@ export function UcliComparePanel() {
   const load = useCallback(async () => {
     try {
       const since = win ? Math.floor(Date.now() / 1000) - win : 0;
-      const r = await apiGet<{ ok: boolean; rows: Row[]; by_model: ModelRow[]; error?: string }>(`/api/ucli/compare?since=${since}`);
+      const r = await apiGet<{ ok: boolean; rows: Row[]; by_model: ModelRow[]; error?: string }>(`/api/status/compare?since=${since}`);
       if (r.ok) { setRows(r.rows); setModels(r.by_model); setErr(""); } else setErr(r.error || "error");
     } catch (e) { setErr(String((e as Error).message || e)); }
     setLoaded(true);

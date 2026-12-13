@@ -109,7 +109,7 @@ pub mod trust;
 pub use exec::{
     apply_adopt, apply_reopen, apply_start, apply_stop, Applied, Host, KillResult, Opened, SpawnErr,
 };
-pub use ops::{plan_adopt, plan_compact, plan_handover, plan_new_chat};
+pub use ops::{adopt_cli, new_chat_cli, plan_adopt, plan_compact, plan_handover, plan_new_chat};
 
 pub(crate) fn obj(pairs: Vec<(&str, Json)>) -> Json {
     let mut m = Map::new();

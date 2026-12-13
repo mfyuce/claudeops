@@ -181,6 +181,28 @@ fn spawn_kv(pairs: Vec<(&str, String)>) -> Call {
     Call::Spawn(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 
+/// `plan_new_chat`ın seçeceği cli, YAN ETKİSİZ (kayıt yazmaz). Kaynak yoksa ya da okunamazsa `None` (planlayıcı zaten hata
+/// döner). copsd bağı ucli açılışını planlamadan ÖNCE Python'a bırakmak için kullanır (ucli maliyet payı süreç başına).
+pub fn new_chat_cli(c: &Ctx, body: &Json) -> Option<String> {
+    let (_, _, _, src_cli, _) = new_chat_source(c, &field(body, "name")).ok()??;
+    let want = pycompat::strip(&field(body, "cli")).to_string();
+    Some(if PROVIDERS.contains(&want.as_str()) {
+        want
+    } else {
+        src_cli
+    })
+}
+
+/// `plan_adopt`ın seçeceği cli (çözülen İLK hedefin canlı cli'si), YAN ETKİSİZ. Hedef yoksa/belirsizse `None`.
+pub fn adopt_cli(c: &Ctx, body: &Json) -> Option<String> {
+    let old = pycompat::strip(&field(body, "old_name")).to_string();
+    let first = targets(&resolve(c, &old)).into_iter().next()?;
+    c.running
+        .iter()
+        .find(|p| p.pid == first.pid)
+        .map(|p| p.cli.clone())
+}
+
 /// `POST /api/new-chat` (`_new_chat`): yeni türev adı üretir, instance kaydını YAZAR (planlayıcıda, ad kilidi çağıranda), sonra açar.
 /// Açılış başarısızsa kaydı silmek (`forget_instance`) uygulayıcının işi.
 pub fn plan_new_chat(c: &Ctx, body: &Json) -> Plan {
