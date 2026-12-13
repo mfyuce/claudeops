@@ -20,8 +20,8 @@ DEPS = {"needs_ho.py": ["rfh_marker_in"], "textutil.py": ["collapse_ws"], "stewa
 
 
 # değnekçi ailesinin hiçbir dalda Rust karşılığı olmayan modülleri: parite ile bağlı bir test bunları da çağırıyorsa satır açık kalır
-UNPORTED = ("steward_keepwarm", "steward_nowork", "steward_advance", "steward_lessons", "steward_quota", "steward_jobs",
-            "trust_dialog", "question_detail", "labels")
+# (steward_keepwarm/nowork/advance/lessons/quota/jobs C8a'da taşındı: src/{keepwarm,nowork,advance,lessons,quota,jobs}.rs)
+UNPORTED = ("trust_dialog", "question_detail", "labels")
 
 
 def load(name):
