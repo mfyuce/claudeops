@@ -470,6 +470,14 @@ where
     rctx.ws.token_file = tok_path.clone();
     rctx.ws.python = Some((up, ws_front));
     routes::register(&mut table, &rctx);
+    // B3b-2: poller sahibi Rust ise Python `get_cached` iç uçtan okur (loopback + gizli + uid; dışarıya 404).
+    let proxy = match routes::owner_shadow(&rctx) {
+        Some(sh) => {
+            eprintln!("copsd: iç uç {} açık", cops_ep_hosts::shadow::INTERNAL_PATH);
+            proxy.with_internal_get(cops_ep_hosts::shadow::INTERNAL_PATH, sh)
+        }
+        None => proxy,
+    };
     // B2b: bilet Rust'ta doğuyorsa Python'a aktarılan `/ws`, `/ws/term` el sıkışmasındaki Rust bileti köprülenir.
     // Danış soru okuması `store_backend` kipine uyar (`files`/`dual`te dosya doğruluk kaynağı): bayat DB dönmez.
     let proxy = {

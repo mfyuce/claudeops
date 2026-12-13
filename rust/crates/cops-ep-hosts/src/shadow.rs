@@ -22,6 +22,9 @@ pub const SHADOW_FILE: &str = "front_poller_shadow";
 /// yazar. Python poller bu dosyayı bilmez: Python tarafı (poller kapanışı, `get_cached`) Python-istisnası TBD'sine bağlı,
 /// o gelene dek anahtar KAPALI kalır; açılırsa iki yazar olur (aynı `hosts.json.lock` altında, terfi idempotent).
 pub const OWNER_FILE: &str = "front_poller_owner";
+/// B3b-2: Python `web_hosts.get_cached` / `last_ok_at` / `last_try_at` bu iç uçtan okur (loopback + ön kapı gizlisi + uid denetimi:
+/// `cops_proxy::Proxy::with_internal_get`). Dışarıdan 404.
+pub const INTERNAL_PATH: &str = "/api/_internal/hosts-cache";
 /// `api/front/*` vekile ayrılmıştır (kayıt panikler): yol o önekin DIŞINDA kalmalı.
 pub const SHADOW_PATH: &str = "/api/poller-shadow";
 /// Poller son turu bundan eskiyse uzak satırlar Rust'tan sunulmaz (Python poller 3 sn; takılma eşiği 90 sn, burada sıkı).
@@ -157,6 +160,41 @@ impl Shadow {
         Some(Value::Object(payload))
     }
 
+    pub fn is_owner(&self) -> bool {
+        self.owner
+    }
+
+    /// Python `web_hosts._cache` biçimi (`_finalize_remote_result` anahtarları) + `last_ok_at`/`last_try_at`, host adına göre.
+    /// `None` = güvenilmez (poller canlı değil / son tur [`FRESH`]ten eski): Python önbelleği boş kalır (host "bilinmiyor").
+    /// Token ve adres içermez.
+    pub fn cache_json(&self) -> Option<Value> {
+        let h = self.fed.poller_health(&self.running);
+        if !h.alive || h.age.is_none_or(|a| a > FRESH) {
+            return None;
+        }
+        let mut hosts = serde_json::Map::new();
+        for r in self.fed.source.load() {
+            let Some(c) = self.fed.book.cached(&r.name) else {
+                continue;
+            };
+            hosts.insert(
+                r.name.clone(),
+                json!({
+                    "status": {
+                        "ok": c.ok, "error": c.error,
+                        "sessions": c.sessions, "closed": c.closed, "retired": c.retired,
+                        "cli_list": c.cli_list, "cli_options": c.cli_options, "dups": c.dups,
+                        "disk_clean": c.disk_clean, "orphan_watch": c.orphan_watch, "fwd": c.fwd,
+                        "build_running": c.build_running,
+                    },
+                    "last_ok_at": self.fed.book.last_ok_at(&r.name),
+                    "last_try_at": self.fed.book.last_try_at(&r.name),
+                }),
+            );
+        }
+        Some(json!({"ok": true, "hosts": hosts}))
+    }
+
     /// Kimlik bilgisiz özet (`full` = oturum/kapalı/emekli satırları da). `sessions_digest` karşılaştırma içindir.
     pub fn view(&self, full: bool) -> Value {
         let h = self.fed.poller_health(&self.running);
@@ -205,6 +243,12 @@ impl Shadow {
             },
             "hosts": hosts,
         })
+    }
+}
+
+impl cops_proxy::gate::InternalGet for Shadow {
+    fn get(&self) -> Option<Vec<u8>> {
+        self.cache_json().map(|v| v.to_string().into_bytes())
     }
 }
 
@@ -324,6 +368,50 @@ mod tests {
         src.promote("h1", "http://a");
         assert_eq!(std::fs::read(&path).unwrap(), b"{bozuk");
         let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn cache_json_has_python_cache_shape_and_no_secrets() {
+        use cops_proxy::gate::InternalGet;
+        let rec = HostRecord::from_value(&json!({
+            "name": "h1", "base_url": "http://127.0.0.1:9", "token": "SEKRET-TOKEN"
+        }))
+        .unwrap();
+        let shadow = Shadow::start(Arc::new(FixedHosts(vec![rec])));
+        for _ in 0..50 {
+            if shadow.fed.poller_health(&shadow.running).age.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let ok = HostStatus {
+            ok: true,
+            sessions: vec![json!({"name": "a", "host": "h1"})],
+            build_running: Some("abc".into()),
+            ..HostStatus::default()
+        };
+        shadow.fed.book.record("h1", ok, 100.0);
+        let v: Value = serde_json::from_slice(&shadow.get().expect("taze")).unwrap();
+        let st = &v["hosts"]["h1"]["status"];
+        assert_eq!(st["ok"], true);
+        assert_eq!(st["sessions"][0]["name"], "a");
+        assert_eq!(st["build_running"], "abc");
+        assert!(v["hosts"]["h1"]["last_ok_at"].is_number());
+        for k in [
+            "closed",
+            "retired",
+            "cli_list",
+            "cli_options",
+            "dups",
+            "disk_clean",
+            "orphan_watch",
+            "fwd",
+            "error",
+        ] {
+            assert!(st.get(k).is_some(), "{k}");
+        }
+        assert!(!v.to_string().contains("SEKRET-TOKEN"));
+        assert!(!v.to_string().contains("127.0.0.1:9"));
     }
 
     #[tokio::test]

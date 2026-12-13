@@ -67,6 +67,16 @@ impl std::fmt::Debug for ShadowCell {
     }
 }
 
+/// B3b-2: yazıcı kipindeki gölge (varsa); iç uç `/api/_internal/hosts-cache` yalnız bununla kurulur. `register` SONRASI çağrılır
+/// (gölge tembel kurulur).
+pub fn owner_shadow(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
+    ctx.shadow
+        .0
+        .get()
+        .and_then(Clone::clone)
+        .filter(|s| s.is_owner())
+}
+
 /// Gölge yoklayıcı: `front_poller_shadow` varken, tek kullanıcıda ve imzalı iletim dosyaları YOKken (imzacı B3a-2).
 fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
     ctx.shadow

@@ -450,6 +450,11 @@ pub trait WakeSink: Send + Sync {
     fn wake(&self);
 }
 
+/// B3b-2: `Proxy::with_internal_get` ucunun gövdesi. Engelleyebilir (çağıran `spawn_blocking` kullanır); `None` = veri yok (503).
+pub trait InternalGet: Send + Sync {
+    fn get(&self) -> Option<Vec<u8>>;
+}
+
 /// Birleşen (en çok bir bekleyen) uyandırma; tüketici [`Wake::notified`] ile bekler.
 #[derive(Default, Debug)]
 pub struct Wake(tokio::sync::Notify);

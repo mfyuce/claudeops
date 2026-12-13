@@ -1064,3 +1064,4 @@ Bu dosyalarda kalan metotlar kapsam modüllerini yardımcı olarak (yol yaması,
 
 ## B3b-2 Rust yarısı 13 Ara (rsstate)
 - `WritingSource` + `front_poller_owner` anahtarı (KAPALI) kodda; ayrıntı ve RSS ölçüm planı `docs/rs-ep-status.md` §17. Python yarısı (poller kapanışı, `get_cached`, iç uç) Python-exception ister: TBD#532 yazıldı, o kısım atlandı. Öneri (b): poller Python'da kalsın.
+- Sahip onayı geldi (TBD#532, "ekle"): iç uç + Python yarısı yapıldı (`docs/rs-ep-status.md` §17.2), anahtar KAPALI.

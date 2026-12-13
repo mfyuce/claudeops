@@ -129,6 +129,7 @@ pub struct Proxy {
     event_sink: Option<Arc<dyn gate::EventSink>>,
     forward_filter: Option<Arc<dyn gate::ForwardFilter>>,
     waker: Option<Arc<dyn gate::WakeSink>>,
+    internal_get: Option<(&'static str, Arc<dyn gate::InternalGet>)>,
     ws_tickets: Option<(Arc<ws_ticket::TicketStore>, cops_auth::Token)>,
     mounts: Option<MountCfg>,
     metrics: Option<MetricsCfg>,
@@ -774,6 +775,7 @@ impl Proxy {
             event_sink: None,
             forward_filter: None,
             waker: None,
+            internal_get: None,
             ws_tickets: None,
             mounts: None,
             metrics: None,
@@ -861,6 +863,85 @@ impl Proxy {
                 me
             }
         }
+    }
+
+    /// B3b-2: Python'un copsd'den okuduğu TEK iç uç (`GET <yol>`, `/api/_internal/` altında). Dışarıdan her zaman 404 kalır:
+    /// yalnız (1) soket eşi loopback, (2) `X-Cops-Front` ön kapı gizlisine sabit zamanlı eşit, (3) eşin süreç sahibi bizim uid'imiz
+    /// ya da root ([`upstream_guard::Guard::check_peer`], kapalı yön) ise [`gate::InternalGet`] cevaplar. Diğer iç yollar etkilenmez.
+    /// Proxy paylaşılmışsa değişmeden döner ve günlüğe yazar.
+    pub fn with_internal_get(
+        self: Arc<Self>,
+        path: &'static str,
+        h: Arc<dyn gate::InternalGet>,
+    ) -> Arc<Self> {
+        assert!(path.starts_with("/api/_internal/") && !path.contains(['?', '#', '*']));
+        match Arc::try_unwrap(self) {
+            Ok(me) => Arc::new(Proxy {
+                internal_get: Some((path, h)),
+                ..me
+            }),
+            Err(me) => {
+                eprintln!("copsd: with_internal_get: vekil paylaşılmış, uç takılmadı");
+                me
+            }
+        }
+    }
+
+    /// [`with_internal_get`](Proxy::with_internal_get) yanıtı; `None` = yol/yöntem bu uç değil ya da kimlik tutmadı (çağıran
+    /// bilinen 404'ü verir: ayrım yapılamaz).
+    async fn internal_get_reply<B>(
+        &self,
+        req: &Request<B>,
+        peer: SocketAddr,
+    ) -> Option<Response<Body>> {
+        let (path, h) = self.internal_get.as_ref()?;
+        if req.method() != hyper::Method::GET
+            || req.uri().path() != *path
+            || req.uri().query().is_some()
+        {
+            return None;
+        }
+        let secret_ok = self.front.as_ref().is_some_and(|f| {
+            f.trusted(
+                peer.ip(),
+                req.headers().get("x-cops-front").map(HeaderValue::as_bytes),
+            )
+        });
+        if !secret_ok {
+            return None;
+        }
+        let guard = upstream_guard::Guard::system();
+        let uid_ok = tokio::task::spawn_blocking(move || guard.check_peer(peer))
+            .await
+            .ok()?
+            .is_ok();
+        if !uid_ok {
+            return None;
+        }
+        let h = h.clone();
+        let body = tokio::task::spawn_blocking(move || h.get()).await.ok()?;
+        let mut r = match body {
+            Some(b) => {
+                let mut r = Response::new(
+                    http_body_util::Full::new(Bytes::from(b))
+                        .map_err(|never| match never {})
+                        .boxed(),
+                );
+                r.headers_mut().insert(
+                    CONTENT_TYPE,
+                    HeaderValue::from_static("application/json; charset=utf-8"),
+                );
+                r
+            }
+            None => json_resp(
+                StatusCode::SERVICE_UNAVAILABLE,
+                serde_json::json!({"ok": false, "error": "unavailable"}),
+            ),
+        };
+        r.headers_mut()
+            .insert("cache-control", HeaderValue::from_static("no-store"));
+        harden(r.headers_mut());
+        Some(r)
     }
 
     /// C3: uygun Python yanıtını (POST, 200, JSON, gövde <= [`gate::WAKE_BODY_LIMIT`] ve uzunluğu başlıkta) tamponlayıp `ok`
@@ -1678,6 +1759,7 @@ impl Proxy {
             event_sink: None,
             forward_filter: None,
             waker: None,
+            internal_get: None,
             ws_tickets: None,
             mounts: None,
             metrics: None,
@@ -1748,6 +1830,9 @@ impl Proxy {
             .map(|p| p.as_str())
             .unwrap_or("/");
         if is_internal_target(req.uri().path(), pq_raw) {
+            if let Some(r) = self.internal_get_reply(&req, peer).await {
+                return Ok(r);
+            }
             let mut r = json_resp(
                 StatusCode::NOT_FOUND,
                 serde_json::json!({"error": "not found"}),

@@ -1146,6 +1146,7 @@ FILES = {
     "usage_fresh": ("oturumsuz kota okuma", T7),
     "usage_fresh_tui": ("copilot TUI kota okuma", T7),
     "usage_state": ("kota durum kaydı", T7),
+    "web_hosts_rust_owner": ("uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok", T5),
     "web_review_runner": ("reviewer koşucusu", T8),
 }
 
@@ -1673,6 +1674,7 @@ usage_fresh:16:fce08fa8ed
 usage_fresh_tui:15:e2d8e36d86
 usage_state:7:3bd573887b
 transcript_tail_read:9:dd5422f2cd
+web_hosts_rust_owner:9:4319bb60c9
 web_review_runner:55:f8e1922a1d
 """
 

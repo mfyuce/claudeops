@@ -95,6 +95,39 @@ fn listener_uid(proc_root: &Path, a: SocketAddr) -> std::io::Result<Option<u32>>
     Ok(wildcard)
 }
 
+/// `peer` (gelen bağlantının İSTEMCİ ucu, `ip:port`) soketinin sahibi uid: `/proc/net/tcp{,6}`te YEREL adresi `peer` olan satır.
+/// Bulunamazsa `Ok(None)`.
+fn socket_owner_uid(proc_root: &Path, peer: SocketAddr) -> std::io::Result<Option<u32>> {
+    let want = peer.ip().to_canonical();
+    let files: &[&str] = if want.is_ipv4() {
+        &["net/tcp", "net/tcp6"]
+    } else {
+        &["net/tcp6"]
+    };
+    for f in files {
+        let file = match std::fs::File::open(proc_root.join(f)) {
+            Ok(file) => file,
+            Err(e) if e.kind() == ErrorKind::NotFound && *f == "net/tcp6" => continue,
+            Err(e) => return Err(e),
+        };
+        for line in BufReader::with_capacity(8192, file).lines().skip(1) {
+            let line = line?;
+            let mut c = line.split_whitespace();
+            let (local, state, uid) = (c.nth(1), c.nth(1), c.nth(3));
+            if state != Some("01") {
+                continue;
+            }
+            let Some((ip, port)) = local.and_then(parse_hex_addr) else {
+                continue;
+            };
+            if port == peer.port() && ip.to_canonical() == want {
+                return Ok(uid.and_then(|u| u.parse::<u32>().ok()));
+            }
+        }
+    }
+    Ok(None)
+}
+
 /// Denetim ayarı. [`Guard::system`] gerçek makine; alanlar testte değiştirilir.
 #[derive(Clone, Debug)]
 pub struct Guard {
@@ -129,6 +162,27 @@ impl Guard {
             Ok(Some(u)) if u == me || u == 0 => Ok(()),
             Ok(Some(u)) => refuse(format!("portu başka kullanıcı dinliyor (uid {u})")),
             Ok(None) => refuse("dinleyen soket doğrulanamadı".into()),
+            Err(e) => refuse(format!("soket tablosu okunamadı: {e}")),
+        }
+    }
+
+    /// GELEN bağlantının istemcisi güvenilir mi (iç uç, B3b-2): eş loopback olmalı ve soketinin sahibi bizim uid'imiz ya da root.
+    /// Soket bulunamaz/tablo okunamaz = RED (kapalı yön).
+    pub fn check_peer(&self, peer: SocketAddr) -> std::io::Result<()> {
+        let refuse = |why: String| {
+            eprintln!("iç uç eşi {peer} reddedildi: {why}");
+            Err(Error::new(ErrorKind::PermissionDenied, why))
+        };
+        if !peer.ip().to_canonical().is_loopback() {
+            return refuse("eş loopback değil".into());
+        }
+        let Some(me) = self.uid else {
+            return refuse("kendi uid'imiz okunamadı".into());
+        };
+        match socket_owner_uid(&self.proc_root, peer) {
+            Ok(Some(u)) if u == me || u == 0 => Ok(()),
+            Ok(Some(u)) => refuse(format!("eş başka kullanıcı (uid {u})")),
+            Ok(None) => refuse("eş soketi doğrulanamadı".into()),
             Err(e) => refuse(format!("soket tablosu okunamadı: {e}")),
         }
     }
@@ -264,6 +318,44 @@ mod tests {
         assert!(!check(&d, "[::1]:80"));
         let d = fake(&[], &[("::1", 80, "0A", 1000)]);
         assert!(check(&d, "[::1]:80"));
+    }
+
+    fn peer_row(ip: &str, port: u16, st: &str, uid: u32) -> tempfile::TempDir {
+        fake(&[("127.0.0.1", 8765, "0A", 1000), (ip, port, st, uid)], &[])
+    }
+
+    fn peer_ok(d: &tempfile::TempDir, a: &str) -> bool {
+        let g = Guard {
+            proc_root: d.path().into(),
+            uid: Some(1000),
+        };
+        g.check_peer(a.parse().unwrap()).is_ok()
+    }
+
+    #[test]
+    fn inbound_peer_must_be_our_uid_or_root_and_known() {
+        for (uid, ok) in [(1000, true), (0, true), (1001, false)] {
+            let d = peer_row("127.0.0.1", 40000, "01", uid);
+            assert_eq!(peer_ok(&d, "127.0.0.1:40000"), ok, "uid {uid}");
+        }
+        // soket tabloda yok (başka port), dinleyici satırı eş sayılmaz, kurulu olmayan durum sayılmaz
+        let d = peer_row("127.0.0.1", 40000, "01", 1000);
+        assert!(!peer_ok(&d, "127.0.0.1:40001"));
+        assert!(!peer_ok(&d, "127.0.0.1:8765"));
+        let d = peer_row("127.0.0.1", 40000, "06", 1000);
+        assert!(!peer_ok(&d, "127.0.0.1:40000"));
+        // loopback olmayan eş her zaman reddedilir
+        let d = peer_row("192.0.2.9", 40000, "01", 1000);
+        assert!(!peer_ok(&d, "192.0.2.9:40000"));
+        // tablo okunamıyor ya da kendi uid'imiz yok: kapalı yön
+        let d = tempfile::tempdir().unwrap();
+        assert!(!peer_ok(&d, "127.0.0.1:40000"));
+        let d = peer_row("127.0.0.1", 40000, "01", 1000);
+        let g = Guard {
+            proc_root: d.path().into(),
+            uid: None,
+        };
+        assert!(g.check_peer("127.0.0.1:40000".parse().unwrap()).is_err());
     }
 
     #[test]

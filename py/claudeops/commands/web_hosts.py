@@ -949,6 +949,11 @@ def start_remote_poller() -> None:
     """`run()`'dan BİR KEZ çağrılır (web_ws.start_broadcaster ile aynı yerden,
     aynı desen). İkinci çağrı no-op. Poller + onu izleyen watchdog thread'i."""
     global _poller_started
+    from .. import front
+    if front.poller_owned_by_rust():
+        # B3b-2 (TBD#532): yoklamanın tek sahibi copsd (`front_poller_owner`); Python poller + watchdog + akış tüketicileri açılmaz.
+        diag_log("host_poller_owned_by_rust")
+        return
     with _poller_lock:
         if _poller_started:
             return
@@ -983,21 +988,56 @@ def probe_host(name: str, now: Optional[float] = None) -> Optional[bool]:
         return False
 
 
+def _rust_stamp(name: str, key: str) -> float:
+    row = _rust_hosts().get(name)
+    try:
+        return float(row.get(key) or 0.0) if isinstance(row, dict) else 0.0
+    except (TypeError, ValueError):
+        return 0.0
+
+
 def last_try_at(name: str) -> float:
     with _cache_lock:
-        return float(_last_try_at.get(name) or 0.0)
+        local = float(_last_try_at.get(name) or 0.0)
+    return max(local, _rust_stamp(name, "last_try_at"))
+
+
+_RUST_SNAP_TTL = 1.0
+_rust_snap_lock = threading.Lock()
+_rust_snap: Tuple[float, Optional[Dict[str, Any]]] = (-1e9, None)
+
+
+def _rust_hosts() -> Dict[str, Any]:
+    """B3b-2: poller sahibi copsd ise onun iç ucundan host satırları ({} = sahip Python ya da ulaşılamadı). Sonuç `_RUST_SNAP_TTL`
+    sn paylaşılır (başarısızlık da: copsd kapalıyken her okuma bağlanmaya çalışmasın)."""
+    global _rust_snap
+    from .. import front
+    if not front.poller_owned_by_rust():
+        return {}
+    now = time.monotonic()
+    with _rust_snap_lock:
+        t, snap = _rust_snap
+    if now - t >= _RUST_SNAP_TTL:
+        snap = front.hosts_cache()
+        with _rust_snap_lock:
+            _rust_snap = (now, snap)
+    return (snap or {}).get("hosts") or {}
 
 
 def get_cached(name: str) -> Optional[Dict[str, Any]]:
+    rust = _rust_hosts().get(name)
+    if isinstance(rust, dict) and isinstance(rust.get("status"), dict):
+        return dict(rust["status"])
     with _cache_lock:
         c = _cache.get(name)
         return dict(c) if c is not None else None
 
 
 def last_ok_at(name: str) -> float:
-    """Host'un son başarılı poll/push zamanı (epoch; hiç olmadıysa 0.0). Salt okur, ağa gitmez."""
+    """Host'un son başarılı poll/push zamanı (epoch; hiç olmadıysa 0.0). Salt okur, uzağa gitmez (poller sahibi copsd ise loopback iç uç, 1 sn paylaşımlı)."""
     with _cache_lock:
-        return float(_last_ok_at.get(name) or 0.0)
+        local = float(_last_ok_at.get(name) or 0.0)
+    return max(local, _rust_stamp(name, "last_ok_at"))
 
 
 def test_now(name: str) -> Optional[Dict[str, Any]]:

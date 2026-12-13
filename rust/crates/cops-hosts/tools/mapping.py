@@ -289,6 +289,9 @@ DEFS["commands/web_hosts.py"] = [
     ok("poller_health", "federation.rs::Federation::poller_health", f"{FP}poller_beat_age_stays_within_one_interval {_STALL}"),
     ok("_PROBE_MIN_GAP_SECONDS _probe_at _probe_lock probe_host", "federation.rs::Federation::probe_host consts.rs::PROBE_MIN_GAP",
        f"{FP}probe_host_is_rate_limited_and_records_like_the_poller {P_CONST}"),
+    oos("_RUST_SNAP_TTL _rust_snap _rust_snap_lock _rust_hosts _rust_stamp",
+        "B3b-2 geçiş yapıştırıcısı (TBD#532): poller sahibi copsd iken Python `get_cached`/`last_*_at` copsd iç ucundan okur; poller Python'dan çıkınca silinir",
+        "B3b-2 (rs/state)"),
     ok("last_try_at get_cached last_ok_at",
        "status.rs::StatusBook::last_try_at status.rs::StatusBook::cached status.rs::StatusBook::last_ok_at",
        f"{_TOL} {P_STEW}"),
@@ -546,6 +549,14 @@ CASES["test_web_hosts_remote_shape.py"] = [
     t_ok("RemoteShapeTest.test_push_frame_without_a_session_list_is_skipped", f"{_JUNK} {P_WS}"),
     t_ok("RemoteShapeTest.test_non_object_or_unreadable_frame_is_skipped_and_logged_once",
          f"{_JUNK} U:push.rs::skipped_frames_are_logged_at_most_once_a_minute_per_kind {P_WS}"),
+]
+CASES["test_web_hosts_rust_owner.py"] = [
+    t_oos(cls("RustOwnerTest", "test_flag_off_python_owns_and_never_calls_copsd test_flag_on_reads_from_copsd_with_secret "
+              "test_unreachable_or_bad_reply_falls_back_to_local_cache test_no_secret_means_no_request "
+              "test_wrong_secret_gets_404_and_none test_foreign_listener_never_receives_secret "
+              "test_malformed_replies_are_none test_poller_does_not_start_when_rust_owns test_poller_starts_when_python_owns"),
+          "Python yapıştırıcısı (iç uç istemcisi); Rust karşılığı `cops-proxy/tests/internal_get.rs` + `cops-ep-hosts` shadow testleri",
+          "B3b-2 (rs/state)"),
 ]
 CASES["test_web_hosts_peer_guard.py"] = [
     t_ok("PeerGuardTest.test_dns_name_resolving_to_loopback_is_refused", _DNS_REST),
