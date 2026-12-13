@@ -19,22 +19,23 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
-## READY FOR HANDOVER: Devir 14 Ara 2026 gece (rsstew -> yeni rsstew; dal rs/stew `d3b2d851`)
+## READY FOR HANDOVER: Devir 14 Ara 2026 (rsstew -> yeni rsstew; dal rs/stew `6e3dd773`)
 
-- **Bu turda (cops cevabı: C8b'ye başla, birleştirmeyi bekleme):** `origin/main` dala merge edildi (`de8315fb`, force-push yok);
-  plan notu `fc13e096` (yukarıdaki "C8b plan"); dilim 1 iskelet `35c0cc97`; dilim 2 karşılaştırma `d3b2d851`. İkisi de
-  iki remote'ta, "copsdev'e hazır" satırları verildi. Python/canlı/anahtar DOKUNULMADI; servis birimi yok.
-- **Sıradaki (dilim 3, boşluk kapatma):** önce `todo_callbacks`+`fresh_note` (Python `_open_work_of` ailesi, `_todo_sha_of`,
-  `_claim_check_of`, `_ready_check_of`, `_doc_text_of`: `todoscan`/`tickctx` saf çekirdekleri hazır, G/Ç okuyucusu
-  `Sources`a eklenecek), sonra `local_facts` (`cops-procscan`: `last_exchange`, `last_request_epoch`,
-  `context_tokens_for`, `owner_dialog_for`, `subagent_active_for`, başlama anı, ucli boşta), canlı `/api/status`
-  kaynağı (loopback, token dosyadan), `close_ctx`/`lessons_advance`, `quota`, `remote_views`. Her boşluk kapanınca
-  `shadow.rs` `gaps` listesinden çıkar. Dilim 4 golden fikstür.
-- **Doğrulanmadı:** gölge görünüm satır alanlarının canlı `/api/status` ile tür uyumu (yalnız testte elle satır);
-  `compare`in gerçek `log.jsonl` üzerinde koşusu (canlı dizine dokunulmadı).
-- **Kural:** `CARGO_TARGET_DIR=~/.cargo-target/rs-stew`, `CARGO_BUILD_JOBS=4`; `cargo fmt --all` değil `rustfmt <dosya>`.
-  `cargo test -p cops-steward-engine -p cops-ep-steward` yeşil, clippy temiz; tam `--workspace` kapısı koşulmadı
-  (copsdev kapısında). Süren alt ajan/arka plan işi YOK.
+- **Bu turda (cops: "6 ilkel + LiveSources, sonra kalan boşluklar"):** dilim 3a-3g BİTTİ, hepsi iki remote'ta: `355abe47` (TODO geri
+  çağrıları + fresh_note, `todofs.rs`), `7ba57e3d` (close_ctx dosya kaynakları), `1722b59c` (6 ilkel `facts.rs` + procscan
+  `session_waiting`), `a71e02ae` (`LiveFacts`, ikili `--live-facts`), `23a26913` (ders + ilerletme, `extras.rs`), `bf65d2d6`
+  (kota kararı + models.tsv closed, `worldx.rs`), `23f0a85a` (uzak host satırları, `remote.rs`), `66ab225c` (`starts_left`),
+  `6e3dd773` (perf + gerçek veri koşusu). Her biri için "copsdev'e hazır: rs/stew <sha>" verildi; GÜNCEL tek sha `6e3dd773`
+  (ara commitlerden `5581a3aa` ve `4d78bf0b` kırık test içerir, sonrakiler düzeltti).
+- **Kalan (boşluk listesi):** yalnız `close_ctx_live` + `proc_memory` = Python SÜREÇ BELLEĞİ, gölgeden görünmez (KALICI sınır, C8c
+  kendi belleğini taşır). Alt notlar: remote `session_facts` zenginleştirmesi yok (`subagent_unknown`), `hosts[]` `last_ok_at` yok.
+- **Sıradaki:** dilim 4 golden. UYARI: `steward_golden_tick.json` yalnız ÇIKTI taşır, girdiler Python yardımcılarında
+  (`py/tests/test_steward_multi.py` `_golden_*`); çekirdek `compose_golden` zaten fikstürü kapatıyor. Uçtan uca (disk belgeleri ->
+  `shadow_tick`) golden için girdiler Rust'ta elle yeniden kurulmalı (Python'a dokunma). Daha değerli: `cops-stewardd compare` ile
+  gerçek `log.jsonl` karşılaştırması ve `--live-facts` alan eşliği (copsdev/cops canlı koşusu).
+- **Kural:** `CARGO_TARGET_DIR=~/.cargo-target/rs-stew`, `CARGO_BUILD_JOBS=4`; `rustfmt --edition 2021 <dosya>`; testler `cargo test -p
+  cops-steward-engine` (yeşil, clippy temiz). Gerçek veri koşusu: durum dizini KOPYASI + `claudeops.db` `backup()` (db kipinde
+  dosya yetmez); boş `--status-file` `{"sessions":[],"hosts":[]}`. Süren alt ajan/arka plan işi YOK; scratch temizlendi.
 
 ## C8b plan (13 Ara gece; cops: "başla, birleştirmeyi bekleme")
 
