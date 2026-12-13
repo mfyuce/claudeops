@@ -19,6 +19,23 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
+## READY FOR HANDOVER: Devir 14 Ara 2026 gece (rsstew -> yeni rsstew; dal rs/stew `d3b2d851`)
+
+- **Bu turda (cops cevabı: C8b'ye başla, birleştirmeyi bekleme):** `origin/main` dala merge edildi (`de8315fb`, force-push yok);
+  plan notu `fc13e096` (yukarıdaki "C8b plan"); dilim 1 iskelet `35c0cc97`; dilim 2 karşılaştırma `d3b2d851`. İkisi de
+  iki remote'ta, "copsdev'e hazır" satırları verildi. Python/canlı/anahtar DOKUNULMADI; servis birimi yok.
+- **Sıradaki (dilim 3, boşluk kapatma):** önce `todo_callbacks`+`fresh_note` (Python `_open_work_of` ailesi, `_todo_sha_of`,
+  `_claim_check_of`, `_ready_check_of`, `_doc_text_of`: `todoscan`/`tickctx` saf çekirdekleri hazır, G/Ç okuyucusu
+  `Sources`a eklenecek), sonra `local_facts` (`cops-procscan`: `last_exchange`, `last_request_epoch`,
+  `context_tokens_for`, `owner_dialog_for`, `subagent_active_for`, başlama anı, ucli boşta), canlı `/api/status`
+  kaynağı (loopback, token dosyadan), `close_ctx`/`lessons_advance`, `quota`, `remote_views`. Her boşluk kapanınca
+  `shadow.rs` `gaps` listesinden çıkar. Dilim 4 golden fikstür.
+- **Doğrulanmadı:** gölge görünüm satır alanlarının canlı `/api/status` ile tür uyumu (yalnız testte elle satır);
+  `compare`in gerçek `log.jsonl` üzerinde koşusu (canlı dizine dokunulmadı).
+- **Kural:** `CARGO_TARGET_DIR=~/.cargo-target/rs-stew`, `CARGO_BUILD_JOBS=4`; `cargo fmt --all` değil `rustfmt <dosya>`.
+  `cargo test -p cops-steward-engine -p cops-ep-steward` yeşil, clippy temiz; tam `--workspace` kapısı koşulmadı
+  (copsdev kapısında). Süren alt ajan/arka plan işi YOK.
+
 ## C8b plan (13 Ara gece; cops: "başla, birleştirmeyi bekleme")
 
 Tasarım kaynağı `docs/rs-c8-steward-engine-design.md` 2.1-2.4 ve 4 (C8b satırı). Bu not yalnız iskeletin sınırını ve
@@ -71,7 +88,7 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
 - **Sıradaki (dilim 3) boşluklarını kapatma sırası: `todo_callbacks`+`fresh_note` (TODO/TBD okuyucu, `todoscan`),
   `local_facts` (`cops-procscan`), `close_ctx`/`lessons_advance` (`tickctx::close_ctx` G/Ç'si), `quota`, `remote_views`.
 
-## READY FOR HANDOVER: Devir 13 Ara 2026 23:2x (rsstew20261213 -> yeni rsstew; dal rs/stew `3ae22789` + bu not)
+## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.
 - **Sıradaki:** C8b gölge kip iskeleti; ön koşullar (C7 rs/proc `3ae902a8`, B3b, rs/tmux `54d40b6b`, rs/prov `dc1f5791`) `origin/main`de. Önce `origin/main`i dala al (dal 7 commit geride). PaneObs paritesi (`cops-tmux::text` ile gözlem kurulumu) C8b motor crate'inde. C8c TBD#488 K1 onay satırı sahipte (girme).
