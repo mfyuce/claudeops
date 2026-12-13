@@ -19,7 +19,13 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
-## READY FOR HANDOVER: Devir 13 Ara 2026 gece (rsstew20261213 -> yeni rsstew; dal rs/stew `7417d592`)
+## READY FOR HANDOVER: Devir 13 Ara 2026 23:2x (rsstew20261213 -> yeni rsstew; dal rs/stew `3ae22789` + bu not)
+
+- **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.
+- **Sıradaki:** C8b gölge kip iskeleti; ön koşullar (C7 rs/proc `3ae902a8`, B3b, rs/tmux `54d40b6b`, rs/prov `dc1f5791`) `origin/main`de. Önce `origin/main`i dala al (dal 7 commit geride). PaneObs paritesi (`cops-tmux::text` ile gözlem kurulumu) C8b motor crate'inde. C8c TBD#488 K1 onay satırı sahipte (girme).
+- **Kural:** üreticiyi elle koşarken de `PYTHONHASHSEED=0`; kapının çıkış kodunu boru hattında (`| tail`) kaybetme. Süren alt ajan/arka plan işi yok; `~/.cargo-target/rs-stew` silindi.
+
+## Devir 13 Ara 2026 gece (rsstew20261213; dal rs/stew `7417d592`)
 
 - **Bu devirde (hepsi `cops-steward-core`, C8a saf dilimleri, Python paritesi, motor bağı ve anahtar YOK, Python'a dokunulmadı):** `todoscan` `43327fbd` (compose TODO/TBD geri çağrılarının çekirdeği), `launch` `46e88c72` (`_launch_kwargs`, başlatma kapıları, `StartFails`), `sendflow` `fd639357` (`_send_verified` adım makinesi, ucli takılma merdiveni, gönderim/diyalog kayıtları; pane ayrıştırma çağıranda, `PaneObs`), `watchdecide` `0aa6eefb` (ucli maliyet bekçisi, kota tutma/yeniden açma, direktif TODO kaydı), `hosthealth` `7417d592` (uzak devre kesici, `_remote_post` eşlemesi, disk bekçisi). Ayrıntı her dilimin "## C8a" maddesinde. Hepsi iki remote'ta; "copsdev'e hazır" satırları yazıldı.
 - **Tasarım kararı:** çekirdek `cops-tmux`a bağlanmaz (regex özellik birleşmesi, B0); karar makineleri önceden ayrıştırılmış gözlem alır, G/Ç iki aşamalı (plan -> sonuç) ya da `RemoteIo` gibi özellikle verilir. Bellek durumları (`StartFails`, `UcliStuck`, `SendState`, `CostWatch`, `QuotaClosed`, `HostHealth`, `DiskWatch`) C8c'de `steward_engine_mem`e yazılacak tipler.
