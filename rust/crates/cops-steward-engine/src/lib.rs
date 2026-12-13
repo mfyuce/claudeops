@@ -9,4 +9,5 @@ pub mod convert;
 pub mod reader;
 pub mod shadow;
 pub mod shadowdb;
+pub mod todofs;
 pub mod views;

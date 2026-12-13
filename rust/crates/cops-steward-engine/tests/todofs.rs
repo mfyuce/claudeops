@@ -1,0 +1,115 @@
+//! Dilim 3a: TODO/DONE/TBD salt okuma ucu (`todofs`), Python `_scan_todo`/`_doc_text_of`/`_todo_sha_of` kurallarıyla.
+use cops_steward_core::types::{Project, SessionView};
+use cops_steward_engine::todofs::{doc_path, TodoFs};
+use indexmap::IndexMap;
+use std::collections::HashMap;
+use std::path::Path;
+
+fn proj(name: &str, host: &str, notes: &str) -> Project {
+    Project {
+        name: name.into(),
+        host: host.into(),
+        notes: notes.into(),
+        ..Project::default()
+    }
+}
+
+fn put(p: &Path, text: &str) {
+    std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+    std::fs::write(p, text).unwrap();
+}
+
+#[test]
+fn scan_sha_tbd_and_gating() {
+    let d = tempfile::tempdir().unwrap();
+    let a = d.path().join("alfa");
+    put(
+        &a.join("TODO.md"),
+        "- [ ] bir\n- [ ] SAHİPTE iki\n- [x] üç\n- [ ] Fable cila: x (y)\n",
+    );
+    put(&a.join("TOBEDECIDED.md"), "## Açık\n### 1) soru — AÇIK\n");
+    let projects: IndexMap<String, Project> = [("alfa", ""), ("uzak", "yuhem")]
+        .into_iter()
+        .map(|(n, h)| (n.to_string(), proj(n, h, "")))
+        .collect();
+    let cwds: HashMap<&str, String> = [("alfa", a.to_str().unwrap().to_string())].into();
+    let cwd_of = |n: &str| cwds.get(n).cloned().unwrap_or_default();
+    let fs = TodoFs::new(&projects, &cwd_of);
+    assert_eq!(fs.open_work("alfa", false), Some(2));
+    assert_eq!(fs.open_work("alfa", true), Some(1));
+    assert_eq!(fs.open_work("uzak", false), None);
+    assert_eq!(fs.open_work("yok", false), None);
+    assert_eq!(fs.oldest_open("alfa"), "bir");
+    assert_eq!(fs.todo_sha("alfa").len(), 64);
+    assert_eq!(fs.todo_sha("uzak"), "");
+    assert_eq!(fs.open_tbd("alfa"), Some(1));
+    // cila dışı iş var: ham sayı
+    assert_eq!(fs.open_work_gated("alfa"), Some(1));
+    put(&a.join("TODO.md"), "- [ ] Fable cila: x (y)\n");
+    // yalnız cila + açık TBD: 0
+    assert_eq!(fs.open_work_gated("alfa"), Some(0));
+    put(&a.join("TOBEDECIDED.md"), "");
+    assert_eq!(fs.open_work_gated("alfa"), Some(1));
+}
+
+#[test]
+fn shared_todo_counts_only_tagged_lines_and_worktree_doc() {
+    let d = tempfile::tempdir().unwrap();
+    let main = d.path().join("main");
+    let wt = d.path().join("wt");
+    put(
+        &main.join("TODO.md"),
+        "- [ ] (rsstew, x) benim\n- [ ] (cops) onun\n",
+    );
+    std::fs::create_dir_all(main.join(".git/worktrees/wt")).unwrap();
+    std::fs::create_dir_all(&wt).unwrap();
+    std::fs::write(
+        wt.join(".git"),
+        format!("gitdir: {}\n", main.join(".git/worktrees/wt").display()),
+    )
+    .unwrap();
+    std::fs::write(main.join(".git/worktrees/wt/commondir"), "../..\n").unwrap();
+    assert!(doc_path(wt.to_str().unwrap(), "TODO.md").is_some());
+    let projects: IndexMap<String, Project> = ["rsstew", "cops"]
+        .iter()
+        .map(|n| (n.to_string(), proj(n, "", "")))
+        .collect();
+    let cwds: HashMap<&str, String> = [
+        ("rsstew", wt.to_str().unwrap().into()),
+        ("cops", main.to_str().unwrap().into()),
+    ]
+    .into();
+    let cwd_of = |n: &str| cwds.get(n).cloned().unwrap_or_default();
+    let fs = TodoFs::new(&projects, &cwd_of);
+    assert_eq!(fs.open_work("rsstew", false), Some(1));
+    assert_eq!(fs.doc_text("rsstew", "TODO.md"), "");
+    assert_eq!(fs.todo_sha("rsstew"), "");
+    assert_eq!(fs.open_work("cops", false), Some(2));
+}
+
+#[test]
+fn ready_check_and_claims() {
+    let d = tempfile::tempdir().unwrap();
+    let a = d.path().join("alfa");
+    put(&a.join("x/READY.done"), "");
+    let projects: IndexMap<String, Project> =
+        [("alfa".to_string(), proj("alfa", "", "STEWARD-NEXT: bekle"))].into();
+    let cwd_of = |_: &str| a.to_str().unwrap().to_string();
+    let fs = TodoFs::new(&projects, &cwd_of);
+    let check = fs.ready_check();
+    let v = SessionView {
+        name: "alfa".into(),
+        cwd: a.to_str().unwrap().into(),
+        ..SessionView::default()
+    };
+    let got = check(
+        &v,
+        &[
+            "x/READY.done".to_string(),
+            "../out".to_string(),
+            "yok".to_string(),
+        ],
+    );
+    assert_eq!(got, vec!["x/READY.done".to_string()]);
+    assert!(fs.claim_check("alfa").is_empty());
+}

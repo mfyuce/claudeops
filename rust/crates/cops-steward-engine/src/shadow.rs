@@ -6,6 +6,7 @@
 //! girdiler [`Gap`] olarak satıra yazılır.
 use crate::reader::{Doc, Reader};
 use crate::shadowdb::ShadowRow;
+use crate::todofs::TodoFs;
 use crate::views::{local_views, LocalFacts};
 use cops_steward_core::compose::{compose_tick, ComposeCallbacks, ComposeInput};
 use cops_steward_core::nowork::NoWorkCtx;
@@ -76,8 +77,6 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         ..ShadowRow::default()
     };
     let mut gaps: Vec<Gap> = vec![
-        Gap::TodoCallbacks,
-        Gap::FreshNote,
         Gap::LessonsAdvance,
         Gap::CloseCtx,
         Gap::ProcMemory,
@@ -112,10 +111,38 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         let questions = reader.questions(sid)?;
         let ideas = reader.ideas(sid)?;
         let jobs = reader.jobs(sid)?;
-        let none_i = |_: &str| None;
-        let none_s = |_: &str| None;
-        let no_claims = |_: &str| Vec::new();
-        let no_ready = |_: &cops_steward_core::types::SessionView, _: &[String]| Vec::new();
+        // py: `_cwd_resolver`: uzak proje yerel klasör YOK; sonra filo satırı (`/api/status`), sonra instance kaydı.
+        let row_cwd: std::collections::HashMap<String, String> = rows
+            .iter()
+            .filter_map(|r| {
+                let n = r.get("name")?.as_str()?;
+                let c = r.get("cwd")?.as_str().filter(|c| !c.is_empty())?;
+                Some((n.to_string(), c.to_string()))
+            })
+            .collect();
+        let cwd_of = |name: &str| -> String {
+            if world.hosts.get(name).is_some_and(|h| !h.is_empty()) {
+                return String::new();
+            }
+            row_cwd
+                .get(name)
+                .cloned()
+                .unwrap_or_else(|| reader.instance_cwd(name))
+        };
+        let fs = TodoFs::new(&projects, &cwd_of);
+        let planning: IndexMap<String, _> = projects
+            .iter()
+            .map(|(n, p)| (n.clone(), fs.fresh_note(p, &cfg.lang)))
+            .collect();
+        let open_work = |p: &str| fs.open_work(p, false);
+        let open_work_real = |p: &str| fs.open_work(p, true);
+        let open_tbd = |p: &str| fs.open_tbd(p);
+        let claims = |p: &str| fs.claim_check(p);
+        let todo_sha = |p: &str| Some(fs.todo_sha(p));
+        let ready = fs.ready_check();
+        let gated = |p: &str| fs.open_work_gated(p);
+        let owner_todo = |p: &str| fs.owner_todo(p);
+        let oldest = |p: &str| Some(fs.oldest_open(p));
         let close = || {
             (
                 NoWorkCtx::default(),
@@ -126,7 +153,7 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         let out = compose_tick(ComposeInput {
             views: &views,
             projects: &projects,
-            planning: &projects,
+            planning: &planning,
             state: &state,
             cfg: &cfg,
             now,
@@ -140,15 +167,15 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
             dialog_stuck: &empty,
             send_fail: &empty,
             calls: ComposeCallbacks {
-                open_work: &none_i,
-                open_work_real: &none_i,
-                open_tbd: &none_i,
-                claim_check: &no_claims,
-                todo_sha: &none_s,
-                ready_check: &no_ready,
-                open_work_gated: &none_i,
-                owner_todo: &none_i,
-                oldest_open: &none_s,
+                open_work: &open_work,
+                open_work_real: &open_work_real,
+                open_tbd: &open_tbd,
+                claim_check: &claims,
+                todo_sha: &todo_sha,
+                ready_check: &ready,
+                open_work_gated: &gated,
+                owner_todo: &owner_todo,
+                oldest_open: &oldest,
             },
         });
         let logs: Vec<Value> = out.logs.iter().map(|(e, d)| json!([e, d])).collect();

@@ -87,6 +87,12 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   eylemi de yazar (`ok=false`), eşleşmede ayrılmaz.
 - **Sıradaki (dilim 3) boşluklarını kapatma sırası: `todo_callbacks`+`fresh_note` (TODO/TBD okuyucu, `todoscan`),
   `local_facts` (`cops-procscan`), `close_ctx`/`lessons_advance` (`tickctx::close_ctx` G/Ç'si), `quota`, `remote_views`.
+- **Dilim 3a (TODO geri çağrıları + `fresh_note`) BİTTİ:** `todofs.rs` (SALT OKUMA: `_doc_path` worktree ana klasörü `.git`
+  dosyasından süreçsiz, 2 MB sınırı, `_scan_todo`/`_doc_text_of`/`_todo_sha_of`/`_open_tbd_of`/`_open_work_gated_of`/
+  `_oldest_open_of`/`_claim_check_of`/`_ready_check_of` yerel kol, `_fresh_note_project`); cwd çözümü Python sırası (uzak = "",
+  filo satırı, `instances` kaydı). `pid_alive` sinyalsiz (`/proc/<pid>/stat`; clippy `libc::kill` yasağı). `shadow.rs` `gaps`
+  listesinden `todo_callbacks` ve `fresh_note` çıktı. Kalan: `lessons_advance`, `close_ctx`, `proc_memory`, `quota`,
+  `world_extras`, `remote_views`, `local_facts`. Uzak ready/claim = dilim 3c. Testler `tests/todofs.rs` (3).
 
 ## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 

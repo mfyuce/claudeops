@@ -127,7 +127,7 @@ fn shadow_tick_is_read_only_and_records() {
     );
     let gaps: Vec<String> = serde_json::from_str(&d[0].gaps).unwrap();
     assert!(
-        gaps.contains(&"todo_callbacks".to_string()) && !gaps.contains(&"local_facts".to_string())
+        gaps.contains(&"lessons_advance".to_string()) && !gaps.contains(&"local_facts".to_string())
     );
     let i = db.recent("ikinci", 5).unwrap();
     assert_eq!(i[0].skipped, "disabled");

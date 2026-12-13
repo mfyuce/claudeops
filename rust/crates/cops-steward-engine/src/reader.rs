@@ -205,4 +205,12 @@ impl Reader {
         let owned = state.get("owned").and_then(Value::as_object);
         world_for(sid, index, &cfg.brain_name, starts_left, owned)
     }
+
+    /// `inst_mod.get_instance(name)["cwd"]` (`_cwd_resolver` yedeği); kayıt/alan yok ya da okunamayan = "".
+    pub fn instance_cwd(&self, name: &str) -> String {
+        cops_state::instances::Instances::new(&self.docs)
+            .get(name)
+            .and_then(|j| j.get("cwd").and_then(|c| c.as_str().map(str::to_string)))
+            .unwrap_or_default()
+    }
 }
