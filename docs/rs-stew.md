@@ -60,8 +60,15 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   `observe`+`drain`; kapalı kimlik `skipped=disabled` (Python `tick_round` gibi koşmaz). Bilinen fark: Python
   `_from_dict` türe bakmaz, Rust tür uyuşmazlığında hata satırı yazar. Testler `tests/shadow.rs` (7): durum dizini
   tick öncesi/sonrası bayt bayt aynı, bozuk belgede yazım yok, ikili uçtan uca.
-- **Sıradaki (dilim 2):** karşılaştırma (`_remember` günlüğü <-> gölge satırı, fark sınıfları + `Gap` adları);
-  ardından dilim 3 boşluklarını kapatma sırası: `todo_callbacks`+`fresh_note` (TODO/TBD okuyucu, `todoscan`),
+- **Dilim 2 (karşılaştırma) BİTTİ:** `compare.rs` (saf) + `cops-stewardd compare --state-dir DIR [--db] [--sid]...
+  [--hours 24] [--pay 120]`: Python günlüğü (`log.jsonl.1` + `log.jsonl`, yalnız okunur) `event=action`/`would:<kind>`
+  olayları, imza `(kind, name, reason)`. `log_event` 15 dk tekilleştirdiği için gölge eylemi `[at-900-pay, at+pay]`
+  içinde günlükte varsa eşleşir; günlük olayı `[ts-pay, ts+900+pay]` içindeki gölge satırlarında yoksa `python_only`
+  (gölgenin koşmadığı aralık sayılmaz). Fark sınıfı = satırın `gaps` adları ya da `unexplained` (kabulde 0 olmalı).
+  Rapor: `shadow_compared/matched`, `python_compared/matched`, `shadow_only`, `python_only`, `classes`. db yoksa
+  hata, OLUŞTURMAZ. Testler `tests/compare.rs` (4). Sınır: imza yükü (`payload`) karşılaştırmaz; `_remember` başarısız
+  eylemi de yazar (`ok=false`), eşleşmede ayrılmaz.
+- **Sıradaki (dilim 3) boşluklarını kapatma sırası: `todo_callbacks`+`fresh_note` (TODO/TBD okuyucu, `todoscan`),
   `local_facts` (`cops-procscan`), `close_ctx`/`lessons_advance` (`tickctx::close_ctx` G/Ç'si), `quota`, `remote_views`.
 
 ## READY FOR HANDOVER: Devir 13 Ara 2026 23:2x (rsstew20261213 -> yeni rsstew; dal rs/stew `3ae22789` + bu not)

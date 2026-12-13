@@ -6,6 +6,10 @@
 //! - `--status-file`: `/api/status` yükü (`{"sessions": [...]}`), her tick'te yeniden okunur; süreç olguları okunmaz
 //!   (satırda `local_facts` boşluğu). Canlı kaynak dilim 3.
 //! - `--sid` verilmezse ayardaki açık (reviewer olmayan) kimlikler.
+//!
+//! Karşılaştırma (C8b kabulü): `cops-stewardd compare --state-dir DIR [--db PATH] [--sid ID]... [--hours N] [--pay SN]`:
+//! kimlik başına bir JSON rapor satırı (`compare.rs`). Python günlüğü (`log.jsonl.1` + `log.jsonl`) yalnız OKUNUR.
+use cops_steward_engine::compare;
 use cops_steward_engine::reader::{Doc, Reader};
 use cops_steward_engine::shadow::{shadow_tick, Sources};
 use cops_steward_engine::shadowdb::ShadowDb;
@@ -127,8 +131,102 @@ fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> b
     ok
 }
 
+struct CompareArgs {
+    state_dir: PathBuf,
+    db: Option<PathBuf>,
+    sids: Vec<String>,
+    hours: f64,
+    pay: f64,
+}
+
+fn parse_compare(mut it: impl Iterator<Item = String>) -> Result<CompareArgs, String> {
+    let (mut state_dir, mut db, mut sids, mut hours, mut pay) =
+        (None, None, Vec::new(), 24.0, 120.0);
+    while let Some(a) = it.next() {
+        let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
+        let num = |v: String| v.parse::<f64>().ok().filter(|x| x.is_finite() && *x > 0.0);
+        match a.as_str() {
+            "--state-dir" => state_dir = Some(PathBuf::from(val()?)),
+            "--db" => db = Some(PathBuf::from(val()?)),
+            "--sid" => sids.push(val()?),
+            "--hours" => hours = num(val()?).ok_or("--hours: positive number")?,
+            "--pay" => pay = num(val()?).ok_or("--pay: positive number")?,
+            other => return Err(format!("unknown argument: {other}")),
+        }
+    }
+    Ok(CompareArgs {
+        state_dir: state_dir.ok_or("--state-dir required")?,
+        db,
+        sids,
+        hours,
+        pay,
+    })
+}
+
+fn compare_main(args: CompareArgs) -> ExitCode {
+    let reader = Reader::new(&args.state_dir);
+    let db_path = args
+        .db
+        .clone()
+        .unwrap_or_else(|| args.state_dir.join("steward_engine.db"));
+    if !db_path.exists() {
+        eprintln!("cops-stewardd: no shadow db: {}", db_path.display());
+        return ExitCode::FAILURE;
+    }
+    let db = match ShadowDb::open(&db_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cops-stewardd: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let sids = if args.sids.is_empty() {
+        match reader.settings() {
+            Ok(s) => reader.sids(&s),
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        args.sids.clone()
+    };
+    let since = now() - args.hours * 3600.0;
+    for sid in sids {
+        let rows = match db.since(&sid, since) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let root = reader.root(&sid);
+        let mut text = String::new();
+        for f in ["log.jsonl.1", "log.jsonl"] {
+            if let Ok(t) = std::fs::read_to_string(root.join(f)) {
+                text.push_str(&t);
+                text.push('\n');
+            }
+        }
+        let events = compare::parse_log(&text);
+        println!("{}", compare::compare(&sid, &rows, &events, args.pay));
+    }
+    ExitCode::SUCCESS
+}
+
 fn main() -> ExitCode {
-    let args = match parse(std::env::args().skip(1)) {
+    let mut argv = std::env::args().skip(1).peekable();
+    if argv.peek().map(String::as_str) == Some("compare") {
+        argv.next();
+        return match parse_compare(argv) {
+            Ok(a) => compare_main(a),
+            Err(e) => {
+                eprintln!("cops-stewardd compare: {e}");
+                ExitCode::from(2)
+            }
+        };
+    }
+    let args = match parse(argv) {
         Ok(a) => a,
         Err(e) => {
             if !e.is_empty() {

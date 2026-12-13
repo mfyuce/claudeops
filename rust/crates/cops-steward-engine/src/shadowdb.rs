@@ -86,17 +86,29 @@ impl ShadowDb {
         Ok(self.conn.last_insert_rowid())
     }
 
+    /// Kimliğin `since` (dahil) sonrası kayıtları, eskiden yeniye.
+    pub fn since(&self, sid: &str, since: f64) -> Result<Vec<ShadowRow>, String> {
+        self.select(
+            "WHERE sid = ?1 AND at >= ?2 ORDER BY at, id",
+            params![sid, since],
+        )
+    }
+
     /// Kimliğin son `n` kaydı (yeniden eskiye).
     pub fn recent(&self, sid: &str, n: i64) -> Result<Vec<ShadowRow>, String> {
-        let mut st = self
-            .conn
-            .prepare(
-                "SELECT sid, at, mode, skipped, actions, dry, idle_why, logs, gaps, error FROM shadow_tick
-                 WHERE sid = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
-            )
-            .map_err(|e| e.to_string())?;
+        self.select(
+            "WHERE sid = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
+            params![sid, n],
+        )
+    }
+
+    fn select(&self, tail: &str, p: impl rusqlite::Params) -> Result<Vec<ShadowRow>, String> {
+        let sql = format!(
+            "SELECT sid, at, mode, skipped, actions, dry, idle_why, logs, gaps, error FROM shadow_tick {tail}"
+        );
+        let mut st = self.conn.prepare(&sql).map_err(|e| e.to_string())?;
         let rows = st
-            .query_map(params![sid, n], |r| {
+            .query_map(p, |r| {
                 Ok(ShadowRow {
                     sid: r.get(0)?,
                     at: r.get(1)?,
