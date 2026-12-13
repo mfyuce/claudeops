@@ -411,6 +411,91 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   Python 3.10 (Unicode 13) tablolarıyla, Rust tabloları daha yenidir (yalnız sonradan eklenen harf/rakamlarda ayrışır;
   vektörde YOK). `map.py` eşleme bloğu bu turda yeniden üretilmedi.
 
+- launch (`web_steward.py` ~2310-2397: `_launch_kwargs`, `_model_endpoint_mismatch`, `_api_blocked`, `_START_FAILS`,
+  `_START_BACKOFF_STEPS`, `_start_backoff_remaining`, `_start_backoff_note`) -> `src/launch.rs`: SAF çekirdek
+  `launch_kwargs(rec: Option<&Doc>, project_cli: &str) -> Doc`, `launch_needs_project_cli(rec) -> bool`,
+  `model_endpoint_mismatch(name, rec) -> Option<Doc>`, `api_blocked(name, until_raw: &Value, today, rec) -> Option<Doc>`,
+  `StartFails` (`remaining(name, now) -> f64`, `note(name, ok, now)`, `seed(name, n, at)`), sabitler `DEFAULT_CLI` ("claude",
+  `providers/__init__.py`ten doğrulandı) ve `START_BACKOFF_STEPS` (600/3600/21600). Sözleşme: `rec` = `_last_launch(name)`
+  (`None` ya da dict; `Fırlatmaz`), hata metinleri ve `code` değerleri (`model_endpoint_mismatch`, `anthropic_api_blocked`)
+  Python'dan birebir. `_launch_kwargs`ın `model`/`effort` parametreleri gövdede KULLANILMAZ (yalnız imza; üretici her vektörde
+  iki farklı değerle çağırıp sonucun aynı olduğunu doğrular), Rust imzasında yoktur. `_project_cli` yalnız gerekince çağrılır
+  (kayıt `claude` + boş/dict olmayan `cli_opts` iken kısa devre): `_project_cli` yan etkisiz bir okumadır, bu yüzden değeri
+  HAZIR almak sonucu değiştirmez; gereksiz okumayı önlemek isteyen çağıran `launch_needs_project_cli(rec)` ile kısa devre
+  yapar (vektör Python'un gerçek çağrı kaydıyla `pcli_called` karşılaştırır). `str(rec[..])` (`permission_mode`/`model`/
+  `effort`, kayıttaki str dışı truthy değerler) `pyc::str_of` ile: int, float (`str(1.0)`, `1e+16`), `True`, liste, dict,
+  tırnaklı dizge `repr`leri vektörde. `api_blocked`: `str(x or "").strip()` taklidi (`pyc::strip` Python boşlukları), tarih
+  karşılaştırması `today >= until` dizge karşılaştırması (Rust `&str` bayt sırası = kod noktası sırası); `until_raw` str dışı
+  (5, liste, float) `str()` ile karşılaştırılır. `StartFails`: `now` açık parametre; `max(0.0, ..)` = sonuç `> 0.0` değilse
+  `0.0` (-0.0/NaN dahil), `n <= 0` kayıtlı durumda 0.0 (yalnız `seed` ile oluşur), `n > 3` 6 saatte kalır. `time.time()`
+  (`now=None`) ve `time.strftime` (`today=None`) çağıranda. Çağıranda kalan G/Ç: `_last_launch` (instances.json),
+  `_project_cli` (fleet/roster), `settings_mod.load_settings()`, saat; Python'daki `except Exception: return None`
+  dalı yalnız dict olmayan `rec`te (ya da `_last_launch`/`load_settings` istisnasında) tetiklenir: Rust `rec` zaten `Doc`
+  tipidir (`_last_launch` dict garantiler); vektör dict olmayan `rec`i (`[1]`, `"x"`, `5`, `True`) `None` döner diye kaydeder
+  ve test onu `None` kayıt sayar. `_api_blocked(today="")` Python'da saate düşer; çağıran çözümlenmiş `today` verir (vektörde
+  `today` hep dolu). Taşınmayan: `_launch_kwargs`ın dict olmayan `rec`i (Python AttributeError, ulaşılamaz).
+  Parite (`parity/c8a_launch.py`, `python3` ile; `-I` değil): GERÇEK işlevler; `_last_launch`/`_project_cli`/`load_settings`
+  sahte; `py/tests` sahneleri (`test_steward_launch_cli`, `test_api_block_gate`, `test_steward_start_backoff`) `inst._shared`
+  sahtesiyle GERÇEK `_last_launch` zincirinden geçer ve sabit-kayıt yoluyla eşit olduğu doğrulanır; elle kenarlar (cli str
+  dışı, `cli_opts` dict olmayan/boş, str dışı truthy `model`/`permission_mode`/`effort`, Unicode ve tırnaklı değerler,
+  `İ`/`ＣＬＡＵＤＥ`/`İANTHROPİC` büyük-küçük harf kenarları, `until` boşluklu/str dışı/eşit tarih); geri çekilme için not/sorgu
+  zincirleri (n=1..6, adım sınırları 599/600/601, 3599/3600/3601, 21599/21600/21601, başarı sıfırlaması, ad ayrımı) ve
+  tohumlu rastgele kayıt/zincirler. 8.004 vektör (`_launch_kwargs` 2.163, `_model_endpoint_mismatch` 1.554, `_api_blocked` 3.000,
+  `_start_backoff` 1.286); dal kapsamı eksikse üretici kırmızı çıkar. Python hatası bulunmadı. Bilinen fark: `str.lower`
+  Python 3.10 tablolarıyla (todoscan notuna bak; vektörde ayrışan YOK). `map.py` eşleme bloğu yeniden üretilmedi.
+- sendflow (`web_steward.py` ~554 `_box_has_typed_input`, ~1677-1890 `_send` ucli yolu/`_note_send_result`/`_send_fail_result`/
+  `_recover_dialog`/`ucli_*`, ~7734-7842 `DELIVERY_*`/`_pane_norm`/`_send_verified`) -> `src/sendflow.rs`: oturuma gönderim ve teslim
+  doğrulamasının KARAR kısmı. TASARIM: çekirdek pane'i AYRIŞTIRMAZ; `tmux_capture`, `strip_ansi`, `input_box` (`cops-tmux::text`,
+  `cops-tmux` bağımlılığı EKLENMEDİ) çağıranda (motor) kalır, makineler ÖNCEDEN ayrıştırılmış gözlem alıp "adım" döndürür; G/Ç, uyku,
+  tmux yazımı, ntfy ve olay yazımı çağıranda. Sözleşme:
+  - `SendVerify` (`_send_verified`): `new(cli, strip_ansi(message), &PaneObs)` (başlık = `pane_norm(message)[:40]`, `before` = gönderim
+    ÖNCESİ kutu dışı/tüm pane'deki sayım), `after_send(ok)` (`Done(Failed)` ilk `_send` başarısız; `Done(Unverified)` ucli ya da boş
+    başlık; yoksa `Wait`), sonra `while sv.polling() { uyku(DELIVERY_VERIFY_DELAY); sv.observe(&gözlem) }`: `Wait` | `Enter{nudge}` (nudge:
+    `tmux_send_raw(" ")` + `sleep(DELIVERY_NUDGE_DELAY)` sonra `tmux_send_raw("\r")`) | `Resend` (`_send` yeniden; False dönerse sonuç
+    `failed`) | `Done(Delivered|Failed)`; yoklamalar bitince sonuç `failed`. Eylem günlüğü sırası (cap, send, sleep, raw) Python ile birebir.
+  - `PaneObs` (serde, `{"k":"box"|"nobox",..}`): `Box{box_text, typed, outside}` = `input_box(raw)` üçlüsünün her biri `strip_ansi`li;
+    `NoBox{raw, tail12}` = `strip_ansi(raw)` ve `strip_ansi("\n".join(strip_ansi(raw).splitlines()[-12:]))`. (`raw = tmux_capture(name) or ""`;
+    Python `_pane_norm` = `strip_ansi` + `\s` silme: `strip_ansi` çağıranda, boşluk silme `pane_norm_stripped` ile çekirdekte; ikinci
+    `strip_ansi` geçişi gözleme önceden uygulandığı için Python ile bire bir.) `message` de `strip_ansi(message)` olarak verilir.
+  - ucli: `ucli_shorten_text(text)` (1500 sınırı, 1000 baş + 500 son, kod noktası), `send_text(cli, stuck_n, text)` (`_send`teki n>=2 kısaltma),
+    `UcliStuck` (`count`, `update(name, stuck, now) -> ""|"shorten"|"ask"`, 6 saatte bir bildirim; `now` açık; `ucli_stuck_ask_text`),
+    `ucli_box_text(strip_ansi(capture(lines=10)))` (`_UCLI_TURN_RE` `pyc::py_regex` + `ci_input`), `UcliRecheck` (`polling()`, `observe(
+    strip_ansi(capture)) -> Wait|Enter|Done(UcliOutcome{stuck, event{left[:120], enters}})`, `finish()`); olayı çağıran
+    `sw.log_event("ucli_send_stuck", paths=sw.paths_for(sid or "default"), name, left, enters)` ile yazar.
+  - `box_has_typed_input(cli, ucli_box_text, typed_in_box: Option<bool>)`: ucli = `ucli_box_text` boş değil; diğerleri `typed_input_in_box
+    == Some(true)` (snapshot `None`, kutu yok `None`). Python'daki `except Exception -> False` (G/Ç istisnası) çağıranda: istisna = `false`.
+  - `SendState` (`_DIALOG_STUCK` + `_SEND_FAILS`; `now` açık): `note_send_result(name, ok, error, now) -> Option<SendFailAlert>` (art arda 3
+    hata, 6 saat, `name not in _DIALOG_STUCK`; `alert.event()` = `send_failed_streak` alanları (`name`, `n`, `error[:120]`), `alert.text(lang)`
+    tr/en), `dialog_blocked(name, kind, head, now) -> DialogBlock{diag_head (head[:160]), alert}` (`_recover_dialog`un trust-kabul DIŞI
+    dalı: kayıt güncelle, `diag_log("send_blocked_dialog")` çağıranda, 6 saatte bir `dialog_stuck` olayı + ntfy; `trust` türü ama klasör
+    kayıtsız/kabul edilemedi dalı da buradan geçer), `dialog_clear(name)`, `send_fail_result(name) -> Doc` (`dialog_blocked:<tür>` + `code` +
+    `dialog[:160]` ya da `send failed`), `dialog_snapshot()`/`fails_snapshot()`. `lang`: `cfg.lang != "en"` = Türkçe (her değer; `"en"` hariç),
+    `cfg.sid`/`paths` çağıranda (`_dialog_notify_cfg()` yalnız uyarı çıkınca çağrılabilir: önce `Option` bak).
+  - `_send` bileşimi (çağıranda): claude: `trust_dialog.classify(strip_ansi(capture))`; sınıf varsa `_recover_dialog` (trust kabulü =
+    `trust_dialog.handle`, T4 izi: TAŞINMADI) False ise `note_send_result(name, false, "dialog:<tür>")` + `send_fail_result`; sınıf yoksa
+    `dialog_clear`. ucli: `send_text(cli, us.count(name), text)` -> `tmux_send_keys(prepare_input(..))` -> `note_send_result(name, ok, if ok {""}
+    else {"send failed"})`; ok ise `UcliRecheck` sonucu ile `us.update(..)`, `"ask"` ise `notify_phone(ucli_stuck_ask_text(name))`.
+  Parite (`parity/c8a_sendflow.py`, `python3` ile; `-I` değil): GERÇEK `_send_verified` (`tmux_capture`/`_send`/`tmux_send_raw`/`sleep` kaydeden
+  sahte; `test_directive_delivery` sahneleri dinamik pane ile: gönderimde görünür, eski kopya, `[Pasted text]` + Enter, boşluk+Enter, kalıcı
+  takılı, kutuda düz metin, transkriptte yer tutucu, gri öneri, yeniden gönderim başarılı/başarısız, sarılı uzun metin, tanınmayan kutu,
+  son 12 satır dışındaki yer tutucu), 3.200 tohumlu rastgele zincir (18 pane türü, ANSI/OSC/NBSP/tam genişlik/boş/`None`) ve her mesajla tek-tür
+  zincirleri; GERÇEK `_ucli_box_text` (istem x ek satır tablosu, `İ`/`ı` büyük-küçük, kayma, tur çıktısı, `\u2028`/`\x0b`/`\r`), `_ucli_box_recheck`
+  (boş/dolu/tur dizileri, 0..21 boş yoklama sınırları, 3 Enter sonrası `break`, `left[:120]`), `ucli_shorten_text` (1499/1500/1501 sınırları, Unicode),
+  `_ucli_stuck_update` (6 saat sınırı ±0,001 sn), GERÇEK `_send` ucli yolu (`get_provider`/`tmux_send_keys`/`_ucli_box_recheck`/`notify_phone` sahte),
+  `_box_has_typed_input` (gerçek `typed_input_in_box` değeri girdi olarak), `_note_send_result`/`_recover_dialog`/`_send_fail_result` zincirleri (tr/en/
+  başka dil, 160/120 karakter kesmeleri, 6 saat sınırı, diyalog kaydı varken bastırma). 8.551 vektör (`_send_verified` 2.535, `_ucli_box_text` 2.500,
+  `_send_state` 1.506, `_ucli_stuck_update` 700, `_ucli_box_recheck` 688, `_ucli_send` 453, `ucli_shorten_text` 144, `_box_has_typed_input` 24,
+  sabitler 1); dal kapsamı eksikse üretici kırmızı çıkar. Python hatası bulunmadı.
+  Bilinen farklar/notlar: (1) `_ucli_box_recheck`te `UCLI_BOX_POLLS`un doğal bitişi (`finish()`) varsayılan sabitlerle ULAŞILAMAZ (en çok 3 Enter +
+  4'lük boş serileri = en çok 19 yoklama); dal sabit değişirse diye korundu, vektörde YOK. (2) `ucli_shorten_text` yalnız varsayılan `limit` ile (Python
+  `limit` parametresini kimse geçmez). (3) `str.lower`/boşluk tabloları: `pyc::is_space` Python `str.isspace` ile (vektörde NBSP, U+2003, U+3000).
+  (4) Gözlem kurulumu çağıranın SÖZLEŞMESİdir: `strip_ansi`/`input_box` Rust'ta `cops-tmux::text` ile aynı sonucu vermelidir (bu dilimin testi onu
+  kapsamaz; motor ilk bağlanırken `input_box`/`strip_ansi` Rust paritesi ayrıca denetlenmeli). (5) `strip_ansi` kayıtlı gözleme önceden uygulandığı için
+  `_pane_norm`in iç `strip_ansi`si ikinci geçiş olarak Rust'ta yok; iki geçişin farklı çıktı vereceği iç içe kaçış dizisi (ör. `ESC[ESC[0m1m`) vektörde
+  YOK, gözlemi Python'daki tek geçişle kurmak yeter. Taşınmayan: `_send`in claude/trust diyalog dalı (`trust_dialog.classify/handle`, `_wait_prompt_ready`;
+  T4 izi), `provider.prepare_input`/`tmux_send_keys`, `_dialog_notify_cfg`, ntfy/olay yazımı ve `time.sleep` (çağıranda). `map.py` eşleme bloğu yeniden
+  üretilmedi.
+
 ## Açık davranışlar (Rust'ta yok)
 
 Satır satır liste eşleme tablosunda (`AÇIK`; Python öğesi satırında 0, test satırında 184). `steward.py`nin kendi
