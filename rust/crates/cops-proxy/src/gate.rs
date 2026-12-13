@@ -473,7 +473,7 @@ impl WakeSink for Wake {
 
 /// Python'un `_json_notify` çağırmadığı, yüksek frekanslı ya da mutasyon olmayan POST önekleri/yolları: bunlarda gövde
 /// okunmaz, uyandırma yok.
-const NO_WAKE: [&str; 9] = [
+const NO_WAKE: [&str; 13] = [
     "/api/term/input",
     "/api/term/key",
     "/api/term/raw",
@@ -483,6 +483,11 @@ const NO_WAKE: [&str; 9] = [
     "/api/files/",
     "/api/metrics/",
     "/api/layout",
+    // C3: pane enjeksiyonu / canlı model ve effort / kullanım: durum yazmaz (rs-ep-registry "/api/context" sınıflaması).
+    "/api/context",
+    "/api/live-model",
+    "/api/live-effort",
+    "/api/usage",
 ];
 
 /// Yanıt gövdesi bu sınırı aşarsa (ya da uzunluğu bilinmiyorsa) hiç okunmaz.
@@ -581,5 +586,25 @@ pub async fn stream_get_open_call(
             diag("stream_get_hook_failed", "open");
             StreamGetStart::Pass
         }
+    }
+}
+
+#[cfg(test)]
+mod wake_path_tests {
+    use super::wake_path;
+
+    #[test]
+    fn durum_yazmayan_uclar_uyandirmaz() {
+        for p in [
+            "/api/context",
+            "/api/live-model",
+            "/api/live-effort",
+            "/api/usage",
+            "/api/term/input",
+        ] {
+            assert!(!wake_path(p), "{p}");
+        }
+        assert!(wake_path("/api/new-chat"));
+        assert!(!wake_path("/ws"));
     }
 }
