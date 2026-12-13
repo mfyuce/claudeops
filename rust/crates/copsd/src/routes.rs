@@ -706,6 +706,21 @@ fn register_registry(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: /api/register|edit|labels (C5a) Rust'ta");
 }
 
+/// C5b/C5c (`session_hook`): `POST /api/start|new-chat|adopt` ([`crate::session_hook::OPEN_ACTIVATION_FILE`]) ve `POST /api/stop`
+/// `force`/`exact` kolu ([`crate::session_hook::CLOSE_ACTIVATION_FILE`]). Dosyalar açılışta okunur; varsayılan KAPALI. Geri dönüş
+/// `front_force_proxy` + SIGHUP. Canlıya alma ön koşulları `docs/rs-ep-session.md` §11.
+fn register_session(table: &mut RouteTable, ctx: &RouteCtx) {
+    let Some(h) = crate::session_hook::SessionHook::new(ctx) else {
+        return;
+    };
+    let paths = h.paths();
+    let h = Arc::new(h);
+    for p in &paths {
+        table.post(p, h.clone());
+    }
+    eprintln!("copsd: {} (C5b/C5c) Rust'ta", paths.join("|"));
+}
+
 /// B3b-1: gölge yoklayıcının görünüm ucu (`docs/rs-ep-status.md` §13). Yazmaz, Python poller sürer.
 fn register_poller_shadow(table: &mut RouteTable, ctx: &RouteCtx) {
     let Some(shadow) = shadow_of(ctx) else { return };
@@ -814,4 +829,5 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_hosts(table, ctx);
     register_poller_shadow(table, ctx);
     register_registry(table, ctx);
+    register_session(table, ctx);
 }
