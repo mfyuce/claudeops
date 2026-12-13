@@ -94,6 +94,11 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   listesinden `todo_callbacks` ve `fresh_note` çıktı. Kalan: `lessons_advance`, `close_ctx`, `proc_memory`, `quota`,
   `world_extras`, `remote_views`, `local_facts`. Uzak ready/claim = dilim 3c. Testler `tests/todofs.rs` (3).
 
+- **Dilim 3b (`close_ctx`) BİTTİ:** `closectx.rs` (`FileCloseIo`: sorular, varaka işleri, reviewer kimliklerinin `findings.json`ı, SALT
+  OKUMA; saf gövde C8a `tickctx::close_ctx`). Hâlâ boş: koşan review anahtarları, ilerletme adayları, ders satırları; satırda
+  `close_ctx_live` boşluğu olarak durur (eski `close_ctx` tam boşluğu kalktı, `iş yok` kapatma artık hata satırıyla engellenmez).
+  Kalan boşluklar: `lessons_advance`, `close_ctx_live`, `proc_memory`, `quota`, `world_extras`, `remote_views`, `local_facts`.
+
 ## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.

@@ -4,12 +4,12 @@
 //! state/sorular/fikirler/işler, `compose_tick`. Python'un bu arada YAZDIĞI adımlar (`_maintain_owned`,
 //! `_maintain_manual_*`, `_sync_tbd_questions`, `_check_outcomes`, `_replay_journal`) gölgede koşmaz; henüz bağlanmamış
 //! girdiler [`Gap`] olarak satıra yazılır.
+use crate::closectx::read_close_ctx;
 use crate::reader::{Doc, Reader};
 use crate::shadowdb::ShadowRow;
 use crate::todofs::TodoFs;
 use crate::views::{local_views, LocalFacts};
 use cops_steward_core::compose::{compose_tick, ComposeCallbacks, ComposeInput};
-use cops_steward_core::nowork::NoWorkCtx;
 use indexmap::IndexMap;
 use serde_json::{json, Value};
 
@@ -36,7 +36,7 @@ pub enum Gap {
     FreshNote,
     /// `_lessons(cfg)`, `_advance_candidates(cfg)`: boş
     LessonsAdvance,
-    /// `_close_ctx`: hata döner, `iş yok` kapatma planlanmaz
+    /// `_close_ctx`: sorular/işler/bulgular dosyadan okunur (3b); koşan review, ilerletme adayı ve ders satırı boş
     CloseCtx,
     /// süreç belleği `_DIALOG_STUCK`/`_SEND_FAILS`: boş
     ProcMemory,
@@ -55,7 +55,7 @@ impl Gap {
             Gap::TodoCallbacks => "todo_callbacks",
             Gap::FreshNote => "fresh_note",
             Gap::LessonsAdvance => "lessons_advance",
-            Gap::CloseCtx => "close_ctx",
+            Gap::CloseCtx => "close_ctx_live",
             Gap::ProcMemory => "proc_memory",
             Gap::Quota => "quota",
             Gap::WorldExtras => "world_extras",
@@ -143,12 +143,7 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         let gated = |p: &str| fs.open_work_gated(p);
         let owner_todo = |p: &str| fs.owner_todo(p);
         let oldest = |p: &str| Some(fs.oldest_open(p));
-        let close = || {
-            (
-                NoWorkCtx::default(),
-                vec!["c8b: close_ctx not wired".to_string()],
-            )
-        };
+        let close = || read_close_ctx(reader, sid, &cfg, &settings, now);
         let empty = Doc::new();
         let out = compose_tick(ComposeInput {
             views: &views,

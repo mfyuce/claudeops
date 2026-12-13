@@ -213,4 +213,12 @@ impl Reader {
             .and_then(|j| j.get("cwd").and_then(|c| c.as_str().map(str::to_string)))
             .unwrap_or_default()
     }
+
+    /// `rv.load_findings(paths_for(rsid)).values()`: `findings.json` nesnesinin değerleri (dosya sırası); yok = boş.
+    pub fn findings(&self, rsid: &str) -> R<Vec<Value>> {
+        Ok(match self.doc(&self.root(rsid).join("findings.json"))? {
+            Some(Value::Object(m)) => m.into_iter().map(|(_, v)| v).collect(),
+            _ => Vec::new(),
+        })
+    }
 }

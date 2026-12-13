@@ -113,3 +113,41 @@ fn ready_check_and_claims() {
     assert_eq!(got, vec!["x/READY.done".to_string()]);
     assert!(fs.claim_check("alfa").is_empty());
 }
+
+#[test]
+fn close_ctx_reads_questions_jobs_findings() {
+    use cops_steward_engine::closectx::read_close_ctx;
+    use cops_steward_engine::reader::Reader;
+    let d = tempfile::tempdir().unwrap();
+    let st = d.path().join("steward");
+    put(
+        &d.path().join("settings.json"),
+        r#"{"steward":{"enabled":true},"stewards":{"rev":{"role":"reviewer","enabled":true}}}"#,
+    );
+    put(
+        &st.join("questions.json"),
+        r#"[{"id":"q1","project":"alfa","text":"?","status":"open","created_at":5.0}]"#,
+    );
+    put(
+        &st.join("jobs.json"),
+        r#"[{"project":"beta","state":"queued"}]"#,
+    );
+    put(
+        &st.join("stewards/rev/findings.json"),
+        &format!(
+            r#"{{"f1":{{"project":"gamma","state":"approved","created_at":{}}}}}"#,
+            1.0
+        ),
+    );
+    let r = Reader::new(d.path());
+    let settings = r.settings().unwrap();
+    let cfg = r.config(&settings, "default").unwrap();
+    let (ctx, errs) = read_close_ctx(&r, "default", &cfg, &settings, 100.0);
+    assert!(errs.is_empty(), "{errs:?}");
+    assert!(ctx.open_q.contains("alfa"));
+    assert_eq!(ctx.open_q_since.get("alfa"), Some(&5.0));
+    assert_eq!(
+        ctx.review.get("gamma").map(String::as_str),
+        Some("bulgu:approved")
+    );
+}
