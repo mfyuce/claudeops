@@ -310,7 +310,10 @@ mod tests {
             Route::Delegate(_)
         ));
         assert!(matches!(r(&["label"]), Route::Simple(Simple::Label(_))));
-        assert!(matches!(r(&["label", "x", "+y"]), Route::Simple(Simple::LabelWrite(_))));
+        assert!(matches!(
+            r(&["label", "x", "+y"]),
+            Route::Simple(Simple::LabelWrite(_))
+        ));
         assert!(matches!(r(&["label", "x", "y"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
