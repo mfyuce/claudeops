@@ -237,6 +237,7 @@ name = "cops-cli"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-registry",
  "cops-ep-steward",
  "cops-loopback",
  "cops-periodic",

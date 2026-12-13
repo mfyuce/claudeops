@@ -279,6 +279,11 @@ fn run_simple(c: &Simple) -> Option<i32> {
             buf.extend_from_slice(text.as_bytes());
             code
         }
+        Simple::LabelWrite(w) => {
+            let (text, code) = cops_cli::label_write_cmd::run(w, &roots.claudeops_dir);
+            buf.extend_from_slice(text.as_bytes());
+            code
+        }
         Simple::Steward(sa, sid) => {
             let now = std::time::SystemTime::now()
                 .duration_since(std::time::UNIX_EPOCH)

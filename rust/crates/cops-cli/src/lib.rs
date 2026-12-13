@@ -19,6 +19,7 @@ pub mod db_cmd;
 pub mod delegate;
 pub mod front;
 pub mod label_cmd;
+pub mod label_write_cmd;
 pub mod list;
 pub mod memory_backup_cmd;
 pub mod panel_api;
@@ -82,6 +83,8 @@ pub enum Simple {
     CleanupBackups(i64),
     /// `label`, `label NAME`, `label --find X`, `label defs` (CLI-2; yazan kipler Python'da)
     Label(label_cmd::LabelArgs),
+    /// `label NAME +x -y`, `label defs add|rm ...` (CLI-2; yerel `labels.json` yazar, panele istek yok)
+    LabelWrite(label_write_cmd::WriteArgs),
     /// `steward questions|ideas|log|persona|dry-report` (CLI-2 dilim A; yazan/kimlikli kipler Python'da)
     Steward(steward_cmd::StewardArgs, Option<String>),
     /// `ucli-push HOST --session S [--dir D] [--filename F] [--binary B] [--port N] [--dry-run]` (CLI-2; ağ: yalnız 127.0.0.1)
@@ -198,9 +201,12 @@ pub fn route(args: &[OsString]) -> Route {
                 .iter()
                 .map(|a| a.to_str().map(str::to_string))
                 .collect();
-            match strs.and_then(|v| label_cmd::parse(&v)) {
+            match strs.as_ref().and_then(|v| label_cmd::parse(v)) {
                 Some(l) => Route::Simple(Simple::Label(l)),
-                None => Route::Delegate("label: yazan kip ya da Rust'un bilmediği argüman biçimi"),
+                None => match strs.and_then(|v| label_write_cmd::parse(&v)) {
+                    Some(w) => Route::Simple(Simple::LabelWrite(w)),
+                    None => Route::Delegate("label: Rust'un bilmediği argüman biçimi"),
+                },
             }
         }
         Some("steward") => {
@@ -303,7 +309,8 @@ mod tests {
             Route::Delegate(_)
         ));
         assert!(matches!(r(&["label"]), Route::Simple(Simple::Label(_))));
-        assert!(matches!(r(&["label", "x", "+y"]), Route::Delegate(_)));
+        assert!(matches!(r(&["label", "x", "+y"]), Route::Simple(Simple::LabelWrite(_))));
+        assert!(matches!(r(&["label", "x", "y"]), Route::Delegate(_)));
         assert!(matches!(r(&["list"]), Route::List(_)));
         assert!(matches!(r(&["ls", "--json"]), Route::List(a) if a.json));
         for v in [
