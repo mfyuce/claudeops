@@ -41,11 +41,11 @@ fn fence_step(open: &'static str, line: &str) -> (&'static str, bool) {
     }
 }
 
-/// `## R-n | P# | yer | başlık` bulguları (kod çiti içindekiler sayılmaz; yinelenen `ref` atlanır).
+/// `## R-n | P# | yer | başlık` bulguları (önem alanında ek not olabilir; başlık yoksa başlık = yer) (kod çiti içindekiler sayılmaz; yinelenen `ref` atlanır).
 pub fn parse_findings(md: &str) -> Vec<Finding> {
     static HEAD: LazyLock<Regex> = LazyLock::new(|| {
         Regex::new(&format!(
-            r"^#{{2,4}}[{S}]*(R-\d+)[{S}]*\|[{S}]*(P[123])[{S}]*\|[{S}]*(.*?)[{S}]*\|[{S}]*(.+?)[{S}]*$"
+            r"^#{{2,4}}[{S}]*(R-\d+)[{S}]*\|[{S}]*(P[123])(?:[{S}][^|]*?)?[{S}]*\|[{S}]*(?:(.*?)[{S}]*\|[{S}]*(.+?)|(.+?))[{S}]*$"
         ))
         .unwrap()
     });
@@ -75,8 +75,8 @@ pub fn parse_findings(md: &str) -> Vec<Finding> {
                     Finding {
                         r#ref: m[1].to_string(),
                         severity: m[2].to_string(),
-                        r#where: m[3].to_string(),
-                        title: m[4].to_string(),
+                        r#where: m.get(3).or(m.get(5)).map_or("", |x| x.as_str()).to_string(),
+                        title: m.get(4).or(m.get(5)).map_or("", |x| x.as_str()).to_string(),
                         body: String::new(),
                     },
                     Vec::new(),

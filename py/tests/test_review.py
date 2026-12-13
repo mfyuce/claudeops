@@ -228,6 +228,18 @@ class TestParse(unittest.TestCase):
         self.assertEqual(rv.parse_findings("BULGU YOK"), [])
         self.assertEqual(rv.parse_findings(""), [])
 
+    def test_findings_relaxed_forms(self):
+        md = ("## R-4 | P1 (kısmen doğrulandı) | deploy/a.yaml:10-12 + b.py:5 | Başlık | ile\ngövde\n"
+              "## R-001 | P2 | nexus/status_ui.py:293\nAçıklama\n"
+              "## R-5 | P3 [not] | x.py:1 | Üç\n"
+              "## R-6 | P4 | x.py:1 | geçersiz\n")
+        f = rv.parse_findings(md)
+        self.assertEqual([x["ref"] for x in f], ["R-4", "R-001", "R-5"])
+        self.assertEqual((f[0]["severity"], f[0]["where"], f[0]["title"]), ("P1", "deploy/a.yaml:10-12 + b.py:5", "Başlık | ile"))
+        self.assertEqual((f[1]["severity"], f[1]["where"], f[1]["title"]), ("P2", "nexus/status_ui.py:293", "nexus/status_ui.py:293"))
+        self.assertEqual(f[1]["body"], "Açıklama")
+        self.assertEqual((f[2]["severity"], f[2]["where"], f[2]["title"]), ("P3", "x.py:1", "Üç"))
+
     def test_prompt(self):
         for lang in ("tr", "en"):
             p = rv.build_review_prompt("proj", "/w", lang)

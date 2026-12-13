@@ -36,6 +36,40 @@ fn run_seconds_cases() {
     );
 }
 
+#[test]
+fn findings_relaxed_forms() {
+    let md =
+        "## R-4 | P1 (kısmen doğrulandı) | deploy/a.yaml:10-12 + b.py:5 | Başlık | ile\ngövde\n\
+              ## R-001 | P2 | nexus/status_ui.py:293\nAçıklama\n\
+              ## R-5 | P3 [not] | x.py:1 | Üç\n## R-6 | P4 | x.py:1 | geçersiz\n";
+    let f = parse::parse_findings(md);
+    let got: Vec<_> = f
+        .iter()
+        .map(|x| {
+            (
+                x.r#ref.as_str(),
+                x.severity.as_str(),
+                x.r#where.as_str(),
+                x.title.as_str(),
+            )
+        })
+        .collect();
+    assert_eq!(
+        got,
+        vec![
+            ("R-4", "P1", "deploy/a.yaml:10-12 + b.py:5", "Başlık | ile"),
+            (
+                "R-001",
+                "P2",
+                "nexus/status_ui.py:293",
+                "nexus/status_ui.py:293"
+            ),
+            ("R-5", "P3", "x.py:1", "Üç"),
+        ]
+    );
+    assert_eq!(f[1].body, "Açıklama");
+}
+
 fn refs(md: &str) -> Vec<String> {
     parse::parse_findings(md)
         .into_iter()
