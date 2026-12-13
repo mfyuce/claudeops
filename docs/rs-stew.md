@@ -19,6 +19,14 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
+## READY FOR HANDOVER: Devir 13 Ara 2026 gece (rsstew20261213 -> yeni rsstew; dal rs/stew `7417d592`)
+
+- **Bu devirde (hepsi `cops-steward-core`, C8a saf dilimleri, Python paritesi, motor bağı ve anahtar YOK, Python'a dokunulmadı):** `todoscan` `43327fbd` (compose TODO/TBD geri çağrılarının çekirdeği), `launch` `46e88c72` (`_launch_kwargs`, başlatma kapıları, `StartFails`), `sendflow` `fd639357` (`_send_verified` adım makinesi, ucli takılma merdiveni, gönderim/diyalog kayıtları; pane ayrıştırma çağıranda, `PaneObs`), `watchdecide` `0aa6eefb` (ucli maliyet bekçisi, kota tutma/yeniden açma, direktif TODO kaydı), `hosthealth` `7417d592` (uzak devre kesici, `_remote_post` eşlemesi, disk bekçisi). Ayrıntı her dilimin "## C8a" maddesinde. Hepsi iki remote'ta; "copsdev'e hazır" satırları yazıldı.
+- **Tasarım kararı:** çekirdek `cops-tmux`a bağlanmaz (regex özellik birleşmesi, B0); karar makineleri önceden ayrıştırılmış gözlem alır, G/Ç iki aşamalı (plan -> sonuç) ya da `RemoteIo` gibi özellikle verilir. Bellek durumları (`StartFails`, `UcliStuck`, `SendState`, `CostWatch`, `QuotaClosed`, `HostHealth`, `DiskWatch`) C8c'de `steward_engine_mem`e yazılacak tipler.
+- **Sıradaki (sahipsiz) iş:** T10'un kalan saf kararları: `_ready_check_of` yerel yol içerme kısmı, `_fresh_note_project`, `_has_question_of`, `_close_ctx` küme kurulumu (C8b görünüm toplamanın saf kenarı), `usage_tick`, `max_starts_total` turu bütçesi (5987-6013). Sonra C8b iskeleti B3b/C7 hazır olunca. C8c için TBD#488 K1 onay satırı sahipte (ajan yazmaz).
+- **Açık kalanlar:** `map.py` eşleme bloğu yeni dilimler (keepwarm..hosthealth) için yeniden üretilmedi (`python3 parity/map.py`); üreticiler `-I` OLMADAN koşar (`web_steward` içe aktarımı site-paketindeki `websockets`i ister); üreticileri `cargo test`ten önce koşturan kapı betiği yok; `strip_ansi`/`input_box` gözlem kurulumunun Rust (`cops-tmux::text`) paritesi motor bağlanırken denetlenmeli.
+- **Kurallar:** `CARGO_TARGET_DIR=~/.cargo-target/rs-stew`, `CARGO_BUILD_JOBS=4` (silindi, yeniden derler); `cargo fmt --all` koşma. Süren alt ajan/arka plan işim YOK.
+
 ## Devir 12 Ara 2026 (rsstew, dalga 3; dal rs/stew)
 
 - **Biten (hepsi `cops-ep-steward`, anahtar `front_steward_post_local` KAPALI, Python paritesi, ayrıntı `docs/rs-ep-steward.md`):** C9 `review/where` (§24), C4 D+ `note` + `project/remove` (§26), `projdir::project_cwd/project_cli` çözücüsü (§27), C9 `review/export` (§28), `projdir::live_scan` gerçek tarama kapanışı (§29), `identity/transfer` (§30). `cops-steward-core` fmt-only `style:` commit'i `3e9c11f4`. C8a saf dilimlerinin tamamı (keepwarm, nowork, lessons, advance, quota, jobs1/2, tbd, compose) daha önce bitti.
