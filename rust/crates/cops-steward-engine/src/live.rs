@@ -1,0 +1,174 @@
+//! `LiveFacts`: çalışan YEREL oturumların süreç/transkript olguları (`web_steward._collect_views` L1559-1612), SALT OKUMA.
+//! Oturum bulma `cops-procscan`, sağlayıcı okumaları `cops-providers::Live`, ekran `cops-tmux` (yalnız `capture-pane`),
+//! altı ilkel [`crate::facts`]. Her okuma Python'daki `except Exception` yedeğiyle aynı değere düşer.
+use crate::facts;
+use crate::views::LocalFacts;
+use cops_procscan::procfs::ProcFs;
+use cops_procscan::status::Probe;
+use cops_procscan::{find_sessions, Config, CpuMode, Session};
+use cops_providers::bg_work::{Clock, Zone};
+use cops_providers::cost::CostRefusal;
+use cops_providers::live::Live;
+use cops_providers::probe::Paths;
+use cops_providers::real::docs::StateDocStore;
+use cops_providers::real::help::HelpCache;
+use cops_providers::real::probe::{CostGate, HomeProjects, SearchUrl};
+use cops_providers::real::{Env, RealDeps, RealProbe};
+use cops_providers::settings::Settings;
+use cops_providers::Cli;
+use cops_state::{StateDir, StateDocs};
+use cops_steward_core::consts_gen::SUBAGENT_QUIET_SECONDS;
+use cops_tmux::Tmux;
+use indexmap::IndexMap;
+use serde_json::{Map, Value};
+use std::sync::Arc;
+
+type Doc = Map<String, Value>;
+
+struct NoSpawn;
+impl CostGate for NoSpawn {
+    fn check_and_reserve(&self, _: &str) -> Result<(), CostRefusal> {
+        Err(CostRefusal::Unverifiable("salt okuma".into()))
+    }
+    fn release(&self, _: &str) {}
+}
+impl SearchUrl for NoSpawn {
+    fn search_url(&self, _: &str, _: bool) -> Option<String> {
+        None
+    }
+}
+
+pub struct LiveFacts {
+    cfg: Config,
+    paths: Paths,
+    probe: RealProbe,
+    settings: Settings,
+    procs: ProcFs,
+    ancestry: Probe,
+    tmux: Tmux,
+}
+
+impl LiveFacts {
+    /// `home`/`state_dir` = `$HOME` ve claudeops durum dizini (`cfg` ile tutarlı).
+    pub fn new(cfg: Config, home: &str, state_dir: &str, tmux: Tmux) -> LiveFacts {
+        let paths = Paths {
+            claudeops_dir: state_dir.to_string(),
+            home: home.to_string(),
+            repo_dir: String::new(),
+        };
+        let docs = Arc::new(StateDocs::new(StateDir::at(state_dir)));
+        let probe = RealProbe::new(
+            paths.clone(),
+            Env::process(),
+            RealDeps {
+                docs: Arc::new(StateDocStore::new(docs)),
+                projects: Arc::new(HomeProjects::new(home)),
+                cost: Arc::new(NoSpawn),
+                search: Arc::new(NoSpawn),
+                help: Arc::new(HelpCache::default()),
+                panel_port: None,
+            },
+        )
+        .with_proc_root(cfg.proc_root.to_string_lossy().into_owned());
+        let settings = Settings::from_json(
+            &std::fs::read_to_string(paths.settings_json()).unwrap_or_default(),
+        );
+        LiveFacts {
+            procs: ProcFs::new(&cfg.proc_root, cfg.uid),
+            ancestry: Probe::new(&cfg),
+            cfg,
+            paths,
+            probe,
+            settings,
+            tmux,
+        }
+    }
+
+    fn live(&self, now: f64) -> Live<'_> {
+        Live {
+            settings: &self.settings,
+            paths: &self.paths,
+            probe: &self.probe,
+            clock: Clock {
+                now,
+                zone: Zone::Local,
+            },
+        }
+    }
+
+    /// Satırlardaki ÇALIŞAN yerel oturumların olguları (ad -> olgu). Taranamayan oturum atlanır (görünüm varsayılanda kalır).
+    pub fn facts(&self, rows: &[Doc], now: f64) -> IndexMap<String, LocalFacts> {
+        let scan = find_sessions(&self.cfg, CpuMode::Skip);
+        let by_name: IndexMap<&str, &Session> =
+            scan.sessions.iter().map(|s| (s.name.as_str(), s)).collect();
+        let mut out = IndexMap::new();
+        for r in rows {
+            let name = r.get("name").and_then(Value::as_str).unwrap_or("");
+            if !r.get("running").is_some_and(cops_steward_core::pyc::truthy) {
+                continue;
+            }
+            if let Some(s) = by_name.get(name) {
+                out.insert(name.to_string(), self.one(s, now));
+            }
+        }
+        out
+    }
+
+    #[allow(clippy::field_reassign_with_default)]
+    fn one(&self, s: &Session, now: f64) -> LocalFacts {
+        let live = self.live(now);
+        let cli = Cli::parse(&s.cli);
+        let sid = s.sid.as_deref();
+        let mut f = LocalFacts::default();
+        f.last_assistant = live
+            .last_exchange(cli, &s.cwd, sid)
+            .and_then(|e| e.assistant.as_str().map(str::to_string))
+            .unwrap_or_default();
+        f.last_activity = live
+            .last_request_epoch(cli, &s.cwd, sid, Some(i64::from(s.pid)))
+            .unwrap_or(0.0);
+        let jsonl = cops_procscan::transcript::jsonl_path_for(&self.cfg, &s.cwd, sid);
+        match s.cli.as_str() {
+            "claude" => {
+                f.context_tokens = sid
+                    .filter(|x| !x.is_empty())
+                    .and(jsonl.as_deref())
+                    .and_then(facts::context_tokens)
+            }
+            "ucli" => f.context_tokens = live.live_context(cli, &s.cwd, sid),
+            _ => {}
+        }
+        if s.cli == "claude" {
+            let (waiting, since) = cops_procscan::owner_dialog::session_waiting(&self.cfg, s.pid);
+            let path = jsonl.as_ref().map(|p| p.to_string_lossy().into_owned());
+            let lines = live.tail_lines(path.as_deref());
+            let (open, last) = facts::dialog_state(lines.iter().map(String::as_str));
+            f.question_open = facts::question_open(open, &waiting);
+            f.owner_input_at = last;
+            f.waiting_for = waiting;
+            f.waiting_since = since;
+        }
+        let screen = self.tmux.capture_plain(&s.name, 20).unwrap_or_default();
+        f.subagent_active = live.background_work(cli, &screen, &s.cwd, sid).unwrap_or(0) > 0
+            || (s.cli == "claude"
+                && jsonl.as_ref().is_some_and(|p| {
+                    facts::subagent_dir_active(&p.to_string_lossy(), now, SUBAGENT_QUIET_SECONDS)
+                }));
+        f.shell_only_stale = s.cli == "claude"
+            && sid.is_some_and(|x| !x.is_empty())
+            && live.shell_only_stale(sid, now);
+        f.started_at = self.ancestry.started_at(s.pid).unwrap_or(0.0);
+        if s.cli == "ucli" {
+            let st =
+                live.read_status_file(&s.cwd, sid.filter(|x| !x.is_empty()).unwrap_or(&s.name));
+            f.idle_since = facts::ucli_idle_since(st.as_ref().map(|p| p.to_value()).as_ref());
+            let argv = self
+                .procs
+                .own(s.pid)
+                .and_then(|p| p.try_cmdline().ok())
+                .unwrap_or_default();
+            f.cache_ttl = facts::ucli_cache_ttl(&argv, self.settings.ucli_cost_config().cache_ttl);
+        }
+        f
+    }
+}

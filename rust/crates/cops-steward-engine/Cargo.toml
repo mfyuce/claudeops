@@ -1,0 +1,25 @@
+[package]
+name = "cops-steward-engine"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# C8b: değnekçi motoru GÖLGE kip iskeleti (`docs/rs-stew.md` "C8b plan"). Ayrı ikili `cops-stewardd`; `copsd`e BAĞLANMAZ
+# (`cops-steward-core` serde_json `preserve_order` ister, docs/rs-b0.md R1). Yazdığı TEK yer kendi `steward_engine.db`si.
+[dependencies]
+cops-steward-core = { path = "../cops-steward-core" }
+cops-ep-steward = { path = "../cops-ep-steward" }
+cops-state = { path = "../cops-state" }
+serde_json = { version = "1", features = ["preserve_order"] }
+indexmap = "2"
+rusqlite = { version = "0.37", features = ["bundled"] }
+libc = "0.2"
+cops-procscan = { path = "../cops-procscan" }
+cops-providers = { path = "../cops-providers" }
+cops-tmux = { path = "../cops-tmux" }
+sha2 = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+serde = "1"
+
+[dev-dependencies]
+tempfile = "3"

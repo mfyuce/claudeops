@@ -1,0 +1,77 @@
+//! `_lessons(cfg)` ve `_advance_candidates(cfg)` G/Ç ucu (C8b dilim 3d), SALT OKUMA. Saf gövdeler C8a
+//! (`lessons::read_lessons`, `advance::candidates`). Uzak projelerin TODO'su okunmaz (uzak okuma dilim 3g): uzak aday
+//! `remote_todo_of` "" ile gelir ve satırda `remote_views` boşluğu zaten durur.
+use crate::reader::{Doc, Reader};
+use crate::todofs::{CwdOf, TODO_MAX_BYTES};
+use cops_steward_core::advance::{candidates, todo_status_text};
+use cops_steward_core::lessons::{read_lessons, target_project, Lesson, LESSONS_FILE};
+use cops_steward_core::types::{Config, World};
+use serde_json::Value;
+use std::path::Path;
+
+/// py: `_lessons`: hedef kapalıysa boş; reviewer kimliklerinin `ucli-lessons.md` satırları.
+pub fn lessons(reader: &Reader, cfg: &Config, reviewers: &[String]) -> Vec<Lesson> {
+    if target_project(&Value::String(cfg.lessons_project.clone())).is_empty() {
+        return Vec::new();
+    }
+    let texts: Vec<Option<String>> = reviewers
+        .iter()
+        .map(|r| {
+            std::fs::read(reader.root(r).join(LESSONS_FILE))
+                .ok()
+                .map(|b| String::from_utf8_lossy(&b).into_owned())
+        })
+        .collect();
+    let refs: Vec<Option<&str>> = texts.iter().map(Option::as_deref).collect();
+    read_lessons(&refs)
+}
+
+/// py: steward_advance.todo_status ("open" | "done" | "missing")
+pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
+    if path.is_empty() || cwd.is_empty() {
+        return "missing".into();
+    }
+    let (Ok(real), Ok(root)) = (
+        std::fs::canonicalize(path),
+        std::fs::canonicalize(Path::new(cwd)),
+    ) else {
+        return "missing".into();
+    };
+    let ok = real.starts_with(&root)
+        && real != root
+        && std::fs::metadata(&real).is_ok_and(|m| m.len() <= TODO_MAX_BYTES);
+    match std::fs::read(&real) {
+        Ok(b) if ok => todo_status_text(&String::from_utf8_lossy(&b), fid).into(),
+        _ => "missing".into(),
+    }
+}
+
+/// py: `_advance_candidates`: yalnız `advance_findings` açık kimlikte.
+pub fn advance_candidates(
+    reader: &Reader,
+    cfg: &Config,
+    reviewers: &[String],
+    world: &World,
+    cwd_of: CwdOf<'_>,
+) -> Vec<Doc> {
+    if !cfg.advance_findings {
+        return Vec::new();
+    }
+    let mut data = Vec::new();
+    for r in reviewers {
+        match reader.findings_map(r) {
+            Ok(m) => data.push(Value::Object(m)),
+            Err(_) => return Vec::new(), // Python `except Exception` -> []
+        }
+    }
+    let host_of = |n: &str| world.hosts.get(n).cloned().unwrap_or_default();
+    let no_remote_todo = |_: &str, _: &str| String::new();
+    let local_todo = |path: &str, cwd: &str, fid: &str| todo_status(path, cwd, fid);
+    candidates(
+        &data,
+        cwd_of,
+        Some(&host_of),
+        Some(&no_remote_todo),
+        &local_todo,
+    )
+}

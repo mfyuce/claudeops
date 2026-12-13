@@ -1,0 +1,316 @@
+//! `cops-stewardd`: değnekçi motoru, GÖLGE kip (C8b). Kimliklerin belgelerini SALT OKUR, `compose_tick`i koşar, sonucu
+//! yalnız kendi `steward_engine.db`sine yazar. Servis birimi YOK (canlıya alma copsdev kuyruğunda).
+//!
+//! Kullanım: `cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--once | --interval SN]`
+//! - `--state-dir` ZORUNLU (bu dilimde canlı dizin varsayılmaz).
+//! - `--status-file`: `/api/status` yükü (`{"sessions": [...]}`), her tick'te yeniden okunur; süreç olguları okunmaz
+//!   (satırda `local_facts` boşluğu). Canlı kaynak dilim 3.
+//! - `--sid` verilmezse ayardaki açık (reviewer olmayan) kimlikler.
+//!
+//! Karşılaştırma (C8b kabulü): `cops-stewardd compare --state-dir DIR [--db PATH] [--sid ID]... [--hours N] [--pay SN]`:
+//! kimlik başına bir JSON rapor satırı (`compare.rs`). Python günlüğü (`log.jsonl.1` + `log.jsonl`) yalnız OKUNUR.
+use cops_steward_engine::compare;
+use cops_steward_engine::live::LiveFacts;
+use cops_steward_engine::reader::{Doc, Reader};
+use cops_steward_engine::shadow::{shadow_tick_with, Sources};
+use cops_steward_engine::shadowdb::ShadowDb;
+use cops_steward_engine::views::LocalFacts;
+use indexmap::IndexMap;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// En kısa tur aralığı (Python `tick_seconds` alt sınırı).
+const MIN_INTERVAL: u64 = 15;
+
+struct FileStatus {
+    path: PathBuf,
+    /// `--live-facts`: çalışan yerel oturumların olguları `/proc` + transkriptten okunur (SALT OKUMA; tmux yalnız capture-pane).
+    live: Option<LiveFacts>,
+}
+
+impl Sources for FileStatus {
+    fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
+        let text = std::fs::read_to_string(&self.path).map_err(|e| format!("status file: {e}"))?;
+        let v: Value = serde_json::from_str(&text).map_err(|e| format!("status file: {e}"))?;
+        Ok(v.get("sessions")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
+            .unwrap_or_default())
+    }
+    fn local_facts(&mut self, rows: &[Doc]) -> IndexMap<String, LocalFacts> {
+        self.live
+            .as_ref()
+            .map(|l| l.facts(rows, now()))
+            .unwrap_or_default()
+    }
+    fn facts_wired(&self) -> bool {
+        self.live.is_some()
+    }
+    fn host_status(&mut self) -> Option<Vec<Doc>> {
+        let text = std::fs::read_to_string(&self.path).ok()?;
+        let v: Value = serde_json::from_str(&text).ok()?;
+        v.get("hosts")?
+            .as_array()
+            .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
+    }
+}
+
+struct Args {
+    state_dir: PathBuf,
+    status_file: PathBuf,
+    sids: Vec<String>,
+    db: Option<PathBuf>,
+    interval: Option<u64>,
+    live_facts: bool,
+}
+
+fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
+    let (mut state_dir, mut status_file, mut db, mut interval, mut once, mut live_facts) =
+        (None, None, None, None, false, false);
+    let mut sids = Vec::new();
+    while let Some(a) = it.next() {
+        let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
+        match a.as_str() {
+            "--state-dir" => state_dir = Some(PathBuf::from(val()?)),
+            "--status-file" => status_file = Some(PathBuf::from(val()?)),
+            "--db" => db = Some(PathBuf::from(val()?)),
+            "--sid" => sids.push(val()?),
+            "--interval" => {
+                let n: u64 = val()?
+                    .parse()
+                    .map_err(|_| "--interval: integer seconds".to_string())?;
+                interval = Some(n.max(MIN_INTERVAL));
+            }
+            "--once" => once = true,
+            "--live-facts" => live_facts = true,
+            "-h" | "--help" => return Err(String::new()),
+            other => return Err(format!("unknown argument: {other}")),
+        }
+    }
+    if once && interval.is_some() {
+        return Err("--once and --interval are exclusive".into());
+    }
+    if !once && interval.is_none() {
+        return Err("one of --once / --interval required".into());
+    }
+    Ok(Args {
+        state_dir: state_dir.ok_or("--state-dir required")?,
+        status_file: status_file.ok_or("--status-file required")?,
+        sids,
+        db,
+        interval,
+        live_facts,
+    })
+}
+
+fn now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+/// Bir tur: kimlikler SIRAYLA (Python `tick_round` gibi). Her satırın özeti stdout'a bir JSON satırı.
+fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> bool {
+    let sids = if args.sids.is_empty() {
+        match reader.settings() {
+            Ok(s) => reader.sids(&s),
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return false;
+            }
+        }
+    } else {
+        args.sids.clone()
+    };
+    let mut ok = true;
+    // py: `starts_left = max(0, base.max_starts_total)`; her kimlikten sonra o kimliğin BAŞLATTIĞI kadar düşer (gölgede: uygulanacak
+    // `start` eylemi sayısı).
+    let mut left = reader
+        .settings()
+        .and_then(|s| reader.config(&s, "default"))
+        .ok()
+        .map(|c| c.max_starts_total.max(0));
+    for sid in sids {
+        let row = shadow_tick_with(reader, src, &sid, now(), left);
+        if let Some(l) = left.as_mut() {
+            let started = serde_json::from_str::<Vec<Value>>(&row.actions)
+                .map(|v| {
+                    v.iter()
+                        .filter(|a| a.get("kind").and_then(Value::as_str) == Some("start"))
+                        .count()
+                })
+                .unwrap_or(0);
+            *l = (*l - started as i64).max(0);
+        }
+        let n_actions = serde_json::from_str::<Vec<Value>>(&row.actions)
+            .map(|v| v.len())
+            .unwrap_or(0);
+        let n_dry = serde_json::from_str::<Vec<Value>>(&row.dry)
+            .map(|v| v.len())
+            .unwrap_or(0);
+        println!(
+            "{}",
+            serde_json::json!({"sid": row.sid, "mode": row.mode, "skipped": row.skipped, "actions": n_actions,
+                               "dry": n_dry, "error": row.error})
+        );
+        if let Err(e) = db.insert(&row) {
+            eprintln!("cops-stewardd: shadow db: {e}");
+            ok = false;
+        }
+    }
+    ok
+}
+
+struct CompareArgs {
+    state_dir: PathBuf,
+    db: Option<PathBuf>,
+    sids: Vec<String>,
+    hours: f64,
+    pay: f64,
+}
+
+fn parse_compare(mut it: impl Iterator<Item = String>) -> Result<CompareArgs, String> {
+    let (mut state_dir, mut db, mut sids, mut hours, mut pay) =
+        (None, None, Vec::new(), 24.0, 120.0);
+    while let Some(a) = it.next() {
+        let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
+        let num = |v: String| v.parse::<f64>().ok().filter(|x| x.is_finite() && *x > 0.0);
+        match a.as_str() {
+            "--state-dir" => state_dir = Some(PathBuf::from(val()?)),
+            "--db" => db = Some(PathBuf::from(val()?)),
+            "--sid" => sids.push(val()?),
+            "--hours" => hours = num(val()?).ok_or("--hours: positive number")?,
+            "--pay" => pay = num(val()?).ok_or("--pay: positive number")?,
+            other => return Err(format!("unknown argument: {other}")),
+        }
+    }
+    Ok(CompareArgs {
+        state_dir: state_dir.ok_or("--state-dir required")?,
+        db,
+        sids,
+        hours,
+        pay,
+    })
+}
+
+fn compare_main(args: CompareArgs) -> ExitCode {
+    let reader = Reader::new(&args.state_dir);
+    let db_path = args
+        .db
+        .clone()
+        .unwrap_or_else(|| args.state_dir.join("steward_engine.db"));
+    if !db_path.exists() {
+        eprintln!("cops-stewardd: no shadow db: {}", db_path.display());
+        return ExitCode::FAILURE;
+    }
+    let db = match ShadowDb::open(&db_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cops-stewardd: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let sids = if args.sids.is_empty() {
+        match reader.settings() {
+            Ok(s) => reader.sids(&s),
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    } else {
+        args.sids.clone()
+    };
+    let since = now() - args.hours * 3600.0;
+    for sid in sids {
+        let rows = match db.since(&sid, since) {
+            Ok(r) => r,
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let root = reader.root(&sid);
+        let mut text = String::new();
+        for f in ["log.jsonl.1", "log.jsonl"] {
+            if let Ok(t) = std::fs::read_to_string(root.join(f)) {
+                text.push_str(&t);
+                text.push('\n');
+            }
+        }
+        let events = compare::parse_log(&text);
+        println!("{}", compare::compare(&sid, &rows, &events, args.pay));
+    }
+    ExitCode::SUCCESS
+}
+
+fn main() -> ExitCode {
+    let mut argv = std::env::args().skip(1).peekable();
+    if argv.peek().map(String::as_str) == Some("compare") {
+        argv.next();
+        return match parse_compare(argv) {
+            Ok(a) => compare_main(a),
+            Err(e) => {
+                eprintln!("cops-stewardd compare: {e}");
+                ExitCode::from(2)
+            }
+        };
+    }
+    let args = match parse(argv) {
+        Ok(a) => a,
+        Err(e) => {
+            if !e.is_empty() {
+                eprintln!("cops-stewardd: {e}");
+            }
+            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] (--once | --interval SECONDS)");
+            return ExitCode::from(2);
+        }
+    };
+    let reader = Reader::new(&args.state_dir);
+    let db_path = args
+        .db
+        .clone()
+        .unwrap_or_else(|| args.state_dir.join("steward_engine.db"));
+    let db = match ShadowDb::open(&db_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cops-stewardd: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let live = if args.live_facts {
+        let Some(home) = cops_state::paths::home_env().filter(|h| !h.is_empty()) else {
+            eprintln!("cops-stewardd: --live-facts needs HOME");
+            return ExitCode::FAILURE;
+        };
+        let cfg = cops_procscan::Config::for_dirs(std::path::Path::new(&home), &args.state_dir);
+        Some(LiveFacts::new(
+            cfg,
+            &home.to_string_lossy(),
+            &args.state_dir.to_string_lossy(),
+            cops_tmux::Tmux::cops(),
+        ))
+    } else {
+        None
+    };
+    let mut src = FileStatus {
+        path: args.status_file.clone(),
+        live,
+    };
+    match args.interval {
+        None => {
+            if round(&args, &reader, &db, &mut src) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Some(secs) => loop {
+            round(&args, &reader, &db, &mut src);
+            std::thread::sleep(Duration::from_secs(secs));
+        },
+    }
+}

@@ -19,7 +19,143 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
-## READY FOR HANDOVER: Devir 13 Ara 2026 gece (rsstew20261213 -> yeni rsstew; dal rs/stew `7417d592`)
+## READY FOR HANDOVER: Devir 14 Ara 2026 (rsstew -> yeni rsstew; dal rs/stew `6e3dd773`)
+
+- **Bu turda (cops: "6 ilkel + LiveSources, sonra kalan boşluklar"):** dilim 3a-3g BİTTİ, hepsi iki remote'ta: `355abe47` (TODO geri
+  çağrıları + fresh_note, `todofs.rs`), `7ba57e3d` (close_ctx dosya kaynakları), `1722b59c` (6 ilkel `facts.rs` + procscan
+  `session_waiting`), `a71e02ae` (`LiveFacts`, ikili `--live-facts`), `23a26913` (ders + ilerletme, `extras.rs`), `bf65d2d6`
+  (kota kararı + models.tsv closed, `worldx.rs`), `23f0a85a` (uzak host satırları, `remote.rs`), `66ab225c` (`starts_left`),
+  `6e3dd773` (perf + gerçek veri koşusu). Her biri için "copsdev'e hazır: rs/stew <sha>" verildi; GÜNCEL tek sha `6e3dd773`
+  (ara commitlerden `5581a3aa` ve `4d78bf0b` kırık test içerir, sonrakiler düzeltti).
+- **Kalan (boşluk listesi):** yalnız `close_ctx_live` + `proc_memory` = Python SÜREÇ BELLEĞİ, gölgeden görünmez (KALICI sınır, C8c
+  kendi belleğini taşır). Alt notlar: remote `session_facts` zenginleştirmesi yok (`subagent_unknown`), `hosts[]` `last_ok_at` yok.
+- **Dilim 4 golden BİTTİ (14 Ara):** `tests/golden.rs` (disk belgeleri + durum satırları + olgular -> `shadow_tick`, 3 yapılandırma x 3 tick, eylemler birebir). Beklenen çıktı `fixtures/golden_e2e.json` (`parity/golden_e2e.py`, `python3 -I`): `steward_golden_tick.json` doğrudan KULLANILAMAZ, çünkü Python testi sahte `_view` görünümleriyle `ncs20261019` gibi tarihli oturumları proje oturumu saymaz; gerçek `_collect_views` blueprint türetir (golden_e2e.py bunu uygular). Python koduna dokunulmadı.
+- **Sıradaki:** dilim 4 golden. UYARI: `steward_golden_tick.json` yalnız ÇIKTI taşır, girdiler Python yardımcılarında
+  (`py/tests/test_steward_multi.py` `_golden_*`); çekirdek `compose_golden` zaten fikstürü kapatıyor. Uçtan uca (disk belgeleri ->
+  `shadow_tick`) golden için girdiler Rust'ta elle yeniden kurulmalı (Python'a dokunma). Daha değerli: `cops-stewardd compare` ile
+  gerçek `log.jsonl` karşılaştırması ve `--live-facts` alan eşliği (copsdev/cops canlı koşusu).
+- **Kural:** `CARGO_TARGET_DIR=~/.cargo-target/rs-stew`, `CARGO_BUILD_JOBS=4`; `rustfmt --edition 2021 <dosya>`; testler `cargo test -p
+  cops-steward-engine` (yeşil, clippy temiz). Gerçek veri koşusu: durum dizini KOPYASI + `claudeops.db` `backup()` (db kipinde
+  dosya yetmez); boş `--status-file` `{"sessions":[],"hosts":[]}`. Süren alt ajan/arka plan işi YOK; scratch temizlendi.
+
+## C8b plan (13 Ara gece; cops: "başla, birleştirmeyi bekleme")
+
+Tasarım kaynağı `docs/rs-c8-steward-engine-design.md` 2.1-2.4 ve 4 (C8b satırı). Bu not yalnız iskeletin sınırını ve
+dilim sırasını sabitler. Kural: Python'a, canlıya, anahtara dokunulmaz; servis KURULMAZ, ikili yalnız testte koşar;
+C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
+
+- **Crate:** `rust/crates/cops-steward-engine` (lib) + ikili `cops-stewardd` (`src/bin/`). `copsd`e bağlanmaz (B0/R1:
+  `preserve_order` copsd'ye yayılmasın; copsd sürümü `-p copsd` ile derlenir). Bağımlılık: `cops-steward-core`,
+  `cops-state` (ayar + belge okuma), `rusqlite` (yalnız kendi gölge db'si).
+- **Salt okuma güvencesi:** motorun G/Ç'si iki tipe ayrılır: `Sources` (OKUMA: ayar, kimlik belgeleri, TODO/TBD
+  metni, durum satırları, yerel olgular) ve `ShadowSink` (YAZMA: yalnız `steward_engine.db`). Crate `cops-state`in
+  yazıcılarını, tmux'u, süreç açmayı, ağ yazımını içe aktarmaz. Test: tick öncesi/sonrası durum dizininin tüm
+  dosyalarının (ad, boyut, sha256) birebir aynı kaldığı denetlenir.
+- **Gölge db:** `<durum dizini>/steward_engine.db` (0600, WAL, `user_version` göçleri, ORM yok; DB kuralı, Python'un
+  `claudeops.db`sine DOKUNMAZ). Tablo `shadow_tick(id, sid, at, mode, actions, dry, idle_why, logs, error,
+  inputs_sha)`. C8c'nin `steward_engine_mem`i ileride aynı dosyaya göçle eklenir.
+- **Tick (gölge):** kimlik başına: ayar (`steward_config` -> çekirdek `Config`), belgeler (`load_projects`,
+  `load_state`, `load_questions`, `load_ideas`, `jobs` eşleri, okuma hatası = tick yok + `error` satırı), görünümler,
+  `compose_tick` (C8a) -> `shadow_tick` satırı. Kip ne olursa olsun HİÇBİR eylem uygulanmaz; `actions` "Python
+  uygulasaydı" listesidir.
+- **Dilimler:**
+  1. İskelet: crate, gölge db, okuyucular, saf yerel görünüm kurucu (`_collect_views`in yerel kolu; olgular girdi),
+     dosyadan durum satırı kaynağı, `cops-stewardd --once|--interval`, salt okuma testi.
+  2. Karşılaştırma: Python `_remember` günlüğü (kimliğin `log.jsonl`i) ile gölge eylemlerin aynı tura eşlenmesi,
+     fark sınıfları, `cops-stewardd compare` raporu (C8b kabul ölçütü bu raporla okunur).
+  3. Canlı kaynaklar: yerel `/api/status` (loopback, token dosyadan, argv'ye girmez) ve yerel olgular
+     (`cops-procscan`: son cevap, son etkinlik, bağlam, sahip diyaloğu, alt ajan; PaneObs için `cops-tmux::text`
+     paritesi), uzak satırlar aynı `/api/status`tan (B3b önbelleği) + uzak facts yoklaması.
+  4. Golden: `py/tests/steward_golden_tick.json` fikstürü uçtan uca (okuyucular + görünüm + `compose_tick`).
+- **Canlıya alma bu izde YOK:** 7 günlük gölge koşusu (servis birimi, ölçüm) copsdev kuyruğunda; birim dosyası
+  yalnız örnek olarak `docs/`a yazılır.
+- **Dilim 1 (iskelet) BİTTİ:** `rust/crates/cops-steward-engine`: `reader.rs` (ayar -> `Config`, `load_projects/state/
+  questions/ideas/jobs`, `_ownership_index`, `_world`; `cops-ep-steward::store::load` üzerinden, bozuk belge = hata
+  satırı, kanıt yedeği YAZILMAZ; `cops-ep-steward`te `project_meta`/`reviewer_ids`/`discover_ids` `pub` oldu),
+  `views.rs` (`_collect_views` yerel kolu, saf; olgular `LocalFacts`), `shadowdb.rs` (`shadow_tick` tablosu, göç 1),
+  `shadow.rs` (`Sources` okuma arayüzü, `Gap` listesi: `remote_views`, `todo_callbacks`, `fresh_note`,
+  `lessons_advance`, `close_ctx`, `proc_memory`, `quota`, `world_extras`, `local_facts`), ikili `cops-stewardd`
+  (`--state-dir` ZORUNLU, `--status-file`, `--sid`, `--db`, `--once|--interval`, en az 15 sn). ACİL DURDURMA ->
+  `observe`+`drain`; kapalı kimlik `skipped=disabled` (Python `tick_round` gibi koşmaz). Bilinen fark: Python
+  `_from_dict` türe bakmaz, Rust tür uyuşmazlığında hata satırı yazar. Testler `tests/shadow.rs` (7): durum dizini
+  tick öncesi/sonrası bayt bayt aynı, bozuk belgede yazım yok, ikili uçtan uca.
+- **Dilim 2 (karşılaştırma) BİTTİ:** `compare.rs` (saf) + `cops-stewardd compare --state-dir DIR [--db] [--sid]...
+  [--hours 24] [--pay 120]`: Python günlüğü (`log.jsonl.1` + `log.jsonl`, yalnız okunur) `event=action`/`would:<kind>`
+  olayları, imza `(kind, name, reason)`. `log_event` 15 dk tekilleştirdiği için gölge eylemi `[at-900-pay, at+pay]`
+  içinde günlükte varsa eşleşir; günlük olayı `[ts-pay, ts+900+pay]` içindeki gölge satırlarında yoksa `python_only`
+  (gölgenin koşmadığı aralık sayılmaz). Fark sınıfı = satırın `gaps` adları ya da `unexplained` (kabulde 0 olmalı).
+  Rapor: `shadow_compared/matched`, `python_compared/matched`, `shadow_only`, `python_only`, `classes`. db yoksa
+  hata, OLUŞTURMAZ. Testler `tests/compare.rs` (4). Sınır: imza yükü (`payload`) karşılaştırmaz; `_remember` başarısız
+  eylemi de yazar (`ok=false`), eşleşmede ayrılmaz.
+- **Sıradaki (dilim 3) boşluklarını kapatma sırası: `todo_callbacks`+`fresh_note` (TODO/TBD okuyucu, `todoscan`),
+  `local_facts` (`cops-procscan`), `close_ctx`/`lessons_advance` (`tickctx::close_ctx` G/Ç'si), `quota`, `remote_views`.
+- **Dilim 3a (TODO geri çağrıları + `fresh_note`) BİTTİ:** `todofs.rs` (SALT OKUMA: `_doc_path` worktree ana klasörü `.git`
+  dosyasından süreçsiz, 2 MB sınırı, `_scan_todo`/`_doc_text_of`/`_todo_sha_of`/`_open_tbd_of`/`_open_work_gated_of`/
+  `_oldest_open_of`/`_claim_check_of`/`_ready_check_of` yerel kol, `_fresh_note_project`); cwd çözümü Python sırası (uzak = "",
+  filo satırı, `instances` kaydı). `pid_alive` sinyalsiz (`/proc/<pid>/stat`; clippy `libc::kill` yasağı). `shadow.rs` `gaps`
+  listesinden `todo_callbacks` ve `fresh_note` çıktı. Kalan: `lessons_advance`, `close_ctx`, `proc_memory`, `quota`,
+  `world_extras`, `remote_views`, `local_facts`. Uzak ready/claim = dilim 3c. Testler `tests/todofs.rs` (3).
+
+- **Dilim 3b (`close_ctx`) BİTTİ:** `closectx.rs` (`FileCloseIo`: sorular, varaka işleri, reviewer kimliklerinin `findings.json`ı, SALT
+  OKUMA; saf gövde C8a `tickctx::close_ctx`). Hâlâ boş: koşan review anahtarları, ilerletme adayları, ders satırları; satırda
+  `close_ctx_live` boşluğu olarak durur (eski `close_ctx` tam boşluğu kalktı, `iş yok` kapatma artık hata satırıyla engellenmez).
+  Kalan boşluklar: `lessons_advance`, `close_ctx_live`, `proc_memory`, `quota`, `world_extras`, `remote_views`, `local_facts`.
+
+- **Dilim 3c (`local_facts`) eşleme (Sonnet taraması, 14 Ara; Python `_collect_views` L1559-1612, `web_steward.py`):**
+  Var: `last_assistant` = `cops_providers::live::Live::last_exchange` (chat.rs); `last_activity` = `Live::last_request_epoch`
+  (claude_transcript.rs); ucli `context_tokens` = `Live::live_context`; `waiting_for` = `cops_procscan::owner_dialog::
+  session_waiting_for`; `shell_only_stale` = `Live::shell_only_stale` (claude + sid kapısı çağıranda); `started_at` =
+  `cops_procscan::status::Probe::started_at`; `subagent_active` (b)+(c) = `Live::background_work` (pane `cops-tmux`
+  `capture_plain`); oturum bulma `cops_procscan::discovery::find_sessions`/`find_by_name`, transkript `transcript::jsonl_path_for`.
+  YOK (yeni yazılacak): claude `context_tokens_for` (son 256 KB, son asistan `usage` girdi+cache_read+cache_creation),
+  `owner_input_at` ve `waiting_since` (`statusUpdatedAt/1000`), `question_open` "input needed" kuralı (`open_dialog_reason`
+  benzer ama farklı), `subagent_active` (a) kolu (`<jsonl>/subagents/agent-*.jsonl` mtime, `SUBAGENT_QUIET_SECONDS`), ucli
+  `idle_since` (`activity==waiting_for_stdin` -> `last_activity_unix`) ve `cache_ttl` (`--cache-ttl` argv, sonuncu kazanır, yoksa
+  `ucli_cost_config`). Sıra: önce bu 6 ilkel (saf, vektörlü), sonra `LiveSources: Sources`.
+
+- **Dilim 3c BİTTİ (kodda):** `facts.rs` (6 ilkel: `context_tokens`, `dialog_state` + `iso_epoch`, `question_open`, `subagent_dir_active`,
+  `ucli_idle_since`, `ucli_cache_ttl`; procscan'a `owner_dialog::session_waiting` = `waitingFor` + `statusUpdatedAt`), `live.rs`
+  (`LiveFacts`: `find_sessions` + `cops_providers::Live` + `Tmux::capture_plain`, `stuck_cmd` kalıbı), ikili `--live-facts`
+  (varsayılan KAPALI; açıkken `local_facts` boşluğu satırdan düşer). DOĞRULANMADI: gerçek filoda Python ile alan alan karşılaştırma
+  (yalnız birim testleri + boş tarama testi); `compare` ile canlı koşuda okunmalı. Bilinen fark: Python `float(statusUpdatedAt)`
+  sayısal metni de kabul eder, Rust yalnız sayı.
+
+- **Dilim 3d (`lessons_advance`) BİTTİ:** `extras.rs`: `_lessons` (reviewer kimliklerinin `ucli-lessons.md`'si, hedef kapalıysa boş),
+  `_advance_candidates` (`advance_findings` açıkken `exported` bulgular + yerel `todo_status`; uzak aday için uzak TODO okunmaz,
+  dilim 3g), `close_ctx` artık ders/ilerletme girdilerini de görür; `lessons_advance` boşluğu satırdan kalktı. Ders durumları
+  `Reader::all_states` (gölgede koşan kimlikler; Python `steward_ids()` ile eşitliği doğrulanmadı).
+
+- **Dilim 3e (`quota` + `world_extras`) BİTTİ:** `worldx.rs`: `models.tsv` `# CLOSED` (`world.closed`), kota bekçisinin KALICI son kararı
+  (`steward/quota.json` `decision.action` drain/shutdown/stop): drain ya da beyin ucli ise `quota_held` (proje CLI'ı satır `cli`,
+  yoksa instance kaydı, yoksa claude). Python bellekteki taze karardan bir yoklama kadar geride olabilir (fark sınıfı). Görünümler
+  Python gibi EXTRA'sız dünyayla, `compose_tick` genişletilmiş dünyayla kurulur. Kalan boşluk adı `world_extras` = YALNIZ
+  `starts_left` (tur başlatma bütçesi: gölgede başlatma yok, kimlikler arası düşüm hesaplanmıyor).
+
+- **Dilim 3f (`remote_views`) BİTTİ (zenginleştirmesiz):** `remote.rs`: uzak satırlar `/api/status` `sessions` (host damgalı) ve `hosts[]`
+  (ikili `--status-file` artık `hosts`u da okur; `Sources::host_status`, `None` = `remote_views` boşluğu satırda kalır).
+  `fresh_hosts`, `with_availability` (`unavailable`, `remote_actions`), `remote_view`/`remote_views` (`select_rows` + blueprint
+  çözümü). Bilinen farklar: `hosts[]` `last_ok_at` taşımaz (taze = `ok`; stale-while-error bayat satırı taze sayar), geri çekilme
+  Python belleği, `session_facts` zenginleştirmesi (son asistan, başlangıç, alt ajan) YOK: `subagent_unknown` kalır.
+
+- **Dilim 3g (`starts_left`) BİTTİ:** `shadow_tick_with(.., starts_left)`; ikili turu Python gibi `max(0, max_starts_total)` ile açar, her
+  kimlikten sonra o satırın uygulanacak `start` eylemi kadar düşer (`world_extras` boşluğu tur içinde kalkar).
+- **Gerçek veriyle ilk koşu (14 Ara, doğrulama):** canlı durum dizininin KOPYASI (`settings.json`, `steward/`, `models.tsv`, `claudeops.db`
+  `backup()`; db kipinde belge okuması DB ister, dosya kopyası yetmez; kimlikler `observe` açıldı) boş `--status-file` ile
+  `cops-stewardd --once`: 4 kimlik hatasız, `default` 5 / `iso` 10 eylem. Canlı dizine yazım YOK (dosya sayımı aynı). Debug derlemede
+  ~22 sn (sıcak nokta: proje başına dosya taramaları; `instances` tek yükleme + klasör çözümü önbelleği 37 -> 22 sn); release ölçülmedi.
+  HÂLÂ doğrulanmadı: Python `log.jsonl` ile `cops-stewardd compare` ve canlı `/api/status` ile alan eşliği.
+- **KALICI gölge sınırı (boşluk DEĞİL, tasarım):** `proc_memory` (`_DIALOG_STUCK`, `_SEND_FAILS`) ve `close_ctx_live` içindeki koşan
+  review anahtarları (`web_review.running_keys`) Python SÜREÇ BELLEĞİDİR; ayrı süreçteki gölge motor göremez. Karşılaştırma
+  raporunda `gap:proc_memory`/`gap:close_ctx_live` sınıfı olarak kalır; Rust motor kendi belleğini C8c'de (`steward_engine_mem`,
+  TBD#488) taşıyacak. Dilim 4 (golden fikstür) sırada.
+
+## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
+
+- **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.
+- **Sıradaki:** C8b gölge kip iskeleti; ön koşullar (C7 rs/proc `3ae902a8`, B3b, rs/tmux `54d40b6b`, rs/prov `dc1f5791`) `origin/main`de. Önce `origin/main`i dala al (dal 7 commit geride). PaneObs paritesi (`cops-tmux::text` ile gözlem kurulumu) C8b motor crate'inde. C8c TBD#488 K1 onay satırı sahipte (girme).
+- **Kural:** üreticiyi elle koşarken de `PYTHONHASHSEED=0`; kapının çıkış kodunu boru hattında (`| tail`) kaybetme. Süren alt ajan/arka plan işi yok; `~/.cargo-target/rs-stew` silindi.
+
+## Devir 13 Ara 2026 gece (rsstew20261213; dal rs/stew `7417d592`)
 
 - **Bu devirde (hepsi `cops-steward-core`, C8a saf dilimleri, Python paritesi, motor bağı ve anahtar YOK, Python'a dokunulmadı):** `todoscan` `43327fbd` (compose TODO/TBD geri çağrılarının çekirdeği), `launch` `46e88c72` (`_launch_kwargs`, başlatma kapıları, `StartFails`), `sendflow` `fd639357` (`_send_verified` adım makinesi, ucli takılma merdiveni, gönderim/diyalog kayıtları; pane ayrıştırma çağıranda, `PaneObs`), `watchdecide` `0aa6eefb` (ucli maliyet bekçisi, kota tutma/yeniden açma, direktif TODO kaydı), `hosthealth` `7417d592` (uzak devre kesici, `_remote_post` eşlemesi, disk bekçisi). Ayrıntı her dilimin "## C8a" maddesinde. Hepsi iki remote'ta; "copsdev'e hazır" satırları yazıldı.
 - **Tasarım kararı:** çekirdek `cops-tmux`a bağlanmaz (regex özellik birleşmesi, B0); karar makineleri önceden ayrıştırılmış gözlem alır, G/Ç iki aşamalı (plan -> sonuç) ya da `RemoteIo` gibi özellikle verilir. Bellek durumları (`StartFails`, `UcliStuck`, `SendState`, `CostWatch`, `QuotaClosed`, `HostHealth`, `DiskWatch`) C8c'de `steward_engine_mem`e yazılacak tipler.
