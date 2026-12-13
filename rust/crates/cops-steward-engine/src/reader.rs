@@ -237,4 +237,13 @@ impl Reader {
             .filter_map(|i| self.state(i).ok())
             .collect()
     }
+
+    /// `inst_mod.get_instance(name)["cli"]` (`_project_cli` yedeği); yok = `claude` (Python `DEFAULT_CLI`).
+    pub fn instance_cli(&self, name: &str) -> String {
+        cops_state::instances::Instances::new(&self.docs)
+            .get(name)
+            .and_then(|j| j.get("cli").and_then(|c| c.as_str().map(str::to_string)))
+            .filter(|c| !c.is_empty())
+            .unwrap_or_else(|| "claude".to_string())
+    }
 }

@@ -9,6 +9,7 @@ use crate::reader::{Doc, Reader};
 use crate::shadowdb::ShadowRow;
 use crate::todofs::TodoFs;
 use crate::views::{local_views, LocalFacts};
+use crate::worldx;
 use cops_steward_core::compose::{compose_tick, ComposeCallbacks, ComposeInput};
 use indexmap::IndexMap;
 use serde_json::{json, Value};
@@ -76,10 +77,16 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         at: now,
         ..ShadowRow::default()
     };
-    let mut gaps: Vec<Gap> = vec![Gap::CloseCtx, Gap::ProcMemory, Gap::Quota, Gap::WorldExtras];
+    let mut gaps: Vec<Gap> = vec![Gap::CloseCtx, Gap::ProcMemory, Gap::WorldExtras];
     let res = (|| -> Result<(), String> {
         let settings = reader.settings()?;
         let mut cfg = reader.config(&settings, sid)?;
+        let quota_file = reader.state_root().join("steward").join("quota.json");
+        let quota_blocking = worldx::quota_blocking(&quota_file);
+        let quota_scope = quota_blocking && !cfg.drain && worldx::quota_scoped(&cfg);
+        if quota_blocking && !cfg.drain && !quota_scope {
+            cfg.drain = true; // py: kota bekçisi, yeni iş alınmaz (yalnız bu tick)
+        }
         if reader.panic_active() && cfg.mode != "observe" {
             cfg.mode = "observe".into();
             cfg.drain = true;
@@ -92,7 +99,8 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         let projects = reader.projects(sid)?;
         let index = reader.ownership_index(&settings)?;
         let state = reader.state(sid)?;
-        let world = reader.world(sid, &cfg, &index, &state, None);
+        let base_world = reader.world(sid, &cfg, &index, &state, None);
+        let world = &base_world;
         if !world.hosts.is_empty() {
             gaps.insert(0, Gap::RemoteViews);
         }
@@ -101,7 +109,7 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         if !src.facts_wired() {
             gaps.push(Gap::LocalFacts);
         }
-        let views = local_views(&rows, &facts, &world);
+        let views = local_views(&rows, &facts, world);
         let questions = reader.questions(sid)?;
         let ideas = reader.ideas(sid)?;
         let jobs = reader.jobs(sid)?;
@@ -123,6 +131,25 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
                 .cloned()
                 .unwrap_or_else(|| reader.instance_cwd(name))
         };
+        let mut compose_world = base_world.clone();
+        if quota_scope {
+            let cli_of = |n: &str| {
+                rows.iter()
+                    .find(|r| r.get("name").and_then(|v| v.as_str()) == Some(n))
+                    .and_then(|r| r.get("cli").and_then(|v| v.as_str()).map(str::to_string))
+                    .unwrap_or_else(|| reader.instance_cli(n))
+            };
+            compose_world.quota_held =
+                worldx::quota_held(projects.keys().map(String::as_str), &cli_of);
+        }
+        compose_world.closed = worldx::closed_set(
+            &reader.state_root().join("models.tsv"),
+            projects
+                .iter()
+                .filter(|(_, p)| p.host.is_empty())
+                .map(|(n, _)| n.as_str()),
+        );
+        let world = &compose_world;
         let fs = TodoFs::new(&projects, &cwd_of);
         let planning: IndexMap<String, _> = projects
             .iter()
@@ -141,7 +168,7 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
             .into_iter()
             .collect();
         let lessons = crate::extras::lessons(reader, &cfg, &reviewers);
-        let advance = crate::extras::advance_candidates(reader, &cfg, &reviewers, &world, &cwd_of);
+        let advance = crate::extras::advance_candidates(reader, &cfg, &reviewers, world, &cwd_of);
         let states = reader.all_states(&settings);
         let close = || {
             read_close_ctx(
@@ -163,7 +190,7 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
             now,
             questions: &questions,
             ideas: &ideas,
-            world: Some(&world),
+            world: Some(world),
             jobs: &jobs,
             lessons: &lessons,
             advance: &advance,

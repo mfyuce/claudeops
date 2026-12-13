@@ -123,6 +123,12 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   dilim 3g), `close_ctx` artık ders/ilerletme girdilerini de görür; `lessons_advance` boşluğu satırdan kalktı. Ders durumları
   `Reader::all_states` (gölgede koşan kimlikler; Python `steward_ids()` ile eşitliği doğrulanmadı).
 
+- **Dilim 3e (`quota` + `world_extras`) BİTTİ:** `worldx.rs`: `models.tsv` `# CLOSED` (`world.closed`), kota bekçisinin KALICI son kararı
+  (`steward/quota.json` `decision.action` drain/shutdown/stop): drain ya da beyin ucli ise `quota_held` (proje CLI'ı satır `cli`,
+  yoksa instance kaydı, yoksa claude). Python bellekteki taze karardan bir yoklama kadar geride olabilir (fark sınıfı). Görünümler
+  Python gibi EXTRA'sız dünyayla, `compose_tick` genişletilmiş dünyayla kurulur. Kalan boşluk adı `world_extras` = YALNIZ
+  `starts_left` (tur başlatma bütçesi: gölgede başlatma yok, kimlikler arası düşüm hesaplanmıyor).
+
 ## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.

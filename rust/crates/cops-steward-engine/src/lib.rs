@@ -15,3 +15,4 @@ pub mod shadow;
 pub mod shadowdb;
 pub mod todofs;
 pub mod views;
+pub mod worldx;
