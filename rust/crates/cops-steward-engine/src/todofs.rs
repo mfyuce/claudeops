@@ -24,6 +24,8 @@ pub type CwdOf<'a> = &'a dyn Fn(&str) -> String;
 pub struct TodoFs<'a> {
     projects: &'a IndexMap<String, Project>,
     cwd_of: CwdOf<'a>,
+    /// `(ad, çözülmüş klasör)` tüm projeler için BİR kez (her çağrıda 160 realpath yoktu).
+    others: std::cell::OnceCell<Vec<(String, String)>>,
 }
 
 fn real(p: &Path) -> Option<PathBuf> {
@@ -117,7 +119,11 @@ pub fn gate_ahead(cwd: &str) -> Option<i64> {
 
 impl<'a> TodoFs<'a> {
     pub fn new(projects: &'a IndexMap<String, Project>, cwd_of: CwdOf<'a>) -> Self {
-        TodoFs { projects, cwd_of }
+        TodoFs {
+            projects,
+            cwd_of,
+            others: std::cell::OnceCell::new(),
+        }
     }
 
     fn local(&self, proj: &str) -> Option<&Project> {
@@ -133,23 +139,23 @@ impl<'a> TodoFs<'a> {
             .parent()
             .map(|p| p.to_string_lossy().into_owned())
             .unwrap_or_default();
-        let others: Vec<(String, String)> = self
-            .projects
-            .keys()
-            .filter(|n| n.as_str() != proj)
-            .map(|n| {
-                let oc = (self.cwd_of)(n);
-                let r = if oc.is_empty() {
-                    String::new()
-                } else {
-                    real(Path::new(&oc))
-                        .map(|p| p.to_string_lossy().into_owned())
-                        .unwrap_or(oc)
-                };
-                (n.clone(), r)
-            })
-            .collect();
-        owned_by_other(proj, &own, &home, &others)
+        let others = self.others.get_or_init(|| {
+            self.projects
+                .keys()
+                .map(|n| {
+                    let oc = (self.cwd_of)(n);
+                    let r = if oc.is_empty() {
+                        String::new()
+                    } else {
+                        real(Path::new(&oc))
+                            .map(|p| p.to_string_lossy().into_owned())
+                            .unwrap_or(oc)
+                    };
+                    (n.clone(), r)
+                })
+                .collect()
+        });
+        owned_by_other(proj, &own, &home, others)
     }
 
     fn read(&self, proj: &str, fname: &str) -> Option<(String, String, PathBuf)> {

@@ -246,4 +246,18 @@ impl Reader {
             .filter(|c| !c.is_empty())
             .unwrap_or_else(|| "claude".to_string())
     }
+
+    /// `instances.json` BİR kez: ad -> (cwd, cli). `_cwd_resolver`/`_project_cli` yedekleri her proje için belgeyi yeniden
+    /// yüklemesin (160 projede tick dakikalarca sürüyordu).
+    pub fn instance_index(&self) -> std::collections::HashMap<String, (String, String)> {
+        cops_state::instances::Instances::new(&self.docs)
+            .load()
+            .into_iter()
+            .map(|(n, j)| {
+                let f = |k: &str| j.get(k).and_then(|c| c.as_str().map(str::to_string)).unwrap_or_default();
+                let cli = f("cli");
+                (n, (f("cwd"), if cli.is_empty() { "claude".to_string() } else { cli }))
+            })
+            .collect()
+    }
 }

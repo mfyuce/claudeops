@@ -137,6 +137,11 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
 
 - **Dilim 3g (`starts_left`) BİTTİ:** `shadow_tick_with(.., starts_left)`; ikili turu Python gibi `max(0, max_starts_total)` ile açar, her
   kimlikten sonra o satırın uygulanacak `start` eylemi kadar düşer (`world_extras` boşluğu tur içinde kalkar).
+- **Gerçek veriyle ilk koşu (14 Ara, doğrulama):** canlı durum dizininin KOPYASI (`settings.json`, `steward/`, `models.tsv`, `claudeops.db`
+  `backup()`; db kipinde belge okuması DB ister, dosya kopyası yetmez; kimlikler `observe` açıldı) boş `--status-file` ile
+  `cops-stewardd --once`: 4 kimlik hatasız, `default` 5 / `iso` 10 eylem. Canlı dizine yazım YOK (dosya sayımı aynı). Debug derlemede
+  ~22 sn (sıcak nokta: proje başına dosya taramaları; `instances` tek yükleme + klasör çözümü önbelleği 37 -> 22 sn); release ölçülmedi.
+  HÂLÂ doğrulanmadı: Python `log.jsonl` ile `cops-stewardd compare` ve canlı `/api/status` ile alan eşliği.
 - **KALICI gölge sınırı (boşluk DEĞİL, tasarım):** `proc_memory` (`_DIALOG_STUCK`, `_SEND_FAILS`) ve `close_ctx_live` içindeki koşan
   review anahtarları (`web_review.running_keys`) Python SÜREÇ BELLEĞİDİR; ayrı süreçteki gölge motor göremez. Karşılaştırma
   raporunda `gap:proc_memory`/`gap:close_ctx_live` sınıfı olarak kalır; Rust motor kendi belleğini C8c'de (`steward_engine_mem`,

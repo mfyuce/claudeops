@@ -140,6 +140,7 @@ pub fn shadow_tick_with(
         let ideas = reader.ideas(sid)?;
         let jobs = reader.jobs(sid)?;
         // py: `_cwd_resolver`: uzak proje yerel klasör YOK; sonra filo satırı (`/api/status`), sonra instance kaydı.
+        let inst_idx = reader.instance_index();
         let row_cwd: std::collections::HashMap<String, String> = rows
             .iter()
             .filter_map(|r| {
@@ -155,7 +156,7 @@ pub fn shadow_tick_with(
             row_cwd
                 .get(name)
                 .cloned()
-                .unwrap_or_else(|| reader.instance_cwd(name))
+                .unwrap_or_else(|| inst_idx.get(name).map(|x| x.0.clone()).unwrap_or_default())
         };
         let mut compose_world = if host_status.is_some() {
             remote::with_availability(base_world.clone(), &cfg, &fresh)
@@ -167,7 +168,7 @@ pub fn shadow_tick_with(
                 rows.iter()
                     .find(|r| r.get("name").and_then(|v| v.as_str()) == Some(n))
                     .and_then(|r| r.get("cli").and_then(|v| v.as_str()).map(str::to_string))
-                    .unwrap_or_else(|| reader.instance_cli(n))
+                    .unwrap_or_else(|| inst_idx.get(n).map(|x| x.1.clone()).unwrap_or_else(|| "claude".into()))
             };
             compose_world.quota_held =
                 worldx::quota_held(projects.keys().map(String::as_str), &cli_of);
