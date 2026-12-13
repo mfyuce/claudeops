@@ -162,6 +162,8 @@ mod tests {
         let mut w = World::default();
         w.hosts.insert("rp".into(), "yuhem".into());
         w.hosts.insert("rq".into(), "ulak".into());
+        w.owners.insert("rp".into(), "default".into());
+        w.owners.insert("rq".into(), "default".into());
         let hosts = vec![
             d(json!({"name":"yuhem","ok":true})),
             d(json!({"name":"ulak","ok":false})),
