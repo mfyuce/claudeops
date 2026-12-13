@@ -35,13 +35,15 @@ fn read_record(path: &Path) -> Option<Vec<u8>> {
     (raw.len() as u64 <= SESSION_RECORD_MAX_BYTES).then_some(raw)
 }
 
-/// `session_waiting_for`: pencere girdi bekliyorsa `waitingFor` (boşsa "waiting"), değilse/okunamazsa "".
-pub fn session_waiting_for(cfg: &Config, pid: u32) -> String {
+/// `session_waiting`: (`waitingFor` (boşsa "waiting"; beklemiyor/okunamıyor = ""), bekleyişin başlangıcı = `statusUpdatedAt`/1000;
+/// yok/sonlu değil/<=0 = 0).
+pub fn session_waiting(cfg: &Config, pid: u32) -> (String, f64) {
+    let none = (String::new(), 0.0);
     let Some(raw) = read_record(&cfg.claude_dir.join("sessions").join(format!("{pid}.json"))) else {
-        return String::new();
+        return none;
     };
     let Some(Value::Object(d)) = py::json(&raw) else {
-        return String::new();
+        return none;
     };
     // `d.get("pid") != int(pid)`: Python `==` bool/float/int'i eşit sayar
     let same = match d.get("pid") {
@@ -50,12 +52,24 @@ pub fn session_waiting_for(cfg: &Config, pid: u32) -> String {
         _ => false,
     };
     if !same || d.get("status").and_then(Value::as_str) != Some("waiting") {
-        return String::new();
+        return none;
     }
-    match d.get("waitingFor") {
+    let what = match d.get("waitingFor") {
         Some(v) if py::truthy(v) => py::to_str(v),
         _ => "waiting".to_string(),
-    }
+    };
+    let since = d
+        .get("statusUpdatedAt")
+        .and_then(Value::as_f64)
+        .map(|ms| ms / 1000.0)
+        .filter(|s| s.is_finite() && *s > 0.0)
+        .unwrap_or(0.0);
+    (what, since)
+}
+
+/// `session_waiting_for`: pencere girdi bekliyorsa `waitingFor` (boşsa "waiting"), değilse/okunamazsa "".
+pub fn session_waiting_for(cfg: &Config, pid: u32) -> String {
+    session_waiting(cfg, pid).0
 }
 
 /// `owner_dialog_state`: transkrettki cevapsız diyalog çağrısı var mı (son kullanıcı girdisi zamanı bu çağrıda gerekmez).

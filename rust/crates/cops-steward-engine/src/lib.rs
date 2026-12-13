@@ -6,6 +6,7 @@
 //! girdiler her satırın `gaps` listesinde adıyla durur (karşılaştırma raporu bunları ayrı sınıflar).
 pub mod closectx;
 pub mod compare;
+pub mod facts;
 pub mod convert;
 pub mod reader;
 pub mod shadow;
