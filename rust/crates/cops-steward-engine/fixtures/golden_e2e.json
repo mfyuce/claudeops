@@ -1,0 +1,1294 @@
+[
+ {
+  "actions": [
+   [
+    "handover",
+    "ncs20261019",
+    "context 410000 token >= 300000",
+    {}
+   ],
+   [
+    "handover",
+    "wifi5gppr20261019",
+    "history_size 1950 >= 1900",
+    {}
+   ],
+   [
+    "handover",
+    "zlkrn",
+    "context 200000 token >= 150000",
+    {}
+   ],
+   [
+    "ask_user",
+    "egyptian20260917",
+    "STEWARD-ASK",
+    {
+     "project": "egyptian",
+     "text": "Hangi baskı?"
+    }
+   ],
+   [
+    "idea",
+    "egyptian20260917",
+    "STEWARD-IDEA",
+    {
+     "text": "yeni bir kitap"
+    }
+   ],
+   [
+    "ask_user",
+    "a",
+    "STEWARD-ROUTINE",
+    {
+     "project": "a",
+     "routine": true,
+     "text": "Opus ne zaman açılsın?"
+    }
+   ],
+   [
+    "ask_user",
+    "a",
+    "STEWARD-BLOCKED",
+    {
+     "project": "a",
+     "routine": true,
+     "text": "Takıldım: PDF yok"
+    }
+   ],
+   [
+    "set_phase",
+    "a",
+    "STEWARD-PLAN-READY",
+    {
+     "phase": "planned"
+    }
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "6 madde",
+    {
+     "items": [
+      {
+       "age_min": 120,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [120 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "q2",
+       "kind": "blocked",
+       "name": "egyptian20260917",
+       "text": "Cevaplanan soru [q2]: eg?\nCevap: A"
+      },
+      {
+       "id": "q5",
+       "kind": "blocked",
+       "name": "-",
+       "text": "Cevaplanan soru [q5]: genel\nCevap: C"
+      },
+      {
+       "id": "q6",
+       "kind": "blocked",
+       "name": "yok",
+       "text": "Cevaplanan soru [q6]: kayıtsız kapalı\nCevap: D"
+      },
+      {
+       "idle_minutes": 30.0,
+       "kind": "idle",
+       "name": "a"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "blocked_tours": {
+    "q2": 1,
+    "q5": 1,
+    "q6": 1
+   },
+   "ho_pending": {
+    "ncs20261019": 1760000000.0,
+    "wifi5gppr20261019": 1760000000.0,
+    "zlkrn": 1760000000.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760000000.0
+   },
+   "last_tick": 1760000000.0,
+   "last_tour": 1760000000.0,
+   "pending_items": 6,
+   "reviewed_at": {},
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "ncs20261019": "0082017e463558ee"
+   },
+   "start_blocked": {
+    "active": 5,
+    "max_active": 4,
+    "projects": [
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {
+    "a": "595aee82c85588b6"
+   }
+  }
+ },
+ {
+  "actions": [
+   [
+    "respawn",
+    "ncs20261019",
+    "READY FOR HANDOVER",
+    {}
+   ],
+   [
+    "respawn",
+    "wifi5gppr20261019",
+    "handover grace expired",
+    {}
+   ],
+   [
+    "set_phase",
+    "kitap",
+    "STEWARD-DONE",
+    {
+     "phase": "done"
+    }
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "STEWARD-DONE",
+    {}
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "stop",
+    "a",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "5 madde",
+    {
+     "items": [
+      {
+       "age_min": 140,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [140 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "q2",
+       "kind": "blocked",
+       "name": "egyptian20260917",
+       "text": "Cevaplanan soru [q2]: eg?\nCevap: A"
+      },
+      {
+       "id": "q5",
+       "kind": "blocked",
+       "name": "-",
+       "text": "Cevaplanan soru [q5]: genel\nCevap: C"
+      },
+      {
+       "id": "q6",
+       "kind": "blocked",
+       "name": "yok",
+       "text": "Cevaplanan soru [q6]: kayıtsız kapalı\nCevap: D"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "blocked_tours": {
+    "q2": 2,
+    "q5": 2,
+    "q6": 2
+   },
+   "ho_pending": {
+    "zlkrn": 1760000000.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760001200.0
+   },
+   "last_tick": 1760001200.0,
+   "last_tour": 1760001200.0,
+   "pending_items": 5,
+   "reviewed_at": {},
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "kitap_1": "373686b6a10efec0",
+    "ncs20261019": "684b5c4e0a5e9ef6"
+   },
+   "start_blocked": {
+    "active": 5,
+    "max_active": 4,
+    "projects": [
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {}
+  }
+ },
+ {
+  "actions": [
+   [
+    "handover",
+    "wifi5gppr20261019",
+    "history_size 1950 >= 1900",
+    {}
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "stop",
+    "a",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "egyptian20260917",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q2",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "-",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q5",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "yok",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q6",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "2 madde",
+    {
+     "items": [
+      {
+       "age_min": 160,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [160 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "ho_pending": {
+    "wifi5gppr20261019": 1760002400.0,
+    "zlkrn": 1760000000.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760002400.0
+   },
+   "last_tick": 1760002400.0,
+   "last_tour": 1760002400.0,
+   "pending_items": 2,
+   "reviewed_at": {},
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "kitap_1": "373686b6a10efec0",
+    "ncs20261019": "684b5c4e0a5e9ef6"
+   },
+   "start_blocked": {
+    "active": 4,
+    "max_active": 4,
+    "projects": [
+     "ncs",
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {}
+  }
+ },
+ {
+  "actions": [
+   [
+    "handover",
+    "ncs20261019",
+    "context 410000 token >= 300000",
+    {}
+   ],
+   [
+    "handover",
+    "wifi5gppr20261019",
+    "history_size 1950 >= 1900",
+    {}
+   ],
+   [
+    "handover",
+    "zlkrn",
+    "context 200000 token >= 150000",
+    {}
+   ],
+   [
+    "ask_user",
+    "egyptian20260917",
+    "STEWARD-ASK",
+    {
+     "project": "egyptian",
+     "text": "Hangi baskı?"
+    }
+   ],
+   [
+    "idea",
+    "egyptian20260917",
+    "STEWARD-IDEA",
+    {
+     "text": "yeni bir kitap"
+    }
+   ],
+   [
+    "ask_user",
+    "a",
+    "STEWARD-ROUTINE",
+    {
+     "project": "a",
+     "routine": true,
+     "text": "Opus ne zaman açılsın?"
+    }
+   ],
+   [
+    "ask_user",
+    "a",
+    "STEWARD-BLOCKED",
+    {
+     "project": "a",
+     "routine": true,
+     "text": "Takıldım: PDF yok"
+    }
+   ],
+   [
+    "set_phase",
+    "a",
+    "STEWARD-PLAN-READY",
+    {
+     "phase": "planned"
+    }
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "stop",
+    "a",
+    "idle ≥ 30 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "idle ≥ 30 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "5 madde",
+    {
+     "items": [
+      {
+       "age_min": 120,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [120 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "q2",
+       "kind": "blocked",
+       "name": "egyptian20260917",
+       "text": "Cevaplanan soru [q2]: eg?\nCevap: A"
+      },
+      {
+       "id": "q5",
+       "kind": "blocked",
+       "name": "-",
+       "text": "Cevaplanan soru [q5]: genel\nCevap: C"
+      },
+      {
+       "id": "q6",
+       "kind": "blocked",
+       "name": "yok",
+       "text": "Cevaplanan soru [q6]: kayıtsız kapalı\nCevap: D"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "blocked_tours": {
+    "q2": 1,
+    "q5": 1,
+    "q6": 1
+   },
+   "ho_pending": {
+    "ncs20261019": 1760000000.0,
+    "wifi5gppr20261019": 1760000000.0,
+    "zlkrn": 1760000000.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760000000.0
+   },
+   "last_tick": 1760000000.0,
+   "last_tour": 1760000000.0,
+   "pending_items": 5,
+   "reviewed_at": {},
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "ncs20261019": "0082017e463558ee"
+   },
+   "start_blocked": {
+    "active": 5,
+    "max_active": 2,
+    "projects": [
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {}
+  }
+ },
+ {
+  "actions": [
+   [
+    "respawn",
+    "ncs20261019",
+    "READY FOR HANDOVER",
+    {}
+   ],
+   [
+    "respawn",
+    "wifi5gppr20261019",
+    "handover grace expired",
+    {}
+   ],
+   [
+    "set_phase",
+    "kitap",
+    "STEWARD-DONE",
+    {
+     "phase": "done"
+    }
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "STEWARD-DONE",
+    {}
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "stop",
+    "a",
+    "idle ≥ 30 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "5 madde",
+    {
+     "items": [
+      {
+       "age_min": 140,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [140 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "q2",
+       "kind": "blocked",
+       "name": "egyptian20260917",
+       "text": "Cevaplanan soru [q2]: eg?\nCevap: A"
+      },
+      {
+       "id": "q5",
+       "kind": "blocked",
+       "name": "-",
+       "text": "Cevaplanan soru [q5]: genel\nCevap: C"
+      },
+      {
+       "id": "q6",
+       "kind": "blocked",
+       "name": "yok",
+       "text": "Cevaplanan soru [q6]: kayıtsız kapalı\nCevap: D"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "blocked_tours": {
+    "q2": 2,
+    "q5": 2,
+    "q6": 2
+   },
+   "ho_pending": {
+    "zlkrn": 1760000000.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760001200.0
+   },
+   "last_tick": 1760001200.0,
+   "last_tour": 1760001200.0,
+   "pending_items": 5,
+   "reviewed_at": {},
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "kitap_1": "373686b6a10efec0",
+    "ncs20261019": "684b5c4e0a5e9ef6"
+   },
+   "start_blocked": {
+    "active": 5,
+    "max_active": 2,
+    "projects": [
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {}
+  }
+ },
+ {
+  "actions": [
+   [
+    "handover",
+    "wifi5gppr20261019",
+    "history_size 1950 >= 1900",
+    {}
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "stop",
+    "a",
+    "idle ≥ 30 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "idle ≥ 30 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "egyptian20260917",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q2",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "-",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q5",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "yok",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q6",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "2 madde",
+    {
+     "items": [
+      {
+       "age_min": 160,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [160 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "ho_pending": {
+    "wifi5gppr20261019": 1760002400.0,
+    "zlkrn": 1760000000.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760002400.0
+   },
+   "last_tick": 1760002400.0,
+   "last_tour": 1760002400.0,
+   "pending_items": 2,
+   "reviewed_at": {},
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "kitap_1": "373686b6a10efec0",
+    "ncs20261019": "684b5c4e0a5e9ef6"
+   },
+   "start_blocked": {
+    "active": 4,
+    "max_active": 2,
+    "projects": [
+     "ncs",
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {}
+  }
+ },
+ {
+  "actions": [
+   [
+    "handover",
+    "wifi5gppr20261019",
+    "history_size 1950 >= 1900",
+    {}
+   ],
+   [
+    "ask_user",
+    "egyptian20260917",
+    "STEWARD-ASK",
+    {
+     "project": "egyptian",
+     "text": "Hangi baskı?"
+    }
+   ],
+   [
+    "idea",
+    "egyptian20260917",
+    "STEWARD-IDEA",
+    {
+     "text": "yeni bir kitap"
+    }
+   ],
+   [
+    "ask_user",
+    "a",
+    "STEWARD-ROUTINE",
+    {
+     "project": "a",
+     "routine": true,
+     "text": "Opus ne zaman açılsın?"
+    }
+   ],
+   [
+    "ask_user",
+    "a",
+    "STEWARD-BLOCKED",
+    {
+     "project": "a",
+     "routine": true,
+     "text": "Takıldım: PDF yok"
+    }
+   ],
+   [
+    "set_phase",
+    "a",
+    "STEWARD-PLAN-READY",
+    {
+     "phase": "planned"
+    }
+   ],
+   [
+    "deliver_answer",
+    "ncs20261019",
+    "answer",
+    {
+     "question_id": "q1"
+    }
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "set_phase",
+    "mkt",
+    "sahip cevabı geldi",
+    {
+     "phase": "planned"
+    }
+   ],
+   [
+    "start",
+    "mkt",
+    "answer → start",
+    {
+     "question_id": "q3"
+    }
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "7 madde",
+    {
+     "items": [
+      {
+       "age_min": 120,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [120 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "q2",
+       "kind": "blocked",
+       "name": "egyptian20260917",
+       "text": "Cevaplanan soru [q2]: eg?\nCevap: A"
+      },
+      {
+       "id": "q5",
+       "kind": "blocked",
+       "name": "-",
+       "text": "Cevaplanan soru [q5]: genel\nCevap: C"
+      },
+      {
+       "id": "q6",
+       "kind": "blocked",
+       "name": "yok",
+       "text": "Cevaplanan soru [q6]: kayıtsız kapalı\nCevap: D"
+      },
+      {
+       "kind": "review",
+       "name": "zlkrn"
+      },
+      {
+       "idle_minutes": 30.0,
+       "kind": "idle",
+       "name": "a"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "blocked_tours": {
+    "q2": 1,
+    "q5": 1,
+    "q6": 1
+   },
+   "ho_pending": {
+    "wifi5gppr20261019": 1760000000.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760000000.0,
+    "mkt": 1760000000.0,
+    "ncs20261019": 1760000000.0
+   },
+   "last_tick": 1760000000.0,
+   "last_tour": 1760000000.0,
+   "pending_items": 7,
+   "reviewed_at": {
+    "zlkrn": 1760000000.0
+   },
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "ncs20261019": "0082017e463558ee"
+   },
+   "start_blocked": {
+    "active": 5,
+    "max_active": 6,
+    "projects": [
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {
+    "a": "595aee82c85588b6",
+    "zlkrn": "dd827b7342b99a8f"
+   }
+  }
+ },
+ {
+  "actions": [
+   [
+    "respawn",
+    "wifi5gppr20261019",
+    "handover grace expired",
+    {}
+   ],
+   [
+    "set_phase",
+    "kitap",
+    "STEWARD-DONE",
+    {
+     "phase": "done"
+    }
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "STEWARD-DONE",
+    {}
+   ],
+   [
+    "deliver_answer",
+    "ncs20261019",
+    "answer",
+    {
+     "question_id": "q1"
+    }
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "set_phase",
+    "mkt",
+    "sahip cevabı geldi",
+    {
+     "phase": "planned"
+    }
+   ],
+   [
+    "start",
+    "mkt",
+    "answer → start",
+    {
+     "question_id": "q3"
+    }
+   ],
+   [
+    "stop",
+    "a",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "5 madde",
+    {
+     "items": [
+      {
+       "age_min": 140,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [140 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "q2",
+       "kind": "blocked",
+       "name": "egyptian20260917",
+       "text": "Cevaplanan soru [q2]: eg?\nCevap: A"
+      },
+      {
+       "id": "q5",
+       "kind": "blocked",
+       "name": "-",
+       "text": "Cevaplanan soru [q5]: genel\nCevap: C"
+      },
+      {
+       "id": "q6",
+       "kind": "blocked",
+       "name": "yok",
+       "text": "Cevaplanan soru [q6]: kayıtsız kapalı\nCevap: D"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "blocked_tours": {
+    "q2": 2,
+    "q5": 2,
+    "q6": 2
+   },
+   "ho_pending": {},
+   "last_directive_at": {
+    "egyptian20260917": 1760001200.0,
+    "mkt": 1760001200.0,
+    "ncs20261019": 1760001200.0
+   },
+   "last_tick": 1760001200.0,
+   "last_tour": 1760001200.0,
+   "pending_items": 5,
+   "reviewed_at": {
+    "zlkrn": 1760000000.0
+   },
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "kitap_1": "373686b6a10efec0",
+    "ncs20261019": "684b5c4e0a5e9ef6"
+   },
+   "start_blocked": {
+    "active": 5,
+    "max_active": 6,
+    "projects": [
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {}
+  }
+ },
+ {
+  "actions": [
+   [
+    "handover",
+    "wifi5gppr20261019",
+    "history_size 1950 >= 1900",
+    {}
+   ],
+   [
+    "start",
+    "ncs",
+    "answer → start",
+    {
+     "question_id": "q1"
+    }
+   ],
+   [
+    "deliver_answer",
+    "egyptian20260917",
+    "answer",
+    {
+     "question_id": "q2"
+    }
+   ],
+   [
+    "set_phase",
+    "mkt",
+    "sahip cevabı geldi",
+    {
+     "phase": "planned"
+    }
+   ],
+   [
+    "start",
+    "mkt",
+    "answer → start",
+    {
+     "question_id": "q3"
+    }
+   ],
+   [
+    "stop",
+    "a",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "stop",
+    "kitap_1",
+    "idle ≥ 45 dk, slot bekleyen var",
+    {}
+   ],
+   [
+    "escalate_routine",
+    "a",
+    "rutin soru cevapsız",
+    {
+     "question_id": "q4"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "egyptian20260917",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q2",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "-",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q5",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "close_stale_answer",
+    "yok",
+    "beyin 2 turda çözemedi",
+    {
+     "question_id": "q6",
+     "reason": "beyin 2 turda iletemedi/çözemedi (proje ya da oturum yok)"
+    }
+   ],
+   [
+    "tour",
+    "degnekci",
+    "2 madde",
+    {
+     "items": [
+      {
+       "age_min": 160,
+       "id": "q4",
+       "kind": "routine",
+       "name": "a",
+       "text": "Rutin soru [q4] (steward_answer id cevap ile cevapla) [160 dk önce soruldu: beklemede, öncelik ver]: rutin?"
+      },
+      {
+       "id": "i1",
+       "kind": "idea",
+       "name": "",
+       "text": "fikir"
+      }
+     ]
+    }
+   ]
+  ],
+  "state": {
+   "ho_pending": {
+    "wifi5gppr20261019": 1760002400.0
+   },
+   "last_directive_at": {
+    "egyptian20260917": 1760002400.0,
+    "mkt": 1760002400.0,
+    "ncs": 1760002400.0,
+    "ncs20261019": 1760001200.0
+   },
+   "last_tick": 1760002400.0,
+   "last_tour": 1760002400.0,
+   "pending_items": 2,
+   "reviewed_at": {
+    "zlkrn": 1760000000.0
+   },
+   "seen_assistant": {
+    "a": "44ff252c30dc83af",
+    "egyptian20260917": "7df76bdc67272358",
+    "kitap_1": "373686b6a10efec0",
+    "ncs20261019": "684b5c4e0a5e9ef6"
+   },
+   "start_blocked": {
+    "active": 4,
+    "max_active": 6,
+    "projects": [
+     "ncs2"
+    ],
+    "reason": "max_active"
+   },
+   "tour_sig": {}
+  }
+ }
+]

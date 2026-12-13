@@ -29,6 +29,7 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   (ara commitlerden `5581a3aa` ve `4d78bf0b` kırık test içerir, sonrakiler düzeltti).
 - **Kalan (boşluk listesi):** yalnız `close_ctx_live` + `proc_memory` = Python SÜREÇ BELLEĞİ, gölgeden görünmez (KALICI sınır, C8c
   kendi belleğini taşır). Alt notlar: remote `session_facts` zenginleştirmesi yok (`subagent_unknown`), `hosts[]` `last_ok_at` yok.
+- **Dilim 4 golden BİTTİ (14 Ara):** `tests/golden.rs` (disk belgeleri + durum satırları + olgular -> `shadow_tick`, 3 yapılandırma x 3 tick, eylemler birebir). Beklenen çıktı `fixtures/golden_e2e.json` (`parity/golden_e2e.py`, `python3 -I`): `steward_golden_tick.json` doğrudan KULLANILAMAZ, çünkü Python testi sahte `_view` görünümleriyle `ncs20261019` gibi tarihli oturumları proje oturumu saymaz; gerçek `_collect_views` blueprint türetir (golden_e2e.py bunu uygular). Python koduna dokunulmadı.
 - **Sıradaki:** dilim 4 golden. UYARI: `steward_golden_tick.json` yalnız ÇIKTI taşır, girdiler Python yardımcılarında
   (`py/tests/test_steward_multi.py` `_golden_*`); çekirdek `compose_golden` zaten fikstürü kapatıyor. Uçtan uca (disk belgeleri ->
   `shadow_tick`) golden için girdiler Rust'ta elle yeniden kurulmalı (Python'a dokunma). Daha değerli: `cops-stewardd compare` ile
