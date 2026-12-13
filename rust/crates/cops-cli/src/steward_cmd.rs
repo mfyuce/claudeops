@@ -18,6 +18,7 @@ use crate::steward_cmd_b as steward_b;
 use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
+use crate::steward_cmd_jobs as steward_jobs;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -64,6 +65,8 @@ pub enum StewardArgs {
         name: Option<String>,
         port: u16,
     },
+    /// `service [list]`, `jobs [list ...]`, `jobs show ID` (`steward_cmd_jobs`; salt okur, varaka'ya istek YOK).
+    Jobs(steward_jobs::JobsArgs),
 }
 
 /// `mcp_queue.DEFAULT_PORT`.
@@ -133,6 +136,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["summary", rest @ ..] => {
             steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
         }
+        ["service" | "jobs", ..] => steward_jobs::parse(&a).map(StewardArgs::Jobs),
         _ => None,
     }
 }
@@ -392,7 +396,12 @@ pub fn run_sid(
         return steward_e2::exclude_check(&docs, "default");
     }
     let settings = store::settings(&docs).ok_or("settings.json okunamadı/bozuk")?;
-    if !matches!(a, StewardArgs::List) {
+    // `service list` kimlik kullanmaz (Python da doğrulamaz)
+    let id_free = matches!(
+        a,
+        StewardArgs::List | StewardArgs::Jobs(steward_jobs::JobsArgs::ServiceList)
+    );
+    if !id_free {
         // `resolve_sid`: geçersiz/ayarda olmayan kimlikte Python hata metnini ve çıkış kodunu kendisi verir
         if !cops_state::steward_settings::valid_steward_id(sid)
             || !settings.steward_ids().iter().any(|s| s == sid)
@@ -433,6 +442,7 @@ pub fn run_sid(
                 &token_file.to_string_lossy(),
             );
         }
+        StewardArgs::Jobs(j) => return steward_jobs::run(j, docs_ref, sid, now),
         StewardArgs::Brain => {
             return other(steward_e::brain_status(&settings, sid, brain_running).map(|t| (t, 0)))
         }
@@ -473,6 +483,7 @@ fn run_a(
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
         StewardArgs::Status { .. } => Err("dilim E2b"),
         StewardArgs::CardsRefresh { .. } => Err("cards --refresh"),
+        StewardArgs::Jobs(_) => Err("steward_cmd_jobs"),
         StewardArgs::Questions { all } => {
             let q = format!("status={}&steward={sid}", if *all { "all" } else { "open" });
             let j = lists::questions(docs, &q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;

@@ -33,6 +33,7 @@ pub mod steward_cmd_cards;
 pub mod steward_cmd_e;
 pub mod steward_cmd_e2;
 pub mod steward_cmd_e3;
+pub mod steward_cmd_jobs;
 pub mod stuck_cmd;
 pub mod token_cmd;
 pub mod ucli_cost_cmd;
