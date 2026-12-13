@@ -16,6 +16,7 @@ pub mod consts_gen;
 pub mod explain;
 pub mod gates;
 pub mod generic;
+pub mod hosthealth;
 pub mod identity;
 pub mod idle;
 pub mod idletext;

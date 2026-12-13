@@ -10,6 +10,7 @@ mod explain;
 mod gates;
 mod generated;
 mod harness;
+mod hosthealth;
 mod identity;
 mod idle;
 mod idletext;

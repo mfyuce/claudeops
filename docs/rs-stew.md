@@ -546,6 +546,40 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   alanlar `pub`. (5) `_todo_record_directive`in dönüşündeki `diag_log` (genel `except`) metni ve `except` ile yutulan G/Ç hataları çağıranda; yalnız "açılamadı" =
   `Unreadable` -> `error` vektörlüdür; dosya baytlarında geçersiz UTF-8 çağıranın kod çözümüdür (vektörde YOK). (6) `quota_held_projects` projeleri `projects` yinelemesinin
   ad sırasıyla alır; Rust `BTreeSet` döner (Python `frozenset`, vektör sıralı liste). `map.py` eşleme bloğu yeniden üretilmedi.
+- hosthealth (`web_steward.py` ~348-364 `REMOTE_*` sabitleri, ~399-529 `_host_fresh`/`_HOST_HEALTH`/`_backing_off`/`_clear_backoff`/`_RemoteTick`/`_RECOVERED_DOWN`/
+  `_probe_stale_hosts`/`_remote_snapshot`/`_with_availability`/`_remote_tick_done`, ~544-612 `_is_transport_error`/`_remote_post`, ~5970-6020 `DISK_WARN_PCT`/`_DISK_WATCH`/
+  `disk_top_dirs`/`_disk_notify`/`disk_watch`) -> `src/hosthealth.rs`: uzak host devre kesicisi + disk bekçisinin KARAR kısmı. Durum tipleri Python modül durumunun eşidir
+  (`HostHealth` = `_HOST_HEALTH`, `DiskWatch` = `_DISK_WATCH`, `RemoteTick` = `_RemoteTick`; `now`/`day` açık). Önbellek/yoklama/saat ucu `RemoteIo` özelliğiyle (çağıran
+  `_remote`i sarar; çağrı sırası Python ile aynı: `status` sonra `time`); `_remote_post` ve `disk_watch` İKİ AŞAMALI (gate/`decide` -> çağıran G/Ç -> finish/`disk_notify_body`).
+  Sözleşme: (1) `host_fresh(Option<&Value>, now) -> Result<bool, PyError>` (`PyError` = Python istisnası): `float(x or 0.0)` taklidi (`pyc::to_float`; `"100"`/`" 1e2 "`/`"1_0"`/`"１２"`/`True` geçerli, `"abc"`/`[1]` ve
+  boş OLMAYAN sözlük-dışı `st` = `Err` = Python istisnası; `nan` -> taze değil, `inf` -> taze). (2) `HostHealth{map: host -> HostEntry{streak, until, down}}`: `backing_off(host, now)`
+  (`until > now`, eşit = geri çekilme YOK), `clear_backoff(host) -> was_down` (kayıt yoksa dokunmaz/false), `tick_done(failed, succeeded, now) -> Vec<HostChange>` (`sorted`
+  birleşim; ikisinde de olan host `failed` sayılır; `until = now + 600` her hatalı tick'te yenilenir, `down` yalnız streak >= 3'te ilk kez; `up` yalnız `down` iken başarılı tick'te;
+  `HostChange::event_fields()` = `remote_unreachable` alanları, `down`da `backoff_seconds` + `ticks`). (3) `RemoteTick::snapshot` (boş host atılır, sıralı `status`, taze = `host_fresh && !backing_off`),
+  `blocked`, `refresh(host, io, health)` (`status` -> `time`; `Err` = bozuk `last_ok_at`, `statuses` yenilenmiş kalır), `probe_stale_hosts(rt, health, recovered_down, io) -> Result<Vec<String>>`
+  (aday = `sorted(statuses - fresh)` TEK kez, bütçe 2: `None` (atlandı ya da istisna) bütçe YEMEZ, `false` yer; toparlanan: listeye, `clear_backoff` ise `_RECOVERED_DOWN`a, sonra
+  `refresh`). (4) `with_availability(&World, &Config, fresh) -> World`: uzak proje yoksa aynen (mevcut `unavailable` dahil); aksi halde `unavailable` ÜZERİNE YAZILIR (birleşim değil);
+  `mode != "observe"` ve `!remote_actions` ise TÜM uzak projeler. `rt=None` yolu (`_fresh_hosts`: küme yinelemesi, `status` çağrı sırası tanımsız) çağıranda. (5) `is_transport_error(host, parsed,
+  status)`; `remote_post_gate(host, body_has_host, rt) -> BodyHasHost (ValueError) | HostDown(sözlük) | Send`; `remote_post_finish(host, path, PostIo::{Reply, Raised{repr}}, rt) ->
+  PostResult{out, diag}`: istisna metni `"<host> unreachable: <repr>"` (`repr(e)` ÇAĞIRANDA kurulur, ör. `RuntimeError('boom')`), taşıma hatasında `diag` (`error` = `str(...)[:200]`,
+  sözlük değilse `str(parsed)`) + `rt.failed`, aksi halde `rt.succeeded`; 404 -> `remote_not_found` (taşıma sayılmaz, `succeeded` olur); sözlük olmayan yanıt `bad response from <host>`;
+  taşımada `ok=False, code=host_down, host`. (6) Disk: `DiskWatch::decide(used, total, free, day, threshold) -> (DiskReading{pct, free_gb, warned}, Option<DiskWarning{pct (round 1), free_gb
+  (round 1), head}>)` (`total == 0` -> pct 0; gün değişimi ya da eşik altı bayrağı sıfırlar; tam eşik (`pct == threshold`) uyarır); `disk_notify_body(head, top)` (`\n{b/2**30:.1f} GB {p}`; `du`
+  hatası/boş = yalnız `head`); `disk_roots(home)`; `disk_top_dirs(&[(kök, Option<stdout>)], n) -> Result<Vec<(bayt, yol)>, DuError>` (`splitlines` Python anlamı, `partition("\t")`, `kb.isdigit()`
+  Unicode: `٣`/`１２` `int()` ile geçer, `²`/`①` `isdigit` doğru ama `int` `ValueError` = `Err(NotDecimal)` = Python işlevi fırlatır, `_disk_notify` bunu yutup `top=[]` yapar;
+  `path == root` ve boş yol atlanır; `sorted(reverse=True)` (bayt, yol) çifti, ilk `n`). Çağıranda kalan G/Ç: `_remote.status/probe/post`, `time.time`/`strftime`, `sw.log_event`
+  (`remote_unreachable`, `remote_probe_recovered`, `_tick_once`taki `_RECOVERED_DOWN` boşaltma + `via="probe"` olayı), `diag_log`, `shutil.disk_usage`, `subprocess.run(du)`, `notify_phone`,
+  `threading.Thread`, `_HEALTH_LOCK`.
+  Parite (`parity/c8a_hosthealth.py`, `python3` ile; `-I` değil): GERÇEK işlevler, `ws._remote`/`time.time`/`sw.log_event`/`diag_log`/`shutil`/`subprocess`/`notify_phone`/`threading.Thread`
+  (senkron) sahte, `_HOST_HEALTH`/`_DISK_WATCH`/`_RECOVERED_DOWN` zincir başında tohumlanır, çağrı günlüğü + durum kaydedilir; `test_host_liveness`/`test_steward_remote_actions`/
+  `test_disk_watch` sahneleri, streak 2/3/4, `until` tam eşit `now`, down->up olayı bir kez, probe bütçesi/`None`/istisna, 60 sn bayatlık sınırı (59.99/60/60.0000001), bozuk `last_ok_at`
+  tipleri, 404/502/503/504/0/200 x gövde biçimleri x `unreachable:` öneki (başka host adı, boşluk, büyük/küçük harf), 300+ karakter hata kırpması (Unicode), `rt=None`, observe/act x
+  `remote_actions`, disk %95 tam sınır/gün değişimi/eşik altına inip çıkma/`total=0`/yarım değerler (95.5, 96.5, x.05/x.25/x.35 `round(.,1)`, `{:.0f}`/`{:.1f}` yarımları), `du` bozuk satırları
+  ve Unicode rakamlar, 2.400+ tohumlu rastgele zincir. 8.235 vektör (`_host_fresh` 2.500, `_is_transport_error` 1.512, `_remote_post` 994, `disk_top_dirs` 818, `_with_availability` 512, `_HOST_HEALTH`
+  509, `disk_watch` 430, `_probe_stale_hosts` 413, `_remote_snapshot` 311, `_RemoteTick.refresh` 182, `_disk_notify` 53, sabitler 1); dal kapsamı eksikse üretici kırmızı çıkar.
+  Python hatası bulunmadı. Bilinen farklar/notlar: (1) `int(kb) * 1024` i64'e sığmazsa `DuError::Overflow` (Python sınırsız tamsayı; gerçek `du` çıktısında olamaz, vektörde YOK). (2) Vektör JSON
+  NaN/inf taşıyamaz: `last_ok_at` için `"nan"`/`"inf"` METİNLERİ vektörlü, sayı NaN değil. (3) `_remote.probe` istisnası `RemoteIo::probe`da `None` verilir (Python `except Exception: ok = None`).
+  (4) `status` kodu `i64`; Python'da float/başka tür durum kodu vektörde YOK. (5) `_with_availability`in `rt=None` kolu ve `_fresh_hosts` taşınmadı (bkz. 4). `map.py` eşleme bloğu yeniden üretilmedi.
 
 ## Açık davranışlar (Rust'ta yok)
 
