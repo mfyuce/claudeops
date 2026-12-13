@@ -60,3 +60,18 @@ Sonuç ve riskler (strangler R6):
 
 ## Devir notu
 Bu dosya + betik + `.cargo/config.toml` rs/remote'ta. Süren iş yok. Kalan: yalnız sahip onaylı kurulum (S10), ve uzak `dist` yolu doğrulaması.
+
+## 6. ulak_31 kurulumu (13 Ara 2026 03:0x-03:1x, TBD#531 (c) sahip kararı)
+- İkili main `9d588d15` tabanından derlendi (`copsd 9d588d151422`, sha256 `5e98212d026fc4a6f5ec79f335e178a1c5f5058d3ffb39f36a968d04e23edede`, 17.319.200 bayt). `scripts/remote-front-install.sh --host ulak_31 --shell shell_ulak --apply`: 4495 parça ~8,5 dk, sha256 uzakta eşleşti, `front on --apply` tamam.
+- Sonuç: dış 127.0.0.1:8765 = copsd (anonim 401), iç 28765 = Python (panel 200), `claudeops-front` + `claudeops-web` + `claudeops-tunnel` active, copsd RSS ~10 MB. Yerel panelde `ulak_31` hosts[] ok, 25 oturum görünüyor; uzak `/api/status` hem 8765 hem 28765'te 200.
+- Rozet: uzakta `~/.claude/claudeops/bin/copsd.version`. Eski ikili yoktu (`copsd.prev` yok). Yuhem'e DOKUNULMADI.
+- Geri dönüş (doğrulanmış plan): `scripts/remote-front-install.sh --host ulak_31 --shell shell_ulak --rollback --apply` (uzakta `front off --apply`: front birimi kapanır, `front.conf` silinir, Python 8765'e döner).
+
+### 24 saat izleme (13 Ara ~03:10 -> 14 Ara ~03:10)
+Her ~2 saatte, `rsh.py run ulak_31 shell_ulak` ile (salt okuma):
+1. `systemctl --user is-active claudeops-front claudeops-web claudeops-tunnel` hepsi active; `NRestarts` (`systemctl --user show -p NRestarts claudeops-front`) 0 kalmalı.
+2. 8765 anonim 401, token'lı `/api/status` 200; 28765 token'lı 200.
+3. Yerel panelde `hosts[]` ulak_31 ok, oturum sayısı ~25; terminal (`/ws/term`) ve dosya indirme bir kez elle denensin.
+4. `journalctl --user -u claudeops-front -n 20`: `reddedildi`/panic yok; RSS (~10 MB) büyümüyor.
+5. Tünel adresi 401 (servise değil adrese bak).
+Herhangi biri bozulursa hemen rollback. Temiz geçerse yuhem için ayrı sahip/cops onayı (dist yolu doğrulaması önce).
