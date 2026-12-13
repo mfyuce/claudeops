@@ -258,16 +258,17 @@ fn usage_errors_and_help_match_python() {
 }
 
 #[test]
-fn write_modes_are_delegated_and_rust_never_writes() {
-    // `COPS_PY` geçersiz: devir hata verir ve dosya DEĞİŞMEZ (Rust yazmaz).
+fn unknown_write_forms_are_delegated_and_nothing_is_written() {
+    // Rust'un bilmediği yazma biçimleri Python'a gider; `COPS_PY` geçersiz: devir hata verir ve dosya DEĞİŞMEZ.
+    // (Bilinen yazan kipler `tests/label_write.rs`.)
     let sb = Sandbox::new();
     put(&sb, br#"{"defs":{},"assign":{"proj":["stuck"]}}"#);
     let before = fs::read(sb.state().join("labels.json")).unwrap();
     for args in [
-        &["label", "proj", "+x"][..],
-        &["label", "proj", "-stuck"],
-        &["label", "defs", "add", "foo", "#112233", "açıklama"],
-        &["label", "defs", "rm", "stuck"],
+        &["label", "proj", "x"][..],
+        &["label", "proj", "+Bad"],
+        &["label", "defs", "zzz"],
+        &["label", "-x", "+y"],
     ] {
         let mut c = sb.cmd(&bin());
         c.env("COPS_PY", "/yok/cops").args(args);
