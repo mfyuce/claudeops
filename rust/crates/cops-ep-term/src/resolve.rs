@@ -43,6 +43,11 @@ pub trait Probe: Send + Sync {
     fn open_dialog(&self, _name: &str) -> String {
         String::new()
     }
+    /// `_is_busy_cached(s)` (yalnız `/api/context`): oturum şu an bir tur işliyor mu; `None` = bilinmiyor (Python'da da
+    /// yanlış sayılır). Varsayılan: bilinmiyor. Üretim [`crate::SysProbe`] ekranın son satırlarına bakar.
+    fn busy(&self, _name: &str, _cli: &str) -> Option<bool> {
+        None
+    }
 }
 
 /// `_find_running_for_action(name)` sonucu.
