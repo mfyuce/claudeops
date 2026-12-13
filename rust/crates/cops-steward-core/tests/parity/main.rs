@@ -37,4 +37,5 @@ mod tbd;
 mod tick;
 mod todoscan;
 mod tour;
+mod watchdecide;
 mod world;

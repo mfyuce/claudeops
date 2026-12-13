@@ -495,6 +495,57 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   YOK, gözlemi Python'daki tek geçişle kurmak yeter. Taşınmayan: `_send`in claude/trust diyalog dalı (`trust_dialog.classify/handle`, `_wait_prompt_ready`;
   T4 izi), `provider.prepare_input`/`tmux_send_keys`, `_dialog_notify_cfg`, ntfy/olay yazımı ve `time.sleep` (çağıranda). `map.py` eşleme bloğu yeniden
   üretilmedi.
+- watchdecide (`web_steward.py` ~5633-5667 `QUOTA_METERED_CLIS`/`quota_scoped`/`quota_held_projects`/`quota_blocks_target`, ~5765-5805
+  `QUOTA_COLD_REOPEN_SECONDS`/`_quota_reopen_check`, ~5905-5967 `_COST_WATCH`/`ucli_cost_watch`, ~7883-7945 `_TODO_DIRECTIVE_SKIP_REASONS`/
+  `_directive_is_nudge`/`_todo_record_directive`/`_todo_directive_state`) -> `src/watchdecide.rs`: maliyet bekçisi, kota tutma/yeniden açma ve
+  direktif TODO kaydının KARAR kısmı. Durumlu kararlar bellek durumunu tutar (`now`/`day` açık); G/Ç içeren adımlar İKİ AŞAMALIDIR: ilk aşama durumu
+  günceller ve "ne yapılacağını" söyler, çağıran G/Ç'yi yapıp sonucu ikinci aşamaya verir.
+  Sözleşme: (1) `CostWatch` (`_COST_WATCH`; `Default` = Python'un ilk sözlüğü, `cap`/`notified`/`warn_stage` ilk güncellemeye dek yok = `None`/`false`/0):
+  `plan(day, cap, usd) -> CostPlan` gün/tavan değişiminde bayrakları sıfırlar ve `NoCap` | `StopBrains` | `Warn{stage}` | `Quiet` döner (`StopBrains` önünde
+  `stopped` ZATEN `true` yapılmıştır). `StopBrains` ise çağıran `_ucli_brains(base)` beyinlerini `brain_stop` ile durdurur (istisna/`None`/`ok` yanlış = başarısız),
+  `finish_stop(stopped_n, failed, usd, cap) -> Option<CostCap>`: durdurulamayan varsa `stopped` geri açılır (sonraki tick yeniden dener), bildirim/olay
+  yalnız ilk seferde (`notified`): `CostCap{usd (= round(usd, 2), pyc::round_to), cap, text, title}` -> `sw.log_event("ucli_cost_cap", paths="all", usd, cap)` +
+  `notify_phone(text, title="claudeops ucli tavan")`. `Warn` ise çağıran `_ucli_brains(base)` boş mu bakar, `cost_warn_text(stage, usd, cap, has_brains)`.
+  Dönüş sözlüğü `cost_watch_result(&plan, cap, usd)` (`{"cap": 0}` | `{"cap", "usd"}`). `{usd:.2f}`/`{cap:.0f}` = Rust `{:.2}`/`{:.0}`: sonlu değerlerde
+  Python ile BİREBİR (yarım değerlerde 2.5 -> `2`, 0.125 -> `0.12`, 10.005 -> `10.01`, 12345678.125, -0.0, 1e22 vektörde; çift-yarım yuvarlama tam ondalık
+  değerden), `pyc`ye yardımcı gerekmedi. (2) `quota_blocking(action: Option<&str>)`, `quota_scoped(brain_cli: Option<&str>)` SAF (karar/Config okuması çağıranda);
+  `quota_held_projects(names, cli_of -> CliLookup) -> BTreeSet` (istisna = `DEFAULT_CLI` = sayaçlı); `quota_blocks_target(blocking, scoped, &CliLookup)` ve
+  `quota_blocks_needs_cli(blocking, scoped)` (Python `_project_cli`yi yalnız engelliyor VE kapsam dar iken çağırır: çağıran kısa devre yapabilir; vektör
+  `pcli_called`). `CliLookup = Result<Option<String>, ()>` (`Err` = istisna, `Ok(None)` = cli yok). (3) `QuotaClosed{ok_polls, closed, closed_at}` (`_QUOTA`nun
+  üç alanı): `begin(action, now) -> Option<ReopenPlan{closed, gap_s}>` (`action != "ok"` -> sayaç 0; `ok` -> sayaç +1, kapı `quota::reopen_ready`);
+  `finish(&plan, &[SidIo], week_pct) -> (açılanlar, Vec<ReopenCall>)`; `SidIo` = `AlreadyEnabled` (`steward_config(sid).enabled` doğru) | `Enabled`
+  (`save_settings` yapıldı) | `Failed(repr(e))` (kimlik listede KALIR, ertesi yoklamada yeniden denenir). `ReopenCall` SIRALI çağrılar:
+  `Save(yama: {"steward":{"enabled":"on"}} | {"stewards":{sid:{..}}})`, `Event{sid, used, gap_min=int(gap_s//60), cold}`, `Diag`, `NotifyCold`, `QuotaSave`,
+  `NotifyReopened`; `row()` vektör günlük biçimi. `QUOTA_COLD_REOPEN_SECONDS = 7200` (`gap_s < 7200` = soğuk, 7200 tam = soğuk DEĞİL). `week_pct` nesnede yoksa
+  `None` verilir ("?" yazar, olay `used` null); var ve `None` ise `"%None"`. (4) `plan_todo_directive(project_known, host, text, actor, reason) -> Skip("skipped:system"
+  | "skipped:no_local_project" | "skipped:nudge") | Insert{summary, host}` (sıra Python ile aynı; `answer_has_action`/`directive_is_nudge`; özet `collapse_ws`,
+  400 kod noktası aşılırsa ilk 397 + `...`); uygulama: uzak -> `directive_remote_result(res)` (`written`/`already` -> `added`/`duplicate`, başka/istisna `error`),
+  yerel -> `directive_apply_local(TodoFile, did, summary, date) -> LocalApply{result, append}` (`Missing` = `skipped:no_todo`, `Unreadable` = `error`;
+  metin `\r\n`/`\r` -> `\n` çevrilerek okunur, `append` = `new[len(body):]` dosyaya "a" kipinde eklenir; var olan bayta dokunulmaz). `todo_directive_state(Option<&str>,
+  did)` (`pyc::readlines` satırları, `- [ ]` ile BAŞLAYAN = `open`, başka = `closed`, yok/dosya yok = `missing`).
+  Çağıranda kalan G/Ç: `ucli_cost.state(use_cache=False)`, `time.strftime`/`time.time`, `_ucli_brains`, `brain_stop`, `notify_phone`, `sw.log_event`,
+  `steward_config`, `save_settings`, `diag_log`, `_quota_save`, `_QUOTA_LOCK` (çağıran kilidi tutarak `begin`i, kilitsiz `finish`i çağırır: Python da aynı
+  bölümlemeyi yapar), `_project_cli`, `_cwd_resolver`/`_doc_path`/git kök çözümü, dosya okuma (utf-8, `errors="replace"`)/ekleme, `_remote_edit_doc`,
+  `time.strftime('%Y-%m-%d')` (`date`).
+  Parite (`parity/c8a_watchdecide.py`, `python3` ile; `-I` değil): GERÇEK `ucli_cost_watch` (`ucli_cost.state`/`time.strftime`/`_ucli_brains`/`brain_stop`/
+  `notify_phone`/`sw.log_event` sahte; ÇAĞRI GÜNLÜĞÜ + `_COST_WATCH` durumu her işlemde kaydedilir; `test_ucli_cost_watch` sahneleri, %80/%90/tavan tam ve
+  ±1e-10 sınırları 10 tavan x 16 oran, gün/tavan değişimi, `cap <= 0`, beyin yok/durdurulamayan/istisna/`None`/`ok0`/`okstr`, tohum durumlar, yarım değer biçimleri,
+  1.700 tohumlu rastgele zincir), GERÇEK `quota_blocking`/`quota_scoped`/`quota_held_projects`/`quota_blocks_target` (karar x beyin cli x proje cli ızgarası, `_project_cli`
+  çağrılıp çağrılmadığı kaydedilir; `test_quota_scoped_api_credit` sahnesi), GERÇEK `_quota_reopen_check` (`steward_config`/`claudeops.settings.save_settings`/
+  `notify_phone`/`sw.log_event`/`diag_log`/`_quota_save` sahte, günlük + `_QUOTA` durumu; `test_empty_fleet_p0` sahneleri, kapanış-açılış aralığı 0..1e6 (1800/7199/
+  7200/7320 sınırları), `week_pct` türleri, zaten açık sid, kayıt hatası, çift sid, 1.700 rastgele zincir), `_directive_is_nudge` (119/120/121 sınırı, `İ`/`Σ`/NBSP/
+  `\u2028`/`\x1c`), GERÇEK `_todo_record_directive` (geçici dizin, GERÇEK `_cwd_resolver`/`_doc_path` çözümü; dosya ham baytı sonrası kaydedilir: yazılan ek TAM aynı;
+  `test_directive_auto_todo` sahneleri; skip nedeni x aktör x metin, 4 sözcük/40 karakter süzgeci, 397/400/401 kırpma Unicode, CRLF/CR dosya, çiftleme kimlik/özet/kapalı,
+  yerel dosya yok/klasör/dışa sembolik bağ/okunamaz (chmod 0), uzak apply/fixed/istisna, 1.900 rastgele kayıt), `_todo_directive_state` (CRLF/CR/`\u2028`/`\x1c`/
+  girintili satır/`[X]`, 1.300 rastgele dosya). 10.448 vektör (`ucli_cost_watch` 2.081, `_todo_record_directive` 2.568, `_quota_reopen_check` 1.756, `_todo_directive_state`
+  1.438, `_directive_is_nudge` 1.380, `quota_held_projects` 705, `quota_blocks_target` 504, `quota_blocking` 8, `quota_scoped` 7, sabitler 1); dal kapsamı eksikse üretici
+  kırmızı çıkar. Python hatası bulunmadı.
+  Bilinen farklar/notlar: (1) `{usd:.2f}` NaN/inf: Python `nan` Rust `NaN`; vektör JSON NaN taşıyamaz, `ucli_cost.state` sonlu değer döner, vektörde YOK. (2) `ucli_cost_watch`ta
+  `float(st[..])` dönüşümü ve `time.strftime` çağıranda; `cap`/`usd` verilmiş `f64`dür. (3) `_quota_reopen_check`te `sw.log_event` istisnası (kimlik zaten `reopened`a
+  eklenmişken `diag` + devam) modellenmedi (`log_event` fırlatmaz). (4) `_QUOTA["closed"]`/`closed_at`in `_quota_stop` tarafındaki yazımı (kimlik ekleme) bu dilimin dışında;
+  alanlar `pub`. (5) `_todo_record_directive`in dönüşündeki `diag_log` (genel `except`) metni ve `except` ile yutulan G/Ç hataları çağıranda; yalnız "açılamadı" =
+  `Unreadable` -> `error` vektörlüdür; dosya baytlarında geçersiz UTF-8 çağıranın kod çözümüdür (vektörde YOK). (6) `quota_held_projects` projeleri `projects` yinelemesinin
+  ad sırasıyla alır; Rust `BTreeSet` döner (Python `frozenset`, vektör sıralı liste). `map.py` eşleme bloğu yeniden üretilmedi.
 
 ## Açık davranışlar (Rust'ta yok)
 

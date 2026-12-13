@@ -42,6 +42,7 @@ pub mod tbd;
 pub mod tick;
 pub mod todoscan;
 pub mod tour;
+pub mod watchdecide;
 #[rustfmt::skip]
 mod types_gen;
 #[rustfmt::skip]
