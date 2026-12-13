@@ -111,6 +111,13 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   `idle_since` (`activity==waiting_for_stdin` -> `last_activity_unix`) ve `cache_ttl` (`--cache-ttl` argv, sonuncu kazanır, yoksa
   `ucli_cost_config`). Sıra: önce bu 6 ilkel (saf, vektörlü), sonra `LiveSources: Sources`.
 
+- **Dilim 3c BİTTİ (kodda):** `facts.rs` (6 ilkel: `context_tokens`, `dialog_state` + `iso_epoch`, `question_open`, `subagent_dir_active`,
+  `ucli_idle_since`, `ucli_cache_ttl`; procscan'a `owner_dialog::session_waiting` = `waitingFor` + `statusUpdatedAt`), `live.rs`
+  (`LiveFacts`: `find_sessions` + `cops_providers::Live` + `Tmux::capture_plain`, `stuck_cmd` kalıbı), ikili `--live-facts`
+  (varsayılan KAPALI; açıkken `local_facts` boşluğu satırdan düşer). DOĞRULANMADI: gerçek filoda Python ile alan alan karşılaştırma
+  (yalnız birim testleri + boş tarama testi); `compare` ile canlı koşuda okunmalı. Bilinen fark: Python `float(statusUpdatedAt)`
+  sayısal metni de kabul eder, Rust yalnız sayı.
+
 ## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.

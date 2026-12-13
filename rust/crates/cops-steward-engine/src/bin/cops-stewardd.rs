@@ -10,6 +10,7 @@
 //! Karşılaştırma (C8b kabulü): `cops-stewardd compare --state-dir DIR [--db PATH] [--sid ID]... [--hours N] [--pay SN]`:
 //! kimlik başına bir JSON rapor satırı (`compare.rs`). Python günlüğü (`log.jsonl.1` + `log.jsonl`) yalnız OKUNUR.
 use cops_steward_engine::compare;
+use cops_steward_engine::live::LiveFacts;
 use cops_steward_engine::reader::{Doc, Reader};
 use cops_steward_engine::shadow::{shadow_tick, Sources};
 use cops_steward_engine::shadowdb::ShadowDb;
@@ -25,6 +26,8 @@ const MIN_INTERVAL: u64 = 15;
 
 struct FileStatus {
     path: PathBuf,
+    /// `--live-facts`: çalışan yerel oturumların olguları `/proc` + transkriptten okunur (SALT OKUMA; tmux yalnız capture-pane).
+    live: Option<LiveFacts>,
 }
 
 impl Sources for FileStatus {
@@ -36,11 +39,14 @@ impl Sources for FileStatus {
             .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
             .unwrap_or_default())
     }
-    fn local_facts(&mut self, _rows: &[Doc]) -> IndexMap<String, LocalFacts> {
-        IndexMap::new()
+    fn local_facts(&mut self, rows: &[Doc]) -> IndexMap<String, LocalFacts> {
+        self.live
+            .as_ref()
+            .map(|l| l.facts(rows, now()))
+            .unwrap_or_default()
     }
     fn facts_wired(&self) -> bool {
-        false
+        self.live.is_some()
     }
 }
 
@@ -50,11 +56,12 @@ struct Args {
     sids: Vec<String>,
     db: Option<PathBuf>,
     interval: Option<u64>,
+    live_facts: bool,
 }
 
 fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
-    let (mut state_dir, mut status_file, mut db, mut interval, mut once) =
-        (None, None, None, None, false);
+    let (mut state_dir, mut status_file, mut db, mut interval, mut once, mut live_facts) =
+        (None, None, None, None, false, false);
     let mut sids = Vec::new();
     while let Some(a) = it.next() {
         let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
@@ -70,6 +77,7 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
                 interval = Some(n.max(MIN_INTERVAL));
             }
             "--once" => once = true,
+            "--live-facts" => live_facts = true,
             "-h" | "--help" => return Err(String::new()),
             other => return Err(format!("unknown argument: {other}")),
         }
@@ -86,6 +94,7 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         sids,
         db,
         interval,
+        live_facts,
     })
 }
 
@@ -248,8 +257,24 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    let live = if args.live_facts {
+        let Some(home) = cops_state::paths::home_env().filter(|h| !h.is_empty()) else {
+            eprintln!("cops-stewardd: --live-facts needs HOME");
+            return ExitCode::FAILURE;
+        };
+        let cfg = cops_procscan::Config::for_dirs(std::path::Path::new(&home), &args.state_dir);
+        Some(LiveFacts::new(
+            cfg,
+            &home.to_string_lossy(),
+            &args.state_dir.to_string_lossy(),
+            cops_tmux::Tmux::cops(),
+        ))
+    } else {
+        None
+    };
     let mut src = FileStatus {
         path: args.status_file.clone(),
+        live,
     };
     match args.interval {
         None => {
