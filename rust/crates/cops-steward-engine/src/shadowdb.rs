@@ -1,0 +1,117 @@
+//! Gölge motorun KENDİ db'si (`steward_engine.db`; 0600, WAL, `user_version` göçleri, ORM yok). Python'un
+//! `claudeops.db`sine dokunulmaz. Motorun yazdığı TEK yer burasıdır.
+use rusqlite::{params, Connection};
+use std::os::unix::fs::OpenOptionsExt;
+use std::os::unix::fs::PermissionsExt;
+use std::path::Path;
+
+/// Göçler: SONA eklenir, eskisi değişmez (`user_version` = uygulanan sayı).
+const MIGRATIONS: &[&str] = &["CREATE TABLE shadow_tick (
+        id INTEGER PRIMARY KEY,
+        sid TEXT NOT NULL,
+        at REAL NOT NULL,
+        mode TEXT NOT NULL,
+        skipped TEXT NOT NULL DEFAULT '',
+        actions TEXT NOT NULL DEFAULT '[]',
+        dry TEXT NOT NULL DEFAULT '[]',
+        idle_why TEXT,
+        logs TEXT NOT NULL DEFAULT '[]',
+        gaps TEXT NOT NULL DEFAULT '[]',
+        error TEXT NOT NULL DEFAULT ''
+    );
+    CREATE INDEX shadow_tick_sid_at ON shadow_tick (sid, at);"];
+
+/// Bir gölge tick'in kaydı. JSON alanlar metin olarak saklanır.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct ShadowRow {
+    pub sid: String,
+    pub at: f64,
+    pub mode: String,
+    /// boş değilse tick koşmadı (`disabled` gibi); `actions` boş
+    pub skipped: String,
+    pub actions: String,
+    pub dry: String,
+    pub idle_why: Option<String>,
+    pub logs: String,
+    pub gaps: String,
+    pub error: String,
+}
+
+pub struct ShadowDb {
+    conn: Connection,
+}
+
+impl ShadowDb {
+    /// Dosyayı 0600 açar (yoksa oluşturur), WAL'a alır, göçleri uygular.
+    pub fn open(path: &Path) -> Result<ShadowDb, String> {
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .mode(0o600)
+            .open(path)
+            .map_err(|e| format!("open {}: {e}", path.display()))?;
+        std::fs::set_permissions(path, std::fs::Permissions::from_mode(0o600))
+            .map_err(|e| e.to_string())?;
+        let conn = Connection::open(path).map_err(|e| e.to_string())?;
+        conn.pragma_update(None, "journal_mode", "WAL")
+            .map_err(|e| e.to_string())?;
+        conn.busy_timeout(std::time::Duration::from_secs(5))
+            .map_err(|e| e.to_string())?;
+        let have: i64 = conn
+            .pragma_query_value(None, "user_version", |r| r.get(0))
+            .map_err(|e| e.to_string())?;
+        let have = usize::try_from(have).map_err(|_| "negative user_version".to_string())?;
+        if have > MIGRATIONS.len() {
+            return Err(format!("db newer than engine: user_version {have}"));
+        }
+        for (i, sql) in MIGRATIONS.iter().enumerate().skip(have) {
+            let tx = conn.unchecked_transaction().map_err(|e| e.to_string())?;
+            tx.execute_batch(sql)
+                .map_err(|e| format!("migration {}: {e}", i + 1))?;
+            tx.pragma_update(None, "user_version", (i + 1) as i64)
+                .map_err(|e| e.to_string())?;
+            tx.commit().map_err(|e| e.to_string())?;
+        }
+        Ok(ShadowDb { conn })
+    }
+
+    pub fn insert(&self, r: &ShadowRow) -> Result<i64, String> {
+        self.conn
+            .execute(
+                "INSERT INTO shadow_tick (sid, at, mode, skipped, actions, dry, idle_why, logs, gaps, error)
+                 VALUES (?1, ?2, ?3, ?4, ?5, ?6, ?7, ?8, ?9, ?10)",
+                params![r.sid, r.at, r.mode, r.skipped, r.actions, r.dry, r.idle_why, r.logs, r.gaps, r.error],
+            )
+            .map_err(|e| e.to_string())?;
+        Ok(self.conn.last_insert_rowid())
+    }
+
+    /// Kimliğin son `n` kaydı (yeniden eskiye).
+    pub fn recent(&self, sid: &str, n: i64) -> Result<Vec<ShadowRow>, String> {
+        let mut st = self
+            .conn
+            .prepare(
+                "SELECT sid, at, mode, skipped, actions, dry, idle_why, logs, gaps, error FROM shadow_tick
+                 WHERE sid = ?1 ORDER BY at DESC, id DESC LIMIT ?2",
+            )
+            .map_err(|e| e.to_string())?;
+        let rows = st
+            .query_map(params![sid, n], |r| {
+                Ok(ShadowRow {
+                    sid: r.get(0)?,
+                    at: r.get(1)?,
+                    mode: r.get(2)?,
+                    skipped: r.get(3)?,
+                    actions: r.get(4)?,
+                    dry: r.get(5)?,
+                    idle_why: r.get(6)?,
+                    logs: r.get(7)?,
+                    gaps: r.get(8)?,
+                    error: r.get(9)?,
+                })
+            })
+            .map_err(|e| e.to_string())?;
+        rows.collect::<Result<Vec<_>, _>>()
+            .map_err(|e| e.to_string())
+    }
+}

@@ -709,6 +709,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-steward-engine"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-steward",
+ "cops-state",
+ "cops-steward-core",
+ "indexmap",
+ "libc",
+ "rusqlite",
+ "serde",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-tmux"
 version = "0.1.0"
 dependencies = [

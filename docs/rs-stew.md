@@ -50,6 +50,19 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   4. Golden: `py/tests/steward_golden_tick.json` fikstürü uçtan uca (okuyucular + görünüm + `compose_tick`).
 - **Canlıya alma bu izde YOK:** 7 günlük gölge koşusu (servis birimi, ölçüm) copsdev kuyruğunda; birim dosyası
   yalnız örnek olarak `docs/`a yazılır.
+- **Dilim 1 (iskelet) BİTTİ:** `rust/crates/cops-steward-engine`: `reader.rs` (ayar -> `Config`, `load_projects/state/
+  questions/ideas/jobs`, `_ownership_index`, `_world`; `cops-ep-steward::store::load` üzerinden, bozuk belge = hata
+  satırı, kanıt yedeği YAZILMAZ; `cops-ep-steward`te `project_meta`/`reviewer_ids`/`discover_ids` `pub` oldu),
+  `views.rs` (`_collect_views` yerel kolu, saf; olgular `LocalFacts`), `shadowdb.rs` (`shadow_tick` tablosu, göç 1),
+  `shadow.rs` (`Sources` okuma arayüzü, `Gap` listesi: `remote_views`, `todo_callbacks`, `fresh_note`,
+  `lessons_advance`, `close_ctx`, `proc_memory`, `quota`, `world_extras`, `local_facts`), ikili `cops-stewardd`
+  (`--state-dir` ZORUNLU, `--status-file`, `--sid`, `--db`, `--once|--interval`, en az 15 sn). ACİL DURDURMA ->
+  `observe`+`drain`; kapalı kimlik `skipped=disabled` (Python `tick_round` gibi koşmaz). Bilinen fark: Python
+  `_from_dict` türe bakmaz, Rust tür uyuşmazlığında hata satırı yazar. Testler `tests/shadow.rs` (7): durum dizini
+  tick öncesi/sonrası bayt bayt aynı, bozuk belgede yazım yok, ikili uçtan uca.
+- **Sıradaki (dilim 2):** karşılaştırma (`_remember` günlüğü <-> gölge satırı, fark sınıfları + `Gap` adları);
+  ardından dilim 3 boşluklarını kapatma sırası: `todo_callbacks`+`fresh_note` (TODO/TBD okuyucu, `todoscan`),
+  `local_facts` (`cops-procscan`), `close_ctx`/`lessons_advance` (`tickctx::close_ctx` G/Ç'si), `quota`, `remote_views`.
 
 ## READY FOR HANDOVER: Devir 13 Ara 2026 23:2x (rsstew20261213 -> yeni rsstew; dal rs/stew `3ae22789` + bu not)
 

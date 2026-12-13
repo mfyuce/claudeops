@@ -1,0 +1,11 @@
+//! C8b: değnekçi motorunun GÖLGE kip iskeleti (`docs/rs-stew.md` "C8b plan", tasarım `docs/rs-c8-steward-engine-design.md`).
+//!
+//! Bir gölge tick: kimliğin ayarı ve belgeleri SALT OKUNUR ([`reader`]), görünümler kurulur ([`views`]), C8a saf zinciri
+//! (`cops_steward_core::compose::compose_tick`) koşar ve sonuç YALNIZ motorun kendi gölge db'sine yazılır ([`shadowdb`]).
+//! Hiçbir eylem uygulanmaz: tmux, süreç açma, ağ yazımı ve `cops-state` yazıcıları bu crate'te YOKTUR. Henüz bağlanmamış
+//! girdiler her satırın `gaps` listesinde adıyla durur (karşılaştırma raporu bunları ayrı sınıflar).
+pub mod convert;
+pub mod reader;
+pub mod shadow;
+pub mod shadowdb;
+pub mod views;

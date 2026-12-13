@@ -1,0 +1,169 @@
+//! `cops-stewardd`: değnekçi motoru, GÖLGE kip (C8b). Kimliklerin belgelerini SALT OKUR, `compose_tick`i koşar, sonucu
+//! yalnız kendi `steward_engine.db`sine yazar. Servis birimi YOK (canlıya alma copsdev kuyruğunda).
+//!
+//! Kullanım: `cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--once | --interval SN]`
+//! - `--state-dir` ZORUNLU (bu dilimde canlı dizin varsayılmaz).
+//! - `--status-file`: `/api/status` yükü (`{"sessions": [...]}`), her tick'te yeniden okunur; süreç olguları okunmaz
+//!   (satırda `local_facts` boşluğu). Canlı kaynak dilim 3.
+//! - `--sid` verilmezse ayardaki açık (reviewer olmayan) kimlikler.
+use cops_steward_engine::reader::{Doc, Reader};
+use cops_steward_engine::shadow::{shadow_tick, Sources};
+use cops_steward_engine::shadowdb::ShadowDb;
+use cops_steward_engine::views::LocalFacts;
+use indexmap::IndexMap;
+use serde_json::Value;
+use std::path::PathBuf;
+use std::process::ExitCode;
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
+
+/// En kısa tur aralığı (Python `tick_seconds` alt sınırı).
+const MIN_INTERVAL: u64 = 15;
+
+struct FileStatus {
+    path: PathBuf,
+}
+
+impl Sources for FileStatus {
+    fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
+        let text = std::fs::read_to_string(&self.path).map_err(|e| format!("status file: {e}"))?;
+        let v: Value = serde_json::from_str(&text).map_err(|e| format!("status file: {e}"))?;
+        Ok(v.get("sessions")
+            .and_then(Value::as_array)
+            .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
+            .unwrap_or_default())
+    }
+    fn local_facts(&mut self, _rows: &[Doc]) -> IndexMap<String, LocalFacts> {
+        IndexMap::new()
+    }
+    fn facts_wired(&self) -> bool {
+        false
+    }
+}
+
+struct Args {
+    state_dir: PathBuf,
+    status_file: PathBuf,
+    sids: Vec<String>,
+    db: Option<PathBuf>,
+    interval: Option<u64>,
+}
+
+fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
+    let (mut state_dir, mut status_file, mut db, mut interval, mut once) =
+        (None, None, None, None, false);
+    let mut sids = Vec::new();
+    while let Some(a) = it.next() {
+        let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
+        match a.as_str() {
+            "--state-dir" => state_dir = Some(PathBuf::from(val()?)),
+            "--status-file" => status_file = Some(PathBuf::from(val()?)),
+            "--db" => db = Some(PathBuf::from(val()?)),
+            "--sid" => sids.push(val()?),
+            "--interval" => {
+                let n: u64 = val()?
+                    .parse()
+                    .map_err(|_| "--interval: integer seconds".to_string())?;
+                interval = Some(n.max(MIN_INTERVAL));
+            }
+            "--once" => once = true,
+            "-h" | "--help" => return Err(String::new()),
+            other => return Err(format!("unknown argument: {other}")),
+        }
+    }
+    if once && interval.is_some() {
+        return Err("--once and --interval are exclusive".into());
+    }
+    if !once && interval.is_none() {
+        return Err("one of --once / --interval required".into());
+    }
+    Ok(Args {
+        state_dir: state_dir.ok_or("--state-dir required")?,
+        status_file: status_file.ok_or("--status-file required")?,
+        sids,
+        db,
+        interval,
+    })
+}
+
+fn now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_secs_f64())
+        .unwrap_or(0.0)
+}
+
+/// Bir tur: kimlikler SIRAYLA (Python `tick_round` gibi). Her satırın özeti stdout'a bir JSON satırı.
+fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> bool {
+    let sids = if args.sids.is_empty() {
+        match reader.settings() {
+            Ok(s) => reader.sids(&s),
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return false;
+            }
+        }
+    } else {
+        args.sids.clone()
+    };
+    let mut ok = true;
+    for sid in sids {
+        let row = shadow_tick(reader, src, &sid, now());
+        let n_actions = serde_json::from_str::<Vec<Value>>(&row.actions)
+            .map(|v| v.len())
+            .unwrap_or(0);
+        let n_dry = serde_json::from_str::<Vec<Value>>(&row.dry)
+            .map(|v| v.len())
+            .unwrap_or(0);
+        println!(
+            "{}",
+            serde_json::json!({"sid": row.sid, "mode": row.mode, "skipped": row.skipped, "actions": n_actions,
+                               "dry": n_dry, "error": row.error})
+        );
+        if let Err(e) = db.insert(&row) {
+            eprintln!("cops-stewardd: shadow db: {e}");
+            ok = false;
+        }
+    }
+    ok
+}
+
+fn main() -> ExitCode {
+    let args = match parse(std::env::args().skip(1)) {
+        Ok(a) => a,
+        Err(e) => {
+            if !e.is_empty() {
+                eprintln!("cops-stewardd: {e}");
+            }
+            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] (--once | --interval SECONDS)");
+            return ExitCode::from(2);
+        }
+    };
+    let reader = Reader::new(&args.state_dir);
+    let db_path = args
+        .db
+        .clone()
+        .unwrap_or_else(|| args.state_dir.join("steward_engine.db"));
+    let db = match ShadowDb::open(&db_path) {
+        Ok(d) => d,
+        Err(e) => {
+            eprintln!("cops-stewardd: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    let mut src = FileStatus {
+        path: args.status_file.clone(),
+    };
+    match args.interval {
+        None => {
+            if round(&args, &reader, &db, &mut src) {
+                ExitCode::SUCCESS
+            } else {
+                ExitCode::FAILURE
+            }
+        }
+        Some(secs) => loop {
+            round(&args, &reader, &db, &mut src);
+            std::thread::sleep(Duration::from_secs(secs));
+        },
+    }
+}

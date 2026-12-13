@@ -1576,7 +1576,7 @@ fn abs_token(p: &str) -> Option<String> {
 }
 
 /// `reviewer_ids()`: ayarda `stewards.<sid>.role` (kırpılmış) `reviewer` olan geçerli özel kimlikler.
-pub(crate) fn reviewer_ids(
+pub fn reviewer_ids(
     settings: &cops_state::settings::Settings,
 ) -> std::collections::BTreeSet<String> {
     settings
@@ -1598,7 +1598,7 @@ pub(crate) fn reviewer_ids(
 }
 
 /// `discover_steward_ids()`: `default` + `steward/stewards/` altındaki `[a-z]+` adlı DİZİNLER (sıralı).
-pub(crate) fn discover_ids(steward_dir: &Path) -> Vec<String> {
+pub fn discover_ids(steward_dir: &Path) -> Vec<String> {
     let mut ids: Vec<String> = std::fs::read_dir(steward_dir.join("stewards"))
         .map(|rd| {
             rd.filter_map(Result::ok)
