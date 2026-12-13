@@ -36,6 +36,7 @@ mod sendflow;
 mod store;
 mod tbd;
 mod tick;
+mod tickctx;
 mod todoscan;
 mod tour;
 mod watchdecide;

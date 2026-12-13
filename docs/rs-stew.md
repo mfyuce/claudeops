@@ -589,6 +589,42 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   NaN/inf taşıyamaz: `last_ok_at` için `"nan"`/`"inf"` METİNLERİ vektörlü, sayı NaN değil. (3) `_remote.probe` istisnası `RemoteIo::probe`da `None` verilir (Python `except Exception: ok = None`).
   (4) `status` kodu `i64`; Python'da float/başka tür durum kodu vektörde YOK. (5) `_with_availability`in `rt=None` kolu ve `_fresh_hosts` taşınmadı (bkz. 4). `map.py` eşleme bloğu yeniden üretilmedi.
 
+- tickctx (T10; `web_steward.py` ~4541 `_fresh_note_project`, ~4652 `_has_question_of`, ~4662 `_close_ctx`, ~4793 `_ready_check_of`, ~5871 `usage_tick`,
+  ~6043 `_tick_round_inner`; `usage_poll.py` tümü) -> `src/tickctx.rs`: tick görünüm toplamanın SAF kenarı (C8b'nin girdileri). G/Ç özellikle
+  (`ReadyIo`, `CloseIo`, `RoundIo`) ya da geri çağrıyla verilir; çağrı SIRASI ve tembellik (kısa devre, bloğun kalanının atlanması) Python ile aynı;
+  Python `except Exception` dalları `Err(repr)` (repr ÇAĞIRANDA kurulur) ve Python'daki yerde yutulur.
+  Sözleşme: (1) `ReadyCheck` (`_ready_check_of` nesnesi; `left` = tick başına toplam uzak bütçe, çağrılar arasında taşınır): `check(view, project, paths, io)
+  -> (var olanlar, Option<diag hatası>)`. Host = `normalize_host(view.host)` yoksa `project.host` (NORMALİZE EDİLMEZ, aynen); yerel: `cwd` boşsa
+  `resolve_cwd`, mutlak değilse boş; kök = `realpath(cwd)`, her yol `realpath(path_join(kök, rel))` `kök + "/"` ile başlıyorsa VE `is_file` (kök `/` ise hiçbir
+  yol içeride sayılmaz, aynen); `realpath` istisnası (gömülü NUL = `ValueError`) bütün denetimi boşaltır. Uzak: `files_gate` -> `remote_ref` (boş `cwd` = boş)
+  -> yol başına bütçe `min(3, left)`, `<= 0.2` ise kesilir (TAM 0,2 kesilir, vektörde), `monotonic` önce/sonra, hedef `real or name`, yol `cwd.rstrip("/") + "/" + rel`.
+  (2) `fresh_note_project(p, lang, todo, done) -> (Cow, diag)`: uzak proje ya da notta `sıradaki:` yoksa belge OKUNMAZ; önce TODO sonra DONE; istisna = aynı
+  proje. (3) `has_question_of(Result<&[Question], ()>) -> QuestionGate` (`Err` = HER proje doğru); Python depoyu iki kez okur, burada çağıran bir kez verir.
+  (4) `close_ctx(review_auto_approve, lessons_project, now, io) -> CloseCtx` (`to_doc` = Python sözlüğü; `review_stuck` yalnız doluysa): üç blok (sorular:
+  `questions` sonra `answers`; işler; review: `reviewer_ids` -> kimlik başına `findings` -> `advance_candidates` -> `running_keys` -> ders hedefi varsa `lessons`),
+  hata metni `<blok>:` + `repr[:80]`, hata anına dek eklenenler kalır. `now` TEK an (Python her bulgu/ders için `time.time()` okur). İç bozuk değer
+  (`pending_stage`/`lesson_rows` `BadValue`) metni Python `repr`i DEĞİL (vektörde yalnız önek, `<iç>`). (5) `normalize_mode`, `usage_due` (tam 1800 sn dahil),
+  `usage_tick_gate(hook, mode)`, `UsagePoll` (`usage_poll._STATE`): `begin(mode, kinds, now) -> Option<adlar>` (kilit altı kısım), `finish(t, Result<res>)`
+  (`busy` hep kalkar; sözlük `providers` birleşir ve `at = t`; sözlük olmayan doğru değer yutulur, `dict.update`in ikili listesi taklit edilmez).
+  (6) `tick_round(max_starts_total, sids, io) -> results`: `quota_tick`, `usage_tick`, `cost_watch`/`disk_watch` (hata diag), kimlik başına `config`
+  (reviewer: açık = `review_tick` + `{sid, role}` sonuç, `mark`, `auto_review_verify` hatası `review_auto_verify_failed` olayı `[:200]`; kapalı =
+  `review_disable`; kapalı kimlik listeye; açık = `tick_once(sid, starts_left)`), bütçe `max(0, left - int(started or 0))` (negatif `started` bütçeyi
+  BÜYÜTÜR, aynen; `int()` hatası `started_of` ile Python `repr`i birebir: `ValueError(...)`/`TypeError(...)`, kimlik hata sonucu olur), kimlik hatası
+  `{ok:false, sid, error}` + `steward_tick_round_crashed`, sonra `cards_round(etkinler)`, reviewer DIŞI her kimlikte `shutdown_tick`, kapalılar için
+  `passive_prepare(ilk)` (= `steward_config(ilk)` + `_collect_views` + `_ownership_index`) ve sırayla `passive_scan` (ilk hatada durur).
+  Çağıranda kalan G/Ç: `_cwd_resolver`, `os.path.realpath/isfile`, `_remote_files_gate/_remote_ref/_remote_file_head`, `time.monotonic/time`, `_doc_text_of`,
+  `sw.load_questions`, `sj.load_jobs`, `rv.load_findings`, `_advance_candidates`, `web_review.*`, `_lessons`, `sw.load_state`, `load_settings`,
+  `threading`, `diag_log`, `sw.log_event`, `steward_config`, `tick_once` ve öteki tick adımları; `quota_tick`in istisnası (Python'da turu düşürür) modellenmedi.
+  Parite (`parity/c8a_tickctx.py`, `python3` ile; `-I` değil): GERÇEK işlevler, G/Ç sahte + çağrı günlüğü. `_ready_check_of` yerelde GERÇEK geçici dosya ağacı
+  (iç/dış sembolik bağ, kırık/döngü bağ, kök takma adı, `/` kök, `..`, mutlak yol, NUL, Unicode ad), `realpath`/`isfile` sonuçları kaydedilir ve Rust onları oynatır
+  (geçici kök vektörde `/T`); uzakta kapı/ref/okuma istisnaları, art arda 3 çağrıda bütçe taşıma, kalan TAM 0,2; 500 tohumlu rastgele zincir.
+  `_fresh_note_project` not x TODO x DONE x dil ızgarası; `_has_question_of` dosya sorusu (`tbd-file:`) x durum x iletim; `_close_ctx` blok başına istisna, bayat
+  `verified` (7199/7200/7201 sn), gizli başlık, `project` tipleri, ders hedefi değerleri, 3.000 rastgele; `usage_poll` kip yazımları (Unicode boşluk, `İ`), 1799,999/
+  1800/1800,001 aralıkları, bekleyen okuma (`busy`), toplayıcı dönüş tipleri, 1.200 zincir; `_tick_round_inner` `started` türleri (bool, float, `"٣"`, `"1_0"`, `"2.0"`,
+  tırnaklı dizge, liste, sözlük), her adımda istisna, 2.400 rastgele tur. 8.769 vektör; dal kapsamı eksikse üretici kırmızı çıkar; iki koşu aynı çıktı.
+  Elle mutasyon denetimi: bütçe `<=`/`<`, 1800 `>=`/`>`, `started` hatası, `split("|")[0]`, kanca kapısı ve `created_at` karşılaştırması bozulunca testler kırmızı
+  (eşit değerde `max` sırası gözlemlenemez). Python hatası bulunmadı. `map.py` eşleme bloğu yeniden üretilmedi.
+
 ## Açık davranışlar (Rust'ta yok)
 
 Satır satır liste eşleme tablosunda (`AÇIK`; Python öğesi satırında 0, test satırında 184). `steward.py`nin kendi
