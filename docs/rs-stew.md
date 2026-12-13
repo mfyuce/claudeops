@@ -129,6 +129,12 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   Python gibi EXTRA'sız dünyayla, `compose_tick` genişletilmiş dünyayla kurulur. Kalan boşluk adı `world_extras` = YALNIZ
   `starts_left` (tur başlatma bütçesi: gölgede başlatma yok, kimlikler arası düşüm hesaplanmıyor).
 
+- **Dilim 3f (`remote_views`) BİTTİ (zenginleştirmesiz):** `remote.rs`: uzak satırlar `/api/status` `sessions` (host damgalı) ve `hosts[]`
+  (ikili `--status-file` artık `hosts`u da okur; `Sources::host_status`, `None` = `remote_views` boşluğu satırda kalır).
+  `fresh_hosts`, `with_availability` (`unavailable`, `remote_actions`), `remote_view`/`remote_views` (`select_rows` + blueprint
+  çözümü). Bilinen farklar: `hosts[]` `last_ok_at` taşımaz (taze = `ok`; stale-while-error bayat satırı taze sayar), geri çekilme
+  Python belleği, `session_facts` zenginleştirmesi (son asistan, başlangıç, alt ajan) YOK: `subagent_unknown` kalır.
+
 ## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.

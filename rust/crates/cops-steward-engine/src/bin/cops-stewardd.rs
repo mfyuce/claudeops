@@ -48,6 +48,13 @@ impl Sources for FileStatus {
     fn facts_wired(&self) -> bool {
         self.live.is_some()
     }
+    fn host_status(&mut self) -> Option<Vec<Doc>> {
+        let text = std::fs::read_to_string(&self.path).ok()?;
+        let v: Value = serde_json::from_str(&text).ok()?;
+        v.get("hosts")?
+            .as_array()
+            .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
+    }
 }
 
 struct Args {

@@ -11,6 +11,7 @@ pub mod facts;
 pub mod live;
 pub mod convert;
 pub mod reader;
+pub mod remote;
 pub mod shadow;
 pub mod shadowdb;
 pub mod todofs;

@@ -6,6 +6,7 @@
 //! girdiler [`Gap`] olarak satıra yazılır.
 use crate::closectx::read_close_ctx;
 use crate::reader::{Doc, Reader};
+use crate::remote;
 use crate::shadowdb::ShadowRow;
 use crate::todofs::TodoFs;
 use crate::views::{local_views, LocalFacts};
@@ -24,12 +25,17 @@ pub trait Sources {
     fn facts_wired(&self) -> bool {
         true
     }
+    /// `/api/status` `hosts[]` (uzak host sağlığı). `None` = kaynak vermiyor: uzak satırlar kurulmaz, satıra
+    /// [`Gap::RemoteViews`] yazılır.
+    fn host_status(&mut self) -> Option<Vec<Doc>> {
+        None
+    }
 }
 
 /// Gölgede henüz Python'la aynı beslenmeyen girdi. Karşılaştırma raporu farkı bu adlarla sınıflar.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Gap {
-    /// `_remote_views`, `_remote_snapshot`, `_with_availability` (dünyada uzak host var)
+    /// `_remote_views`, `_remote_snapshot`, `_with_availability`: kaynak `hosts[]` vermedi (dünyada uzak host var)
     RemoteViews,
     /// `_open_work_of` ailesi, `_todo_sha_of`, `_claim_check_of`, `_ready_check_of`: hepsi `None`/boş
     TodoCallbacks,
@@ -101,15 +107,21 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
         let state = reader.state(sid)?;
         let base_world = reader.world(sid, &cfg, &index, &state, None);
         let world = &base_world;
-        if !world.hosts.is_empty() {
+        let rows = src.status_rows()?;
+        let host_status = src.host_status();
+        if !world.hosts.is_empty() && host_status.is_none() {
             gaps.insert(0, Gap::RemoteViews);
         }
-        let rows = src.status_rows()?;
         let facts = src.local_facts(&rows);
         if !src.facts_wired() {
             gaps.push(Gap::LocalFacts);
         }
-        let views = local_views(&rows, &facts, world);
+        let mut views = local_views(&rows, &facts, world);
+        let wanted: std::collections::BTreeSet<String> = world.hosts.values().cloned().collect();
+        let fresh = remote::fresh_hosts(host_status.as_deref().unwrap_or(&[]), &wanted);
+        if host_status.is_some() {
+            views.extend(remote::remote_views(&rows, world, &fresh, now));
+        }
         let questions = reader.questions(sid)?;
         let ideas = reader.ideas(sid)?;
         let jobs = reader.jobs(sid)?;
@@ -131,7 +143,11 @@ pub fn shadow_tick(reader: &Reader, src: &mut dyn Sources, sid: &str, now: f64) 
                 .cloned()
                 .unwrap_or_else(|| reader.instance_cwd(name))
         };
-        let mut compose_world = base_world.clone();
+        let mut compose_world = if host_status.is_some() {
+            remote::with_availability(base_world.clone(), &cfg, &fresh)
+        } else {
+            base_world.clone()
+        };
         if quota_scope {
             let cli_of = |n: &str| {
                 rows.iter()
