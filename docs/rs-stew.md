@@ -99,6 +99,18 @@ C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
   `close_ctx_live` boşluğu olarak durur (eski `close_ctx` tam boşluğu kalktı, `iş yok` kapatma artık hata satırıyla engellenmez).
   Kalan boşluklar: `lessons_advance`, `close_ctx_live`, `proc_memory`, `quota`, `world_extras`, `remote_views`, `local_facts`.
 
+- **Dilim 3c (`local_facts`) eşleme (Sonnet taraması, 14 Ara; Python `_collect_views` L1559-1612, `web_steward.py`):**
+  Var: `last_assistant` = `cops_providers::live::Live::last_exchange` (chat.rs); `last_activity` = `Live::last_request_epoch`
+  (claude_transcript.rs); ucli `context_tokens` = `Live::live_context`; `waiting_for` = `cops_procscan::owner_dialog::
+  session_waiting_for`; `shell_only_stale` = `Live::shell_only_stale` (claude + sid kapısı çağıranda); `started_at` =
+  `cops_procscan::status::Probe::started_at`; `subagent_active` (b)+(c) = `Live::background_work` (pane `cops-tmux`
+  `capture_plain`); oturum bulma `cops_procscan::discovery::find_sessions`/`find_by_name`, transkript `transcript::jsonl_path_for`.
+  YOK (yeni yazılacak): claude `context_tokens_for` (son 256 KB, son asistan `usage` girdi+cache_read+cache_creation),
+  `owner_input_at` ve `waiting_since` (`statusUpdatedAt/1000`), `question_open` "input needed" kuralı (`open_dialog_reason`
+  benzer ama farklı), `subagent_active` (a) kolu (`<jsonl>/subagents/agent-*.jsonl` mtime, `SUBAGENT_QUIET_SECONDS`), ucli
+  `idle_since` (`activity==waiting_for_stdin` -> `last_activity_unix`) ve `cache_ttl` (`--cache-ttl` argv, sonuncu kazanır, yoksa
+  `ucli_cost_config`). Sıra: önce bu 6 ilkel (saf, vektörlü), sonra `LiveSources: Sources`.
+
 ## Devir 13 Ara 2026 23:2x (rsstew20261213; dal rs/stew `3ae22789`)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.
