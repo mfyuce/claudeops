@@ -18,6 +18,7 @@ mod iocore;
 mod jobs1;
 mod jobs2;
 mod keepwarm;
+mod launch;
 mod lessons;
 mod logdedup;
 mod markers;

@@ -411,6 +411,39 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   Python 3.10 (Unicode 13) tablolarıyla, Rust tabloları daha yenidir (yalnız sonradan eklenen harf/rakamlarda ayrışır;
   vektörde YOK). `map.py` eşleme bloğu bu turda yeniden üretilmedi.
 
+- launch (`web_steward.py` ~2310-2397: `_launch_kwargs`, `_model_endpoint_mismatch`, `_api_blocked`, `_START_FAILS`,
+  `_START_BACKOFF_STEPS`, `_start_backoff_remaining`, `_start_backoff_note`) -> `src/launch.rs`: SAF çekirdek
+  `launch_kwargs(rec: Option<&Doc>, project_cli: &str) -> Doc`, `launch_needs_project_cli(rec) -> bool`,
+  `model_endpoint_mismatch(name, rec) -> Option<Doc>`, `api_blocked(name, until_raw: &Value, today, rec) -> Option<Doc>`,
+  `StartFails` (`remaining(name, now) -> f64`, `note(name, ok, now)`, `seed(name, n, at)`), sabitler `DEFAULT_CLI` ("claude",
+  `providers/__init__.py`ten doğrulandı) ve `START_BACKOFF_STEPS` (600/3600/21600). Sözleşme: `rec` = `_last_launch(name)`
+  (`None` ya da dict; `Fırlatmaz`), hata metinleri ve `code` değerleri (`model_endpoint_mismatch`, `anthropic_api_blocked`)
+  Python'dan birebir. `_launch_kwargs`ın `model`/`effort` parametreleri gövdede KULLANILMAZ (yalnız imza; üretici her vektörde
+  iki farklı değerle çağırıp sonucun aynı olduğunu doğrular), Rust imzasında yoktur. `_project_cli` yalnız gerekince çağrılır
+  (kayıt `claude` + boş/dict olmayan `cli_opts` iken kısa devre): `_project_cli` yan etkisiz bir okumadır, bu yüzden değeri
+  HAZIR almak sonucu değiştirmez; gereksiz okumayı önlemek isteyen çağıran `launch_needs_project_cli(rec)` ile kısa devre
+  yapar (vektör Python'un gerçek çağrı kaydıyla `pcli_called` karşılaştırır). `str(rec[..])` (`permission_mode`/`model`/
+  `effort`, kayıttaki str dışı truthy değerler) `pyc::str_of` ile: int, float (`str(1.0)`, `1e+16`), `True`, liste, dict,
+  tırnaklı dizge `repr`leri vektörde. `api_blocked`: `str(x or "").strip()` taklidi (`pyc::strip` Python boşlukları), tarih
+  karşılaştırması `today >= until` dizge karşılaştırması (Rust `&str` bayt sırası = kod noktası sırası); `until_raw` str dışı
+  (5, liste, float) `str()` ile karşılaştırılır. `StartFails`: `now` açık parametre; `max(0.0, ..)` = sonuç `> 0.0` değilse
+  `0.0` (-0.0/NaN dahil), `n <= 0` kayıtlı durumda 0.0 (yalnız `seed` ile oluşur), `n > 3` 6 saatte kalır. `time.time()`
+  (`now=None`) ve `time.strftime` (`today=None`) çağıranda. Çağıranda kalan G/Ç: `_last_launch` (instances.json),
+  `_project_cli` (fleet/roster), `settings_mod.load_settings()`, saat; Python'daki `except Exception: return None`
+  dalı yalnız dict olmayan `rec`te (ya da `_last_launch`/`load_settings` istisnasında) tetiklenir: Rust `rec` zaten `Doc`
+  tipidir (`_last_launch` dict garantiler); vektör dict olmayan `rec`i (`[1]`, `"x"`, `5`, `True`) `None` döner diye kaydeder
+  ve test onu `None` kayıt sayar. `_api_blocked(today="")` Python'da saate düşer; çağıran çözümlenmiş `today` verir (vektörde
+  `today` hep dolu). Taşınmayan: `_launch_kwargs`ın dict olmayan `rec`i (Python AttributeError, ulaşılamaz).
+  Parite (`parity/c8a_launch.py`, `python3` ile; `-I` değil): GERÇEK işlevler; `_last_launch`/`_project_cli`/`load_settings`
+  sahte; `py/tests` sahneleri (`test_steward_launch_cli`, `test_api_block_gate`, `test_steward_start_backoff`) `inst._shared`
+  sahtesiyle GERÇEK `_last_launch` zincirinden geçer ve sabit-kayıt yoluyla eşit olduğu doğrulanır; elle kenarlar (cli str
+  dışı, `cli_opts` dict olmayan/boş, str dışı truthy `model`/`permission_mode`/`effort`, Unicode ve tırnaklı değerler,
+  `İ`/`ＣＬＡＵＤＥ`/`İANTHROPİC` büyük-küçük harf kenarları, `until` boşluklu/str dışı/eşit tarih); geri çekilme için not/sorgu
+  zincirleri (n=1..6, adım sınırları 599/600/601, 3599/3600/3601, 21599/21600/21601, başarı sıfırlaması, ad ayrımı) ve
+  tohumlu rastgele kayıt/zincirler. 8.004 vektör (`_launch_kwargs` 2.163, `_model_endpoint_mismatch` 1.554, `_api_blocked` 3.000,
+  `_start_backoff` 1.286); dal kapsamı eksikse üretici kırmızı çıkar. Python hatası bulunmadı. Bilinen fark: `str.lower`
+  Python 3.10 tablolarıyla (todoscan notuna bak; vektörde ayrışan YOK). `map.py` eşleme bloğu yeniden üretilmedi.
+
 ## Açık davranışlar (Rust'ta yok)
 
 Satır satır liste eşleme tablosunda (`AÇIK`; Python öğesi satırında 0, test satırında 184). `steward.py`nin kendi

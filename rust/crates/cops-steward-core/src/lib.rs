@@ -23,6 +23,7 @@ pub mod inserts;
 pub mod jobs;
 pub mod jobs2;
 pub mod keepwarm;
+pub mod launch;
 pub mod lessons;
 pub mod logdedup;
 pub mod markers;
