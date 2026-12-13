@@ -42,7 +42,10 @@ fn normalize_host(v: Option<&Json>) -> String {
 }
 
 /// `_project_meta`: `projects.json` VARSA nesne değerli, `valid_name` anahtarlar + uzak projelerin host'ları.
-pub fn project_meta(docs: &StateDocs, path: &Path) -> Option<(Vec<String>, HashMap<String, String>)> {
+pub fn project_meta(
+    docs: &StateDocs,
+    path: &Path,
+) -> Option<(Vec<String>, HashMap<String, String>)> {
     if std::fs::metadata(path).is_err() {
         return Some((Vec::new(), HashMap::new()));
     }

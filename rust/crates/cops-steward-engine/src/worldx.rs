@@ -155,7 +155,10 @@ mod tests {
         assert!(!quota_blocking(&q));
         let (c, w) = apply_quota(true, Config::default(), World::default(), BTreeSet::new);
         assert!(c.drain && w.quota_held.is_empty());
-        let cfg = Config { brain_cli: "ucli".into(), ..Config::default() };
+        let cfg = Config {
+            brain_cli: "ucli".into(),
+            ..Config::default()
+        };
         let (c, w) = apply_quota(true, cfg, World::default(), || ["p".to_string()].into());
         assert!(!c.drain && w.quota_held.contains("p"));
     }

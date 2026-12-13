@@ -254,9 +254,23 @@ impl Reader {
             .load()
             .into_iter()
             .map(|(n, j)| {
-                let f = |k: &str| j.get(k).and_then(|c| c.as_str().map(str::to_string)).unwrap_or_default();
+                let f = |k: &str| {
+                    j.get(k)
+                        .and_then(|c| c.as_str().map(str::to_string))
+                        .unwrap_or_default()
+                };
                 let cli = f("cli");
-                (n, (f("cwd"), if cli.is_empty() { "claude".to_string() } else { cli }))
+                (
+                    n,
+                    (
+                        f("cwd"),
+                        if cli.is_empty() {
+                            "claude".to_string()
+                        } else {
+                            cli
+                        },
+                    ),
+                )
             })
             .collect()
     }

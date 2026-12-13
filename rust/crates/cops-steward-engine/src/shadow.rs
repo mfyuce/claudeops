@@ -168,7 +168,12 @@ pub fn shadow_tick_with(
                 rows.iter()
                     .find(|r| r.get("name").and_then(|v| v.as_str()) == Some(n))
                     .and_then(|r| r.get("cli").and_then(|v| v.as_str()).map(str::to_string))
-                    .unwrap_or_else(|| inst_idx.get(n).map(|x| x.1.clone()).unwrap_or_else(|| "claude".into()))
+                    .unwrap_or_else(|| {
+                        inst_idx
+                            .get(n)
+                            .map(|x| x.1.clone())
+                            .unwrap_or_else(|| "claude".into())
+                    })
             };
             compose_world.quota_held =
                 worldx::quota_held(projects.keys().map(String::as_str), &cli_of);
