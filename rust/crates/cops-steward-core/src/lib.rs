@@ -16,6 +16,7 @@ pub mod consts_gen;
 pub mod explain;
 pub mod gates;
 pub mod generic;
+pub mod hosthealth;
 pub mod identity;
 pub mod idle;
 pub mod idletext;
@@ -42,6 +43,7 @@ pub mod tbd;
 pub mod tick;
 pub mod todoscan;
 pub mod tour;
+pub mod watchdecide;
 #[rustfmt::skip]
 mod types_gen;
 #[rustfmt::skip]

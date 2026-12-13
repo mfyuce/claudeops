@@ -19,6 +19,14 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
+## READY FOR HANDOVER: Devir 13 Ara 2026 gece (rsstew20261213 -> yeni rsstew; dal rs/stew `7417d592`)
+
+- **Bu devirde (hepsi `cops-steward-core`, C8a saf dilimleri, Python paritesi, motor bağı ve anahtar YOK, Python'a dokunulmadı):** `todoscan` `43327fbd` (compose TODO/TBD geri çağrılarının çekirdeği), `launch` `46e88c72` (`_launch_kwargs`, başlatma kapıları, `StartFails`), `sendflow` `fd639357` (`_send_verified` adım makinesi, ucli takılma merdiveni, gönderim/diyalog kayıtları; pane ayrıştırma çağıranda, `PaneObs`), `watchdecide` `0aa6eefb` (ucli maliyet bekçisi, kota tutma/yeniden açma, direktif TODO kaydı), `hosthealth` `7417d592` (uzak devre kesici, `_remote_post` eşlemesi, disk bekçisi). Ayrıntı her dilimin "## C8a" maddesinde. Hepsi iki remote'ta; "copsdev'e hazır" satırları yazıldı.
+- **Tasarım kararı:** çekirdek `cops-tmux`a bağlanmaz (regex özellik birleşmesi, B0); karar makineleri önceden ayrıştırılmış gözlem alır, G/Ç iki aşamalı (plan -> sonuç) ya da `RemoteIo` gibi özellikle verilir. Bellek durumları (`StartFails`, `UcliStuck`, `SendState`, `CostWatch`, `QuotaClosed`, `HostHealth`, `DiskWatch`) C8c'de `steward_engine_mem`e yazılacak tipler.
+- **Sıradaki (sahipsiz) iş:** T10'un kalan saf kararları: `_ready_check_of` yerel yol içerme kısmı, `_fresh_note_project`, `_has_question_of`, `_close_ctx` küme kurulumu (C8b görünüm toplamanın saf kenarı), `usage_tick`, `max_starts_total` turu bütçesi (5987-6013). Sonra C8b iskeleti B3b/C7 hazır olunca. C8c için TBD#488 K1 onay satırı sahipte (ajan yazmaz).
+- **Açık kalanlar:** `map.py` eşleme bloğu yeni dilimler (keepwarm..hosthealth) için yeniden üretilmedi (`python3 parity/map.py`); üreticiler `-I` OLMADAN koşar (`web_steward` içe aktarımı site-paketindeki `websockets`i ister); üreticileri `cargo test`ten önce koşturan kapı betiği yok; `strip_ansi`/`input_box` gözlem kurulumunun Rust (`cops-tmux::text`) paritesi motor bağlanırken denetlenmeli.
+- **Kurallar:** `CARGO_TARGET_DIR=~/.cargo-target/rs-stew`, `CARGO_BUILD_JOBS=4` (silindi, yeniden derler); `cargo fmt --all` koşma. Süren alt ajan/arka plan işim YOK.
+
 ## Devir 12 Ara 2026 (rsstew, dalga 3; dal rs/stew)
 
 - **Biten (hepsi `cops-ep-steward`, anahtar `front_steward_post_local` KAPALI, Python paritesi, ayrıntı `docs/rs-ep-steward.md`):** C9 `review/where` (§24), C4 D+ `note` + `project/remove` (§26), `projdir::project_cwd/project_cli` çözücüsü (§27), C9 `review/export` (§28), `projdir::live_scan` gerçek tarama kapanışı (§29), `identity/transfer` (§30). `cops-steward-core` fmt-only `style:` commit'i `3e9c11f4`. C8a saf dilimlerinin tamamı (keepwarm, nowork, lessons, advance, quota, jobs1/2, tbd, compose) daha önce bitti.
@@ -495,6 +503,91 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   YOK, gözlemi Python'daki tek geçişle kurmak yeter. Taşınmayan: `_send`in claude/trust diyalog dalı (`trust_dialog.classify/handle`, `_wait_prompt_ready`;
   T4 izi), `provider.prepare_input`/`tmux_send_keys`, `_dialog_notify_cfg`, ntfy/olay yazımı ve `time.sleep` (çağıranda). `map.py` eşleme bloğu yeniden
   üretilmedi.
+- watchdecide (`web_steward.py` ~5633-5667 `QUOTA_METERED_CLIS`/`quota_scoped`/`quota_held_projects`/`quota_blocks_target`, ~5765-5805
+  `QUOTA_COLD_REOPEN_SECONDS`/`_quota_reopen_check`, ~5905-5967 `_COST_WATCH`/`ucli_cost_watch`, ~7883-7945 `_TODO_DIRECTIVE_SKIP_REASONS`/
+  `_directive_is_nudge`/`_todo_record_directive`/`_todo_directive_state`) -> `src/watchdecide.rs`: maliyet bekçisi, kota tutma/yeniden açma ve
+  direktif TODO kaydının KARAR kısmı. Durumlu kararlar bellek durumunu tutar (`now`/`day` açık); G/Ç içeren adımlar İKİ AŞAMALIDIR: ilk aşama durumu
+  günceller ve "ne yapılacağını" söyler, çağıran G/Ç'yi yapıp sonucu ikinci aşamaya verir.
+  Sözleşme: (1) `CostWatch` (`_COST_WATCH`; `Default` = Python'un ilk sözlüğü, `cap`/`notified`/`warn_stage` ilk güncellemeye dek yok = `None`/`false`/0):
+  `plan(day, cap, usd) -> CostPlan` gün/tavan değişiminde bayrakları sıfırlar ve `NoCap` | `StopBrains` | `Warn{stage}` | `Quiet` döner (`StopBrains` önünde
+  `stopped` ZATEN `true` yapılmıştır). `StopBrains` ise çağıran `_ucli_brains(base)` beyinlerini `brain_stop` ile durdurur (istisna/`None`/`ok` yanlış = başarısız),
+  `finish_stop(stopped_n, failed, usd, cap) -> Option<CostCap>`: durdurulamayan varsa `stopped` geri açılır (sonraki tick yeniden dener), bildirim/olay
+  yalnız ilk seferde (`notified`): `CostCap{usd (= round(usd, 2), pyc::round_to), cap, text, title}` -> `sw.log_event("ucli_cost_cap", paths="all", usd, cap)` +
+  `notify_phone(text, title="claudeops ucli tavan")`. `Warn` ise çağıran `_ucli_brains(base)` boş mu bakar, `cost_warn_text(stage, usd, cap, has_brains)`.
+  Dönüş sözlüğü `cost_watch_result(&plan, cap, usd)` (`{"cap": 0}` | `{"cap", "usd"}`). `{usd:.2f}`/`{cap:.0f}` = Rust `{:.2}`/`{:.0}`: sonlu değerlerde
+  Python ile BİREBİR (yarım değerlerde 2.5 -> `2`, 0.125 -> `0.12`, 10.005 -> `10.01`, 12345678.125, -0.0, 1e22 vektörde; çift-yarım yuvarlama tam ondalık
+  değerden), `pyc`ye yardımcı gerekmedi. (2) `quota_blocking(action: Option<&str>)`, `quota_scoped(brain_cli: Option<&str>)` SAF (karar/Config okuması çağıranda);
+  `quota_held_projects(names, cli_of -> CliLookup) -> BTreeSet` (istisna = `DEFAULT_CLI` = sayaçlı); `quota_blocks_target(blocking, scoped, &CliLookup)` ve
+  `quota_blocks_needs_cli(blocking, scoped)` (Python `_project_cli`yi yalnız engelliyor VE kapsam dar iken çağırır: çağıran kısa devre yapabilir; vektör
+  `pcli_called`). `CliLookup = Result<Option<String>, ()>` (`Err` = istisna, `Ok(None)` = cli yok). (3) `QuotaClosed{ok_polls, closed, closed_at}` (`_QUOTA`nun
+  üç alanı): `begin(action, now) -> Option<ReopenPlan{closed, gap_s}>` (`action != "ok"` -> sayaç 0; `ok` -> sayaç +1, kapı `quota::reopen_ready`);
+  `finish(&plan, &[SidIo], week_pct) -> (açılanlar, Vec<ReopenCall>)`; `SidIo` = `AlreadyEnabled` (`steward_config(sid).enabled` doğru) | `Enabled`
+  (`save_settings` yapıldı) | `Failed(repr(e))` (kimlik listede KALIR, ertesi yoklamada yeniden denenir). `ReopenCall` SIRALI çağrılar:
+  `Save(yama: {"steward":{"enabled":"on"}} | {"stewards":{sid:{..}}})`, `Event{sid, used, gap_min=int(gap_s//60), cold}`, `Diag`, `NotifyCold`, `QuotaSave`,
+  `NotifyReopened`; `row()` vektör günlük biçimi. `QUOTA_COLD_REOPEN_SECONDS = 7200` (`gap_s < 7200` = soğuk, 7200 tam = soğuk DEĞİL). `week_pct` nesnede yoksa
+  `None` verilir ("?" yazar, olay `used` null); var ve `None` ise `"%None"`. (4) `plan_todo_directive(project_known, host, text, actor, reason) -> Skip("skipped:system"
+  | "skipped:no_local_project" | "skipped:nudge") | Insert{summary, host}` (sıra Python ile aynı; `answer_has_action`/`directive_is_nudge`; özet `collapse_ws`,
+  400 kod noktası aşılırsa ilk 397 + `...`); uygulama: uzak -> `directive_remote_result(res)` (`written`/`already` -> `added`/`duplicate`, başka/istisna `error`),
+  yerel -> `directive_apply_local(TodoFile, did, summary, date) -> LocalApply{result, append}` (`Missing` = `skipped:no_todo`, `Unreadable` = `error`;
+  metin `\r\n`/`\r` -> `\n` çevrilerek okunur, `append` = `new[len(body):]` dosyaya "a" kipinde eklenir; var olan bayta dokunulmaz). `todo_directive_state(Option<&str>,
+  did)` (`pyc::readlines` satırları, `- [ ]` ile BAŞLAYAN = `open`, başka = `closed`, yok/dosya yok = `missing`).
+  Çağıranda kalan G/Ç: `ucli_cost.state(use_cache=False)`, `time.strftime`/`time.time`, `_ucli_brains`, `brain_stop`, `notify_phone`, `sw.log_event`,
+  `steward_config`, `save_settings`, `diag_log`, `_quota_save`, `_QUOTA_LOCK` (çağıran kilidi tutarak `begin`i, kilitsiz `finish`i çağırır: Python da aynı
+  bölümlemeyi yapar), `_project_cli`, `_cwd_resolver`/`_doc_path`/git kök çözümü, dosya okuma (utf-8, `errors="replace"`)/ekleme, `_remote_edit_doc`,
+  `time.strftime('%Y-%m-%d')` (`date`).
+  Parite (`parity/c8a_watchdecide.py`, `python3` ile; `-I` değil): GERÇEK `ucli_cost_watch` (`ucli_cost.state`/`time.strftime`/`_ucli_brains`/`brain_stop`/
+  `notify_phone`/`sw.log_event` sahte; ÇAĞRI GÜNLÜĞÜ + `_COST_WATCH` durumu her işlemde kaydedilir; `test_ucli_cost_watch` sahneleri, %80/%90/tavan tam ve
+  ±1e-10 sınırları 10 tavan x 16 oran, gün/tavan değişimi, `cap <= 0`, beyin yok/durdurulamayan/istisna/`None`/`ok0`/`okstr`, tohum durumlar, yarım değer biçimleri,
+  1.700 tohumlu rastgele zincir), GERÇEK `quota_blocking`/`quota_scoped`/`quota_held_projects`/`quota_blocks_target` (karar x beyin cli x proje cli ızgarası, `_project_cli`
+  çağrılıp çağrılmadığı kaydedilir; `test_quota_scoped_api_credit` sahnesi), GERÇEK `_quota_reopen_check` (`steward_config`/`claudeops.settings.save_settings`/
+  `notify_phone`/`sw.log_event`/`diag_log`/`_quota_save` sahte, günlük + `_QUOTA` durumu; `test_empty_fleet_p0` sahneleri, kapanış-açılış aralığı 0..1e6 (1800/7199/
+  7200/7320 sınırları), `week_pct` türleri, zaten açık sid, kayıt hatası, çift sid, 1.700 rastgele zincir), `_directive_is_nudge` (119/120/121 sınırı, `İ`/`Σ`/NBSP/
+  `\u2028`/`\x1c`), GERÇEK `_todo_record_directive` (geçici dizin, GERÇEK `_cwd_resolver`/`_doc_path` çözümü; dosya ham baytı sonrası kaydedilir: yazılan ek TAM aynı;
+  `test_directive_auto_todo` sahneleri; skip nedeni x aktör x metin, 4 sözcük/40 karakter süzgeci, 397/400/401 kırpma Unicode, CRLF/CR dosya, çiftleme kimlik/özet/kapalı,
+  yerel dosya yok/klasör/dışa sembolik bağ/okunamaz (chmod 0), uzak apply/fixed/istisna, 1.900 rastgele kayıt), `_todo_directive_state` (CRLF/CR/`\u2028`/`\x1c`/
+  girintili satır/`[X]`, 1.300 rastgele dosya). 10.448 vektör (`ucli_cost_watch` 2.081, `_todo_record_directive` 2.568, `_quota_reopen_check` 1.756, `_todo_directive_state`
+  1.438, `_directive_is_nudge` 1.380, `quota_held_projects` 705, `quota_blocks_target` 504, `quota_blocking` 8, `quota_scoped` 7, sabitler 1); dal kapsamı eksikse üretici
+  kırmızı çıkar. Python hatası bulunmadı.
+  Bilinen farklar/notlar: (1) `{usd:.2f}` NaN/inf: Python `nan` Rust `NaN`; vektör JSON NaN taşıyamaz, `ucli_cost.state` sonlu değer döner, vektörde YOK. (2) `ucli_cost_watch`ta
+  `float(st[..])` dönüşümü ve `time.strftime` çağıranda; `cap`/`usd` verilmiş `f64`dür. (3) `_quota_reopen_check`te `sw.log_event` istisnası (kimlik zaten `reopened`a
+  eklenmişken `diag` + devam) modellenmedi (`log_event` fırlatmaz). (4) `_QUOTA["closed"]`/`closed_at`in `_quota_stop` tarafındaki yazımı (kimlik ekleme) bu dilimin dışında;
+  alanlar `pub`. (5) `_todo_record_directive`in dönüşündeki `diag_log` (genel `except`) metni ve `except` ile yutulan G/Ç hataları çağıranda; yalnız "açılamadı" =
+  `Unreadable` -> `error` vektörlüdür; dosya baytlarında geçersiz UTF-8 çağıranın kod çözümüdür (vektörde YOK). (6) `quota_held_projects` projeleri `projects` yinelemesinin
+  ad sırasıyla alır; Rust `BTreeSet` döner (Python `frozenset`, vektör sıralı liste). `map.py` eşleme bloğu yeniden üretilmedi.
+- hosthealth (`web_steward.py` ~348-364 `REMOTE_*` sabitleri, ~399-529 `_host_fresh`/`_HOST_HEALTH`/`_backing_off`/`_clear_backoff`/`_RemoteTick`/`_RECOVERED_DOWN`/
+  `_probe_stale_hosts`/`_remote_snapshot`/`_with_availability`/`_remote_tick_done`, ~544-612 `_is_transport_error`/`_remote_post`, ~5970-6020 `DISK_WARN_PCT`/`_DISK_WATCH`/
+  `disk_top_dirs`/`_disk_notify`/`disk_watch`) -> `src/hosthealth.rs`: uzak host devre kesicisi + disk bekçisinin KARAR kısmı. Durum tipleri Python modül durumunun eşidir
+  (`HostHealth` = `_HOST_HEALTH`, `DiskWatch` = `_DISK_WATCH`, `RemoteTick` = `_RemoteTick`; `now`/`day` açık). Önbellek/yoklama/saat ucu `RemoteIo` özelliğiyle (çağıran
+  `_remote`i sarar; çağrı sırası Python ile aynı: `status` sonra `time`); `_remote_post` ve `disk_watch` İKİ AŞAMALI (gate/`decide` -> çağıran G/Ç -> finish/`disk_notify_body`).
+  Sözleşme: (1) `host_fresh(Option<&Value>, now) -> Result<bool, PyError>` (`PyError` = Python istisnası): `float(x or 0.0)` taklidi (`pyc::to_float`; `"100"`/`" 1e2 "`/`"1_0"`/`"１２"`/`True` geçerli, `"abc"`/`[1]` ve
+  boş OLMAYAN sözlük-dışı `st` = `Err` = Python istisnası; `nan` -> taze değil, `inf` -> taze). (2) `HostHealth{map: host -> HostEntry{streak, until, down}}`: `backing_off(host, now)`
+  (`until > now`, eşit = geri çekilme YOK), `clear_backoff(host) -> was_down` (kayıt yoksa dokunmaz/false), `tick_done(failed, succeeded, now) -> Vec<HostChange>` (`sorted`
+  birleşim; ikisinde de olan host `failed` sayılır; `until = now + 600` her hatalı tick'te yenilenir, `down` yalnız streak >= 3'te ilk kez; `up` yalnız `down` iken başarılı tick'te;
+  `HostChange::event_fields()` = `remote_unreachable` alanları, `down`da `backoff_seconds` + `ticks`). (3) `RemoteTick::snapshot` (boş host atılır, sıralı `status`, taze = `host_fresh && !backing_off`),
+  `blocked`, `refresh(host, io, health)` (`status` -> `time`; `Err` = bozuk `last_ok_at`, `statuses` yenilenmiş kalır), `probe_stale_hosts(rt, health, recovered_down, io) -> Result<Vec<String>>`
+  (aday = `sorted(statuses - fresh)` TEK kez, bütçe 2: `None` (atlandı ya da istisna) bütçe YEMEZ, `false` yer; toparlanan: listeye, `clear_backoff` ise `_RECOVERED_DOWN`a, sonra
+  `refresh`). (4) `with_availability(&World, &Config, fresh) -> World`: uzak proje yoksa aynen (mevcut `unavailable` dahil); aksi halde `unavailable` ÜZERİNE YAZILIR (birleşim değil);
+  `mode != "observe"` ve `!remote_actions` ise TÜM uzak projeler. `rt=None` yolu (`_fresh_hosts`: küme yinelemesi, `status` çağrı sırası tanımsız) çağıranda. (5) `is_transport_error(host, parsed,
+  status)`; `remote_post_gate(host, body_has_host, rt) -> BodyHasHost (ValueError) | HostDown(sözlük) | Send`; `remote_post_finish(host, path, PostIo::{Reply, Raised{repr}}, rt) ->
+  PostResult{out, diag}`: istisna metni `"<host> unreachable: <repr>"` (`repr(e)` ÇAĞIRANDA kurulur, ör. `RuntimeError('boom')`), taşıma hatasında `diag` (`error` = `str(...)[:200]`,
+  sözlük değilse `str(parsed)`) + `rt.failed`, aksi halde `rt.succeeded`; 404 -> `remote_not_found` (taşıma sayılmaz, `succeeded` olur); sözlük olmayan yanıt `bad response from <host>`;
+  taşımada `ok=False, code=host_down, host`. (6) Disk: `DiskWatch::decide(used, total, free, day, threshold) -> (DiskReading{pct, free_gb, warned}, Option<DiskWarning{pct (round 1), free_gb
+  (round 1), head}>)` (`total == 0` -> pct 0; gün değişimi ya da eşik altı bayrağı sıfırlar; tam eşik (`pct == threshold`) uyarır); `disk_notify_body(head, top)` (`\n{b/2**30:.1f} GB {p}`; `du`
+  hatası/boş = yalnız `head`); `disk_roots(home)`; `disk_top_dirs(&[(kök, Option<stdout>)], n) -> Result<Vec<(bayt, yol)>, DuError>` (`splitlines` Python anlamı, `partition("\t")`, `kb.isdigit()`
+  Unicode: `٣`/`１２` `int()` ile geçer, `²`/`①` `isdigit` doğru ama `int` `ValueError` = `Err(NotDecimal)` = Python işlevi fırlatır, `_disk_notify` bunu yutup `top=[]` yapar;
+  `path == root` ve boş yol atlanır; `sorted(reverse=True)` (bayt, yol) çifti, ilk `n`). Çağıranda kalan G/Ç: `_remote.status/probe/post`, `time.time`/`strftime`, `sw.log_event`
+  (`remote_unreachable`, `remote_probe_recovered`, `_tick_once`taki `_RECOVERED_DOWN` boşaltma + `via="probe"` olayı), `diag_log`, `shutil.disk_usage`, `subprocess.run(du)`, `notify_phone`,
+  `threading.Thread`, `_HEALTH_LOCK`.
+  Parite (`parity/c8a_hosthealth.py`, `python3` ile; `-I` değil): GERÇEK işlevler, `ws._remote`/`time.time`/`sw.log_event`/`diag_log`/`shutil`/`subprocess`/`notify_phone`/`threading.Thread`
+  (senkron) sahte, `_HOST_HEALTH`/`_DISK_WATCH`/`_RECOVERED_DOWN` zincir başında tohumlanır, çağrı günlüğü + durum kaydedilir; `test_host_liveness`/`test_steward_remote_actions`/
+  `test_disk_watch` sahneleri, streak 2/3/4, `until` tam eşit `now`, down->up olayı bir kez, probe bütçesi/`None`/istisna, 60 sn bayatlık sınırı (59.99/60/60.0000001), bozuk `last_ok_at`
+  tipleri, 404/502/503/504/0/200 x gövde biçimleri x `unreachable:` öneki (başka host adı, boşluk, büyük/küçük harf), 300+ karakter hata kırpması (Unicode), `rt=None`, observe/act x
+  `remote_actions`, disk %95 tam sınır/gün değişimi/eşik altına inip çıkma/`total=0`/yarım değerler (95.5, 96.5, x.05/x.25/x.35 `round(.,1)`, `{:.0f}`/`{:.1f}` yarımları), `du` bozuk satırları
+  ve Unicode rakamlar, 2.400+ tohumlu rastgele zincir. 8.235 vektör (`_host_fresh` 2.500, `_is_transport_error` 1.512, `_remote_post` 994, `disk_top_dirs` 818, `_with_availability` 512, `_HOST_HEALTH`
+  509, `disk_watch` 430, `_probe_stale_hosts` 413, `_remote_snapshot` 311, `_RemoteTick.refresh` 182, `_disk_notify` 53, sabitler 1); dal kapsamı eksikse üretici kırmızı çıkar.
+  Python hatası bulunmadı. Bilinen farklar/notlar: (1) `int(kb) * 1024` i64'e sığmazsa `DuError::Overflow` (Python sınırsız tamsayı; gerçek `du` çıktısında olamaz, vektörde YOK). (2) Vektör JSON
+  NaN/inf taşıyamaz: `last_ok_at` için `"nan"`/`"inf"` METİNLERİ vektörlü, sayı NaN değil. (3) `_remote.probe` istisnası `RemoteIo::probe`da `None` verilir (Python `except Exception: ok = None`).
+  (4) `status` kodu `i64`; Python'da float/başka tür durum kodu vektörde YOK. (5) `_with_availability`in `rt=None` kolu ve `_fresh_hosts` taşınmadı (bkz. 4). `map.py` eşleme bloğu yeniden üretilmedi.
 
 ## Açık davranışlar (Rust'ta yok)
 
