@@ -114,3 +114,25 @@ hepsi `#[ignore]` kırmızı, uygulayıcı yazılınca kalkar.
 - `tests/parity_exec.rs` (25 vektör: start 8, stop 7, new-chat 4, adopt 6): Python `web._start/_stop/_new_chat/_adopt` yan etki günlüğü + yanıt + roster/models/instances bayt bayt = Rust `apply_*` sahte `Host`. Çeviri tablosu dosya başında.
 - Düzeltilen Rust farkları: (1) start spawn reddinde sıra `lock, spawn, unlock, diag, release`; (2) adopt ön doğrulama reddinde önce log sonra release; (3) `apply_reopen` Python `_new_chat` gibi: `lock, spawn, wait_stable, unlock`, trust/`died_within`/`start_refused` YOK, açılmazsa `newchat_start_failed` ve instance kaydı KALIR ("Geçmiş'ten devam"); `forget_instance` yalnız kilit alınamazsa ya da spawn reddedilirse. §8'deki "açılış başarısızsa forget_instance" cümlesi bu kadarla daralır.
 - Sınır: Python `_start` `OSError`ü yakalamaz (Rust `SpawnErr::Other` yanıt yapar), `_new_chat` `"TürAdı: mesaj"` döner; vektör yok. Python `start_begin/end/failed`, `stop_begin/end` tanılama olayları Host sözleşmesinde yok.
+
+## 11. copsd bağı (13 Ara 2026, rs-prov): hazır, anahtar KAPALI
+- Kanca `rust/crates/copsd/src/session_hook.rs`, kayıt `routes::register_session`. İki ayrı etkinleştirme dosyası (durum dizininde, copsd açılışında okunur):
+  `front_session_open` = C5b (`/api/start`, `/api/new-chat`, `/api/adopt`), `front_session_close` = C5c (`/api/stop` yalnız `force:true`/`exact:true` kolu).
+  Çok kullanıcı kipinde ya da `--dist`/`HOME` yokken kaydedilmez. Geri dönüş: `front_force_proxy` + SIGHUP (C5a gibi). `/api/close`, `/api/retire`,
+  `/api/handover`, `/api/compact` BAĞLANMADI (uygulayıcısı yok ya da tmux gönderimi + bekleme gerekir), Python'da kalır.
+- Gerçek yan etkiler: `SpawnRuntime` (süreç başına tek) + `RealHost` (`GuardLock`, `kill_session_and_parent`, `trust::handle`, `wait_stable`/`died_within`);
+  açılış bağımlılıkları (`SpawnDeps`) istenen cli'nin kataloğuyla açılış anında kurulur. Oturumlar `RouteCtx::tmux` soketinde (canlı `-L cops`).
+- Python'a BIRAKILAN (yan etkiden ÖNCE karar): uzak `host`; `/api/stop` `ho:true` ve düz kol (`human_stop_with_ho`, değnekçi devir kuralı);
+  ucli açılışı (maliyet payı süreç başına, iki defter tavanı aşabilir; `fresh` arşivi, `_with_ucli_error`); dolu `cli_opts` (`validate_cli_opts` yok);
+  ucli alt ajan ilişkisi olan oturumun durdurulması (`agent_related`: çocuk adı, token dosyası, `ucli_agents.json` üst/çocuk kaydı; belge bozuksa
+  kapalı yön). İlişki yoksa Python `parent_closed` no-op'tur, Rust'ta no-op bağlandı.
+- Gövde Python dispatch'i gibi süzülür: start `hidden` iletilmez (Python HTTP'de hep False); new-chat `base` -> planlayıcı `name`; adopt `name` -> `old_name`;
+  ön denetimler `base_required`/`name_required` 400.
+- Canlıya almadan ÖNCE (copsdev; C5a 7 gün temiz olduktan sonra): (1) copsd-ent enterprise K14 oturum MCP'sini (`attach_mcp_to_sessions("notes", ...)`,
+  `is_migrated_cwd`) Rust spawn kancasına (`cops_providers::hooks::Hooks::session_mcp`) bağlamadan `front_session_open` AÇILMAZ: yoksa göç etmiş projede
+  Rust'ın açtığı claude oturumu notes araçlarını almaz. (2) Python `start_begin/end`, `stop_begin/end` tanılama olayları Rust'ta yok. (3) new-chat ad kilidi
+  süreç içi (Python `_NEW_CHAT_NAME_LOCK` de öyle): Python (değnekçi içeriden `_new_chat` çağırır) ve Rust aynı gün aynı önekle aynı anda üretirse ad yarışı.
+  (4) `db` kipinde tanı günlüğü aynası (`StateDocStore::diag_mirror`) bağlanmadı; `DiagLog::from_env` kullanılır. (5) Yükte ölç: açılış isteği ~25-35 sn
+  `spawn_blocking`te bekler (Python'da da aynı).
+- Testler: `copsd` birim (`agent_related` kapalı yön, gövde yardımcıları), uçtan uca `tests/c5bc_e2e.rs` (gerçek ikili, özel tmux soketi `cops-test-*`,
+  sahte terminal/CLI; gerçek oturuma dokunmaz).

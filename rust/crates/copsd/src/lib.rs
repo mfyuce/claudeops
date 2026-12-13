@@ -26,6 +26,7 @@ pub mod periodic_hooks;
 pub mod periodic_usage;
 pub mod registry_hook;
 pub mod routes;
+pub mod session_hook;
 pub mod state;
 
 use std::future::Future;
