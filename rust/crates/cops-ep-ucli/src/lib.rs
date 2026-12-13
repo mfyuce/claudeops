@@ -4,8 +4,8 @@
 //! başlatmaz. Dış olgular [`UcliEnv`]den gelir (gerçek uygulama [`real_env::RealUcliEnv`]); planlayıcılar yanıtı
 //! ([`Reply`]: gövde + durum) Python ile bayt eşit üretir (`cops_ep_state::pyjson::dumps`, anahtar sırası dahil).
 //!
-//! Kapsam DIŞI (gizlenmez): `metrics`, `metrics/sessions`, `compare`, (freshness uçları SİLİNDİ, TBD#529) (Rust okuyucusu
-//! yok), bütün POST uçları, `host=` ile uzak yönlendirme (planlayıcı YEREL; uzak mı yerel mi çağıran karar verir),
+//! `metrics`, `metrics/sessions`, `compare`: `ucli/*` yollarının yanında genel `MEASURE_PATHS` (`/api/status/...`, yalnız Rust).
+//! Kapsam DIŞI (gizlenmez): (freshness uçları SİLİNDİ, TBD#529) bütün POST uçları, `host=` ile uzak yönlendirme (planlayıcı YEREL; uzak mı yerel mi çağıran karar verir),
 //! kimlik/K2 kapısı (çağıran `dispatch_get`ten ÖNCE uygular; `approvals` yalnız [`Viewer`]i alır).
 //!
 //! Bilinen sınırlar:
@@ -586,6 +586,15 @@ pub const GET_PATHS: [&str; 11] = [
     "/api/io/history",
 ];
 
+/// Genel ölçüm uçları (TODO "metrics/compare genel uç"): ucli adından bağımsız yol, YALNIZ Rust (Python eşi YOK,
+/// parite dışı; `GET_PATHS`e girmez). Yollar `/api/status` authz önekine düşer (`status.read`, salt okuma), tabloya dokunmaz;
+/// `/api/metrics/*` copsd'nin kendi metrik deposunundur (çakışmasın diye kullanılmadı). Gövde `ucli/*` karşılıklarıyla aynı.
+pub const MEASURE_PATHS: [&str; 3] = [
+    "/api/status/metrics",
+    "/api/status/metrics/sessions",
+    "/api/status/compare",
+];
+
 /// `do_GET` dalı: kimlik/K2 çağıranda geçti. Bu crate'in tanımadığı yol `None` (çağıran Python'a düşürür); `host=`
 /// yönlendirmesi çağıranın işi (burada hep YEREL).
 pub fn dispatch_get(ctx: &Ctx<'_>, path: &str, raw_query: &str, viewer: &Viewer) -> Option<Reply> {
@@ -601,6 +610,9 @@ pub fn dispatch_get(ctx: &Ctx<'_>, path: &str, raw_query: &str, viewer: &Viewer)
         "/api/ucli/metrics" => metrics::plan_metrics(ctx, raw_query),
         "/api/ucli/metrics/sessions" => metrics::plan_metrics_sessions(ctx),
         "/api/ucli/compare" => compare::plan_compare(ctx, raw_query),
+        "/api/status/metrics" => metrics::plan_metrics(ctx, raw_query),
+        "/api/status/metrics/sessions" => metrics::plan_metrics_sessions(ctx),
+        "/api/status/compare" => compare::plan_compare(ctx, raw_query),
         _ => return None,
     })
 }

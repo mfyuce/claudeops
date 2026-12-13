@@ -1,6 +1,6 @@
 /**
  * ucli kaynak metrikleri (ucli_metrics.py): oturum seçici + zaman penceresi, özet (azami RSS, ortalama CPU, pencere içi G/Ç artışı)
- * ve satır içi SVG zaman serileri (RSS, CPU, disk yazma/okuma hızı, disk kullanımı). GET /api/ucli/metrics/sessions ve /api/ucli/metrics.
+ * ve satır içi SVG zaman serileri (RSS, CPU, disk yazma/okuma hızı, disk kullanımı). GET /api/status/metrics/sessions ve /api/ucli/metrics.
  * Yoklama 15 sn; sekme gizliyken yoklanmaz (bileşen sökülür). Veri yalnız sayı olarak çizilir.
  */
 import { useCallback, useEffect, useState } from "react";
@@ -26,7 +26,7 @@ export function UcliMetricsPanel() {
 
   const loadSessions = useCallback(async () => {
     try {
-      const r = await apiGet<{ ok: boolean; sessions: SessionRow[] }>("/api/ucli/metrics/sessions");
+      const r = await apiGet<{ ok: boolean; sessions: SessionRow[] }>("/api/status/metrics/sessions");
       const list = r.ok ? r.sessions : [];
       setSessions(list);
       setName((cur) => cur || (list[0] ? list[0].name : ""));
@@ -38,7 +38,7 @@ export function UcliMetricsPanel() {
     try {
       const since = Math.floor(Date.now() / 1000) - win;
       const r = await apiGet<{ ok: boolean; samples: Sample[]; summary: Summary; error?: string }>(
-        `/api/ucli/metrics?name=${encodeURIComponent(name)}&since=${since}&limit=2000`);
+        `/api/status/metrics?name=${encodeURIComponent(name)}&since=${since}&limit=2000`);
       if (r.ok) { setSamples(r.samples); setSummary(r.summary); setErr(""); } else setErr(r.error || "error");
     } catch (e) { setErr(String((e as Error).message || e)); }
   }, [name, win]);
