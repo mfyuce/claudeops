@@ -306,5 +306,6 @@
  "test_steward_tbd_file_questions.Parse": "`tbd_questions.open_items`: proje TOBEDECIDED.md ayrıştırma; yalnız Python modülü (tick uygulama katmanı), iz T10",
  "test_steward_tbd_file_questions.Sync": "AÇIK: `tbd_questions.sync` uygulama katmanı (iz T10); açık dosya sorusunu özet/devir/birleştirmeden dışlayan Rust süzgecinin parite vektörü yok",
  "test_steward_summary_stamp.SummaryStampTest": "AÇIK: `steward` özet önbelleğinin belge sürümü (mtime/boyut/DB satırı) damgasına bağlanması: dosya G/Ç ve süreç içi önbellek (uygulama katmanı); Rust özet önbelleği yok (C4 öncesi), iz T10",
- "test_steward_summary_stamp.SummaryStampDbTest": "AÇIK: DB kipinde satır yazımı özet önbelleğini `invalidate` çağrılmadan tazeler (SQLite satır damgası, G/Ç); Rust karşılığı yok, iz T10"
+ "test_steward_summary_stamp.SummaryStampDbTest": "AÇIK: DB kipinde satır yazımı özet önbelleğini `invalidate` çağrılmadan tazeler (SQLite satır damgası, G/Ç); Rust karşılığı yok, iz T10",
+ "test_review.TestParse.test_findings_relaxed_forms": "`review.py` saf çekirdeği, rs/rev izinde: parse.rs::parse_findings (önem notu + başlıksız üç alan, `cef7a980`); Rust testi cops-review-core tests/helpers.rs::findings_relaxed_forms"
 }

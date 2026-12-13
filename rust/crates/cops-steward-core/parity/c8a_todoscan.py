@@ -48,6 +48,7 @@ def add(name, args, fn):
     except Exception as e:  # noqa: BLE001
         ret = {"__error__": type(e).__name__, "msg": str(e)[:300]}
     line = json.dumps({"args": before, "ret": ret, "now": 0}, ensure_ascii=False, separators=(",", ":"), allow_nan=False)
+    line = line.replace(ENVDIR, "/tmp/cops-parity-E")     # geçici kök: vektör belirlenimli (yollar yalnız dizge olarak kıyaslanır)
     rows = OUT.setdefault(name, [])
     if line not in SEEN and len(rows) < LIMIT.get(name, 10 ** 9):
         SEEN.add(line)
