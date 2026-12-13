@@ -453,6 +453,11 @@ Python dilimindeki `remote`tan gelir (bugünkü gibi). Gölge verisi (D2a-4) yal
 3. `front_ws_local`: başsız tarayıcı (CDP) + `/ws` istemcisi: ilk kare, `POST /api/edit` sonrası <= 1 sn, 8 sekmede copsd CPU/RSS,
    telefon genişliği; sekme kapanınca dinleyici düşer (`/api/front/stats`).
 
+### 14.4b Canlı kabul sonuçları (14 Ara, copsdev, çekirdek `a658d317`)
+- **`front_status_remote`:** 13 Ara 23:49:04 açıldı, 30 dk gözlem temiz: `/api/status` 200, tünel 401, panik 0, `poller-shadow-compare` 6/6 fark 0, VmRSS 37,4 -> 39,7 MB, CPU %0,9 (taban %1,0). Rust ve Python `/api/status`: anahtarlar aynı, uzak satırlar (`hosts`, `closed`, `retired`, `dups`) eşit; fark yalnız canlı sayaçlarda (bağlam token'ı, `busy`, `free_bytes`, `model_usage`).
+- **`front_ws_local`:** 14 Ara 00:20:19 açıldı, 30 dk gözlem (00:27-00:57) temiz: `/api/status` 200, tünel 401, panik 0, VmRSS 45,5 -> 46,1 MB (HWM 49,8). İlk kare 0,19 sn, anahtar kümesi `/api/status` ile aynı, boyut oranı 1,000; `POST /api/labels` sonrası yeni durum `/ws`'te 0,42 sn (hedef <= 1 sn); 8 sekme 60 sn: copsd CPU %5,45 (aynı yükte Python `/ws` web CPU'su %13,25). Sayaç: kapalıyken toplam (front + web) %14,8 (0,63 + 14,13), açıkken %10,8 (4,98 + 5,78, 2 gerçek sekme): açık olan daha ucuz. Python dilimi her 2 sn çağrıldığından web CPU'su sıfıra inmez (§14.1). Doğrulanamayan: telefon genişliği, sekme kapanınca dinleyicinin düşmesi (`/api/front/stats`ta dinleyici sayacı yok; ayrı iş: sayaç eklenmeli).
+- Kabul betiği: `/api/labels` define/delete ile geçici etiket (sonra silindi, `labels.json` aynı).
+
 ### 14.4a Canlı deneme notu (6 Ara 21:18, copsdev, çekirdek `42a0e278`): `front_poller_shadow` AÇILAMADI
 
 `front_poller_shadow` oluşturulup front yeniden başlatılınca `copsd-ent` açılışta PANİK etti ve ~12 sn kapalı kaldı:
