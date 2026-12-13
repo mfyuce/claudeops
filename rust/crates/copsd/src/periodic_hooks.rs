@@ -185,5 +185,91 @@ pub fn hooks(state_dir: &Path, home: &str, dist: Option<&Path>) -> Hooks {
             .and_then(|r| model_fetch(state_dir, home, r)),
         host_probe: host_probe_hooks(state_dir),
         usage: crate::periodic_usage::Config::system(state_dir, home).hooks(),
+        // `memory_prv` + `disk_clean`: gerçek ev, `/tmp`, `/proc`, `statvfs("/")`. Devir kaydı yoksa hiçbir şey koşmaz.
+        heavy: Path::new(home)
+            .is_absolute()
+            .then(|| cops_periodic::exec::HeavyHooks::system(Path::new(home))),
+        // `chat_backup`: READY'de DEĞİL (`exec::WIRED_NOT_READY`); bağ kurulur, `NoHooks` `dump_db` açıkken `Unsupported` verir.
+        chat_backup: dist
+            .and_then(repo_dir)
+            .and_then(|r| r.to_str())
+            .map(|r| chat_hooks(state_dir, home, r)),
+    }
+}
+
+/// Yerel panelin dinlediği adres (`copsd` dış adresi; ön sunucu kapalıyken Python aynı adreste): `PanelTransport` buraya konuşur, `host=` ile uzağa vekiller.
+const PANEL_ADDR: &str = "127.0.0.1:8765";
+
+/// `chat_backup` bağı: yerel döküm + rclone (`RealSys`) + panel aktarımı. Token `<durum dizini>/web.token`dan istek anında okunur; dosya yoksa
+/// `remote_pull` hata olarak raporlanır (iş yine Python'a devredilmez). READY'ye alma kararı ayrı (`exec::WIRED_NOT_READY`).
+pub fn chat_hooks(state_dir: &Path, home: &str, repo: &str) -> cops_periodic::exec::ChatHooks {
+    let mut c = cops_periodic::exec::ChatHooks::system(home, repo);
+    let token = state_dir.join("web.token");
+    let dump = cops_periodic::chat_dump::LocalDump::for_home(home)
+        .with_claudeops_dir(&state_dir.to_string_lossy())
+        .with_rclone(
+            Box::new(cops_periodic::chat_backup_run::RealSys::default()),
+            &c.hostname,
+        )
+        .with_transport(Box::new(move |host, session| {
+            let addr: std::net::SocketAddr = PANEL_ADDR.parse().expect("sabit adres");
+            Box::new(cops_loopback::PanelTransport {
+                client: cops_loopback::Client::new(addr, token.clone()),
+                host: host.to_string(),
+                session: session.to_string(),
+            })
+        }));
+    c.hooks = Box::new(dump);
+    c
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Dilim 11 bağları: ağır işler yalnız mutlak evle, `chat_backup` yalnız `<depo>/py/webui/dist` ile kurulur; hiçbiri iş koşturmaz
+    /// (devir kaydı yoksa `tick` hiçbir şey yapmaz). Gerçek ev/`/tmp`'ye dokunulmaz: yalnız kurucu denenir.
+    #[test]
+    fn heavy_and_chat_hooks_wiring() {
+        let td = tempfile::tempdir().unwrap();
+        let sd = td.path().join("state");
+        std::fs::create_dir_all(&sd).unwrap();
+        let home = td.path().join("home");
+        let dist = td.path().join("repo/py/webui/dist");
+        let h = hooks(&sd, home.to_str().unwrap(), Some(&dist));
+        let heavy = h.heavy.as_ref().expect("mutlak ev: ağır bağ kurulur");
+        assert_eq!(heavy.home, home);
+        assert_eq!(heavy.tmp_root, Path::new("/tmp"));
+        assert_eq!(heavy.proc_root, Path::new("/proc"));
+        let chat = h
+            .chat_backup
+            .as_ref()
+            .expect("dist var: chat_backup bağı kurulur");
+        assert_eq!(chat.home, home.to_str().unwrap());
+        assert_eq!(chat.repo_dir, td.path().join("repo").to_str().unwrap());
+        // fabrikalı bağ: aktarım var (token dosyası yok: istek anında Token hatası, bağlantı bile kurulmaz), rclone kapısı var
+        let r = chat.hooks.remote_pull(
+            "yuhem",
+            "shell_yuhem",
+            "20261212",
+            td.path().join("o.tgz").to_str().unwrap(),
+        );
+        assert!(
+            r.is_ok_and(|p| !p.ok && !p.skipped),
+            "Unsupported değil, token yok hatası"
+        );
+        assert!(!cops_periodic::exec::READY.contains(&"chat_backup"));
+        // göreli ev ve dist yok: bağ kurulmaz (iş NotReady)
+        let h = hooks(&sd, "home", None);
+        assert!(h.heavy.is_none() && h.chat_backup.is_none());
+        // devir kaydı yok: tick hiçbir iş koşturmaz
+        let st = cops_periodic::state::State::open(&sd.join("periodic.db")).unwrap();
+        let ran = cops_periodic::exec::tick_with(
+            &cops_state::StateDir::at(&sd),
+            &st,
+            1.7e9,
+            &hooks(&sd, home.to_str().unwrap(), Some(&dist)),
+        );
+        assert!(ran.is_empty());
     }
 }

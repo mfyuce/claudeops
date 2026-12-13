@@ -8,13 +8,23 @@ use cops_hosts::events::Events;
 use cops_hosts::federation::{Federation, HostSource, Running};
 use cops_hosts::{HostClient, HostRecord};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_state::fsutil::FileLock;
+use cops_state::statedocs::Read;
+use cops_state::{Json, StateDocs};
 use serde_json::{json, Value};
 use std::collections::HashSet;
-use std::path::Path;
+use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
 
 pub const SHADOW_FILE: &str = "front_poller_shadow";
+/// B3b-2: yazıcı kipi. `front_poller_shadow` ile BİRLİKTE varsa copsd adres terfisini (`promote_base_url`) `hosts.json`a kendisi
+/// yazar. Python poller bu dosyayı bilmez: Python tarafı (poller kapanışı, `get_cached`) Python-istisnası TBD'sine bağlı,
+/// o gelene dek anahtar KAPALI kalır; açılırsa iki yazar olur (aynı `hosts.json.lock` altında, terfi idempotent).
+pub const OWNER_FILE: &str = "front_poller_owner";
+/// B3b-2: Python `web_hosts.get_cached` / `last_ok_at` / `last_try_at` bu iç uçtan okur (loopback + ön kapı gizlisi + uid denetimi:
+/// `cops_proxy::Proxy::with_internal_get`). Dışarıdan 404.
+pub const INTERNAL_PATH: &str = "/api/_internal/hosts-cache";
 /// `api/front/*` vekile ayrılmıştır (kayıt panikler): yol o önekin DIŞINDA kalmalı.
 pub const SHADOW_PATH: &str = "/api/poller-shadow";
 /// Poller son turu bundan eskiyse uzak satırlar Rust'tan sunulmaz (Python poller 3 sn; takılma eşiği 90 sn, burada sıkı).
@@ -30,6 +40,66 @@ impl HostSource for ReadOnlySource {
     fn promote(&self, _name: &str, _new_base_url: &str) {}
 }
 
+/// B3b-2 yazıcı: `promote` Python `hosts.promote_base_url` eşi. `hosts.json.lock` `flock` altında oku, [`promote_base_url`],
+/// atomik yaz (0600, DB'li kipte `docs.write`). Bozuk/düzensiz/kayıtsız/`Lossy` belge = sessiz no-op (Python gibi).
+///
+/// [`promote_base_url`]: cops_hosts::record::promote_base_url
+pub struct WritingSource {
+    pub docs: Arc<StateDocs>,
+    pub path: PathBuf,
+}
+
+impl WritingSource {
+    fn read(&self) -> Option<Json> {
+        match self.docs.read("hosts", &self.path) {
+            Read::Value(j) => Some(j),
+            Read::Missing => Some(Json::Array(Vec::new())),
+            _ => None,
+        }
+    }
+
+    /// `true` = yazıldı.
+    fn promote_inner(&self, name: &str, new_base_url: &str) -> bool {
+        let Ok(_lock) = FileLock::acquire(&self.path) else {
+            return false;
+        };
+        let Some(cur) = self.read() else { return false };
+        let Ok(v) = serde_json::to_value(&cur) else {
+            return false;
+        };
+        let parsed = cops_hosts::record::parse_value(&v);
+        if parsed.irregular {
+            return false;
+        }
+        let Some(next) = cops_hosts::record::promote_base_url(&parsed, name, new_base_url) else {
+            return false;
+        };
+        let doc = cops_hosts::record::to_document(&next).to_string();
+        let Ok((obj, false)) = Json::parse_lossy(&doc) else {
+            return false;
+        };
+        self.docs
+            .write("hosts", &self.path, &obj, Some(0o600))
+            .is_ok()
+    }
+}
+
+impl HostSource for WritingSource {
+    fn load(&self) -> Vec<HostRecord> {
+        let Some(j) = self.read() else {
+            return Vec::new();
+        };
+        serde_json::to_value(&j)
+            .map(|v| cops_hosts::record::parse_value(&v).hosts)
+            .unwrap_or_default()
+    }
+    fn promote(&self, name: &str, new_base_url: &str) {
+        if self.promote_inner(name, new_base_url) {
+            eprintln!("copsd: poller-owner promote {name}");
+        }
+    }
+}
+
 struct StderrEvents;
 impl Events for StderrEvents {
     fn log(&self, event: &str, fields: Value) {
@@ -41,18 +111,28 @@ impl Events for StderrEvents {
 pub struct Shadow {
     fed: Arc<Federation>,
     running: Running,
+    owner: bool,
 }
 
 impl Shadow {
     /// Tokio çalışma zamanı içinde çağrılmalı (görevler yaratır).
     pub fn start(hosts: Arc<dyn HostsSource>) -> Shadow {
+        Self::start_with(Arc::new(ReadOnlySource(hosts)), false)
+    }
+
+    /// B3b-2: `owner` = kaynak yazıcıdır ([`WritingSource`]); yalnız görünümde `owner` alanını belirler.
+    pub fn start_with(source: Arc<dyn HostSource>, owner: bool) -> Shadow {
         let client = HostClient {
             events: Arc::new(StderrEvents),
             ..HostClient::default()
         };
-        let fed = Federation::new(Arc::new(client), Arc::new(ReadOnlySource(hosts)));
+        let fed = Federation::new(Arc::new(client), source);
         let running = fed.start();
-        Shadow { fed, running }
+        Shadow {
+            fed,
+            running,
+            owner,
+        }
     }
 
     /// D2a-4: Python `merge_status`ın boş yüke uygulanmışı (`{sessions, closed, retired, hosts}`), YALNIZ Rust önbelleğinden.
@@ -78,6 +158,41 @@ impl Shadow {
             .book
             .merge_status(&mut payload, &hosts, Some(open_mirrors), by_cwd);
         Some(Value::Object(payload))
+    }
+
+    pub fn is_owner(&self) -> bool {
+        self.owner
+    }
+
+    /// Python `web_hosts._cache` biçimi (`_finalize_remote_result` anahtarları) + `last_ok_at`/`last_try_at`, host adına göre.
+    /// `None` = güvenilmez (poller canlı değil / son tur [`FRESH`]ten eski): Python önbelleği boş kalır (host "bilinmiyor").
+    /// Token ve adres içermez.
+    pub fn cache_json(&self) -> Option<Value> {
+        let h = self.fed.poller_health(&self.running);
+        if !h.alive || h.age.is_none_or(|a| a > FRESH) {
+            return None;
+        }
+        let mut hosts = serde_json::Map::new();
+        for r in self.fed.source.load() {
+            let Some(c) = self.fed.book.cached(&r.name) else {
+                continue;
+            };
+            hosts.insert(
+                r.name.clone(),
+                json!({
+                    "status": {
+                        "ok": c.ok, "error": c.error,
+                        "sessions": c.sessions, "closed": c.closed, "retired": c.retired,
+                        "cli_list": c.cli_list, "cli_options": c.cli_options, "dups": c.dups,
+                        "disk_clean": c.disk_clean, "orphan_watch": c.orphan_watch, "fwd": c.fwd,
+                        "build_running": c.build_running,
+                    },
+                    "last_ok_at": self.fed.book.last_ok_at(&r.name),
+                    "last_try_at": self.fed.book.last_try_at(&r.name),
+                }),
+            );
+        }
+        Some(json!({"ok": true, "hosts": hosts}))
     }
 
     /// Kimlik bilgisiz özet (`full` = oturum/kapalı/emekli satırları da). `sessions_digest` karşılaştırma içindir.
@@ -120,6 +235,7 @@ impl Shadow {
             .collect();
         json!({
             "ok": true,
+            "owner": if self.owner { "rust" } else { "shadow" },
             "poller": {
                 "alive": h.alive,
                 "age_secs": h.age.map(|a| a.as_secs_f64()),
@@ -127,6 +243,12 @@ impl Shadow {
             },
             "hosts": hosts,
         })
+    }
+}
+
+impl cops_proxy::gate::InternalGet for Shadow {
+    fn get(&self) -> Option<Vec<u8>> {
+        self.cache_json().map(|v| v.to_string().into_bytes())
     }
 }
 
@@ -163,6 +285,11 @@ impl RouteHook for ShadowHook {
     fn timeout(&self) -> Duration {
         Duration::from_secs(5)
     }
+}
+
+/// B3b-2 yazıcı anahtarı (açılışta; gölge de açık olmalı).
+pub fn owner_enabled(state_dir: &Path) -> bool {
+    enabled(state_dir) && state_dir.join(OWNER_FILE).is_file()
 }
 
 /// Etkinleştirme dosyası var mı (açılışta).
@@ -203,6 +330,88 @@ mod tests {
         }
         // promote hiçbir şey yapmaz
         ReadOnlySource(Arc::new(FixedHosts(vec![]))).promote("h1", "http://x");
+    }
+
+    #[tokio::test]
+    async fn writing_source_promotes_under_lock_and_skips_bad_docs() {
+        use cops_state::{StateDir, StateDocs};
+        let dir = std::env::temp_dir().join(format!(
+            "shw-{}-{:?}",
+            std::process::id(),
+            std::thread::current().id()
+        ));
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap();
+        let path = dir.join("hosts.json");
+        std::fs::write(
+            &path,
+            r#"[{"name":"h1","base_url":"http://a","extra_urls":["http://b"],"token":"T"}]"#,
+        )
+        .unwrap();
+        let docs = Arc::new(StateDocs::new(StateDir::at(&dir)));
+        let src = WritingSource {
+            docs,
+            path: path.clone(),
+        };
+        src.promote("h1", "http://b");
+        let v: Value = serde_json::from_str(&std::fs::read_to_string(&path).unwrap()).unwrap();
+        assert_eq!(v[0]["base_url"], "http://b");
+        assert_eq!(v[0]["extra_urls"][0], "http://a");
+        assert_eq!(v[0]["token"], "T");
+        // aynı adres, kayıtsız host: yazım yok
+        let before = std::fs::read(&path).unwrap();
+        src.promote("h1", "http://b");
+        src.promote("yok", "http://x");
+        assert_eq!(std::fs::read(&path).unwrap(), before);
+        // bozuk belge: dokunulmaz
+        std::fs::write(&path, "{bozuk").unwrap();
+        src.promote("h1", "http://a");
+        assert_eq!(std::fs::read(&path).unwrap(), b"{bozuk");
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    #[tokio::test]
+    async fn cache_json_has_python_cache_shape_and_no_secrets() {
+        use cops_proxy::gate::InternalGet;
+        let rec = HostRecord::from_value(&json!({
+            "name": "h1", "base_url": "http://127.0.0.1:9", "token": "SEKRET-TOKEN"
+        }))
+        .unwrap();
+        let shadow = Shadow::start(Arc::new(FixedHosts(vec![rec])));
+        for _ in 0..50 {
+            if shadow.fed.poller_health(&shadow.running).age.is_some() {
+                break;
+            }
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+        let ok = HostStatus {
+            ok: true,
+            sessions: vec![json!({"name": "a", "host": "h1"})],
+            build_running: Some("abc".into()),
+            ..HostStatus::default()
+        };
+        shadow.fed.book.record("h1", ok, 100.0);
+        let v: Value = serde_json::from_slice(&shadow.get().expect("taze")).unwrap();
+        let st = &v["hosts"]["h1"]["status"];
+        assert_eq!(st["ok"], true);
+        assert_eq!(st["sessions"][0]["name"], "a");
+        assert_eq!(st["build_running"], "abc");
+        assert!(v["hosts"]["h1"]["last_ok_at"].is_number());
+        for k in [
+            "closed",
+            "retired",
+            "cli_list",
+            "cli_options",
+            "dups",
+            "disk_clean",
+            "orphan_watch",
+            "fwd",
+            "error",
+        ] {
+            assert!(st.get(k).is_some(), "{k}");
+        }
+        assert!(!v.to_string().contains("SEKRET-TOKEN"));
+        assert!(!v.to_string().contains("127.0.0.1:9"));
     }
 
     #[tokio::test]

@@ -67,6 +67,16 @@ impl std::fmt::Debug for ShadowCell {
     }
 }
 
+/// B3b-2: yazıcı kipindeki gölge (varsa); iç uç `/api/_internal/hosts-cache` yalnız bununla kurulur. `register` SONRASI çağrılır
+/// (gölge tembel kurulur).
+pub fn owner_shadow(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
+    ctx.shadow
+        .0
+        .get()
+        .and_then(Clone::clone)
+        .filter(|s| s.is_owner())
+}
+
 /// Gölge yoklayıcı: `front_poller_shadow` varken, tek kullanıcıda ve imzalı iletim dosyaları YOKken (imzacı B3a-2).
 fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
     ctx.shadow
@@ -85,9 +95,30 @@ fn shadow_of(ctx: &RouteCtx) -> Option<Arc<cops_ep_hosts::shadow::Shadow>> {
                 );
                 return None;
             }
+            let path = ctx.state_dir.join("hosts.json");
+            if cops_ep_hosts::shadow::owner_enabled(&ctx.state_dir) {
+                // B3b-2 yazıcı kipi: adres terfisini copsd yazar. Yazma için ayrı, salt okuma OLMAYAN `StateDocs` (C6a kalıbı).
+                eprintln!("copsd: poller yazıcı kipi (B3b-2) açık: hosts.json terfisi copsd'de");
+                let dir = StateDir::at(&ctx.state_dir);
+                let docs =
+                    StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+                let docs = if ctx.db != dir.db() {
+                    docs.with_db_path(&ctx.db)
+                } else {
+                    docs
+                };
+                let src = cops_ep_hosts::shadow::WritingSource {
+                    docs: Arc::new(docs),
+                    path,
+                };
+                return Some(Arc::new(cops_ep_hosts::shadow::Shadow::start_with(
+                    Arc::new(src),
+                    true,
+                )));
+            }
             let hosts = Arc::new(cops_ep_hosts::StateHosts {
                 docs: ctx.state.clone(),
-                path: ctx.state_dir.join("hosts.json"),
+                path,
             });
             Some(Arc::new(cops_ep_hosts::shadow::Shadow::start(hosts)))
         })
@@ -289,18 +320,12 @@ impl cops_ep_status::SliceSource for PySlice {
 const SLICE_LIMIT: usize = 4 * 1024 * 1024;
 const SLICE_TIMEOUT: Duration = Duration::from_secs(5);
 
-/// C6b (`docs/rs-ep-files.md`): `POST /api/files/ticket` + `GET /readfile/*`. YALNIZ durum dizininde
-/// [`cops_ep_files::ACTIVATION_FILE`] varsa, tek kullanıcıda, `HOME` ve `web.token` varken kaydedilir (varsayılan KAPALI).
-fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
-    let tickets_on = ctx.state_dir.join(cops_ep_files::ACTIVATION_FILE).is_file();
-    let upload_on = ctx
-        .state_dir
-        .join(cops_ep_files::UPLOAD_ACTIVATION_FILE)
-        .is_file();
-    if !tickets_on && !upload_on {
-        return;
-    }
-    let refuse = |why: &str| eprintln!("copsd: /readfile ve /api/files/ticket Python'da: {why}");
+/// Yerel dosya uçlarının ortak bağlamı (`HOME` ve `web.token` ister, çok kullanıcıda yok).
+fn files_cfg(ctx: &RouteCtx, what: &str) -> Option<Arc<cops_ep_files::hooks::FilesCfg>> {
+    let refuse = |why: &str| {
+        eprintln!("copsd: {what} Python'da: {why}");
+        None
+    };
     if ctx.multi_user {
         return refuse("yerel uç yetki kancası takılı");
     }
@@ -308,29 +333,77 @@ fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
         return refuse("HOME yok");
     };
     let home = std::path::Path::new(home);
-    let cfg = Arc::new(cops_ep_files::hooks::FilesCfg::system(
+    Some(Arc::new(cops_ep_files::hooks::FilesCfg::system(
         cops_auth::Token::from_file(&ctx.ws.token_file),
         cops_procscan::Config::for_dirs(home, &ctx.state_dir),
         home.join(".claude").join("projects"),
-    ));
-    if tickets_on {
-        table.post(
-            cops_ep_files::hooks::TICKET_PATH,
-            Arc::new(cops_ep_files::hooks::TicketHook(cfg.clone())),
-        );
-        table.own_auth(
-            "GET",
-            cops_ep_files::hooks::READFILE_PATTERN,
-            Arc::new(cops_ep_files::hooks::ReadfileHook(cfg.clone())),
-        );
+    )))
+}
+
+/// C6b (`docs/rs-ep-files.md`): `POST /api/files/ticket` + `GET /readfile/*`. YALNIZ durum dizininde
+/// [`cops_ep_files::ACTIVATION_FILE`] varsa, tek kullanıcıda, `HOME` ve `web.token` varken kaydedilir (varsayılan KAPALI).
+fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx.state_dir.join(cops_ep_files::ACTIVATION_FILE).is_file() {
+        return;
     }
-    // Akışlı yükleme (TBD#483 s.2): AYRI anahtar (`front_upload_local`), aynı koşullar.
-    if upload_on {
-        table.stream_post(
-            cops_ep_files::upload::UPLOAD_PATH,
-            Arc::new(cops_ep_files::upload::UploadHook(cfg)),
-        );
+    let Some(cfg) = files_cfg(ctx, "/readfile ve /api/files/ticket") else {
+        return;
+    };
+    table.post(
+        cops_ep_files::hooks::TICKET_PATH,
+        Arc::new(cops_ep_files::hooks::TicketHook(cfg.clone())),
+    );
+    table.own_auth(
+        "GET",
+        cops_ep_files::hooks::READFILE_PATTERN,
+        Arc::new(cops_ep_files::hooks::ReadfileHook(cfg)),
+    );
+}
+
+/// Akışlı yükleme (TBD#483 s.2, B3a-2): `POST /api/files/upload` TEK kancada. Yerel dal AYRI anahtar
+/// (`front_upload_local`), uzak `host` dalı AYRI anahtar (`front_upload_remote`; ayrıca istek başına `front_hosts_local`
+/// ister). Varsayılan KAPALI; çok kullanıcıda kayıt YOK.
+fn register_upload(table: &mut RouteTable, ctx: &RouteCtx) {
+    let local_on = ctx
+        .state_dir
+        .join(cops_ep_files::UPLOAD_ACTIVATION_FILE)
+        .is_file();
+    let remote_on = ctx
+        .state_dir
+        .join(cops_ep_hosts::upload::REMOTE_UPLOAD_ACTIVATION_FILE)
+        .is_file();
+    if !local_on && !remote_on {
+        return;
     }
+    if ctx.multi_user {
+        eprintln!("copsd: /api/files/upload Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let local: Option<Arc<dyn cops_proxy::gate::StreamHook>> = if local_on {
+        files_cfg(ctx, "/api/files/upload (yerel)")
+            .map(|c| Arc::new(cops_ep_files::upload::UploadHook(c)) as _)
+    } else {
+        None
+    };
+    if !remote_on {
+        if let Some(l) = local {
+            table.stream_post(cops_ep_files::upload::UPLOAD_PATH, l);
+        }
+        return;
+    }
+    let cfg = Arc::new(cops_ep_hosts::RemoteCfg {
+        client: Arc::new(cops_hosts::HostClient::default()),
+        hosts: Arc::new(cops_ep_hosts::StateHosts {
+            docs: ctx.state.clone(),
+            path: ctx.state_dir.join("hosts.json"),
+        }),
+        state_dir: ctx.state_dir.clone(),
+    });
+    table.stream_post(
+        cops_ep_files::upload::UPLOAD_PATH,
+        Arc::new(cops_ep_hosts::upload::RemoteUploadHook::new(cfg, local)),
+    );
+    eprintln!("copsd: /api/files/upload uzak host dalı (B3a-2) açık");
 }
 
 /// C6d (`docs/rs-ep-desktop.md`): `GET /desktop/viewer.js|gestures.js` + `/ws/desktop` (uzakgoz ham bayt köprüsü). YALNIZ durum
@@ -370,6 +443,31 @@ fn register_desktop(table: &mut RouteTable, ctx: &RouteCtx) {
             token: cops_auth::Token::from_file(&ctx.ws.token_file),
             daemon,
         }),
+    );
+}
+
+/// C6d ses (`docs/rs-ep-desktop.md` "Ses akışı"): `GET /api/audio/state` + `GET /api/audio/live.mp3`. YALNIZ durum dizininde
+/// [`cops_ep_desktop::audio::ACTIVATION_FILE`] varsa, tek kullanıcıda kaydedilir (varsayılan KAPALI).
+fn register_audio(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(cops_ep_desktop::audio::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    if ctx.multi_user {
+        return eprintln!("copsd: /api/audio Python'da: yerel uç yetki kancası takılı");
+    }
+    let hooks =
+        cops_ep_desktop::audio::AudioHooks::new(Arc::new(cops_ep_desktop::audio::SystemAudio));
+    table.get(
+        cops_ep_desktop::audio::STATE_PATH,
+        Arc::new(cops_ep_desktop::audio::StateHook(hooks.clone())),
+    );
+    table.stream_get(
+        cops_ep_desktop::audio::LIVE_PATH,
+        Arc::new(cops_ep_desktop::audio::LiveHook(hooks)),
     );
 }
 
@@ -643,8 +741,9 @@ fn register_settings(table: &mut RouteTable, ctx: &RouteCtx) {
     } else {
         docs
     };
-    let hook: Arc<dyn cops_proxy::gate::RouteHook> =
-        Arc::new(cops_ep_settings::SettingsHook::new(Arc::new(docs), dir));
+    let hook: Arc<dyn cops_proxy::gate::RouteHook> = Arc::new(
+        cops_ep_settings::SettingsHook::new(Arc::new(docs), dir).with_wake(ctx.wake.clone()),
+    );
     table.post(cops_ep_settings::merge::SETTINGS_PATH, hook.clone());
     table.post(cops_ep_settings::merge::BYOK_PATH, hook);
 }
@@ -698,7 +797,9 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_ws(table, ctx, term);
     register_status(table, ctx);
     register_files(table, ctx);
+    register_upload(table, ctx);
     register_desktop(table, ctx);
+    register_audio(table, ctx);
     register_steward(table, ctx);
     register_steward_post(table, ctx);
     register_index(table, ctx);

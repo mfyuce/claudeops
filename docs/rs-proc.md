@@ -320,3 +320,57 @@ Süren iş yok. Worktree `claudeops-wt-rs-proc`, dal `rs/proc`, iki remote. Kod 
 `cops-rs stuck [--no-cpu] [--base AD]` Rust'ta; ayrıntı `docs/rs-cli.md` CLI-1 tablosu. Kurtarma (`--recover`, öldürme + yeniden açma) Python'da kalır ve C2/C5 canlı olmadan taşınmaz. `cops-providers` `last_message_role` claude'da artık dosya sonundan okur (256 KiB, gerekirse dört katı). `cops-rs` canlıya kurulmadı.
 
 **Python'da görülen (düzeltilmedi, iki taraf aynı):** claude transkriptinin son satırı yarım JSON ise satır yok sayılır, önceki `user` yüzünden oturum takılı listelenir (`_parse_row` yalnız bozuk bayt ve nesne olmayan JSON için "bilinmiyor" der); `--recover` bu oturumu öldürüp açar.
+
+## Devir notu 12 Ara (rsproc, dalga 3 yeniden) — C7 tamam + CLI-4/CLI-2 A-C
+Dal `rs/proc`, kod ucu `81691783`, iki remote'ta; hiçbiri canlıda DEĞİL, anahtar açılmadı, devir yapılmadı. Birleştirme/anahtar/canlıya alma copsdev'de.
+
+**Bitenler (commit):** C7 dilim 8 `memory_prv` (b60d1629), 9a `chat_backup` saf çekirdek (e52d0c4f), 9b yazan kısım (33f70fd2), 10 `disk_clean` (acbf80c6), 11 copsd bağları + READY 6 (754212a2), 12 `chat_dump.stage_dumps` (c0b5256b). CLI-4: `memory-backup` (29f0be71), `cleanup-backups` dry-run (73ff14df). CLI: `label` salt okur (2f757705). CLI-2 envanteri (e445feb2), dilim A `steward questions|ideas|log|persona|dry-report` (48737cc9), B `list|projects|cards|quota status` (e697c235), C `periodic add|set|rm` (81691783).
+
+**Dersler:** (1) enum/struct değişince onu kullanan TÜM crate'leri derlet: dilim 11'in `ExecError::Unsupported`'ı `cops-cli`'yi kırdı, 754212a2 ve c0b5256b'de cops-cli derlenmiyordu (29f0be71'de düzeldi). (2) `cops-cli` artık `cops-steward-core`'a bağlı: serde_json `preserve_order` açılır; `copsd`'yi `cops-cli` ile aynı cargo komutunda derleme. (3) Alt ajan "tam test yeşil" derse son düzeltmeden sonra kendin yeniden koş. (4) Hedef `~/.cargo-target/rs-proc` her commit'ten sonra `cargo clean` (disk %94).
+
+**Sıradaki:**
+1. `chat_backup` READY'ye girmek için kalan uzak/ağ adımları: `raw_to_remote` (rclone), `ingest_remote_archives`/`prune_remote_archives`, `remote_pull`, `upload_files` (Hooks arkasında Unsupported); ya da `raw_remote`/tgz varken devri reddeden ön denetim. Canlıdan önce `memory_prv` dry-run'ı Python `render_prv` ile, `disk_clean` `cargo_sweep=dry` günlüğünü Python ile, `stage_dumps`'ı gerçek ev üzerinde kopya stage'de yan yana karşılaştır.
+2. CLI-2 dilim E: `steward brain status` (süreç taraması, sahte `/proc` kalıbı `tests/stuck.rs`), `status` (en büyük), `summary` (yalnız yazmayan kol; `orphan_summary`), `exclude-check` (git alt süreci). `-s SID` çoklu değnekçi (`resolve_sid`) henüz yok.
+3. CLI-2 dilim D (ERTELENDİ, bilerek): `ucli-push` + `steward cards --refresh` + ortak loopback HTTP istemcisi. Gerekçe: seyrek kullanılan, token'la uzağa ikili gönderen araç; `ucli_client.resolve_binary` (ayar+env+PATH+kardeş build) da taşınmalı; kazanç düşük, risk orta. İstemci yazılırsa `cops_proxy::upstream_guard` üzerinden, token yalnız `web.token` dosyasından (argv/ortam/günlük/hata metnine girmez), sahte loopback sunucusuyla test.
+4. CLI-5/6 (yıkıcı, tmux, `watch`) C2/C5 canlı ve temiz olmadan başlama.
+
+## Devir notu 12 Ara akşam (rsproc) — CLI-2 dilim E1 `1c505571`
+Dal `rs/proc` ucu `1c505571` (bu not ayrı commit), iki remote'ta; canlıda DEĞİL. Süren alt ajan/arka plan işim YOK.
+
+**Bu turda biten:** CLI-2 E1 `steward brain [status]` + `summary [--date --lang]` (1c505571). Önceki: A `48737cc9`, B `e697c235`, C `81691783`, envanter `e445feb2`, devir notu `6a336efe`.
+
+**Dersler:** (1) Alt ajan "tam test yeşil" derse KENDİN tam koş ve çıktıyı DOSYAYA yaz (`> log; grep`); `| grep | head` filtresi sonucu keser/yanıltır (E1'de ilk koşuda 3 non-ok satır görüldü, ikinci tam koşuda 251 geçti 0 başarısız: flaky/yük, nedeni yakalanamadı). (2) Aynı raporu tekrar tekrar gönderen ajan: `TaskStop` ile kapat (işi bitmiş, kendi arka plan işini bekliyor). (3) Tam `cargo test -p cops-cli` ~15 dk (steward_read 140-190 sn, label ~230 sn): arka planda koş. (4) Her commit sonrası `cargo clean` (rs-proc).
+
+**Sıradaki (öncelik sırası):**
+1. CLI-2 E2: `steward status` (en büyük; `ucli_freshness`/`uzakgoz_freshness` git alt süreci, uzak sağlık satırı `GET /api/steward/state`: ağ gerekir, ortak HTTP istemcisi D ile birlikte düşün), `exclude-check` (git alt süreci), `-s SID` (`resolve_sid` metinleri).
+2. `chat_backup`'ın READY'ye girmesi: `raw_to_remote` (rclone), `ingest_remote_archives`/`prune_remote_archives`, `remote_pull`, `upload_files` ya da `raw_remote`/tgz varken devri reddeden ön denetim.
+3. CLI-2 D (ertelendi, gerekçe yukarıda): `ucli-push`, `cards --refresh`, loopback HTTP istemcisi (`cops_proxy::upstream_guard`).
+4. Canlıya almadan önce copsdev: `memory_prv` dry-run vs Python `render_prv`; `disk_clean` `cargo_sweep=dry` günlüğü vs Python; `stage_dumps` gerçek ev kopya stage'de yan yana.
+5. CLI-5/6 (yıkıcı/tmux/`watch`): C2/C5 canlı ve temiz olmadan başlama.
+
+## Devir notu 12 Ara gece (rsproc) — C7 dilim 13-15 + CLI-2 E2a
+Dal `rs/proc`, iki remote'ta; canlıda DEĞİL, anahtar/READY değişmedi. Süren alt ajan/arka plan işim YOK.
+
+**Biten:** `55596f1c` `raw_to_remote`+`upload_files` (rclone, `LocalDump::with_rclone`) + tgz budama; `fb0ecdaf` `ingest_remote_archives` (`chat_ingest.rs`, yeni bağımlılık `tar`+`flate2`, ara dizinler 0700 bilinçli sıkı sapma); `542016d6` `chat_remote.pull` mantığı (`chat_pull.rs`, 14 senaryo parite, `LocalDump::with_transport`); CLI-2 E2a `steward exclude-check` (`steward_cmd_e2.rs`, Python ile bayt parite, 6 senaryo).
+
+**Sıradaki:**
+1. `chat_backup` READY için tek eksik: GERÇEK panel HTTP aktarımı (`PanelTransport`: `/api/term/input`, `/api/term/output`, `/api/files/list|download`), CLI-2 D ile ortak loopback istemcisi (`cops_proxy::upstream_guard`, token yalnız dosyadan). Sonra `exec.rs` `ChatHooks::system`a `with_rclone/with_transport/with_claudeops_dir` bağla ve READY'ye al.
+2. CLI-2 E2b: `steward status` (git alt süreci `ucli_freshness`/`uzakgoz_freshness`, uzak sağlık satırı HTTP), `-s SID` (`resolve_sid`).
+3. Canlıdan önce copsdev: `memory_prv`/`disk_clean`/`stage_dumps` yan yana karşılaştırma (önceki nottaki gibi).
+Dersler: `cargo fmt` repoyu toptan yeniden biçimler, kullanma; `pgrep -f` bekleme döngüsü kendini eşler.
+
+## Devir notu 13 Ara (rsproc) — CLI-2 D + chat_backup fabrikası + E2b
+Dal `rs/proc`, iki remote'ta; canlıda DEĞİL. Süren alt ajan/arka plan işim YOK.
+**Biten:** `911b18d5` `cops-loopback` (senkron loopback HTTP istemcisi, `upstream_guard`, token dosyadan Bearer; `PanelTransport`); `07908ea0` copsd `chat_hooks` (LocalDump + rclone + panel aktarımı, adres `127.0.0.1:8765`, `web.token`); E2b `steward status` (`steward_cmd_e3.rs`, 13 senaryo parite; uzak proje varsa komut Python'a; freshness Rust'ta).
+**Sıradaki:** (1) `-s SID` (`resolve_sid`) tüm salt okur komutlarda; (2) `chat_backup` READY kararı copsdev'de (gerçek panelle elle deneme gerekir: `PanelTransport` yalnız sahte sunucuda sınandı; `PANEL_ADDR` sabit 8765, ön sunucu kapalıyken Python orada); (3) `ucli-push`, `cards --refresh` (cops-loopback ile yazılabilir); (4) status'ta uzak proje yolu (uzak sağlık satırı `GET /api/steward/state`, istemci hazır).
+
+## Devir notu 13 Ara gece-2 (rsproc) — `-s SID` + status uzak yol
+`-s/--steward SID`, `--steward SID`, `--steward=SID` (yalnız komutun ÖNÜNDE) tüm salt okur steward komutlarında Rust'ta (`steward_cmd::parse_sid/run_sid`); kimlik ayarda yoksa/geçersizse/`COPS_STEWARD` doluysa Python. `status` uzak projede panele `GET /api/steward/state` (cops-loopback, Bearer, `status --port N`); belirsiz yanıt Python gibi "bilinmiyor". Testler `steward_sid` (6), `steward_remote` (8, sahte 127.0.0.1 sunucu).
+Bilinen kırılganlık: `steward_read::identity_env_and_help_are_delegated` göreli süre kovası (1dk/2dk) dakika sınırında yük altında bir kez düştü, yeniden koşuda geçti (fixture yaşı sınıra yakın; ileride kova ortasına çek).
+**Sıradaki:** `ucli-push`, `cards --refresh` (cops-loopback ile); `chat_backup` READY kararı (copsdev, gerçek panelle elle deneme); `steward -s iso` komutsuz biçim; CLI-5/6 yalnız C2/C5 canlı ve temizse.
+
+## Devir notu 13 Ara gece-3 (rsproc) — `cards --refresh`, `ucli-push`, komutsuz `-s`
+Dal `rs/proc`, iki remote'ta; canlıda DEĞİL; süren alt ajan/arka plan işim YOK.
+**Biten:** `panel_api.rs` (Python `mcp_queue._api` karşılığı), `steward_cmd_cards.rs` (`cards [NAME] --refresh [--port N]`), `ucli_push_cmd.rs` (`ucli-push`: ikili çözümü `--binary`/ayar/`UCLI_BIN`/`<repo>/bin/ucli`/PATH/kardeş build, sha256 + upload/download doğrulaması), `cops-loopback` `Client::request_with` (ikili gövde), komutsuz `-s SID` -> `status`. Hepsi sahte 127.0.0.1 sunucuyla Python parite.
+**Açık noktalar:** istek gittikten sonra belirsiz hata olursa Rust Python'a devreder, Python isteği yeniden gönderir (`ucli-push`ta `overwrite=0` farkı yaratabilir; `ucli_push_cmd.rs` başlığında belgeli). Gövde/ikili belleğe okunur (akış yok). Komutsuz `steward` (kimliksiz) Python'da kaldı. Bir alt ajan paylaşımlı `~/.cargo-target/debug` altına yanlışlıkla derleme bıraktı: sahibi bakıp silsin (ben dokunmadım).
+**Sıradaki:** `chat_backup` READY kararı (copsdev, gerçek panelle elle deneme); `steward_read` göreli süre fixture'ını kova ortasına çek; CLI-5/6 yalnız C2/C5 canlı ve temizse.

@@ -14,7 +14,7 @@ Plan C5a'yı "süreç açmaz/kapatmaz" diye tanımlıyor; kodda iki uç bunu aş
 | `POST /api/labels` | `labels.api_action` (`labels.json`, insan-yalnız, yerel, `host` yok) | EVET |
 | `POST /api/retire` | `_retire`: süreç VARSA `kill_session_and_parent` ile ÖLDÜRÜR, sonra iki TSV'yi yorumlar | YALNIZ süreç yoksa (`retire_idle`); süreç/belirsiz ad = Python'a devir (öldürme C5c) |
 | `POST /api/reactivate` | `_reactivate_and_start`: iki TSV'de `#` kaldırır, SONRA `_start` | YALNIZ başlatma öncesi (`reactivate_toggle`); `_start` C5b. Kısmen taşınmış uç olmaz: aile bazında devir (Y1) gereği ikisi birlikte C5b'de Rust'a geçer, o zamana dek uç Python'da |
-| `POST /api/context` | planda "yalnız yazma kısmı; sınıflanacak" | SINIFLANMADI (bu belgede okunmadı) |
+| `POST /api/context` | `_context` (web.py:4031): `/context` komutunu İsimle hedeflenen TEK oturumun tmux pane'ine enjekte eder, 2 sn bekler, pane'i okur, ayrıştırır | **HAYIR, C5a DEĞİL.** Kayıt/roster/instances/labels yazmaz; yan etkisi pane'e tuş gönderimi. Sınıf: C2 ailesi (terminal yazma). Ayrıntı: "`/api/context` sınıflaması" bölümü |
 
 Sonuç: `/api/retire` ve `/api/reactivate` C5a'da canlıya BAĞLANMAZ; işlevler hazır ve sınanmış durur, uç C5b/C5c ile geçer.
 Canlıya bağlanacak yalnız `/api/register`, `/api/edit`, `/api/labels`.
@@ -78,3 +78,28 @@ Alt adım başına `front_force_proxy` öneki + SIGHUP; Python yolu silinmez. Sa
 - Sapmalar: ajan token'ı vekilde 401 (Python labels'ta 403); K5 olayı (`created`/`renamed`) kancada tanımlı ama olay yükü istek adını TAŞIMAZ (`event_for` gövdeyi görmez) ve çok kullanıcı kipinde bu uçlar zaten kaydedilmez, çekirdekte alıcı yok. Çok kullanıcı kipine bağ YOK (Y5).
 - Testler: `copsd/tests/c5a_registry.rs` (tablo kapıları, yazım, gövde kuralları, uzak host, uyandırma). Kayıt/düzenleme mantığı paritesi `cops-ep-registry/tests/parity_registry.rs` (42 vektör).
 - Canlıya alma copsdev'in işidir; 7 günlük temiz çalışma saati etkinleştirme dosyası konunca başlar.
+
+
+## `/api/context` sınıflaması (13 Ara, rsstate; yalnız okuma + belge, kod yok)
+
+**Sonuç: C5a'dan ÇIKAR, C2 (terminal yazma) ailesine ait.** Plandaki "yalnız yazma kısmı" ifadesi yanlış varsayımdı: uç hiçbir durum belgesine yazmaz.
+
+**Python davranışı** (`web.py` `do_POST` 6649, `_context` 4031):
+1. Gövde `name` boşsa `400 name_required` (başka hata dalı yok; `host` yerel dışıysa üstteki host-routing bloğu isteği o host'a gönderir, `web_hosts.HOST_ROUTED_PATHS`ta).
+2. `_find_running_for_action(name)` (tam ad): `not_running` / `ambiguous_name` (`_err`, HTTP 200). Kill YOK, kayıt YOK.
+3. Sağlayıcı `context_command()` yoksa `{ok:true, available:false, reason:"unsupported"}` (bugün yalnız claude'da var). Sırayla yarı-başarısızlıklar, hepsi `ok:true, available:false`: `no_tmux`, `busy` (`_is_busy_cached`), `masked` (parola alanı), `mask_unknown` (TBD#367; `pane_is_masked_input` `None`), `send_failed`, `parse_failed`.
+4. Başarıda: `tmux_send_keys(ad, "/context", settle_delay=provider.input_settle_delay())`, `CONTEXT_SETTLE_SECONDS` = 2,0 sn uyku, `strip_ansi(tmux_capture)`, `context_needs_dismiss()` ise `Escape`, `parse_context_text` => `{ok:true, available:true, entries}`.
+
+**Yan etkiler ve yapmadıkları:** tek yan etki pane'e `/context` + (koşullu) `Escape` tuşudur (oturum konuşmasına bir komut satırı girer, claude'un TUI'sinde geçici panel açılıp kapanır). `roster.tsv`, `models.tsv`, `instances.json`, `labels.json` değişmez. `_json` (düz), `_json_notify` DEĞİL: `/ws` uyandırması YOK (C3'te `/api/context` zaten hariç tutulmalı: şu an C3 listesi yalnız `term/*`, `ws-ticket`, `files/*`, `metrics/*`, `layout` dışlıyor, yani `/api/context` ŞU AN yanlışlıkla uyandırır; zararsız ama gereksiz: `ok:true` döndüğü için). K5 olayı YOK (`EVENT_PATHS`ta yok). Yetki: `usage.read` (`authz.py:65`, Rust `cops-auth` ile aynı).
+
+**Neden C5a değil, C2:** (a) pane'e metin enjekte eder: `cops-tmux` gönderim/yakalama yolu, `pane_is_masked_input` kapısı (CLAUDE.md tmux kuralları, TBD#367 `mask_unknown` kapalı yön), `_exact()` hedef. C2 `cops_ep_term::write` bu yolu zaten kullanıyor. (b) Hiçbir belge yazımı yok, dolayısıyla roster kilidi (Y2) ya da instances tek yazar (Y1) sorunu yok. (c) Süreç açmaz/kapatmaz, kill yok (C5c riski yok).
+
+**Rust'ta gerekli parçalar ve durum (kodda grep, derleme yok):**
+- Komut/ayrıştırma: `cops-providers/src/usage.rs` `context_command`, `parse_context_text`, `context_needs_dismiss` VAR (`tests/parity/fam_usage.rs` kapsıyor).
+- Gönderim ve maske: `cops-tmux` (`docs/rs-tmux.md`: `RefuseMasked` `MaskUnknown` döner; `/api/context` çağıranı tabloda). Yani `reason:"mask_unknown"` eşlemesi hazır.
+- Eksik: `busy` ölçümü (`_is_busy_cached`, `cops-procscan`/`cops-providers` `busy_now` ile eşlenmeli), `is_tmux_backed(pid)`, `_find_running_for_action` karşılığı (`cops-ep-term::resolve` VAR; `ambiguous_name` ve `not_running` metin kataloğu `cops-ep-registry/src/err_catalog.json`te var), 2 sn uyku sırasında Tokio görevi (engellemez), HTTP kancası (ep-term `WriteHook` kalıbı, `usage.read` kapısı vekilde), `host` yerel dışı => vekil Python'a (ya da `cops-ep-hosts` yazma vekili).
+- Parite: Python kehaneti ile `/context` gönderim günlüğü (sahte tmux), sekiz `reason` dalı için bir vektör; sürekli yüksek frekans yok (kullanıcı basar).
+
+**Öneri:** ayrı bir iz açma. `/api/context`ı rstmux'ın C2 kuyruğuna (`cops_ep_term::write::PATHS` yanına, `usage.read` yetkisiyle) ekle; tek başına küçük (~1 gün), C0 + B2/C2 yazma kancası yeterli, C3 ya da C5a'ya bağlı değil. rstmux kapalı olduğu için sahibi yok: bir sonraki C2 oturumu yapar. Plan satırı C5a'dan `/api/context` düşülmeli (C5a = register/edit/labels, retire/reactivate C5b/C5c ile).
+
+**Küçük bulgu (kod gerekmez, not):** C3 `Wake` hariç listesine `/api/context` eklenmeli; `/api/live-model`, `/api/live-effort`, `/api/usage` için de aynı (Python bunlar için `_json` kullanır, `notify` yapmaz). Mevcut C3 listesi yalnız yazma-benzeri yüksek frekanslı uçları dışlıyor; sonuç yalnız fazladan bir yeniden hesap.

@@ -17,6 +17,8 @@ use std::sync::Arc;
 struct Fake {
     live: Vec<&'static str>,
     tmux: Tmux,
+    /// `open_dialog` cevabı ("" = diyalog yok).
+    dialog: &'static str,
 }
 
 impl Probe for Fake {
@@ -40,13 +42,21 @@ impl Probe for Fake {
     fn has_session(&self, name: &str) -> bool {
         self.tmux.has_session(name).unwrap_or(false)
     }
+    fn open_dialog(&self, _: &str) -> String {
+        self.dialog.to_string()
+    }
 }
 
 fn term(s: &Server, live: Vec<&'static str>) -> Arc<Term> {
+    term_dialog(s, live, "")
+}
+
+fn term_dialog(s: &Server, live: Vec<&'static str>, dialog: &'static str) -> Arc<Term> {
     Term::new(
         Box::new(Fake {
             live,
             tmux: s.tmux.clone(),
+            dialog,
         }),
         s.tmux.clone(),
     )
@@ -201,6 +211,7 @@ async fn text_and_raw_data_never_enter_argv() {
         Box::new(Fake {
             live: vec!["x"],
             tmux: wrapped.clone(),
+            dialog: "",
         }),
         wrapped,
     );
@@ -230,7 +241,7 @@ async fn text_and_raw_data_never_enter_argv() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
-async fn masked_pane_human_input_goes_but_auto_is_left_to_python() {
+async fn masked_pane_human_input_goes_but_auto_is_refused() {
     let s = Server::new();
     let script = fake_script(s.path());
     s.spawn("m", &cli_command(&script, "claude", "m", 3, "-", "mask"));
@@ -242,17 +253,73 @@ async fn masked_pane_human_input_goes_but_auto_is_left_to_python() {
         .await
         .unwrap();
     assert!(is_ok(&v), "{v:?}");
-    // motorun yazdığı: maske kapısı + açık-diyalog denetimi Python'da, Rust dokunmaz
-    assert!(
-        call(
-            &t,
-            write::INPUT_PATH,
-            r#"{"name": "m", "text": "x", "auto": true}"#
-        )
-        .await
-        .is_none(),
-        "auto:true Rust'ta cevaplandı"
+    // motorun yazdığı: Rust reddeder (Python `term_mask_blocked`, code `mask_blocked`), pane'e hiçbir şey gitmez
+    let (st, v) = call(
+        &t,
+        write::INPUT_PATH,
+        r#"{"name": "m", "text": "MOTOR", "auto": true}"#,
+    )
+    .await
+    .expect("auto:true Rust'ta cevaplanmalı");
+    assert_eq!(st, 200);
+    assert_eq!(
+        v.get("code").and_then(Json::as_str),
+        Some("mask_blocked"),
+        "{v:?}"
     );
+    assert!(!is_ok(&v));
+    assert!(!s.screen("m").contains("MOTOR"));
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn auto_input_is_sent_on_clean_pane_but_not_into_an_open_dialog() {
+    let s = Server::new();
+    s.spawn("x", "cat");
+    wait_until(
+        || s.tmux.pane_is_masked_input("x") == Some(false),
+        "temiz pane",
+    );
+    // diyalog yok: gider
+    let t = term(&s, vec!["x"]);
+    let (_, v) = call(
+        &t,
+        write::INPUT_PATH,
+        r#"{"name": "x", "text": "MOTOR-1", "auto": true}"#,
+    )
+    .await
+    .unwrap();
+    assert!(is_ok(&v), "{v:?}");
+    wait_until(|| s.screen("x").contains("MOTOR-1"), "metin pane'e ulaştı");
+    // açık diyalog: gönderilmez, `question_open`, TR/EN metin
+    let t = term_dialog(&s, vec!["x"], "session:input needed");
+    let (_, v) = call(
+        &t,
+        write::INPUT_PATH,
+        r#"{"name": "x", "text": "MOTOR-2", "auto": true, "lang": "en"}"#,
+    )
+    .await
+    .unwrap();
+    assert_eq!(
+        v.get("code").and_then(Json::as_str),
+        Some("question_open"),
+        "{v:?}"
+    );
+    assert!(v
+        .get("error")
+        .and_then(Json::as_str)
+        .unwrap()
+        .contains("waiting on a dialog"));
+    std::thread::sleep(std::time::Duration::from_millis(300));
+    assert!(!s.screen("x").contains("MOTOR-2"));
+    // auto yalnız `/api/term/input`te anlamlı: key yolunda yok sayılır (Python gibi)
+    let (_, v) = call(
+        &t,
+        write::KEY_PATH,
+        r#"{"name": "x", "key": "Enter", "auto": true}"#,
+    )
+    .await
+    .unwrap();
+    assert!(is_ok(&v), "{v:?}");
 }
 
 #[tokio::test(flavor = "multi_thread")]

@@ -12,7 +12,7 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 | Küme | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|
 | tanım | 636 | 170 | 466 | 0 |
-| test durumu (166 dosya) | 2116 | 132 | 1984 | 0 |
+| test durumu (167 dosya) | 2125 | 132 | 1993 | 0 |
 
 | Modül | Kapsam | Toplam | karşılandı | kapsam dışı | EKSİK |
 |---|---|---|---|---|---|
@@ -3654,6 +3654,20 @@ Yok.
 | `test_usage_state.py::UsageStateTest.test_auth_backoff_expires_and_ignores_other_failures` | 59 | kapsam dışı | yok | kota durum kaydı. İz: T7 (periyodik+kullanım) |
 | `test_usage_state.py::UsageStateTest.test_periodic_and_tick_skip_logged_out_cli_but_button_reads_it` | 67 | kapsam dışı | yok | kota durum kaydı. İz: T7 (periyodik+kullanım) |
 | `test_usage_state.py::AccountCli.test_render_account_marks_stale_and_unreadable` | 87 | kapsam dışı | yok | kota durum kaydı. İz: T7 (periyodik+kullanım) |
+
+### `py/tests/test_web_hosts_rust_owner.py`
+
+| Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
+|---|---|---|---|---|
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_flag_off_python_owns_and_never_calls_copsd` | 78 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_flag_on_reads_from_copsd_with_secret` | 85 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_unreachable_or_bad_reply_falls_back_to_local_cache` | 100 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_no_secret_means_no_request` | 113 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_wrong_secret_gets_404_and_none` | 120 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_foreign_listener_never_receives_secret` | 126 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_malformed_replies_are_none` | 133 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_poller_does_not_start_when_rust_owns` | 139 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
+| `test_web_hosts_rust_owner.py::RustOwnerTest.test_poller_starts_when_python_owns` | 148 | kapsam dışı | yok | uzak host önbelleğini copsd iç ucundan okuma (B3b-2); süreç/tmux taraması yok. İz: T5 (federasyon) |
 
 ### `py/tests/test_web_review_runner.py`
 

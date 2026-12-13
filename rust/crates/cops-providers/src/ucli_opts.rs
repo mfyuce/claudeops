@@ -340,7 +340,11 @@ pub fn validate_opts(
         if !v.is_some_and(|v| is_true(v, true)) {
             return Err(format!("{key} true/false olmalı"));
         }
-        if key == "ask_edit" && !out.contains_key("exec_write") {
+        // TBD#527 (b): `permission_mode: "allow-edit"` ipucu (alt ajan edit modu; Python ile aynı, ipucu çıktıya girmez)
+        if key == "ask_edit"
+            && !out.contains_key("exec_write")
+            && raw.get("permission_mode").and_then(Value::as_str) != Some("allow-edit")
+        {
             return Err("ask_edit için exec_write (--allow-edit) gerekli".into());
         }
         if key == "approval_dir" && !out.contains_key("ask_edit") {

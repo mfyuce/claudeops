@@ -72,6 +72,23 @@ impl Probe for SysProbe {
     fn has_session(&self, name: &str) -> bool {
         self.tmux.has_session(name).unwrap_or(false)
     }
+
+    fn open_dialog(&self, name: &str) -> String {
+        let scan = cops_procscan::find_sessions(&self.scan, cops_procscan::CpuMode::Skip);
+        scan.sessions
+            .iter()
+            .find(|s| s.name == name)
+            .map(|s| {
+                cops_procscan::owner_dialog::open_dialog_reason(
+                    &self.scan,
+                    &s.cli,
+                    &s.cwd,
+                    s.sid.as_deref(),
+                    s.pid,
+                )
+            })
+            .unwrap_or_default()
+    }
 }
 
 /// Hiç oturum görmeyen [`Probe`] (terminale dokunmayan bağlamlar ve testler için).

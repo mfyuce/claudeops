@@ -780,6 +780,51 @@ fn a_corrupt_agent_registry_is_copied_aside_and_an_unreadable_one_is_not_overwri
 }
 
 #[test]
+fn concurrent_reserve_child_is_serialized_by_the_ledger_lock() {
+    use cops_providers::real::agents::ReserveError;
+    use std::collections::HashSet;
+    let t = Tmp::new();
+    let r = registry(&t);
+    let none = HashSet::new();
+    let handles: Vec<_> = (0..8)
+        .map(|i| {
+            let r = r.clone();
+            let none = none.clone();
+            // yarısı aynı üstte (sınır 2), yarısı ayrı üstlerde: kayıt kaybolmamalı
+            std::thread::spawn(move || {
+                let parent = if i < 4 {
+                    "same".to_string()
+                } else {
+                    format!("own{i}")
+                };
+                (
+                    parent.clone(),
+                    r.reserve_child(&parent, &none, &|_| false, vec![]),
+                )
+            })
+        })
+        .collect();
+    let results: Vec<_> = handles.into_iter().map(|h| h.join().unwrap()).collect();
+    let same: Vec<_> = results.iter().filter(|(p, _)| p == "same").collect();
+    assert_eq!(same.iter().filter(|(_, o)| o.is_ok()).count(), 2);
+    assert!(same
+        .iter()
+        .filter(|(_, o)| o.is_err())
+        .all(|(_, o)| *o == Err(ReserveError::LiveLimit)));
+    assert!(results
+        .iter()
+        .filter(|(p, _)| p != "same")
+        .all(|(_, o)| o.is_ok()));
+    let names: HashSet<String> = r.all_children().into_iter().map(|(n, _)| n).collect();
+    assert_eq!(names.len(), 6);
+    assert_eq!(r.children_of("same").len(), 2);
+    assert_eq!(
+        ReserveError::LiveLimit.message(),
+        "live agent limit reached (2 per parent): stop one first"
+    );
+}
+
+#[test]
 fn a_non_object_parent_record_fails_the_spawn_before_any_token_is_written() {
     let t = Tmp::new();
     let _g = support::spawn_guard();

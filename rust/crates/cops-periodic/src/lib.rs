@@ -1,10 +1,19 @@
 //! Dalga 3 C7: periyodik işler (`docs/rs-periodic.md`). İlk dilim [`schedule`]: Python `periodic.py` zamanlama kuralları.
 pub mod api;
 pub mod api_balance;
+pub mod chat_backup;
+pub mod chat_backup_run;
+pub mod chat_dump;
+mod chat_dump_nonprint;
+pub mod chat_index;
+pub mod chat_ingest;
+pub mod chat_pull;
 pub mod config;
+pub mod disk_clean;
 pub mod exec;
 pub mod handover;
 pub mod host_probe;
+pub mod memory_prv;
 pub mod model_watch;
 pub mod notify;
 pub mod orphan;

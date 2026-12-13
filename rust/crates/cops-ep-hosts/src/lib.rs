@@ -12,6 +12,7 @@
 //!   taşınmaz: bağlantı havuzu ve dedup önbelleği ayrı, poller/kademe/devre kesici Python'da.
 pub mod plan;
 pub mod shadow;
+pub mod upload;
 
 pub use plan::{Endpoint, Plan, Post};
 

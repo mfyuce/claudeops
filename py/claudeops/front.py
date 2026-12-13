@@ -8,6 +8,8 @@ from __future__ import annotations
 
 import fcntl
 import hmac
+import http.client
+import json
 import os
 import secrets
 import tempfile
@@ -139,3 +141,48 @@ def ws_ticket_consume(payload: Dict[str, Any]) -> Dict[str, Any]:
         return {"ok": True, "valid": False, "principal": None}
     return {"ok": True, "valid": True,
             "principal": ({"uid": p.uid, "roles": list(p.roles), "kind": p.kind, "ticket_id": p.ticket_id} if p is not None else None)}
+
+
+# B3b-2 (TBD#532): uzak host yoklamasının sahibi copsd ise (`front_poller_owner` dosyası) Python poller başlamaz ve
+# `web_hosts` önbellek okumaları copsd'nin iç ucundan gelir. Geçiş yapıştırıcısı: poller Python'dan tamamen çıkınca silinir.
+POLLER_OWNER_FILE = "front_poller_owner"
+HOSTS_CACHE_PATH = "/api/_internal/hosts-cache"
+
+
+def poller_owned_by_rust() -> bool:
+    """Durum dizininde `front_poller_owner` var mı (copsd ile AYNI anahtar: tek bayrak, ayrışma olmaz)."""
+    return os.path.isfile(os.path.join(paths.CLAUDEOPS_DIR, POLLER_OWNER_FILE))
+
+
+def copsd_addr() -> str:
+    return os.environ.get("COPSD_ADDR") or os.environ.get("COPSD_METRICS_ADDR") or "127.0.0.1:8765"
+
+
+def hosts_cache(timeout: float = 0.8) -> Optional[Dict[str, Any]]:
+    """copsd `GET /api/_internal/hosts-cache`: `{ok, hosts: {ad: {status, last_ok_at, last_try_at}}}`; ulaşılamaz/200 değil/
+    gizli yok/portu başka hesap dinliyor = None (çağıran "bilinmiyor" sayar). Gizli YALNIZ portun sahibi bizim uid'imiz
+    (ya da root) ise gönderilir (`upstream_guard`, kapalı yön). Fırlatmaz."""
+    from . import upstream_guard
+    secret = read_secret()
+    host, _, port = copsd_addr().rpartition(":")
+    host = host or "127.0.0.1"
+    if not secret or not port.isdigit():
+        return None
+    try:
+        if upstream_guard.refusal(host, int(port)):
+            return None
+        conn = http.client.HTTPConnection(host, int(port), timeout=timeout)
+        try:
+            conn.request("GET", HOSTS_CACHE_PATH, headers={"X-Cops-Front": secret, "Connection": "close"})
+            r = conn.getresponse()
+            body = r.read(8 * 1024 * 1024 + 1)
+            if r.status != 200 or len(body) > 8 * 1024 * 1024:
+                return None
+        finally:
+            conn.close()
+        data = json.loads(body.decode("utf-8"))
+    except (OSError, ValueError, http.client.HTTPException):
+        return None
+    if not isinstance(data, dict) or data.get("ok") is not True or not isinstance(data.get("hosts"), dict):
+        return None
+    return data

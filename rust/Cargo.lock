@@ -237,12 +237,15 @@ name = "cops-cli"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-steward",
+ "cops-loopback",
  "cops-periodic",
  "cops-procscan",
  "cops-providers",
  "cops-proxy",
  "cops-review-core",
  "cops-state",
+ "cops-steward-core",
  "cops-tmux",
  "libc",
  "rusqlite",
@@ -258,14 +261,30 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-agents"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-session",
+ "cops-ep-state",
+ "cops-providers",
+ "cops-state",
+ "cops-tmux",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-ep-desktop"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-state",
  "cops-ep-term",
  "cops-proxy",
  "cops-state",
+ "http-body-util",
  "tokio",
 ]
 
@@ -290,14 +309,34 @@ dependencies = [
 name = "cops-ep-hosts"
 version = "0.1.0"
 dependencies = [
+ "bytes",
  "cops-auth",
  "cops-ep-state",
  "cops-ep-term",
  "cops-hosts",
  "cops-proxy",
  "cops-state",
+ "http-body-util",
  "serde_json",
  "tokio",
+]
+
+[[package]]
+name = "cops-ep-orch"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-agents",
+ "cops-ep-state",
+ "cops-ep-term",
+ "cops-ep-v1",
+ "cops-orch-core",
+ "cops-orch-store",
+ "cops-procscan",
+ "cops-providers",
+ "cops-state",
+ "cops-turns",
+ "libc",
+ "serde_json",
 ]
 
 [[package]]
@@ -327,8 +366,12 @@ dependencies = [
  "cops-ep-registry",
  "cops-ep-term",
  "cops-procscan",
+ "cops-providers",
  "cops-state",
+ "cops-tmux",
  "libc",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -419,6 +462,39 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-ucli"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "cops-auth",
+ "cops-ep-agents",
+ "cops-ep-state",
+ "cops-providers",
+ "cops-review-core",
+ "cops-state",
+ "libc",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+ "ucli-proto",
+]
+
+[[package]]
+name = "cops-ep-v1"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-agents",
+ "cops-ep-state",
+ "cops-ep-term",
+ "cops-procscan",
+ "cops-providers",
+ "cops-state",
+ "cops-turns",
+ "fancy-regex",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-hosts"
 version = "0.1.0"
 dependencies = [
@@ -453,12 +529,41 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-loopback"
+version = "0.1.0"
+dependencies = [
+ "cops-periodic",
+ "cops-proxy",
+ "cops-tmux",
+ "regex",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-metrics"
 version = "0.1.0"
 dependencies = [
  "rusqlite",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "cops-orch-core"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "cops-steward-core",
+ "serde_json",
+]
+
+[[package]]
+name = "cops-orch-store"
+version = "0.1.0"
+dependencies = [
+ "cops-state",
+ "serde_json",
 ]
 
 [[package]]
@@ -483,10 +588,14 @@ dependencies = [
  "cops-providers",
  "cops-state",
  "cops-tmux",
+ "fancy-regex",
+ "flate2",
  "indexmap",
  "libc",
+ "regex",
  "rusqlite",
  "serde_json",
+ "tar",
  "tempfile",
 ]
 
@@ -610,6 +719,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-turns"
+version = "0.1.0"
+dependencies = [
+ "serde_json",
+]
+
+[[package]]
 name = "copsd"
 version = "0.1.0"
 dependencies = [
@@ -626,6 +742,7 @@ dependencies = [
  "cops-ep-steward",
  "cops-ep-term",
  "cops-hosts",
+ "cops-loopback",
  "cops-metrics",
  "cops-parity",
  "cops-periodic",
@@ -783,6 +900,16 @@ name = "fastrand"
 version = "2.5.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "da7c62ceae207dd37ea5b845da6a0696c799f85e97da1ab5b7910be3c1c80223"
+
+[[package]]
+name = "filetime"
+version = "0.2.30"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e1255e7a9f1902190d4c10a75f2f7f495d3d3ce13e9ba26e6c48683a0f4dbed7"
+dependencies = [
+ "cfg-if",
+ "libc",
+]
 
 [[package]]
 name = "find-msvc-tools"
@@ -977,6 +1104,7 @@ dependencies = [
  "http",
  "http-body",
  "pin-project-lite",
+ "tokio",
 ]
 
 [[package]]
@@ -1723,6 +1851,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "tar"
+version = "0.4.46"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3f6221d9a6003c78398e3b239969f352578258df48c8eb051caadae0015bc840"
+dependencies = [
+ "filetime",
+ "libc",
+]
+
+[[package]]
 name = "tempfile"
 version = "3.27.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -1995,6 +2133,18 @@ name = "typenum"
 version = "1.20.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "b6f5e870be6c3b371b77fe0ee0bafb859fa4964b4404c27de1d380043c4dda20"
+
+[[package]]
+name = "ucli-proto"
+version = "0.1.0"
+source = "git+ssh://git@github.com/mfyuce/unified-cli.git?rev=cf4bc55#cf4bc5541b3553849b094d22414df3e2aa38aa06"
+dependencies = [
+ "anyhow",
+ "rustix",
+ "serde",
+ "serde_json",
+ "sha2",
+]
 
 [[package]]
 name = "unicode-ident"

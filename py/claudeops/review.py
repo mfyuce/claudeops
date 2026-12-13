@@ -607,7 +607,8 @@ def _build_general_prompt(proj: str, cwd: str, lang: str = "tr") -> str:
             "`Doğrulama: <dosya:ilk-son satır>`. Bulgu yoksa 'BULGU YOK' yaz.")
 
 
-_FINDING_RE = re.compile(r"^#{2,4}\s*(R-\d+)\s*\|\s*(P[123])\s*\|\s*(.*?)\s*\|\s*(.+?)\s*$")
+# Önem alanı ek not taşıyabilir (`P1 (kısmen doğrulandı)`); başlık alanı yoksa (`## R-001 | P1 | yol:satır`) başlık = yer.
+_FINDING_RE = re.compile(r"^#{2,4}\s*(R-\d+)\s*\|\s*(P[123])(?:\s[^|]*?)?\s*\|\s*(?:(.*?)\s*\|\s*(.+?)|(.+?))\s*$")
 
 
 def _fence_step(open_mark: str, line: str) -> Tuple[str, bool]:
@@ -639,7 +640,8 @@ def parse_findings(md: str) -> List[Dict[str, str]]:
         m = None if fence else _FINDING_RE.match(line)
         if m and m.group(1) not in seen:
             seen.add(m.group(1))
-            cur = {"ref": m.group(1), "severity": m.group(2), "where": m.group(3), "title": m.group(4), "lines": []}
+            cur = {"ref": m.group(1), "severity": m.group(2), "where": m.group(3) if m.group(5) is None else m.group(5),
+                   "title": m.group(4) if m.group(5) is None else m.group(5), "lines": []}
             out.append(cur)
         elif cur is not None:
             if not fence and re.match(r"^#{1,2}\s", line):

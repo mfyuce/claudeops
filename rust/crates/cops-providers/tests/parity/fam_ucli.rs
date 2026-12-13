@@ -664,6 +664,19 @@ fn opts_cases(e: &Env) -> Vec<Case> {
             json!({"instructions_user": true, "instructions_max_kib": 64}),
         ),
         ("ask-edit-yazmasiz", json!({"ask_edit": true})),
+        // TBD#527 (b): alt ajan edit modu ipucu exec_write yerine geçer (çıktıya girmez); yanlış değer geçmez
+        (
+            "ask-edit-allow-edit-ipucu",
+            json!({"ask_edit": true, "permission_mode": "allow-edit"}),
+        ),
+        (
+            "ask-edit-read-only-ipucu",
+            json!({"ask_edit": true, "permission_mode": "read-only"}),
+        ),
+        (
+            "approval-dir-allow-edit-ipucu",
+            json!({"ask_edit": true, "approval_dir": true, "permission_mode": "allow-edit"}),
+        ),
         (
             "ask-edit",
             json!({"exec_cmds": "cargo", "exec_write": true, "ask_edit": "yes"}),

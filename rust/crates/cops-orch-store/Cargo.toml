@@ -1,0 +1,13 @@
+[package]
+name = "cops-orch-store"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# Dalga 3 C6c C0/C1: `orch_store.py` (orchestration/{draft.json, runs/<id>.json}) Rust karşılığı; okuma/yazma `cops-state`
+# StateDocs üstünden (files|dual|db kipleri Python ile aynı belge adları). Bağ YOK.
+[dependencies]
+cops-state = { path = "../cops-state" }
+
+[dev-dependencies]
+serde_json = "1"

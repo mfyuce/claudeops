@@ -213,10 +213,10 @@ fn spawn_reddi_kota_geri_verilir_ve_kilit_birakilir() {
     let l = h.log();
     assert!(l.contains(&"diag start_refused".to_string()));
     assert!(l.contains(&"release acik".to_string()));
-    assert_eq!(
-        l.last().unwrap(),
-        "unlock",
-        "kilit hata yolunda da bırakılır: {l:?}"
+    let pos = |k: &str| l.iter().position(|x| x == k).unwrap();
+    assert!(
+        pos("unlock") < pos("diag start_refused"),
+        "kilit hata yolunda da bırakılır, Python sırası (kilit dışında tanılama/kota): {l:?}"
     );
     assert!(!l.iter().any(|x| x.starts_with("mark_started")));
 }
@@ -350,12 +350,31 @@ fn stop_kilit_zaman_asimi_kill_yok() {
 // ---- new-chat / adopt ----
 
 #[test]
-fn new_chat_acilis_basarisiz_forget_instance() {
+fn new_chat_acilmadi_kayit_kalir_newchat_start_failed() {
+    // Python `_new_chat`: bekleme başarısızsa kayıt KALIR (Geçmiş'ten devam ettirilir); forget yalnız kilit/spawn hatasında
     let mut h = Fake::new();
     h.open = Opened::NoProc;
     let r = apply_reopen(&h, "tr", &spawn_plan("acik20261206", "claude"), false).reply;
     assert!(!is_ok(&r));
-    assert!(h.log().contains(&"forget acik20261206".to_string()));
+    assert_eq!(s(&r, "code"), "newchat_start_failed");
+    assert!(!h.log().contains(&"forget acik20261206".to_string()));
+}
+
+#[test]
+fn new_chat_spawn_reddi_forget_instance_guven_ve_kota_yok() {
+    let h = Fake::new();
+    *h.spawn.borrow_mut() = Err(SpawnErr::Refused(
+        Json::parse(r#"{"ok":false,"error":"tavan"}"#).unwrap(),
+    ));
+    let r = apply_reopen(&h, "tr", &spawn_plan("acik20261206", "claude"), false).reply;
+    assert_eq!(s(&r, "error"), "tavan");
+    let l = h.log();
+    assert!(l.contains(&"forget acik20261206".to_string()));
+    assert!(
+        !l.iter()
+            .any(|x| x.starts_with("trust") || x.starts_with("release")),
+        "{l:?}"
+    );
 }
 
 fn adopt_plan(undo: Option<Undo>) -> Plan {

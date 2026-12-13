@@ -512,3 +512,37 @@ başlatılınca (davranış değişmez, yalnız bellek).
 - **Yapılmayan (neden):** tick hesabının tamamını "girdi imzası"na bağlamak mümkün değil; girdilerin çoğu süreç/tmux/git/Python dilimi
   (canlı). Dosya kaynaklı tek ağır girdi `model_usage` idi. Sıradaki aday: `needs_ho` git çağrılarını `.git` imzasına (HEAD/index mtime) bağlamak
   (oturum başına ~6 git süreci / 30 sn); Python paritesini bozar, ayrı karar.
+
+## 17. B3b-2 Rust yarısı + RSS ölçüm planı (13 Ara, rsstate)
+
+Önkoşul sağlandı: gölge 13 Ara 02:56 temiz (yuhem 17/4/2, ulak_31 25/2/0, fark 0, `restarts: 0`). `origin/main` (`9d588d15`) alındı.
+
+### 17.1 Yapılan (kodda, anahtar KAPALI)
+- `cops-ep-hosts::shadow::WritingSource` (`HostSource`): `promote` = Python `hosts.promote_base_url` eşi. `hosts.json.lock` `flock` altında oku,
+  `record::promote_base_url`, `StateDocs::write("hosts", .., 0600)` (db kipinde DB doğruluk kaynağı + dosya ayna). Bozuk, `Lossy`,
+  düzensiz (`irregular`) belge ya da kayıtsız host = sessiz no-op. Test: `writing_source_promotes_under_lock_and_skips_bad_docs`.
+- Anahtar `<durum dizini>/front_poller_owner` (açılışta; `front_poller_shadow` da şart). `/api/poller-shadow` yanıtına `owner`: `rust|shadow`.
+  `copsd` `shadow_of` yazma için C6a kalıbıyla AYRI salt okuma olmayan `StateDocs` kurar.
+- `note_switch` Rust'ta no-op (Python'daki probe deposu bildirimi; poller sahipliği geçince probe deposu kararı ayrı, TBD#532 kapsamı dışı).
+
+### 17.2 İç uç + Python yarısı (13 Ara, sahip onaylı: TBD#532 "Python-istisnası: ONAYLI"; anahtar KAPALI)
+- **copsd iç ucu** `GET /api/_internal/hosts-cache` (`cops-proxy` `Proxy::with_internal_get`, `gate::InternalGet`, `cops-ep-hosts` `Shadow::cache_json`).
+  `/api/_internal/*` dışarıya HER ZAMAN 404 kalır (vekilin ilk denetimi); yalnız bu TEK yol, üç koşul birlikte tutarsa cevaplanır:
+  (1) soket eşi loopback, (2) `X-Cops-Front` ön kapı gizlisine sabit zamanlı eşit (`FrontSecret::trusted`), (3) eşin soketinin sahibi
+  bizim uid'imiz ya da root (`upstream_guard::Guard::check_peer`: `/proc/net/tcp{,6}`te yerel adresi eş olan kurulu satır; bulunamaz/okunamaz = RED).
+  Yöntem GET dışı, sorgu, alt yol, `//` biçimi: 404. Veri yok (poller canlı değil/20 sn'den eski) = 503. Yalnız yazıcı kipinde
+  (`front_poller_owner`) kurulur. Yanıt: `{ok, hosts: {ad: {status: <Python _cache biçimi>, last_ok_at, last_try_at}}}`; token/adres YOK.
+  Testler: `cops-proxy/tests/internal_get.rs` (gizli yok/yanlış/boş, yöntem, sorgu, başka iç yol, 503, kapalı vekil), `upstream_guard::tests::inbound_peer_*` (sahte `/proc`: uid, root, yabancı uid, satır yok, kurulu olmayan durum, loopback dışı, okunamayan tablo), `shadow::tests::cache_json_*`.
+- **Python** (`feat`, `Python-exception: TBD#532`): `front.py` `poller_owned_by_rust()` (copsd ile AYNI `front_poller_owner` dosyası: tek bayrak), `front.hosts_cache()` (gizli yalnız portu bizim uid'imiz dinliyorsa gönderilir: `upstream_guard.refusal`; adres `COPSD_ADDR`/`COPSD_METRICS_ADDR`/`127.0.0.1:8765`),
+  `web_hosts.start_remote_poller` bayrak varken poller + watchdog + akış tüketicisini AÇMAZ, `get_cached`/`last_ok_at`/`last_try_at` önce copsd anlık görüntüsünü (1 sn paylaşımlı, başarısızlık da) sonra yerel `_cache`i (`test_now`/`probe_host` sonuçları) okur. Testler `py/tests/test_web_hosts_rust_owner.py` (9).
+- **Açma sırası (copsdev, canlı):** `touch front_poller_shadow front_poller_owner` -> `claudeops-front` restart (copsd iç ucu kurar; günlük "iç uç ... açık") -> `claudeops-web` restart (Python poller başlamaz; günlük `host_poller_owned_by_rust`). Ters sıra (önce web) kısa süre uzak satırları "bilinmiyor" yapar. Geri dönüş: `rm front_poller_owner`, iki restart (aynı sıra).
+- **Canlı açıldı (13 Ara 19:43:03, sahip onaylı, 24 sa beklenmeden; çekirdek `a658d317`):** 10 dk gözlem: VmRSS 37,5 -> 47,5 MB, VmHWM 49,8 MB, CPU %0,75, gölge farkı 0, `poller.restarts` 0, iç uç dışarıdan 404, günlükte `host_poller_owned_by_rust`. `front_status_remote` ve `front_ws_local` BİLEREK açılmadı: §14.0 gereği B3b-2'ye bağlı değiller ve kendi kabul testlerini (§14.4 adım 2-3) ister; ayrı iş. Ders: canlı ikili `front_poller_owner` kodundan ESKİYDİ (iç uç yoktu); bayraktan ÖNCE `copsd`+`copsd-ent` yeniden derlenip kuruldu.
+- Dikkat: Python `poller_health()` bayrak açıkken `alive:false` döner (poller yok); panel/teşhis bunu "poller ölü" okuyabilir, gerçek sağlık `/api/poller-shadow` `poller.*`. Python `merge_status` ve diğer `_cache` okuyucuları (tier/probe) bu turda DEĞİŞMEDİ (D2a-4 uzak satırları zaten Rust'tan; kalanı poller Python'dan tamamen çıkınca silinir).
+
+### 17.3 RSS/CPU ölçüm planı (anahtar açılınca; canlıdan önce izole, sonra canlıda salt `/proc`)
+- Taban (11 Ara 23:2x): VmRSS 43,5 MB, VmHWM 66,2 MB, RssAnon 34,0 MB, CPU ort. %1,1. Bütçe: VmRSS 150 MB, poller eki RssAnon <= 6 MB, CPU <= %0,2.
+- Adımlar: (1) açmadan önce 60 sn x 5 örnek VmRSS/VmHWM/RssAnon + `utime+stime` farkı (`/proc/<copsd-ent pid>/status|stat`); (2) `front_poller_owner` + front restart;
+  (3) 10 dk, 1 sa, 24 sa sonra aynı ölçüm; (4) `/api/poller-shadow` `poller.restarts` 0 ve `scripts/poller-shadow-compare.py` fark 0; (5) bir adres terfisi
+  provasi: izole sahte uzak host ile `extra_urls` terfisi, `hosts.json` 0600 ve tek yazar doğrulaması (`ls -l`, `.lock`).
+- Alarm: VmHWM > 100 MB ya da RssAnon artışı > 6 MB ya da CPU > %0,2 ise anahtarı kapat (`rm front_poller_owner` + restart).
+- Not: ölçümde `pgrep -f` kullanma (kendini eşler); pid `systemctl --user show claudeops-front -p MainPID`.
