@@ -19,6 +19,38 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
+## C8b plan (13 Ara gece; cops: "başla, birleştirmeyi bekleme")
+
+Tasarım kaynağı `docs/rs-c8-steward-engine-design.md` 2.1-2.4 ve 4 (C8b satırı). Bu not yalnız iskeletin sınırını ve
+dilim sırasını sabitler. Kural: Python'a, canlıya, anahtara dokunulmaz; servis KURULMAZ, ikili yalnız testte koşar;
+C8c (kilit/bayrak/yönlendirme, TBD#488 K1) bu izde YOK.
+
+- **Crate:** `rust/crates/cops-steward-engine` (lib) + ikili `cops-stewardd` (`src/bin/`). `copsd`e bağlanmaz (B0/R1:
+  `preserve_order` copsd'ye yayılmasın; copsd sürümü `-p copsd` ile derlenir). Bağımlılık: `cops-steward-core`,
+  `cops-state` (ayar + belge okuma), `rusqlite` (yalnız kendi gölge db'si).
+- **Salt okuma güvencesi:** motorun G/Ç'si iki tipe ayrılır: `Sources` (OKUMA: ayar, kimlik belgeleri, TODO/TBD
+  metni, durum satırları, yerel olgular) ve `ShadowSink` (YAZMA: yalnız `steward_engine.db`). Crate `cops-state`in
+  yazıcılarını, tmux'u, süreç açmayı, ağ yazımını içe aktarmaz. Test: tick öncesi/sonrası durum dizininin tüm
+  dosyalarının (ad, boyut, sha256) birebir aynı kaldığı denetlenir.
+- **Gölge db:** `<durum dizini>/steward_engine.db` (0600, WAL, `user_version` göçleri, ORM yok; DB kuralı, Python'un
+  `claudeops.db`sine DOKUNMAZ). Tablo `shadow_tick(id, sid, at, mode, actions, dry, idle_why, logs, error,
+  inputs_sha)`. C8c'nin `steward_engine_mem`i ileride aynı dosyaya göçle eklenir.
+- **Tick (gölge):** kimlik başına: ayar (`steward_config` -> çekirdek `Config`), belgeler (`load_projects`,
+  `load_state`, `load_questions`, `load_ideas`, `jobs` eşleri, okuma hatası = tick yok + `error` satırı), görünümler,
+  `compose_tick` (C8a) -> `shadow_tick` satırı. Kip ne olursa olsun HİÇBİR eylem uygulanmaz; `actions` "Python
+  uygulasaydı" listesidir.
+- **Dilimler:**
+  1. İskelet: crate, gölge db, okuyucular, saf yerel görünüm kurucu (`_collect_views`in yerel kolu; olgular girdi),
+     dosyadan durum satırı kaynağı, `cops-stewardd --once|--interval`, salt okuma testi.
+  2. Karşılaştırma: Python `_remember` günlüğü (kimliğin `log.jsonl`i) ile gölge eylemlerin aynı tura eşlenmesi,
+     fark sınıfları, `cops-stewardd compare` raporu (C8b kabul ölçütü bu raporla okunur).
+  3. Canlı kaynaklar: yerel `/api/status` (loopback, token dosyadan, argv'ye girmez) ve yerel olgular
+     (`cops-procscan`: son cevap, son etkinlik, bağlam, sahip diyaloğu, alt ajan; PaneObs için `cops-tmux::text`
+     paritesi), uzak satırlar aynı `/api/status`tan (B3b önbelleği) + uzak facts yoklaması.
+  4. Golden: `py/tests/steward_golden_tick.json` fikstürü uçtan uca (okuyucular + görünüm + `compose_tick`).
+- **Canlıya alma bu izde YOK:** 7 günlük gölge koşusu (servis birimi, ölçüm) copsdev kuyruğunda; birim dosyası
+  yalnız örnek olarak `docs/`a yazılır.
+
 ## READY FOR HANDOVER: Devir 13 Ara 2026 23:2x (rsstew20261213 -> yeni rsstew; dal rs/stew `3ae22789` + bu not)
 
 - **Bu turda:** T10 `tickctx` `dccf87db` (`_ready_check_of` yerel içerme + uzak bütçe, `_fresh_note_project`, `_has_question_of`, `_close_ctx`, `usage_tick` + `usage_poll`, `_tick_round_inner` tur bütçesi; ayrıntı "## C8a" tickctx maddesi). Kapı `parity/c8a_gate.sh [--test] [dilim...]` `45d033dd`: üreticiler `PYTHONHASHSEED=0` ile, bayat vektör/`map.py --check` kirliyse durur. İlk koşusu nowork, todoscan (geçici yol), usage_poll, advance (`3ae22789`) belirlenimsizliğini buldu, düzeltildi. `map.py` UNPORTED daraldı (AÇIK (Rust'ta yok) 107 -> 6), EKSİK 0.
