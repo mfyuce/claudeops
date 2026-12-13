@@ -12,6 +12,13 @@ use cops_steward_core::tickctx::{close_ctx, CloseIo};
 use cops_steward_core::types::{Config, Question};
 use serde_json::{Map, Value};
 
+/// (ders satırları, kimlik durumları, ilerletme adayları)
+pub type CloseInputs<'a> = (
+    &'a [Lesson],
+    &'a [Map<String, Value>],
+    &'a [Map<String, Value>],
+);
+
 pub struct FileCloseIo<'a> {
     pub reader: &'a Reader,
     pub sid: &'a str,
@@ -55,7 +62,7 @@ pub fn read_close_ctx(
     cfg: &Config,
     settings: &cops_state::settings::Settings,
     now: f64,
-    inputs: (&[Lesson], &[Map<String, Value>], &[Map<String, Value>]),
+    inputs: CloseInputs<'_>,
 ) -> (NoWorkCtx, Vec<String>) {
     let reviewers: Vec<String> = post::reviewer_ids(settings).into_iter().collect();
     let mut io = FileCloseIo {

@@ -134,10 +134,7 @@ fn close_ctx_reads_questions_jobs_findings() {
     );
     put(
         &st.join("stewards/rev/findings.json"),
-        &format!(
-            r#"{{"f1":{{"project":"gamma","state":"approved","created_at":{}}}}}"#,
-            1.0
-        ),
+        r#"{"f1":{"project":"gamma","state":"approved","created_at":1.0}}"#,
     );
     let r = Reader::new(d.path());
     let settings = r.settings().unwrap();
@@ -172,7 +169,8 @@ fn lessons_and_advance_from_reviewer_dirs() {
     put(
         &st.join("stewards/rev/findings.json"),
         &format!(
-            r#"{{"f1":{{"project":"alfa","state":"exported","severity":"high","where":"a.rs","title":"t"}}}}"#
+            r#"{{"f1":{{"project":"alfa","state":"exported","severity":"high","where":"a.rs","title":"t","exported_to":"{}"}}}}"#,
+            proj.join("TODO.md").display()
         ),
     );
     let r = Reader::new(d.path());
