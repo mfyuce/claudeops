@@ -38,6 +38,7 @@ pub mod report;
 pub mod store;
 pub mod tbd;
 pub mod tick;
+pub mod todoscan;
 pub mod tour;
 #[rustfmt::skip]
 mod types_gen;

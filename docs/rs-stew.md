@@ -19,6 +19,17 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
+## Devir 12 Ara 2026 (rsstew, dalga 3; dal rs/stew)
+
+- **Biten (hepsi `cops-ep-steward`, anahtar `front_steward_post_local` KAPALI, Python paritesi, ayrıntı `docs/rs-ep-steward.md`):** C9 `review/where` (§24), C4 D+ `note` + `project/remove` (§26), `projdir::project_cwd/project_cli` çözücüsü (§27), C9 `review/export` (§28), `projdir::live_scan` gerçek tarama kapanışı (§29), `identity/transfer` (§30). `cops-steward-core` fmt-only `style:` commit'i `3e9c11f4`. C8a saf dilimlerinin tamamı (keepwarm, nowork, lessons, advance, quota, jobs1/2, tbd, compose) daha önce bitti.
+- **Kalan işler ve bağımlılıkları:**
+  - C9 koşucusu (`review/run|cancel|verify`, `disable|remove|only` çalışan işi iptal eder): C5b (oturum açma, rsprov) ve C6c (ucli alt süreci) gerekir.
+  - C4 ayar yazma ailesi (`config|quota|enable|review/exclude|identity/create|identity/remove`): C4 kapsamı DEĞİL, ayar yazma ailesi Rust'a geçince.
+  - C8 motoru: C8a saf çekirdek hazır; C8b gölge kip B3b (uzak önbellek) ve C7 (zamanlayıcı kalıbı) ister, C8c K1 onayı ister. Motor sınıfı uçlar (`directive|restart|stop|handover|brain|up|shutdown|tick|tour|cards/refresh|job/submit|register|ask|answer|project`, `idea/export`) C8'e kalır.
+  - C8a K1 (Python istisnası): TBD#488 onay satırı sahipten gelmeden BAŞLAMA; satırı ajan yazmaz.
+- **Bilinen sınırlar:** `reviews_root` Rust'ta `docs.dir()`, Python'da `STEWARD_DIR` (sembolik bağ yazımı farkı `review/export` metnini değiştirir); `cops-procscan` `usage::tests::cache_first_none_then_value_and_error_keeps_last_good` yük altında bir kez flaky; `identity/transfer` geri alma en iyi çaba, yalnız `files` kipinde sınandı.
+- **Kurallar:** `cargo fmt --all` koşma (`-p`/`rustfmt <dosya>`); `CARGO_TARGET_DIR=~/.cargo-target/rs-stew` + `CARGO_BUILD_JOBS=4`, iş bitince sil. Süren alt ajan/arka plan işim YOK.
+
 ## Durum ve devir (27 Kas 2026): BİRLEŞTİRMEYE HAZIR (kapsam: `steward.py` saf kararları); AÇIK maddeler aşağıda
 
 `parity/map.py --check` temiz (EKSİK 0). `steward.py` öğelerinde `AÇIK` kalmadı; bu "eşlik tamam" DEMEK DEĞİL: diğer
@@ -364,6 +375,41 @@ kendi önekini silip yazar; `fixtures/hand` `hand_cases.py`nin, oraya yazılmaz)
   `_sync_tbd_questions`, `_check_outcomes`, `_replay_journal`), `_fresh_note_project`, kilit ve kayıt, 5.-6. adım
   (uygulama, `_remember`, `_journal_done`, sonuç doğrulama, denetimler, özetler); `_has_question_of`in okuma hatası
   dalı (`True`: sorular girdi olarak gelir).
+
+- todoscan (`web_steward.py` ~4397-4860: `_TODO_DONE_RE`, `_TODO_OPEN_TAG_RE`, `_todo_line_tagged`, `_scan_todo`,
+  `_todo_owned_by_other`, `_oldest_open_of`, `_open_work_gated_of`, `_claim_check_of`) -> `src/todoscan.rs`: SAF çekirdek
+  `todo_line_tagged(ln, proj)`, `scan_todo_text(text, proj, shared, skip_cila) -> Option<(i64, i64)>`,
+  `oldest_open_text(text)`, `owned_by_other(proj, own_real, home, others)`, `gated_open_work(real, all, tbd)`,
+  `claim_check(notes, todo_text, done_text, pid_alive, gate_ahead)`. Yeni yardımcılar: `pyc::universal_newlines` (metin
+  kipi `\r\n`/`\r` -> `\n`; `pyc::readlines` bunu kullanır), `pyc::lower` (`str.lower`), `idletext::has_next_note`
+  (`_NEXT_NOTE_RE.search(notes)`, tüm notta). Sözleşme: `text` dosyanın `errors="replace"` ile çözülmüş HAM içeriğidir;
+  satırlar Python'un `for ln in f` okuması gibi yalnız `\n`de bölünür (`\r\n` ve tek `\r` önce `\n` olur; `\x0b \x0c
+  \x1c-\x1e \x85 U+2028 U+2029` BÖLMEZ, `pyc::splitlines` KULLANILMAZ), satır sonu satırda kalır. `shared` =
+  `owned_by_other` sonucu: paylaşılan dosyada yalnız bu projeye etiketli satırlar sayılır ve iki sayı da 0 ise `None`;
+  paylaşılmayanda kutulu satır (`[ ]/[~]/[x]`) ve açık sayı hiç yoksa kutusuz maddeler sayılır (isparta biçimi).
+  `owned_by_other`: `others` kayıt sırasıyla `(ad, çözülmüş realpath ya da "")`, `proj` kendisi atlanır, klasörü boş olan
+  atlanır; `home != own_real` ya da (`proj` adı diğerinden uzun ve onunla başlıyorsa) true. `gated_open_work`: `real` `None`
+  ya da > 0 ise aynen; aksi hâlde `cila = max(0, all - real)`, `cila` doluyken `tbd > 0` ise 0, değilse `cila` (`None` =
+  0). `claim_check`: notu boş/boşluk ise `[]`; `sıradaki:` kalıbı varsa bayat not uyarısı, PID/kapı iddiası varsa
+  `check_note_claims(.., tr=true)`; `pid_alive`/`gate_ahead` yalnız ilgili iddia varken çağrılır (vektör çağrı kaydını
+  da karşılaştırır). Desenler `OWNER_*_LINE_RE`nin Python metninden `pyc::py_regex` ile kurulur (`consts_gen`in `regex`
+  sürümü Python `\w`/`\s` ile ayrışır, KULLANILMADI). Taşınmayan (çağıranın işi): `_doc_path` (git ortak kökü, realpath,
+  kök içinde kalma), 2 MB (`TODO_MAX_BYTES`) sınırı, dosyayı açma ve bayt -> `str` çözme (`errors="replace"`;
+  `String::from_utf8_lossy` ile aynı kabul edilir, bozuk UTF-8 vektörü YOK), uzak/kayıtsız/klasörsüz proje = `None`/`""`/`[]`
+  (`p.host`, `projects.get`), `_cwd_resolver`, `_pid_alive`, `_gate_ahead` ve Python'daki `except Exception: -> []`
+  (`claim_check` saftır, hata vermez; G/Ç hatası çağıranda `[]`dır; `OSError` -> `None`/`""` aynı yerde). `gated_open_work`
+  Python'da `all`/`tbd`yi yalnız gerektiğinde okur; saf çekirdek üçünü de değer olarak alır (G/Ç yan etkisiz, çağıran
+  tembel de okuyabilir). Parite (`parity/c8a_todoscan.py`, `python3` ile; `-I` değil: `web_steward` içe aktarımı
+  kullanıcı site-paketindeki `websockets`i ister): GERÇEK işlevler, `_scan_todo`/`_oldest_open_of`/`_claim_check_of` için
+  yalıtılmış dizinde gerçek dosyalar (CRLF, tek CR, satır bölmeyen özel karakterler dahil), `_cwd_resolver` ve `_doc_path`ın
+  git çağrısı taklit edilir, üç yerleşim (`plain`, symlink'li `link`, aynı klasörlü `samecwd`/`samecwd_unrelated`);
+  elle kenarlar (`- [ ]`, `* [~]`, `4. [ ]`, `3) [x]`, `[X]`, kutusuz madde, `YAPILDI`/`✅`/`DONE` `\b` sınırları,
+  `OWNER_WAIT/OWNER_TODO` desenleri, `Fable cila`, `(rs-prov, ...)`, `(26 Kas, copsdev; kapı: cops)`, `İ`/`ı`/`Σ`/`ß`/
+  Unicode rakamlı proje adları, `٣.`), `test_steward_owner_todo`, `test_steward_symlinked_todo`, `test_cila_gate_nudge` ve
+  `test_steward_stale_note` sahneleri, tohumlu rastgele belgeler (3.000 + 2.000 etiket satırı + 1.500 not), 11.9 bin
+  vektör; dal kapsamı eksikse üretici kırmızı çıkar. Python hatası bulunmadı. Bilinen fark: `str.lower`, `\d` ve `isalnum`
+  Python 3.10 (Unicode 13) tablolarıyla, Rust tabloları daha yenidir (yalnız sonradan eklenen harf/rakamlarda ayrışır;
+  vektörde YOK). `map.py` eşleme bloğu bu turda yeniden üretilmedi.
 
 ## Açık davranışlar (Rust'ta yok)
 

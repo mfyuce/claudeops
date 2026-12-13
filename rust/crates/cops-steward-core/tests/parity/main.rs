@@ -33,5 +33,6 @@ mod report;
 mod store;
 mod tbd;
 mod tick;
+mod todoscan;
 mod tour;
 mod world;

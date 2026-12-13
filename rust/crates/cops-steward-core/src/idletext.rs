@@ -238,6 +238,13 @@ fn captures<'t>(re: &Fancy, line: &'t str) -> Option<fancy_regex::Captures<'t>> 
     re.as_ref()?.captures(line).ok().flatten()
 }
 
+/// Notta (tüm metinde, satır satır değil) `sıradaki:`/`next:` kalıbı var mı.
+///
+/// py: steward._NEXT_NOTE_RE
+pub fn has_next_note(notes: &str) -> bool {
+    ci_search(&NEXT_NOTE_RE, notes)
+}
+
 /// Notun `sıradaki:` işi TODO.md'de/DONE.md'de kapanmışsa o notun iş metni, yoksa "".
 ///
 /// py: stale_next_note
