@@ -251,6 +251,17 @@ fn register_term(table: &mut RouteTable, ctx: &RouteCtx) -> Option<Arc<cops_ep_t
                 Arc::new(cops_ep_term::write::WriteHook::new(term.clone(), path)),
             );
         }
+        // C2 ailesi: `POST /api/context` (pane'e `/context` yazar), AYRI anahtar, varsayılan KAPALI.
+        if ctx
+            .state_dir
+            .join(cops_ep_term::context::ACTIVATION_FILE)
+            .is_file()
+        {
+            table.post(
+                cops_ep_term::context::PATH,
+                Arc::new(cops_ep_term::context::ContextHook(term.clone())),
+            );
+        }
     }
     Some(term)
 }

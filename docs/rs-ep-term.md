@@ -483,3 +483,18 @@ yoklamalar 200 ms'lik normal ritimde). `interval`li (mirror) `/ws/term` hâlâ P
 - `exact:true` Python'da KALIR (`NO_EXACT_MATCH` ayrımı için çözüm türü gerekir).
 - Testler: `cops-procscan` birim (diyalog durumları, kayıt, transkript), `cops-ep-term/tests/write_tmux.rs` (gerçek tmux: maskeli pane `mask_blocked` ve pane'e hiçbir şey gitmez; temiz pane'e gider; açık diyalogda `question_open` TR/EN ve gitmez; `auto` key yolunda yok sayılır).
 - Doğrulanmadı: gerçek claude oturumunda `waitingFor` kaydıyla uçtan uca; canlı filoya karşı koşu yok.
+
+## `POST /api/context` Rust'ta (13 Ara, rstmux20261213) ve B2b/C2 canlı ölçümü
+
+**Kod:** `cops-ep-term/src/context.rs` (`ContextHook`, `do_context`), `Probe::busy` (varsayılan `None`; üretimde `SysProbe` son 8 satırda `busy_status_pattern`), kayıt `copsd/src/routes.rs` `register_term`. Anahtar: durum dizininde `front_context_local` (VARSAYILAN KAPALI; açılışta/SIGHUP'ta bakılır; çok kullanıcıda kaydedilmez). Geri dönüş: dosyayı sil + front restart/SIGHUP. Yetki `usage.read` (`cops-auth` tablosunda zaten var; vekil kapısı).
+
+**Python eşlemesi (`web._context`, sıra aynı):** `name` boş 400 `name_required`; `not_running`/`ambiguous_name` (HTTP 200, `find_for_action_with`); sonra `ok:true, available:false, reason`: `unsupported` (claude dışı), `no_tmux`, `busy`, `masked`, `mask_unknown` (TBD#367, `pane_is_masked_input` `None`), `send_failed` (`MaskGuard::RefuseMasked` gönderime en yakın ikinci yoklama), `parse_failed`; başarı `available:true, entries[{label,percent,detail}]`. 2 sn bekleme `spawn_blocking`te (Tokio çalışanı tutulmaz). Python'a BIRAKILAN: gövde nesne değil/bozuk, uzak `host`, `name` metin değil, imzalı iletim başlığı.
+
+**Bilinçli fark:** `busy` ölçümü Python'un 2 sn önbelleği olmadan taze yapılır (tek atımlık kullanıcı eylemi; daha güvenli yön). `send_failed` yalnız kod incelemesiyle kapsanır (gerçek tmux'ta tetiklenemez). `host` yerel ise uç Python'daki gibi hiçbir durum belgesine yazmaz.
+
+**Testler:** `tests/context_parity.rs` Y6 kuru koşu: aynı senaryo Python `_context` (sabitlenmiş yoklamalar, gerçek yalıtılmış tmux) ve Rust, 11 senaryo (ok tr/en, not_running tr/en, unsupported, no_tmux, busy, not_busy, masked, mask_unknown, parse_failed): JSON eşit + pane ekranı eşit. `context::tests::body_rules_match_python` gövde kuralları. Kapı: fmt, clippy `-D warnings` (`cops-ep-term`, `copsd`), `cops-ep-term` + `copsd` testleri temiz (ayrı hedef dizin `~/.cargo-target/rs-tmux`).
+
+**C3 notu:** `/api/context` `/ws` uyandırmaz (Python `_json`); C3 hariç listesine eklenmesi hâlâ açık (rsstate bulgusu, bu uç Rust'ta ek uyandırma yapmaz).
+
+### B2b ve C2'nin canlıda olup olmadığı (ölçüm, 13 Ara 20:5x)
+Ölçüm: `journalctl --user -u claudeops-front --since 20:28` (front restart 20:28:31, canlı ikili `copsd-ent` 19:43:03 kurulum) "yerel uç açık" satırları: `GET /ws/term`, `POST /api/ws-ticket`, `GET /api/term/output|history|chat`, `POST /api/term/input|key|raw|resize|set-mode` HEPSİ kayıtlı. Durum dizininde bu aileler için ayrı anahtar dosyası YOK (`front_force_proxy` ya da yalnız çok kullanıcı kipi kapatır; `front_*` listesi: force_proxy, hosts_local, poller_owner, poller_shadow, registry_write, status_local). Sonuç: **B2b (ws-ticket + `/ws/term` yerel dal) ve C2 yazma uçları CANLI**; `/api/context`ın önkoşulu (C2 yazma yolu canlı) SAĞLANIYOR. Doğrulanmadı: bu oturumda gerçek bir WS el sıkışması/yazma denenmedi (panel token'ı okunmadı, canlı pane'lere yazılmadı). Canlı `copsd-ent` `/api/context` kodundan ESKİ: açmadan önce `copsd`+`copsd-ent` yeniden derlenip kurulmalı (ders: `rs-ep-status.md` §17), sonra `front_context_local` + front restart.
