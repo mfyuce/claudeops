@@ -114,11 +114,11 @@ impl LiveFacts {
         out
     }
 
+    #[allow(clippy::field_reassign_with_default)]
     fn one(&self, s: &Session, now: f64) -> LocalFacts {
         let live = self.live(now);
         let cli = Cli::parse(&s.cli);
         let sid = s.sid.as_deref();
-        #[allow(clippy::field_reassign_with_default)]
         let mut f = LocalFacts::default();
         f.last_assistant = live
             .last_exchange(cli, &s.cwd, sid)
