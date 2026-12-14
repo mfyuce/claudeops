@@ -168,7 +168,7 @@ fn new_chat_source(c: &Ctx, name: &str) -> Result<Option<Src>, std::io::Error> {
     )))
 }
 
-fn known(c: &Ctx) -> Result<std::collections::HashSet<String>, std::io::Error> {
+pub(crate) fn known(c: &Ctx) -> Result<std::collections::HashSet<String>, std::io::Error> {
     let running: Vec<(String, String)> = c
         .running
         .iter()
@@ -177,7 +177,7 @@ fn known(c: &Ctx) -> Result<std::collections::HashSet<String>, std::io::Error> {
     known_names(c.docs, &running)
 }
 
-fn spawn_kv(pairs: Vec<(&str, String)>) -> Call {
+pub(crate) fn spawn_kv(pairs: Vec<(&str, String)>) -> Call {
     Call::Spawn(pairs.into_iter().map(|(k, v)| (k.to_string(), v)).collect())
 }
 

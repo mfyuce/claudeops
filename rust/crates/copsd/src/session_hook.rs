@@ -22,7 +22,9 @@
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_session::real_host::{Hooks as HostHooks, ProcfsScan, RealHost, Spawner};
-use cops_ep_session::{Call, Ctx, Host, Proc, ResumeEnv, Resumed, SaveEnv, Saved, SavedAt};
+use cops_ep_session::{
+    Asked, Call, Ctx, DiagEnv, Host, Proc, ResumeEnv, Resumed, SaveEnv, Saved, SavedAt,
+};
 use cops_providers::hooks::Hooks as SpawnHooks;
 use cops_providers::real::docs::StateDocStore;
 use cops_providers::real::launch::SystemClock;
@@ -50,6 +52,9 @@ pub const RESUME_PATH: &str = "/api/snapshot/resume";
 /// Durum dizininde bu dosya varsa `POST /api/snapshot/save` (W92) Rust'ta ([`SnapshotSaveHook`]).
 pub const SAVE_ACTIVATION_FILE: &str = "front_snapshot_save";
 pub const SAVE_PATH: &str = "/api/snapshot/save";
+/// Durum dizininde bu dosya varsa `POST /api/diag/ask` (W76) Rust'ta ([`DiagAskHook`]).
+pub const DIAG_ASK_ACTIVATION_FILE: &str = "front_diag_ask";
+pub const DIAG_ASK_PATH: &str = "/api/diag/ask";
 pub const START_PATH: &str = "/api/start";
 pub const NEW_CHAT_PATH: &str = "/api/new-chat";
 pub const ADOPT_PATH: &str = "/api/adopt";
@@ -85,6 +90,8 @@ pub struct SessionHook {
     resume: bool,
     /// W92 snapshot save (kendi etkinleştirme dosyası; oturum AÇMAZ: K14 oturum MCP'si kuralı geçerli değil).
     save: bool,
+    /// W76 diag ask (kendi etkinleştirme dosyası; oturum AÇAR: K14 kuralı geçerli).
+    diag_ask: bool,
 }
 
 struct Inner {
@@ -100,6 +107,8 @@ struct Inner {
     new_chat: Mutex<()>,
     /// K14 oturum MCP fabrikası (enterprise `notes`); her açılışta çağrılır.
     session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
+    /// Süreç açılış anı (`/api/diag/ask` istemindeki "web sunucu uptime"; Python `_WEB_PROC_START_MONO`).
+    started: std::time::Instant,
 }
 
 /// C5b etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (`block` = kurulamama nedeni).
@@ -128,6 +137,18 @@ fn resume_enabled(state_dir: &Path, block: Option<&str>) -> bool {
     true
 }
 
+/// W76 etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (diag ask oturum AÇAR: K14 kuralı aynı).
+fn diag_ask_enabled(state_dir: &Path, block: Option<&str>) -> bool {
+    if !state_dir.join(DIAG_ASK_ACTIVATION_FILE).is_file() {
+        return false;
+    }
+    if let Some(why) = block {
+        eprintln!("copsd: /api/diag/ask Python'da: oturum MCP'si (K14) Rust'ta kurulamadı: {why}");
+        return false;
+    }
+    true
+}
+
 impl SessionHook {
     /// `None` = hiçbir uç kaydedilmemeli (iki dosya da yok ya da ön koşul eksik; neden stderr'e).
     pub fn new(ctx: &RouteCtx) -> Option<SessionHook> {
@@ -135,7 +156,8 @@ impl SessionHook {
         let close = ctx.state_dir.join(CLOSE_ACTIVATION_FILE).is_file();
         let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let save = ctx.state_dir.join(SAVE_ACTIVATION_FILE).is_file();
-        if !open && !close && !resume && !save {
+        let diag_ask = diag_ask_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
+        if !open && !close && !resume && !save && !diag_ask {
             return None;
         }
         let refuse = |why: &str| {
@@ -193,11 +215,20 @@ impl SessionHook {
                 wake: ctx.wake.clone(),
                 new_chat: Mutex::new(()),
                 session_mcp: ctx.session_mcp.clone(),
+                started: std::time::Instant::now(),
             }),
             open,
             close,
             resume,
             save,
+            diag_ask,
+        })
+    }
+
+    /// W76 kancası (`POST /api/diag/ask`); etkin değilse `None`. Oturum kancasının `Inner`ını paylaşır.
+    pub fn diag_ask_hook(&self) -> Option<DiagAskHook> {
+        self.diag_ask.then(|| DiagAskHook {
+            inner: self.inner.clone(),
         })
     }
 
@@ -934,6 +965,126 @@ impl RouteHook for SnapshotSaveHook {
     }
 
     // `/api/snapshot/save` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
+}
+
+/// Gerçek [`DiagEnv`] (W76): Python `_diag_status`ın `/api/diag/ask` isteminde kullanılan DÖRT alanı + `diag_log_tail(10)`.
+/// Fark (bilinçli): `web_pid`/`uptime` Python süreci değil bu süreç (copsd, panelin dış kapısı) için; başka hiçbir alan etkilenmez.
+struct RealDiag<'a> {
+    inner: &'a Inner,
+}
+
+impl RealDiag<'_> {
+    fn scan_config(&self) -> cops_procscan::Config {
+        scan_config(self.inner.rt.paths())
+    }
+}
+
+impl DiagEnv for RealDiag<'_> {
+    fn repo_dir(&self) -> String {
+        self.inner.rt.paths().repo_dir.clone()
+    }
+    fn web_pid(&self) -> i64 {
+        i64::from(std::process::id())
+    }
+    fn web_uptime_seconds(&self) -> i64 {
+        self.inner.started.elapsed().as_secs_f64().round_ties_even() as i64
+    }
+    /// `_find_gnome_terminal_server` (yalnız kendi süreçlerimiz, pid sırasıyla) + `round(now - create_time)`.
+    fn gnome_terminal(&self) -> Option<(i64, i64)> {
+        let cfg = self.scan_config();
+        let procs = cops_procscan::procfs::ProcFs::new(&cfg.proc_root, cfg.uid);
+        let probe = cops_procscan::status::Probe::new(&cfg);
+        let gt = procs.own_processes().into_iter().find(|p| {
+            p.cmdline()
+                .iter()
+                .any(|a| a.contains("gnome-terminal-server"))
+        })?;
+        let up = (now_secs() - probe.started_at(gt.pid())?).round_ties_even() as i64;
+        Some((i64::from(gt.pid()), up))
+    }
+    /// tmux-backed ama hiçbir terminal istemcisi bağlı olmayan oturumlar; sayısı bilinmeyen (`Err`) "penceresiz" sayılmaz;
+    /// tarama düşerse (Python `windowless=None`) boş (istemde satır yok).
+    fn windowless(&self) -> Vec<String> {
+        let cfg = self.scan_config();
+        let scan = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip);
+        if scan.diag.proc_root_error.is_some() {
+            return Vec::new();
+        }
+        let probe = cops_procscan::status::Probe::new(&cfg);
+        scan.sessions
+            .iter()
+            .filter(|s| probe.is_tmux_backed(s.pid))
+            .filter(|s| matches!(self.inner.tmux.client_count(&s.name), Ok(0)))
+            .map(|s| s.name.clone())
+            .collect()
+    }
+    fn diag_tail(&self, n: usize) -> Vec<String> {
+        cops_ep_state::diag::diag_log_tail(Path::new(self.inner.rt.diag.path()), n)
+    }
+}
+
+/// `None` = Python'a bırak (hiçbir yan etki yapılmadı).
+fn diag_ask_run(inner: &Inner, body: &Json) -> Option<(u16, Json)> {
+    let lang = if body.get("lang").and_then(Json::as_str) == Some("en") {
+        "en"
+    } else {
+        "tr"
+    };
+    let mut out: Option<Json> = None;
+    inner.with_ctx(lang, &mut |ctx, host| {
+        let plan = {
+            // ad üretimi + instance kaydı tek adım (Python `_diag_ask` kilitsizdir; burada new-chat ile aynı kilit)
+            let _g = inner.new_chat.lock().unwrap_or_else(|e| e.into_inner());
+            cops_ep_session::plan_diag_ask(ctx, &RealDiag { inner }, body)
+        };
+        out = match plan {
+            Asked::Plan(p) => Some(cops_ep_session::apply_diag_ask(host, lang, &p).reply),
+            Asked::Defer(why) => {
+                eprintln!("copsd: /api/diag/ask Python'da: {why}");
+                None
+            }
+        };
+    });
+    out.map(|r| (200, r))
+}
+
+/// `POST /api/diag/ask` (W76, `docs/rs-ep-session.md` §15). Açılış 25-35 sn `spawn_blocking`te bekler (Python'da da aynı).
+pub struct DiagAskHook {
+    inner: Arc<Inner>,
+}
+
+impl RouteHook for DiagAskHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && view.path == DIAG_ASK_PATH).then_some(MAX_JSON_BODY_BYTES)
+    }
+
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal") })
+    }
+
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            let parsed = match parse_json_body(req.body) {
+                Ok(p) => p,
+                Err(r) => return r,
+            };
+            // `/api/diag/ask` Python'da host-routed DEĞİL (`web_hosts.HOST_ROUTED_PATHS` dışı): gövdedeki `host` yok sayılır.
+            let inner = self.inner.clone();
+            let (status, body) = tokio::task::spawn_blocking(move || diag_ask_run(&inner, &parsed))
+                .await
+                .ok()??;
+            if body.get("ok").is_some_and(Json::truthy) {
+                self.inner.wake.wake();
+            }
+            Some(json_reply(status, &body))
+        })
+    }
+
+    // `/api/diag/ask` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
 }
 
 #[cfg(test)]

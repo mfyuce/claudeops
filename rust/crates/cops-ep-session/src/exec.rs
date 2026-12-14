@@ -305,10 +305,19 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
     }
 }
 
-/// new-chat (Python `_new_chat`): `lock` -> `spawn` -> `wait_stable` (güven diyaloğu, erken ölüm izleme, kota `release` YOK) -> `unlock`.
-/// Kilit alınamadı ya da spawn reddedildi/patladı: instance kaydı geri alınır (`forget_instance`); açılmadı (`wait_stable` false):
-/// `newchat_start_failed`, kayıt KALIR (Geçmiş sekmesinden "Devam ettir").
-pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Applied {
+/// new-chat ile `/api/diag/ask` ortak "kilitli yeniden aç" gövdesinin başarısızlık politikası (Python iki işlevde farklı `except` kolları).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reopen {
+    /// `_new_chat`: kilit alınamadı / spawn reddedildi / spawn patladı = instance kaydı geri alınır.
+    NewChat,
+    /// `_diag_ask`: yalnız spawn reddi (`ValueError`) kaydı geri alır; kilit zaman aşımında kayıt KALIR, yakalanmayan istisna
+    /// (`OSError`...) Python'da 500'dür (Rust yanıt gövdesi `ok:false`, kayıt kalır).
+    Diag,
+}
+
+/// `lock` -> `spawn` -> `wait_stable` (güven diyaloğu, erken ölüm izleme, kota `release` YOK) -> `unlock`; açılmadıysa `newchat_start_failed`
+/// ve instance kaydı KALIR (Geçmiş sekmesinden "Devam ettir").
+fn reopen(h: &dyn Host, lang: &str, plan: &Plan, policy: Reopen) -> Applied {
     let Some(a) = spawn_args(plan) else {
         return Applied {
             reply: plan.reply.clone(),
@@ -316,17 +325,26 @@ pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Appl
     };
     let name = pair(a, "name");
     if let Err(m) = h.lock(LOCK_SECS) {
-        h.forget_instance(name);
+        if policy == Reopen::NewChat {
+            h.forget_instance(name);
+        }
         return Applied { reply: fail(&m) };
     }
     let kind = match h.spawn(a) {
         Ok(k) => k,
         Err(e) => {
             h.unlock();
-            h.forget_instance(name);
             let reply = match e {
-                SpawnErr::Refused(j) => j,
-                SpawnErr::Other(m) => fail(&m),
+                SpawnErr::Refused(j) => {
+                    h.forget_instance(name);
+                    j
+                }
+                SpawnErr::Other(m) => {
+                    if policy == Reopen::NewChat {
+                        h.forget_instance(name);
+                    }
+                    fail(&m)
+                }
             };
             return Applied { reply };
         }
@@ -345,6 +363,30 @@ pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Appl
     Applied {
         reply: kind_reply_named(&plan.reply, &kind),
     }
+}
+
+/// new-chat (Python `_new_chat`): bkz. [`reopen`]; kilit alınamadı ya da spawn reddedildi/patladı: instance kaydı geri alınır
+/// (`forget_instance`).
+pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Applied {
+    reopen(h, lang, plan, Reopen::NewChat)
+}
+
+/// `/api/diag/ask` (Python `_diag_ask`): [`reopen`] + başarıda `diag_log("ask", name=, cli=)`. Kilit zaman aşımında kayıt KALIR
+/// (Python `except TimeoutError` kaydı silmez); spawn reddinde (`ValueError`) kayıt silinir.
+pub fn apply_diag_ask(h: &dyn Host, lang: &str, plan: &Plan) -> Applied {
+    let applied = reopen(h, lang, plan, Reopen::Diag);
+    if applied.reply.get("ok").is_some_and(Json::truthy) {
+        if let Some(a) = spawn_args(plan) {
+            h.diag(
+                "ask",
+                vec![
+                    ("name", serde_json::Value::from(pair(a, "name"))),
+                    ("cli", serde_json::Value::from(pair(a, "cli"))),
+                ],
+            );
+        }
+    }
+    applied
 }
 
 /// `plan.reply` aynen, yalnız `kind` spawn'dan.

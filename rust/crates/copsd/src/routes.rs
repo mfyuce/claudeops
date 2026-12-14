@@ -743,6 +743,14 @@ fn register_session(table: &mut RouteTable, ctx: &RouteCtx) {
         table.post(crate::session_hook::RESUME_PATH, Arc::new(r));
         eprintln!("copsd: {} (W99) Rust'ta", crate::session_hook::RESUME_PATH);
     }
+    // W76: `POST /api/diag/ask` (ayrı etkinleştirme dosyası `front_diag_ask`)
+    if let Some(r) = h.diag_ask_hook() {
+        table.post(crate::session_hook::DIAG_ASK_PATH, Arc::new(r));
+        eprintln!(
+            "copsd: {} (W76) Rust'ta",
+            crate::session_hook::DIAG_ASK_PATH
+        );
+    }
     // W92: `POST /api/snapshot/save` (ayrı etkinleştirme dosyası `front_snapshot_save`; oturum açmaz)
     if let Some(r) = h.save_hook() {
         table.post(crate::session_hook::SAVE_PATH, Arc::new(r));
