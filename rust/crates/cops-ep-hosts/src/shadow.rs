@@ -115,6 +115,11 @@ pub struct Shadow {
 }
 
 impl Shadow {
+    /// `/api/hosts` okuyucusu için önbellek/tier sahibi.
+    pub fn federation(&self) -> &Federation {
+        &self.fed
+    }
+
     /// Tokio çalışma zamanı içinde çağrılmalı (görevler yaratır).
     pub fn start(hosts: Arc<dyn HostsSource>) -> Shadow {
         Self::start_with(Arc::new(ReadOnlySource(hosts)), false)
