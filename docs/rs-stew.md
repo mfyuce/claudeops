@@ -28,7 +28,7 @@ hosts, proc, prov, prov-g9-wip, prov-merge, remote, rev, small-4ara, state, stew
 Ad eşleşmesi "TAMAM" ölçütüdür: her satırın gerçekten Python ile bayt eşit olduğunu GÖSTERMEZ (o kanıt ilgili `*_golden.py`/`*_parity.rs`te, dilim başına
 yazılı); eşleşme yok ve yönlendirme dışıysa "YOK". `origin/main` rs/stew'in `6a9fe46a` (dilim 38) dahil dilimlerini içerir; `3df110ac` (dilim 39) main'de DEĞİL.
 
-**Özet.** TAMAM 229, KISMİ 73, YOK 47, KD 25, PORT 19, RED 4, DALDA 3. Durumlar: `TAMAM` Rust'ta karşılığı var (ad eşleşmesi);
+**Özet.** TAMAM 237, KISMİ 70, YOK 42, KD 25, PORT 19, RED 4, DALDA 3. Durumlar: `TAMAM` Rust'ta karşılığı var (ad eşleşmesi);
 `KISMİ` bir kolu/ucu eksik; `PORT` karar Rust'ta, dış dünya `trait` kapısı (gerçek bağ copsdev); `RED` bilinçli RED (Python yapar); `YOK` Rust'ta karşılığı yok;
 `DALDA` yalnız başka `rs/*` dalında; `KD` kapsam dışı (test/panel/süreç belleği).
 
@@ -38,9 +38,9 @@ yazılı); eşleşme yok ve yönlendirme dışıysa "YOK". `origin/main` rs/stew
 |---|---|---|---|
 | Değnekçi döngüsü (tur) | `tick_once`, `_tick_round_inner`, `_loop`, `start_loop` | `tickloop.rs` `live_tick` (gölge -> `observe` -> `apply`), `engine.rs` bayrak/kilit/`precheck`, `bin/cops-stewardd.rs` (`--own-engine`, `--apply`, `--interval`) | TAMAM (karar+uygulama); tek-süreç döngü ve `apply` gerçek bağı KAPALI/`UNBOUND`: B1 |
 | Tick ön adımları | `_maintain_owned/_manual_*`, `_sync_tbd_questions`, `_check_outcomes`, `_replay_journal` | `tickprep.rs`, `engine.rs::precheck` | TAMAM (`tickloop.rs` başlık yorumu "HENÜZ yok" BAYATTI, düzeltildi) |
-| Tick yan adımları | `_passive_scan_inner`, `_shutdown_tick_inner`, `_persist_retry_step`, `card_tick` | yalnız karar (`tickctx.rs`) ya da `precheck` reddi | YOK: G1, G2, G3 |
+| Tick yan adımları | `_passive_scan_inner`, `_shutdown_tick_inner`, `_persist_retry_step`, `card_tick` | `passive_scan`+`shutdown_tick`+`shutdown_blockers`: `tickside.rs` (dilim 40, kütüphane; `tick_round`/`tickloop`a BAĞLI DEĞİL, anahtar KAPALI); `persist_retry_step`, `card_tick` YOK | KISMİ: G1 kütüphane TAMAM (bağ: B6), G2, G3 YOK |
 | İş döngüsü (varaka) | `jobs_fast_step`, `_jobs_loop`, `_poll_job`, `_kick_delivery` | `jobpoll.rs` (`jobs_tick`, `_kick_delivery` kararı), `varaka_http.rs` (`https`), `jobport.rs` | TAMAM; ayrı hızlı iş parçacığı copsd/stewardd tarafı: B1 |
-| Kota | `steward_quota`, `quota_tick`, `_quota_*`, `_shutdown_*` | `quotaguard.rs` (durum makinesi, `QuotaPorts`), `cops-ep-steward::quota` (GET) | TAMAM; kapatma tick'i + `/shutdown` + `POST /quota` YOK: G1, G7; kullanım okuma/`shutdown_start` bağı: B3 |
+| Kota | `steward_quota`, `quota_tick`, `_quota_*`, `_shutdown_*` | `quotaguard.rs` (durum makinesi, `QuotaPorts`), `cops-ep-steward::quota` (GET), kapatma tick'i `tickside.rs` | TAMAM; `http_shutdown` (`shutdown_start` hariç durum kolu) ve `/shutdown` + `POST /quota` uçları YOK: G7; kullanım okuma/`shutdown_start` bağı: B3 |
 | Kartlar | `refresh_card`, `refresh_due_cards`, `summarize_card`, `card_tick`, `http_cards*` | okuma yanı: `cards.rs`, `tododoc::remote_raw_card`, `ep-steward` `GET /card`; YAZMA/özet işi YOK | KISMİ: G2 |
 | ntfy | `_notify`, `notify_phone`, `/q/` sayfası | `ntfy.rs` (başlık/konu/istek), `ticktail.rs`/`audit.rs` çağıranları; `/q/<id>` sayfası YOK (kapatma kararı: `4f4d0ca4` Python'da `/q/` bağlantısı KALKTI) | TAMAM (gönderici); `/q/` sayfası ve cevap formu YOK: G4 |
 | Direktif teslimi | `_give_directive(_impl)`, `_send`, `_send_verified`, `_wake_gate`, `_dialog_refusal`, `_todo_record_directive`, `qa_log` | `realfx/directive.rs`, `sendfx.rs`, `delivery.rs`, `wake.rs`, `localsess.rs`, `tododoc.rs`, `cops-ep-steward::qalog` | TAMAM (yerel, `verify` + `qa` dahil, dilim 29-39); uzak kol RED; HTTP direktif girişi YOK: G5, G6 |
@@ -54,7 +54,7 @@ yazılı); eşleşme yok ve yönlendirme dışıysa "YOK". `origin/main` rs/stew
 
 Sıra, "motor gerçek tick'i tek başına koşabilsin" hedefine göre: önce tick içindeki yan adımlar, sonra uçlar. Her madde `cops steward` sahibine bildirildi.
 
-1. **G1: tick yan adımları.** `_passive_scan_inner` (+ `bg_shells`/`bg_shell_running`/`long_bg_shells`/`_shell_command`: claude çocuk süreçlerinden Bash kabuğu tespiti, yalnız `/proc`), `_shutdown_tick_inner` + `_shutdown_blockers` + `_quota_skip_waiting` + `http_shutdown`. Karar işlevleri `tickctx.rs`te; tespit ve uygulama YOK.
+1. **G1: tick yan adımları. KÜTÜPHANE TAMAM (dilim 40, `tickside.rs`).** `passive_scan`, `shutdown_tick`, `shutdown_blockers`, `quota_skip_waiting`, `shell_command`/`bg_shells`/`bg_shell_running`/`long_bg_shells` (`ProcTree`: gerçek `ProcFsTree` = `/proc` + `cops-procscan::ProcFs` yalnız kendi uid'i; testte sahte), Python kehanetli parite (`parity/tickside_golden.py`: 9 `_shell_command` + 4 `bg_shells` + 4 `long_bg_shells` + 10 pasif tarama + 30 kapatma tick'i + 3 kota atlama durumu; dosya içeriği bayt eşit, `ProcFsTree` için sahte `/proc` testi). KALAN: `tick_round`/`tickloop` bağı (B6: `passive_scan`/`shutdown_tick` çağrısı, `views`/`pids`/`jobs` besleme, `find_sessions` pid haritası), `http_shutdown` durum kolu ve `POST /shutdown` (G7). Anahtar KAPALI.
 2. **G2: kart yenileme işi.** `summarize_card`, `refresh_card`, `refresh_due_cards`, `_refresh_remote_cards`, `_run_cards_job`, `card_tick`, `oneshot_cwd`, `http_cards`, `http_cards_refresh` (tek seferlik headless model çağrısı; `provider.oneshot` Rust eşi rs/prov `io_providers` ile birlikte düşünülmeli). Okuma yanı hazır.
 3. **G3: sahip cevabının kalıcılığı.** `_persist_owner_answer`, `_persist_if_due`, `_persist_queue`, `_persist_retryable`, `_persist_retry_step(_inner)`, `_persist_failed_notify`: cevap proje dosyasına (yerel/uzak) yazılır, uzak geçici hatada `state.persist_retry` kuyruğu. Şimdi Rust yalnız `persist_retry` doluyken tick'i REDDEDER (`engine.rs`). `/api/steward/answer` işleyicisi de YOK.
 4. **G4: soru/cevap girişi.** `http_ask`, `http_answer`, `http_question_page` (`/q/<id>` GET+POST), `_find_question_any`, `_brain_ask_answer`, `_claim_ask_gate`, `_record_brain_denied`, `_job_red_feedback`, `_job_red_seen`, `_job_kinds_list`. Çekirdek kararlar (`ask.rs`, `gates`) hazır; uygulama ve uçlar YOK.
@@ -79,6 +79,7 @@ Hiçbiri canlıda DEĞİL; anahtarlar KAPALI. Sıra önerisi: B1 -> B2 -> B3 -> 
 - **B3: dış dünya portları.** `RemoteIo` (`rows`, `status_fresh`, `status_any`, `get_raw`, `post_raw`, `blocked`, `note_transport`; host vekili `cops-hosts`), `QuotaPorts` (kullanım okuma, `shutdown_start`, ayar yazma), `audit::set_usage_provider` (`cops-ep-status::ModelUsage`), `orphan_summary` kaynağı (orphan_watch periodic.db'ye geçtiyse `periodic_state.json` eski), stewardd `hosts[]` tazeliği, uzak `session_facts` zenginleştirmesi.
 - **B4: HTTP.** `ep-steward` GET (`StewardHook`, kayıtlı) + POST D sınıfı (`StewardPostHook`, `front_steward_post_local` dosyası; çok kullanıcıda Python). G7 uçları yazıldıkça aynı kancaya eklenir. Geri dönüş `front_force_proxy` + SIGHUP.
 - **B5: çağıran girdileri.** `idea_export` için `cwd_of` (`_project_cwd`), `observe` (`steward_config.mode`), `stamp` (yerel `%Y-%m-%d`); `append_qa` için `now` (gerçek saat); `StoreWriter` tek yazım yolu (`.lock` flock, Python ile aynı).
+- **B6: G1 bağı (dilim 40).** `tickside::passive_scan(&SideCtx, views, &mut SidePorts)` kapalı kimliklerde (`tickctx` `passive_prepare` + `passive_scan` sırası), `shutdown_tick(&SideCtx, ShutdownIn, &mut dyn ProcTree, &mut SidePorts)` her kimlikte tick başında; `SidePorts.apply` = `apply::apply` + `RealEffects` kapanışı, `notify` = ntfy, `status_changed` = panel yenileme, `diag` = diag günlüğü; `ProcFsTree::from_procscan(&cops_procscan::Config::from_env())`; `ShutdownIn.pids` = `find_sessions` ad->pid haritası (`Err` = tarama düştü), `jobs` = `reader.jobs(sid)`, `blueprint_of` = instance kaydı. Kimlik başına bellek kilidi ve `python_gate` çağıranda. Durum yazımı `commit_plan` (karşılaştır-ve-yaz): planlama sırasında state başkasınca değişirse pasif tarama `{ok:false}` döner (Python tek kilit bölgesi; sonuçta aynı dosya).
 - **Birleşme durumu:** `origin/main` rs/stew `6a9fe46a` (dilim 38) dahil; dilim 39 `3df110ac` birleştirilecek. Bu denetim commit'i sonrası güncel uç: bkz "copsdev'e hazır" satırı.
 
 ### Python öğesi tablosu (`web_steward.py`, 400 satır)
@@ -309,16 +310,16 @@ Hiçbiri canlıda DEĞİL; anahtarlar KAPALI. Sıra önerisi: B1 -> B2 -> B3 -> 
 | `tick_once` (5142, 8s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:jobpoll.rs, rust/crates/steward-engine:tickloop.rs |  |
 | `_tick_once_inner` (5152, 208s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:storewrite.rs |  |
 | `passive_scan` (5362, 9s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
-| `_passive_scan_inner` (5373, 31s) | YOK | core tickctx.rs (`passive_scan` saf karar) | pasif tarama + arka plan kabuğu tespiti (süreç ağacı) Rust'ta YOK: G1 |
+| `_passive_scan_inner` (5373, 31s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `passive_scan` (plan_markers + `ports.apply` + `remember` + `passive_scan` olayı); tick_round bağı B6 |
 | `shutdown_start` (5408, 31s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
-| `_shell_command` (5447, 6s) | YOK | core tickctx.rs (`passive_scan` saf karar) | pasif tarama + arka plan kabuğu tespiti (süreç ağacı) Rust'ta YOK: G1 |
-| `bg_shells` (5455, 21s) | YOK | core tickctx.rs (`passive_scan` saf karar) | pasif tarama + arka plan kabuğu tespiti (süreç ağacı) Rust'ta YOK: G1 |
-| `bg_shell_running` (5478, 5s) | YOK | core tickctx.rs (`passive_scan` saf karar) | pasif tarama + arka plan kabuğu tespiti (süreç ağacı) Rust'ta YOK: G1 |
-| `long_bg_shells` (5485, 13s) | YOK | core tickctx.rs (`passive_scan` saf karar) | pasif tarama + arka plan kabuğu tespiti (süreç ağacı) Rust'ta YOK: G1 |
-| `_shutdown_blockers` (5500, 26s) | KISMİ | quotaguard.rs (kota durum makinesi), tickctx.rs (`shutdown_tick` karar) | kota kapatma durum makinesi TAMAM (dilim 31); kapatma tick'i (`_shutdown_tick_inner`, `_shutdown_blockers` bg kabuk bağımlı) ve `/shutdown` ucu YOK: G1 |
+| `_shell_command` (5447, 6s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `shell_command` |
+| `bg_shells` (5455, 21s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `bg_shells` + `ProcTree` (gerçek `ProcFsTree` = `cops-procscan::ProcFs`, yalnız kendi uid'i) |
+| `bg_shell_running` (5478, 5s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40 |
+| `long_bg_shells` (5485, 13s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40 |
+| `_shutdown_blockers` (5500, 26s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `shutdown_blockers` (açık varaka işi + yerel bg kabuk) |
 | `shutdown_tick` (5528, 7s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
-| `_shutdown_tick_inner` (5537, 52s) | KISMİ | quotaguard.rs (kota durum makinesi), tickctx.rs (`shutdown_tick` karar) | kota kapatma durum makinesi TAMAM (dilim 31); kapatma tick'i (`_shutdown_tick_inner`, `_shutdown_blockers` bg kabuk bağımlı) ve `/shutdown` ucu YOK: G1 |
-| `http_shutdown` (5591, 10s) | KISMİ | quotaguard.rs (kota durum makinesi), tickctx.rs (`shutdown_tick` karar) | kota kapatma durum makinesi TAMAM (dilim 31); kapatma tick'i (`_shutdown_tick_inner`, `_shutdown_blockers` bg kabuk bağımlı) ve `/shutdown` ucu YOK: G1 |
+| `_shutdown_tick_inner` (5537, 52s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `shutdown_tick` (iptal dalı, plan_shutdown, eylemler, `left_paused`, AÇIK kalan ntfy); tick_round bağı B6 |
+| `http_shutdown` (5591, 10s) | KISMİ | tickside.rs (durum kolu verisi: state `shutdown`) | `POST /shutdown` ucu ve `shutdown_start` kolu YOK: G7 |
 | `quota_config` (5614, 3s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
 | `quota_read_usage` (5619, 24s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
 | `quota_blocking` (5645, 4s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:worldx.rs |  |
@@ -327,7 +328,7 @@ Hiçbiri canlıda DEĞİL; anahtarlar KAPALI. Sıra önerisi: B1 -> B2 -> B3 -> 
 | `quota_blocks_target` (5676, 10s) | TAMAM | rust/crates/steward-core:watchdecide.rs |  |
 | `_quota_save` (5688, 12s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:quotaguard.rs |  |
 | `_quota_restore` (5702, 19s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
-| `_quota_skip_waiting` (5723, 4s) | KISMİ | quotaguard.rs (kota durum makinesi), tickctx.rs (`shutdown_tick` karar) | kota kapatma durum makinesi TAMAM (dilim 31); kapatma tick'i (`_shutdown_tick_inner`, `_shutdown_blockers` bg kabuk bağımlı) ve `/shutdown` ucu YOK: G1 |
+| `_quota_skip_waiting` (5723, 4s) | TAMAM | rust/crates/steward-engine:tickside.rs, quotaguard.rs | dilim 40: `quota_skip_waiting` (aynı olay `quotaguard.rs` sert durdurmada da yazılır) |
 | `_quota_stop` (5729, 53s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
 | `_quota_reopen_check` (5787, 36s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:quotaguard.rs |  |
 | `_quota_idle_alarm` (5825, 26s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
