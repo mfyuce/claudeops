@@ -52,6 +52,15 @@ impl StoreWriter {
         }
     }
 
+    pub fn root(&self) -> &Path {
+        &self.root
+    }
+
+    /// Kimlik kökü (metin; tekrar bastırma anahtarı).
+    pub fn root_str(&self) -> String {
+        self.root.to_string_lossy().into_owned()
+    }
+
     pub fn reader(&self) -> &Reader {
         &self.reader
     }
@@ -755,6 +764,92 @@ impl StoreWriter {
             self.save("state.json", &Value::Object(out.0.clone()))?;
         }
         Ok(out)
+    }
+
+    /// py `_tick_once_inner` kilit altı yarısı: planlayıcının state'i kaydedilir. Planlamadan sonra state başka yazarla
+    /// değiştiyse (Python kilidi plan boyunca tutar, burada tutulmaz) `Err`: hiçbir şey yazılmaz, eylem uygulanmaz.
+    pub fn commit_plan(
+        &self,
+        before: &Map<String, Value>,
+        after: &Map<String, Value>,
+    ) -> Result<(), String> {
+        let _l = self.lock()?;
+        let cur = self.reader.state(&self.sid)?;
+        if &cur != before {
+            return Err("state planlamadan sonra değişti".into());
+        }
+        if after != before {
+            self.save("state.json", &Value::Object(after.clone()))?;
+        }
+        Ok(())
+    }
+
+    /// py `_journal_done`: tamamlanan eylemin 'bekliyor' girdisini sil (kalmadıysa anahtarı kaldır).
+    pub fn journal_done(&self, jid: &str) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let left: Vec<Value> = st
+            .get("act_journal")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter(|e| e.get("id").and_then(Value::as_str) != Some(jid))
+                    .cloned()
+                    .collect()
+            })
+            .unwrap_or_default();
+        if left.is_empty() {
+            st.shift_remove("act_journal");
+        } else {
+            st.insert("act_journal".into(), Value::Array(left));
+        }
+        self.save("state.json", &Value::Object(st))
+    }
+
+    /// py `_register_outcomes`: doğrulama kuyruğuna (`state.outcome_pending`) yaz.
+    pub fn register_outcomes(&self, recs: &[Map<String, Value>]) -> Result<(), String> {
+        if recs.is_empty() {
+            return Ok(());
+        }
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let mut pend: Map<String, Value> = match st.get("outcome_pending") {
+            Some(Value::Object(o)) => o.clone(),
+            _ => Map::new(),
+        };
+        for r in recs {
+            let g = |k: &str| r.get(k).and_then(Value::as_str).unwrap_or("").to_string();
+            let at = r.get("at").and_then(Value::as_f64).unwrap_or(0.0) as i64;
+            pend.insert(
+                format!("{}|{}|{}", g("kind"), g("name"), at),
+                Value::Object(r.clone()),
+            );
+        }
+        st.insert("outcome_pending".into(), Value::Object(pend));
+        self.save("state.json", &Value::Object(st))
+    }
+
+    /// py `set_question_detail`: soruya detay yaz (dolu detay ezilmez). Yazıldıysa `true`.
+    pub fn set_question_detail(&self, id: &str, detail: &str) -> Result<bool, String> {
+        let _l = self.lock()?;
+        let mut qs = self.reader.questions(&self.sid)?;
+        if !store::set_question_detail(&mut qs, id, detail) {
+            return Ok(false);
+        }
+        self.save_questions(&qs)?;
+        Ok(true)
+    }
+
+    /// py `ensure_async` ön koşulu: açık, sahibe giden (rutin değil), detaysız soru. (metin, proje, seçenekler).
+    pub fn detail_candidate(&self, id: &str) -> Option<(String, String, Vec<String>)> {
+        let q = self
+            .reader
+            .questions(&self.sid)
+            .ok()?
+            .into_iter()
+            .find(|q| q.id == id)?;
+        (q.detail.is_empty() && !q.routine && q.status == "open")
+            .then(|| (q.text.clone(), q.project.clone(), q.options.clone()))
     }
 
     /// py `_record_owned`: `state.owned[project] = name` (değişmediyse yazmaz). Dönen: önceki kayıt (yazıldıysa).

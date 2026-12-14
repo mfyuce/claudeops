@@ -58,6 +58,10 @@ pub struct RealEffects {
     note_sent: HashMap<String, f64>,
     /// `cfg.mode == "act"` (hızlı yol yalnız act kipinde).
     act: bool,
+    /// `question_detail` çalıştırıcısı (varsayılan `claude -p` Haiku).
+    detail_runner: crate::question_detail::Runner,
+    /// test: üretimi çağıran iş parçacığında yap.
+    detail_sync: bool,
 }
 
 fn unbound(what: &str) -> Value {
@@ -96,7 +100,20 @@ impl RealEffects {
             kinds: KindsCache::default(),
             note_sent: HashMap::new(),
             act: false,
+            detail_runner: std::sync::Arc::new(crate::question_detail::claude_runner),
+            detail_sync: false,
         }
+    }
+
+    /// Detay çalıştırıcısını değiştir (test: sahte, eşzamanlı).
+    pub fn with_detail_runner(
+        mut self,
+        r: crate::question_detail::Runner,
+        sync: bool,
+    ) -> RealEffects {
+        self.detail_runner = r;
+        self.detail_sync = sync;
+        self
     }
 
     /// Varaka kapısı (gerçek HTTP YOK; testte sahte depo). Verilmezse iş kapıları eski güvenli yola (`None`) düşer.
@@ -348,7 +365,39 @@ impl Effects for RealEffects {
             ),
         }
     }
-    fn auto_detail(&mut self, _id: &str) {}
+    fn auto_detail(&mut self, id: &str) {
+        // py `_auto_detail` -> `question_detail.ensure_async`: arka planda üret, soruya yaz; her hata sessiz.
+        let Some((text, project, options)) = self.w.detail_candidate(id) else {
+            return;
+        };
+        let (dir, sid, id) = (self.dir.clone(), self.sid.clone(), id.to_string());
+        let runner = self.detail_runner.clone();
+        let sync = self.detail_sync;
+        let now = (self.clock)();
+        let work = move || {
+            let w = StoreWriter::new(&dir, &sid);
+            let cache = w.root().join("question_detail_cache.json");
+            let det = crate::question_detail::generate_detail(
+                &text,
+                &project,
+                &options,
+                &*runner,
+                &cache,
+                crate::question_detail::DAILY_CAP,
+                now,
+            );
+            if !det.is_empty() {
+                let _ = w.set_question_detail(&id, &det);
+            }
+        };
+        if sync {
+            work();
+        } else {
+            let _ = std::thread::Builder::new()
+                .name("qdetail".into())
+                .spawn(work);
+        }
+    }
     fn job_marker_gate(
         &mut self,
         action: &cops_steward_core::types::Action,
