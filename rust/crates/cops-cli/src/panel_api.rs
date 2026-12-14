@@ -135,6 +135,7 @@ pub fn check_token(
 }
 
 /// `mcp_queue._api(port, method, path, body)` (zaman aşımı `timeout`). `body`: hazır JSON metni (Python `json.dumps` biçimi).
+/// İstek gittikten sonra belirsiz kalan durumlar `Err` (Python yeniden gönderir): YALNIZ yinelenmesi zararsız uçlar için.
 pub fn call(
     port: u16,
     token_file: &Path,
@@ -143,6 +144,53 @@ pub fn call(
     path_query: &str,
     body: Option<&str>,
     timeout: Duration,
+) -> Result<Api, &'static str> {
+    call_inner(
+        port,
+        token_file,
+        token_display,
+        method,
+        path_query,
+        body,
+        timeout,
+        true,
+    )
+}
+
+/// [`call`]ın YAZAN (yinelenmesi zararlı) uçlar için hali: istek GİTTİKTEN sonra belirsiz kalan durum `Err` (devir =
+/// yinelenen istek) OLMAZ, `Api::Err` metniyle bildirilir. `Err` yalnız istek hiç gitmemişse döner.
+#[allow(clippy::too_many_arguments)]
+pub fn call_once(
+    port: u16,
+    token_file: &Path,
+    token_display: &str,
+    method: &str,
+    path_query: &str,
+    body: Option<&str>,
+    timeout: Duration,
+) -> Result<Api, &'static str> {
+    call_inner(
+        port,
+        token_file,
+        token_display,
+        method,
+        path_query,
+        body,
+        timeout,
+        false,
+    )
+}
+
+#[allow(clippy::too_many_arguments)]
+fn call_inner(
+    port: u16,
+    token_file: &Path,
+    token_display: &str,
+    method: &str,
+    path_query: &str,
+    body: Option<&str>,
+    timeout: Duration,
+    resend_safe: bool,
 ) -> Result<Api, &'static str> {
     // urllib `http_proxy` ortamını izler; Rust izlemez
     if ["http_proxy", "HTTP_PROXY"]
@@ -165,31 +213,73 @@ pub fn call(
                 "cannot reach claudeops panel on 127.0.0.1:{port} ([Errno 111] Connection refused) — is `py/cops web` running?"
             )))
         }
-        Err(_) => return Err("panel bağlantısı/yanıtı Python'dan farklı sonuçlanabilir"),
+        Err(e) => {
+            // istek HİÇ gitmedi: bağlantı kurulamadı, token/adres/yol/dinleyici doğrulaması
+            let pre_send = match &e {
+                cops_loopback::Error::NotLoopback
+                | cops_loopback::Error::Token
+                | cops_loopback::Error::Refused(_) => true,
+                cops_loopback::Error::Io(m) => m.starts_with("bağlanılamadı"),
+                cops_loopback::Error::Protocol(m) => m.starts_with("geçersiz"),
+                cops_loopback::Error::TooBig => false,
+            };
+            if resend_safe || pre_send {
+                return Err("panel bağlantısı/yanıtı Python'dan farklı sonuçlanabilir");
+            }
+            // gönderildi, yanıt belirsiz: Python okuma zaman aşımını "bad response ... timed out" bildirir
+            return Ok(Api::Err(match &e {
+                cops_loopback::Error::Io(m) if m == "zaman aşımı" => {
+                    "bad response from claudeops panel: timed out".to_string()
+                }
+                other => format!(
+                    "bad response from claudeops panel: {other} (istek gönderildi, sonuç belirsiz; yeniden göndermeden önce panele bakın)"
+                ),
+            }));
+        }
     };
     match r.status {
         200..=299 => {
-            let text = std::str::from_utf8(&r.body).map_err(|_| "yanıt UTF-8 değil")?;
+            let Ok(text) = std::str::from_utf8(&r.body) else {
+                if resend_safe {
+                    return Err("yanıt UTF-8 değil");
+                }
+                return Ok(Api::Err(
+                    "bad response from claudeops panel: yanıt UTF-8 değil".into(),
+                ));
+            };
             if text.starts_with('\u{feff}') {
-                return Err("BOM");
+                if resend_safe {
+                    return Err("BOM");
+                }
+                return Ok(Api::Err("bad response from claudeops panel: BOM".into()));
             }
             match Json::parse(text) {
                 Ok(j) => Ok(Api::Reply(j)),
                 Err(_) => match json_expecting_value(text) {
                     Some(m) => Ok(Api::Err(format!("bad response from claudeops panel: {m}"))),
-                    None => Err("Rust'ın reddettiği JSON'u Python kabul edebilir ya da başka hata metni verir"),
+                    None if resend_safe => Err("Rust'ın reddettiği JSON'u Python kabul edebilir ya da başka hata metni verir"),
+                    None => Ok(Api::Err("bad response from claudeops panel: yanıt JSON değil".into())),
                 },
             }
         }
         400..=599 => {
-            let text = std::str::from_utf8(&r.body).map_err(|_| "hata gövdesi UTF-8 değil")?;
+            let text: std::borrow::Cow<str> = match std::str::from_utf8(&r.body) {
+                Ok(t) => t.into(),
+                // Python `decode('utf-8', 'replace')`; yinelenmesi zararsız çağrıda yine de devret
+                Err(_) if resend_safe => return Err("hata gövdesi UTF-8 değil"),
+                Err(_) => String::from_utf8_lossy(&r.body),
+            };
             let cut: String = text.chars().take(300).collect();
             Ok(Api::Err(format!(
                 "HTTP {} from claudeops panel: {cut}",
                 r.status
             )))
         }
-        _ => Err("yönlendirme/beklenmeyen HTTP durumu"),
+        _ if resend_safe => Err("yönlendirme/beklenmeyen HTTP durumu"),
+        _ => Ok(Api::Err(format!(
+            "HTTP {} from claudeops panel: beklenmeyen durum",
+            r.status
+        ))),
     }
 }
 
