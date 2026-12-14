@@ -40,3 +40,29 @@ export function readerKind(filename: string): "file-url" | "text-url" | null {
   if (READER_TEXT_EXTENSIONS.has(ext)) return "text-url";
   return null;
 }
+
+const ICON_BY_EXT: Record<string, string> = {};
+const ICON_GROUPS: Array<[string, string[]]> = [
+  ["🐍", ["py", "pyw", "ipynb"]],
+  ["🦀", ["rs"]],
+  ["🟨", ["js", "mjs", "cjs", "jsx"]],
+  ["🔷", ["ts", "tsx"]],
+  ["⌨️", ["sh", "bash", "zsh", "fish", "ps1", "bat"]],
+  ["🧩", ["c", "h", "cpp", "hpp", "cc", "go", "java", "kt", "rb", "php", "cs", "swift", "lua", "pl", "r", "sql", "css", "scss", "html", "htm", "vue", "svelte", "xml"]],
+  ["📝", ["md", "markdown", "txt", "text", "rst", "tex", "log", "rtf", "docx", "doc", "odt"]],
+  ["📕", ["pdf", "epub"]],
+  ["🖼️", ["png", "jpg", "jpeg", "gif", "webp", "svg", "bmp", "ico", "tif", "tiff", "heic", "avif"]],
+  ["🎵", ["mp3", "wav", "flac", "ogg", "m4a", "aac", "opus"]],
+  ["🎬", ["mp4", "mkv", "mov", "avi", "webm", "m4v"]],
+  ["🗜️", ["zip", "tar", "gz", "tgz", "bz2", "xz", "7z", "rar", "zst"]],
+  ["🧾", ["json", "jsonl", "yaml", "yml", "toml", "ini", "cfg", "conf", "env", "lock"]],
+  ["📊", ["csv", "tsv", "xlsx", "xls", "ods", "parquet"]],
+  ["🗄️", ["db", "sqlite", "sqlite3"]],
+];
+for (const [icon, exts] of ICON_GROUPS) for (const e of exts) ICON_BY_EXT[e] = icon;
+
+/** Dosya listesi simgesi: klasör, uzantıya göre tür, bilinmeyen için varsayılan sayfa. */
+export function fileIcon(filename: string, isDir: boolean): string {
+  if (isDir) return "📁";
+  return ICON_BY_EXT[extOf(filename)] ?? "📄";
+}
