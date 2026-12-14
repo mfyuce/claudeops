@@ -32,6 +32,10 @@ pub struct SetArgs {
     pub model: Option<String>,
     pub effort: Option<String>,
     pub only_task: Option<bool>,
+    pub append_note: Option<String>,
+    pub host: Option<String>,
+    pub force: bool,
+    pub port: Option<u16>,
 }
 
 fn small_int(v: &str) -> Option<i64> {
@@ -51,6 +55,13 @@ pub fn parse(args: &[&str]) -> Option<SetArgs> {
         ..SetArgs::default()
     };
     while let Some((opt, tail)) = rest.split_first() {
+        if *opt == "--force" {
+            if std::mem::replace(&mut a.force, true) {
+                return None;
+            }
+            rest = tail;
+            continue;
+        }
         let (val, tail) = tail.split_first()?;
         if val.starts_with('-') {
             return None; // argparse seçenek/negatif sayı yorumu
@@ -63,6 +74,18 @@ pub fn parse(args: &[&str]) -> Option<SetArgs> {
             "--note" => a.note.replace(v).is_some(),
             "--model" => a.model.replace(v).is_some(),
             "--effort" => a.effort.replace(v).is_some(),
+            "--append-note" => a.append_note.replace(v).is_some(),
+            "--host" => a.host.replace(v).is_some(),
+            "--port" => a
+                .port
+                .replace(
+                    val.bytes()
+                        .all(|b| b.is_ascii_digit())
+                        .then(|| val.parse::<u16>().ok())
+                        .flatten()
+                        .filter(|p| *p != 0)?,
+                )
+                .is_some(),
             "--priority" => a.priority.replace(small_int(val)?).is_some(),
             "--cadence" => a.cadence.replace(small_int(val)?).is_some(),
             "--only-task" => a
@@ -123,12 +146,137 @@ pub(crate) fn reserved(
     Some(!cops_steward_core::identity::reserved_reason(name, &idx).is_empty())
 }
 
+/// Python `str.isspace()` karakter kümesi (Rust `is_whitespace` + `\x1c`-`\x1f`).
+fn py_space(c: char) -> bool {
+    c.is_whitespace() || ('\x1c'..='\x1f').contains(&c)
+}
+
+/// `merge_note(old, add)`: eski notu EZMEDEN ekler (`old.rstrip()`, `add.strip()`).
+fn merge_note(old: &str, add: &str) -> String {
+    let old = old.trim_end_matches(py_space);
+    let add = add.trim_matches(py_space);
+    if !old.is_empty() && !add.is_empty() {
+        format!("{old}\n{add}")
+    } else if !old.is_empty() {
+        old.to_string()
+    } else {
+        add.to_string()
+    }
+}
+
+/// `--host`: panele `POST /api/steward/project` (Python `cmd_set` uzak kolu; roster/çalışan oturum denetimi panelin).
+fn run_host(claudeops_dir: &str, sid: &str, a: &SetArgs) -> Option<(String, i32)> {
+    use crate::panel_api::{self, Api};
+    let mut body = Map::new();
+    let mut put = |k: &str, v: Json| {
+        body.insert(k.to_string(), v);
+    };
+    if let Some(v) = &a.phase {
+        put("phase", s(v));
+    }
+    if let Some(v) = &a.kind {
+        put("kind", s(v));
+    }
+    if let Some(v) = &a.goal {
+        put("goal", s(v));
+    }
+    if let Some(v) = a.priority {
+        put("priority", Json::Int(v));
+    }
+    if let Some(v) = a.cadence {
+        put("cadence_minutes", Json::Int(v));
+    }
+    if let Some(v) = &a.note {
+        put("notes", s(v));
+    }
+    if let Some(v) = &a.model {
+        put("model", s(v));
+    }
+    if let Some(v) = &a.effort {
+        put("effort", s(v));
+    }
+    if let Some(v) = a.only_task {
+        put("only_task", s(if v { "on" } else { "off" }));
+    }
+    put("name", s(&a.name));
+    put("host", s(a.host.as_deref()?));
+    put("force", Json::Bool(a.force));
+    if sid != "default" {
+        put("steward", s(sid));
+    }
+    // `json.dumps` varsayılanı `ensure_ascii=True`: ASCII dışı/denetim karakteri Python'da
+    let text = Json::Object(body).to_compact();
+    if !text.bytes().all(|b| (0x20..0x7f).contains(&b)) {
+        return None;
+    }
+    let token_file = std::path::PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
+    let res = match panel_api::call(
+        a.port.unwrap_or(crate::steward_cmd::DEFAULT_PANEL_PORT),
+        &token_file,
+        &token_file.to_string_lossy(),
+        "POST",
+        "/api/steward/project",
+        Some(&text),
+        Duration::from_secs(15),
+    )
+    .ok()?
+    {
+        Api::Reply(Json::Object(m)) => m,
+        Api::Reply(_) => return None,
+        Api::Err(e) => match panel_api::err_doc(e) {
+            Json::Object(m) => m,
+            _ => return None,
+        },
+    };
+    if !res.get("ok").is_some_and(Json::truthy) {
+        let err = match res.get("error") {
+            None | Some(Json::Null) => "None".to_string(),
+            Some(Json::Str(e)) => e.clone(),
+            _ => return None,
+        };
+        return Some((format!("hata: {err}\n"), 1));
+    }
+    let project = match res.get("project") {
+        Some(p) if p.truthy() => p.clone(),
+        _ => Json::Object(Map::new()),
+    };
+    let mut out = format!("{}\n", project.to_indented());
+    match res.get("warning") {
+        Some(w) if w.truthy() => match w {
+            Json::Str(w) => out.push_str(&format!("uyarı: {w}\n")),
+            _ => return None,
+        },
+        _ => {}
+    }
+    Some((out, 0))
+}
+
 fn s(v: &str) -> Json {
     Json::from(v)
 }
 
 /// `None` = Python'a. `(stdout, çıkış kodu)`.
 pub fn run(claudeops_dir: &str, sid: &str, a: &SetArgs, now: f64) -> Option<(String, i32)> {
+    let mut a = a.clone();
+    let append = a.append_note.clone().filter(|s| !s.is_empty());
+    if append.is_some() {
+        if a.note.is_some() {
+            return Some((
+                "hata: --note ile --append-note birlikte kullanılamaz\n".into(),
+                1,
+            ));
+        }
+        if a.host.is_some() {
+            return Some((
+                "hata: --append-note yalnız yerel projede (uzak notu okuyamam); önce notu okuyup --note ile yaz\n".into(),
+                1,
+            ));
+        }
+    }
+    if a.host.is_some() {
+        return run_host(claudeops_dir, sid, &a);
+    }
+    let a = &mut a;
     let docs = StateDocs::new(StateDir::at(claudeops_dir));
     let settings = store::settings(&docs)?;
     if reviewer_ids(&settings).contains(sid) {
@@ -185,6 +333,16 @@ pub fn run(claudeops_dir: &str, sid: &str, a: &SetArgs, now: f64) -> Option<(Str
                 .to_string(),
             None => String::new(),
         };
+        if let Some(add) = &append {
+            let old = match cur.get(&a.name).and_then(Json::as_object) {
+                Some(rec) => match normalize_project(&a.name, rec)?.get("notes") {
+                    Some(Json::Str(n)) => n.clone(),
+                    _ => return None,
+                },
+                None => String::new(),
+            };
+            a.note = Some(merge_note(&old, add));
+        }
         if let Some(ph) = &a.phase {
             // `_drop_no_work_record` ve `auto_remove_labels` Python'da
             if (old_phase == "paused" || old_phase == "done")

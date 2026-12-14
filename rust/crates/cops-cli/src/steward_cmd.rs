@@ -59,7 +59,7 @@ pub enum StewardArgs {
         value: Option<String>,
     },
     /// `set NAME [--alan DEĞER]...` (YAZAR: mevcut projenin `projects.json` kaydı).
-    Set(steward_set::SetArgs),
+    Set(Box<steward_set::SetArgs>),
     /// `drop NAME` (YAZAR: kaydı `projects.json`dan çıkarır).
     Drop(String),
     /// `owned [show|set P S|clear P]` (set/clear YAZAR: `state.json` `owned`).
@@ -158,7 +158,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
         ["owned", rest @ ..] => steward_owned::parse(rest).map(StewardArgs::Owned),
         ["import", rest @ ..] => steward_import::parse(rest).map(StewardArgs::Import),
-        ["set", rest @ ..] => steward_set::parse(rest).map(StewardArgs::Set),
+        ["set", rest @ ..] => steward_set::parse(rest).map(|a| StewardArgs::Set(Box::new(a))),
         ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
