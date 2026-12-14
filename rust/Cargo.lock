@@ -694,6 +694,7 @@ name = "cops-review-run"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "cops-periodic",
  "cops-providers",
  "cops-review-core",
  "cops-state",

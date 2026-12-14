@@ -75,7 +75,7 @@ pub fn uniq_tmp(path: &str) -> String {
 }
 
 /// `json.dump` varsayılanı: `ensure_ascii=True` (ASCII dışı `\uXXXX`, BMP dışı vekil çifti).
-fn ascii_json(j: &Json) -> String {
+pub(crate) fn ascii_json(j: &Json) -> String {
     let mut out = String::new();
     for c in j.to_compact().chars() {
         if c.is_ascii() {

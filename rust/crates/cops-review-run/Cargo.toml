@@ -17,3 +17,5 @@ chrono = { version = "0.4", default-features = false, features = ["clock"] }
 [dev-dependencies]
 serde_json = { version = "1", features = ["preserve_order"] }
 tempfile = "3"
+# D6 testleri `_copy_masked`ın sohbet maskesini (`periodic.redact`) gerçek Rust karşılığıyla koşturur (üretimde bağ copsd'de)
+cops-periodic = { path = "../cops-periodic" }
