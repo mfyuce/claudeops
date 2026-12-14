@@ -1,6 +1,50 @@
 # rs-c9: C9 review koşucusu, envanter + dilim planı (14 Ara 2026, rs-prov)
 
-Durum: PLAN, kod yok. Taban `rs/prov` `4c84a22a`; satır numaraları bu tabandaki `py/claudeops/commands/web_review.py` (3812 satır),
+## C9 durumu + copsdev bağlama listesi (15 Ara 2026, rs-prov; D9 parite dilimi sonrası)
+
+**C9 TAMAM DEĞİL.** D1-D8 bitik (iki remote'ta, anahtar KAPALI, canlı yok). D9 (uzak kol) kısmen bitik:
+
+| D9 parçası | Durum |
+|---|---|
+| `remote/{mod,driver,proc,verify}.rs`: kapılar (`remote_denied`, `files_gate`, `host_fresh`, `rows_of`, `running_row`, `wait_closed`, `remote_post`, `read_full`, `remote_before`, `derived_of`, `folder_of`, `is_transport_error`), `RemoteReviewDriver` (ready/cwd/start/send/poll/read_rel/export_file/sweep/stop), `RemoteReviewProc` (communicate/abort/wait/poll), `ProxyVerifyIo` + `Runner::remote_verify` | YAPILDI |
+| `Runner` uzak kolu (`ReviewSettings::remote_driver`, `prepare_remote`, `run_remote`, `finish` ortak yol, iptal = `abort`) + 12 sahte-io testi (`tests/remote_run.rs`) | YAPILDI |
+| Python kehanetli parite: `parity/remote_golden.py` -> `fixtures/remote.json` -> `tests/remote_parity.rs`: 184 vektör / 313 işlem (142 birim: kapı + tablo 39, `RemoteReviewDriver` 80, `RemoteReviewProc` 23; 26 `remote_verify`; 16 `run_job` uzak kolu) | YAPILDI (aşağıdaki "Parite sonucu") |
+| `rvw_<proje>` adlandırma testi (`derived_of("rvw_x","x")` false, 48 karakter kesimi) | YAPILDI (`remote_parity.rs`) |
+| `remote/ops.rs`: `RemoteOps` (`remote_host/remote_driver/remote_ready/remote_copy_path/remote_block_reason/sweep_remote/ask_remote_choice`, sahiplik + soru deposu PORT trait'leri, `RemoteRuns` uygulaması, `SlotTable::begin_sweep_if_idle`, D8 `HttpHost` kancaları `remote_denied`/`remote_verify`) | **YAPILMADI** |
+| `remote/export.rs`: `_export_remote` + `review/export` UZAK kolu | **YAPILMADI** |
+
+**Parite sonucu.** Python kehanetiyle ayrışan tek davranış: `remote_post` taşıma-hatası tanılaması (`remote_transport_error` `error` alanı) yanıtta `error` yokken
+Python `str(None)` = `"None"`, gövde sözlük değilse gövdenin `str`i yazar; Rust boş dizge yazıyordu. Python doğru kabul edilerek
+`remote/mod.rs` `remote_post` düzeltildi (yalnız tanılama günlüğü; dönüş değeri etkilenmedi). Başka ayrışma çıkmadı. Belgelenen farklar
+(vektörlenmedi, Rust'ta karşılığı yok): (a) Python `_remote.get/post` ve `RemoteVerifyIO.sessions` İSTİSNASI: Rust `RemoteReviewIo` hata dönmez
+(ağ hatası `{"ok": false, "error": "<host> unreachable: ..."}` + durum 0 ile bildirilir; Python aynı gövdeye çevirir), `remote_verify` `host_unreachable` kolu yalnız
+`RemoteVerifyIo::sessions` `Err` verirse; (b) uzak projede sürücü yoksa Python yerel koşuya düşer, Rust `deferred` (Python'a bırakır); (c)
+`_late` zamanlayıcısı ve kalp atışı iş parçacığı yok (bkz. D9 dilim A); (d) koşu `Err`/hata dönüşünde Python `key`/`argv` koymaz, Rust çift anahtarını
+da döner (test temsil farkını yok sayar); (e) eşzamanlı iptal (koşu sürerken) sanal saatle yarışsız kehanetlenemez: yalnız `tests/remote_run.rs`
+(gerçek iş parçacığı) ve açılmadan iptal vektörü. Vektörlenmeyenler: `remote_verify` `already_running` (Rust `sv` alanı crate-içi; `selfverify` kehaneti kapsar),
+host düzeyi V10/V11 (C6c).
+
+**copsdev bağlama listesi (D9 bitince; şimdi koda bağlanacak parçalar eksik, sıra kalıbı):**
+
+1. **Rota:** `/api/steward/review/` ÖNEKİNİN koşucu uçları (`review/run|cancel|verify|pool` POST, `review/state|live|chat|runs` GET) VE reviewer tick'i AYNI
+   süreçte olmalı (`_JOBS`, `_ACTIVE`, `_SELF_VERIFY` bellek durumu süreç içi; kısmi taşıma iptali kırar, risk 10). Etkinleştirme dosyaları C6c kalıbıyla `front_*`
+   (anahtar KAPALI varsayılan).
+2. **`HttpHost` kancaları:** `remote_denied(project, rhost)` = `_remote_denied(project, "human", "review_verify", owner, rhost, rhost, None)`
+   (`remote::remote_denied` + gerçek `RemoteReviewIo`), `remote_verify(sid, project, rhost, rows)` = `Runner::remote_verify` + `ProxyVerifyIo`
+   (varsayılan `None` = Python'a). `remote_block_reason`, `remote_ready`, `remote_copy_path`, `sweep_remote` `remote/ops.rs` (YAPILMADI) ile gelecek.
+3. **`RealReviewEnv::project_head`:** `git rev-parse` gerçek uygulayıcıya bağlanmalı (varsayılan `None`; geçmişteki `head` alanı için).
+4. **`RealRemoteReviewIo`** (copsd, `cops-hosts` ASENKRON vekil): `post/get` = `web_hosts.proxy_action/proxy_get` ile aynı gövde ve zaman aşımı (`ProxyVerifyIo` ve sürücü sabitleri
+   `fixtures/remote.json` `calls` ile sınanır); `status(host)` = poller önbelleği + `last_ok_at` (ağa GİTMEZ); `host_known` = `hosts.json`; `remote_actions(sid)` = `steward_config(sid).remote_actions`;
+   `backing_off(host, now)` = `_HOST_HEALTH`; `remote_ref(host, name)` = `_remote_ref` (dünya + proje çözümü: kanca); `owner_of(project)` = `remote_projects()` sahibi (yoksa `default`);
+   `log_event` = `sw.log_event(paths=<kimlik>)`; `diag` = `diag_log`; `sleep`/`now`/`clock` gerçek saat; tek `DeniedLog` süreç ömrü boyunca. `ReviewSettings::remote_driver(project)` her çağrıda
+   (yoksa `None`) `Arc<RemoteReviewDriver::new(io, proje, host)>` döner; `ReviewSettings::is_remote` ile tutarlı olmalı (`is_remote` doğru + sürücü yok = `deferred`).
+5. **Etkinleştirme dosyaları:** C6c'deki `front_*` kalıbı; uzak kol için ayrı anahtar önerilir (`front_review_remote`), yerel koşu açıkken uzak kapalı kalabilsin.
+6. **Geri dönüş:** `force_proxy` YALNIZ `guards::open_runs(runner, store, &RemoteRuns)` boşken (açık koşu, `verify_sent`, `running` çift, uzak `rvw_<proje>` yok);
+   `RemoteRuns` uygulaması `remote/ops.rs` ile gelecek. Servis restart'ı süren self/uzak doğrulamayı öldürür (`recover_self_verify`).
+7. **Sızıntı denetimi:** `calls` ve olaylarda anahtar yok (`fixture_has_enough_vectors_and_no_secret`, `remote_run_never_carries_a_key_or_a_local_process`); `RealRemoteReviewIo` günlüğü gövde
+   yazmamalı (istem metni yalnız `term/input` gövdesinde).
+
+Durum (eski, D1-D9 öncesi): PLAN, kod yok. Taban `rs/prov` `4c84a22a`; satır numaraları bu tabandaki `py/claudeops/commands/web_review.py` (3812 satır),
 `py/claudeops/commands/web_steward.py`, `py/claudeops/review_remote.py` (99), `review_remote_run.py` (135), `review_store.py` (358),
 `evren_scale.py` (131). Kapsam notu `docs/rs-c9-review-runner-scope.md` (satırları `3df0afff` tabanlı: `RemoteReviewDriver` artık 9244,
 `POST_PATHS` 9455-9465). Plan: `../claudeops/docs/rust-wave3-plan.md` C9 (satır 249-256), sıra tablosu "5 | C9 | 6-10 gün | C5b, C6c".
