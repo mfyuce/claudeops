@@ -576,6 +576,60 @@ impl StoreWriter {
         Ok(())
     }
 
+    /// py `submit_job` yerel tekilleştirme (kilit altında): aynı servis + anahtar (ya da `anahtar:r<n>`) kaydı; `failed`/`lost`
+    /// olanlar sayılır (`tried`), yeniden denemeyi engellemez. Dönen: (tekilleştirilen kayıt | None, tried).
+    pub fn job_dedup(
+        &self,
+        service: &str,
+        key: &str,
+    ) -> Result<(Option<Map<String, Value>>, usize), String> {
+        let _l = self.lock()?;
+        let mut tried = 0;
+        for j in self.reader.jobs(&self.sid)? {
+            let jk = j
+                .get("idempotency_key")
+                .map(|v| {
+                    if v.is_null() {
+                        String::new()
+                    } else {
+                        py_str(v)
+                    }
+                })
+                .unwrap_or_default();
+            if j.get("service").and_then(Value::as_str) == Some(service)
+                && (jk == key || jk.starts_with(&format!("{key}:r")))
+            {
+                let st = j.get("state").and_then(Value::as_str).unwrap_or("");
+                if cops_steward_core::jobs::RETRYABLE_STATES.contains(&st) {
+                    tried += 1;
+                    continue;
+                }
+                return Ok((Some(j), tried));
+            }
+        }
+        Ok((None, tried))
+    }
+
+    /// py `save_record`: (servis, id) varsa mevcut kaydı koru, yoksa ekle. Dönen: saklanan kayıt.
+    pub fn job_save_record(&self, rec: Map<String, Value>) -> Result<Map<String, Value>, String> {
+        let _l = self.lock()?;
+        let mut jobs: Vec<Map<String, Value>> = self.reader.jobs(&self.sid)?;
+        let id = rec.get("id").map(py_str).unwrap_or_default();
+        let svc = rec.get("service").and_then(Value::as_str).unwrap_or("");
+        if let Some(cur) = jobs.iter().find(|j| {
+            j.get("id").map(py_str).unwrap_or_else(|| "None".into()) == id
+                && j.get("service").and_then(Value::as_str) == Some(svc)
+        }) {
+            return Ok(cur.clone());
+        }
+        jobs.push(rec.clone());
+        self.save(
+            "jobs.json",
+            &Value::Array(jobs.into_iter().map(Value::Object).collect()),
+        )?;
+        Ok(rec)
+    }
+
     /// `steward_jobs.mark_attempt`: yeni sayaç (iş yoksa 0).
     pub fn job_mark_attempt(&self, jid: &Value, svc: &str) -> Result<i64, String> {
         let _l = self.lock()?;

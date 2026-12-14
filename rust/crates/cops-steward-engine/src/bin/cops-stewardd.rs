@@ -165,6 +165,18 @@ fn effects_for(reader: &Reader, state_dir: &std::path::Path, sid: &str) -> Optio
         .into_iter()
         .map(|(n, v)| (n, v.0))
         .collect();
+    // py `_owns_project`: kayıtlı VE çakışmasız (sahiplik indeksi) proje.
+    let owned: std::collections::HashSet<String> = reader
+        .ownership_index(&settings)
+        .map(|i| {
+            i.owners
+                .into_iter()
+                .filter(|(n, o)| o == sid && projects.contains_key(n))
+                .map(|(n, _)| n)
+                .collect()
+        })
+        .unwrap_or_default();
+    let cwds2 = cwds.clone();
     Some(
         RealEffects::new(
             state_dir,
@@ -176,9 +188,21 @@ fn effects_for(reader: &Reader, state_dir: &std::path::Path, sid: &str) -> Optio
         )
         .with_lang(&cfg.lang)
         .with_act(cfg.mode == "act")
-        .with_varaka(Box::new(cops_steward_engine::varaka_http::HttpVaraka::new(
-            state_dir,
-        )))
+        .with_varaka(Box::new(
+            cops_steward_engine::varaka_http::HttpVaraka::new(state_dir).with_submit(
+                cops_steward_engine::varaka_http::SubmitCtx {
+                    sid: sid.to_string(),
+                    store: cops_steward_engine::storewrite::StoreWriter::new(state_dir, sid),
+                    project_cwd: Box::new(move |n| {
+                        owned
+                            .contains(n)
+                            .then(|| cwds2.get(n).cloned().unwrap_or_default())
+                    }),
+                    clock: Box::new(now),
+                    host: "local".into(),
+                },
+            ),
+        ))
         .with_cwd_resolver(Box::new(move |n| cwds.get(n).cloned().unwrap_or_default())),
     )
 }

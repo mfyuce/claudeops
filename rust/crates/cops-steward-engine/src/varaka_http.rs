@@ -1,19 +1,37 @@
 //! C8d dilim 10: gerçek varaka istemcisi ([`Varaka`]) — SALT OKUMA kısmı. `services()` = `<durum>/steward/services.json` (Python `load_services`),
 //! `kinds()` = `GET <url>/api/jobs/kinds` (Bearer token DOSYASINDAN, her istekte; yönlendirme izlenmez, 5 sn, yanıt <= 4 MiB; yalnız `http://`,
-//! `https://` TLS bağımlılığı olmadığından `None`). `submit()` BİLİNÇLİ bağlanmadı (sahiplik kapısı + çok parçalı gövde + iş kaydı, ayrı dilim):
-//! `{ok:false}` döner, hızlı yol `job_auto_failed` yazıp `None` verir, madde beyne kalır. Testler SAHTE yerel sunucu kullanır.
+//! `https://` TLS bağımlılığı olmadığından `None`). `submit()` (dilim 11) `with_submit` ile bağlanır (sahiplik kapısı = proje çözücü, servis kaydı, dosya yolu kapısı çağıranda;
+//! yerel tekilleştirme + `jobs.json` kaydı kilit altında; JSON ya da akışlı `multipart/form-data`, 120 sn); bağlı değilse `{ok:false}` döner
+//! (hızlı yol `job_auto_failed` yazıp beyne bırakır). Testler SAHTE yerel sunucu kullanır.
 use crate::jobport::{JobSubmit, Varaka};
-use serde_json::{json, Value};
+use crate::storewrite::StoreWriter;
+use cops_state::Json;
+use cops_steward_core::jobs2;
+use serde_json::{json, Map, Value};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
+const SUBMIT_TIMEOUT: Duration = Duration::from_secs(120);
+const MAX_SPEC_CHARS: usize = 200_000;
+const DEFAULT_SERVICE: &str = "varaka";
 const MAX_BODY: u64 = 4 * 1024 * 1024;
+
+/// `submit` bağlaması: kimlik, yerel iş kaydı, proje çözücü (`Some(cwd)` = KAYITLI ve çakışmasız proje; `None` = bu
+/// değnekçinin projesi değil), saat.
+pub struct SubmitCtx {
+    pub sid: String,
+    pub store: StoreWriter,
+    pub project_cwd: Box<dyn Fn(&str) -> Option<String>>,
+    pub clock: Box<dyn Fn() -> f64>,
+    pub host: String,
+}
 
 pub struct HttpVaraka {
     services_file: PathBuf,
+    submit: Option<SubmitCtx>,
 }
 
 impl HttpVaraka {
@@ -21,7 +39,13 @@ impl HttpVaraka {
     pub fn new(state_dir: &Path) -> HttpVaraka {
         HttpVaraka {
             services_file: state_dir.join("steward").join("services.json"),
+            submit: None,
         }
+    }
+
+    pub fn with_submit(mut self, ctx: SubmitCtx) -> HttpVaraka {
+        self.submit = Some(ctx);
+        self
     }
 
     fn record(&self, svc: &str) -> Option<Value> {
@@ -87,26 +111,87 @@ fn dechunk(mut b: &[u8]) -> Vec<u8> {
     out
 }
 
-/// `GET` -> (durum, gövde). Ağ/zaman aşımı/5xx/401/403/3xx = `None` (Python `ServiceError`).
-fn get(hostport: &str, path: &str, token: &str) -> Option<(u16, Value)> {
-    let addr = hostport.to_socket_addrs().ok()?.next()?;
-    let mut s = TcpStream::connect_timeout(&addr, TIMEOUT).ok()?;
-    s.set_read_timeout(Some(TIMEOUT)).ok()?;
-    s.set_write_timeout(Some(TIMEOUT)).ok()?;
-    write!(s, "GET {path} HTTP/1.1\r\nHost: {hostport}\r\nAuthorization: Bearer {token}\r\nAccept: application/json\r\nConnection: close\r\n\r\n").ok()?;
+/// Parça: bellekte bayt ya da diskten akan dosya.
+enum Seg {
+    Bytes(Vec<u8>),
+    File(PathBuf),
+}
+
+/// (hata türü, ileti): Python `ServiceError(kind, msg)`.
+type SvcErr = (&'static str, String);
+
+/// Tek istek -> (durum, gövde). Ağ/zaman aşımı = `unreachable`, 5xx = `unavailable`, 401/403 = `auth`, 3xx = `bad_response`;
+/// 2xx/4xx gövdesi JSON (değilse `{}`).
+fn request(
+    method: &str,
+    hostport: &str,
+    path: &str,
+    token: &str,
+    content_type: Option<&str>,
+    body: &[Seg],
+    timeout: Duration,
+) -> Result<(u16, Value), SvcErr> {
+    let unreachable = |what: &str| ("unreachable", format!("erişilemiyor ({what})"));
+    let addr = hostport
+        .to_socket_addrs()
+        .ok()
+        .and_then(|mut a| a.next())
+        .ok_or_else(|| unreachable("gaierror"))?;
+    let mut s = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(|_| unreachable("OSError"))?;
+    s.set_read_timeout(Some(timeout)).ok();
+    s.set_write_timeout(Some(timeout)).ok();
+    let mut len = 0u64;
+    for seg in body {
+        len += match seg {
+            Seg::Bytes(b) => b.len() as u64,
+            Seg::File(p) => std::fs::metadata(p)
+                .map_err(|_| unreachable("OSError"))?
+                .len(),
+        };
+    }
+    let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {hostport}\r\nAuthorization: Bearer {token}\r\nAccept: application/json\r\nConnection: close\r\n");
+    if let Some(ct) = content_type {
+        head.push_str(&format!("Content-Type: {ct}\r\nContent-Length: {len}\r\n"));
+    }
+    head.push_str("\r\n");
+    s.write_all(head.as_bytes())
+        .map_err(|_| unreachable("OSError"))?;
+    for seg in body {
+        match seg {
+            Seg::Bytes(b) => s.write_all(b).map_err(|_| unreachable("OSError"))?,
+            Seg::File(p) => {
+                let mut f = std::fs::File::open(p).map_err(|_| unreachable("OSError"))?;
+                std::io::copy(&mut Read::take(&mut f, len), &mut s)
+                    .map_err(|_| unreachable("OSError"))?;
+            }
+        }
+    }
     let mut raw = vec![];
-    s.take(MAX_BODY + 65536).read_to_end(&mut raw).ok()?;
-    let split = raw.windows(4).position(|w| w == b"\r\n\r\n")?;
+    s.take(MAX_BODY + 65536)
+        .read_to_end(&mut raw)
+        .map_err(|_| unreachable("timeout"))?;
+    let split = raw
+        .windows(4)
+        .position(|w| w == b"\r\n\r\n")
+        .ok_or_else(|| unreachable("RemoteDisconnected"))?;
     let head = String::from_utf8_lossy(&raw[..split]).to_ascii_lowercase();
     let code: u16 = head
         .lines()
-        .next()?
-        .split_whitespace()
-        .nth(1)?
-        .parse()
-        .ok()?;
-    if matches!(code, 401 | 403) || code >= 500 || (300..400).contains(&code) {
-        return None;
+        .next()
+        .and_then(|l| l.split_whitespace().nth(1))
+        .and_then(|c| c.parse().ok())
+        .ok_or_else(|| unreachable("BadStatusLine"))?;
+    if matches!(code, 401 | 403) {
+        return Err(("auth", format!("HTTP {code} (kimlik/yetki)")));
+    }
+    if code >= 500 {
+        return Err(("unavailable", format!("HTTP {code}")));
+    }
+    if (300..400).contains(&code) {
+        return Err((
+            "bad_response",
+            format!("HTTP {code} yönlendirme (izlenmez)"),
+        ));
     }
     let body = &raw[split + 4..];
     let body = if head.contains("transfer-encoding: chunked") {
@@ -114,10 +199,91 @@ fn get(hostport: &str, path: &str, token: &str) -> Option<(u16, Value)> {
     } else {
         body.to_vec()
     };
-    Some((
-        code,
-        serde_json::from_slice(&body).unwrap_or_else(|_| json!({})),
-    ))
+    Ok((code, jobs2::parse_json(&body).unwrap_or_else(|_| json!({}))))
+}
+
+/// `GET` -> (durum, gövde); her hata `None`.
+fn get(hostport: &str, path: &str, token: &str) -> Option<(u16, Value)> {
+    request("GET", hostport, path, token, None, &[], TIMEOUT).ok()
+}
+
+fn sha256_file(p: &str) -> Option<String> {
+    use sha2::{Digest, Sha256};
+    let mut f = std::fs::File::open(p).ok()?;
+    let mut h = Sha256::new();
+    let mut buf = vec![0u8; 1 << 20];
+    loop {
+        let n = f.read(&mut buf).ok()?;
+        if n == 0 {
+            break;
+        }
+        h.update(&buf[..n]);
+    }
+    Some(h.finalize().iter().map(|b| format!("{b:02x}")).collect())
+}
+
+fn guess_type(p: &str) -> &'static str {
+    match Path::new(p)
+        .extension()
+        .and_then(|e| e.to_str())
+        .map(str::to_ascii_lowercase)
+        .as_deref()
+    {
+        Some("json") => "application/json",
+        Some("txt") | Some("md") | Some("sql") => "text/plain",
+        Some("csv") => "text/csv",
+        Some("html") => "text/html",
+        Some("pdf") => "application/pdf",
+        Some("zip") => "application/zip",
+        Some("xml") => "application/xml",
+        _ => "application/octet-stream",
+    }
+}
+
+/// py `job_view`: beyin/CLI'ya gösterilen kayıt (iç alanlar atlanır).
+fn job_view(j: &Map<String, Value>) -> Value {
+    const KEYS: [&str; 16] = [
+        "id",
+        "service",
+        "project",
+        "kind",
+        "state",
+        "created_at",
+        "last_polled",
+        "delivered",
+        "idempotency_key",
+        "result_summary",
+        "approval_state",
+        "error_code",
+        "error",
+        "artifacts",
+        "position",
+        "wait_reason",
+    ];
+    let mut out = Map::new();
+    for k in KEYS {
+        if let Some(v) = j.get(k) {
+            let empty =
+                v.is_null() || v.as_str() == Some("") || v.as_array().is_some_and(|a| a.is_empty());
+            if !empty {
+                out.insert(k.into(), v.clone());
+            }
+        }
+    }
+    out.insert(
+        "open".into(),
+        Value::Bool(cops_steward_core::jobs::is_open(j)),
+    );
+    if j.get("state").and_then(Value::as_str) == Some("awaiting_approval") {
+        out.insert("note".into(), json!("waiting for a HUMAN admin to approve in varaka; do not try to approve it, tell the owner"));
+    }
+    Value::Object(out)
+}
+
+fn jfields(f: Vec<(&str, Value)>) -> Vec<(&str, Json)> {
+    f.into_iter()
+        .map(|(k, v)| (k, Json::parse(&v.to_string()).unwrap_or(Json::Null)))
+        .collect()
 }
 
 impl Varaka for HttpVaraka {
@@ -152,7 +318,240 @@ impl Varaka for HttpVaraka {
         Some(names)
     }
 
-    fn submit(&mut self, _req: &JobSubmit) -> Value {
-        json!({"ok": false, "error": "unbound: submit (Rust varaka client)"})
+    fn submit(&mut self, req: &JobSubmit) -> Value {
+        let services = self.services();
+        let Some(ctx) = self.submit.as_ref() else {
+            return json!({"ok": false, "error": "unbound: submit (Rust varaka client)"});
+        };
+        let err = |e: &str| json!({"ok": false, "error": e});
+        let now = (ctx.clock)();
+        // py http_job_submit kapıları
+        if !cops_steward_core::identity::valid_name(&req.project) {
+            return err("invalid project");
+        }
+        if !valid_kind(&req.kind) {
+            return err("invalid kind");
+        }
+        let Some(cwd) = (ctx.project_cwd)(&req.project) else {
+            ctx.store.log(
+                "target_denied",
+                jfields(vec![
+                    ("actor", json!(req.actor)),
+                    ("kind", json!("job_submit")),
+                    ("name", json!(req.project)),
+                ]),
+                now,
+            );
+            return err("not a project of this steward");
+        };
+        if !req.params.is_object() {
+            return err("params must be an object, spec_text a string, files a list");
+        }
+        if req.spec_text.chars().count() > MAX_SPEC_CHARS {
+            return err(&format!("spec_text too long (max {MAX_SPEC_CHARS})"));
+        }
+        let service = if services.iter().any(|n| n == DEFAULT_SERVICE) {
+            DEFAULT_SERVICE.to_string()
+        } else if services.len() == 1 {
+            services[0].clone()
+        } else {
+            String::new()
+        };
+        let Some(rec) = (!service.is_empty())
+            .then(|| self.record(&service))
+            .flatten()
+        else {
+            return err(
+                "no such registered service (a human registers one: py/cops steward service add)",
+            );
+        };
+        let files = if req.files.is_empty() {
+            vec![]
+        } else {
+            match crate::jobport::resolve_local_files(&cwd, &req.files) {
+                Ok(v) => v,
+                Err(e) => return err(&e),
+            }
+        };
+        // py steward_jobs.submit_job
+        let shas: Vec<String> = files.iter().filter_map(|f| sha256_file(f)).collect();
+        if shas.len() != files.len() {
+            return err("unreadable file");
+        }
+        let key = jobs2::make_idempotency_key(
+            &ctx.sid,
+            &req.project,
+            &req.kind,
+            &req.params,
+            &req.spec_text,
+            &shas,
+        );
+        let (dup, tried) = match ctx.store.job_dedup(&service, &key) {
+            Ok(x) => x,
+            Err(e) => return err(&e),
+        };
+        if let Some(j) = dup {
+            return json!({"ok": true, "id": j.get("id").cloned().unwrap_or(Value::Null), "state": j.get("state").cloned().unwrap_or(Value::Null), "deduplicated": true, "job": job_view(&j)});
+        }
+        let key = if tried > 0 {
+            format!("{key}:r{tried}")
+        } else {
+            key
+        };
+        let mut meta = Map::new();
+        meta.insert("kind".into(), json!(req.kind));
+        meta.insert("requester".into(), json!(req.project));
+        meta.insert("params".into(), req.params.clone());
+        meta.insert("idempotency_key".into(), json!(key));
+        meta.insert(
+            "meta".into(),
+            json!({"steward": ctx.sid, "host": ctx.host, "project": req.project}),
+        );
+        if !req.spec_text.is_empty() {
+            meta.insert("spec_text".into(), json!(req.spec_text));
+        }
+        let meta_bytes = serde_json::to_vec(&Value::Object(meta.clone())).unwrap_or_default();
+        let fail = |kind: &str, msg: &str| {
+            ctx.store.log(
+                "job_submit_failed",
+                jfields(vec![
+                    ("service", json!(service)),
+                    ("project", json!(req.project)),
+                    ("kind", json!(req.kind)),
+                    ("error", json!(kind)),
+                ]),
+                now,
+            );
+            json!({"ok": false, "error": format!("{service}: {msg}"), "kind": kind})
+        };
+        let Some((hp, prefix)) = rec.get("url").and_then(Value::as_str).and_then(split_url) else {
+            return fail("config", "servis kaydında url yok");
+        };
+        let Some(tok) = token(&rec) else {
+            return fail("config", "token dosyası okunamadı");
+        };
+        let path = format!("{prefix}/api/jobs");
+        let (ctype, body): (String, Vec<Seg>) = if files.is_empty() {
+            ("application/json".into(), vec![Seg::Bytes(meta_bytes)])
+        } else {
+            let boundary = format!("cops{}", &key_hex(&key, now));
+            let mut segs = vec![Seg::Bytes(
+                format!("--{boundary}\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n").into_bytes(),
+            )];
+            segs.push(Seg::Bytes(meta_bytes));
+            segs.push(Seg::Bytes(b"\r\n".to_vec()));
+            for f in &files {
+                let name = jobs2::safe_filename(f);
+                segs.push(Seg::Bytes(format!("--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{name}\"\r\nContent-Type: {}\r\n\r\n", guess_type(f)).into_bytes()));
+                segs.push(Seg::File(PathBuf::from(f)));
+                segs.push(Seg::Bytes(b"\r\n".to_vec()));
+            }
+            segs.push(Seg::Bytes(format!("--{boundary}--\r\n").into_bytes()));
+            (format!("multipart/form-data; boundary={boundary}"), segs)
+        };
+        let (status, resp) = match request(
+            "POST",
+            &hp,
+            &path,
+            &tok,
+            Some(&ctype),
+            &body,
+            SUBMIT_TIMEOUT,
+        ) {
+            Ok(x) => x,
+            Err((k, m)) => return fail(k, &m),
+        };
+        let id = resp
+            .get("id")
+            .filter(|v| !v.is_null() && v.as_str() != Some(""));
+        let Some(id) = (matches!(status, 200 | 201) && resp.is_object())
+            .then_some(id)
+            .flatten()
+        else {
+            let code = resp
+                .get("error")
+                .map(crate::storewrite::py_str)
+                .unwrap_or_default();
+            let detail = resp
+                .get("detail")
+                .map(crate::storewrite::py_str)
+                .unwrap_or_default();
+            ctx.store.log(
+                "job_submit_rejected",
+                jfields(vec![
+                    ("service", json!(service)),
+                    ("project", json!(req.project)),
+                    ("kind", json!(req.kind)),
+                    ("status", json!(status)),
+                    ("code", json!(code.chars().take(200).collect::<String>())),
+                ]),
+                now,
+            );
+            let d: String = detail.chars().take(200).collect();
+            return json!({"ok": false, "error": format!("{service}: HTTP {status} {code} {d}").trim().to_string(), "status": status});
+        };
+        let state = resp
+            .get("state")
+            .map(crate::storewrite::py_str)
+            .filter(|s| !s.is_empty() && s != "None")
+            .unwrap_or_else(|| "queued".into());
+        let mut r = Map::new();
+        r.insert("id".into(), id.clone());
+        r.insert("service".into(), json!(service));
+        r.insert("project".into(), json!(req.project));
+        r.insert("requester".into(), json!(req.project));
+        r.insert("kind".into(), json!(req.kind));
+        r.insert("state".into(), json!(state));
+        r.insert("created_at".into(), json!(now));
+        r.insert("last_polled".into(), json!(0.0));
+        r.insert("delivered".into(), json!(false));
+        r.insert("idempotency_key".into(), json!(key));
+        r.insert("result_summary".into(), json!(""));
+        r.insert("notified".into(), json!([]));
+        r.insert("attempts".into(), json!(0));
+        let saved = match ctx.store.job_save_record(r) {
+            Ok(x) => x,
+            Err(e) => return err(&e),
+        };
+        let dedup = resp
+            .get("deduplicated")
+            .and_then(Value::as_bool)
+            .unwrap_or(false);
+        ctx.store.log(
+            "job_submit",
+            jfields(vec![
+                ("service", json!(service)),
+                ("id", id.clone()),
+                ("project", json!(req.project)),
+                ("kind", json!(req.kind)),
+                ("state", saved.get("state").cloned().unwrap_or(Value::Null)),
+                ("deduplicated", json!(dedup)),
+                ("files", json!(files.len())),
+            ]),
+            now,
+        );
+        let mut out = json!({"ok": true, "id": id, "state": saved.get("state").cloned().unwrap_or(Value::Null), "deduplicated": dedup, "job": job_view(&saved)});
+        if out["state"] == json!("awaiting_approval") {
+            out["awaiting_approval"] = json!(true);
+            out["message"] = json!("job is awaiting approval by a HUMAN admin in varaka: do not approve/reject it yourself; the owner has been notified and the project session will be told");
+        }
+        out
     }
+}
+
+/// py `_KIND_RE` = `[a-z][a-z0-9_]{0,47}` (tam eşleşme).
+fn valid_kind(k: &str) -> bool {
+    let b = k.as_bytes();
+    (1..=48).contains(&b.len())
+        && b[0].is_ascii_lowercase()
+        && b[1..]
+            .iter()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || *c == b'_')
+}
+
+/// Çok parçalı sınır soneki: anahtar + saatten 32 hex (Python `secrets.token_hex(16)` yerine; yalnız çakışmasızlık gerekir).
+fn key_hex(key: &str, now: f64) -> String {
+    use sha2::{Digest, Sha256};
+    let d = Sha256::digest(format!("{key}{now}").as_bytes());
+    d.iter().take(16).map(|b| format!("{b:02x}")).collect()
 }

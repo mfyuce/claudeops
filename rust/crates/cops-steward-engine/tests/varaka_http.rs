@@ -87,3 +87,162 @@ fn chunked_and_failures_are_none() {
     });
     assert_eq!(r["ok"], false);
 }
+
+// ── dilim 11: submit ────────────────────────────────────────────────────────────
+
+use cops_steward_engine::storewrite::StoreWriter;
+use cops_steward_engine::varaka_http::SubmitCtx;
+
+/// Gövdesini tam okuyan sahte sunucu (Content-Length'e kadar); her yanıt sırayla.
+fn fake_full(resps: Vec<&'static str>, seen: Arc<Mutex<Vec<Vec<u8>>>>) -> String {
+    let l = TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    std::thread::spawn(move || {
+        let mut it = resps.into_iter();
+        for mut c in l.incoming().flatten() {
+            let mut raw = vec![];
+            let mut buf = [0u8; 8192];
+            loop {
+                let n = c.read(&mut buf).unwrap_or(0);
+                if n == 0 {
+                    break;
+                }
+                raw.extend_from_slice(&buf[..n]);
+                if let Some(i) = raw.windows(4).position(|w| w == b"\r\n\r\n") {
+                    let head = String::from_utf8_lossy(&raw[..i]).to_ascii_lowercase();
+                    let len: usize = head
+                        .lines()
+                        .find_map(|l| l.strip_prefix("content-length: "))
+                        .and_then(|v| v.trim().parse().ok())
+                        .unwrap_or(0);
+                    if raw.len() >= i + 4 + len {
+                        break;
+                    }
+                }
+            }
+            seen.lock().unwrap().push(raw);
+            let _ = c.write_all(it.next().unwrap_or("HTTP/1.1 500 X\r\n\r\n").as_bytes());
+        }
+    });
+    format!("http://{addr}")
+}
+
+fn submit_client(url: &str) -> (tempfile::TempDir, std::path::PathBuf, HttpVaraka) {
+    let (d, c) = setup(url);
+    let proj = d.path().join("proj");
+    std::fs::create_dir_all(&proj).unwrap();
+    let cwd = proj.to_str().unwrap().to_string();
+    let c = c.with_submit(SubmitCtx {
+        sid: "default".into(),
+        store: StoreWriter::new(d.path(), "default"),
+        project_cwd: Box::new(move |n| (n == "kzm").then(|| cwd.clone())),
+        clock: Box::new(|| 1000.0),
+        host: "local".into(),
+    });
+    (d, proj, c)
+}
+
+fn req(project: &str, files: Vec<&str>) -> JobSubmit {
+    JobSubmit {
+        project: project.into(),
+        kind: "embed".into(),
+        params: json!({"a": 1}),
+        spec_text: "not".into(),
+        files: files.into_iter().map(String::from).collect(),
+        actor: "engine".into(),
+    }
+}
+
+const OK201: &str = "HTTP/1.1 201 Created\r\nContent-Type: application/json\r\nConnection: close\r\n\r\n{\"id\": \"j1\", \"state\": \"queued\"}";
+
+#[test]
+fn submit_json_records_job_and_dedups() {
+    let seen = Arc::new(Mutex::new(vec![]));
+    let url = fake_full(vec![OK201], seen.clone());
+    let (d, _p, mut c) = submit_client(&url);
+    let r = c.submit(&req("kzm", vec![]));
+    assert_eq!(r["ok"], true, "{r}");
+    assert_eq!(r["id"], "j1");
+    assert_eq!(r["state"], "queued");
+    assert_eq!(r["deduplicated"], false);
+    let sent = String::from_utf8_lossy(&seen.lock().unwrap()[0]).into_owned();
+    assert!(sent.starts_with("POST /api/jobs HTTP/1.1"), "{sent}");
+    assert!(sent.contains("Authorization: Bearer abc123"));
+    assert!(sent.contains("Content-Type: application/json"));
+    assert!(sent.contains("\"requester\":\"kzm\""));
+    assert!(sent.contains("\"idempotency_key\":\"cops:default:kzm:"));
+    assert!(sent.contains("\"spec_text\":\"not\""));
+    let jobs: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(d.path().join("steward/jobs.json")).unwrap())
+            .unwrap();
+    assert_eq!(jobs[0]["id"], "j1");
+    assert_eq!(jobs[0]["service"], "varaka");
+    assert_eq!(jobs[0]["delivered"], false);
+    // aynı istek: ağa gitmeden tekilleştirilir
+    let again = c.submit(&req("kzm", vec![]));
+    assert_eq!(again["deduplicated"], true, "{again}");
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    // farklı parametre: yeni istek (sahte sunucu 500 döner) -> ok:false
+    let mut other = req("kzm", vec![]);
+    other.params = json!({"a": 2});
+    assert_eq!(c.submit(&other)["ok"], false);
+}
+
+#[test]
+fn submit_multipart_streams_file() {
+    let seen = Arc::new(Mutex::new(vec![]));
+    let url = fake_full(vec![OK201], seen.clone());
+    let (_d, p, mut c) = submit_client(&url);
+    std::fs::write(p.join("q.sql"), "select 1").unwrap();
+    let r = c.submit(&req("kzm", vec!["q.sql"]));
+    assert_eq!(r["ok"], true, "{r}");
+    let sent = String::from_utf8_lossy(&seen.lock().unwrap()[0]).into_owned();
+    assert!(
+        sent.contains("multipart/form-data; boundary=cops"),
+        "{sent}"
+    );
+    assert!(sent.contains("name=\"meta\""));
+    assert!(sent.contains("name=\"file\"; filename=\"q.sql\""));
+    assert!(sent.contains("select 1"));
+}
+
+#[test]
+fn submit_gates_and_failures() {
+    let seen = Arc::new(Mutex::new(vec![]));
+    let url = fake_full(
+        vec![
+            "HTTP/1.1 422 Unprocessable\r\nConnection: close\r\n\r\n{\"error\": \"bad_kind\", \"detail\": \"nope\"}",
+            "HTTP/1.1 503 X\r\nConnection: close\r\n\r\n",
+        ],
+        seen.clone(),
+    );
+    let (_d, p, mut c) = submit_client(&url);
+    let r = c.submit(&req("baska", vec![]));
+    assert_eq!(r["error"], "not a project of this steward");
+    let mut bad = req("kzm", vec![]);
+    bad.kind = "Bad Kind".into();
+    assert_eq!(c.submit(&bad)["error"], "invalid kind");
+    let outside = c.submit(&req("kzm", vec!["/etc/passwd"]));
+    assert!(outside["error"]
+        .as_str()
+        .unwrap()
+        .starts_with("path outside"));
+    std::fs::write(p.join("x.txt"), "x").unwrap();
+    assert_eq!(
+        seen.lock().unwrap().len(),
+        0,
+        "kapılar ağa çıkmadan reddeder"
+    );
+    let rej = c.submit(&req("kzm", vec![]));
+    assert_eq!(rej["ok"], false);
+    assert_eq!(rej["status"], 422);
+    assert!(
+        rej["error"].as_str().unwrap().contains("bad_kind nope"),
+        "{rej}"
+    );
+    let down = c.submit(&req("kzm", vec!["x.txt"]));
+    assert_eq!(down["ok"], false);
+    assert_eq!(down["kind"], "unavailable");
+    // başarısız iş kaydedilmez
+    assert!(c.submit(&req("kzm", vec![]))["ok"] == false);
+}
