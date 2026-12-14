@@ -58,6 +58,8 @@ pub enum StewardArgs {
     },
     /// `set NAME [--alan DEĞER]...` (YAZAR: mevcut projenin `projects.json` kaydı).
     Set(steward_set::SetArgs),
+    /// `drop NAME` (YAZAR: kaydı `projects.json`dan çıkarır).
+    Drop(String),
     /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
     QuotaWrite(steward_quota::QuotaWrite),
     /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L] [--save]`.
@@ -145,6 +147,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             key: (*k).to_string(),
             value: Some((*v).to_string()),
         }),
+        ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
         ["set", rest @ ..] => steward_set::parse(rest).map(StewardArgs::Set),
         ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
@@ -456,6 +459,9 @@ pub fn run_sid(
                 now,
             ));
         }
+        StewardArgs::Drop(n) => {
+            return other(steward_set::drop_project(claudeops_dir, sid, n, now))
+        }
         StewardArgs::Set(a) => return other(steward_set::run(claudeops_dir, sid, a, now)),
         StewardArgs::QuotaWrite(w) => {
             return other(steward_quota::run(claudeops_dir, w, now).map(|t| (t, 0)))
@@ -523,6 +529,7 @@ fn run_a(
         | StewardArgs::QuotaStatus
         | StewardArgs::QuotaWrite(_)
         | StewardArgs::Set(_)
+        | StewardArgs::Drop(_)
         | StewardArgs::Config { .. } => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
