@@ -54,6 +54,11 @@ impl Sources for FileStatus {
     fn facts_wired(&self) -> bool {
         self.live.is_some()
     }
+    fn idle_confirmed(&self, name: &str, now: f64) -> bool {
+        self.live
+            .as_ref()
+            .is_some_and(|l| l.idle_confirmed(name, now))
+    }
     fn host_status(&mut self) -> Option<Vec<Doc>> {
         let text = std::fs::read_to_string(&self.path).ok()?;
         let v: Value = serde_json::from_str(&text).ok()?;

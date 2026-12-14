@@ -625,7 +625,18 @@ impl StoreWriter {
         Ok(done)
     }
 
-    /// py `_maintain_owned` (tohumsuz yol): sahiplik kaydı olmayan projelere kayıt. `None` = tohumlama isteği var
+    /// py `_maintain_owned`: tek seferlik tohumlama isteği bekliyor mu (`owned_seed.request` var, `owned_seeded` yok).
+    pub fn seed_pending(&self) -> bool {
+        let seeded = self
+            .reader
+            .state(&self.sid)
+            .ok()
+            .and_then(|st| st.get("owned_seeded").cloned())
+            .is_some_and(|v| truthy(&v));
+        !seeded && self.root.join("owned_seed.request").exists()
+    }
+
+    /// py `_maintain_owned`: sahiplik kaydı olmayan projelere kayıt. `None` = tohumlama isteği var
     /// (`owned_seed.request`, `owned_seeded` yok): bu adım Python'a bırakılır.
     pub fn owned_step(
         &self,
@@ -635,17 +646,14 @@ impl StoreWriter {
     ) -> Result<Option<Vec<cops_steward_core::world::OwnedChange>>, String> {
         let _l = self.lock()?;
         let mut st = self.reader.state(&self.sid)?;
-        let seeded = st.get("owned_seeded").is_some_and(|v| match v {
-            Value::Bool(b) => *b,
-            Value::Null => false,
-            Value::Number(n) => n.as_f64() != Some(0.0),
-            Value::String(t) => !t.is_empty(),
-            Value::Array(a) => !a.is_empty(),
-            Value::Object(o) => !o.is_empty(),
-        });
-        if !seeded && self.root.join("owned_seed.request").exists() {
-            return Ok(None);
-        }
+        let seeded = st.get("owned_seeded").is_some_and(truthy);
+        let req = self.root.join("owned_seed.request");
+        let seeding = !seeded && req.exists();
+        let events: Vec<Map<String, Value>> = if seeding {
+            tail_log_events(&self.root.join("log.jsonl"), 20000)
+        } else {
+            Vec::new()
+        };
         let owned: IndexMap<String, String> = st
             .get("owned")
             .and_then(Value::as_object)
@@ -655,16 +663,119 @@ impl StoreWriter {
                     .collect()
             })
             .unwrap_or_default();
-        let (new, changes) =
-            cops_steward_core::world::update_owned(&owned, views, world, projects, false, None);
-        if !changes.is_empty() {
+        let evidence =
+            |n: &str, p: &str, t: f64| cops_steward_core::world::owned_evidence(&events, n, p, t);
+        let (new, changes) = cops_steward_core::world::update_owned(
+            &owned,
+            views,
+            world,
+            projects,
+            seeding,
+            if seeding { Some(&evidence) } else { None },
+        );
+        if !changes.is_empty() || seeding {
             st.insert(
                 "owned".into(),
                 Value::Object(new.into_iter().map(|(k, v)| (k, Value::from(v))).collect()),
             );
+            if seeding {
+                st.insert("owned_seeded".into(), Value::Bool(true));
+            }
             self.save("state.json", &Value::Object(st))?;
         }
+        if seeding {
+            let _ = std::fs::remove_file(&req);
+        }
         Ok(Some(changes))
+    }
+
+    /// py `_maintain_manual_hold` durum yarısı (kilit altında): `manual_hold_step`, değişen `manual_hold` kaydı yazılır.
+    /// Dönen: (sorulacaklar, çözülenler). Bozuk `since` (Python `float()` istisnası) `Err`: hiçbir şey yazılmaz.
+    pub fn hold_step(
+        &self,
+        views: &[cops_steward_core::types::SessionView],
+        world: &cops_steward_core::types::World,
+        projects: &IndexMap<String, cops_steward_core::types::Project>,
+        now: f64,
+        lang: &str,
+    ) -> Result<
+        (
+            Vec<cops_steward_core::world::HoldAsk>,
+            Vec<cops_steward_core::world::HoldResolved>,
+        ),
+        String,
+    > {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let cur: Map<String, Value> = match st.get("manual_hold") {
+            Some(Value::Object(o)) => o.clone(),
+            _ => Map::new(),
+        };
+        let qs = self.reader.questions(&self.sid)?;
+        let (hold, asks, resolved) = cops_steward_core::world::manual_hold_step(
+            &cur, views, world, projects, &qs, now, lang,
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        if hold != cur {
+            st.insert("manual_hold".into(), Value::Object(hold));
+            self.save("state.json", &Value::Object(st))?;
+        }
+        Ok((asks, resolved))
+    }
+
+    /// py `_maintain_manual_adopt` durum yarısı (kilit altında): `manual_adopt_step`, değişen durum yazılır.
+    /// Dönen: (uygulananlar, kuru eylemler, geri almalar). Bozuk belge (Python istisnası) `Err`: hiçbir şey yazılmaz.
+    #[allow(clippy::too_many_arguments)]
+    pub fn adopt_step(
+        &self,
+        views: &[cops_steward_core::types::SessionView],
+        world: &cops_steward_core::types::World,
+        projects: &IndexMap<String, cops_steward_core::types::Project>,
+        now: f64,
+        mode: &str,
+        drain: bool,
+        open_work: cops_steward_core::tour::OpenWork<'_>,
+        idle_confirmed: cops_steward_core::world::Confirm<'_>,
+    ) -> Result<cops_steward_core::world::AdoptStep, String> {
+        let _l = self.lock()?;
+        let st = self.reader.state(&self.sid)?;
+        let qs = self.reader.questions(&self.sid)?;
+        let input = cops_steward_core::world::AdoptInput {
+            state: &st,
+            views,
+            world,
+            questions: &qs,
+            now,
+            open_work: Some(open_work),
+            idle_confirmed: Some(idle_confirmed),
+        };
+        let out = cops_steward_core::world::manual_adopt_step(&input, projects, mode, drain)
+            .map_err(|e| format!("{e:?}"))?;
+        if out.0 != st {
+            self.save("state.json", &Value::Object(out.0.clone()))?;
+        }
+        Ok(out)
+    }
+
+    /// py `_record_owned`: `state.owned[project] = name` (değişmediyse yazmaz). Dönen: önceki kayıt (yazıldıysa).
+    pub fn record_owned(&self, project: &str, name: &str) -> Result<Option<String>, String> {
+        if project.is_empty() || name.is_empty() {
+            return Ok(None);
+        }
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let mut owned: Map<String, Value> = match st.get("owned") {
+            Some(Value::Object(o)) => o.clone(),
+            _ => Map::new(),
+        };
+        let prev = owned.get(project).map(py_str_plain);
+        if prev.as_deref() == Some(name) {
+            return Ok(None);
+        }
+        owned.insert(project.to_string(), Value::from(name));
+        st.insert("owned".into(), Value::Object(owned));
+        self.save("state.json", &Value::Object(st))?;
+        Ok(Some(prev.unwrap_or_default()))
     }
 
     /// py `submit_job` yerel tekilleştirme (kilit altında): aynı servis + anahtar (ya da `anahtar:r<n>`) kaydı; `failed`/`lost`
@@ -751,6 +862,36 @@ pub fn py_str(v: &Value) -> String {
         Value::Bool(false) => "False".into(),
         other => other.to_string(),
     }
+}
+
+/// Python doğruluk değeri (`bool(v)`).
+fn truthy(v: &Value) -> bool {
+    match v {
+        Value::Bool(b) => *b,
+        Value::Null => false,
+        Value::Number(n) => n.as_f64() != Some(0.0),
+        Value::String(t) => !t.is_empty(),
+        Value::Array(a) => !a.is_empty(),
+        Value::Object(o) => !o.is_empty(),
+    }
+}
+
+/// py `tail_log(n)`: son `n` satırın nesne kayıtları; bozuk (UTF-8/JSON/nesne olmayan) satır atlanır, okunamayan dosya boş.
+fn tail_log_events(path: &Path, n: usize) -> Vec<Map<String, Value>> {
+    let Ok(bytes) = std::fs::read(path) else {
+        return Vec::new();
+    };
+    let lines: Vec<&[u8]> = bytes.split_inclusive(|b| *b == b'\n').collect();
+    let from = lines.len().saturating_sub(n);
+    lines[from..]
+        .iter()
+        .filter_map(|l| std::str::from_utf8(l).ok())
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter_map(|v| match v {
+            Value::Object(o) => Some(o),
+            _ => None,
+        })
+        .collect()
 }
 
 /// `str(v)` metin değerleri için (sahiplik kaydı değerleri metindir).

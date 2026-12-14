@@ -30,6 +30,10 @@ pub trait Sources {
     fn host_status(&mut self) -> Option<Vec<Doc>> {
         None
     }
+    /// py `_idle_confirmed_of(now)(name)`: elle açılmış oturumu benimsemeden önceki SIKI boşta doğrulaması. Bilinmeyen = `false`.
+    fn idle_confirmed(&self, _name: &str, _now: f64) -> bool {
+        false
+    }
 }
 
 /// Gölgede henüz Python'la aynı beslenmeyen girdi. Karşılaştırma raporu farkı bu adlarla sınıflar.
@@ -104,6 +108,8 @@ pub struct PreCtx<'a> {
     pub world: &'a cops_steward_core::types::World,
     pub now: f64,
     pub cwd_of: &'a dyn Fn(&str) -> String,
+    /// [`Sources::idle_confirmed`] (`now` bağlı).
+    pub idle_confirmed: &'a dyn Fn(&str) -> bool,
 }
 
 pub fn shadow_tick_prep(
@@ -182,6 +188,8 @@ pub fn shadow_tick_prep(
                 .unwrap_or_else(|| inst_idx.get(name).map(|x| x.0.clone()).unwrap_or_default())
         };
         if let Some(prep) = prep {
+            let src_ref: &dyn Sources = &*src;
+            let idle = |n: &str| src_ref.idle_confirmed(n, now);
             let dirty = prep(&PreCtx {
                 cfg: &cfg,
                 views: &views,
@@ -189,6 +197,7 @@ pub fn shadow_tick_prep(
                 world,
                 now,
                 cwd_of: &cwd_of,
+                idle_confirmed: &idle,
             });
             if dirty {
                 state = reader.state(sid)?;
