@@ -2,6 +2,7 @@
 //! Sahte belgeler geçici CLAUDEOPS_DIR altında (dosya ve db kipi); gerçek `~/.claude`, panel, ağ yok. Rust hiçbir şey
 //! yazmaz. Zamana bağlı çıktılar "şimdi - sabit" ile, birim sınırlarından uzak değerlerle yazılır.
 mod common;
+use common::fake::{free_port, http, Fake};
 use common::{bin, py_cops, same, Sandbox};
 use std::fs;
 use std::path::Path;
@@ -207,8 +208,10 @@ fn jobs_list_and_show() {
 fn delegated_forms() {
     let sb = Sandbox::new();
     for a in [
-        &["steward", "jobs", "kinds"][..],
-        &["steward", "jobs", "poll"],
+        &["steward", "jobs", "poll"][..],
+        &["steward", "jobs", "kinds", "--kind"],
+        &["steward", "jobs", "kinds", "--kind", "a", "--kind", "b"],
+        &["steward", "jobs", "kinds", "--kin", "a"],
         &["steward", "jobs", "list", "--al"],
         &["steward", "jobs", "list", "--all", "--all"],
         &["steward", "jobs", "show"],
@@ -217,4 +220,205 @@ fn delegated_forms() {
     ] {
         check(&sb, a, false, "devir");
     }
+}
+
+const KTOKEN: &str = "sahte-kinds-token-4711";
+
+/// Python = oracle; Rust (Python'lu) aynı; `native` ise Python'suz Rust da aynı çıktı VE sahte sunucuya giden istek aynı (yol + Authorization),
+/// değilse Python'suz devir (125). Token hiçbir çıktıda görünmez, durum dizini değişmez.
+fn kcheck(sb: &Sandbox, fake: &Fake, args: &[&str], native: bool, what: &str) {
+    let run = |prog: &Path, off: bool| {
+        let mut c = sb.cmd(prog);
+        if off {
+            c.env("COPS_PY", "/yok/cops");
+        }
+        c.args(args).output().unwrap()
+    };
+    fake.take();
+    let py = run(&py_cops(), false);
+    let py_log = fake.take();
+    let before = snapshot(&sb.state());
+    let rs = run(&bin(), false);
+    let rs_log = fake.take();
+    same(&py, &rs, what);
+    let alone = run(&bin(), true);
+    let alone_log = fake.take();
+    for o in [&py, &rs, &alone] {
+        let t = format!(
+            "{}{}",
+            String::from_utf8_lossy(&o.stdout),
+            String::from_utf8_lossy(&o.stderr)
+        );
+        assert!(!t.contains(KTOKEN), "{what}: token çıktıda");
+    }
+    assert_eq!(before, snapshot(&sb.state()), "{what}: durum değişti");
+    let key = |l: &Vec<common::fake::Seen>| {
+        l.iter()
+            .map(|(r, h, _)| {
+                (
+                    r.clone(),
+                    h.iter()
+                        .filter(|(k, _)| k == "authorization")
+                        .cloned()
+                        .collect::<Vec<_>>(),
+                )
+            })
+            .collect::<Vec<_>>()
+    };
+    if native {
+        same(&py, &alone, &format!("{what}: Python'suz"));
+        assert_eq!(key(&py_log), key(&alone_log), "{what}: istek (Python'suz)");
+        assert_eq!(key(&py_log), key(&rs_log), "{what}: istek");
+    } else {
+        assert_eq!(
+            alone.status.code(),
+            Some(125),
+            "{what}: devir bekleniyordu\n{}",
+            String::from_utf8_lossy(&alone.stdout)
+        );
+    }
+}
+
+fn kservices(sb: &Sandbox, url: &str) {
+    let tok = sb.home().join("ktok");
+    fs::write(&tok, KTOKEN).unwrap();
+    fs::set_permissions(&tok, fs::Permissions::from_mode(0o600)).unwrap();
+    put(
+        sb,
+        "services.json",
+        format!(
+            r#"{{"varaka":{{"url":"{url}","auth":{{"kind":"bearer","token_file":"{}"}},"match":"prefix"}}}}"#,
+            tok.display()
+        )
+        .as_bytes(),
+    );
+}
+
+#[test]
+fn kinds() {
+    let sb = Sandbox::new();
+    let fake = Fake::new();
+    let url = format!("http://127.0.0.1:{}", fake.port);
+    let k = &["steward", "jobs", "kinds"][..];
+    let kd = |kind: &'static str| vec!["steward", "jobs", "kinds", "--kind", kind];
+
+    kcheck(&sb, &fake, k, true, "servis kaydı yok");
+    kcheck(
+        &sb,
+        &fake,
+        &["steward", "jobs", "kinds", "--service", "x"],
+        true,
+        "ad yok",
+    );
+    kservices(&sb, &url);
+    kcheck(
+        &sb,
+        &fake,
+        &["steward", "jobs", "kinds", "--service", "baska"],
+        true,
+        "kayıtsız ad",
+    );
+
+    let cat = r#"{"kinds":{
+ "embed":{"writes":true,"idempotent":true,"requires":["gpu","db"],"params":{"file":"str (zorunlu)","batch":128,"flags":["a","b"],"opt":null,"x":true,"f":1.5,"limits":{"max_rows":100000,"timeout_s":3600}}},
+ "sql_readonly":{"writes":false,"available":false,"unavailable_reason":"db kapalı","params":{"sql":"str"}},
+ "ünicode-tür":{"params":{"k":{"a":[1,2,{"b":"c'd"}]}}},
+ "bos":5,
+ "import_registry":{"name":"yok-sayilir","writes":1,"params":{}}
+}}"#;
+    fake.set(move |_, _| http(200, cat.as_bytes()));
+    kcheck(&sb, &fake, k, true, "sözlük biçimi tablo");
+    for kind in [
+        "embed",
+        "sql_readonly",
+        "ünicode-tür",
+        "bos",
+        "import_registry",
+    ] {
+        kcheck(&sb, &fake, &kd(kind), true, kind);
+    }
+    // yakın öneriler: alt dize + difflib benzerliği
+    for kind in [
+        "embe",
+        "`embed`",
+        "EMBED",
+        "sql",
+        "registry",
+        "zzz",
+        "xmbed_regstry",
+        "ünicode",
+        "a",
+    ] {
+        kcheck(&sb, &fake, &kd(kind), true, kind);
+    }
+    fake.set(|_, _| http(200, br#"["embed",{"kind":"sql_readonly","writes":0},{"name":"x","params":{"p":1}},"",{"kind":0,"name":"n"},3]"#));
+    kcheck(&sb, &fake, k, true, "liste biçimi");
+    kcheck(&sb, &fake, &kd("n"), true, "liste biçimi ayrıntı");
+    for body in [
+        &br#"{}"#[..],
+        br#"[]"#,
+        br#""x""#,
+        br#"null"#,
+        b"",
+        br#"{"kinds":[]}"#,
+        br#"{"kinds":"x"}"#,
+        br#"{"kinds":{"a":{"requires":"ab","params":{}}}}"#,
+        br#"{"kinds":{"a":{"requires":{"p":1,"q":2},"available":0}}}"#,
+    ] {
+        fake.set({
+            let b = body.to_vec();
+            move |_, _| http(200, &b)
+        });
+        kcheck(
+            &sb,
+            &fake,
+            k,
+            true,
+            &format!("gövde {}", String::from_utf8_lossy(body)),
+        );
+        kcheck(
+            &sb,
+            &fake,
+            &kd("a"),
+            true,
+            &format!("ayrıntı {}", String::from_utf8_lossy(body)),
+        );
+    }
+    // durum kodları
+    for (st, b) in [
+        (401, &b"{}"[..]),
+        (403, b"{}"),
+        (404, br#"{"x":1}"#),
+        (302, b""),
+        (500, b""),
+        (503, b"{}"),
+        (204, b""),
+        (201, b"{}"),
+    ] {
+        fake.set(move |_, _| http(st, b));
+        kcheck(&sb, &fake, k, true, &format!("HTTP {st}"));
+    }
+    // Rust'ın biçimlemediği, Python'a devredilenler
+    fake.set(|_, _| http(200, b"{not json"));
+    kcheck(&sb, &fake, k, false, "bozuk JSON");
+    fake.set(|_, _| http(200, br#"{"kinds":{"a":{"params":[["x",1]]}}}"#));
+    kcheck(&sb, &fake, k, false, "params liste");
+    fake.set(|_, _| http(200, br#"{"kinds":{"a":{"requires":5}}}"#));
+    kcheck(&sb, &fake, &kd("a"), false, "requires sayı");
+    fake.set(|_, _| {
+        http(
+            200,
+            br#"{"kinds":{"a":{"params":{"n":123456789012345678901234567890}}}}"#,
+        )
+    });
+    kcheck(&sb, &fake, &kd("a"), false, "dev tam sayı");
+    fake.set(|_, _| http(200, br#"{"kinds":{"a":{"params":{"n":NaN}}}}"#));
+    kcheck(&sb, &fake, &kd("a"), false, "NaN");
+    // bağlanılamayan port: Python hata metnini üretir
+    kservices(&sb, &format!("http://127.0.0.1:{}", free_port()));
+    kcheck(&sb, &fake, k, false, "bağlantı reddi");
+    kservices(&sb, "https://127.0.0.1:1");
+    kcheck(&sb, &fake, k, false, "https");
+    kservices(&sb, "http://example.invalid:1");
+    kcheck(&sb, &fake, k, false, "loopback değil");
 }

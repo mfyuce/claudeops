@@ -480,7 +480,7 @@ yoklamalar 200 ms'lik normal ritimde). `interval`li (mirror) `/ws/term` hâlâ P
 - `cops_procscan::owner_dialog` (yeni): `session_waiting_for` (`sessions/<pid>.json`, 1 MiB sınırı, FIFO'da bloklamaz), `dialog_pending` (cevapsız `AskUserQuestion`/`ExitPlanMode`, sidechain sayılmaz, sonraki tur/insan girdisi kapatır), `open_dialog_reason` (`session:<waitingFor>` | `transcript` | ""; yalnız claude; transkript kuyruğu 8 MiB).
 - KASITLI FARK (TBD#365 ile aynı gerekçe): `sid` yokken Python cwd'nin en yeni transkriptine düşer, Rust transkript sinyalini ATLAR (yalnız süreç kaydı kalır). Ortak cwd'de kardeş oturumun transkripti yanlış kararı verirdi.
 - `SysProbe::open_dialog` oturumu adıyla yeniden tarar (yalnız `auto` yolunda; insan girdisi tarama yapmaz).
-- `exact:true` Python'da KALIR (`NO_EXACT_MATCH` ayrımı için çözüm türü gerekir).
+- `exact:true` (15 Ara, rstmux) ARTIK Rust'ta, yalnız `/api/term/input` (diğer yollar yok sayar, Python gibi): `resolve::term_resolve_exact_with` tam ad değilse (yok/belirsiz/`unique_base`) `{"ok":false,"error":"no_exact_match"}` (`not_running` DEĞİL); auto yolu dahil. Test: `write_tmux.rs::exact_true_requires_full_name` (taban ad pane'e yazmaz). Python paritesi kod okumasıyla (`_term_resolve(exact=True)`), `write_parity` kehanetine eklenmedi.
 - Testler: `cops-procscan` birim (diyalog durumları, kayıt, transkript), `cops-ep-term/tests/write_tmux.rs` (gerçek tmux: maskeli pane `mask_blocked` ve pane'e hiçbir şey gitmez; temiz pane'e gider; açık diyalogda `question_open` TR/EN ve gitmez; `auto` key yolunda yok sayılır).
 - Doğrulanmadı: gerçek claude oturumunda `waitingFor` kaydıyla uçtan uca; canlı filoya karşı koşu yok.
 
