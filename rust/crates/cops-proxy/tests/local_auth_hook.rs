@@ -210,3 +210,30 @@ async fn without_hook_behaviour_is_unchanged() {
     let r = raw(addr, &get("/api/metrics/names?v=403&token=sekret", "")).await;
     assert!(r.starts_with("HTTP/1.1 200"), "{r}");
 }
+
+/// TBD#533 (a): `POST /api/metrics/points` makine kimliği yoksa kancaya sorulur; makine kimliği varsa kanca sorulmaz.
+#[tokio::test]
+async fn post_points_asks_hook_only_without_machine_identity() {
+    let hook = Arc::new(Hook(Mutex::new(Vec::new())));
+    let (addr, _d) = start(Some(hook.clone())).await;
+    let body = r#"{"name":"m","value":1}"#;
+    let post = |q: &str, extra: &str| {
+        format!("POST /api/metrics/points{q} HTTP/1.1\r\nHost: x\r\n{extra}Content-Length: {}\r\nConnection: close\r\n\r\n{body}", body.len())
+    };
+    let r = raw(addr, &post("?v=allow", "")).await;
+    assert!(r.starts_with("HTTP/1.1 200"), "{r}");
+    let r = raw(addr, &post("?v=401", "")).await;
+    assert!(r.starts_with("HTTP/1.1 401"), "{r}");
+    let r = raw(addr, &post("?v=403", "")).await;
+    assert!(r.starts_with("HTTP/1.1 403"), "{r}");
+    let r = raw(addr, &post("", "")).await; // kanca Default: bugünkü davranış (web.token yok = 401)
+    assert!(r.starts_with("HTTP/1.1 401"), "{r}");
+    let n = hook.0.lock().unwrap().len();
+    let r = raw(addr, &post("?v=403", "Authorization: Bearer sekret\r\n")).await;
+    assert!(r.starts_with("HTTP/1.1 200"), "web.token: {r}");
+    assert_eq!(
+        hook.0.lock().unwrap().len(),
+        n,
+        "makine kimliğinde kanca sorulmadı"
+    );
+}
