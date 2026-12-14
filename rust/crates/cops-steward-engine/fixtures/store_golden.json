@@ -1,0 +1,224 @@
+{
+ "iso": [
+  {
+   "id": "qiso",
+   "project": "x",
+   "text": "iso",
+   "key": "0000000000000002",
+   "created_at": 1.0
+  }
+ ],
+ "ops": [
+  {
+   "op": "add_q",
+   "now": 1700000000.0,
+   "args": {
+    "project": "p",
+    "text": "Hangi sürüm? A mı B mi",
+    "source": "s1",
+    "options": [
+     "A",
+     "B"
+    ],
+    "detail": "ayrıntı"
+   },
+   "ret": {
+    "kind": "new",
+    "id": "q20231114_221320_0001"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "add_q",
+   "now": 1700000010.0,
+   "args": {
+    "project": "p",
+    "text": "Hangi sürüm? A mı B mi",
+    "source": "s1"
+   },
+   "ret": {
+    "kind": "same",
+    "id": "q20231114_221320_0001"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "add_q",
+   "now": 1700000020.0,
+   "args": {
+    "project": "p",
+    "text": "parola: gizli123 ile bağlan",
+    "source": "s2"
+   },
+   "ret": {
+    "kind": "new",
+    "id": "q20231114_221340_0004"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "add_q",
+   "now": 1700000030.0,
+   "args": {
+    "project": "r",
+    "text": "rutin soru",
+    "routine": true
+   },
+   "ret": {
+    "kind": "new",
+    "id": "q20231114_221350_0006"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "add_q",
+   "now": 1700000040.0,
+   "args": {
+    "project": "r",
+    "text": "rutin soru",
+    "routine": false
+   },
+   "ret": {
+    "kind": "promoted",
+    "id": "q20231114_221350_0006"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "answer",
+   "now": 1700000100.0,
+   "args": {
+    "id": "q20231114_221320_0001",
+    "answer": "A",
+    "by": "cops"
+   },
+   "ret": {
+    "id": "q20231114_221320_0001"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "add_q",
+   "now": 1700000110.0,
+   "args": {
+    "project": "p",
+    "text": "Hangi sürüm? A mı B mi",
+    "source": "s1"
+   },
+   "ret": {
+    "kind": "reasked",
+    "id": "q20231114_221320_0001"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "answer",
+   "now": 1700000120.0,
+   "args": {
+    "id": "q20231114_221340_0004",
+    "answer": "bekle",
+    "by": "owner_phone"
+   },
+   "ret": {
+    "id": "q20231114_221340_0004"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "answer",
+   "now": 1700000130.0,
+   "args": {
+    "id": "yok",
+    "answer": "x"
+   },
+   "ret": {
+    "id": null
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "answer",
+   "now": 1700000140.0,
+   "args": {
+    "id": "q20231114_221350_0006",
+    "answer": "tamam",
+    "by": "brain",
+    "only_open": true,
+    "prefix": "[ön] "
+   },
+   "ret": {
+    "id": "q20231114_221350_0006"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"answered\",\n    \"answer\": \"[ön] tamam\",\n    \"answered_at\": 1700000140.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"brain\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "escalate",
+   "now": 1700000150.0,
+   "args": {
+    "id": "q20231114_221350_0006"
+   },
+   "ret": {
+    "id": null
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"answered\",\n    \"answer\": \"[ön] tamam\",\n    \"answered_at\": 1700000140.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"brain\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "delivered",
+   "now": 1700000160.0,
+   "args": {
+    "id": "q20231114_221320_0001"
+   },
+   "ret": {},
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 1700000160.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"answered\",\n    \"answer\": \"[ön] tamam\",\n    \"answered_at\": 1700000140.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"brain\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "undeliverable",
+   "now": 1700000170.0,
+   "args": {
+    "id": "q20231114_221340_0004",
+    "reason": "kapalı"
+   },
+   "ret": {},
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 1700000160.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 1700000170.0,\n    \"undeliverable\": \"kapalı\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"answered\",\n    \"answer\": \"[ön] tamam\",\n    \"answered_at\": 1700000140.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"brain\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": ""
+  },
+  {
+   "op": "idea",
+   "now": 1700000180.0,
+   "args": {
+    "text": "  yeni fikir  ",
+    "source": "api",
+    "project": "p"
+   },
+   "ret": {
+    "id": "i20231114_221620_0008"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 1700000160.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 1700000170.0,\n    \"undeliverable\": \"kapalı\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"answered\",\n    \"answer\": \"[ön] tamam\",\n    \"answered_at\": 1700000140.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"brain\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": "[\n  {\n    \"id\": \"i20231114_221620_0008\",\n    \"text\": \"yeni fikir\",\n    \"created_at\": 1700000180.0,\n    \"status\": \"new\",\n    \"project\": \"p\",\n    \"source\": \"api\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]"
+  },
+  {
+   "op": "idea",
+   "now": 1700000190.0,
+   "args": {
+    "text": "ikinci"
+   },
+   "ret": {
+    "id": "i20231114_221630_0009"
+   },
+   "questions": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p\",\n    \"text\": \"Hangi sürüm? A mı B mi\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"(sahip adına cops) A\",\n    \"answered_at\": 1700000100.0,\n    \"delivered_at\": 1700000160.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s1\",\n    \"options\": [\n      \"A\",\n      \"B\"\n    ],\n    \"key\": \"0000000000000003\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 1,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"cops\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"ayrıntı\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221340_0004\",\n    \"project\": \"p\",\n    \"text\": \"parola: [parola maskelendi] ile bağlan\",\n    \"created_at\": 1700000020.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 1700000170.0,\n    \"undeliverable\": \"kapalı\",\n    \"source\": \"s2\",\n    \"options\": [],\n    \"key\": \"0000000000000005\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 1700086520.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221350_0006\",\n    \"project\": \"r\",\n    \"text\": \"rutin soru\",\n    \"created_at\": 1700000030.0,\n    \"status\": \"answered\",\n    \"answer\": \"[ön] tamam\",\n    \"answered_at\": 1700000140.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"\",\n    \"options\": [],\n    \"key\": \"0000000000000007\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"brain\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+   "ideas": "[\n  {\n    \"id\": \"i20231114_221620_0008\",\n    \"text\": \"yeni fikir\",\n    \"created_at\": 1700000180.0,\n    \"status\": \"new\",\n    \"project\": \"p\",\n    \"source\": \"api\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i20231114_221630_0009\",\n    \"text\": \"ikinci\",\n    \"created_at\": 1700000190.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]"
+  }
+ ]
+}

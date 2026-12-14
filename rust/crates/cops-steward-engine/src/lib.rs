@@ -16,6 +16,7 @@ pub mod reader;
 pub mod remote;
 pub mod shadow;
 pub mod shadowdb;
+pub mod storewrite;
 pub mod todofs;
 pub mod views;
 pub mod worldx;
