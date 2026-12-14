@@ -321,6 +321,21 @@ impl Owner {
     }
 }
 
+/// Devir sonrası ilk gerçek tick'te çağrılır: `first_tick_observe` bayrağı kuruluysa TÜKETİR (false yazar) ve
+/// `true` döner; çağıran o tick'i `observe` kipinde koşturur (eylem uygulanmaz). Sonraki çağrılar `false`.
+pub fn take_first_tick_observe(db: &ShadowDb, sid: &str, now: f64) -> bool {
+    let set = db
+        .mem_get(sid, "first_tick_observe")
+        .ok()
+        .flatten()
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if set {
+        let _ = db.mem_put(sid, "first_tick_observe", &json!(false), now);
+    }
+    set
+}
+
 /// `cops steward engine [status | <sid> [rust|python]]`. `Err` = kullanım hatası metni (çıkış kodu 2).
 pub fn cli(dir: &Path, args: &[&str]) -> (String, i32) {
     let reader = Reader::new(dir);

@@ -126,6 +126,12 @@ fn handover_both_directions_never_both_engines() {
         db.mem_get("default", "first_tick_observe").unwrap(),
         Some(json!(true))
     );
+    assert!(engine::take_first_tick_observe(&db, "default", 1011.0));
+    assert!(
+        !engine::take_first_tick_observe(&db, "default", 1012.0),
+        "bayrak tüketildi"
+    );
+    assert!(!engine::take_first_tick_observe(&db, "iso", 1012.0));
     // Rust -> Python
     engine::set_flag(d, "default", Engine::Python).unwrap();
     assert!(
