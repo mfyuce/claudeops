@@ -72,7 +72,9 @@ fn files(sb: &Sandbox) -> (String, String, String) {
         .collect::<Vec<_>>()
         .join("\n");
     (
-        mask(&rd(d.join("projects.json"))),
+        mask(&rd(d.join("projects.json")))
+            + &rd(d.join("state.json"))
+            + &rd(d.join("stewards/iso/state.json")),
         log,
         mask(&rd(d.join("stewards/iso/projects.json"))),
     )
@@ -230,5 +232,43 @@ fn import_parity() {
         Some(r#"{"no_work_paused":{"yenir":1}}"#),
         &["import"],
         false,
+    );
+}
+
+const OWNED_STATE: &str = r#"{"owned_seeded": true, "owned": {"reg": "reg_sess", "zz": "", "aa": "ş_oturum"}, "manual_adopted": {"reg": {"session": "reg_sess", "at": 1.5}, "aa": {"session": "baska"}}, "manual_block": {"reg": ["x", "reg_sess"]}, "other": [1, 2]}"#;
+
+#[test]
+fn owned_parity() {
+    for st in [None, Some(OWNED_STATE), Some(r#"{"owned": {}}"#)] {
+        for args in [
+            &["owned"][..],
+            &["owned", "show"],
+            &["owned", "set", "reg", "yeni_oturum"],
+            &["owned", "set", "reg", "reg_sess"],
+            &["owned", "set", "yenip", "s1"],
+            &["owned", "clear", "reg"],
+            &["owned", "clear", "aa"],
+            &["owned", "clear", "zz"],
+            &["owned", "clear", "yok"],
+            &["-s", "iso", "owned", "set", "onlyiso", "o1"],
+            &["-s", "iso", "owned"],
+        ] {
+            case(st, args, true);
+        }
+    }
+}
+
+#[test]
+fn owned_delegated() {
+    case(Some(OWNED_STATE), &["owned", "set", "reg"], false);
+    case(Some(OWNED_STATE), &["owned", "clear"], false);
+    case(Some(OWNED_STATE), &["owned", "set", "reg", "-x"], false);
+    case(Some(OWNED_STATE), &["owned", "bogus"], false);
+    case(Some(r#"{"owned": 5}"#), &["owned"], false);
+    case(Some(r#"{"owned": {"reg": 3}}"#), &["owned"], false);
+    case(
+        Some(r#"{"owned": {"reg": "a"}, "manual_adopted": 7}"#),
+        &["owned", "clear", "reg"],
+        true,
     );
 }

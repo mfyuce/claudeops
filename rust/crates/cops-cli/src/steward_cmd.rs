@@ -21,6 +21,7 @@ use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
 use crate::steward_cmd_import as steward_import;
 use crate::steward_cmd_jobs as steward_jobs;
+use crate::steward_cmd_owned as steward_owned;
 use crate::steward_cmd_quota as steward_quota;
 use crate::steward_cmd_set as steward_set;
 use cops_ep_steward::{lists, log as steward_log, store};
@@ -61,6 +62,8 @@ pub enum StewardArgs {
     Set(steward_set::SetArgs),
     /// `drop NAME` (YAZAR: kaydı `projects.json`dan çıkarır).
     Drop(String),
+    /// `owned [show|set P S|clear P]` (set/clear YAZAR: `state.json` `owned`).
+    Owned(steward_owned::OwnedArgs),
     /// `import [--phase P] [--cadence N]` (YAZAR: roster'dan toplu kayıt).
     Import(steward_import::ImportArgs),
     /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
@@ -151,6 +154,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             value: Some((*v).to_string()),
         }),
         ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
+        ["owned", rest @ ..] => steward_owned::parse(rest).map(StewardArgs::Owned),
         ["import", rest @ ..] => steward_import::parse(rest).map(StewardArgs::Import),
         ["set", rest @ ..] => steward_set::parse(rest).map(StewardArgs::Set),
         ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
@@ -464,6 +468,7 @@ pub fn run_sid(
             ));
         }
         StewardArgs::Import(a) => return other(steward_import::run(claudeops_dir, sid, a, now)),
+        StewardArgs::Owned(o) => return other(steward_owned::run(claudeops_dir, sid, o, now)),
         StewardArgs::Drop(n) => {
             return other(steward_set::drop_project(claudeops_dir, sid, n, now))
         }
@@ -535,6 +540,7 @@ fn run_a(
         | StewardArgs::QuotaWrite(_)
         | StewardArgs::Set(_)
         | StewardArgs::Drop(_)
+        | StewardArgs::Owned(_)
         | StewardArgs::Import(_)
         | StewardArgs::Config { .. } => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
