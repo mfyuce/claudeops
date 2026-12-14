@@ -408,6 +408,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-snapshot"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-proxy",
+ "cops-state",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-state"
 version = "0.1.0"
 dependencies = [
