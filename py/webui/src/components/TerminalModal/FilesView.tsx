@@ -356,17 +356,17 @@ function FileRow({
   // `minWidth: 0` is required on every flex ancestor down to the name span
   // itself — flex items don't shrink below their content's min-content width
   // by default, ellipsis-on-overflow needs that override to ever kick in.
-  // 14 Ara (sahip): mobilde ad KESİLMESİN/gizlenmesin. Satır sarar (`flexWrap`), ad en az ~10rem pay alır ve gerekirse
+  // 14 Ara (sahip): mobilde ad KESİLMESİN/gizlenmesin. Satır sarar (`flexWrap`), ad en az ~6rem pay alır ve gerekirse
   // satır içinde bölünerek TAM görünür; eylem düğmeleri dar ekranda alt satıra iner (tek harf/satır merdiveni olmaz,
-  // çünkü ad `flex-basis: 10rem` ile dar payda sıkışmaz, düğmeler sığmazsa kendileri sarar).
+  // çünkü ad `flex-basis: 6rem` ile dar payda sıkışmaz, düğmeler sığmazsa kendileri sarar).
   const nameStyle: React.CSSProperties = {
-    minWidth: 0, flex: "1 1 10rem", overflowWrap: "anywhere", whiteSpace: "normal", textAlign: "left",
+    minWidth: 0, flex: "1 1 6rem", overflowWrap: "anywhere", whiteSpace: "normal", textAlign: "left",
   };
   if (entry.is_dir) {
     return (
       <div style={rowStyle}>
         <button type="button" onClick={onOpenDir} title={entry.name}
-                style={{ flex: "1 1 10rem", minWidth: 0, textAlign: "left", background: "none", display: "flex", gap: ".4rem" }}>
+                style={{ flex: "1 1 6rem", minWidth: 0, textAlign: "left", background: "none", display: "flex", gap: ".4rem" }}>
           <span>{fileIcon(entry.name, true)}</span>
           <span style={nameStyle}>{entry.name}</span>
         </button>
