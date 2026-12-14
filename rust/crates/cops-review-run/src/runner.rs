@@ -2,8 +2,8 @@
 //!
 //! Python koşu başına 4 iş parçacığı (`review-<key>`, `-hb-`, `-follow-{out,err}-`) açar; burada koşu başına TEK `std::thread` ve
 //! 0,2 sn adımlı tek döngü (kalp atışı + dosya izleme + çıkış/zaman aşımı/iptal) vardır. Yalnız BAĞIMSIZ kip (Python'un
-//! `detached` yolu: `/bin/sh -c _DETACH_SH`, çıktı `<ts>.stdout/.stderr`, çıkış kodu `<ts>.rc`) uygulanır; eski boru yolu ve
-//! uzak kol (D9) YOK. Süreç sinyali yalnız kendi `setsid` grubumuza gider. Anahtar KAPALI: bu modül hiçbir yola bağlı değil.
+//! `detached` yolu: `/bin/sh -c _DETACH_SH`, çıktı `<ts>.stdout/.stderr`, çıkış kodu `<ts>.rc`) uygulanır; eski boru yolu YOK.
+//! Uzak kol (D9): `ReviewSettings::remote_driver` sürücü verirse `run_remote` (`RemoteReviewProc.communicate`), sonuç `finish` ile ORTAK. Süreç sinyali yalnız kendi `setsid` grubumuza gider. Anahtar KAPALI: bu modül hiçbir yola bağlı değil.
 use crate::adopt::{adoptable, recover_restart_report, AdoptedProc, Saved};
 use crate::argv::clean_env;
 use crate::env::{ReviewEnv, ReviewSettings, SIGKILL, SIGTERM};
@@ -14,6 +14,8 @@ use crate::job::{plan_job_argv, BudgetCfg, JobCfg, JobHost, JobInput, UcliProbe}
 use crate::lesson::write_lesson;
 use crate::outcome::{local_minute, outcome, timeout_secs, Lesson, OutcomeIn};
 use crate::redact_guard::redaction_matches_python;
+use crate::remote::proc::default_report_ok;
+use crate::remote::{CommOutcome, RemoteReviewDriver, RemoteReviewProc};
 use crate::secret::{EnvPairs, Secret};
 use crate::selfverify::SvState;
 use crate::slots::{slots_for, SlotConfig, SlotTable};
@@ -123,6 +125,9 @@ pub struct Job {
     cancelled: AtomicBool,
     /// Çalışan çocuğun pid'i (= pgid); `None` = henüz açılmadı YA DA biçildi (sinyal gitmez, pid yeniden kullanılamaz).
     pid: Mutex<Option<u32>>,
+    /// D9: uzak koşunun sahte süreci (`job.proc` uzak karşılığı); `None` = yerel koşu YA DA uzak süreç henüz kurulmadı.
+    /// İptal `abort()` çağırır (pid yok: `killpg` dokunmaz).
+    remote: Mutex<Option<Arc<RemoteReviewProc>>>,
 }
 
 impl Job {
@@ -153,6 +158,16 @@ struct Built {
     path: String,
     agy_log_dir: String,
     prompt: String,
+    /// Koşu klasörü: yerel koşuda çağıranın verdiği; uzak koşuda sürücünün uzak klasörü (Python `cwd = rdrv.cwd()`).
+    cwd: String,
+    /// D9: uzak koşu (yerel süreç, anahtar, taslak dosyası YOK).
+    remote: Option<RemoteRun>,
+}
+
+/// Uzak koşu girdisi: sürücü + `effort` (`target.effort or cfg.review_evren_effort or "medium"`).
+struct RemoteRun {
+    drv: Arc<RemoteReviewDriver>,
+    effort: String,
 }
 
 struct ExecIn {
@@ -165,6 +180,20 @@ struct ExecIn {
     started: f64,
     agy_log_dir: String,
     timeout_minutes: f64,
+    remote: Option<RemoteRun>,
+}
+
+/// `run_with`/`run_remote` çıktısı: sonuç yazımının (`finish`) girdisi.
+struct Done {
+    out: String,
+    err: String,
+    rc: Rc,
+    timed_out: bool,
+    /// Akış izleyicisi Python'dan ayrışabilir metin gördü (yalnız yerel).
+    diverged: bool,
+    agy_before: BTreeSet<String>,
+    /// Bağımsız kip: `<ts>.stdout|.stderr|.rc` dosyaları sonuçtan sonra silinir (uzak koşuda yok).
+    detached: bool,
 }
 
 enum Ending {
@@ -306,6 +335,11 @@ impl Runner {
         if let Some(pid) = *lock(&job.pid) {
             self.env.killpg(pid, SIGTERM);
         }
+        // Uzak koşu: gerçek süreç yok, uzak oturumu kapatır (Python `_killpg` -> `abort`). Kilit tutulmadan (ağ çağrısı).
+        let remote = lock(&job.remote).clone();
+        if let Some(r) = remote {
+            r.abort();
+        }
         true
     }
 
@@ -348,6 +382,7 @@ impl Runner {
             manual: false,
             cancelled: AtomicBool::new(false),
             pid: Mutex::new(None),
+            remote: Mutex::new(None),
         });
         lock(&self.jobs).insert(key.to_string(), job);
     }
@@ -369,6 +404,7 @@ impl Runner {
             manual: py::truthy(rec.get("manual")),
             cancelled: AtomicBool::new(false),
             pid: Mutex::new(None),
+            remote: Mutex::new(None),
         });
         lock(&self.jobs).insert(key.to_string(), job.clone());
         // yuva sınırı aşılsa bile kaydedilir: süreç zaten çalışıyor
@@ -392,6 +428,7 @@ impl Runner {
                 agy_dir
             },
             timeout_minutes: cfg.budget.review_timeout_minutes,
+            remote: None,
         };
         let me = Arc::clone(self);
         let proc = a.proc;
@@ -576,12 +613,20 @@ impl Runner {
     pub fn run_job(self: &Arc<Self>, cfg: &RunCfg, o: &RunOpts<'_>) -> RunResult {
         let (env, settings) = (&self.env, self.env.settings());
         let (project, target) = (o.project, o.target);
-        if settings.is_remote(project) {
-            return RunResult {
-                deferred: Some("uzak projede review (D9): Python yoluna bırakıldı".into()),
-                ..Default::default()
-            };
-        }
+        // Uzak proje: sürücü varsa uzak kol (D9), yoksa Python yoluna bırakılır.
+        let remote_drv = if settings.is_remote(project) {
+            match settings.remote_driver(project) {
+                Some(d) => Some(d),
+                None => {
+                    return RunResult {
+                        deferred: Some("uzak projede review (D9): Python yoluna bırakıldı".into()),
+                        ..Default::default()
+                    };
+                }
+            }
+        } else {
+            None
+        };
         let key = pair_key(project, target);
         let slot_cfg: SlotConfig = slots_for(
             &self.slots,
@@ -625,7 +670,7 @@ impl Runner {
                 me.review_lock.store(false, Ordering::SeqCst);
             }
         };
-        let built = self.prepare(cfg, o, slot as i64, t0);
+        let built = self.prepare(cfg, o, slot as i64, t0, remote_drv.as_ref());
         let built = match built {
             Ok(b) => b,
             Err(Fail::Defer(why)) => {
@@ -638,7 +683,7 @@ impl Runner {
             Err(Fail::Err(e)) => return self.start_failed(&key, project, target, t0, &e, release),
         };
         // Python: `update_pair(running)` -> `_Job` kaydı -> `update_pair(io_file)` -> thread.
-        let head = env.project_head(o.cwd).map_or(Json::Null, Json::Str);
+        let head = env.project_head(&built.cwd).map_or(Json::Null, Json::Str);
         let r = self.update_pair(
             project,
             target,
@@ -665,6 +710,7 @@ impl Runner {
             manual: o.manual,
             cancelled: AtomicBool::new(false),
             pid: Mutex::new(None),
+            remote: Mutex::new(None),
         });
         lock(&self.jobs).insert(key.clone(), job.clone());
         let r = self.update_pair(
@@ -680,11 +726,12 @@ impl Runner {
             target: target.clone(),
             argv: built.argv.clone(),
             env: built.env,
-            cwd: o.cwd.to_string(),
+            cwd: built.cwd.clone(),
             path: built.path.clone(),
             started: t0,
             agy_log_dir: built.agy_log_dir,
             timeout_minutes: cfg.budget.review_timeout_minutes,
+            remote: built.remote,
         };
         let me = Arc::clone(self);
         let spawned = std::thread::Builder::new()
@@ -731,7 +778,17 @@ impl Runner {
     }
 
     /// `run_job` hazırlık kolları: istem, ucli bütçesi, mod başına argv + ortam, yan etkiler (agy HOME, claude güveni).
-    fn prepare(&self, cfg: &RunCfg, o: &RunOpts<'_>, slot: i64, t0: f64) -> Result<Built, Fail> {
+    fn prepare(
+        &self,
+        cfg: &RunCfg,
+        o: &RunOpts<'_>,
+        slot: i64,
+        t0: f64,
+        remote: Option<&Arc<RemoteReviewDriver>>,
+    ) -> Result<Built, Fail> {
+        if let Some(drv) = remote {
+            return self.prepare_remote(cfg, o, t0, drv);
+        }
         let (env, settings) = (&self.env, self.env.settings());
         let (project, target) = (o.project, o.target);
         let prompt = settings.build_prompt(project, o.cwd, o.lang, &target.lens)?;
@@ -847,6 +904,67 @@ impl Runner {
             path: rpath,
             agy_log_dir: plan.agy_log_dir,
             prompt: plan.prompt,
+            cwd: o.cwd.to_string(),
+            remote: None,
+        })
+    }
+
+    /// `run_job` uzak kolu (Python `rdrv is not None`): yalnız Evren, klasör sürücüden, istem EK YOK (taslak dosyası/`--allow-create-dir`
+    /// yok), argv yalnız kayıt amaçlı `["remote-review", host, proje, model]`; yerel süreç, anahtar, ortam YOK.
+    fn prepare_remote(
+        &self,
+        cfg: &RunCfg,
+        o: &RunOpts<'_>,
+        t0: f64,
+        drv: &Arc<RemoteReviewDriver>,
+    ) -> Result<Built, Fail> {
+        let settings = self.env.settings();
+        let (project, target) = (o.project, o.target);
+        if target.mode != "evren" {
+            return Err(Fail::Err(
+                "uzak projede review yalnız evren (ucli) hedefleriyle koşar".into(),
+            ));
+        }
+        let cwd = drv.cwd()?;
+        let prompt = settings.build_prompt(project, &cwd, o.lang, &target.lens)?;
+        if !redaction_matches_python(&prompt) {
+            return Err(Fail::Defer("istem belirsiz Unicode içeriyor".into()));
+        }
+        // `str(target.effort or cfg.review_evren_effort or "medium")`
+        let effort = [
+            target.effort.as_str(),
+            cfg.budget.review_evren_effort.as_str(),
+        ]
+        .into_iter()
+        .find(|e| !e.is_empty())
+        .unwrap_or("medium")
+        .to_string();
+        let reviews = self.store.paths.reviews.to_string_lossy().into_owned();
+        let rpath = review_path(
+            &reviews,
+            project,
+            target,
+            &Json::Float(t0),
+            &effort_for(&cfg.review, &target.mode, Some(target)),
+            "",
+        )
+        .map_err(|e| e.to_string())?;
+        Ok(Built {
+            argv: vec![
+                "remote-review".into(),
+                drv.host.clone(),
+                project.to_string(),
+                target.model.clone(),
+            ],
+            env: Vec::new(),
+            path: rpath,
+            agy_log_dir: String::new(),
+            prompt,
+            cwd,
+            remote: Some(RemoteRun {
+                drv: Arc::clone(drv),
+                effort,
+            }),
         })
     }
 
@@ -858,7 +976,11 @@ impl Runner {
         };
         let ucli = UCLI_MODES.contains(&x.target.mode.as_str());
         let mut live = IoLog::new(&io_path_for(&x.path), clock, ucli, adopt.is_some());
-        let res = self.run_with(job, x, &mut live, adopt);
+        let res = if x.remote.is_some() {
+            self.run_remote(job, x, &mut live)
+        } else {
+            self.run_with(job, x, &mut live, adopt)
+        };
         match res {
             Err(msg) => {
                 // `except Exception`: çalıştırıcı asla `running` bırakıp ölmesin.
@@ -1150,6 +1272,124 @@ impl Runner {
         let rc = status.flatten();
         let out = read_text(&outp);
         let err = read_text(&errp);
+        self.finish(
+            job,
+            x,
+            live,
+            Done {
+                out,
+                err,
+                rc,
+                timed_out,
+                diverged: fo.diverged || fe.diverged,
+                agy_before,
+                detached: true,
+            },
+        )
+    }
+
+    /// Uzak koşu (`_execute` içindeki "sahte/akışsız süreç" kolu): `RemoteReviewProc.communicate(timeout)` uzak oturumu sürer ve
+    /// `(rapor, hata)` döner; yerel süreç, dosya izleme, `.rc` YOK. Zaman aşımı: `abort` + `wait` (= `_terminate`, iki kez durdurur)
+    /// + ikinci `communicate` (eldeki kısmi metin). Sonuç yerel koşuyla AYNI yoldan (`finish`) yazılır.
+    fn run_remote(&self, job: &Arc<Job>, x: &ExecIn, live: &mut IoLog) -> Result<Ending, String> {
+        let env = &self.env;
+        let t = &x.target;
+        let r = x.remote.as_ref().ok_or("uzak sürücü yok")?;
+        if !job.prompt.is_empty() {
+            live.event("user", &job.prompt, "prompt");
+        }
+        if self.abandon.load(Ordering::SeqCst) {
+            return Ok(Ending::Abandoned(None));
+        }
+        // İptal-öncesi sınama kancası: yerel koşuda süreç açılmadan hemen önce çağrılır, burada uzak oturum açılmadan önce.
+        env.settings().before_spawn();
+        let proc = Arc::new(RemoteReviewProc::new(
+            Arc::clone(&r.drv),
+            &t.model,
+            &r.effort,
+            &job.prompt,
+            default_report_ok,
+        ));
+        *lock(&job.remote) = Some(Arc::clone(&proc));
+        if job.cancelled() {
+            // oturum açılmadan gelen iptal (`cancel_key`): şimdi uygula (`communicate` ilk satırda "aborted" döner)
+            proc.abort();
+        }
+        // `pid=None` (gerçek süreç yok), `detached` alanları YOK (restart sonrası sahiplenme yok: kayıt `partial` olur)
+        self.update_pair(&x.project, t, fields(vec![("pid", Json::Null)]))?;
+        live.system(&format!(
+            "başladı: {} {}/{}, pid None. Çıktı canlı akar.",
+            x.project, t.mode, t.slug
+        ));
+        let timing = env.timing();
+        let timeout = (x.timeout_minutes * 60.0).max(1.0);
+        let mut next_beat = Instant::now() + timing.heartbeat;
+        let abandon = &self.abandon;
+        // `communicate` her yoklama turunda çağırır: kalp atışı (Python ayrı iş parçacığı) + servis kapanışı ("bırak" = true)
+        let mut hook = || -> bool {
+            if abandon.load(Ordering::SeqCst) {
+                return true;
+            }
+            if Instant::now() >= next_beat {
+                next_beat += timing.heartbeat;
+                live.system(&format!(
+                    "çalışıyor: {} sn, pid None",
+                    (env.now() - x.started) as i64
+                ));
+            }
+            false
+        };
+        let (mut out, mut err, mut timed_out) = (String::new(), String::new(), false);
+        match proc.communicate(Some(timeout), &mut hook) {
+            CommOutcome::Done(o, e) => (out, err) = (o, e),
+            CommOutcome::TimedOut => {
+                timed_out = true;
+                proc.abort(); // `_terminate`: `_killpg` -> abort
+                proc.wait(); // `proc.wait(grace)` -> abort (ikinci durdurma)
+                if let CommOutcome::Done(o, e) = proc.communicate(None, &mut hook) {
+                    (out, err) = (o, e);
+                }
+            }
+            CommOutcome::Abandoned => return Ok(Ending::Abandoned(None)),
+        }
+        live.out(&out, false);
+        live.feed_err(&err);
+        let rc = proc.poll().map(i64::from);
+        self.finish(
+            job,
+            x,
+            live,
+            Done {
+                out,
+                err,
+                rc,
+                timed_out,
+                diverged: false,
+                agy_before: BTreeSet::new(),
+                detached: false,
+            },
+        )
+    }
+
+    /// `_execute`un sonuç kısmı (yerel ve uzak koşu ORTAK): çıktıdan metin/durum çıkarımı, rapor + ders + hata günlüğü + çift durumu.
+    fn finish(
+        &self,
+        job: &Arc<Job>,
+        x: &ExecIn,
+        live: &mut IoLog,
+        done: Done,
+    ) -> Result<Ending, String> {
+        let env = &self.env;
+        let t = &x.target;
+        let Done {
+            out,
+            err,
+            rc,
+            timed_out,
+            diverged,
+            agy_before,
+            detached,
+        } = done;
         // ── belirsiz Unicode: Rust maskelemesi Python'dan ayrışabilir, sonucu YAZMA ──
         let mut probe_text = format!("{out}\n{err}\n");
         for p in [draft_path(&x.path), partial_path(&x.path)]
@@ -1165,7 +1405,7 @@ impl Runner {
             probe_text.push_str(&extra);
             probe_text.push('\n');
         }
-        if fo.diverged || fe.diverged || !redaction_matches_python(&probe_text) {
+        if diverged || !redaction_matches_python(&probe_text) {
             return Ok(Ending::LeftToPython(
                 "çıktı belirsiz Unicode içeriyor".into(),
             ));
@@ -1278,7 +1518,9 @@ impl Runner {
             }
         }
         self.update_pair(&x.project, t, f)?;
-        remove_streams(&x.path);
+        if detached {
+            remove_streams(&x.path);
+        }
         Ok(Ending::Finished)
     }
 }
