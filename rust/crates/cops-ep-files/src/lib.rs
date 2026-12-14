@@ -2,6 +2,7 @@
 pub mod browse;
 pub mod headers;
 pub mod hooks;
+pub mod mutate;
 pub mod resolve;
 pub mod ticket;
 pub mod upload;
