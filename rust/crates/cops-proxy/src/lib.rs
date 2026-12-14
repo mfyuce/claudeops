@@ -819,8 +819,9 @@ impl Proxy {
     }
 
     /// Yerel uç kimlik/yetki kancasını tak (enterprise). Takılmazsa yerel uçlar yalnız `web.token` kabul eder (bugünkü davranış).
-    /// Kanca yalnız GET yerel uçlarında sorulur (`/api/steward/questions`, `/api/metrics/series|names`); `POST /api/metrics/points`
-    /// makine kimliğiyle (web.token ya da loopback + ön kapı gizlisi) kalır. Proxy paylaşılmışsa değişmeden döner ve günlüğe yazar.
+    /// Kanca GET yerel uçlarında (`/api/steward/questions`, `/api/metrics/series|names`) sorulur. `POST /api/metrics/points` ve mount
+    /// istekleri önce makine kimliğiyle (web.token, `cops_ext` çerezi, loopback + ön kapı gizlisi) geçer; geçmezse kanca sorulur
+    /// (enterprise TBD#533 (a): yalnız admin rolü). Proxy paylaşılmışsa değişmeden döner ve günlüğe yazar.
     pub fn with_local_auth(self: Arc<Self>, hook: Arc<dyn gate::LocalAuth>) -> Arc<Self> {
         match Arc::try_unwrap(self) {
             Ok(me) => Arc::new(Proxy {
@@ -1632,12 +1633,15 @@ impl Proxy {
             .and_then(|v| v.to_str().ok())
             .map(|s| s.to_string());
         let front_ok = post && self.front_trusted(&req, peer, &m.front_secret);
-        let ok = match if post {
+        let direct = m.token.authorized(&query, auth.as_deref()) || front_ok;
+        // POST: makine kimliği (web.token / ön kapı gizlisi) önce ve kancasız; yoksa takılı kanca sorulur (enterprise: yalnız admin
+        // rolü, TBD#533 (a)). Kanca yoksa ya da `Default` dönerse bugünkü davranış.
+        let ok = match if post && direct {
             gate::LocalVerdict::Default
         } else {
             self.local_verdict(&req, peer).await
         } {
-            gate::LocalVerdict::Default => m.token.authorized(&query, auth.as_deref()) || front_ok,
+            gate::LocalVerdict::Default => direct,
             gate::LocalVerdict::Allow => true,
             gate::LocalVerdict::Unauthorized => false,
             gate::LocalVerdict::Forbidden => return Ok(forbidden()),
@@ -2112,7 +2116,17 @@ impl Proxy {
             .iter()
             .filter_map(|v| v.to_str().ok())
             .any(|c| token.cookie_ok(c));
-        if !by_query && !by_bearer && !by_cookie {
+        // Panel token'ı yoksa takılı kanca sorulur (enterprise: yalnız admin rolü, TBD#533 (a)); `Authorization` aşağıda yine silinir.
+        let by_hook = if !by_query && !by_bearer && !by_cookie {
+            match self.local_verdict(&req, peer).await {
+                gate::LocalVerdict::Allow => true,
+                gate::LocalVerdict::Forbidden => return forbidden(),
+                _ => false,
+            }
+        } else {
+            false
+        };
+        if !by_query && !by_bearer && !by_cookie && !by_hook {
             let html = req
                 .headers()
                 .get(ACCEPT)
