@@ -11,6 +11,9 @@ use crate::shadowdb::{ShadowDb, ShadowRow};
 use crate::storewrite::StoreWriter;
 use crate::tickpost::finish;
 use crate::tickprep::{rand_hex, run_pre_steps};
+use crate::ticktail::{
+    maybe_daily_summary, maybe_pending_digest, orphan_summary, TailCfg, LOG_MAX_BYTES,
+};
 use cops_state::Json;
 use cops_steward_core::types::Action;
 use serde_json::{json, Value};
@@ -108,6 +111,24 @@ pub fn live_tick(
     );
     if !fin.error.is_empty() {
         return (row, mk("error", false, vec![]));
+    }
+    // py `if cfg.enabled:` kuyruğu: günlük özet, bekleyen soru özeti (hata tick'i düşürmez)
+    if let Some(tail) = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .filter(|c| c.enabled)
+    {
+        let tc = TailCfg {
+            sid,
+            lang: &tail.lang,
+            summary_hour: tail.summary_hour,
+            log_max_bytes: LOG_MAX_BYTES,
+        };
+        let orphans = orphan_summary(reader.state_root());
+        let mut notify = |t: &str| fx.notify(t);
+        maybe_daily_summary(&store, &tc, now, orphans.as_ref(), &mut notify);
+        maybe_pending_digest(&store, &tc, now, &mut notify);
     }
     let results: Vec<Value> = fin
         .applied

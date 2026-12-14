@@ -897,6 +897,14 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// `state[key] = value` (metin), kilit altında okuma-değiştir-yaz (py `maybe_*` işaretleri).
+    pub fn set_state_str(&self, key: &str, value: &str) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        st.insert(key.into(), Value::from(value));
+        self.save("state.json", &Value::Object(st))
+    }
+
     /// py `_register_outcomes`: doğrulama kuyruğuna (`state.outcome_pending`) yaz.
     pub fn register_outcomes(&self, recs: &[Map<String, Value>]) -> Result<(), String> {
         if recs.is_empty() {

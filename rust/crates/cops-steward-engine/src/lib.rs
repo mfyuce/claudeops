@@ -24,6 +24,7 @@ pub mod shadowdb;
 pub mod storewrite;
 pub mod tickloop;
 pub mod tickpost;
+pub mod ticktail;
 pub mod tickprep;
 pub mod todofs;
 pub mod varaka_http;
