@@ -75,3 +75,16 @@ Her ~2 saatte, `rsh.py run ulak_31 shell_ulak` ile (salt okuma):
 4. `journalctl --user -u claudeops-front -n 20`: `reddedildi`/panic yok; RSS (~10 MB) büyümüyor.
 5. Tünel adresi 401 (servise değil adrese bak).
 Herhangi biri bozulursa hemen rollback. Temiz geçerse yuhem için ayrı sahip/cops onayı (dist yolu doğrulaması önce).
+
+### ulak_31 24 sa izleme sonucu (14 Ara 03:18, kontrol listesi 1-5, salt okuma): TEMİZ
+- 3 birim active; `NRestarts` 0 (front 13 Ara 03:10:44'ten beri kesintisiz); anonim 8765 = 401, token'lı 8765 ve 28765 `/api/status` = 200; RSS 10,3 MB (başta 9,8 MB, büyüme yok); 24 sa günlükte `reddedildi|panic|error` 0; tünel adresi 401; yerel `hosts[]` ulak_31 ok, 25 oturum.
+- Yapılmadı (dürüst not): `/ws/term` tarayıcıda ve dosya indirme elle denenmedi (terminal girdisi/çıktısı panel kanalından her gün çalışıyor).
+
+## 7. yuhem kurulumu (14 Ara 2026 03:2x-03:3x, TBD#531 (a))
+- İkili origin/main `6c75857a` (`copsd 6c75857a94fb`, sha256 `cb81a5bcfcd11ab2c0b55d63d4ff3d4dbb15feb2d3efa2455baf73d509ec8c79`), kanal `shell_yuhem20261206` (boştaydı, ortak pano: marker'lı kısa adımlar). Kuru koşu temizdi (dist `…/cc/claudeops/py/webui/dist` VAR, tek engel "ikili yok"); `--apply` 8 dk, sha256 eşleşti, `front on --apply` tamam.
+- Sağlık: anonim 8765 = 401, token'lı 8765 ve 28765 = 200, `claudeops-front` + `claudeops-web` active, NRestarts 0, RSS 10,3 MB; yerel `hosts[]` yuhem ok, 18 oturum.
+- Tünel: yuhem'de `claudeops-tunnel` birimi YOK (ön kapı öncesi de yoktu); `tunnel_url.txt` eski kalıntı (000), kurulumdan bağımsız. Erişim yolu devtunnel/yerel host kaydı.
+- Geri dönüş: `scripts/remote-front-install.sh --host yuhem --shell shell_yuhem20261206 --rollback --apply` (uzakta `front off --apply`; `copsd.prev` yok, ilk kurulum).
+
+### yuhem 24 sa izleme (14 Ara ~03:35 -> 15 Ara ~03:35)
+Bölüm 6'daki 1-4 maddesi aynen (`rsh.py run yuhem shell_yuhem20261206`; ortak panoda kısa komut, benzersiz marker, meşgulse bekle); 5. madde yuhem'de yok (tünel). Ek: Python RSS'si (yuhem paneli büyük transkriptte asılmıştı, hafıza `yuhem-panel-hang`) ve `front` günlüğünde `502` yağmuru (Python restart/asılma işareti). Bozulursa `--rollback --apply`.
