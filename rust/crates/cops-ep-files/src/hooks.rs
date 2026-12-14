@@ -30,9 +30,9 @@ pub struct FilesCfg {
     pub lookup: Lookup,
 }
 
-struct Found {
-    cwd: String,
-    cli: String,
+pub(crate) struct Found {
+    pub(crate) cwd: String,
+    pub(crate) cli: String,
 }
 
 impl FilesCfg {
@@ -57,12 +57,12 @@ impl FilesCfg {
         }
     }
 
-    fn find(&self, name: &str) -> Option<Found> {
+    pub(crate) fn find(&self, name: &str) -> Option<Found> {
         (self.lookup)(name).map(|(cwd, cli)| Found { cwd, cli })
     }
 
     /// `files.roots_for_session`.
-    fn roots(&self, f: &Found) -> Vec<(String, String)> {
+    pub(crate) fn roots(&self, f: &Found) -> Vec<(String, String)> {
         let mut out = Vec::new();
         let cwd = normpath(&f.cwd);
         if Path::new(&cwd).is_dir() {
@@ -112,7 +112,7 @@ fn now() -> u64 {
         .unwrap_or(0)
 }
 
-fn signed_forward(view: &RequestView) -> bool {
+pub(crate) fn signed_forward(view: &RequestView) -> bool {
     view.headers
         .iter()
         .any(|(k, _)| k.to_ascii_lowercase().starts_with("x-cops-fwd"))
