@@ -4,7 +4,7 @@ mod common;
 use common::{bin, py_cops, same, Sandbox};
 use std::fs;
 
-const ROSTER: &str = "reg\t/tmp\tsonnet\tclaude\n";
+const ROSTER: &str = "reg\t/tmp\tsonnet\tclaude\nyenir\t/tmp\tsonnet\tclaude\nonlyiso\t/tmp\tsonnet\tclaude\nvaraka\t/tmp\tsonnet\tclaude\ndegnekci_x\t/tmp\tsonnet\tclaude\nuzak\t/tmp\tsonnet\tclaude\n";
 const SETTINGS: &str = r#"{"steward_ids":["iso"],"stewards":{"iso":{"label":"i"}}}"#;
 const PROJECTS: &str = r#"{
   "reg": {"name": "reg", "phase": "planned", "kind": "software", "goal": "g", "priority": 3, "cadence_minutes": 240,
@@ -205,4 +205,30 @@ fn drop_parity() {
     }
     case(None, &["drop", "-x"], false);
     case(None, &["drop", "Bad Name"], false);
+}
+
+#[test]
+fn import_parity() {
+    for args in [
+        &["import"][..],
+        &["import", "--phase", "idea", "--cadence", "30"],
+        &["import", "--cadence", "0"],
+        &["-s", "iso", "import"],
+    ] {
+        case(None, args, true);
+    }
+    case(None, &["import", "--phase", "bogus"], false);
+    case(None, &["import", "--cadence", "-5"], false);
+    case(None, &["import", "--cadence", "x"], false);
+    case(
+        None,
+        &["import", "--phase", "done", "--phase", "idea"],
+        false,
+    );
+    case(None, &["import", "--ph", "idea"], false);
+    case(
+        Some(r#"{"no_work_paused":{"yenir":1}}"#),
+        &["import"],
+        false,
+    );
 }

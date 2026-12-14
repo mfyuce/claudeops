@@ -92,7 +92,7 @@ pub fn parse(args: &[&str]) -> Option<SetArgs> {
 
 /// `reserved_reason(name, ownership_index(fresh=True)) != ""`: beyin adları (her kimlik + `degnekci`) ve `services.json`.
 /// `None` = bozuk belge (Python'a).
-fn reserved(
+pub(crate) fn reserved(
     docs: &StateDocs,
     settings: &cops_state::settings::Settings,
     name: &str,
