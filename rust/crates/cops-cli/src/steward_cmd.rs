@@ -48,11 +48,12 @@ pub enum StewardArgs {
         name: Option<String>,
     },
     QuotaStatus,
-    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L]`.
+    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L] [--save]`.
     Brain,
     Summary {
         date: Option<String>,
         lang: Option<String>,
+        save: bool,
     },
     /// Dilim E2a: `exclude-check`.
     ExcludeCheck,
@@ -133,9 +134,8 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             let port: u16 = v.parse().ok().filter(|p| *p != 0)?;
             Some(StewardArgs::Status { port })
         }
-        ["summary", rest @ ..] => {
-            steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
-        }
+        ["summary", rest @ ..] => steward_e::parse_summary(rest)
+            .map(|(date, lang, save)| StewardArgs::Summary { date, lang, save }),
         ["service" | "jobs", ..] => steward_jobs::parse(&a).map(StewardArgs::Jobs),
         _ => None,
     }
@@ -446,7 +446,7 @@ pub fn run_sid(
         StewardArgs::Brain => {
             return other(steward_e::brain_status(&settings, sid, brain_running).map(|t| (t, 0)))
         }
-        StewardArgs::Summary { date, lang } => {
+        StewardArgs::Summary { date, lang, save } => {
             let today;
             let date = match date {
                 Some(d) => d.as_str(),
@@ -458,7 +458,14 @@ pub fn run_sid(
                 }
             };
             return other(
-                steward_e::summary(&docs, &settings, sid, date, lang.as_deref()).map(|t| (t, 0)),
+                steward_e::summary(&docs, &settings, sid, date, lang.as_deref()).and_then(|t| {
+                    if *save {
+                        let tail = steward_e::save_daily(&docs, sid, date, &t)?;
+                        Some((t + &tail, 0))
+                    } else {
+                        Some((t, 0))
+                    }
+                }),
             );
         }
         _ => {}
@@ -650,7 +657,7 @@ mod tests {
             &["status", "--por", "80"],
             &["status", "--port", "80", "x"],
             &["-s", "iso", "status"],
-            &["summary", "--save"],
+            &["summary", "--save", "--save"],
             &["summary", "--date", "2026-02-30"],
             &["brain", "start"],
             &["brain", "stop"],
