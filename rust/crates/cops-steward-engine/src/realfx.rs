@@ -14,7 +14,9 @@ use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
 mod directive;
+mod sessact;
 pub use directive::DirectivePorts;
+pub use sessact::SessOps;
 
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
 pub const UNBOUND: &[&str] = &[];
@@ -60,6 +62,8 @@ pub struct RealEffects {
     tour: Option<Box<dyn crate::tourrun::TourPorts>>,
     /// `_give_directive` yerel kol bağı (dilim 29; spawn C5b/C5c: yoksa RED)
     dports: Option<Box<dyn DirectivePorts>>,
+    /// yerel oturum eylemleri bağı (dilim 30: handover/respawn/start/stop; spawn/kill C5b/C5c: yoksa RED)
+    sess: Option<Box<dyn SessOps>>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -108,7 +112,14 @@ impl RealEffects {
             remote: None,
             tour: None,
             dports: None,
+            sess: None,
         }
+    }
+
+    /// Yerel oturum eylemleri bağı.
+    pub fn with_sess(mut self, o: Box<dyn SessOps>) -> RealEffects {
+        self.sess = Some(o);
+        self
     }
 
     /// `_give_directive` bağı (oturum çözümü/başlatma/durdurma kapıları).
@@ -839,6 +850,9 @@ impl Effects for RealEffects {
     }
     fn give_directive(&mut self, req: &DirectiveReq) -> Value {
         self.give_directive_impl(req)
+    }
+    fn session_kind(&mut self, action: &cops_steward_core::types::Action) -> Value {
+        self.session_kind_impl(action)
     }
     fn job_mark_attempt(&mut self, jid: &Value, svc: &str) -> i64 {
         self.w.job_mark_attempt(jid, svc).unwrap_or(0)

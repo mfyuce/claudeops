@@ -98,6 +98,10 @@ pub trait Effects {
     fn tour_fail_set(&mut self, n: i64);
     /// `brain_restart_for_stuck_input(cfg)`.
     fn brain_restart_for_stuck_input(&mut self) -> Value;
+    /// YEREL oturum eylemi `handover|respawn|start|stop|idle_close` (spawn/kill/devir: gerçek bağ C5b/C5c; varsayılan RED).
+    fn session_kind(&mut self, _action: &Action) -> Value {
+        json!({"ok": false, "error": "unbound: session_kind"})
+    }
     /// `_target(name, "engine", ...)` kapısı: `Some(sonuç)` = reddedildi.
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value>;
 }
@@ -1028,6 +1032,13 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             );
             json!({"ok": true})
         }
+        "handover" | "respawn" | "start" | "stop" | "idle_close" => {
+            if local {
+                fx.session_kind(action)
+            } else {
+                json!({"ok": false, "error": "unbound: remote session action", "host": host})
+            }
+        }
         other => json!({"ok": false, "error": format!("unimplemented kind {other}")}),
     }
 }
@@ -1600,10 +1611,10 @@ mod tests {
             r.calls[1],
             "notify [default] döngü durduruldu: s için 'keepwarm' 3 kez yapıldı, oturumda değişiklik yok. 120 dk uygulanmayacak (yeni madde gelirse hemen yeniden denenir). Son gerekçe: r"
         );
-        let a = act("start", "s", "", json!({}));
+        let a = act("bogus", "s", "", json!({}));
         assert_eq!(
             apply(&a, &cfg(), &mut Recorder::default())["error"],
-            "unimplemented kind start"
+            "unimplemented kind bogus"
         );
     }
 
