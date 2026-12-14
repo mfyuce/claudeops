@@ -2,7 +2,7 @@
 //! AÇILINCA bu uçlara yönlendirir; bu dilimde forwarder'a BAĞLANMADI. Yazma ucu YOK (bayrak değişimi `cops steward engine` CLI'si).
 //!
 //! - `GET /healthz` (gizli istemez): `{"ok":true}`
-//! - `GET /api/steward/engine/status[?steward=SID]`: kimlik başına `{sid, engine, last_tick, events}` (son 5 olay)
+//! - `GET /api/steward/engine/status[?steward=SID]`: kimlik başına `{sid, engine, last_tick, events, recent}` (son 5 olay; `recent` = bellekteki son 5 eylem kaydı)
 //! - `GET /api/steward/shadow[?steward=SID&n=N]`: son N (1..200, varsayılan 20) gölge tick özeti
 //!   Gizli: `x-cops-front-secret` başlığı = `front.secret` içeriği (sabit zamanlı karşılaştırma); boş gizli = TÜM uçlar 401 (healthz hariç).
 use crate::engine::flag_of;
@@ -80,7 +80,8 @@ pub fn route(ctx: &Ctx, method: &str, target: &str, secret_hdr: Option<&str>) ->
                     let ev = get("events");
                     let tail: Vec<Value> = ev.as_array().map(|a| a.iter().rev().take(5).rev().cloned().collect()).unwrap_or_default();
                     json!({"sid": sid, "engine": flag_of(&ctx.state_dir, sid).name(), "last_tick": get("last_tick"),
-                           "first_tick_observe": get("first_tick_observe"), "events": tail})
+                           "first_tick_observe": get("first_tick_observe"), "events": tail,
+                           "recent": crate::tickpost::recent_of(&crate::storewrite::StoreWriter::new(&ctx.state_dir, sid)).into_iter().take(5).collect::<Vec<_>>()})
                 })
                 .collect();
             (200, json!({"ok": true, "stewards": rows}))

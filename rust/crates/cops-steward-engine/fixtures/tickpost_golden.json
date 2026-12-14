@@ -159,7 +159,33 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700000000.0,
+     "kind": "set_phase",
+     "name": "p1",
+     "reason": "ph",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "idea",
+     "name": "p1",
+     "reason": "i",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "ask_user",
+     "name": "p1",
+     "reason": "q",
+     "ok": true,
+     "detail": ""
+    }
+   ]
   },
   {
    "name": "start_ok_verified_and_failures",
@@ -304,7 +330,74 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700000060.0,
+     "kind": "deliver_answer",
+     "name": "p1",
+     "reason": "ans",
+     "ok": false,
+     "detail": "ambiguous"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p2",
+     "reason": "var olan",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "nudge",
+     "name": "p1",
+     "reason": "durt",
+     "ok": true,
+     "detail": "",
+     "host": "ulak_31"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p1",
+     "reason": "baslat",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "set_phase",
+     "name": "p1",
+     "reason": "ph",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "idea",
+     "name": "p1",
+     "reason": "i",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "ask_user",
+     "name": "p1",
+     "reason": "q",
+     "ok": true,
+     "detail": ""
+    }
+   ]
   },
   {
    "name": "fail_repeat_suppressed",
@@ -425,7 +518,74 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700000060.0,
+     "kind": "deliver_answer",
+     "name": "p1",
+     "reason": "ans",
+     "ok": false,
+     "detail": "ambiguous"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p2",
+     "reason": "var olan",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "nudge",
+     "name": "p1",
+     "reason": "durt",
+     "ok": true,
+     "detail": "",
+     "host": "ulak_31"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p1",
+     "reason": "baslat",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "set_phase",
+     "name": "p1",
+     "reason": "ph",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "idea",
+     "name": "p1",
+     "reason": "i",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "ask_user",
+     "name": "p1",
+     "reason": "q",
+     "ok": true,
+     "detail": ""
+    }
+   ]
   },
   {
    "name": "fail_repeat_after_30min",
@@ -536,7 +696,82 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700002020.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "deliver_answer",
+     "name": "p1",
+     "reason": "ans",
+     "ok": false,
+     "detail": "ambiguous"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p2",
+     "reason": "var olan",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "nudge",
+     "name": "p1",
+     "reason": "durt",
+     "ok": true,
+     "detail": "",
+     "host": "ulak_31"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p1",
+     "reason": "baslat",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "set_phase",
+     "name": "p1",
+     "reason": "ph",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "idea",
+     "name": "p1",
+     "reason": "i",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "ask_user",
+     "name": "p1",
+     "reason": "q",
+     "ok": true,
+     "detail": ""
+    }
+   ]
   },
   {
    "name": "success_clears_fail_key",
@@ -658,7 +893,98 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700004000.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700004000.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700002020.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "deliver_answer",
+     "name": "p1",
+     "reason": "ans",
+     "ok": false,
+     "detail": "ambiguous"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p2",
+     "reason": "var olan",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "nudge",
+     "name": "p1",
+     "reason": "durt",
+     "ok": true,
+     "detail": "",
+     "host": "ulak_31"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p1",
+     "reason": "baslat",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "set_phase",
+     "name": "p1",
+     "reason": "ph",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "idea",
+     "name": "p1",
+     "reason": "i",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000000.0,
+     "kind": "ask_user",
+     "name": "p1",
+     "reason": "q",
+     "ok": true,
+     "detail": ""
+    }
+   ]
   },
   {
    "name": "dry_kinds",
@@ -818,7 +1144,111 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:tour\", \"name\": \"p1\", \"reason\": \"t\", \"detail\": \"3 madde\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_job\", \"name\": \"p1\", \"reason\": \"j\", \"detail\": \"job varaka#7 done\", \"job_id\": 7}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_findings\", \"name\": \"p1\", \"reason\": \"f\", \"detail\": \"findings x2 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_lesson\", \"name\": \"p1\", \"reason\": \"l\", \"detail\": \"lesson x1 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:directive\", \"name\": \"p2\", \"reason\": \"d\", \"detail\": \"uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun \", \"question_id\": \"qq\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 0, \"dry\": 5, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700004100.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "d",
+     "ok": true,
+     "dry": true,
+     "detail": "uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun "
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_lesson",
+     "name": "p1",
+     "reason": "l",
+     "ok": true,
+     "dry": true,
+     "detail": "lesson x1 -> p1"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_findings",
+     "name": "p1",
+     "reason": "f",
+     "ok": true,
+     "dry": true,
+     "detail": "findings x2 -> p1"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_job",
+     "name": "p1",
+     "reason": "j",
+     "ok": true,
+     "dry": true,
+     "detail": "job varaka#7 done"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "tour",
+     "name": "p1",
+     "reason": "t",
+     "ok": true,
+     "dry": true,
+     "detail": "3 madde"
+    },
+    {
+     "ts": 1700004000.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700004000.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700002020.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "deliver_answer",
+     "name": "p1",
+     "reason": "ans",
+     "ok": false,
+     "detail": "ambiguous"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p2",
+     "reason": "var olan",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "nudge",
+     "name": "p1",
+     "reason": "durt",
+     "ok": true,
+     "detail": "",
+     "host": "ulak_31"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    }
+   ]
   },
   {
    "name": "journal_left_when_state_has_prior",
@@ -956,7 +1386,111 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:tour\", \"name\": \"p1\", \"reason\": \"t\", \"detail\": \"3 madde\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_job\", \"name\": \"p1\", \"reason\": \"j\", \"detail\": \"job varaka#7 done\", \"job_id\": 7}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_findings\", \"name\": \"p1\", \"reason\": \"f\", \"detail\": \"findings x2 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_lesson\", \"name\": \"p1\", \"reason\": \"l\", \"detail\": \"lesson x1 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:directive\", \"name\": \"p2\", \"reason\": \"d\", \"detail\": \"uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun \", \"question_id\": \"qq\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 0, \"dry\": 5, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p2\", \"reason\": \"i2\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700004200.0,
+     "kind": "idea",
+     "name": "p2",
+     "reason": "i2",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "d",
+     "ok": true,
+     "dry": true,
+     "detail": "uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun "
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_lesson",
+     "name": "p1",
+     "reason": "l",
+     "ok": true,
+     "dry": true,
+     "detail": "lesson x1 -> p1"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_findings",
+     "name": "p1",
+     "reason": "f",
+     "ok": true,
+     "dry": true,
+     "detail": "findings x2 -> p1"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_job",
+     "name": "p1",
+     "reason": "j",
+     "ok": true,
+     "dry": true,
+     "detail": "job varaka#7 done"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "tour",
+     "name": "p1",
+     "reason": "t",
+     "ok": true,
+     "dry": true,
+     "detail": "3 madde"
+    },
+    {
+     "ts": 1700004000.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700004000.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700002020.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "yonerge",
+     "ok": false,
+     "detail": "no tmux"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "deliver_answer",
+     "name": "p1",
+     "reason": "ans",
+     "ok": false,
+     "detail": "ambiguous"
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "start",
+     "name": "p2",
+     "reason": "var olan",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700000060.0,
+     "kind": "nudge",
+     "name": "p1",
+     "reason": "durt",
+     "ok": true,
+     "detail": "",
+     "host": "ulak_31"
+    }
+   ]
   },
   {
    "name": "defer_destructive_and_waiting",
@@ -1144,7 +1678,110 @@
     "questions.json": "",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:tour\", \"name\": \"p1\", \"reason\": \"t\", \"detail\": \"3 madde\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_job\", \"name\": \"p1\", \"reason\": \"j\", \"detail\": \"job varaka#7 done\", \"job_id\": 7}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_findings\", \"name\": \"p1\", \"reason\": \"f\", \"detail\": \"findings x2 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_lesson\", \"name\": \"p1\", \"reason\": \"l\", \"detail\": \"lesson x1 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:directive\", \"name\": \"p2\", \"reason\": \"d\", \"detail\": \"uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun \", \"question_id\": \"qq\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 0, \"dry\": 5, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p2\", \"reason\": \"i2\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"remote_deferred\", \"kind\": \"respawn\", \"name\": \"p1\", \"requeued\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"respawn\", \"name\": \"p1\", \"reason\": \"devir\", \"ok\": false, \"detail\": \"bütçe\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"remote_deferred\", \"kind\": \"stop\", \"name\": \"p120261214\", \"requeued\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"stop\", \"name\": \"p120261214\", \"reason\": \"STEWARD-DONE: bitti\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"stop\", \"name\": \"p2\", \"reason\": \"bosta\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"x\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"respawn\", \"name\": \"p2\", \"reason\": \"devir2\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"stop\", \"name\": \"p120261215\", \"reason\": \"bosta2\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 6, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
-   }
+   },
+   "recent": [
+    {
+     "ts": 1700005000.0,
+     "kind": "stop",
+     "name": "p120261215",
+     "reason": "bosta2",
+     "ok": false,
+     "detail": ""
+    },
+    {
+     "ts": 1700005000.0,
+     "kind": "respawn",
+     "name": "p2",
+     "reason": "devir2",
+     "ok": false,
+     "detail": ""
+    },
+    {
+     "ts": 1700005000.0,
+     "kind": "start",
+     "name": "p2",
+     "reason": "x",
+     "ok": false,
+     "detail": ""
+    },
+    {
+     "ts": 1700005000.0,
+     "kind": "stop",
+     "name": "p2",
+     "reason": "bosta",
+     "ok": false,
+     "detail": ""
+    },
+    {
+     "ts": 1700005000.0,
+     "kind": "stop",
+     "name": "p120261214",
+     "reason": "STEWARD-DONE: bitti",
+     "ok": false,
+     "detail": ""
+    },
+    {
+     "ts": 1700005000.0,
+     "kind": "respawn",
+     "name": "p1",
+     "reason": "devir",
+     "ok": false,
+     "detail": "bütçe"
+    },
+    {
+     "ts": 1700004200.0,
+     "kind": "idea",
+     "name": "p2",
+     "reason": "i2",
+     "ok": true,
+     "detail": ""
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "directive",
+     "name": "p2",
+     "reason": "d",
+     "ok": true,
+     "dry": true,
+     "detail": "uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun "
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_lesson",
+     "name": "p1",
+     "reason": "l",
+     "ok": true,
+     "dry": true,
+     "detail": "lesson x1 -> p1"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_findings",
+     "name": "p1",
+     "reason": "f",
+     "ok": true,
+     "dry": true,
+     "detail": "findings x2 -> p1"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "deliver_job",
+     "name": "p1",
+     "reason": "j",
+     "ok": true,
+     "dry": true,
+     "detail": "job varaka#7 done"
+    },
+    {
+     "ts": 1700004100.0,
+     "kind": "tour",
+     "name": "p1",
+     "reason": "t",
+     "ok": true,
+     "dry": true,
+     "detail": "3 madde"
+    }
+   ]
   }
  ]
 }

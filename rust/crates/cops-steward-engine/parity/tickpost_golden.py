@@ -117,7 +117,8 @@ def case(name, now, actions, results, dry=(), logs=(), patch=None, views=(), mod
     cases.append({"name": name, "now": now, "mode": mode, "state_after": after, "logs": [[e, f] for e, f in logs],
                   "actions": [dataclasses.asdict(a) for a in actions], "results": list(results),
                   "dry": [dataclasses.asdict(a) for a in dry], "views": [dataclasses.asdict(v) for v in views],
-                  "pre_state": snap()["state.json"] if prime else None, "files": snap()})
+                  "pre_state": snap()["state.json"] if prime else None, "files": snap(),
+                  "recent": json.loads(json.dumps(ctx.recent))})
 
 
 T = 1700000000.0
