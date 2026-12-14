@@ -1081,7 +1081,7 @@ def notify_phone(text: str, click: str = "", title: str = "claudeops degnekci", 
     def _post() -> None:
         try:
             headers = {"Title": title}
-            if click:
+            if click and "/q/" not in click:       # soru bağlantısı (cevap anahtarı) ntfy'ye ASLA gitmez (14 Ara güvenlik kararı)
                 headers["Click"] = click
             req = urllib.request.Request(f"https://ntfy.sh/{topic}", data=text.encode("utf-8"),
                                          headers=headers, method="POST")
@@ -6958,7 +6958,9 @@ def http_ask(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     link = sw.question_link(q, public_base(), cfg.sid)
     if q.notified_at:
         return {"ok": True, "id": q.id, "notified": False, "link": link, "dup": True}
-    notified = _notify(cfg, sw.question_notification(q, link, cfg.lang, cfg.sid, host=_name_host(q.project) if q.project else ""), click=link)
+    # 14 Ara (sahip kararı, güvenlik): ntfy'ye `/q/<id>?k=<anahtar>` bağlantısı VERİLMEZ (ne gövde ne `Click`): anahtar herkese açık
+    # topic'ten sızar ve soruyu cevaplatır. Bildirim yalnız soru metni + CLI ipucu; cevap panelden. `link` yalnız yetkili API yanıtında kalır.
+    notified = _notify(cfg, sw.question_notification(q, "", cfg.lang, cfg.sid, host=_name_host(q.project) if q.project else ""))
     if notified:
         sw.mark_notified(q.id, sid)
     sw.log_event("ask", paths=sid, id=q.id, project=q.project, notified=notified, options=len(q.options))
