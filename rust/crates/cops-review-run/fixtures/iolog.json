@@ -1,0 +1,5681 @@
+{
+"vectors": [
+{
+"fn": "iolog",
+"name": "rol ve tür",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "user",
+"text": "incele",
+"kind": "prompt"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "tamam",
+"kind": "result"
+},
+{
+"op": "event",
+"role": "tool",
+"text": "grep x",
+"kind": "call"
+},
+{
+"op": "event",
+"role": "system",
+"text": "bitti",
+"kind": ""
+},
+{
+"op": "system",
+"text": "sistem iletisi"
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"user\", \"text\": \"incele\", \"kind\": \"prompt\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"tamam\", \"kind\": \"result\"}\n{\"ts\": 1700000000.158, \"role\": \"tool\", \"text\": \"grep x\", \"kind\": \"call\"}\n{\"ts\": 1700000000.175, \"role\": \"system\", \"text\": \"bitti\"}\n{\"ts\": 1700000000.192, \"role\": \"system\", \"text\": \"sistem iletisi\"}\n",
+"ok": true,
+"learned": [],
+"calls": 5
+},
+{
+"fn": "iolog",
+"name": "boş metin yok sayılır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "user",
+"text": "",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "a",
+"kind": ""
+},
+{
+"op": "system",
+"text": ""
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"a\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "türkçe ve emoji",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "ğüşiöçİı çok satır\nikinci \t sekme \"tırnak\" \\ ters bölü 😀",
+"kind": "delta"
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"ğüşiöçİı çok satır\\nikinci \\t sekme \\\"tırnak\\\" \\\\ ters bölü 😀\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "denetim karakterleri",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "a\u0001b\u001fcd\r\ne",
+"kind": ""
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"a\\u0001b\\u001fcd\\r\\ne\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "sk anahtarı maskelenir",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "anahtar sk-A1b2C3d4E5f6G7h8I9j0 bitti",
+"kind": "result"
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"anahtar [REDACTED] bitti\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "bearer ve parola atamaları",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "Authorization: Bearer abcdefghijklmnopqrstuvwxyz0123456789",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "password=hunter2hunter2 token: abcdefgh12345678",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "ucli --api-key abcdefghijkl --password abcdef",
+"kind": ""
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"Authorization: [REDACTED]\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"password=[REDACTED] token: [REDACTED]\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"ucli --api-key [REDACTED] --password [REDACTED]\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "dsn parolası öğrenilir sonra düz metinde maskelenir",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "tool",
+"text": "connect postgres://app:Sup3rS3cretPw@db.local:5432/x",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "parola Sup3rS3cretPw sızdı, tekrar Sup3rS3cretPw.",
+"kind": ""
+},
+{
+"op": "learned"
+}
+],
+"outs": [
+null,
+null,
+[
+"Sup3rS3cretPw"
+]
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"tool\", \"text\": \"connect postgres://app:[REDACTED]@db.local:5432/x\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"parola [REDACTED] sızdı, tekrar [REDACTED].\"}\n",
+"ok": true,
+"learned": [
+"Sup3rS3cretPw"
+],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "kısa öğrenilmiş parola sözcük sınırı",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "tool",
+"text": "x://u:abcd@h/",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "abcd abcdx xabcd abcd.",
+"kind": ""
+},
+{
+"op": "learned"
+}
+],
+"outs": [
+null,
+null,
+[
+"abcd"
+]
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"tool\", \"text\": \"x://u:[REDACTED]@h/\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"[REDACTED] abcdx xabcd abcd.\"}\n",
+"ok": true,
+"learned": [
+"abcd"
+],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "sekiz karakter ve üstü düz maske",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "tool",
+"text": "x://u:abcdefgh@h/",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "xxabcdefghxx",
+"kind": ""
+},
+{
+"op": "learned"
+}
+],
+"outs": [
+null,
+null,
+[
+"abcdefgh"
+]
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"tool\", \"text\": \"x://u:[REDACTED]@h/\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"xx[REDACTED]xx\"}\n",
+"ok": true,
+"learned": [
+"abcdefgh"
+],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "saat adımı yuvarlama",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 100.0005,
+"step": 0.0005,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "system",
+"text": "a",
+"kind": ""
+},
+{
+"op": "event",
+"role": "system",
+"text": "b",
+"kind": ""
+},
+{
+"op": "event",
+"role": "system",
+"text": "c",
+"kind": ""
+},
+{
+"op": "event",
+"role": "system",
+"text": "d",
+"kind": ""
+}
+],
+"outs": [
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 100.001, \"role\": \"system\", \"text\": \"a\"}\n{\"ts\": 100.001, \"role\": \"system\", \"text\": \"b\"}\n{\"ts\": 100.002, \"role\": \"system\", \"text\": \"c\"}\n{\"ts\": 100.002, \"role\": \"system\", \"text\": \"d\"}\n",
+"ok": true,
+"learned": [],
+"calls": 4
+},
+{
+"fn": "iolog",
+"name": "saat tam sayı değerli",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.0,
+"step": 1.0,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "system",
+"text": "a",
+"kind": ""
+},
+{
+"op": "event",
+"role": "system",
+"text": "b",
+"kind": ""
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.0, \"role\": \"system\", \"text\": \"a\"}\n{\"ts\": 1700000001.0, \"role\": \"system\", \"text\": \"b\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "saat yarım nokta yuvarlama",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 0.0625,
+"step": 0.125,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "system",
+"text": "a",
+"kind": ""
+},
+{
+"op": "event",
+"role": "system",
+"text": "b",
+"kind": ""
+},
+{
+"op": "event",
+"role": "system",
+"text": "c",
+"kind": ""
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 0.062, \"role\": \"system\", \"text\": \"a\"}\n{\"ts\": 0.188, \"role\": \"system\", \"text\": \"b\"}\n{\"ts\": 0.312, \"role\": \"system\", \"text\": \"c\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "append var olan kaydı korur",
+"opts": {
+"err_as_delta": true,
+"append": true,
+"pre": "{\"ts\": 1.0, \"role\": \"user\", \"text\": \"eski\"}\n",
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "system",
+"text": "yeni",
+"kind": ""
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 1.0, \"role\": \"user\", \"text\": \"eski\"}\n{\"ts\": 1700000000.123, \"role\": \"system\", \"text\": \"yeni\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "append yok keser",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": "{\"ts\": 1.0, \"role\": \"user\", \"text\": \"eski\"}\n",
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "system",
+"text": "yeni",
+"kind": ""
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"system\", \"text\": \"yeni\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "dizin açılamaz günlük kapanır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": true
+},
+"ops": [
+{
+"op": "event",
+"role": "system",
+"text": "a",
+"kind": ""
+},
+{
+"op": "event",
+"role": "system",
+"text": "b",
+"kind": ""
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+""
+],
+"file": null,
+"ok": false,
+"learned": [],
+"calls": 0
+},
+{
+"fn": "iolog",
+"name": "out tek sonuç",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "{\"answer\": \"x\"}",
+"stream": false
+},
+{
+"op": "out",
+"text": "",
+"stream": false
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"{\\\"answer\\\": \\\"x\\\"}\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "out akış sözcük tutma",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "merhaba dün",
+"stream": true
+},
+{
+"op": "out",
+"text": "ya bugün ",
+"stream": true
+},
+{
+"op": "out",
+"text": "son",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"merhaba \", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"dünya bugün \", \"kind\": \"result\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"son\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "out akış sonda satır sonu",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "abc def\n",
+"stream": true
+},
+{
+"op": "out",
+"text": "ghi\n",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"abc \", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"def\\n\", \"kind\": \"result\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"ghi\\n\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "out akış çift satır sonu",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "abc def\n\n",
+"stream": true
+},
+{
+"op": "out",
+"text": "x",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"abc def\\n\\n\", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"x\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "out akış yalnız boşluk",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "   ",
+"stream": true
+},
+{
+"op": "out",
+"text": "\n",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"   \", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"\\n\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "out akış sır bölünür",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "anahtar sk-A1b2C3d4E",
+"stream": true
+},
+{
+"op": "out",
+"text": "5f6G7h8I9j0 bitti",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"anahtar \", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"[REDACTED] \", \"kind\": \"result\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"bitti\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "out akış tutma sınırı aşılır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": 40,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaa",
+"stream": true
+},
+{
+"op": "out",
+"text": "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbb",
+"stream": true
+},
+{
+"op": "out",
+"text": " c",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaabbbbbbbbbbbbbbbbbbbbbbbbbbbbbb\", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \" \", \"kind\": \"result\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"c\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "out akış sınırda tutulur",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": 40,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "x yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy",
+"stream": true
+},
+{
+"op": "out",
+"text": " z",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"x \", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"yyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyyy \", \"kind\": \"result\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"z\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "out akış unicode bölme",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "çok güzel şeyler ğ",
+"stream": true
+},
+{
+"op": "out",
+"text": "üşiöç",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"çok güzel şeyler \", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"ğüşiöç\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "out akış yeni satır ve boşluk karışık",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "out",
+"text": "a b\tc\u001fd e",
+"stream": true
+},
+{
+"op": "out",
+"text": "f",
+"stream": true
+},
+{
+"op": "out_flush"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"a b\\tc\\u001fd \", \"kind\": \"result\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"ef\", \"kind\": \"result\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "ucli önekli satırlar",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "UnifiedCLI tool: grep -n x\nUnifiedCLI model: düşünüyor\nUnifiedCLI reasoning:  adım 1 \nUnifiedCLI: model endpoint returned HTTP 429\nUnifiedCLI başka\n"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"tool\", \"text\": \"grep -n x\", \"kind\": \"call\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"düşünüyor\", \"kind\": \"model\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"adım 1\", \"kind\": \"reasoning\"}\n{\"ts\": 1700000000.175, \"role\": \"assistant\", \"text\": \"UnifiedCLI: model endpoint returned HTTP \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.192, \"role\": \"system\", \"text\": \"UnifiedCLI başka\", \"kind\": \"ucli\"}\n{\"ts\": 1700000000.209, \"role\": \"assistant\", \"text\": \"429\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 6
+},
+{
+"fn": "iolog",
+"name": "ucli önek parça sınırında",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "Unified"
+},
+{
+"op": "feed_err",
+"text": "CLI tool: a"
+},
+{
+"op": "feed_err",
+"text": "b\nUni"
+},
+{
+"op": "feed_err",
+"text": "fiedCLI model: m\n"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"tool\", \"text\": \"ab\", \"kind\": \"call\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"m\", \"kind\": \"model\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "ucli önek yarım kalır kapanışta",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "UnifiedCLI tool: yarım satır"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"tool\", \"text\": \"yarım satır\", \"kind\": \"call\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "ucli kısa önek öneki değil",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "Unif"
+},
+{
+"op": "feed_err",
+"text": "ormat hatası\n"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"Uniformat \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"hatası\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "ucli düz delta akışı",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "Selam "
+},
+{
+"op": "feed_err",
+"text": "dünya, bugün "
+},
+{
+"op": "feed_err",
+"text": "nasılsın\n"
+},
+{
+"op": "feed_err",
+"text": "ikinci satır sonu"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null,
+"Selam dünya, bugün nasılsın\nikinci satır sonu"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"Selam \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"dünya, bugün \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"nasılsın\\nikinci satır \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.175, \"role\": \"assistant\", \"text\": \"sonu\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 4
+},
+{
+"fn": "iolog",
+"name": "ucli delta sözcük tutma sırrı korur",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "anahtar sk-A1b2C3d"
+},
+{
+"op": "feed_err",
+"text": "4E5f6G7h8I9j0 son\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+null,
+"anahtar [REDACTED] son"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"anahtar \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"[REDACTED] \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"son\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "ucli delta ve önek karışık",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "cevap bir\nUnifiedCLI tool: x\ncevap iki\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+"cevap bir\ncevap iki"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"cevap \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"tool\", \"text\": \"x\", \"kind\": \"call\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"bir\\ncevap \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.175, \"role\": \"assistant\", \"text\": \"iki\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 4
+},
+{
+"fn": "iolog",
+"name": "ucli rapor akışı",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "giriş\n## R-1 | P2 | a.py:3 | başlık\ngövde\n## R-2 | P3 | b.py | ikinci\nson\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_report"
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+"## R-1 | P2 | a.py:3 | başlık\ngövde\n## R-2 | P3 | b.py | ikinci\nson",
+"giriş\n## R-1 | P2 | a.py:3 | başlık\ngövde\n## R-2 | P3 | b.py | ikinci\nson"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"giriş\\n## R-1 | P2 | a.py:3 | \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"başlık\\n\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"gövde\\n## R-2 | P3 | b.py | \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.175, \"role\": \"assistant\", \"text\": \"ikinci\\n\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.192, \"role\": \"assistant\", \"text\": \"son\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 5
+},
+{
+"fn": "iolog",
+"name": "ucli rapor akışı eski başlık sonuncu kazanır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "## R-1 | P1 | x | a\nbir\n"
+},
+{
+"op": "feed_err",
+"text": "### R-1 |P2| y | b\niki\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_report"
+}
+],
+"outs": [
+null,
+null,
+null,
+"### R-1 |P2| y | b\niki"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"## R-1 | P1 | x | \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"a\\n\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"bir\\n### R-1 |P2| y | \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.175, \"role\": \"assistant\", \"text\": \"b\\n\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.192, \"role\": \"assistant\", \"text\": \"iki\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 5
+},
+{
+"fn": "iolog",
+"name": "ucli rapor yok bulgu yok",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "analiz\nBULGU YOK\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_report"
+}
+],
+"outs": [
+null,
+null,
+"BULGU YOK"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"analiz\\nBULGU \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"YOK\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "ucli rapor bulgu yok noktalı",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "analiz\nNo findings.\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_report"
+}
+],
+"outs": [
+null,
+null,
+"No findings."
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"analiz\\nNo \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"findings.\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "ucli rapor bulgu yok cümle içinde",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "bulgu yok gibi\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_report"
+}
+],
+"outs": [
+null,
+null,
+""
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"bulgu yok \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"gibi\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "ucli rapor büyük küçük harf ve İ",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "x\nNO FİNDİNGS\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_report"
+}
+],
+"outs": [
+null,
+null,
+"NO FİNDİNGS"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"x\\nNO \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"FİNDİNGS\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "ucli delta bellek sınırı en eskiler atılır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": 12,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "aaaa bbbb cccc dddd eeee ffff gggg hhhh\n"
+},
+{
+"op": "feed_err",
+"text": "iiii jjjj\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+null,
+"jjjj"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"aaaa bbbb cccc dddd eeee ffff gggg \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"hhhh\\niiii \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \"jjjj\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "ucli delta tek büyük parça",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": 10,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\n"
+},
+{
+"op": "close"
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "ucli streamed_text iki kez",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "bir iki"
+},
+{
+"op": "streamed_text"
+},
+{
+"op": "feed_err",
+"text": " üç\n"
+},
+{
+"op": "streamed_text"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+"bir iki",
+null,
+"bir iki üç",
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"bir \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"iki\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.158, \"role\": \"assistant\", \"text\": \" \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.175, \"role\": \"assistant\", \"text\": \"üç\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 4
+},
+{
+"fn": "iolog",
+"name": "ucli dsn deltada öğrenilir",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "bağlan postgres://app:Sup3rS3cretPw@db.local:5432/x dene\n"
+},
+{
+"op": "close"
+},
+{
+"op": "learned"
+},
+{
+"op": "streamed_text"
+}
+],
+"outs": [
+null,
+null,
+[
+"Sup3rS3cretPw"
+],
+"bağlan postgres://app:[REDACTED]@db.local:5432/x dene"
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"bağlan postgres://app:[REDACTED]@db.local:5432/x \", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"dene\\n\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [
+"Sup3rS3cretPw"
+],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "düz stderr system satırı",
+"opts": {
+"err_as_delta": false,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "uyarı bir\n\nuyarı iki\n   \nson satır sonsuz"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"system\", \"text\": \"uyarı bir\", \"kind\": \"stderr\"}\n{\"ts\": 1700000000.141, \"role\": \"system\", \"text\": \"uyarı iki\", \"kind\": \"stderr\"}\n{\"ts\": 1700000000.158, \"role\": \"system\", \"text\": \"son satır sonsuz\", \"kind\": \"stderr\"}\n",
+"ok": true,
+"learned": [],
+"calls": 3
+},
+{
+"fn": "iolog",
+"name": "düz stderr parçalı",
+"opts": {
+"err_as_delta": false,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "par"
+},
+{
+"op": "feed_err",
+"text": "ça\nlı"
+},
+{
+"op": "feed_err",
+"text": " satır\n"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"system\", \"text\": \"parça\", \"kind\": \"stderr\"}\n{\"ts\": 1700000000.141, \"role\": \"system\", \"text\": \"lı satır\", \"kind\": \"stderr\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "düz stderr önekli satır da system",
+"opts": {
+"err_as_delta": false,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "UnifiedCLI tool: x\nhata\n"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"tool\", \"text\": \"x\", \"kind\": \"call\"}\n{\"ts\": 1700000000.141, \"role\": \"system\", \"text\": \"hata\", \"kind\": \"stderr\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "düz stderr gürültüsüz kapanış",
+"opts": {
+"err_as_delta": false,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "\n\n"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null
+],
+"file": "",
+"ok": true,
+"learned": [],
+"calls": 0
+},
+{
+"fn": "iolog",
+"name": "düz stderr sır maskelenir",
+"opts": {
+"err_as_delta": false,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "hata sk-A1b2C3d4E5f6G7h8I9j0 oldu\n"
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"system\", \"text\": \"hata [REDACTED] oldu\", \"kind\": \"stderr\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "düz stderr boş yalnız boşluk son",
+"opts": {
+"err_as_delta": false,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "feed_err",
+"text": "a\n   "
+},
+{
+"op": "close"
+}
+],
+"outs": [
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"system\", \"text\": \"a\", \"kind\": \"stderr\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "kırpma baş ve son korunur",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": 900,
+"head": 300,
+"tail": 400,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 0 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 1 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 2 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 3 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 4 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 5 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 6 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 7 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 8 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 9 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 10 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 11 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 12 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 13 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 14 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 15 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 16 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 17 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 18 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 19 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 20 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 21 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 22 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 23 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 24 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 25 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 26 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 27 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 28 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 29 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"satır 0 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"satır 1 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.756, \"role\": \"system\", \"kind\": \"trim\", \"text\": \"(ortadaki çıktı boyut sınırı nedeniyle kırpıldı)\"}\n{\"ts\": 1700000000.705, \"role\": \"assistant\", \"text\": \"satır 27 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.722, \"role\": \"assistant\", \"text\": \"satır 28 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.739, \"role\": \"assistant\", \"text\": \"satır 29 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 38
+},
+{
+"fn": "iolog",
+"name": "kırpma baş satırdan kısa",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": 700,
+"head": 50,
+"tail": 300,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"kind": "delta"
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.38, \"role\": \"system\", \"kind\": \"trim\", \"text\": \"(ortadaki çıktı boyut sınırı nedeniyle kırpıldı)\"}\n{\"ts\": 1700000000.363, \"role\": \"assistant\", \"text\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.397, \"role\": \"assistant\", \"text\": \"uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 17
+},
+{
+"fn": "iolog",
+"name": "kırpma son ilk satır atılır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": 700,
+"head": 200,
+"tail": 250,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 0 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 1 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 2 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 3 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 4 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 5 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 6 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 7 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 8 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 9 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 10 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 11 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 12 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 13 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 14 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 15 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 16 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 17 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 18 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 19 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 20 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 21 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 22 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 23 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 24 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 25 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 26 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 27 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 28 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 29 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"satır 0 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.722, \"role\": \"system\", \"kind\": \"trim\", \"text\": \"(ortadaki çıktı boyut sınırı nedeniyle kırpıldı)\"}\n{\"ts\": 1700000000.688, \"role\": \"assistant\", \"text\": \"satır 26 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.705, \"role\": \"assistant\", \"text\": \"satır 27 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.739, \"role\": \"assistant\", \"text\": \"satır 28 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.756, \"role\": \"assistant\", \"text\": \"satır 29 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 38
+},
+{
+"fn": "iolog",
+"name": "kırpma dosya kuyruktan küçük günlük kapanır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": 150,
+"head": 50,
+"tail": 5000,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "rrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrrr",
+"kind": ""
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "s",
+"kind": ""
+}
+],
+"outs": [
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"qqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqqq\"}\n",
+"ok": false,
+"learned": [],
+"calls": 1
+},
+{
+"fn": "iolog",
+"name": "kırpma sonrası olaylar sürer",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": 1000,
+"head": 250,
+"tail": 350,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 0 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 1 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 2 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 3 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 4 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 5 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 6 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 7 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 8 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 9 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 10 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 11 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 12 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 13 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 14 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 15 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 16 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 17 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 18 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 19 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 20 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 21 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 22 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 23 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 24 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 25 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 26 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 27 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 28 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 29 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "system",
+"text": "kırpma sonrası",
+"kind": ""
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"satır 0 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.141, \"role\": \"assistant\", \"text\": \"satır 1 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.722, \"role\": \"system\", \"kind\": \"trim\", \"text\": \"(ortadaki çıktı boyut sınırı nedeniyle kırpıldı)\"}\n{\"ts\": 1700000000.671, \"role\": \"assistant\", \"text\": \"satır 27 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.688, \"role\": \"assistant\", \"text\": \"satır 28 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.705, \"role\": \"assistant\", \"text\": \"satır 29 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 1700000000.739, \"role\": \"system\", \"text\": \"kırpma sonrası\"}\n",
+"ok": true,
+"learned": [],
+"calls": 37
+},
+{
+"fn": "iolog",
+"name": "kırpma ts değeri trim saatinden",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": 500,
+"head": 150,
+"tail": 250,
+"t0": 500.5,
+"step": 1.5,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 0 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 1 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 2 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 3 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 4 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 5 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 6 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 7 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 8 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 9 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 10 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+},
+{
+"op": "event",
+"role": "assistant",
+"text": "satır 11 xxxxxxxxxxxxxxxxxxxx",
+"kind": "delta"
+}
+],
+"outs": [
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null,
+null
+],
+"file": "{\"ts\": 500.5, \"role\": \"assistant\", \"text\": \"satır 0 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 523.0, \"role\": \"system\", \"kind\": \"trim\", \"text\": \"(ortadaki çıktı boyut sınırı nedeniyle kırpıldı)\"}\n{\"ts\": 520.0, \"role\": \"assistant\", \"text\": \"satır 10 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n{\"ts\": 521.5, \"role\": \"assistant\", \"text\": \"satır 11 xxxxxxxxxxxxxxxxxxxx\", \"kind\": \"delta\"}\n",
+"ok": true,
+"learned": [],
+"calls": 16
+},
+{
+"fn": "iolog",
+"name": "kırpma önceden büyük dosya",
+"opts": {
+"err_as_delta": true,
+"append": true,
+"pre": "{\"ts\": 0.0, \"role\": \"user\", \"text\": \"eski 0\"}\n{\"ts\": 1.0, \"role\": \"user\", \"text\": \"eski 1\"}\n{\"ts\": 2.0, \"role\": \"user\", \"text\": \"eski 2\"}\n{\"ts\": 3.0, \"role\": \"user\", \"text\": \"eski 3\"}\n{\"ts\": 4.0, \"role\": \"user\", \"text\": \"eski 4\"}\n{\"ts\": 5.0, \"role\": \"user\", \"text\": \"eski 5\"}\n{\"ts\": 6.0, \"role\": \"user\", \"text\": \"eski 6\"}\n{\"ts\": 7.0, \"role\": \"user\", \"text\": \"eski 7\"}\n{\"ts\": 8.0, \"role\": \"user\", \"text\": \"eski 8\"}\n{\"ts\": 9.0, \"role\": \"user\", \"text\": \"eski 9\"}\n{\"ts\": 10.0, \"role\": \"user\", \"text\": \"eski 10\"}\n{\"ts\": 11.0, \"role\": \"user\", \"text\": \"eski 11\"}\n{\"ts\": 12.0, \"role\": \"user\", \"text\": \"eski 12\"}\n{\"ts\": 13.0, \"role\": \"user\", \"text\": \"eski 13\"}\n{\"ts\": 14.0, \"role\": \"user\", \"text\": \"eski 14\"}\n{\"ts\": 15.0, \"role\": \"user\", \"text\": \"eski 15\"}\n{\"ts\": 16.0, \"role\": \"user\", \"text\": \"eski 16\"}\n{\"ts\": 17.0, \"role\": \"user\", \"text\": \"eski 17\"}\n{\"ts\": 18.0, \"role\": \"user\", \"text\": \"eski 18\"}\n{\"ts\": 19.0, \"role\": \"user\", \"text\": \"eski 19\"}\n",
+"max_bytes": 300,
+"head": 100,
+"tail": 150,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "system",
+"text": "yeni olay",
+"kind": ""
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 0.0, \"role\": \"user\", \"text\": \"eski 0\"}\n{\"ts\": 1.0, \"role\": \"user\", \"text\": \"eski 1\"}\n{\"ts\": 1700000000.141, \"role\": \"system\", \"kind\": \"trim\", \"text\": \"(ortadaki çıktı boyut sınırı nedeniyle kırpıldı)\"}\n{\"ts\": 19.0, \"role\": \"user\", \"text\": \"eski 19\"}\n{\"ts\": 1700000000.123, \"role\": \"system\", \"text\": \"yeni olay\"}\n",
+"ok": true,
+"learned": [],
+"calls": 2
+},
+{
+"fn": "iolog",
+"name": "birleşik işaret yanında sır",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "páss=abcdefgh12345678́",
+"kind": ""
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"páss=abcdefgh12345678́\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1,
+"ambiguous": true
+},
+{
+"fn": "iolog",
+"name": "sembol alfabetik",
+"opts": {
+"err_as_delta": true,
+"append": false,
+"pre": null,
+"max_bytes": null,
+"head": null,
+"tail": null,
+"t0": 1700000000.1234567,
+"step": 0.0171,
+"hold_max": null,
+"delta_keep": null,
+"bad_dir": false
+},
+"ops": [
+{
+"op": "event",
+"role": "assistant",
+"text": "ⓐⓑ sk-AAAAAAAAAAAAAAAAAAAA",
+"kind": ""
+}
+],
+"outs": [
+null
+],
+"file": "{\"ts\": 1700000000.123, \"role\": \"assistant\", \"text\": \"ⓐⓑ [REDACTED]\"}\n",
+"ok": true,
+"learned": [],
+"calls": 1,
+"ambiguous": true
+}
+],
+"direct": [
+{
+"fn": "io_path_for",
+"in": "/a/b/c.md",
+"out": "/a/b/c.io.jsonl"
+},
+{
+"fn": "stream_paths",
+"in": "/a/b/c.md",
+"out": [
+"/a/b/c.stdout",
+"/a/b/c.stderr",
+"/a/b/c.rc"
+]
+},
+{
+"fn": "io_path_for",
+"in": "/a/b/c",
+"out": "/a/b/c.io.jsonl"
+},
+{
+"fn": "stream_paths",
+"in": "/a/b/c",
+"out": [
+"/a/b/c.stdout",
+"/a/b/c.stderr",
+"/a/b/c.rc"
+]
+},
+{
+"fn": "io_path_for",
+"in": "x.md",
+"out": "x.io.jsonl"
+},
+{
+"fn": "stream_paths",
+"in": "x.md",
+"out": [
+"x.stdout",
+"x.stderr",
+"x.rc"
+]
+},
+{
+"fn": "io_path_for",
+"in": "/a/b.md/c.md",
+"out": "/a/b.md/c.io.jsonl"
+},
+{
+"fn": "stream_paths",
+"in": "/a/b.md/c.md",
+"out": [
+"/a/b.md/c.stdout",
+"/a/b.md/c.stderr",
+"/a/b.md/c.rc"
+]
+},
+{
+"fn": "io_path_for",
+"in": "c.mdx",
+"out": "c.mdx.io.jsonl"
+},
+{
+"fn": "stream_paths",
+"in": "c.mdx",
+"out": [
+"c.mdx.stdout",
+"c.mdx.stderr",
+"c.mdx.rc"
+]
+},
+{
+"fn": "io_path_for",
+"in": ".md",
+"out": ".io.jsonl"
+},
+{
+"fn": "stream_paths",
+"in": ".md",
+"out": [
+".stdout",
+".stderr",
+".rc"
+]
+},
+{
+"fn": "io_path_for",
+"in": "/tmp/r/20261215101010.md",
+"out": "/tmp/r/20261215101010.io.jsonl"
+},
+{
+"fn": "stream_paths",
+"in": "/tmp/r/20261215101010.md",
+"out": [
+"/tmp/r/20261215101010.stdout",
+"/tmp/r/20261215101010.stderr",
+"/tmp/r/20261215101010.rc"
+]
+},
+{
+"fn": "report_tail",
+"in": "",
+"out": ""
+},
+{
+"fn": "report_tail",
+"in": "düz",
+"out": ""
+},
+{
+"fn": "report_tail",
+"in": "## R-1 | P1 | a | b\nx",
+"out": "## R-1 | P1 | a | b\nx"
+},
+{
+"fn": "report_tail",
+"in": "a\n## R-1 | P2 | a | b\nx\n## R-1 | P3 | c | d\ny\n",
+"out": "## R-1 | P3 | c | d\ny"
+},
+{
+"fn": "report_tail",
+"in": "#### R-1 |P1| a\nz",
+"out": "#### R-1 |P1| a\nz"
+},
+{
+"fn": "report_tail",
+"in": "# R-1 | P1 | a",
+"out": ""
+},
+{
+"fn": "report_tail",
+"in": "##R-1|P3| x",
+"out": "##R-1|P3| x"
+},
+{
+"fn": "report_tail",
+"in": "bulgu yok",
+"out": "bulgu yok"
+},
+{
+"fn": "report_tail",
+"in": "Bulgu yok.",
+"out": "Bulgu yok."
+},
+{
+"fn": "report_tail",
+"in": "a\n\nBULGU YOK\n\n",
+"out": "BULGU YOK"
+},
+{
+"fn": "report_tail",
+"in": "No findings",
+"out": "No findings"
+},
+{
+"fn": "report_tail",
+"in": "x\nno findings.\nson",
+"out": ""
+},
+{
+"fn": "report_tail",
+"in": "## R-2 | P1 | a | b",
+"out": ""
+},
+{
+"fn": "report_tail",
+"in": "## R-1 | P4 | a",
+"out": ""
+},
+{
+"fn": "report_tail",
+"in": "çok\n## R-1 | P1 | ğ | ü\ngövde\n\n",
+"out": "## R-1 | P1 | ğ | ü\ngövde"
+},
+{
+"fn": "report_tail",
+"in": "bulgu  yok",
+"out": ""
+},
+{
+"fn": "report_tail",
+"in": "NO FINDINGS!!",
+"out": ""
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 10, \"output_tokens\": 5}}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 10,
+"completion_tokens": 5,
+"cached_tokens": 0
+},
+"seconds": 0.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 10, \"cache_read_input_tokens\": 4, \"cache_creation_input_tokens\": 1, \"output_tokens\": 5}, \"duration_ms\": 2500, \"total_cost_usd\": 0.5}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 15,
+"completion_tokens": 5,
+"cached_tokens": 4
+},
+"seconds": 2.5,
+"cost_usd": 0.5
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": -3, \"output_tokens\": 2.7, \"cache_read_input_tokens\": true}, \"duration_ms\": 1.25, \"total_cost_usd\": false}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 0,
+"completion_tokens": 2,
+"cached_tokens": 0
+},
+"seconds": 0.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {}}",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": null}",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": [1]}",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\"}",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{}",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "[]",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "düz metin",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "[{\"type\": \"result\", \"result\": \"a\", \"usage\": {\"input_tokens\": 1}}, {\"type\": \"system\"}]",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 1,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 0.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "[{\"type\": \"result\", \"result\": \"a\", \"usage\": {\"input_tokens\": 1}}, {\"type\": \"result\", \"result\": \"b\", \"usage\": {\"input_tokens\": 2}}]",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 2,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 0.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"result\": \"r\", \"usage\": {\"input_tokens\": 5}, \"duration_ms\": 999, \"total_cost_usd\": 3}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 5,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 1.0,
+"cost_usd": 3.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 1}, \"duration_ms\": \"3000\"}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 1,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 3.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 1}, \"duration_ms\": \"abc\"}",
+"out": {
+"exc": "ValueError"
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 1}, \"duration_ms\": [2]}",
+"out": {
+"exc": "TypeError"
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 1}, \"duration_ms\": null}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 1,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 0.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 12345678901234567890}}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 12345678901234567890,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 0.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 1}, \"duration_ms\": 0.0004}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 1,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 0.0
+}
+}
+},
+{
+"fn": "claude_usage_event",
+"in": "{\"type\": \"result\", \"result\": \"x\", \"usage\": {\"input_tokens\": 1}, \"total_cost_usd\": 1e-07}",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"prompt_tokens": 1,
+"completion_tokens": 0,
+"cached_tokens": 0
+},
+"seconds": 0.0,
+"cost_usd": 1e-07
+}
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "tokens used\n12,345",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"total_tokens": 12345
+}
+}
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "tokens used: 1.234.567",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"total_tokens": 1234567
+}
+}
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "x tokens used 7",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "TOKENS USED\n  42 sonra",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"total_tokens": 42
+}
+}
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "tokens used 1\ntokens used 2",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "tokens used: ,",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "tokens used: 000",
+"out": {
+"ok": {
+"event": "request",
+"usage": {
+"total_tokens": 0
+}
+}
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "tokens used 99999999999999999999",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "yok",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "codex_usage_event",
+"in": "tokens used\t5",
+"out": {
+"ok": null
+}
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": \"x\"}"
+],
+"out": [
+"x",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"## R-1 | P1 | a | b\nx",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}"
+],
+"out": [
+"## R-1 | P1 | a | b",
+"## R-1 | P1 | a | b"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}"
+],
+"out": [
+"",
+"hata"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}"
+],
+"out": [
+"",
+"claude is_error"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}"
+],
+"out": [
+"",
+"claude is_error"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": 5}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}"
+],
+"out": [
+"\n  BULGU YOK",
+"\n  BULGU YOK"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}"
+],
+"out": [
+"",
+"BULGU YOKTUR"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"düz"
+],
+"out": [
+"düz",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"error\": \"e1\"}"
+],
+"out": [
+"{\"error\": \"e1\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"error\": {\"a\": [1, \"b\"]}}"
+],
+"out": [
+"{\"error\": {\"a\": [1, \"b\"]}}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"error\": \"\"}"
+],
+"out": [
+"{\"error\": \"\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"answer\": null}"
+],
+"out": [
+"{\"answer\": null}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"answer\": 5}"
+],
+"out": [
+"{\"answer\": 5}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{\"x\": 1}"
+],
+"out": [
+"{\"x\": 1}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"[1]"
+],
+"out": [
+"[1]",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"\"s\""
+],
+"out": [
+"\"s\"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"5"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"claude",
+"{bozuk"
+],
+"out": [
+"{bozuk",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": \"x\"}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": 5}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"düz"
+],
+"out": [
+"düz",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"## R-1 | P1 | a | b\nx",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"error\": \"e1\"}"
+],
+"out": [
+"",
+"e1"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"error\": {\"a\": [1, \"b\"]}}"
+],
+"out": [
+"",
+"{'a': [1, 'b']}"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"error\": \"\"}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"answer\": null}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"answer\": 5}"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{\"x\": 1}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"[1]"
+],
+"out": [
+"[1]",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"\"s\""
+],
+"out": [
+"\"s\"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"5"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"evren",
+"{bozuk"
+],
+"out": [
+"{bozuk",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": \"x\"}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": 5}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"düz"
+],
+"out": [
+"düz",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"## R-1 | P1 | a | b\nx",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"error\": \"e1\"}"
+],
+"out": [
+"",
+"e1"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"error\": {\"a\": [1, \"b\"]}}"
+],
+"out": [
+"",
+"{'a': [1, 'b']}"
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"error\": \"\"}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"answer\": null}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"answer\": 5}"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{\"x\": 1}"
+],
+"out": [
+"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"[1]"
+],
+"out": [
+"[1]",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"\"s\""
+],
+"out": [
+"\"s\"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"5"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"anthropic",
+"{bozuk"
+],
+"out": [
+"{bozuk",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": \"x\"}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"x\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": 5}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": 5}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"düz"
+],
+"out": [
+"düz",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"error\": \"e1\"}"
+],
+"out": [
+"{\"error\": \"e1\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"error\": {\"a\": [1, \"b\"]}}"
+],
+"out": [
+"{\"error\": {\"a\": [1, \"b\"]}}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"error\": \"\"}"
+],
+"out": [
+"{\"error\": \"\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"answer\": null}"
+],
+"out": [
+"{\"answer\": null}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"answer\": 5}"
+],
+"out": [
+"{\"answer\": 5}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{\"x\": 1}"
+],
+"out": [
+"{\"x\": 1}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"[1]"
+],
+"out": [
+"[1]",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"\"s\""
+],
+"out": [
+"\"s\"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"5"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"codex",
+"{bozuk"
+],
+"out": [
+"{bozuk",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": \"x\"}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"x\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": 5}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": 5}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"düz"
+],
+"out": [
+"düz",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"error\": \"e1\"}"
+],
+"out": [
+"{\"error\": \"e1\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"error\": {\"a\": [1, \"b\"]}}"
+],
+"out": [
+"{\"error\": {\"a\": [1, \"b\"]}}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"error\": \"\"}"
+],
+"out": [
+"{\"error\": \"\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"answer\": null}"
+],
+"out": [
+"{\"answer\": null}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"answer\": 5}"
+],
+"out": [
+"{\"answer\": 5}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{\"x\": 1}"
+],
+"out": [
+"{\"x\": 1}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"[1]"
+],
+"out": [
+"[1]",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"\"s\""
+],
+"out": [
+"\"s\"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"5"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"agy",
+"{bozuk"
+],
+"out": [
+"{bozuk",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": \"x\"}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"x\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\\nx\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"## R-1 | P1 | a | b\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"hata\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": 5, \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": 5}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": 5}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"\\n  BULGU YOK\", \"is_error\": 1}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}"
+],
+"out": [
+"{\"type\": \"result\", \"result\": \"BULGU YOKTUR\", \"is_error\": true}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"düz"
+],
+"out": [
+"düz",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}"
+],
+"out": [
+"{\"answer\": \"## R-1 | P1 | a | b\\nx\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"error\": \"e1\"}"
+],
+"out": [
+"{\"error\": \"e1\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"error\": {\"a\": [1, \"b\"]}}"
+],
+"out": [
+"{\"error\": {\"a\": [1, \"b\"]}}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"error\": \"\"}"
+],
+"out": [
+"{\"error\": \"\"}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"answer\": null}"
+],
+"out": [
+"{\"answer\": null}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"answer\": 5}"
+],
+"out": [
+"{\"answer\": 5}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{\"x\": 1}"
+],
+"out": [
+"{\"x\": 1}",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"[1]"
+],
+"out": [
+"[1]",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"\"s\""
+],
+"out": [
+"\"s\"",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"5"
+],
+"out": [
+"5",
+""
+]
+},
+{
+"fn": "extract_text",
+"in": [
+"copilot",
+"{bozuk"
+],
+"out": [
+"{bozuk",
+""
+]
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {\"assistant_text\": \"a\"}}",
+"out": "a"
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {\"answer\": \"b\"}}",
+"out": "b"
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {\"text\": \"c\"}}",
+"out": "c"
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {\"assistant_text\": \"\", \"answer\": \"\", \"text\": \"d\"}}",
+"out": "d"
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {\"assistant_text\": \"\", \"answer\": \"y\"}}",
+"out": "y"
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": \"düz\"}",
+"out": "düz"
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": 5}",
+"out": ""
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {}}",
+"out": ""
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {\"assistant_text\": 5}}",
+"out": ""
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"x\": 1}",
+"out": ""
+},
+{
+"fn": "partial_turn_text",
+"in": "[1]",
+"out": ""
+},
+{
+"fn": "partial_turn_text",
+"in": "düz",
+"out": ""
+},
+{
+"fn": "partial_turn_text",
+"in": "",
+"out": ""
+},
+{
+"fn": "partial_turn_text",
+"in": "{\"partial_turn\": {\"assistant_text\": \"\", \"answer\": \"\", \"text\": 7}}",
+"out": ""
+},
+{
+"fn": "tail",
+"in": [
+"  merhaba sk-AAAAAAAAAAAAAAAAAAAA  ",
+[]
+],
+"out": "merhaba [REDACTED]"
+},
+{
+"fn": "tail",
+"in": [
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+[]
+],
+"out": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+},
+{
+"fn": "tail",
+"in": [
+"yaz ğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğ",
+[]
+],
+"out": "ğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğğ"
+},
+{
+"fn": "tail",
+"in": [
+"",
+[]
+],
+"out": ""
+},
+{
+"fn": "tail",
+"in": [
+"pw SuperSecretPw ok abcd abcde",
+[
+"SuperSecretPw",
+"abcd"
+]
+],
+"out": "pw [REDACTED] ok [REDACTED] abcde"
+},
+{
+"fn": "tail",
+"in": [
+"   \n  ",
+[]
+],
+"out": ""
+},
+{
+"fn": "tail",
+"in": [
+"son\n",
+[]
+],
+"out": "son"
+},
+{
+"fn": "error_text",
+"in": [
+"",
+""
+],
+"out": ""
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+""
+],
+"out": false
+},
+{
+"fn": "error_text",
+"in": [
+"jerr",
+"err"
+],
+"out": "jerr"
+},
+{
+"fn": "provider_failure",
+"in": [
+"jerr",
+"err"
+],
+"out": false
+},
+{
+"fn": "error_text",
+"in": [
+"",
+"kısa hata"
+],
+"out": "kısa hata"
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"kısa hata"
+],
+"out": false
+},
+{
+"fn": "error_text",
+"in": [
+"",
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+],
+"out": ""
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+],
+"out": false
+},
+{
+"fn": "error_text",
+"in": [
+"",
+"## R-1 | uzun değil"
+],
+"out": ""
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"## R-1 | uzun değil"
+],
+"out": false
+},
+{
+"fn": "error_text",
+"in": [
+"",
+"   "
+],
+"out": ""
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"   "
+],
+"out": false
+},
+{
+"fn": "error_text",
+"in": [
+"",
+"\n429\n"
+],
+"out": "\n429\n"
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"\n429\n"
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"429 Too Many Requests"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"429 Too Many Requests",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"got 503 Service Unavailable now"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"got 503 Service Unavailable now",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"HTTP 429 Too Many Requests."
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"HTTP 429 Too Many Requests.",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"a502 Bad Gateway"
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"a502 Bad Gateway",
+""
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"502 Bad Gateways"
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"502 Bad Gateways",
+""
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"504 Gateway Timeout"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"504 Gateway Timeout",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"504 Gateway Time-out"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"504 Gateway Time-out",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"returned HTTP 429"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"returned HTTP 429",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"returned HTTP 502 x"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"returned HTTP 502 x",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"returned HTTP 4290"
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"returned HTTP 4290",
+""
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"(HTTP 429)"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"(HTTP 429)",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"MODEL_CAPACITY_EXHAUSTED"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"MODEL_CAPACITY_EXHAUSTED",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"rate_limit_error"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"rate_limit_error",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"Overloaded_Error"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"Overloaded_Error",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"fair_share_limit_exceeded"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"fair_share_limit_exceeded",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"concurrency_limit_exceeded"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"concurrency_limit_exceeded",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"before any request reached the server"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"before any request reached the server",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"503 SERVİCE UNAVAİLABLE"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"503 SERVİCE UNAVAİLABLE",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"503 Servıce Unavaılable"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"503 Servıce Unavaılable",
+""
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"hiçbiri"
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"hiçbiri",
+""
+],
+"out": false
+},
+{
+"fn": "provider_failure",
+"in": [
+"",
+"500 Internal Server Error"
+],
+"out": true
+},
+{
+"fn": "provider_failure",
+"in": [
+"500 Internal Server Error",
+""
+],
+"out": true
+},
+{
+"fn": "ucli_capacity_notices",
+"in": "UnifiedCLI: model endpoint returned HTTP 429 x\nUnifiedCLI: model endpoint returned HTTP 503\nzz\n",
+"out": [
+"UnifiedCLI: model endpoint returned HTTP 429 x",
+"UnifiedCLI: model endpoint returned HTTP 503"
+]
+},
+{
+"fn": "ucli_capacity_notices",
+"in": "UnifiedCLI: model endpoint rate-limited (HTTP 429) wait\nx UnifiedCLI: model endpoint returned HTTP 429\n",
+"out": [
+"UnifiedCLI: model endpoint rate-limited (HTTP 429) wait"
+]
+},
+{
+"fn": "ucli_capacity_notices",
+"in": "UnifiedCLI: model endpoint returned HTTP 4290\n",
+"out": []
+},
+{
+"fn": "ucli_capacity_notices",
+"in": "UnifiedCLI: model endpoint returned HTTP 500\n",
+"out": []
+},
+{
+"fn": "ucli_capacity_notices",
+"in": "",
+"out": []
+},
+{
+"fn": "ucli_capacity_notices",
+"in": "UnifiedCLI reasoning: 429\n",
+"out": []
+},
+{
+"fn": "ucli_capacity_notices",
+"in": "a\r\nUnifiedCLI: model endpoint returned HTTP 429 sonra\r\nb",
+"out": [
+"UnifiedCLI: model endpoint returned HTTP 429 sonra\r"
+]
+},
+{
+"fn": "report_head",
+"in": "## R-1 | P1 | a",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "x\n## R-12 | y",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "## R-x | y",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "## R-1| y",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "## R- 1 |",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "BULGU YOK",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "  BULGU YOK",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "\n\n   BULGU YOK",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "bulgu yok",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "BULGU YOKTUR",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "BULGU YOK.",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "BULGU YOK_",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "BULGU YOKé",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "BULGU YOḰ",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "BULGU YOK x",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "cümle içi BULGU YOK",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "a\nBULGU  YOK",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "## R-١ |",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "x\n\n## R-3 |",
+"out": true
+},
+{
+"fn": "report_head",
+"in": " ## R-1 |",
+"out": false
+},
+{
+"fn": "report_head",
+"in": "\u001c\u001dBULGU YOK",
+"out": true
+},
+{
+"fn": "report_head",
+"in": "çok\nBULGU YOK\n",
+"out": true
+}
+]
+}

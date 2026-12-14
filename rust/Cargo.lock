@@ -693,8 +693,11 @@ dependencies = [
 name = "cops-review-run"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "cops-providers",
  "cops-review-core",
+ "cops-state",
+ "regex",
  "serde_json",
  "tempfile",
 ]
