@@ -1,6 +1,6 @@
 //! `cops steward [-s SID] config KEY [VALUE]` (CLI-2 B sınıfı; Python `commands/steward.py` `cmd_config`).
-//! Okuma kipi (VALUE yok) yalnız `steward_config(sid)`i yazdırır. Yazma kipi YALNIZ `default` kimlikte Rust'tadır
-//! (`cops_ep_settings::merge::apply`, `stewards` bloğu orada Python'a bırakılır): `{"steward": {KEY: VALUE}}` yamasını
+//! Okuma kipi (VALUE yok) yalnız `steward_config(sid)`i yazdırır. Yazma kipi Rust'tadır (`cops_ep_settings::merge::apply`):
+//! `default` için `{"steward": {KEY: VALUE}}`, kimlik için `{"stewards": {SID: {KEY: VALUE}}}` yamasını
 //! `save_settings` ile aynı birleştirmeyle yazar, ardından `config` denetim olayını günlüğe ekler (`_audit_cli`).
 //! Python `repr`ine güvenilemeyen değer (kesirli sayı sınır dışı, ASCII dışı/denetim karakterli dize, büyük tam sayı),
 //! baştaki `-` içeren argüman, `COPS_STEWARD`/db kipi Python'a devredilir (hata metni ve çıkış kodu onun).
@@ -109,16 +109,13 @@ pub fn run(
         let r = py_repr(cfg0.get(field)?)?;
         return Some((format!("{}.{field} = {r}\n", label(sid)), 0));
     };
-    if sid != "default" {
-        if MACHINE_KEYS.contains(&field) {
-            return Some((
-                format!(
-                    "uyarı: '{field}' MAKİNE GENELİ bir anahtar: stewards.{sid} içinde yok sayılır, YAZILMADI. Makine geneli değer için: py/cops steward config {field} {value}  (default bloğu)\n"
-                ),
-                1,
-            ));
-        }
-        return None; // `stewards.<sid>` yazımı Python'da
+    if sid != "default" && MACHINE_KEYS.contains(&field) {
+        return Some((
+            format!(
+                "uyarı: '{field}' MAKİNE GENELİ bir anahtar: stewards.{sid} içinde yok sayılır, YAZILMADI. Makine geneli değer için: py/cops steward config {field} {value}  (default bloğu)\n"
+            ),
+            1,
+        ));
     }
     // yazmadan ÖNCE: sonuç değerin Python `repr`i güvenilir kurulacak (yazım sonrası vazgeçilemez)
     let simple = |v: &str| {
@@ -143,7 +140,13 @@ pub fn run(
     let mut blk = cops_state::Map::new();
     blk.insert(field.to_string(), Json::Str(value.to_string()));
     let mut body = cops_state::Map::new();
-    body.insert("steward".into(), Json::Object(blk));
+    if sid == "default" {
+        body.insert("steward".into(), Json::Object(blk));
+    } else {
+        let mut per = cops_state::Map::new();
+        per.insert(sid.to_string(), Json::Object(blk));
+        body.insert("stewards".into(), Json::Object(per));
+    }
     let docs = StateDocs::new(StateDir::at(claudeops_dir));
     match cops_ep_settings::merge::apply(
         &docs,
