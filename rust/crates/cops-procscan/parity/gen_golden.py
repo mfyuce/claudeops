@@ -222,17 +222,55 @@ def usage_cases():
                       ".agent-h.jsonl": urow("h"), "agent-x.json": urow("j")},
         "subagent_bad": {"main": urow("m1"), "agent-1.jsonl": urow("q", model=[1])},
         "missing": {},
+        # --- kapsam denetimi (15 Ara): satır biçimi kenarları ---
+        "garbage_with_usage": {"main": raw(b'not json "usage" {'.decode()) + urow("m1")},
+        "array_toplevel": {"main": raw('["usage", 1]') + raw('{"usage": 1}') + urow("m1")},
+        "crlf": {"main": urow("c1")[:-1] + b"\r\n" + urow("c2")[:-1] + b"\r\n"},
+        "blank_lines": {"main": b"\n\n" + urow("b1") + b"\n   \n"},
+        "no_usage_substring": {"main": raw(json.dumps({"type": "assistant", "message": {"id": "q", "model": "x"}})) + urow("m1")},
+        "usage_empty_dict": {"main": raw(json.dumps({"type": "assistant", "message": {"id": "e", "model": "x", "usage": {}}}))},
+        "model_missing": {"main": raw(json.dumps({"type": "assistant", "message": {"id": "e", "usage": {"output_tokens": 4}}}))},
+        "type_not_assistant": {"main": urow("u", typ="user") + urow("s", typ="system") + raw(json.dumps(
+            {"message": {"id": "n", "model": "x", "usage": {"output_tokens": 1}}})) + urow("m1")},
+        # u64 sınırı içinde büyük sayılar (Python ile birebir eşit olmalı); negatif/çok küçük -> 0
+        "big_numbers_u64": {"main": raw('{"type":"assistant","message":{"id":"b","model":"x","usage":{"input_tokens":9223372036854775807,'
+                                        '"output_tokens":18446744073709551600,"cache_creation_input_tokens":1.8e19,"cache_read_input_tokens":-1e30}}}')
+                            + urow("m1")},
+        # BİLİNEN sapma (KNOWN_USAGE): toplam u64'ü aşar; Rust u64::MAX'ta doyar, Python sınırsız tam sayı
+        "overflow_u64": {"main": raw('{"type":"assistant","message":{"id":"a","model":"x","usage":{"input_tokens":10000000000000000000,'
+                                     '"output_tokens":1000000000000000000000}}}')
+                         + raw('{"type":"assistant","message":{"id":"b","model":"x","usage":{"input_tokens":10000000000000000000,'
+                               '"output_tokens":3}}}') + urow("m1")},
+        # BİLİNEN sapma (KNOWN_USAGE): serde `NaN`/`Infinity`/aralık dışı `1e400` belirtecini reddeder, satır atlanır; Python kabul eder (alan 0)
+        "json_nonfinite": {"main": raw('{"type":"assistant","message":{"id":"a","model":"x","usage":{"output_tokens":1e400}}}')
+                           + raw('{"type":"assistant","message":{"id":"c","model":"x","usage":{"cache_creation_input_tokens":Infinity}}}')
+                           + raw('{"type":"assistant","message":{"id":"d","model":"x","usage":{"cache_read_input_tokens":NaN}}}') + urow("m1")},
+        "deep_nesting": {"main": b"[" * 100000 + b'"usage"' + b"]" * 100000 + b"\n" + urow("m1")},
+        "unicode_models": {"main": urow("a", model="SONNET-\u0130") + urow("b", model="\u212aelvin-OPUS") + urow("c", model="fa\u1e9eble")},
+        "no_trailing_newline_only": {"main": urow("m1")[:-1]},
+        "empty_file": {"main": b""},
+        "subagents_dir_named_agent": {"main": urow("m1"), "agent-1.jsonl": urow("s1"), "_dirs": ["agent-d.jsonl"]},
+        "subagents_empty_star": {"main": urow("m1"), "agent-.jsonl": urow("s1"), "agent-jsonl": urow("s2")},
+        "main_without_ext": {"_main": "s.log", "main": urow("m1")},
+        "glob_brackets[1]": {"main": urow("m1"), "agent-1.jsonl": urow("s1")},
     }
     d = OUT / "usage"
     pyenv.rmtree(d)
     d.mkdir(parents=True)
     out = {}
+    mains = {}
     for name, files in cases.items():
         cd = d / name
         cd.mkdir()
-        main = cd / "s.jsonl"
+        mains[name] = files.get("_main", "s.jsonl")
+        main = cd / mains[name]
         for fname, data in files.items():
-            if fname == "main":
+            if fname == "_main":
+                continue
+            if fname == "_dirs":
+                for dn in data:
+                    (cd / "s" / "subagents" / dn).mkdir(parents=True, exist_ok=True)
+            elif fname == "main":
                 main.write_bytes(data)
             else:
                 (cd / "s" / "subagents").mkdir(parents=True, exist_ok=True)
@@ -241,7 +279,7 @@ def usage_cases():
         su._summaries.clear()
         base = _usage_skips()
         out[name] = [_with_skips(su.usage_for_path(str(main)), base), _with_skips(su.usage_for_path(str(main)), base)]
-    return out
+    return out, mains
 
 
 def _usage_skips() -> int:
@@ -252,6 +290,106 @@ def _with_skips(u, base):
     """Rust `Usage.skipped_rows` dosya durumu başına birikir (dosya baştan okununca sıfırlanır); Python karşılığı süreç
     geneli sayaçların, önbellek temizlendiğinden beri artışı."""
     return None if u is None else {**u, "skipped_rows": _usage_skips() - base}
+
+
+import base64 as _b64
+
+
+def _b(data: bytes) -> str:
+    return _b64.b64encode(data).decode()
+
+
+def _run_steps(steps, patch=None):
+    """Adım listesi (dosya işlemleri + çağrı) Python `usage_for_path` ile koşturulur; Rust aynı işlemleri geçici dizinde yeniden uygular.
+    İşlem: {"w": dosya, "b": b64} (yaz/değiştir), {"a": dosya, "b": b64} (ekle), {"t": dosya, "n": boyut} (kısalt), {"rm": dosya}, {"call": true}.
+    `dosya`: "main" ya da alt ajan adı. Sonuç: her çağrının çıktısı (`skipped_rows` ÇIKARILMAZ yalnız `with_skips` istenirse)."""
+    import tempfile as _tf
+    from pathlib import Path
+    base_dir = Path(_tf.mkdtemp(prefix="usage-incr-", dir=TMP))
+    main = base_dir / "s.jsonl"
+    sub = base_dir / "s" / "subagents"
+
+    def path(f):
+        return main if f == "main" else sub / f
+
+    su._files.clear()
+    su._summaries.clear()
+    results = []
+    saved = (su._MAX_LINE_BYTES, su._SKIP_CHUNK)
+    if patch:
+        su._MAX_LINE_BYTES, su._SKIP_CHUNK = patch
+    try:
+        base = _usage_skips()
+        for st in steps:
+            if "w" in st:
+                p = path(st["w"])
+                p.parent.mkdir(parents=True, exist_ok=True)
+                p.write_bytes(_b64.b64decode(st["b"]))
+            elif "a" in st:
+                p = path(st["a"])
+                p.parent.mkdir(parents=True, exist_ok=True)
+                with open(p, "ab") as f:
+                    f.write(_b64.b64decode(st["b"]))
+            elif "t" in st:
+                os.truncate(path(st["t"]), st["n"])
+            elif "rm" in st:
+                os.remove(path(st["rm"]))
+            elif st.get("call"):
+                u = su.usage_for_path(str(main))
+                results.append(None if u is None else ({**u, "skipped_rows": _usage_skips() - base} if patch else u))
+    finally:
+        su._MAX_LINE_BYTES, su._SKIP_CHUNK = saved
+    pyenv.rmtree(base_dir)
+    return results
+
+
+def usage_incremental():
+    raw = lambda s: s.encode() + b"\n"  # noqa: E731
+    a, b, c = urow("a", out=1), urow("b", out=2), urow("c", out=3)
+    call = {"call": True}
+    sc = {
+        "append": [{"w": "main", "b": _b(a + b)}, call, {"a": "main", "b": _b(c + urow("a", out=9))}, call],
+        "append_smaller_dup": [{"w": "main", "b": _b(urow("a", out=9))}, call, {"a": "main", "b": _b(urow("a", out=1))}, call],
+        "partial_then_complete": [{"w": "main", "b": _b(a + b[:40])}, call, {"a": "main", "b": _b(b[40:])}, call],
+        "partial_stays_partial": [{"w": "main", "b": _b(a + b[:40])}, call, call, {"a": "main", "b": _b(b[40:60])}, call],
+        "truncate_restart": [{"w": "main", "b": _b(a + b + c)}, call, {"t": "main", "n": len(a)}, call, {"a": "main", "b": _b(b)}, call],
+        "truncate_mid_line": [{"w": "main", "b": _b(a + b + c)}, call, {"t": "main", "n": len(a) + 10}, call, {"a": "main", "b": _b(b[10:])}, call],
+        "truncate_to_zero": [{"w": "main", "b": _b(a + b)}, call, {"t": "main", "n": 0}, call, {"a": "main", "b": _b(c)}, call],
+        "replace_same_size": [{"w": "main", "b": _b(urow("a", out=1))}, call, {"w": "main", "b": _b(urow("a", out=2))}, call],
+        "replace_larger_other": [{"w": "main", "b": _b(a + b)}, call, {"w": "main", "b": _b(urow("z1") + urow("z2") + urow("z3") + urow("z4"))}, call],
+        "replace_smaller": [{"w": "main", "b": _b(a + b + c)}, call, {"w": "main", "b": _b(urow("z1"))}, call],
+        "remove_main": [{"w": "main", "b": _b(a)}, call, {"rm": "main"}, call, {"w": "main", "b": _b(b)}, call],
+        "sub_added": [{"w": "main", "b": _b(a)}, call, {"w": "agent-1.jsonl", "b": _b(b)}, call, {"a": "agent-1.jsonl", "b": _b(c)}, call],
+        "sub_removed": [{"w": "main", "b": _b(a)}, {"w": "agent-1.jsonl", "b": _b(b)}, call, {"rm": "agent-1.jsonl"}, call],
+        "sub_truncated": [{"w": "main", "b": _b(a)}, {"w": "agent-1.jsonl", "b": _b(b + c)}, call, {"t": "agent-1.jsonl", "n": len(b)}, call],
+        "sub_partial_then_complete": [{"w": "main", "b": _b(a)}, {"w": "agent-1.jsonl", "b": _b(b[:30])}, call, {"a": "agent-1.jsonl", "b": _b(b[30:])}, call],
+        "bad_line_then_good": [{"w": "main", "b": _b(raw("garbage \"usage\"") + a)}, call, {"a": "main", "b": _b(raw("more garbage \"usage\"") + b)}, call],
+        "family_change_same_turn": [{"w": "main", "b": _b(urow("a", model="claude-sonnet-5-5", out=1))}, call,
+                                    {"a": "main", "b": _b(urow("a", model="claude-opus-5-5", out=0))}, call],
+        "main_missing_then_appears": [call, {"w": "main", "b": _b(a)}, call],
+    }
+    return {name: {"steps": steps, "results": _run_steps(steps)} for name, steps in sc.items()}
+
+
+def usage_bounds():
+    """Küçük satır sınırı (Python `_MAX_LINE_BYTES`/`_SKIP_CHUNK` yaması; Rust `set_test_max_line`): aşan satır atlanır + sayılır."""
+    call = {"call": True}
+    short, big = urow("s1", out=1), urow("big", out=2)
+    pad = lambda n: b'{"type":"assistant","message":{"id":"p","usage":{"output_tokens":1}},"pad":"' + b"x" * n + b'"}\n'  # noqa: E731
+    lim = len(big) + 20
+    sc = {
+        "long_line_between": [{"w": "main", "b": _b(short + pad(400) + urow("s2", out=3))}, call],
+        "long_line_last_partial": [{"w": "main", "b": _b(short + pad(400)[:-1])}, call, {"a": "main", "b": _b(b"\n" + urow("s2", out=3))}, call],
+        "long_line_last_open_long": [{"w": "main", "b": _b(short + pad(300)[:150])}, call, {"a": "main", "b": _b(pad(300)[150:] + urow("s2"))}, call],
+        "exact_limit": [{"w": "main", "b": _b(pad(lim - len(pad(0)) - 1 + 0)) + _b(b"") if False else _b(urow("e", out=1)[: lim - 1] + b"\n")}, call],
+        "just_over": [{"w": "main", "b": _b(urow("o1", out=1) + b" " * lim + b"\n" + urow("o2", out=2))}, call],
+        "sub_long": [{"w": "main", "b": _b(short)}, {"w": "agent-1.jsonl", "b": _b(pad(400) + urow("t", out=5))}, call],
+        "many_long": [{"w": "main", "b": _b(pad(500) * 5 + short)}, call],
+    }
+    out = {}
+    for name, steps in sc.items():
+        out[name] = {"limit": lim, "chunk": 16, "steps": steps, "results": _run_steps(steps, patch=(lim, 16))}
+    return out
 
 
 class _Fake:
@@ -472,6 +610,7 @@ def server_probe_cases():
 
 
 def main():
+    usage_main = usage_cases()
     data = {
         "sockets": socket_cases(),
         "server_probe": server_probe_cases(),
@@ -483,7 +622,10 @@ def main():
         "committed_after": committed_after_cases(),
         "providers": provider_cases(),
         "transcripts": transcript_cases(),
-        "usage": usage_cases(),
+        "usage": usage_main[0],
+        "usage_main": usage_main[1],
+        "usage_incr": usage_incremental(),
+        "usage_bounds": usage_bounds(),
     }
     (OUT / "python.json").write_text(json.dumps(data, ensure_ascii=False) + "\n", encoding="utf-8")
     assert not pyenv.blocked(), pyenv.blocked()
