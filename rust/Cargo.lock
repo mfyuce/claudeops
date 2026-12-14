@@ -491,9 +491,12 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "cops-turns",
  "fancy-regex",
  "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]

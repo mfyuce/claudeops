@@ -4428,3 +4428,8 @@ gitmez, devir mesajı engellenmez. Dar ve BOŞTA bir ekranda da model/effort dü
 - **Bilinçli fark:** ucli çıktısı JSON değilse Python hata metni `json.JSONDecodeError` iletisini ("Expecting value: line 1 column 1 (char 0)") taşır, Rust taşımaz; vektör yok. Zaman aşımı (90 sn) vektörü yok (test süresi).
 - **Bağ notu:** üretimde `RealUcliEnv::with_scan(cops_procscan::Config)` MUTLAKA verilmeli; yoksa PROC-07 hiç canlı oturum görmez.
 - **Sıradaki:** dilim 5 (`/v1` flock + kuru koşu), dilim 6 (orch kuru koşu + açılış bekçileri). Tuzak: `post_endpoints_match_python` artık ~3 dk; `timeout 2400` kullan (590 keser); arka plan bekleme döngüsünde `pgrep -f` kendi komut metnini yakalar.
+
+# SON DEVİR 5b (15 Ara 2026, rs-prov; C6c dilim 5 BİTTİ)
+- **Biten:** `cops-ep-v1` `real_host::cross_process_lock(dir, ad)` (`<dir>/<sha256(ad)>.lock` `flock`, 0600, bekleme `TIMEOUT_SECS+30`; alınamazsa yalnız süreç içi kilitle sürer = açık yön), `RealV1Host.lock_dir: Option<&str>` (üretimde `<CLAUDEOPS_DIR>/v1_locks`), `lock()` = `(NameGuard, Option<FileLock>)`. Birim test: iki ayrı `NameLocks` aynı adda dosya kilidiyle serileşir, farklı ad beklemez. Kuru koşu `tests/dry_run.rs`: GERÇEK `TmuxPane` + özel tmux soketi `cops-test-<pid>` + `PaneTurnIo`; V2 (oturum yok / tmux'lu değil), V3 (düz kabuk, pane'e yazılmaz), V4 (ucli sid yok: 404, mesaj gönderilmez), olumlu claude turu (transkript büyür, yanıt döner, mesaj pane'de), kilit dosyaları 0600.
+- **Kapsam dışı kalan:** V10 (sid yok + canlı sid keşfi; `sessions/<pid>.json` taklidi gerekir), V11'in host düzeyi (yalnız kilit düzeyi birim testli). Python `/v1` turu kilidi ALMAZ (TBD#529 (a)).
+- **Sıradaki:** dilim 6 (orch yerel yol kuru koşusu + `open_runs`/`open_resumes` açılış bekçileri; O8, O9, O16).
