@@ -253,6 +253,8 @@ Her dilimde kapı: `cargo fmt -p`, `clippy -D warnings`, `cargo test -p cops-rev
 - Vektör: ~120 (en az 6 claude vakası: `claude=0` yuvada claude koşusu reddi; `review_slots=""` tek iş kipi; belirtilmeyen claude = 1).
 - Risk: düşük. Python `review_evren_autoscale` varsayılanı `steward.Config`te "on" (365), `getattr` yedeğinde "off": Rust `ReviewConfig`ten okur.
 
+- **D2 SONUÇ (15 Ara, rs-prov):** `cops-review-run` `slots` (`SlotTable`: take/release/adopt/active_slots/busy_keys/sweep, `SlotConfig`, `slots_for`, `evren_model_slug`, `key_mode`) + `evren_scale` (`EvrenScale`: snapshot/compute_slots/note_*/view, `QuotaFetch` ağ kancası; saat `now` parametresi). 301 Python kehanetli vektör (`parity/slots_golden.py` -> `fixtures/slots.json` -> `tests/slots_parity.rs`; 56 doğrudan + 245 olay dizisi adımı, 17 claude vakası). BİLİNÇLİ FARK (Karar 1): `SlotTable::take` claude'u açık `claude=N` (N>0) yoksa `claude kapalı (0 yuva)` ile reddeder (tek iş kipi dahil); 6 vektör `deliberate_diff.rust` ile ayrı denetlenir, öteki hepsi Python ile bire bir. Notlar: `review_slots`/`review_evren_autoscale` `ReviewConfig`te yok, işlevler ham dize alır; `_JOBS` anahtarları `busy_keys(running)` parametresi; Python'daki `compute_slots` istisna yedeği (log + elle ayar) Rust'ta gereksiz (panik yok).
+
 ### D3: `IoLog` + çıktı metni yardımcıları + saf sonuç kararı
 
 - Kapsam: `IoLog` (kırpma dahil), `io_path_for`, `stream_paths`, `_claude_result`, `claude_usage_event`, `codex_usage_event`,
