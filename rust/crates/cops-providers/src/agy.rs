@@ -6,6 +6,7 @@ use crate::model_sources::{
 };
 use crate::provider::{BuildArgs, McpSpec, Providers};
 use crate::pyfmt::{join_quoted, quote};
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
 
 pub const PERMISSION_MODES: [&str; 3] = ["auto", "acceptEdits", "plan"];
@@ -41,12 +42,13 @@ struct Cached {
     models: Vec<String>,
 }
 
-/// `AgyProvider._cache_ts` / `_cache_models` / `_fetch_lock`.
+/// `AgyProvider._cache_ts` / `_cache_models` / `_fetch_lock` (14 Ara: kilit yerine "çekim sürüyor" bayrağı).
 #[derive(Debug, Default)]
-pub struct ModelsCache(Arc<Mutex<Cached>>, Arc<Mutex<()>>);
+pub struct ModelsCache(Arc<Mutex<Cached>>, Arc<AtomicBool>);
 
 impl ModelsCache {
-    /// Soğukta bloklayarak çeker; bayat ama doluysa eskiyi döndürür, yenisini arka planda çeker.
+    /// Çekim HER ZAMAN arka planda (agy 1.5.x `models` ~11 sn sürer): soğukta boş liste döner, sonraki çağrı dolu gelir;
+    /// bayat ama doluysa eskiyi hemen döndürür. Çağıran ASLA beklemez.
     pub(crate) fn get(
         &self,
         io: &Arc<dyn ModelIo>,
@@ -55,40 +57,35 @@ impl ModelsCache {
         let now = io.monotonic_secs();
         let mut c = lock(&self.0);
         if c.ts.is_some_and(|ts| now - ts <= MODELS_TTL) {
-            if !c.models.is_empty() {
-                return c.models.clone();
-            }
-            drop(c);
-            // Soğuk çekim başka çağıranda sürüyor olabilir: bitmesini bekle (en çok çekimin süre sınırı kadar).
-            drop(lock(&self.1));
-            return lock(&self.0).models.clone();
+            return c.models.clone();
         }
+        // Denemeyi başarısız/boş olsa da damgala: aksi halde her status poll'unda alt süreç çalışırdı.
         c.ts = Some(now);
         let stale = c.models.clone();
-        if stale.is_empty() {
-            // Çekim kilidi durum kilidi altında alınır: arada gelen çağıran boş listeyle dönmez, bekler.
-            let fetching = match self.1.try_lock() {
-                Ok(g) => g,
-                Err(std::sync::TryLockError::Poisoned(p)) => p.into_inner(),
-                Err(std::sync::TryLockError::WouldBlock) => {
-                    drop(c);
-                    drop(lock(&self.1));
-                    return lock(&self.0).models.clone();
-                }
-            };
-            drop(c);
-            refresh(io.as_ref(), &self.0, binary());
-            drop(fetching);
-            return lock(&self.0).models.clone();
+        if self.1.swap(true, Ordering::SeqCst) {
+            return stale; // bir çekim zaten sürüyor
         }
         drop(c);
         let binary = binary();
         let (io2, cache) = (Arc::clone(io), Arc::clone(&self.0));
+        let reset = ResetOnDrop(Arc::clone(&self.1)); // kapanışla taşınır: iş hiç koşmadan düşse de bayrak iner
         io.spawn_background(
             "agy-models-refresh",
-            Box::new(move || refresh(io2.as_ref(), &cache, binary)),
+            Box::new(move || {
+                let _reset = reset;
+                refresh(io2.as_ref(), &cache, binary);
+            }),
         );
         stale
+    }
+}
+
+/// "Çekim sürüyor" bayrağını iş bitince (ya da hiç koşmadan düşünce) indirir.
+struct ResetOnDrop(Arc<AtomicBool>);
+
+impl Drop for ResetOnDrop {
+    fn drop(&mut self) {
+        self.0.store(false, Ordering::SeqCst);
     }
 }
 
