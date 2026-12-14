@@ -6,6 +6,7 @@ pub mod mutate;
 pub mod resolve;
 pub mod ticket;
 pub mod upload;
+pub mod vscode;
 
 /// Durum dizininde bu dosya varsa (açılışta) C6b uçları Rust'ta kaydedilir; yoksa Python (varsayılan KAPALI).
 pub const ACTIVATION_FILE: &str = "front_files_local";

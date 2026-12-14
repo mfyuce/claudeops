@@ -331,7 +331,7 @@ fn tmp_name(dest: &Path) -> PathBuf {
 }
 
 /// `(data.get(k) or "").strip()`; metin olmayan dolu değer Python'da AttributeError: `None` = Python'a.
-fn text(m: &Map, k: &str) -> Option<String> {
+pub(crate) fn text(m: &Map, k: &str) -> Option<String> {
     match m.get(k) {
         None => Some(String::new()),
         Some(v) if !v.truthy() => Some(String::new()),
