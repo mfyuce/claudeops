@@ -16,8 +16,10 @@ pub mod context;
 pub mod err;
 pub mod frame;
 pub mod lite;
+pub mod mirror;
 pub mod mode;
 pub mod resolve;
+pub mod window;
 pub mod write;
 pub mod ws;
 
@@ -127,6 +129,10 @@ pub struct Term {
     dedup: write::Dedup,
     /// C2: yazma sonrası `/ws/term` döngülerini bekleme süresini doldurmadan uyandırır (Python `notify_term_activity`).
     activity: tokio::sync::Notify,
+    /// `POST /api/term/open-window`: pencereyi açan dış dünya (copsd bağlar; yoksa uç Python'a düşer).
+    window: std::sync::OnceLock<Arc<dyn window::WindowOpener>>,
+    /// `POST /api/term/mirror-window`: kayıt/önbellek/pencere dünyası (copsd bağlar; yoksa uç Python'a düşer).
+    mirror: std::sync::OnceLock<Arc<dyn mirror::MirrorOps>>,
 }
 
 impl Term {
@@ -142,6 +148,8 @@ impl Term {
             cache,
             dedup: write::Dedup::default(),
             activity: tokio::sync::Notify::new(),
+            window: std::sync::OnceLock::new(),
+            mirror: std::sync::OnceLock::new(),
         })
     }
 
@@ -152,6 +160,16 @@ impl Term {
 
     pub fn activity(&self) -> &tokio::sync::Notify {
         &self.activity
+    }
+
+    /// Pencere açıcıyı bağla (bir kez; ikinci çağrı yok sayılır).
+    pub fn set_window_opener(&self, w: Arc<dyn window::WindowOpener>) {
+        let _ = self.window.set(w);
+    }
+
+    /// Mirror dünyasını bağla (bir kez; ikinci çağrı yok sayılır).
+    pub fn set_mirror_ops(&self, m: Arc<dyn mirror::MirrorOps>) {
+        let _ = self.mirror.set(m);
     }
 
     pub fn tmux(&self) -> &Tmux {
