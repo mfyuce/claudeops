@@ -6,10 +6,12 @@ use crate::runner::{Index, OrchHost, Target, WaitCall};
 use cops_ep_term::lite::viewport_text;
 use cops_ep_v1::real_host::V1Env;
 use cops_ep_v1::real_turn::PaneTurnIo;
+use cops_providers::bg_work::Clock;
 use cops_providers::chat::Exchange;
 use cops_providers::pyjson::Py;
+use cops_providers::settings::Settings;
 use cops_providers::tui::{strip_ansi, Pane};
-use cops_providers::{Cli, Live};
+use cops_providers::{Cli, Live, LiveProbe, Paths};
 use cops_state::{Json, Map};
 use cops_turns::{wait_for_reply, TurnIo, WaitOpts};
 use std::collections::BTreeSet;
@@ -44,7 +46,24 @@ pub struct RealOrchHost<'a, P: Pane> {
     pub env: &'a dyn OrchEnv,
     pub v1: &'a dyn V1Env,
     pub pane: &'a P,
-    pub live: &'a Live<'a>,
+    /// `Live` çağrı başına kurulur: `Live` içindeki `&dyn LiveProbe` `Sync` değildir, `OrchHost: Sync` ise koşucu iş
+    /// parçacıklarına paylaşılır. Bu dört alan `Sync`tir.
+    pub settings: &'a Settings,
+    pub paths: &'a Paths,
+    pub probe: &'a (dyn LiveProbe + Sync),
+    /// Taze `Clock` (`time.time()` + dilim).
+    pub clock: &'a (dyn Fn() -> Clock + Sync),
+}
+
+impl<P: Pane> RealOrchHost<'_, P> {
+    fn live(&self) -> Live<'_> {
+        Live {
+            settings: self.settings,
+            paths: self.paths,
+            probe: self.probe,
+            clock: (self.clock)(),
+        }
+    }
 }
 
 pub(crate) fn to_json(v: &Py) -> Json {
@@ -258,7 +277,7 @@ where
     fn fetch_exchange(&self, host: &str, name: &str, t: &Target) -> Result<Option<Json>, String> {
         if host == "local" {
             return Ok(self
-                .live
+                .live()
                 .last_exchange(Cli::parse(&t.cli), &t.cwd, t.sid.as_deref())
                 .map(|e| exchange_json(&e)));
         }
@@ -266,7 +285,7 @@ where
     }
 
     fn live_snapshot(&self, t: &Target) -> Option<Self::Snap> {
-        self.live.snapshot_for_live_sid(Cli::parse(&t.cli))
+        self.live().snapshot_for_live_sid(Cli::parse(&t.cli))
     }
 
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String> {
@@ -320,8 +339,9 @@ where
                 cancel,
             ));
         }
+        let live = self.live();
         let io = PushIo {
-            inner: PaneTurnIo::new(self.pane, self.live, cli, name, &t.cwd, snap, Some(cancel)),
+            inner: PaneTurnIo::new(self.pane, &live, cli, name, &t.cwd, snap, Some(cancel)),
             push,
         };
         let opts = WaitOpts {
