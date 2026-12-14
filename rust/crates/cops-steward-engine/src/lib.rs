@@ -15,6 +15,7 @@ pub mod extras;
 pub mod facts;
 pub mod gate;
 pub mod httpface;
+pub mod ideaexport;
 pub mod jobpoll;
 pub mod jobport;
 pub mod live;
