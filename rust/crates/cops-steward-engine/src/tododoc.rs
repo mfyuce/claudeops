@@ -554,3 +554,93 @@ pub fn remote_append_idea(
         "write_failed"
     }
 }
+
+/// py `DOCS` (`http_context` belge başları).
+pub const CONTEXT_DOCS: &[&str] = &["PLAN.md", "TODO.md", "TOBEDECIDED.md", "GOAL.md"];
+/// py `DOC_HEAD_CHARS`.
+pub const DOC_HEAD_CHARS: usize = 1500;
+
+/// py `_remote_last_exchange`: `GET /api/term/chat?mode=last` -> `{"user","assistant"}`; okunamazsa `{}`.
+pub fn remote_last_exchange(io: &mut dyn RemoteIo, host: &str, name: &str, budget: f64) -> Value {
+    if budget <= 0.2 {
+        return json!({});
+    }
+    let (parsed, _status) = io.get_raw(
+        host,
+        "/api/term/chat",
+        &json!({"name": name, "mode": "last"}),
+        budget,
+    );
+    let Some(o) = parsed.as_object() else {
+        return json!({});
+    };
+    let t = |k: &str| o.get(k).is_some_and(cops_steward_core::pyc::truthy);
+    if !t("ok") || !t("supported") {
+        return json!({});
+    }
+    let g = |k: &str| match o.get(k) {
+        Some(v) if cops_steward_core::pyc::truthy(v) => cops_steward_core::pyc::str_of(v),
+        _ => String::new(),
+    };
+    json!({"user": g("user"), "assistant": g("assistant")})
+}
+
+/// py `_remote_read_context`: `{"last_exchange","docs","remote_cwd"}`; toplam `REMOTE_READ_BUDGET_SECONDS`. `mono` = `time.monotonic()`.
+#[allow(clippy::too_many_arguments)]
+pub fn remote_read_context(
+    env: &DocEnv<'_>,
+    io: &mut dyn RemoteIo,
+    host: &str,
+    name: &str,
+    want_docs: bool,
+    docs: &[&str],
+    head: usize,
+    mono: &mut dyn FnMut() -> f64,
+) -> Value {
+    let deadline = mono() + REMOTE_READ_BUDGET_SECONDS;
+    let (real, cwd) = remote_ref(env, io, host, name, false);
+    if real.is_empty() {
+        let rows = io.rows(host).unwrap_or_default();
+        let key = key_of(name, host, env.world);
+        let mine = if key.is_empty() {
+            0
+        } else {
+            project_rows(&rows, host, &key, env.world).len()
+        };
+        let st = io.status_any(host).unwrap_or_default();
+        let mut folders: HashSet<String> = HashSet::new();
+        for k in ["sessions", "closed"] {
+            for r in list_of(&st, k) {
+                if s(&r, "name") == name && truthy(&r, "cwd") {
+                    folders.insert(s(&r, "cwd"));
+                }
+            }
+        }
+        if named_rows(&rows, name).len() > 1 || mine > 1 || folders.len() > 1 {
+            return json!({"last_exchange": {}, "docs": {}, "remote_cwd": ""});
+        }
+    }
+    let name = if real.is_empty() {
+        name.to_string()
+    } else {
+        real
+    };
+    let le = remote_last_exchange(io, host, &name, deadline - mono());
+    let mut out_docs = Map::new();
+    if want_docs && !cwd.is_empty() {
+        for d in docs {
+            let (text, _cut, ok) = remote_file_head(
+                io,
+                host,
+                &name,
+                &format!("{}/{d}", cwd.trim_end_matches('/')),
+                head,
+                deadline - mono(),
+            );
+            if ok && !text.is_empty() {
+                out_docs.insert((*d).to_string(), Value::String(text));
+            }
+        }
+    }
+    json!({"last_exchange": le, "docs": out_docs, "remote_cwd": cwd})
+}

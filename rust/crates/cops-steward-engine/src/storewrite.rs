@@ -235,6 +235,17 @@ impl StoreWriter {
         Ok(ideas[i].clone())
     }
 
+    /// `record_idea_export`: fikri `exported` yapar + aktarım kaydı; fikir yoksa `Ok(false)`.
+    pub fn record_idea_export(&self, idea_id: &str, record: &Value) -> Result<bool, String> {
+        let _l = self.lock()?;
+        let mut ideas = self.reader.ideas(&self.sid)?;
+        if store::record_idea_export(&mut ideas, idea_id, record).is_none() {
+            return Ok(false);
+        }
+        self.save_ideas(&ideas)?;
+        Ok(true)
+    }
+
     /// `log_event`: `now` epoch (damga yerel saat).
     pub fn log(&self, event: &str, fields: Vec<(&str, Json)>, now: f64) {
         self.reader.append_log(&self.sid, event, fields, now);
