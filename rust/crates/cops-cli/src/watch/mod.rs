@@ -6,3 +6,5 @@
 //! Viewer, taşıyıcılar, tuş ayrıştırıcı) bu dilimde YOK ve `cops-rs watch` yolu bağlı DEĞİL: komut Python'a devredilir.
 pub mod size;
 pub mod sys;
+pub mod text;
+pub mod unitab;
