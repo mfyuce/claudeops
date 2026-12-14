@@ -12,6 +12,7 @@ pub mod convert;
 pub mod engine;
 pub mod extras;
 pub mod facts;
+pub mod gate;
 pub mod httpface;
 pub mod jobpoll;
 pub mod jobport;

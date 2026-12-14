@@ -16,12 +16,9 @@ use std::path::{Path, PathBuf};
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
 pub const UNBOUND: &[&str] = &[
     "give_directive",
-    "locate_host",
-    "remote_denied",
     "remote_nudge",
     "run_tour",
     "brain_restart_for_stuck_input",
-    "target_denied",
     "auto_detail",
 ];
 
@@ -58,6 +55,8 @@ pub struct RealEffects {
     detail_sync: bool,
     /// yerel oturum/pane okuma bağı (yoksa üç okuma yöntemi güvenli tarafa: yok/`false`/`None`)
     local: Option<Box<dyn crate::localsess::Local>>,
+    /// kimlik/uzak kapıları (`_target`, `_remote_denied`, `_locate`); yoksa üçü güvenli tarafa (yerel/RED)
+    gate: Option<crate::gate::GateOwned>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -102,7 +101,31 @@ impl RealEffects {
             detail_runner: std::sync::Arc::new(crate::question_detail::claude_runner),
             detail_sync: false,
             local: None,
+            gate: None,
         }
+    }
+
+    /// Kimlik/uzak kapı bağı (dilim 26).
+    pub fn with_gate(mut self, g: crate::gate::GateOwned) -> RealEffects {
+        self.gate = Some(g);
+        self
+    }
+
+    fn gate_call(&mut self, name: &str, kind: &str, host: Option<&str>) -> Option<Option<Value>> {
+        let now = (self.clock)();
+        let g = self.gate.as_ref()?;
+        let denied = g.with_env(&self.projects, now, |env| {
+            crate::gate::target(env, name, "engine", kind, host)
+        });
+        let sid = self.sid.clone();
+        Some(denied.map(|d| {
+            if let Some((ev, f)) = d.event {
+                let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+                // py: `paths=sid` (kimliğin KENDİ günlüğü)
+                StoreWriter::new(&self.dir, &sid).log(&ev, f, now);
+            }
+            d.result
+        }))
     }
 
     /// Yerel oturum/tmux okuma bağı (`LiveFacts` ya da test sahtesi).
@@ -721,11 +744,17 @@ impl Effects for RealEffects {
             .lesson_mark_done(id, status, note, session, now)
             .unwrap_or(false)
     }
-    fn locate_host(&mut self, _name: &str) -> String {
-        String::new()
+    fn locate_host(&mut self, name: &str) -> String {
+        match &self.gate {
+            Some(g) => crate::gate::locate(name, &self.projects, &g.world),
+            None => String::new(),
+        }
     }
-    fn remote_denied(&mut self, _name: &str, _kind: &str, _host: &str) -> Option<Value> {
-        Some(unbound("remote"))
+    fn remote_denied(&mut self, name: &str, kind: &str, host: &str) -> Option<Value> {
+        match self.gate_call(name, kind, Some(host)) {
+            Some(d) => d,
+            None => Some(unbound("remote")),
+        }
     }
     fn remote_nudge(&mut self, _action: &cops_steward_core::types::Action, _host: &str) -> Value {
         unbound("remote_nudge")
@@ -832,7 +861,10 @@ impl Effects for RealEffects {
     fn brain_restart_for_stuck_input(&mut self) -> Value {
         unbound("brain_restart")
     }
-    fn target_denied(&mut self, _name: &str, _kind: &str) -> Option<Value> {
-        Some(unbound("target"))
+    fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value> {
+        match self.gate_call(name, kind, None) {
+            Some(d) => d,
+            None => Some(unbound("target")),
+        }
     }
 }

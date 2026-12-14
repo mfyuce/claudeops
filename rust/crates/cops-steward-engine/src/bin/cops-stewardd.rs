@@ -166,6 +166,7 @@ fn effects_for(
     state_dir: &std::path::Path,
     sid: &str,
     live: bool,
+    status_file: &std::path::Path,
 ) -> Option<RealEffects> {
     let settings = reader.settings().ok()?;
     let cfg = reader.config(&settings, sid).ok()?;
@@ -217,10 +218,65 @@ fn effects_for(
         ))
         .with_cwd_resolver(Box::new(move |n| cwds.get(n).cloned().unwrap_or_default())),
     );
-    match (fx, local) {
+    let fx = match (fx, local) {
         (Some(f), Some(l)) => Some(f.with_local(Box::new(l))),
         (f, _) => f,
+    };
+    // kimlik/uzak kapılar (dilim 26): host tazeliği durum dosyasının `hosts[]`ından (poller/geri çekilme bilgisi yok: yaklaşık)
+    let gate = gate_for(reader, &settings, &cfg, sid, status_file);
+    match (fx, gate) {
+        (Some(f), Some(g)) => Some(f.with_gate(g)),
+        (f, _) => f,
     }
+}
+
+/// `RealEffects` kimlik/uzak kapı bağı: dünya + host tazeliği (`hosts[]` `ok`).
+fn gate_for(
+    reader: &Reader,
+    settings: &cops_state::settings::Settings,
+    cfg: &cops_steward_core::types::Config,
+    sid: &str,
+    status_file: &std::path::Path,
+) -> Option<cops_steward_engine::gate::GateOwned> {
+    let index = reader.ownership_index(settings).ok()?;
+    let state = reader.state(sid).ok()?;
+    let world = reader.world(sid, cfg, &index, &state, None);
+    let hosts: Vec<serde_json::Map<String, Value>> = std::fs::read_to_string(status_file)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v.get("hosts").cloned())
+        .and_then(|h| h.as_array().cloned())
+        .map(|a| {
+            a.into_iter()
+                .filter_map(|r| r.as_object().cloned())
+                .collect()
+        })
+        .unwrap_or_default();
+    let known: std::collections::BTreeSet<String> = hosts
+        .iter()
+        .filter_map(|h| h.get("name").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    let fresh: std::collections::HashSet<String> =
+        cops_steward_engine::remote::fresh_hosts(&hosts, &known)
+            .into_iter()
+            .collect();
+    let blueprints = cops_state::instances::Instances::new(&cops_state::StateDocs::new(
+        cops_state::StateDir::at(reader.state_root()),
+    ))
+    .load()
+    .into_iter()
+    .filter_map(|(n, j)| Some((n, j.get("blueprint")?.as_str()?.to_string())))
+    .collect();
+    Some(cops_steward_engine::gate::GateOwned {
+        sid: sid.to_string(),
+        cfg: cfg.clone(),
+        role: cfg.role.clone(),
+        world,
+        known_hosts: known.into_iter().collect(),
+        fresh_auto: fresh.clone(),
+        fresh_human: fresh,
+        blueprints,
+    })
 }
 
 /// `--live-facts` kaynağı: `LiveFacts` (HOME yoksa `None`).
@@ -276,7 +332,13 @@ fn round(
         .map(|c| c.max_starts_total.max(0));
     for sid in sids {
         let mut fx = if args.apply {
-            effects_for(reader, &args.state_dir, &sid, args.live_facts)
+            effects_for(
+                reader,
+                &args.state_dir,
+                &sid,
+                args.live_facts,
+                &args.status_file,
+            )
         } else {
             None
         };
@@ -316,7 +378,13 @@ fn round(
             // py `_kick_delivery`: iletilecek iş var, zamanlı tick'i beklemeden TEK ara tick (yinelemeli kick yok)
             if let Some(o) = owner.as_ref() {
                 let mut fx2 = if args.apply {
-                    effects_for(reader, &args.state_dir, &sid, args.live_facts)
+                    effects_for(
+                        reader,
+                        &args.state_dir,
+                        &sid,
+                        args.live_facts,
+                        &args.status_file,
+                    )
                 } else {
                     None
                 };
