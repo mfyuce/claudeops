@@ -121,7 +121,7 @@ fn fill(tpl: &str, params: &[(&str, &str)]) -> String {
 }
 
 /// Bu uçlara özgü hata anahtarları (`code`, tr, en).
-pub const WRITE_ERRORS: [(&str, &str, &str); 10] = [
+pub const WRITE_ERRORS: [(&str, &str, &str); 11] = [
     (
         "term_mask_blocked",
         "{name}: pane parola bekliyor olabilir (durum kesin değil), otomatik gönderim yapılmadı",
@@ -168,6 +168,11 @@ pub const WRITE_ERRORS: [(&str, &str, &str); 10] = [
         "{name}: {mode} moduna ulaşılamadı (şu an: {current}) — CLI'nin döngüsü bu session için farklı olabilir, terminalden elle Shift+Tab deneyin",
         "{name}: couldn't reach {mode} mode (currently: {current}) — this session's cycle may differ, try Shift+Tab manually from the terminal",
     ),
+    (
+        "window_already_attached",
+        "{name}: zaten bağlı {count} pencere var — ikincisi yeni bir session AÇMAZ, aynı ekranı aynalar (tmux pane'i istemcilere göre yeniden boyutlandırır). Pencereyi bulamıyorsanız önce masaüstlerine bakın; yine de istiyorsanız istek `force` ile gönderilmeli",
+        "{name}: {count} window(s) already attached — a second one does NOT open a new session, it mirrors the same screen (and tmux resizes the pane to fit the clients). Check your other desktops first; send the request with `force` if you really want another one",
+    ),
 ];
 
 /// web.py `_err(lang, code, **params)` (bu dosyanın anahtarları).
@@ -207,7 +212,7 @@ fn is_ok(v: &Json) -> bool {
 // ---- işleyiciler (bloklayıcı; spawn_blocking'te) ---------------------------------------------------------------------
 
 /// Çözülmüş hedef ya da Python'un döndüreceği hata çerçevesi. Çözüm TAZE ve çok kullanıcıda yalnız tam ad.
-fn resolve(t: &Term, name: &str, en: bool) -> Result<Target, Json> {
+pub(crate) fn resolve(t: &Term, name: &str, en: bool) -> Result<Target, Json> {
     resolve_x(t, name, en, false)
 }
 
