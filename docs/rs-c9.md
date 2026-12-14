@@ -1,0 +1,386 @@
+# rs-c9: C9 review koşucusu, envanter + dilim planı (14 Ara 2026, rs-prov)
+
+Durum: PLAN, kod yok. Taban `rs/prov` `4c84a22a`; satır numaraları bu tabandaki `py/claudeops/commands/web_review.py` (3812 satır),
+`py/claudeops/commands/web_steward.py`, `py/claudeops/review_remote.py` (99), `review_remote_run.py` (135), `review_store.py` (358),
+`evren_scale.py` (131). Kapsam notu `docs/rs-c9-review-runner-scope.md` (satırları `3df0afff` tabanlı: `RemoteReviewDriver` artık 9244,
+`POST_PATHS` 9455-9465). Plan: `../claudeops/docs/rust-wave3-plan.md` C9 (satır 249-256), sıra tablosu "5 | C9 | 6-10 gün | C5b, C6c".
+
+Kurallar (C6c ile aynı): anahtar KAPALI, canlı yok, copsd bağı yok, Python'a özellik yok. Her dilim bağsız: saf çekirdek + gerçek
+uygulayıcı (`Real*`) + Python kehanetli parite (`parity/*_golden.py` -> `fixtures/*.json` -> `tests/*_parity.rs`) ya da gerçek süreçli
+kuru koşu (`tests/dry_run.rs`). Bağlama, rota ve etkinleştirme dosyası copsdev'de.
+
+## 0. Önceden yapılmış C9 parçaları (rsstew, `cops-ep-steward`; bu planda YENİDEN YAPILMAZ)
+
+| Parça | Rust yeri | Belge |
+|---|---|---|
+| GET `review/findings`, `review/models` | `cops-ep-steward/src/review.rs` | `docs/rs-ep-steward.md` §1 |
+| GET `review/file`, `review/io` (`read_review_file` 2626, `read_io` 719, `_read_io_file` 683) | `src/reviewfiles.rs` | §1 |
+| POST `review/finding`, `review/bulk`, `review/lesson` (C4, D sınıfı) | `src/post.rs` `D_PATHS` | §16-19 |
+| POST `review/pool` yalnız `add|enable|focus|unfocus` | `post::handle_plus` | §22 (C9 ilk dilim) |
+| POST `review/where` (`set_where` 2667, `remote_where_rows` 2657) | `post::handle_plus` | §24 (C9 ikinci dilim) |
+| POST `review/export` YEREL kol (`export_findings` 3709, `_export_write_path` 3689) | `src/post/export.rs`, `src/exportio.rs` | §28-29 (C9 üçüncü dilim) |
+| Ders dosyası okuma/yazma (`steward_lessons`) | `cops-steward-core/src/lessons.rs` | C8a |
+
+Kalan (bu plan): koşucu (süreç başlatma/izleme/iptal/sahiplenme), yuvalar + `evren_scale`, tick ve yan işleri, `review/run|cancel|verify`,
+`review/pool` `disable|remove|only` + uzak proje, GET `review/state|live|chat|runs`, `review/export` UZAK kolu, self/uzak doğrulama,
+saklama (`store_reports`/`store_commit`), `RemoteReviewDriver`. GET `review/lessons` C8'in (`steward_lessons` + tüm kimliklerin `state`i).
+
+## 1. Kabul ölçütü (kapsam notundan, aynen)
+
+- Koşu sözleşmesi kuru koşusu: sahte ucli/agy/codex/`claude -p` ikilileriyle her mod için başlatma, kalp atışı, çıktı izleme, rapor
+  ayrıştırma, `findings` geçişleri, iptal, restart sahiplenmesi; Python'la çağrı günlüğü ve yazılan belgeler bayt bayt (files/dual/db).
+- Dışa aktarım: geçici git deposunda `TODO.md`/`TOBEDECIDED.md` yazımı Python'la aynı (yerel kol §28'de VAR); uzak kol sahte `files/write` ile.
+- Canlı: bir reviewer kimliği 7 gün temiz; geri dönüş `/api/steward/review/` önekinde force_proxy (yalnız açık koşu yokken).
+
+## 2. Python envanteri
+
+Sütunlar: **Tür** S = saf (girdi -> çıktı), D = deterministik dosya G/Ç, G = gerçek G/Ç (süreç/ağ/git/thread). **Çekirdek** = `cops-review-core`
+(ya da başka crate) karşılığı. **Dış** = bağımlılık. **Yazar** = dokunduğu durum. **Kehanet** = parite için Python nasıl koşturulur.
+
+Ortak kehanet kalıbı (aşağıda "K-iz"): `python3 -I` betiği, `env.isolate()` (geçici `HOME`, `CLAUDEOPS_DIR`, `TZ=UTC`, `PYTHONHASHSEED=0`),
+`time.time`/`sw.time` yamalı, ağ kapalı (`socket.socket` yaması, parite ağ dersi), `PATH` başında sahte ikili dizini. Sahte ikili
+(`claude`, `codex`, `copilot`, `ucli`, `agy`, `bwrap`, `git`) = kabuk betiği: argv'yi + seçili ortam ADLARINI (değer değil; yalnız
+`UCLI_API_KEY` için "var/yok" ve uzunluk) `calls.jsonl`e ekler, senaryo dosyasındaki stdout/stderr/çıkış kodunu basar, isteğe göre
+uyur/sinyal bekler. Çıktı: çağrı günlüğü + `review_history.json`, `findings.json`, `reviews/**` (rapor, `.io.jsonl`, `.usage.jsonl`,
+hata günlüğü), `steward/log` satırları; zaman/pid/yol normalize (`@ROOT@`, `@PID@`). Kip: files|dual|db (C4 kalıbı).
+
+### Grup 1: argv kurucuları ve ortam
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `claude_argv` 245 | S | YOK (`targets::FORBIDDEN_PATHS` var) | yok | yok | doğrudan çağrı, model/effort/json_out/prompt (boşluk, `-` ile başlayan) |
+| `codex_argv` 262 | S | YOK | yok | yok | doğrudan çağrı |
+| `copilot_argv` 281 + `COPILOT_*` 272-278 | S | YOK | yok | yok | doğrudan çağrı + sabit eşitliği |
+| `evren_argv` 295 | S | `cops-providers::oneshot::build_chat_argv` (52) | yok | yok | doğrudan çağrı; `ucli_client.build_chat_argv` ile aynı çıktı |
+| ucli bütçe bayrakları (`run_job` 1526-1598 içinde, satır içi) | S (bayrak desteği kancalı) | YOK; çıkarılmalı: `ucli_budget(cfg, supports, rpath, target, lang)` | `binary_supports_flag` (alt süreç `--help`), `reasoning_effort_for` (`cops-providers::ucli` 255) | yok | `run_job(popen=yakalayıcı)` dönen `argv` + `env` adları; `supports_flag` yaması ile her bayrak alt kümesi |
+| `effective_wall_secs` 88 | S | YOK | yok | yok | tablo (0, negatif, kısa/uzun zaman aşımı) |
+| `agy_argv` 386 | S (sağlayıcı kancalı) | `cops-providers::agy::model_effort_levels` (112), `provider::resolve_effort` (248) | agy model listesi | yok | doğrudan çağrı, sahte sağlayıcı |
+| `bwrap_jail` 376 | S | YOK | yok | yok | doğrudan çağrı |
+| `clean_env` 210 | S (ortam girdisi) | YOK | `os.environ` | yok | sabit ortam sözlüğü ile |
+| `_api_key` 217, `_anthropic_review_key` 229, `_evren_key` 125 | G (dosya, ayar) | YOK | `settings.byok.ucli`, `ucli_key_file`, `~/.claude/claudeops/anthropic_review_key` | yok | geçici HOME'da dosya var/yok/boş; ANAHTAR değeri çıktıya girmez |
+| `agy_home` 328, `_copy_private` 309, `agy_shared_env` 347, `_prune_agy_tmp` 358 | D | `agy::agy_settings` (31), `agy::agy_allow_list` (9) | dosya (0600, `O_EXCL|O_NOFOLLOW`), mtime | `<kök>/agy_home[_n]/` | geçici HOME; ağaç listesi + izinler + `settings.json` bayt |
+| `_ensure_claude_trust` 44, `_uniq_tmp` 70 | D | YOK | `.claude.json` | `<kök>/claude_cfg/.claude.json` | geçici dizin, bayt |
+| `verify_argv` 2950, `verify_provider` 2924, `verify_model` 2929, `verify_agy_slot` 2917 | S | YOK | yok | yok | doğrudan çağrı, 4 sağlayıcı |
+| `_agy_log_names` 401, `_first_new_agy_log` 408 | D | `agy::agy_label_ok` (57) | mtime | yok | geçici günlük dizini |
+
+### Grup 2: yuvalar, `_slots_for`, `evren_scale`, `--usage-log`
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `_take_slot` 167, `_release_slot` 194, `active_slots` 199 | S (bellek `_ACTIVE` 110, `_SWEEPING` 111, `_SLOT_LOCK` 109) | `targets::parse_slots` (159) | yok | bellek | olay dizisi betiği (al/bırak/süpür), her adımda `_ACTIVE` dökümü |
+| `_slots_for` 130 | S + ağ kancası | `parse_slots` | `evren_scale.snapshot` (ağ `GET /v1/quota`) | `evren_scale` bellek | `snapshot` yaması ile |
+| `_evren_model_slug` 147, `_key_mode` 2438, `busy_keys` 2442, `running_keys` 2142 | S | YOK | bellek `_JOBS` | yok | doğrudan |
+| `evren_scale.model_cap` 31, `compute_slots` 92, `_level` 85, `note_capacity_error` 67, `note_if_capacity` 77, `view` 117 | S (saat + bellek) | YOK | saat | bellek geri çekilme düzeyi | saat yamalı dizi betiği |
+| `evren_scale.fetch_quota` 36, `snapshot` 48 | G (ağ, 15 sn, 60 sn önbellek) | YOK | Evren `/v1/quota`, anahtar | önbellek | sahte `opener` (yanıt JSON / hata / zaman aşımı) |
+| `_evren_quota_view` 154 | S | YOK | yukarıdakiler | yok | `review_state` içinden |
+| `--usage-log` / `--status-path` / `--partial-file` bayrakları (1569-1585) | S | `paths::{partial_path,draft_path}`, `usage.rs` (okuma) | bayrak desteği | `<ts>.usage.jsonl` ucli yazar | grup 1 bütçe vektörleri içinde |
+
+### Grup 3: `run_job`, `_execute`, `IoLog`, izleme, kalp atışı, pompa, sahiplenme
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `run_job` 1489-1669 | G (thread başlatır) | `prompts::build_review_prompt`, `paths::{review_path,effort_for,draft_prompt_suffix}`, `targets::claude_is_subscription`, `store::update_pair` | kilit `_REVIEW_LOCK` 104, yuva, `remote_driver`, ikili çözümü (`resolved_binary`), anahtar | `review_history.json` (`running`, `io_file`, `head`), bellek `_JOBS` | K-iz; dönen `{ok,key,file,argv}` + belgeler; hata kolları (anahtar yok, bilinmeyen mod, agy model yok, uzak + evren dışı) |
+| `_execute` 1111-1380 | G (süreç, thread x4) | `redact::redact_secrets`, `report::{report_bodyless,report_incomplete}`, `limits::*`, `targets::{is_capacity_error,capacity_retry_seconds}`, `parse::parse_findings`, `store::{update_pair,set_block,add_findings}`, `agy::agy_label_ok` | `popen` (`/bin/sh -c _DETACH_SH` 1037, `start_new_session`), `os.read`, dosya izleme, saat, `copilot_quota_info` (2237, `usage_state`), `evren_scale.note_if_capacity` | rapor `.md`, `.io.jsonl`, `.usage.jsonl` (claude/codex), hata günlüğü, ders (`_write_lesson` 1459), `review_history.json` (son alanlar, blok), `findings.json` | K-iz; sahte ikili senaryoları (aşağıda D4) |
+| `_execute` iç işlevleri: `_beat` 1168 (`review-hb-<key>`, `HEARTBEAT_SECONDS` 101), `_pump` 1178 (`review-pump-*`), `_follow` 1202 (`review-follow-*`) | G (thread) | YOK | dosya/boru | `.io.jsonl` | kuru koşu; `HEARTBEAT_SECONDS` küçültülür, kalp satırları sayıca normalize |
+| `_execute` sonuç kararı 1264-1366 (durum, hata metni, blok, kapasite geri çekilmesi, ders, agy etiket) | S (çıkarılabilir) | parçaları `limits`, `targets`, `report` | yok (saat girdi) | (karar nesnesi) | `_execute`i sahte süreçle koşup `update_pair` / `set_block` / `_write_lesson` çağrı günlüğü; ya da kararı Python'da ayrı işlev gibi saran golden (Python değişmez, yama ile yakalanır) |
+| `IoLog` 497-681 (`event` 527, `_trim` 548, `out` 567, `_delta` 587, `feed_err` 622, `_plain` 646, `_line` 664, `close` 672, `learned` 603, `streamed_*` 608/614) | D | YOK | saat | `<rapor>.io.jsonl` (50 MiB kırpma 486-488) | sabit saatle olay dizisi; dosya bayt + `learned()` |
+| `io_path_for` 493, `stream_paths` 1040, `_read_text` 1094, `_remove_streams` 1102 | S/D | YOK | yok | yok | doğrudan |
+| `_claude_result` 896, `claude_usage_event` 907, `codex_usage_event` 933, `_extract_text` 942, `_partial_turn_text` 972 | S | YOK (`usage.rs` yalnız okuyucu) | yok | yok | doğrudan, örnek stdout/stderr gövdeleri |
+| `_recover_partial` 984, `_recover_draft` 1382, `_recover_findings` 1415, `_write_error_log` 1007, `_write_report` 1023, `_tail` 1027 | D | `paths::{draft_path,partial_path,error_path}`, `redact` | dosya | rapor/hata günlüğü | geçici dizin |
+| `_error_text` 1448, `_provider_failure` 1454, `_PROVIDER_FAILURE_RE` 1437, `_UCLI_CAPACITY_NOTICE_RE` 1445, `_REPORT_HEAD_RE` 968 | S | YOK | yok | yok | doğrudan |
+| `_write_lesson` 1459 | D | `cops-steward-core::lessons` | `ucli-lessons.md` | ders dosyası | kuru koşu içinde |
+| `_proc_stat` 1045, `proc_start` 1055, `_read_rc` 1059, `AdoptedProc` 1067-1092 | G (`/proc/<pid>/stat`) | YOK (`cops-procscan` benzeri okuyucu var) | `/proc` | yok | gerçek alt süreç (test kendi çocuğu), sahte `proc_root` |
+| `_pid_tree` 798 | G (`/proc`) | YOK | `/proc` | yok | test kendi çocuk ağacı |
+
+### Grup 4: `_killpg` ve iptal
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `_killpg` 429 | G (sinyal, YALNIZ kendi grubu; `abort` varsa uzak) | YOK | `os.killpg` | yok | kuru koşu: sahte ikili SIGTERM'i günlüğe yazar |
+| `_terminate` 444 (`KILL_GRACE_SECONDS` 76) | G | YOK | sinyal + bekleme | yok | SIGTERM'i yok sayan sahte ikili -> SIGKILL |
+| `cancel_job` 456, `cancel_key` 461 (`_late` Timer 471) | G | YOK | bellek `_JOBS` | `job.cancelled` | süreç öncesi iptal + süreç sırasında iptal; sonuçta `partial|error` + `cancelled` |
+| `cancel_all` 2147, `cancel_action` 2817 | G | YOK | `_JOBS` | yok | HTTP yüzeyi vektörleri (D8) |
+
+### Grup 5: tick, yuvalı tur, anthropic süzgeci, birikim
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `review_tick` 2261-2398 | G (orkestrasyon) | `planner::{pool_sync,pool_enabled,next_review,window_seconds}`, `targets::claude_is_subscription` | yan işler (grup 7, 8), `_RECOVERED` 1837, `quota_blocking` (C8 kota bekçisi), `self_verify_running` | `review_history.json`, `review_pool.json`, günlük | yan işler yamalı (her biri çağrı günlüğüne), `start_job` yamalı: dönen `actions` dizisi + belgeler |
+| `_tick_slots` 2493-2541 | S (kancalı) | `planner::next_review` | `busy_keys`, `_ready_project`, `start_job` | yok | aynı; yuva senaryoları |
+| `anthropic_excluded` 2449, `anthropic_trial_complete` 2455, `anthropic_filter` 2463 | S | `planner::pool_enabled`, `planner::pairs` | yok | yok | doğrudan |
+| `anthropic_budget_block` 2475 | D | `report::anthropic_spend` (575) | `reviews/**/*.usage.jsonl` | günlük | geçici `reviews/` ağacı |
+| `review_backlog` 1858 (`_BACKLOG_CACHE` 1855, TTL 600), `_backlog_skip` 1878 | D | `planner::{open_review_lines,backlogged_projects}` | proje `TODO.md`/`TOBEDECIDED.md`/`RTODO.md`/`RTBD.md` | önbellek | geçici proje dizinleri |
+| `_ready_project` 2413, `review_cwd` 1882, `project_cwd` 1840, `prepare_project` 1950, `_log_copy_fail` 1900 (`_COPY_FAIL` 1887) | G | `cops-ep-steward::projdir::project_cwd` (VAR) | süreç taraması, git (`review_remote.prepare_copy`) | günlük | geçici git depoları |
+| `_head_of` 2409, `project_head` 2129 | G (git) | YOK | `git rev-parse` | yok | geçici git deposu |
+| `refresh_agy_blocks` 2200, `fetch_agy_usage` 2185 | G (agy `/usage` alt süreci) | `limits::{parse_agy_usage,reconcile_agy_blocks}` | sahte agy | `review_history.json` blokları | sahte agy çıktısı |
+| `refresh_copilot_blocks` 2218, `copilot_quota_info` 2237, `_copilot_quota_view` 2245 | G (copilot `usage_state` dosyası) | `limits::{parse_copilot_entries,reconcile_copilot_blocks}` | copilot durum dosyası | blok | geçici dosya |
+| `sync_pool` 2157, `current_targets` 2118, `available_models` 2101 | G (model listeleri, sağlayıcı) | `planner::pool_sync`, `targets::targets_from_config`, `claude_catalog_from` | `claude_models` belgesi, ucli/agy model listeleri | `review_pool.json` | sağlayıcı listeleri yamalı |
+| `review_disable` 2169, `start_job` 2176 | G | YOK | `cancel_all`, `run_job` | yok | tick vektörleri içinde |
+| `_quota_blocking` 2401 | G (C8 kota) | YOK | `web_steward.quota_blocking` | yok | yamalı bayrak |
+
+### Grup 6: HTTP yüzeyi (`web_steward` + `web_review`)
+
+GET (`web_steward._GET_PATHS` 8713, dağıtım 8731-8752), POST (`POST_PATHS` 9455-9465):
+
+| Uç | İşleyici (satır) | `web_review` | Durum |
+|---|---|---|---|
+| GET `review/state` | `http_review_state` 8938 | `review_state` 2578 (+ `_slot_rows` 2547, `_ext_status` 2556, `_finite_only` 2561, `_evren_quota_view`, `_copilot_quota_view`) | KALAN, bellek `_JOBS`/`_ACTIVE` ister |
+| GET `review/live` | `http_review_live` 8948 | `read_live` 874 | KALAN |
+| GET `review/chat` | `http_review_chat` 8966 | `read_chat` 778, `io_to_messages` 747 | KALAN |
+| GET `review/runs` | `http_review_runs` 8953 (kimliksiz, tüm reviewer'lar) | `review_runs` 829, `_pid_tree` 798 | KALAN |
+| GET `review/file`, `review/io`, `review/findings`, `review/models` | 8943, 8971, 8976, 9182 | | VAR (§0) |
+| GET `review/lessons` | 8981 | | C8 |
+| POST `review/run` | `http_review_run` 9035 (`_human_only`, `_reviewer_cfg`) | `manual_run` 2749 | KALAN |
+| POST `review/cancel` | `http_review_cancel` 9048 | `cancel_action` 2817 | KALAN |
+| POST `review/verify` | `http_review_verify` 9089 | `verify_candidates` 3497, `self_verify` 3029, `remote_verify` 3208; oturum kolu `http_directive` (C8) + `rv.mark_verify_sent` | KALAN (self + uzak); oturum kolu C8'e dek Python |
+| POST `review/pool` | `http_review_pool` 9015 | `pool_action` 2691 | `disable|remove|only` + uzak proje KALAN |
+| POST `review/where` | 9028 | `set_where` 2667 | VAR |
+| POST `review/export` | `http_review_export` 9226 | yerel `export_findings` VAR; uzak `_export_remote` 3612 | uzak KALAN |
+| POST `review/finding|bulk|lesson|exclude` | 9172, 9211, 8996, 9192 | `decide` 3514, `bulk_decide` 3257 | VAR (C4) / `exclude` A sınıfı ayar |
+| (döngü) `auto_review_verify` | `web_steward` 9146 | oturum kolu `http_review_verify` | C8 (self kipinde `self_verify`e iner) |
+
+Kehanet: C4/D+ kalıbı, gerçek `web_steward.http_post` / GET dağıtımı (`cops-ep-steward/tests/post_d.rs`, `tests/review_export.rs`):
+yanıt + belgeler + günlük bayt bayt, 3 kip. Bellek durumu (`_JOBS`, `_ACTIVE`) gerektiren vektörlerde Python tarafına önce sahte iş
+eklenir (`wr._JOBS[key] = wr._Job(key)`, `wr._ACTIVE[key] = (mod, n)`), Rust tarafına `RunnerState` aynı içerikle verilir.
+
+### Grup 7: doğrulama, kararlar, otomatik onay
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `self_verify` 3029, `_self_verify_run` 2983 (`review-self-verify`), `_SELF_VERIFY` 2881-2883, `self_verify_running` 2886, `verify_busy` 2941 | G (`claude -p` Sonnet, 900 sn, thread) | `flow::{build_self_verify_prompt,apply_verdicts,text_hash}`, `parse::scan_verdicts`, `store::mark_verify_sent` | sahte `claude`/`codex`/`ucli`/`agy` | `findings.json` (`verify_sent` -> karar), günlük | K-iz; sahte doğrulayıcı `STEWARD-REVIEW-VERDICT:` satırları basar |
+| `_self_verify_fail` 2896 | D | `store` | yok | `findings.json` (deneme sayacı, `SELF_VERIFY_MAX_TRIES` 2880) | zaman aşımı/çıkış hatası senaryosu |
+| `recover_self_verify` 3072 | D | `flow` | yok | `verify_sent` (self/remote) -> `new` | açılış senaryosu |
+| `process_verdicts` 2835, `set_verdict_reader` 2830 | D + kanca | `flow::{requeue_stale_verify,apply_verdicts}`, `parse::scan_verdicts` | okuyucu (`_review_verdict_reader` 9081: sahibin oturumunun son asistan metni = C8 görünüm toplayıcı) | `findings.json`, günlük | okuyucu yamalı (sabit metin) |
+| `auto_approve` 3291 (`AUTO_APPROVE_*` 3284-3285, `_HELD_SENSITIVE_NOTIFIED` 3288) | D | `store::decide_finding` | bildirici (`set_notifier` 1894) | `findings.json`, günlük | bildirici yamalı |
+| `before_tbd` 3331 | D | `export` | proje TBD dosyası | proje dosyası, `findings.json` | geçici git deposu |
+| `bulk_decide` 3257, `decide` 3514 | D | `store::decide_finding` | yok | `findings.json` | VAR (C4) |
+| `RemoteVerifyIO` 3096-3130, `_remote_project_sessions` 3133, `_remote_verify_run` 3139 (`REMOTE_VERIFY_*` 3089-3093), `remote_verify` 3208 | G (uzak panel, thread, 2400 sn) | `flow` | `web_hosts.proxy_get/proxy_action`: `/api/start`, `/api/term/input`, `/api/term/chat`, `/api/stop` | `findings.json` | sahte uzak (`proxy_*` yaması, çağrı günlüğü), `sleep` yamalı |
+
+### Grup 8: saklama ve dışa aktarım
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `store_reports` 3447, `_copy_masked` 3438 (`_STORE_TS` 3376, `STORE_SUFFIXES` 3377, `_STORE_DENIED` 3435) | D | `redact` | `review_store.dest_guard` (git görünürlük) | depo kökü kopyaları, Fable dizini (`write_fable_index` 341) | geçici depo + sahte `git`/`gh` |
+| `store_commit` 3380 | G (git commit + push) | YOK | `review_store.commit_reviews` 158, `_push_pending` 257, `repo_visibility` 57, `remote_visibility` 40, `gitdir_visibility` 89 | depo git geçmişi, durum dosyası (`tmp` yazımı), bildirim | gerçek geçici git deposu + sahte uzak (bare repo), `run` yaması |
+| `review_store.py` yardımcıları: `parse_remote` 18, `scan_text` 148, `is_fable_path` 284, `severity_counts` 289, `fable_reports` 296, `build_fable_index` 314 | S/D | YOK | yok | Fable dizin dosyası | doğrudan |
+| `auto_export` 3572, `manual_export_needed` 3532, `export_sensitive` 3524, `_note_skipped_secret` 3549, `_redacted_row` 3600 | D | `export`, `redact` | yerel `export_findings` (VAR) | proje dosyaları, `findings.json` | `tests/review_export.rs` kalıbı |
+| `_export_remote` 3612 | G (uzak `files/write`) | `export::appended_export` (290) | `RemoteReviewDriver.export_file` 9378 | uzak dosya, `findings.json` | sahte `_remote_post` |
+| `export_findings` 3709, `_export_write_path` 3689 | D + git | | | | VAR (§0) |
+
+### Grup 9: uzak sürücü ve `review_remote*.py`
+
+| Python (satır) | Tür | Çekirdek | Dış | Yazar | Kehanet |
+|---|---|---|---|---|---|
+| `RemoteReviewDriver` `web_steward` 9244: `__init__` 9253, `_owner` 9258, `_rows` 9262, `_project_cwd_remote` 9265, `_ambiguous` 9274, `ready` 9280, `cwd` 9292, `_wait_closed` 9299, `start` 9302 (`/api/register`, `/api/start`, `/clear`), `send` 9341, `poll` 9352 (`/api/term/chat` mode=last), `read_rel` 9367, `export_file` 9378 (`/api/files/write` + bildirim `term/input`), `sweep` 9425, `stop` 9437 (`/api/stop`) | G (uzak panel) | YOK | `_remote_post` 567, `_remote.get`, host önbelleği | uzak oturum `rvw_<proje>` | sahte `_remote_post`/`get` (çağrı günlüğü + kalıp yanıtlar) |
+| `RemoteReviewProc` `review_remote_run.py` 32 (`poll` 55, `wait` 58, `terminate` 63, `abort` 66, `_stop` 70, `_matches` 76, `communicate` 83), `_norm` 28 | G (sürücü üzerinden) | YOK | sürücü | yok | sahte sürücü (Python testleri `test_review_remote_run.py` 13 test kalıbı) |
+| `remote_projects` 1972, `remote_host` 2002, `remote_driver` 2011, `set_remote_driver` 1996, `remote_ready` 2059, `remote_copy_path` 2069, `remote_block_reason` 2078, `local_owned_names` 2092, `ownership` 1963 | D | `cops-ep-steward::resolver::owners_hosts` (VAR) | sahiplik indeksi, hosts | yok | C4 kalıbı |
+| `sweep_remote` 2023, `_sweep_remote_locked` 2036 (`SWEEP_EVERY_SECONDS` 2019, `_SWEPT_AT` 2020) | G | YOK | sürücü `sweep` | bellek | sahte sürücü |
+| `ask_remote_choice` 1908 (`ASK_RETRY_SECONDS` 1891) | D + bildirim | YOK | `sw.add_question`, bildirici | soru deposu | C8 soru yazıcısı (`cops-steward-engine::storewrite` VAR) |
+| `review_remote.ask_text` 22, `parse_answer` 55, `eligible` 97 | S | YOK | yok | yok | doğrudan |
+| `review_remote.is_git_dir` 32, `find_local_copy` 36, `prepare_copy` 72 | G (git pull) | YOK | git | yerel kopya | geçici git deposu + bare uzak |
+
+## 3. Rust'ta olan / olmayan özet
+
+- **Olan:** tüm saf review çekirdeği (`cops-review-core`: planner, prompts, parse, flow, store, export, limits, usage, redact, agy, paths,
+  report); `evren_argv` için `cops-providers::oneshot::build_chat_argv`; ucli bayrak desteği `cops-providers::ucli::supports_flag` (388) ve
+  `reasoning_effort_for` (255); agy effort (`cops-providers::agy`, `provider.rs`); süreç koşucusu `cops-providers::real::process::run` (149,
+  süreç grubu + zaman aşımı) ve `real::lock::FileLock`; dosya yazımı `cops-state::fsutil::atomic_write_{json,text}`; §0'daki uçlar;
+  `projdir::live_scan`, `resolver::owners_hosts`; ders yazımı `cops-steward-core::lessons`; soru yazımı `cops-steward-engine` `StoreWriter`.
+- **Olmayan:** grup 1 argv kurucularının hepsi (evren hariç), ucli bütçe bayrak kurucusu (Python'da satır içi), `effective_wall_secs`,
+  yuva tablosu, `evren_scale` tümü, `IoLog`, kullanım olayı üreticileri (`claude_usage_event`, `codex_usage_event`), metin kurtarıcılar,
+  `_execute` sonuç kararı, bağımsız süreç başlatıcı (`_DETACH_SH` + rc dosyası), `AdoptedProc`, kalp atışı/izleyici, iptal, tick,
+  yan işler, `review_store.py` tümü, `RemoteReviewDriver`/`RemoteReviewProc`, `RemoteVerifyIO`.
+
+## 4. Env/Host trait tasarımı (öneri)
+
+C6c kalıbı: saf planlayıcı + dış dünyayı tek trait'te toplayan `Env` + gerçek `Real*` + testte `Fake`. Yeni crate önerisi
+`rust/crates/cops-review-run` (koşucu, `cops-review-core` + `cops-providers` + `cops-state`a bağlı; `cops-steward-core`a BAĞLANMAZ,
+C4 notu). HTTP planlayıcıları ayrı modül `cops-review-run::http` (copsd bağı copsdev'de, `cops-ep-steward` `StewardPostHook` gibi).
+
+```text
+trait ReviewEnv: Sync            // yerel dünya (Real: RealReviewEnv)
+  now() -> f64; stamp() -> String
+  settings() -> ReviewConfig + ham ayar (byok.ucli var/yok, review_* alanları)
+  binary(cli) -> String                   // resolved_binary
+  supports_flag(bin, flag) -> bool        // --help önbellekli (cops-providers::ucli::supports_flag)
+  ucli_key() / anthropic_key() -> Option<ApiKey>   // ApiKey Debug basmaz (C6c dilim 4 kalıbı)
+  spawn_detached(argv, cwd, env, out, err, rc) -> Result<Child>   // /bin/sh -c _DETACH_SH, setsid
+  proc_start(pid) -> String; read_rc(path) -> Option<i32>
+  killpg(pid, sig)                        // YALNIZ kendi grubumuz; pid<=1 no-op
+  git(cwd, args, timeout) -> GitOut       // env_clear, güvenilir PATH (exportio.rs kalıbı)
+  run_short(argv, timeout) -> Out         // agy /usage, copilot usage
+  evren_quota(key) -> Option<Json>        // ağ; yoksa elle yuva
+  diag(event, fields); notify(sid, text)  // log_event + ntfy (C8 yazıcısı)
+trait RemoteReviewIo: Sync      // uzak panel (OrchEnv::proxy_get/proxy_action ile AYNI şekil; Real copsd'de)
+  post(host, path, body, timeout) -> (Json, u16); get(host, path, params) -> (Json, u16)
+  cached_rows(host) -> Option<Vec<Row>>
+trait VerdictReader: Sync        // sahibin oturumunun son asistan metni (C8 görünüm toplayıcı); C8'e dek None = Python'a
+struct RunnerState               // _JOBS, _ACTIVE, _SWEEPING, _SELF_VERIFY, _RESERVED, _RECOVERED, _BACKLOG_CACHE, _COPY_FAIL,
+                                 // _SWEPT_AT, _HELD_SENSITIVE_NOTIFIED, _STORE_DENIED: hepsi Mutex arkasında, Sync
+```
+
+- **Sync dersi (RealOrchHost, `docs/rs-prov.md` SON DEVİR 5c):** koşu, kalp atışı, izleyici ve doğrulama iş parçacığına geçen her
+  host nesnesi `Sync` olmalı. Alanlar `&(dyn Trait + Sync)` ya da `Arc<dyn Trait + Send + Sync>`; `Live` benzeri Sync olmayan yardımcı
+  çağrı başına kurulur. Her dilime `fn _assert_sync<T: Sync>() {}` derleme testi konur (hata ancak üretim bağında görünüyordu).
+- Thread modeli: Python 4 thread/koşu (`review-<key>`, `-hb-`, `-follow-{out,err}-` ya da `-pump-`). Rust: koşu başına tek
+  `std::thread` + zamanlayıcı döngüsü (kalp atışı ve dosya izleme aynı döngüde, 0,2 sn adım) yeterli; çıktı dosyası bayt eşitliği
+  kalp satırı SAYISINI normalize ederek karşılaştırılır.
+- Kilit: Python `_REVIEW_LOCK` süreç içidir; Rust ile Python AYNI ANDA koşu başlatamaz kuralı rota düzeyinde (önek tek sürece) + veri
+  düzeyinde `store` kilidi (`<kök>/.lock`, ZATEN ortak). Ek öneri: `<kimlik kökü>/review_run.lock` `flock` (C6c `/v1` kalıbı); TBD.
+
+## 5. Dilim planı (9 dilim, sıralı, her biri tek commit, bağsız)
+
+Her dilimde kapı: `cargo fmt -p`, `clippy -D warnings`, `cargo test -p cops-review-run` (+ değişen komşular), Python tarafına dokunulmaz.
+
+### D1: argv kurucuları + ortam (saf)
+
+- Kapsam: `claude_argv`, `codex_argv`, `copilot_argv` (+ sabitler), `evren_argv` (sarmal), `agy_argv`, `bwrap_jail`, `clean_env`,
+  `effective_wall_secs`, `verify_argv`/`verify_provider`/`verify_model`/`verify_agy_slot`, ve `run_job` 1526-1598'den ÇIKARILAN
+  `ucli_budget(cfg, supports, rpath, target, lang) -> (Vec<String>, prompt_suffix, create_dir)`.
+- Parite: `parity/argv_golden.py` doğrudan çağrılar + `run_job(popen=yakalayıcı)` ile uçtan uca argv (her mod; ucli için bayrak destek
+  alt kümeleri 2^n'den seçilmiş ~20 kombinasyon; anthropic/evren effort kapısı; `review_evren_script=read`; sıfır = kapalı değerler).
+- Vektör: ~180. Anahtar sızıntı testi: `UCLI_API_KEY`/`ANTHROPIC_API_KEY` değeri argv'de YOK, yalnız ortamda (Python ile aynı).
+- Risk: düşük. `supports_flag` Python'da `--help` önbelleği; Rust'ta kanca. `build_review_prompt` dil/mercek vektörleri `cops-review-core`ta zaten var.
+
+### D2: yuvalar + `evren_scale` (saf + ağ kancası)
+
+- Kapsam: `SlotTable` (`_take_slot`, `_release_slot`, `active_slots`, `busy_keys`, `_key_mode`, `_evren_model_slug`, adopt yolundaki
+  zorla yuva kaydı 1756), `_slots_for`, `evren_scale` tümü (`fetch_quota` ağ kancalı), `_evren_quota_view`.
+- Parite: `parity/slots_golden.py` olay dizileri (al/bırak/süpür/adopt, tek iş kipi, mod 0, adil pay, aynı proje iki mod) + saat yamalı
+  `evren_scale` dizileri (geri çekilme düzeyi, 60 sn önbellek, kota yok -> elle ayar).
+- Vektör: ~120 (en az 6 claude vakası: `claude=0` yuvada claude koşusu reddi; `review_slots=""` tek iş kipi; belirtilmeyen claude = 1).
+- Risk: düşük. Python `review_evren_autoscale` varsayılanı `steward.Config`te "on" (365), `getattr` yedeğinde "off": Rust `ReviewConfig`ten okur.
+
+### D3: `IoLog` + çıktı metni yardımcıları + saf sonuç kararı
+
+- Kapsam: `IoLog` (kırpma dahil), `io_path_for`, `stream_paths`, `_claude_result`, `claude_usage_event`, `codex_usage_event`,
+  `_extract_text`, `_partial_turn_text`, `_recover_partial`, `_recover_draft`, `_recover_findings`, `_write_error_log`, `_write_report`,
+  `_tail`, `_error_text`, `_provider_failure`, regex'ler; `_execute` 1264-1366 sonuç kararı saf işlev `outcome(Inputs) -> Outcome
+  {fields, block: Option<(key, until, reason)>, retry_at, lesson, write_error_log, add_findings, usage_event}`.
+- Parite: `parity/iolog_golden.py` (sabit saat olay dizileri -> `.io.jsonl` bayt + `learned()`), `parity/outcome_golden.py`: Python
+  `_execute`i sahte `proc` nesnesiyle (iptal, zaman aşımı, jerr, rc, gövdesiz, eksik, günlük/aylık sınır, kota, kapasite, sağlayıcı
+  hatası, agy etiket uyuşmazlığı) koşturup `update_pair`/`set_block`/`_write_lesson`/`add_findings` çağrılarını yakalar.
+- Vektör: ~60 IoLog + ~90 sonuç.
+- Risk: orta. `IoLog` 50 MiB kırpma vektörü büyük dosya ister (testte `max_bytes` küçültülür, Python kurucu parametresi var 504).
+  `redact_secrets` + `learned()` birleşimi: `redaction_matches_python` korumasını kullan.
+
+### D4: koşu yürütücüsü (`run_job` + `_execute` + iptal), gerçek süreçli kuru koşu
+
+- Kapsam: `run_job` hazırlık kolları (yerel; uzak kol D9), `RealReviewEnv::spawn_detached` (`_DETACH_SH` birebir), kalp atışı, dosya
+  izleme, zaman aşımı + `_terminate`, `cancel_key`/`cancel_job` (süreç öncesi ve sırası), `_killpg`, `_release_slot`, `update_pair`
+  yazımları, `_write_lesson`, `.usage.jsonl` (claude/codex), agy izole HOME + bwrap kolu (bwrap yoksa izin listesi kolu).
+- Kuru koşu: `tests/dry_run.rs` (C6c dilim 5-6 kalıbı): sahte ikililer GEÇİCİ dizinde, her mod x {başarılı rapor, BULGU YOK, rc!=0,
+  zaman aşımı, iptal öncesi, iptal sırası, SIGTERM'i yok sayan, günlük sınırı, kapasite 429}; Python aynı senaryoyu K-iz ile koşar
+  (`_no_real_review` koruması DIŞINDA, `python3 -I` betiği; detached yol için `popen is _default_popen` olmalı).
+  Karşılaştırma: `calls.jsonl` (argv + ortam adları), `review_history.json`, `findings.json`, rapor, `.io.jsonl` (kalp satırı sayısı
+  ve zaman normalize), hata günlüğü, ders dosyası; 3 kip.
+- Vektör: ~6 mod x ~9 senaryo = ~50 kuru koşu.
+- Risk: YÜKSEK (süreç, sinyal). Yalnız kendi süreç grubumuz öldürülür; testte `pkill` YOK; ETXTBSY (sahte ikili yazıp hemen çalıştırma)
+  için yazım+`fsync`+kapat sonra çalıştır ve testleri serileştir; `/proc` fd bağlarını izleme (hafıza dersi).
+
+### D5: restart sahiplenmesi + self doğrulama
+
+- Kapsam: `AdoptedProc` (`/proc/<pid>/stat` başlangıç saati eşleşmesi, `rc` dosyası), `_adoptable`, `_adopt`, `_mark_partial`,
+  `_recover_restart_report`, `_recover_from_io`, `_report_tail`, `recover_on_start`; `self_verify`, `_self_verify_run`,
+  `_self_verify_fail`, `self_verify_running`, `verify_busy`, `recover_self_verify`.
+- Kuru koşu: (a) Python başlatır, Python süreci "ölür" (iş parçacığı bırakılır), Rust `recover_on_start` sahiplenir ve bitirir; (b) tersi;
+  (c) süreç servis kapalıyken bitmiş (rc dosyası var); (d) pid yeniden kullanılmış (başlangıç saati farklı) -> `partial`; (e) eski boru
+  yolu kaydı -> `partial` + taslak kurtarma. Self doğrulama: sahte `claude -p` karar satırları, zaman aşımı, deneme sayacı dolumu (`unclear`).
+- Vektör: ~12 sahiplenme + ~15 doğrulama.
+- Risk: YÜKSEK. Çapraz sahiplenme (Python başlattı, Rust sahiplendi) geçiş anının kendisi; kayıt alanları (`detached`, `proc_start`,
+  `report`, `target`, `agy_log_dir`) iki yönde okunmalı. `claude -p` doğrulayıcı abonelikten gider: kuru koşuda YALNIZ sahte ikili.
+
+### D6: tick yan işleri (yazanlar)
+
+- Kapsam: `process_verdicts` (okuyucu kancası), `auto_approve`, `before_tbd`, `auto_export` + `manual_export_needed` + `_note_skipped_secret`
+  (yerel `export_findings` §28 çağrılır), `store_reports`, `_copy_masked`, `store_commit` + `review_store.py` tümü (`commit_reviews`,
+  `_push_pending`, görünürlük denetimleri, Fable dizini).
+- Parite: `parity/side_golden.py` her işlevi tek tek (bildirici, okuyucu, `run` yamalı) + gerçek geçici git deposu ve bare uzak ile
+  `store_commit` (commit ağacı, mesaj, push edilen ref'ler; zaman damgası `GIT_*_DATE` sabit).
+- Vektör: ~70.
+- Risk: orta. `store_commit` push eder: testte YALNIZ yerel bare depo, ağ kapalı; `dest_guard` public depoya yazmayı reddetmeli
+  (görünürlük `gh`/`glab` çağrısı sahte ikiliyle).
+
+### D7: tick planlayıcı
+
+- Kapsam: `review_tick`, `_tick_slots`, `anthropic_excluded`/`anthropic_trial_complete`/`anthropic_filter`/`anthropic_budget_block`,
+  `review_backlog`/`_backlog_skip`, `_ready_project` (yerel kol + `review_remote.{find_local_copy,prepare_copy,is_git_dir,eligible}`),
+  `prepare_project`, `_log_copy_fail`, `_head_of`/`project_head`, `refresh_agy_blocks`/`fetch_agy_usage`, `refresh_copilot_blocks`/
+  `copilot_quota_info`, `sync_pool`, `current_targets`, `available_models`, `review_disable`, `start_job`, `cancel_all`.
+- Parite: `parity/tick_golden.py`: yan işler (D6) ve `start_job` çağrı günlüğüne yamalı, dönen `actions` + belgeler; tek iş ve yuva
+  kipi, `drain`, `review_min_gap_minutes`, havuzdan çıkan projenin iptali (elle koşu muaf), kota bekçisi engeli, Evren doğrulaması
+  sürerken Evren elemesi, birikim eşiği, uzak proje + evren dışı hedef (`mode` eleme).
+- Vektör: ~80.
+- Risk: orta. Tick C8 zamanlayıcısına bağlanır ama reviewer kimlikleri C8 kilidinin DIŞINDA (kapsam notu): bağ copsdev'de, devir birimi kimlik.
+
+### D8: HTTP yüzeyi
+
+- Kapsam: POST `review/run` (`manual_run`), `review/cancel` (`cancel_action`), `review/pool` `disable|remove|only` (+ `cancel_all`),
+  `review/verify` self ve uzak yönlendirmesi (oturum kolu `None` = Python'a, C8'e dek), GET `review/state` (`review_state`, `_slot_rows`,
+  `_ext_status`, `_finite_only`), `review/live` (`read_live`), `review/chat` (`read_chat`, `io_to_messages`), `review/runs` (`review_runs`,
+  `_pid_tree`). `_human_only`, `_reviewer_cfg`, `brain` reddi C4'ten hazır.
+- Parite: gerçek `web_steward.http_post` / GET dağıtımı (C4/D+ `post_d.rs` kalıbı), bellek durumu iki tarafa aynı enjekte edilir.
+- Vektör: ~90.
+- Risk: orta. `review/state` eklenti durumu (`_ext_status`: kayıtlı mercekler) Rust `LensRegistry`den gelir; enterprise mercekleri
+  copsd-ent bağında. Bellek durumu süreçler arası paylaşılmaz: rota düzeyinde tek süreç ŞART (önekin tamamı birlikte taşınır).
+
+### D9: uzak kol
+
+- Kapsam: `RemoteReviewDriver` (tüm yöntemler), `RemoteReviewProc`, `run_job` uzak kolu, `remote_verify`/`_remote_verify_run`/
+  `RemoteVerifyIO`, `_export_remote` (+ `review/export` uzak kolu), `sweep_remote`, `remote_ready`, `remote_copy_path`,
+  `remote_block_reason`, `ask_remote_choice` + `review_remote.{ask_text,parse_answer}`.
+- Parite: sahte `_remote_post`/`_remote.get` (Python) ve `Fake RemoteReviewIo` (Rust) aynı kalıp yanıtlarla; çağrı dizisi + gövde
+  + `findings.json` + soru deposu bayt bayt. Gerçek uzak YOK.
+- Vektör: ~60.
+- Risk: orta-yüksek. Bağımlılık "C5b" değil "B3b uzak POST" (kapsam notu, doğrulandı): Real uygulayıcı `cops-hosts` asenkron vekil ister
+  (`OrchEnv` ile aynı engel, SON DEVİR 3 madde 1) = copsdev bağı. `rvw_<proje>` oturumu değnekçinin dokunmadığı adlandırmayı korumalı.
+
+Sıra gerekçesi: D1-D3 saf/deterministik (bağımsız, risksiz), D4-D5 gerçek süreç (D1-D3'e bağlı), D6 D4'ün yazdığı belgeleri tüketir,
+D7 D2+D4+D6'yı çağırır, D8 D4+D5+D7'nin durumunu gösterir, D9 en son (dış bağımlılık). D1, D2, D3 birbirinden bağımsız; diğerleri sıralı.
+
+## 6. Riskler / tuzaklar
+
+1. **`claude=0` kuralı:** Python `parse_slots` belirtilmeyen modu 1 yapar ve `review_slots=""` (tek iş kipi) claude'u yuva ile hiç
+   sınırlamaz; kural AYARDA (`claude=0`) yaşar, ayrıştırıcıda değil. Rust `parse_slots` aynısını yapar (parite). Kapsam notundaki
+   "Rust ayrıştırıcısı varsayılanı ASLA 0'dan büyük yapmaz" cümlesi Python davranışıyla çelişir: bkz. açık soru 1. D2'de en az şu
+   vakalar: `claude=0` -> red; `agy=5` (claude belirtilmemiş) -> claude 1; boş ayar + claude hedefi.
+2. **Devir yalnız açık koşu yokken:** `_JOBS` boş, `findings.json`da `verify_sent` yok, `review_history` `running` çift yok, uzak
+   `rvw_<proje>` yok. D5'te `open_review_runs(store)` bekçisi (C6c `guards::open_runs` kalıbı) yazılır; copsdev geri dönüş/etkinleştirme
+   betiği bunu çağırır. Servis restart'ı süren self doğrulamayı öldürür (`recover_self_verify` `new`e çevirir).
+3. **Anahtar sızıntısı:** `UCLI_API_KEY`/`ANTHROPIC_API_KEY` yalnız çocuk ortamında; argv, günlük, `.io.jsonl`, hata günlüğü, Debug,
+   yanıt gövdesinde YOK. Her dilimde ayrı test (C6c dilim 4 kalıbı: `sk-SECRET` aranır). `clean_env` `CLAUDE*`/`GEMINI*`/`ANTIGRAVITY*`/
+   `ANTHROPIC*` önekli değişkenleri süzer: Rust'ta aynı süzgeç ve copsd'nin kendi ortamı (panel token'ı) çocuğa geçmemeli.
+4. **Ortak `CARGO_TARGET_DIR`:** her Bash çağrısında `CARGO_TARGET_DIR=~/.cargo-target/rs-prov CARGO_BUILD_JOBS=4` (export ayrı çağrıda
+   kalmaz); iş bitince `rm -rf`. Ortak hedefte başka ağacın crate'leri bağlanır (hafıza 8 Ara).
+5. **Gerçek review koşusu kazara başlamamalı:** Python testlerinde `_no_real_review` koruması var; kehanet betikleri korumanın DIŞINDA
+   koşar, bu yüzden `PATH` YALNIZ sahte dizin + `/usr/bin:/bin` olmalı ve gerçek `claude`/`agy` ikilisi çözülememeli (`resolved_binary`
+   ayar yolları geçici `settings.json`a sabitlenir). Gerçek ikili çağrısı = abonelik/Fable kotası yanar (30 Kas olayı).
+6. **Süreç öldürme:** yalnız kendi `setsid` grubumuz (`killpg(pid)`, pid>1); PID/ağaç taraması yok; testte `pkill` yasak.
+7. **ETXTBSY ve `/proc`:** sahte ikili yazıp hemen exec eden testler serileştirilir; testler `/proc/<pid>/fd` bağlarını izlemez.
+8. **Python'dan bilinçli fark adayları** (her biri dilim notunda yazılır): thread sayısı (tek döngü), kalp satırı zamanlaması,
+   `IoLog` bellek sınırı davranışı; durum belgeleri bayt eşit kalmalı.
+9. **Büyük dosyalar:** `.io.jsonl` 50 MiB'e dek; GET `review/live|io` sondan okuma (29 Kas kuralı; `reviewfiles.rs` zaten
+   `LIVE_READ_BYTES`).
+10. **Rota bölünmesi:** bellek durumu (`_JOBS`, `_ACTIVE`, `_SELF_VERIFY`) süreç içidir; `/api/steward/review/` önekinin koşucu
+    uçları ve reviewer tick'i AYNI süreçte olmalı. Kısmi taşıma (ör. `run` Rust, `cancel` Python) iptali kırar.
+11. **`rust/Cargo.toml` üye satırı** (`cops-review-run`) birleşmede çakışabilir.
+
+## 7. Açık sorular (sahibe/copsdev'e)
+
+1. **`claude=0` sertleştirmesi:** Rust koşucusu, Python'dan bilinçli farkla, claude yuvasını açık `claude=N` (N>0) yazılmadıkça 0 mı
+   saysın (tek iş kipi dahil)? Öneri: EVET (kural ayara değil koda bağlanır; Fable sayacı olayı tekrarlanmaz). Hayır ise D2 Python ile
+   bire bir kalır ve kural yalnız ayarda yaşar.
+2. **Süreçler arası koşu kilidi:** `<kimlik kökü>/review_run.lock` `flock` eklensin mi (C6c `/v1` kalıbı), yoksa rota düzeyi tek
+   süreç yeterli mi? Öneri: rota düzeyi + D5 açık koşu bekçisi; Python'a dokunulmaz (C6c TBD (a) ile aynı).
+3. **Oturum kipinde doğrulama** (`review_verify_mode` != self, `auto_review_verify`) `http_directive` (C8) ister: C9 bu kolu `None`
+   (Python'a) bırakır; C8'e dek kabul mü? Öneri: evet, canlıda `self` kipi.
+4. Yeni crate adı `cops-review-run` mı, yoksa koşucu `cops-ep-steward` içine mi? Öneri: ayrı crate (`cops-ep-steward` belge sınıfı
+   kalır, koşucu süreç sahibi).
+
+### Kararlar (rsprov, 15 Ara 2026; öneriler aynen benimsendi, sahibe soru AÇILMADI: Rust koşucusu kapalı anahtarlı, geri alınabilir)
+
+1. `claude=0`: Rust koşucusu claude yuvasını açık `claude=N` (N>0) yok iken 0 sayar (tek iş kipi dahil). Ayrıştırıcı Python ile bire bir
+   kalır; koruma koşucu katmanında (D2) ve parite vektöründe "bilinçli fark" etiketiyle. Sahip itirazı olursa D2'de tek satır.
+2. Süreçler arası kilit: rota düzeyi + D5 açık koşu bekçisi; ek `flock` YOK.
+3. Oturum kipinde doğrulama C8'e dek Python'a (`None`).
+4. Crate adı `cops-review-run`.
