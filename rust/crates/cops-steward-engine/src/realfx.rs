@@ -27,7 +27,6 @@ pub const UNBOUND: &[&str] = &[
     "run_tour",
     "brain_restart_for_stuck_input",
     "target_denied",
-    "preserve_undelivered_answer",
     "job_marker_gate",
     "job_fast_path",
     "auto_detail",
@@ -50,6 +49,11 @@ pub struct RealEffects {
     fails: HashMap<String, i64>,
     fail_since: HashMap<String, f64>,
     unmarked: HashSet<(String, String, String)>,
+    lang: String,
+    /// Proje adı -> yerel klasör (`_cwd_resolver`; uzak/bilinmeyen = "").
+    cwd_of: Box<dyn Fn(&str) -> String>,
+    /// Sahiplik indeksindeki uzak host eşlemesi (`_ownership_index()["hosts"]`).
+    hosts: HashMap<String, String>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -81,7 +85,82 @@ impl RealEffects {
             fails: HashMap::new(),
             fail_since: HashMap::new(),
             unmarked: HashSet::new(),
+            lang: "tr".into(),
+            cwd_of: Box::new(|_| String::new()),
+            hosts: HashMap::new(),
         }
+    }
+
+    pub fn with_lang(mut self, lang: &str) -> RealEffects {
+        self.lang = lang.to_string();
+        self
+    }
+
+    pub fn with_cwd_resolver(mut self, f: Box<dyn Fn(&str) -> String>) -> RealEffects {
+        self.cwd_of = f;
+        self
+    }
+
+    pub fn with_hosts(mut self, hosts: HashMap<String, String>) -> RealEffects {
+        self.hosts = hosts;
+        self
+    }
+
+    /// py: `_preserve_undelivered_answer` gövdesi (günlük + bildirim dışı). Sonuç: written|already|remote|no_folder|failed.
+    fn preserve(&mut self, q: &cops_steward_core::types::Question) -> String {
+        let host = self
+            .projects
+            .get(&q.project)
+            .map(|p| p.host.clone())
+            .filter(|h| !h.is_empty())
+            .or_else(|| {
+                self.hosts
+                    .get(&q.project)
+                    .cloned()
+                    .filter(|h| !h.is_empty())
+            })
+            .unwrap_or_default();
+        if !host.is_empty() {
+            return "remote".into();
+        }
+        let cwd = (self.cwd_of)(&q.project);
+        if cwd.is_empty() || !Path::new(&cwd).is_dir() {
+            return "no_folder".into();
+        }
+        let real = crate::todofs::doc_path(&cwd, "TOBEDECIDED.md")
+            .unwrap_or_else(|| Path::new(&cwd).join("TOBEDECIDED.md"));
+        let before = match std::fs::read(&real) {
+            Ok(b) => String::from_utf8_lossy(&b).into_owned(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(_) => return "failed".into(),
+        };
+        let now = (self.clock)();
+        let date = self.fmt_day(now);
+        let Some(new) = cops_steward_core::inserts::tbd_insert_answer(
+            &before, &q.id, &q.text, &q.answer, &date,
+        ) else {
+            return "already".into();
+        };
+        if cops_state::fsutil::atomic_write_text(&real, &new, None).is_err() {
+            return "failed".into();
+        }
+        let git = |args: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&cwd)
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        };
+        let rp = real.to_string_lossy().into_owned();
+        if git(&["add", "--", &rp]) {
+            let msg = format!("TOBEDECIDED: sahip cevabı [{}] (değnekçi iletemedi)", q.id);
+            git(&["commit", "-q", "-m", &msg, "--", &rp]);
+        }
+        "written".into()
     }
 
     pub fn with_notifier(mut self, f: Box<dyn FnMut(&str) -> bool>) -> RealEffects {
@@ -280,8 +359,47 @@ impl Effects for RealEffects {
             .and_then(|qs| qs.into_iter().find(|q| q.id == id))
             .is_some_and(|q| !q.answer.is_empty() && q.delivered_at == 0.0)
     }
-    fn preserve_undelivered_answer(&mut self, _id: &str) -> String {
-        "unimplemented".into()
+    fn preserve_undelivered_answer(&mut self, id: &str) -> String {
+        let Some(q) = self
+            .w
+            .reader()
+            .questions(&self.sid)
+            .ok()
+            .and_then(|qs| qs.into_iter().find(|q| q.id == id))
+        else {
+            return "failed".into();
+        };
+        let out = self.preserve(&q);
+        let now = (self.clock)();
+        self.w.log(
+            "answer_preserved",
+            vec![
+                ("id", Json::from(q.id.as_str())),
+                ("project", Json::from(q.project.as_str())),
+                ("result", Json::from(out.as_str())),
+            ],
+            now,
+        );
+        if matches!(out.as_str(), "remote" | "no_folder" | "failed") {
+            let head: String = q.answer.chars().take(200).collect();
+            let text = if self.lang != "en" {
+                let why = if out == "remote" {
+                    "uzak proje"
+                } else {
+                    "proje klasörü bilinmiyor"
+                };
+                format!("[{}] Cevabın {} projesine İLETİLEMEDİ ve hiçbir dosyaya YAZILMADI ({why}): [{}] {head}", self.sid, q.project, q.id)
+            } else {
+                let why = if out == "remote" {
+                    "remote project"
+                } else {
+                    "project folder unknown"
+                };
+                format!("[{}] Your answer to {} could NOT be delivered and was NOT written anywhere ({why}): [{}] {head}", self.sid, q.project, q.id)
+            };
+            self.notify(&text);
+        }
+        out
     }
     fn mark_undeliverable(&mut self, id: &str, why: &str) {
         let now = (self.clock)();
