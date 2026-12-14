@@ -39,6 +39,7 @@ pub mod steward_cmd_idea;
 pub mod steward_cmd_import;
 pub mod steward_cmd_jobs;
 pub mod steward_cmd_owned;
+pub mod steward_cmd_panic;
 pub mod steward_cmd_quota;
 pub mod steward_cmd_set;
 pub mod steward_cmd_toggle;

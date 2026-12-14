@@ -24,6 +24,7 @@ use crate::steward_cmd_idea as steward_idea;
 use crate::steward_cmd_import as steward_import;
 use crate::steward_cmd_jobs as steward_jobs;
 use crate::steward_cmd_owned as steward_owned;
+use crate::steward_cmd_panic as steward_panic;
 use crate::steward_cmd_quota as steward_quota;
 use crate::steward_cmd_set as steward_set;
 use crate::steward_cmd_toggle as steward_toggle;
@@ -67,6 +68,8 @@ pub enum StewardArgs {
     Drop(String),
     /// `on` | `off` (YAZAR: `enabled`; `off --all` Python'da).
     Toggle(bool),
+    /// `panic [on|off|status] [--reason R]` (YAZAR: `steward/PANIC`).
+    Panic(steward_panic::PanicArgs),
     /// `idea TEXT` (YAZAR: `ideas.json`).
     Idea(String),
     /// `fix-answered-by ID... [--to X]` (YAZAR: `questions.json` `answered_by`).
@@ -163,6 +166,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             value: Some((*v).to_string()),
         }),
         ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
+        ["panic", rest @ ..] => steward_panic::parse(rest).map(StewardArgs::Panic),
         ["on"] => Some(StewardArgs::Toggle(true)),
         ["off"] => Some(StewardArgs::Toggle(false)),
         ["fix-answered-by", rest @ ..] => {
@@ -488,6 +492,7 @@ pub fn run_sid(
         StewardArgs::FixAnsweredBy(f) => {
             return other(steward_answer::run_fix(claudeops_dir, sid, f))
         }
+        StewardArgs::Panic(p) => return other(steward_panic::run(claudeops_dir, p, now)),
         StewardArgs::Toggle(on) => return other(steward_toggle::run(claudeops_dir, sid, *on, now)),
         StewardArgs::Drop(n) => {
             return other(steward_set::drop_project(claudeops_dir, sid, n, now))
@@ -561,6 +566,7 @@ fn run_a(
         | StewardArgs::Set(_)
         | StewardArgs::Drop(_)
         | StewardArgs::Toggle(_)
+        | StewardArgs::Panic(_)
         | StewardArgs::Idea(_)
         | StewardArgs::FixAnsweredBy(_)
         | StewardArgs::Owned(_)
