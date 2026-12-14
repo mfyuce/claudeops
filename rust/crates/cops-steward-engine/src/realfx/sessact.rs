@@ -196,6 +196,7 @@ impl RealEffects {
                     session_name: String::new(),
                     host: String::new(),
                     actor: "engine".into(),
+                    verify: false,
                 };
                 match ops.give_directive(&req) {
                     Some(v) => v,
@@ -288,6 +289,7 @@ impl RealEffects {
             session_name: name.into(),
             host: String::new(),
             actor: String::new(),
+            verify: false,
         };
         match ops.give_directive(&req) {
             Some(v) => v,

@@ -155,6 +155,8 @@ pub struct DirectiveReq {
     pub session_name: String,
     pub host: String,
     pub actor: String,
+    /// py `verify` (`_bg` kuyruklu teslim): `_send_verified`.
+    pub verify: bool,
 }
 
 /// Cevap teslimi için soru kaydı.
@@ -449,6 +451,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 session_name: name.to_string(),
                 host: host.clone(),
                 actor: "engine".into(),
+                verify: false,
             });
             if res.get("code").and_then(Value::as_str) == Some("question_open") {
                 return res;
@@ -563,6 +566,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 session_name: name.to_string(),
                 host: host.clone(),
                 actor: "engine".into(),
+                verify: false,
             });
             let ok = res.get("ok").map(truthy).unwrap_or(false);
             if ok {
@@ -648,6 +652,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 session_name: name.to_string(),
                 host: host.clone(),
                 actor: "engine".into(),
+                verify: false,
             });
             if res.get("ok").map(truthy).unwrap_or(false) {
                 fx.mark_after_send(&mark, "lesson", &ident);
@@ -705,6 +710,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 session_name: name.to_string(),
                 host: host.clone(),
                 actor: "engine".into(),
+                verify: false,
             });
             if res.get("ok").map(truthy).unwrap_or(false) {
                 fx.mark_after_send(&mark, "advance", &ident);
@@ -753,6 +759,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 session_name: String::new(),
                 host: host.clone(),
                 actor: "engine".into(),
+                verify: false,
             })
         }
         "tour" => {
