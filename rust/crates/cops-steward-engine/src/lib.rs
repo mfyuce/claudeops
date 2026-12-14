@@ -29,6 +29,7 @@ pub mod shadow;
 pub mod shadowdb;
 pub mod storewrite;
 pub mod tickloop;
+pub mod tourrun;
 pub mod tickpost;
 pub mod ticktail;
 pub mod tickprep;

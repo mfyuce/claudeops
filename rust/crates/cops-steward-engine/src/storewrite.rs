@@ -923,6 +923,11 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// `state[key] = sayı` (kilit altında okuma-değiştir-yaz).
+    pub fn set_state_num(&self, key: &str, value: f64) -> Result<(), String> {
+        self.set_state_value(key, Value::from(value))
+    }
+
     /// `state[key] = değerler` (kümeye birleşik, sıralı): py `sorted(set(state.get(key) or []) | set(add))`.
     pub fn merge_state_set(&self, key: &str, add: &[String]) -> Result<(), String> {
         let _l = self.lock()?;
