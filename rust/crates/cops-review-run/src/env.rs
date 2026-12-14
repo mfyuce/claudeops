@@ -4,6 +4,7 @@
 //! (`project_head` hep `None`). Hepsi `Send + Sync`: koşu iş parçacığına verilir (docs/rs-c9.md §4 Sync dersi).
 use crate::argv::AgyEffort;
 use crate::evren_scale::QuotaFetch;
+use crate::remote::RemoteReviewDriver;
 use crate::secret::{EnvPairs, Secret};
 use cops_state::json::Json;
 use std::fs::File;
@@ -72,8 +73,13 @@ pub trait ReviewSettings: Send + Sync {
     ) -> Result<String, String>;
     /// `copilot_quota_info(now)`in gerçek reset zamanı.
     fn copilot_reset(&self, now: f64) -> Option<f64>;
-    /// Uzak review seçili proje (`remote_driver(project) is not None`): uzak kol D9, bu dilimde koşu reddedilir.
+    /// Uzak review seçili proje (`remote_driver(project) is not None`): sürücü varsa uzak kol (D9), yoksa koşu `deferred` (Python).
     fn is_remote(&self, project: &str) -> bool;
+    /// `web_review.remote_driver(project)`: uzak proje için review sürücüsü (D9). Varsayılan `None`: `is_remote` doğru olsa bile
+    /// sürücü yoksa koşu eski `deferred` yoluna (Python) bırakılır.
+    fn remote_driver(&self, _project: &str) -> Option<Arc<RemoteReviewDriver>> {
+        None
+    }
     fn quota(&self) -> &dyn QuotaFetch;
     /// `os.environ` (çocuk ortamı `clean_env` ile bundan süzülür).
     fn base_env(&self) -> Vec<(String, String)>;
