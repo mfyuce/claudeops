@@ -389,6 +389,7 @@ dependencies = [
  "cops-providers",
  "cops-state",
  "cops-tmux",
+ "cops-turns",
  "libc",
  "serde_json",
  "tempfile",
