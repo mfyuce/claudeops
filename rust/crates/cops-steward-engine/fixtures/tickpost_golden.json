@@ -957,6 +957,194 @@
     "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:tour\", \"name\": \"p1\", \"reason\": \"t\", \"detail\": \"3 madde\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_job\", \"name\": \"p1\", \"reason\": \"j\", \"detail\": \"job varaka#7 done\", \"job_id\": 7}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_findings\", \"name\": \"p1\", \"reason\": \"f\", \"detail\": \"findings x2 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_lesson\", \"name\": \"p1\", \"reason\": \"l\", \"detail\": \"lesson x1 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:directive\", \"name\": \"p2\", \"reason\": \"d\", \"detail\": \"uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun \", \"question_id\": \"qq\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 0, \"dry\": 5, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p2\", \"reason\": \"i2\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n",
     "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
    }
+  },
+  {
+   "name": "defer_destructive_and_waiting",
+   "now": 1700005000.0,
+   "mode": "act",
+   "state_after": {
+    "foo": 1,
+    "outcome_pending": {
+     "start|p1|1700000060": {
+      "kind": "start",
+      "name": "p1",
+      "at": 1700000060.0,
+      "sigs": {
+       "p1": "run:da39a3ee5e6b"
+      }
+     },
+     "nudge|p1|1700000060": {
+      "kind": "nudge",
+      "name": "p1",
+      "at": 1700000060.0,
+      "sigs": {
+       "p1": "run:da39a3ee5e6b"
+      }
+     },
+     "directive|p2|1700004000": {
+      "kind": "directive",
+      "name": "p2",
+      "at": 1700004000.0,
+      "sigs": {
+       "p2": "run:da39a3ee5e6b"
+      }
+     }
+    },
+    "act_journal": [
+     {
+      "id": "zzz",
+      "kind": "idea",
+      "name": "p9",
+      "reason": "",
+      "payload": {},
+      "at": 1.0
+     }
+    ],
+    "ho_pending": {
+     "p2": 1.0,
+     "p1": 5.0
+    },
+    "ho_close": {
+     "p2": "x"
+    },
+    "ho_pause": {
+     "p2": "y"
+    }
+   },
+   "logs": [],
+   "actions": [
+    {
+     "kind": "respawn",
+     "name": "p1",
+     "reason": "devir",
+     "payload": {}
+    },
+    {
+     "kind": "stop",
+     "name": "p120261214",
+     "reason": "STEWARD-DONE: bitti",
+     "payload": {}
+    },
+    {
+     "kind": "stop",
+     "name": "p2",
+     "reason": "bosta",
+     "payload": {}
+    },
+    {
+     "kind": "start",
+     "name": "p2",
+     "reason": "x",
+     "payload": {}
+    },
+    {
+     "kind": "respawn",
+     "name": "p2",
+     "reason": "devir2",
+     "payload": {}
+    },
+    {
+     "kind": "stop",
+     "name": "p120261215",
+     "reason": "bosta2",
+     "payload": {}
+    }
+   ],
+   "results": [
+    {
+     "ok": false,
+     "code": "destructive_budget",
+     "error": "bütçe"
+    },
+    {
+     "ok": false,
+     "code": "destructive_budget"
+    },
+    {
+     "ok": false,
+     "code": "destructive_budget"
+    },
+    {
+     "ok": false,
+     "code": "waiting_for"
+    },
+    {
+     "ok": false,
+     "code": "waiting_for"
+    },
+    {
+     "ok": false,
+     "code": "waiting_for"
+    }
+   ],
+   "dry": [],
+   "views": [
+    {
+     "name": "p1",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": "p1",
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 1699999600.0,
+     "started_at": 1699999500.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    },
+    {
+     "name": "p2",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 1699999100.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    }
+   ],
+   "pre_state": "{\n  \"foo\": 1,\n  \"outcome_pending\": {\n    \"start|p1|1700000060\": {\n      \"kind\": \"start\",\n      \"name\": \"p1\",\n      \"at\": 1700000060.0,\n      \"sigs\": {\n        \"p1\": \"run:da39a3ee5e6b\"\n      }\n    },\n    \"nudge|p1|1700000060\": {\n      \"kind\": \"nudge\",\n      \"name\": \"p1\",\n      \"at\": 1700000060.0,\n      \"sigs\": {\n        \"p1\": \"run:da39a3ee5e6b\"\n      }\n    },\n    \"directive|p2|1700004000\": {\n      \"kind\": \"directive\",\n      \"name\": \"p2\",\n      \"at\": 1700004000.0,\n      \"sigs\": {\n        \"p2\": \"run:da39a3ee5e6b\"\n      }\n    }\n  },\n  \"act_journal\": [\n    {\n      \"id\": \"zzz\",\n      \"kind\": \"idea\",\n      \"name\": \"p9\",\n      \"reason\": \"\",\n      \"payload\": {},\n      \"at\": 1.0\n    }\n  ],\n  \"ho_pending\": {\n    \"p2\": 1700005000.0,\n    \"p1\": 0.0\n  },\n  \"ho_close\": {\n    \"p2\": \"x\"\n  },\n  \"ho_pause\": {\n    \"p2\": \"y\"\n  },\n  \"done_pending\": {\n    \"p120261214\": \"p1\"\n  },\n  \"pause_close\": {\n    \"p1\": 1700005000.0\n  }\n}",
+   "files": {
+    "state.json": "{\n  \"foo\": 1,\n  \"outcome_pending\": {\n    \"start|p1|1700000060\": {\n      \"kind\": \"start\",\n      \"name\": \"p1\",\n      \"at\": 1700000060.0,\n      \"sigs\": {\n        \"p1\": \"run:da39a3ee5e6b\"\n      }\n    },\n    \"nudge|p1|1700000060\": {\n      \"kind\": \"nudge\",\n      \"name\": \"p1\",\n      \"at\": 1700000060.0,\n      \"sigs\": {\n        \"p1\": \"run:da39a3ee5e6b\"\n      }\n    },\n    \"directive|p2|1700004000\": {\n      \"kind\": \"directive\",\n      \"name\": \"p2\",\n      \"at\": 1700004000.0,\n      \"sigs\": {\n        \"p2\": \"run:da39a3ee5e6b\"\n      }\n    }\n  },\n  \"act_journal\": [\n    {\n      \"id\": \"zzz\",\n      \"kind\": \"idea\",\n      \"name\": \"p9\",\n      \"reason\": \"\",\n      \"payload\": {},\n      \"at\": 1.0\n    }\n  ],\n  \"ho_pending\": {\n    \"p2\": 1700005000.0,\n    \"p1\": 0.0\n  },\n  \"ho_close\": {\n    \"p2\": \"x\"\n  },\n  \"ho_pause\": {\n    \"p2\": \"y\"\n  },\n  \"done_pending\": {\n    \"p120261214\": \"p1\"\n  },\n  \"pause_close\": {\n    \"p1\": 1700005000.0\n  }\n}",
+    "questions.json": "",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"ask_user\", \"name\": \"p1\", \"reason\": \"q\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p1\", \"reason\": \"i\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"action\", \"kind\": \"set_phase\", \"name\": \"p1\", \"reason\": \"ph\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 3, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"start_blocked\", \"project\": \"p1\", \"why\": \"x\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p1\", \"reason\": \"baslat\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"nudge\", \"name\": \"p1\", \"reason\": \"durt\", \"ok\": true, \"detail\": \"\", \"host\": \"ulak_31\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"var olan\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"action\", \"kind\": \"deliver_answer\", \"name\": \"p1\", \"reason\": \"ans\", \"ok\": false, \"detail\": \"ambiguous\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 5, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T22:47:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"action\", \"kind\": \"directive\", \"name\": \"p2\", \"reason\": \"yonerge\", \"ok\": false, \"detail\": \"no tmux\"}\n{\"ts\": \"2023-11-14T23:20:00\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 2, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:tour\", \"name\": \"p1\", \"reason\": \"t\", \"detail\": \"3 madde\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_job\", \"name\": \"p1\", \"reason\": \"j\", \"detail\": \"job varaka#7 done\", \"job_id\": 7}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_findings\", \"name\": \"p1\", \"reason\": \"f\", \"detail\": \"findings x2 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:deliver_lesson\", \"name\": \"p1\", \"reason\": \"l\", \"detail\": \"lesson x1 -> p1\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"would:directive\", \"name\": \"p2\", \"reason\": \"d\", \"detail\": \"uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun \", \"question_id\": \"qq\"}\n{\"ts\": \"2023-11-14T23:21:40\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 0, \"dry\": 5, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"action\", \"kind\": \"idea\", \"name\": \"p2\", \"reason\": \"i2\", \"ok\": true, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:23:20\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 1, \"dry\": 0, \"error\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"remote_deferred\", \"kind\": \"respawn\", \"name\": \"p1\", \"requeued\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"respawn\", \"name\": \"p1\", \"reason\": \"devir\", \"ok\": false, \"detail\": \"bütçe\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"remote_deferred\", \"kind\": \"stop\", \"name\": \"p120261214\", \"requeued\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"stop\", \"name\": \"p120261214\", \"reason\": \"STEWARD-DONE: bitti\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"stop\", \"name\": \"p2\", \"reason\": \"bosta\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"start\", \"name\": \"p2\", \"reason\": \"x\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"respawn\", \"name\": \"p2\", \"reason\": \"devir2\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"action\", \"kind\": \"stop\", \"name\": \"p120261215\", \"reason\": \"bosta2\", \"ok\": false, \"detail\": \"\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"tick\", \"trigger\": \"engine\", \"mode\": \"act\", \"n\": 6, \"dry\": 0, \"error\": \"\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   }
   }
  ]
 }

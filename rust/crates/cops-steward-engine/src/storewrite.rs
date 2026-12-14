@@ -806,6 +806,97 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// py `_defer_destructive` (kilit altı): host'un yıkıcı bütçesine takılan eylemi bir SONRAKİ tick'e bırak. `project` =
+    /// `world.project_key(name)` (boşsa ad). `remote_deferred` olayı yalnız iz yazıldıysa. Dönen: iz yazıldı mı.
+    pub fn defer_destructive(
+        &self,
+        kind: &str,
+        name: &str,
+        reason: &str,
+        project: &str,
+        now: f64,
+    ) -> bool {
+        let wrote = (|| -> Result<bool, String> {
+            let _l = self.lock()?;
+            let mut st = self.reader.state(&self.sid)?;
+            let sub = |st: &mut Map<String, Value>, k: &str| -> Map<String, Value> {
+                let _ = st;
+                match st.get(k) {
+                    Some(Value::Object(o)) => o.clone(),
+                    _ => Map::new(),
+                }
+            };
+            if kind == "respawn" {
+                let mut m = sub(&mut st, "ho_pending");
+                m.insert(name.into(), Value::from(0.0));
+                st.insert("ho_pending".into(), Value::Object(m));
+            } else if kind == "stop" && reason.starts_with("STEWARD-DONE") {
+                let mut m = sub(&mut st, "done_pending");
+                let p = if project.is_empty() { name } else { project };
+                m.insert(name.into(), Value::from(p));
+                st.insert("done_pending".into(), Value::Object(m));
+            } else {
+                return Ok(false);
+            }
+            self.save("state.json", &Value::Object(st))?;
+            Ok(true)
+        })();
+        let (requeued, err) = match wrote {
+            Ok(false) => return false,
+            Ok(true) => (true, None),
+            Err(e) => (false, Some(e)),
+        };
+        let mut f: Vec<(&str, Json)> = vec![
+            ("kind", Json::from(kind)),
+            ("name", Json::from(name)),
+            ("requeued", Json::from(requeued)),
+        ];
+        if let Some(e) = err.as_deref() {
+            f.push(("error", Json::from(e)));
+        }
+        self.log("remote_deferred", f, now);
+        requeued
+    }
+
+    /// py `_requeue_waiting` (kilit altı): `waiting_for` ile geri çevrilen stop/respawn'ın izini geri yaz. `prev` = planlamadan
+    /// ÖNCEKİ state.
+    pub fn requeue_waiting(
+        &self,
+        kind: &str,
+        name: &str,
+        prev: &Map<String, Value>,
+        project: &str,
+        now: f64,
+    ) -> Result<(), String> {
+        if kind != "stop" && kind != "respawn" {
+            return Ok(());
+        }
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let obj = |v: Option<&Value>| match v {
+            Some(Value::Object(o)) => o.clone(),
+            _ => Map::new(),
+        };
+        if obj(prev.get("ho_pending")).contains_key(name) {
+            let mut hp = obj(st.get("ho_pending"));
+            hp.insert(name.into(), Value::from(now));
+            st.insert("ho_pending".into(), Value::Object(hp));
+            for key in ["ho_close", "ho_pause"] {
+                let pv = obj(prev.get(key));
+                if let Some(v) = pv.get(name) {
+                    let mut m = obj(st.get(key));
+                    m.insert(name.into(), v.clone());
+                    st.insert(key.into(), Value::Object(m));
+                }
+            }
+        } else if kind == "stop" {
+            let p = if project.is_empty() { name } else { project };
+            cops_steward_core::closing::request_pause_close(&mut st, p, now)
+                .map_err(|e| format!("{e:?}"))?;
+        }
+        self.save("state.json", &Value::Object(st))
+    }
+
     /// py `_register_outcomes`: doğrulama kuyruğuna (`state.outcome_pending`) yaz.
     pub fn register_outcomes(&self, recs: &[Map<String, Value>]) -> Result<(), String> {
         if recs.is_empty() {

@@ -32,6 +32,16 @@ fn post_steps_match_python() {
         let now = c["now"].as_f64().unwrap();
         let acts = actions(&c["actions"]);
         let results = c["results"].as_array().unwrap().clone();
+        let settings = reader.settings().unwrap();
+        let cfg = reader.config(&settings, "default").unwrap();
+        let index = reader.ownership_index(&settings).unwrap();
+        let world = reader.world(
+            "default",
+            &cfg,
+            &index,
+            &reader.state("default").unwrap(),
+            None,
+        );
         let plan = PostPlan {
             state_before: reader.state("default").unwrap(),
             state_after: c["state_after"].as_object().unwrap().clone(),
@@ -48,6 +58,7 @@ fn post_steps_match_python() {
                 .collect(),
             dry: actions(&c["dry"]),
             views: serde_json::from_value::<Vec<SessionView>>(c["views"].clone()).unwrap(),
+            world: Some(world.clone()),
         };
         let mut i = 0;
         let fin = finish(

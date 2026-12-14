@@ -307,6 +307,7 @@ pub fn shadow_tick_prep(
                 logs: out.logs.clone(),
                 dry: c.dry.clone(),
                 views: views.clone(),
+                world: Some(world.clone()),
             }));
         }
         row.idle_why = c.idle_why.as_ref().map(to_text);

@@ -1,8 +1,7 @@
 //! C8d dilim 15: Python `_tick_once_inner`in planlamadan SONRAKİ adımları (canlı tick): planlayıcı günlükleri, state kaydı
 //! (`act_journal` 'bekliyor' girdileri dahil), `would:` kayıtları, eylem başına `_journal_done` + `_remember` (`action` olayı,
 //! 30 dk tekrar bastırma), doğrulama kuyruğu (`_register_outcomes`) ve `tick` olayı. Eylemin kendisini `apply` kapanışı koşar.
-//! BİLİNÇLİ YOK: `ctx.recent` (bellek), `_defer_destructive`/`_requeue_waiting` (uzak/stop-respawn bağları C5b/C5c), `_audit_*`,
-//! günlük özet ve kart/iş yoklaması.
+//! `_defer_destructive`/`_requeue_waiting` (uygulama sonucu `code`) burada. BİLİNÇLİ YOK: `ctx.recent` (bellek), `_audit_*`.
 use crate::storewrite::{py_str, StoreWriter};
 use cops_state::Json;
 use cops_steward_core::compose::LogLine;
@@ -34,6 +33,8 @@ pub struct PostPlan {
     pub logs: Vec<LogLine>,
     pub dry: Vec<Action>,
     pub views: Vec<SessionView>,
+    /// planlamada kullanılan dünya (`project_key` için); yoksa proje anahtarı boş sayılır
+    pub world: Option<cops_steward_core::types::World>,
 }
 
 fn jv(v: &Value) -> Json {
@@ -176,6 +177,22 @@ pub fn finish(
         let res = apply(a);
         if JOURNAL_KINDS.contains(&a.kind.as_str()) {
             let _ = store.journal_done(&cops_steward_core::compose::journal_id(a));
+        }
+        let project = || {
+            plan.world
+                .as_ref()
+                .map(|w| w.project_key(&a.name))
+                .unwrap_or_default()
+        };
+        match res.get("code").and_then(Value::as_str) {
+            Some("destructive_budget") => {
+                store.defer_destructive(&a.kind, &a.name, &a.reason, &project(), now);
+            }
+            Some("waiting_for") => {
+                let _ =
+                    store.requeue_waiting(&a.kind, &a.name, &plan.state_before, &project(), now);
+            }
+            _ => {}
         }
         remember(store, a, &res, now);
         if cops_steward_core::consts_gen::VERIFY_KINDS.contains(&a.kind.as_str())

@@ -97,12 +97,17 @@ def case(name, now, actions, results, dry=(), logs=(), patch=None, views=(), mod
     for ev, f in logs:
         sw.log_event(ev, paths=None, **f)
     ctx = ws._ctx()
+    world = ws._world("default", sw.Config(mode=mode, **cfgd), None, ws._ownership_index())
     for a in dry:
         ws._remember_dry(a, ctx)
     verify = []
     for a, res in zip(actions, results):
         if a.kind in ws._JOURNAL_KINDS:
             ws._journal_done(None, ws._journal_id(a))
+        if isinstance(res, dict) and res.get("code") == "destructive_budget":
+            ws._defer_destructive(a, None, world)
+        if isinstance(res, dict) and res.get("code") == "waiting_for":
+            ws._requeue_waiting(a, before, world, None)
         ws._remember(a, res, ctx)
         if a.kind in sw.VERIFY_KINDS and isinstance(res, dict) and res.get("ok") and res.get("started") is not False:
             verify.append(sw.outcome_baseline(a.kind, a.name, list(views), now))
@@ -136,6 +141,13 @@ case("dry_kinds", T + 4100, [],
               A("directive", "p2", "d", text="uzun " * 80, question_id="qq")], views=V)
 case("journal_left_when_state_has_prior", T + 4200, [A("idea", "p2", "i2", text="baska")], [{"ok": True}],
      prime={"act_journal": [{"id": "zzz", "kind": "idea", "name": "p9", "reason": "", "payload": {}, "at": 1.0}]}, views=V)
+case("defer_destructive_and_waiting", T + 5000,
+     [A("respawn", "p1", "devir", ), A("stop", "p120261214", "STEWARD-DONE: bitti"), A("stop", "p2", "bosta"), A("start", "p2", "x"),
+      A("respawn", "p2", "devir2"), A("stop", "p120261215", "bosta2")],
+     [{"ok": False, "code": "destructive_budget", "error": "bütçe"}, {"ok": False, "code": "destructive_budget"},
+      {"ok": False, "code": "destructive_budget"}, {"ok": False, "code": "waiting_for"},
+      {"ok": False, "code": "waiting_for"}, {"ok": False, "code": "waiting_for"}], views=V,
+     prime={"ho_pending": {"p2": 1.0, "p1": 5.0}, "ho_close": {"p2": "x"}, "ho_pause": {"p2": "y"}})
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"cfg": cfgd, "seed": SEED, "seed_n": SEED_N, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases))
