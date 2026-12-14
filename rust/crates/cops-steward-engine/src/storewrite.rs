@@ -208,6 +208,11 @@ impl StoreWriter {
         self.mutate(|qs| store::mark_delivered(qs, id, now))
     }
 
+    /// py `mark_notified`: sorunun `notified_at`ı.
+    pub fn mark_notified(&self, id: &str, now: f64) -> Result<bool, String> {
+        self.mutate(|qs| store::mark_notified(qs, id, now))
+    }
+
     pub fn mark_undeliverable(&self, id: &str, why: &str, now: f64) -> Result<bool, String> {
         self.mutate(|qs| store::mark_undeliverable(qs, id, why, now))
     }
@@ -897,6 +902,48 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// `state[key] = value` (metin), kilit altında okuma-değiştir-yaz (py `maybe_*` işaretleri).
+    pub fn set_state_str(&self, key: &str, value: &str) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        st.insert(key.into(), Value::from(value));
+        self.save("state.json", &Value::Object(st))
+    }
+
+    /// Kimlik adı.
+    pub fn sid_str(&self) -> String {
+        self.sid.clone()
+    }
+
+    /// `state[key] = value` (kilit altında okuma-değiştir-yaz).
+    pub fn set_state_value(&self, key: &str, value: Value) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        st.insert(key.into(), value);
+        self.save("state.json", &Value::Object(st))
+    }
+
+    /// `state[key] = değerler` (kümeye birleşik, sıralı): py `sorted(set(state.get(key) or []) | set(add))`.
+    pub fn merge_state_set(&self, key: &str, add: &[String]) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let mut all: std::collections::BTreeSet<String> = st
+            .get(key)
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        all.extend(add.iter().cloned());
+        st.insert(
+            key.into(),
+            Value::Array(all.into_iter().map(Value::from).collect()),
+        );
+        self.save("state.json", &Value::Object(st))
+    }
+
     /// py `_register_outcomes`: doğrulama kuyruğuna (`state.outcome_pending`) yaz.
     pub fn register_outcomes(&self, recs: &[Map<String, Value>]) -> Result<(), String> {
         if recs.is_empty() {
@@ -1018,6 +1065,41 @@ impl StoreWriter {
         Ok(rec)
     }
 
+    /// py `steward_jobs.update_records`: `{(servis, str(id)): alan güncellemesi}`; kilit altında yeniden okur, artık olmayan kayıt atlanır.
+    /// Dönen: güncellenen kayıt sayısı.
+    pub fn update_jobs(&self, updates: &[JobUpdate]) -> Result<usize, String> {
+        if updates.is_empty() {
+            return Ok(0);
+        }
+        let _l = self.lock()?;
+        let mut jobs: Vec<Map<String, Value>> = self.reader.jobs(&self.sid)?;
+        let mut n = 0;
+        for j in jobs.iter_mut() {
+            let svc = py_str(j.get("service").unwrap_or(&Value::Null));
+            let id = py_str(j.get("id").unwrap_or(&Value::Null));
+            // Python sözlüğü: aynı anahtar son güncellemeyi tutar
+            if let Some((_, u)) = updates
+                .iter()
+                .rev()
+                .find(|((s, i), _)| *s == svc && *i == id)
+            {
+                if !u.is_empty() {
+                    for (k, v) in u {
+                        j.insert(k.clone(), v.clone());
+                    }
+                    n += 1;
+                }
+            }
+        }
+        if n > 0 {
+            self.save(
+                "jobs.json",
+                &Value::Array(jobs.into_iter().map(Value::Object).collect()),
+            )?;
+        }
+        Ok(n)
+    }
+
     /// `steward_jobs.mark_attempt`: yeni sayaç (iş yoksa 0).
     pub fn job_mark_attempt(&self, jid: &Value, svc: &str) -> Result<i64, String> {
         let _l = self.lock()?;
@@ -1061,6 +1143,9 @@ fn truthy(v: &Value) -> bool {
         Value::Object(o) => !o.is_empty(),
     }
 }
+
+/// `((servis, str(id)), alan güncellemesi)`.
+pub type JobUpdate = ((String, String), Map<String, Value>);
 
 /// py `tail_log(n)`: son `n` satırın nesne kayıtları; bozuk (UTF-8/JSON/nesne olmayan) satır atlanır, okunamayan dosya boş.
 fn tail_log_events(path: &Path, n: usize) -> Vec<Map<String, Value>> {

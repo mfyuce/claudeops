@@ -1,6 +1,5 @@
 //! C8d dilim 6: [`Effects`] gerçek uygulaması (`RealEffects`). Bağlanan: kimlik deposu (soru/fikir/proje/state/iş sayacı, [`StoreWriter`]),
-//! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C2 tmux,
-//! C5b/C5c start/stop, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
+//! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C5b/C5c start/stop; tmux OKUMA bağı dilim 24: `with_local`, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
 //! başarısız, kapılar reddeder, sorgular "yok/boş" der; her biri [`UNBOUND`] listesinde. Anahtar KAPALI: canlı çağıran yok.
 use crate::apply::{AnswerQ, Effects, QuestionRec, QuestionReq, SentMark};
 use crate::jobport::{self, JobSubmit, KindsCache, Varaka};
@@ -16,18 +15,9 @@ use std::path::{Path, PathBuf};
 
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
 pub const UNBOUND: &[&str] = &[
-    "local_tmux_session",
-    "dialog_refusal",
-    "box_has_typed_input",
-    "send",
-    "send_fail_result",
     "give_directive",
-    "locate_host",
-    "remote_denied",
-    "remote_nudge",
     "run_tour",
     "brain_restart_for_stuck_input",
-    "target_denied",
     "auto_detail",
 ];
 
@@ -62,6 +52,12 @@ pub struct RealEffects {
     detail_runner: crate::question_detail::Runner,
     /// test: üretimi çağıran iş parçacığında yap.
     detail_sync: bool,
+    /// yerel oturum/pane okuma bağı (yoksa üç okuma yöntemi güvenli tarafa: yok/`false`/`None`)
+    local: Option<Box<dyn crate::localsess::Local>>,
+    /// kimlik/uzak kapıları (`_target`, `_remote_denied`, `_locate`); yoksa üçü güvenli tarafa (yerel/RED)
+    gate: Option<crate::gate::GateOwned>,
+    /// uzak host G/Ç bağı (dilim 27; gerçek HTTP bağı copsd vekilinde: yoksa uzak yöntemler RED)
+    remote: Option<Box<dyn crate::remotesess::RemoteIo>>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -105,7 +101,45 @@ impl RealEffects {
             act: false,
             detail_runner: std::sync::Arc::new(crate::question_detail::claude_runner),
             detail_sync: false,
+            local: None,
+            gate: None,
+            remote: None,
         }
+    }
+
+    /// Uzak host G/Ç bağı.
+    pub fn with_remote(mut self, r: Box<dyn crate::remotesess::RemoteIo>) -> RealEffects {
+        self.remote = Some(r);
+        self
+    }
+
+    /// Kimlik/uzak kapı bağı (dilim 26).
+    pub fn with_gate(mut self, g: crate::gate::GateOwned) -> RealEffects {
+        self.gate = Some(g);
+        self
+    }
+
+    fn gate_call(&mut self, name: &str, kind: &str, host: Option<&str>) -> Option<Option<Value>> {
+        let now = (self.clock)();
+        let g = self.gate.as_ref()?;
+        let denied = g.with_env(&self.projects, now, |env| {
+            crate::gate::target(env, name, "engine", kind, host)
+        });
+        let sid = self.sid.clone();
+        Some(denied.map(|d| {
+            if let Some((ev, f)) = d.event {
+                let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+                // py: `paths=sid` (kimliğin KENDİ günlüğü)
+                StoreWriter::new(&self.dir, &sid).log(&ev, f, now);
+            }
+            d.result
+        }))
+    }
+
+    /// Yerel oturum/tmux okuma bağı (`LiveFacts` ya da test sahtesi).
+    pub fn with_local(mut self, l: Box<dyn crate::localsess::Local>) -> RealEffects {
+        self.local = Some(l);
+        self
     }
 
     /// Detay çalıştırıcısını değiştir (test: sahte, eşzamanlı).
@@ -329,20 +363,94 @@ impl Effects for RealEffects {
             );
         }
     }
-    fn local_tmux_session(&mut self, _name: &str) -> bool {
-        false
+    fn local_tmux_session(&mut self, name: &str) -> bool {
+        match self.local.as_mut() {
+            Some(l) => crate::localsess::local_tmux_session(l.as_mut(), name),
+            None => false,
+        }
     }
-    fn dialog_refusal(&mut self, _name: &str) -> Option<Value> {
-        None
+    fn dialog_refusal(&mut self, name: &str) -> Option<Value> {
+        let (reason, res) = crate::localsess::dialog_refusal(self.local.as_mut()?.as_mut(), name)?;
+        let now = (self.clock)();
+        self.w.log(
+            "send_refused_dialog",
+            vec![
+                ("name", Json::from(name)),
+                ("reason", Json::from(reason.as_str())),
+            ],
+            now,
+        );
+        Some(res)
     }
-    fn box_has_typed_input(&mut self, _name: &str) -> bool {
-        false
+    fn box_has_typed_input(&mut self, name: &str) -> bool {
+        match self.local.as_mut() {
+            Some(l) => crate::localsess::box_has_typed_input(l.as_mut(), name),
+            None => false,
+        }
     }
-    fn send(&mut self, _name: &str, _text: &str) -> bool {
-        false
+    fn send(&mut self, name: &str, text: &str) -> bool {
+        use cops_providers::Cli;
+        let now = (self.clock)();
+        let en = self.lang == "en";
+        let Some(l) = self.local.as_mut() else {
+            return false;
+        };
+        let Some(s) = l.session(name) else {
+            return false;
+        };
+        let cli = Cli::parse(&s.cli);
+        if !cli.has_conversation() {
+            return false;
+        }
+        let mut outs: Vec<crate::sendfx::Out> = vec![];
+        let mut go = true;
+        if s.cli == "claude" {
+            let pane = l.capture_plain(name).unwrap_or_default();
+            match crate::sendfx::classify(&pane) {
+                Some((kind, head)) => {
+                    let recovered = kind == "trust" && l.recover_trust(name);
+                    if recovered {
+                        crate::sendfx::clear_stuck(name);
+                    } else {
+                        outs.push(crate::sendfx::block_on_dialog(name, &kind, &head, now, en));
+                        outs.push(crate::sendfx::note_send_result(
+                            name,
+                            false,
+                            &format!("dialog:{kind}"),
+                            now,
+                            en,
+                        ));
+                        go = false;
+                    }
+                }
+                None => crate::sendfx::clear_stuck(name),
+            }
+        }
+        let mut ok = false;
+        if go {
+            let prepared = cli.prepare_input(text).into_owned();
+            ok = l.send_text(name, &prepared, cli.input_settle_delay());
+            outs.push(crate::sendfx::note_send_result(
+                name,
+                ok,
+                if ok { "" } else { "send failed" },
+                now,
+                en,
+            ));
+        }
+        for o in outs {
+            for (ev, f) in o.events {
+                let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+                self.w.log(&ev, f, now);
+            }
+            for t in o.notify {
+                Effects::notify(self, &t);
+            }
+        }
+        ok
     }
-    fn send_fail_result(&mut self, _name: &str) -> Value {
-        unbound("send")
+    fn send_fail_result(&mut self, name: &str) -> Value {
+        crate::sendfx::fail_result(name)
     }
     fn add_question_ex(&mut self, req: &QuestionReq) -> (QuestionRec, String) {
         let now = (self.clock)();
@@ -644,14 +752,41 @@ impl Effects for RealEffects {
             .lesson_mark_done(id, status, note, session, now)
             .unwrap_or(false)
     }
-    fn locate_host(&mut self, _name: &str) -> String {
-        String::new()
+    fn locate_host(&mut self, name: &str) -> String {
+        match &self.gate {
+            Some(g) => crate::gate::locate(name, &self.projects, &g.world),
+            None => String::new(),
+        }
     }
-    fn remote_denied(&mut self, _name: &str, _kind: &str, _host: &str) -> Option<Value> {
-        Some(unbound("remote"))
+    fn remote_denied(&mut self, name: &str, kind: &str, host: &str) -> Option<Value> {
+        match self.gate_call(name, kind, Some(host)) {
+            Some(d) => d,
+            None => Some(unbound("remote")),
+        }
     }
-    fn remote_nudge(&mut self, _action: &cops_steward_core::types::Action, _host: &str) -> Value {
-        unbound("remote_nudge")
+    fn remote_nudge(&mut self, action: &cops_steward_core::types::Action, host: &str) -> Value {
+        let now = (self.clock)();
+        let (Some(io), Some(g)) = (self.remote.as_mut(), self.gate.as_ref()) else {
+            return unbound("remote_nudge");
+        };
+        let pl = &action.payload;
+        let (res, events) = crate::remotesess::remote_nudge(
+            io.as_mut(),
+            &g.world,
+            &self.sid,
+            &action.name,
+            host,
+            pl.get("text").and_then(Value::as_str),
+            pl.get("confirm").is_some_and(|v| v.as_bool() == Some(true)),
+            pl.get("n").unwrap_or(&Value::Null),
+            &action.reason,
+            now,
+        );
+        for (ev, f) in events {
+            let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+            self.w.log(&ev, f, now);
+        }
+        res
     }
     fn project_exists(&mut self, name: &str) -> bool {
         self.projects.contains_key(name)
@@ -755,7 +890,10 @@ impl Effects for RealEffects {
     fn brain_restart_for_stuck_input(&mut self) -> Value {
         unbound("brain_restart")
     }
-    fn target_denied(&mut self, _name: &str, _kind: &str) -> Option<Value> {
-        Some(unbound("target"))
+    fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value> {
+        match self.gate_call(name, kind, None) {
+            Some(d) => d,
+            None => Some(unbound("target")),
+        }
     }
 }

@@ -58,6 +58,27 @@ impl HttpVaraka {
         self
     }
 
+    /// `GET <url><path>` -> (durum, gövde) (py `request_json`): ağ/zaman aşımı/5xx/401/403/3xx `Err((tür, ileti))`; 2xx/4xx gövdesi JSON
+    /// (değilse `{}`). Servis kaydı/URL/token yoksa `config`.
+    pub fn get_json(
+        &self,
+        service: &str,
+        path: &str,
+    ) -> Result<(u16, Value), (&'static str, String)> {
+        let rec = self
+            .record(service)
+            .ok_or(("config", "servis kaydında url yok".to_string()))?;
+        let mut t = rec
+            .get("url")
+            .and_then(Value::as_str)
+            .and_then(split_url)
+            .ok_or(("config", "servis kaydında url yok".to_string()))?;
+        t.cfg = self.tls_config();
+        let tok = token(&rec).ok_or(("config", "token dosyası okunamadı".to_string()))?;
+        let full = format!("{}{path}", t.prefix);
+        request("GET", &t, &full, &tok, None, &[], TIMEOUT)
+    }
+
     fn tls_config(&self) -> Option<Arc<rustls::ClientConfig>> {
         self.tls
             .get_or_init(|| {

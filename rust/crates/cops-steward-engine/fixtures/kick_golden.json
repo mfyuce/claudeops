@@ -1,0 +1,418 @@
+{
+ "cases": [
+  {
+   "name": "no_pending_pops",
+   "now": 1700000000.0,
+   "jobs": [
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": false
+  },
+  {
+   "name": "first_kick",
+   "now": 1700000001.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  },
+  {
+   "name": "within_gap",
+   "now": 1700000005.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": false
+  },
+  {
+   "name": "second_kick",
+   "now": 1700000020.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  },
+  {
+   "name": "kick_3",
+   "now": 1700000040.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  },
+  {
+   "name": "kick_4",
+   "now": 1700000060.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  },
+  {
+   "name": "kick_5",
+   "now": 1700000080.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  },
+  {
+   "name": "kick_6",
+   "now": 1700000100.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  },
+  {
+   "name": "cap_reached_all",
+   "now": 1700000200.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": false
+  },
+  {
+   "name": "new_job_resets_for_it",
+   "now": 1700000220.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    },
+    {
+     "id": 3,
+     "service": "varaka",
+     "project": "p2",
+     "kind": "embed",
+     "state": "awaiting_approval",
+     "requester": "p2"
+    },
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    },
+    {
+     "id": 2,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "failed",
+     "delivered": false,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  },
+  {
+   "name": "observe_never",
+   "now": 1700000400.0,
+   "jobs": [
+    {
+     "id": 2,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "failed",
+     "delivered": false,
+     "requester": "p1"
+    }
+   ],
+   "mode": "observe",
+   "enabled": true,
+   "ret": false
+  },
+  {
+   "name": "disabled_never",
+   "now": 1700000401.0,
+   "jobs": [
+    {
+     "id": 2,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "failed",
+     "delivered": false,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": false,
+   "ret": false
+  },
+  {
+   "name": "empty_pending_clears_then_kicks_again",
+   "now": 1700000500.0,
+   "jobs": [
+    {
+     "id": 4,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": true,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": false
+  },
+  {
+   "name": "after_clear_counts_restart",
+   "now": 1700000520.0,
+   "jobs": [
+    {
+     "id": 1,
+     "service": "varaka",
+     "project": "p1",
+     "kind": "embed",
+     "state": "done",
+     "delivered": false,
+     "requester": "p1"
+    }
+   ],
+   "mode": "act",
+   "enabled": true,
+   "ret": true
+  }
+ ]
+}

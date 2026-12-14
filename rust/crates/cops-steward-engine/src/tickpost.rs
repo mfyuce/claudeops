@@ -35,6 +35,10 @@ pub struct PostPlan {
     pub views: Vec<SessionView>,
     /// planlamada kullanılan dünya (`project_key` için); yoksa proje anahtarı boş sayılır
     pub world: Option<cops_steward_core::types::World>,
+    /// `_audit_upper_main` girdileri (yoksa denetim atlanır)
+    pub projects: indexmap::IndexMap<String, cops_steward_core::types::Project>,
+    pub cfg: Option<cops_steward_core::types::Config>,
+    pub main_default: String,
 }
 
 fn jv(v: &Value) -> Json {
@@ -46,6 +50,31 @@ type FailKey = (String, String, String, String);
 fn fail_logged() -> &'static Mutex<HashMap<FailKey, f64>> {
     static M: OnceLock<Mutex<HashMap<FailKey, f64>>> = OnceLock::new();
     M.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+/// py `StewardContext.recent`: kimlik başına son [`RECENT_ACTIONS`] eylem kaydı (bellekte; panel "son eylemler"). En yeni başta.
+pub const RECENT_ACTIONS: usize = 12;
+
+fn recents() -> &'static Mutex<HashMap<String, Vec<Value>>> {
+    static M: OnceLock<Mutex<HashMap<String, Vec<Value>>>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(HashMap::new()))
+}
+
+fn recent_push(root: &str, entry: Value) {
+    let mut m = recents().lock().unwrap_or_else(|e| e.into_inner());
+    let v = m.entry(root.to_string()).or_default();
+    v.insert(0, entry);
+    v.truncate(RECENT_ACTIONS);
+}
+
+/// Kimliğin (kök yolu) son eylem kayıtları, en yeni başta.
+pub fn recent_of(store: &StoreWriter) -> Vec<Value> {
+    recents()
+        .lock()
+        .unwrap_or_else(|e| e.into_inner())
+        .get(&store.root_str())
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn truthy(v: &Value) -> bool {
@@ -96,6 +125,10 @@ pub fn log_dry(store: &StoreWriter, a: &Action, now: f64) {
         f.push(("job_id", jv(j)));
     }
     store.log(&format!("would:{}", a.kind), f, now);
+    recent_push(
+        &store.root_str(),
+        serde_json::json!({"ts": now, "kind": a.kind, "name": a.name, "reason": a.reason, "ok": true, "dry": true, "detail": detail}),
+    );
 }
 
 /// py `_remember` günlük yarısı (`action` olayı; aynı başarısız eylem + neden 30 dk'da bir).
@@ -139,6 +172,11 @@ pub fn remember(store: &StoreWriter, a: &Action, res: &Value, now: f64) {
         f.push(("host", Json::from(host.as_str())));
     }
     store.log("action", f, now);
+    let mut e = serde_json::json!({"ts": now, "kind": a.kind, "name": a.name, "reason": a.reason, "ok": ok, "detail": detail});
+    if !host.is_empty() {
+        e["host"] = Value::from(host.as_str());
+    }
+    recent_push(&store.root_str(), e);
 }
 
 /// Sonuç: (uygulanan eylem sayısı, `tick` olayına yazılan hata).
@@ -209,6 +247,21 @@ pub fn finish(
         applied.push((a.clone(), res));
     }
     let _ = store.register_outcomes(&verify);
+    if let (Some(cfg), Some(world)) = (&plan.cfg, &plan.world) {
+        if cfg.enabled {
+            crate::audit::audit_upper_main(
+                store,
+                &crate::audit::UpperIn {
+                    cfg,
+                    views: &plan.views,
+                    projects: &plan.projects,
+                    world,
+                    main_default: &plan.main_default,
+                },
+                now,
+            );
+        }
+    }
     store.log(
         "tick",
         tick_fields(trigger, mode, applied.len(), plan.dry.len(), ""),

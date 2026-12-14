@@ -209,3 +209,47 @@ impl LiveFacts {
         f
     }
 }
+
+impl crate::localsess::Local for LiveFacts {
+    fn session(&mut self, name: &str) -> Option<crate::localsess::LocalSess> {
+        find_sessions(&self.cfg, CpuMode::Skip)
+            .sessions
+            .into_iter()
+            .find(|s| s.name == name)
+            .map(|s| crate::localsess::LocalSess {
+                name: s.name,
+                cli: s.cli,
+                cwd: s.cwd,
+                sid: s.sid,
+                pid: s.pid,
+            })
+    }
+    fn tmux_backed(&mut self, pid: u32) -> bool {
+        self.tmux.is_tmux_backed(pid)
+    }
+    fn pane_ansi(&mut self, name: &str) -> Option<String> {
+        self.tmux.snapshot(name).ok().map(|s| s.text)
+    }
+    fn capture_plain(&mut self, name: &str) -> Option<String> {
+        self.tmux.capture_plain(name, 2000).ok()
+    }
+    fn send_text(&mut self, name: &str, text: &str, settle_secs: f64) -> bool {
+        self.tmux
+            .send_text(
+                name,
+                text,
+                std::time::Duration::from_secs_f64(settle_secs),
+                cops_tmux::MaskGuard::RefuseMasked,
+            )
+            .is_ok()
+    }
+    fn open_dialog_reason(&mut self, s: &crate::localsess::LocalSess) -> String {
+        cops_procscan::owner_dialog::open_dialog_reason(
+            &self.cfg,
+            &s.cli,
+            &s.cwd,
+            s.sid.as_deref(),
+            s.pid,
+        )
+    }
+}

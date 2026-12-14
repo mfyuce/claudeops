@@ -11,6 +11,10 @@ use crate::shadowdb::{ShadowDb, ShadowRow};
 use crate::storewrite::StoreWriter;
 use crate::tickpost::finish;
 use crate::tickprep::{rand_hex, run_pre_steps};
+use crate::ticktail::{
+    maybe_daily_summary, maybe_dry_ask, maybe_pending_digest, orphan_summary, TailCfg,
+    LOG_MAX_BYTES,
+};
 use cops_state::Json;
 use cops_steward_core::types::Action;
 use serde_json::{json, Value};
@@ -23,6 +27,8 @@ pub struct TickReport {
     pub state: String,
     pub forced_observe: bool,
     pub results: Vec<Value>,
+    /// `_kick_delivery`: iletilecek iş var, zamanlı tick beklenmeden bir ara tick koşturulmalı (çağıran yapar).
+    pub kick: bool,
 }
 
 /// Bir tur. `fx` ve `apply_on` birlikte verilmedikçe hiçbir eylem uygulanmaz (gölge).
@@ -55,6 +61,7 @@ pub fn live_tick(
         state: state.to_string(),
         forced_observe: forced,
         results,
+        kick: false,
     };
     if !owner.holds(sid) {
         return (row, mk("shadow", false, vec![]));
@@ -109,10 +116,69 @@ pub fn live_tick(
     if !fin.error.is_empty() {
         return (row, mk("error", false, vec![]));
     }
+    // py `if cfg.enabled:` kuyruğu: günlük özet, bekleyen soru özeti (hata tick'i düşürmez)
+    if let Some(tail) = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .filter(|c| c.enabled)
+    {
+        let tc = TailCfg {
+            sid,
+            lang: &tail.lang,
+            summary_hour: tail.summary_hour,
+            wake_gate: &tail.wake_gate,
+            keepwarm: &tail.keepwarm,
+            log_max_bytes: LOG_MAX_BYTES,
+        };
+        let orphans = orphan_summary(reader.state_root());
+        let mut notify = |t: &str| fx.notify(t);
+        crate::audit::audit_fable_rule(&store, crate::audit::usage_summary(now).as_ref(), now);
+        maybe_daily_summary(&store, &tc, now, orphans.as_ref(), &mut notify);
+        let mut hex = |k: usize| crate::tickprep::rand_hex(k);
+        maybe_dry_ask(&store, &tc, now, &mut hex, &mut notify);
+        maybe_pending_digest(&store, &tc, now, &mut notify);
+    }
+    // py `jobs_tick(cfg)`: açık varaka işlerini yokla + onay bildirimi (cfg.enabled'dan bağımsız)
+    {
+        let services = crate::jobpoll::service_names(
+            &reader.state_root().join("steward").join("services.json"),
+        );
+        let projects = reader.projects(sid).unwrap_or_default();
+        let host_of = |p: &str| projects.get(p).map(|x| x.host.clone()).unwrap_or_default();
+        let mut http = crate::varaka_http::HttpVaraka::new(reader.state_root());
+        let mut bo = crate::jobpoll::process_backoff()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        crate::jobpoll::jobs_tick(
+            &store,
+            sid,
+            &services,
+            &mut http,
+            &mut bo,
+            now,
+            false,
+            &host_of,
+            &mut |t| fx.notify(t),
+        );
+    }
+    // py `_kick_delivery` kararı (ara tick'i çağıran koşturur)
+    let kick = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .is_some_and(|c| {
+            let mut k = crate::jobpoll::process_kicks()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            crate::jobpoll::kick_delivery(&store, sid, &c.mode, c.enabled, &mut k, now)
+        });
     let results: Vec<Value> = fin
         .applied
         .iter()
         .map(|(a, r)| json!({"kind": a.kind, "name": a.name, "result": r}))
         .collect();
-    (row, mk("applied", false, results))
+    let mut rep = mk("applied", false, results);
+    rep.kick = kick;
+    (row, rep)
 }

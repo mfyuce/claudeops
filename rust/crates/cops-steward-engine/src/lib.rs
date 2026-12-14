@@ -5,25 +5,32 @@
 //! Hiçbir eylem uygulanmaz: tmux, süreç açma, ağ yazımı ve `cops-state` yazıcıları bu crate'te YOKTUR. Henüz bağlanmamış
 //! girdiler her satırın `gaps` listesinde adıyla durur (karşılaştırma raporu bunları ayrı sınıflar).
 pub mod apply;
+pub mod audit;
 pub mod closectx;
 pub mod compare;
 pub mod convert;
 pub mod engine;
 pub mod extras;
 pub mod facts;
+pub mod gate;
 pub mod httpface;
+pub mod jobpoll;
 pub mod jobport;
 pub mod live;
+pub mod localsess;
 pub mod ntfy;
 pub mod question_detail;
 pub mod reader;
+pub mod remotesess;
 pub mod realfx;
 pub mod remote;
+pub mod sendfx;
 pub mod shadow;
 pub mod shadowdb;
 pub mod storewrite;
 pub mod tickloop;
 pub mod tickpost;
+pub mod ticktail;
 pub mod tickprep;
 pub mod todofs;
 pub mod varaka_http;

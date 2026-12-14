@@ -59,6 +59,9 @@ fn post_steps_match_python() {
             dry: actions(&c["dry"]),
             views: serde_json::from_value::<Vec<SessionView>>(c["views"].clone()).unwrap(),
             world: Some(world.clone()),
+            projects: Default::default(),
+            cfg: None, // denetim ayrı parite (audit_parity)
+            main_default: String::new(),
         };
         let mut i = 0;
         let fin = finish(
@@ -75,6 +78,8 @@ fn post_steps_match_python() {
         );
         assert_eq!(fin.error, "", "{name}");
         assert_eq!(fin.applied.len(), acts.len(), "{name}");
+        let have_recent = Value::Array(cops_steward_engine::tickpost::recent_of(&store));
+        assert_eq!(have_recent, c["recent"], "{name}: recent");
         for (f, want) in c["files"].as_object().unwrap() {
             let got = std::fs::read_to_string(d.join("steward").join(f)).unwrap_or_default();
             assert_eq!(&got, want.as_str().unwrap(), "{name}: {f}");
