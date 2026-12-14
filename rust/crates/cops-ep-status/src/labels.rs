@@ -108,8 +108,10 @@ pub fn label_key<'a>(name: &'a str, blueprint: Option<&'a str>) -> &'a str {
     }
 }
 
-/// `attach(rows)`: her satır nesnesine `labels` ve `label_key` ekler. Dize olmayan `blueprint` yok sayılır (kayıt
-/// defteri bozuksa Python o değeri anahtar yapar; bkz. belge).
+/// `attach(rows)`: her satır nesnesine `labels` ve `label_key` ekler. Python `key_for` doğru (truthy) bir `blueprint`i
+/// türüne bakmadan anahtar yapar: dize olmayan doğru skaler (sayı/true) `label_key`e AYNEN yazılır, `labels` boş kalır
+/// (atama anahtarları hep dize). Doğru liste/nesne Python'da `TypeError` (unhashable) verir: Rust'ta tanımsız davranış,
+/// blueprint yok sayılır. Dize olmayan doğru `name` de Python'da `TypeError`dır (Rust: boş ad).
 pub fn attach_labels(docs: &StateDocs, rows: &mut [Json]) {
     let assign = assign(docs);
     for row in rows {
@@ -117,14 +119,26 @@ pub fn attach_labels(docs: &StateDocs, rows: &mut [Json]) {
             continue;
         };
         let name = m.get("name").and_then(Json::as_str).unwrap_or("");
+        let foreign = m
+            .get("blueprint")
+            .filter(|b| {
+                b.as_str().is_none() && b.truthy() && !matches!(b, Json::Array(_) | Json::Object(_))
+            })
+            .cloned();
         let blueprint = m.get("blueprint").and_then(Json::as_str);
-        let key = label_key(name, blueprint).to_string();
-        let labels = assign
-            .get(&key)
-            .cloned()
-            .unwrap_or_else(|| Json::Array(Vec::new()));
+        let (key, labels) = match foreign {
+            Some(k) => (k, Json::Array(Vec::new())),
+            None => {
+                let k = label_key(name, blueprint).to_string();
+                let l = assign
+                    .get(&k)
+                    .cloned()
+                    .unwrap_or_else(|| Json::Array(Vec::new()));
+                (Json::from(k), l)
+            }
+        };
         m.insert("labels".into(), labels);
-        m.insert("label_key".into(), key.into());
+        m.insert("label_key".into(), key);
     }
 }
 
