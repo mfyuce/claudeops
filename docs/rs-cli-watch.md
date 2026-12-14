@@ -37,3 +37,10 @@ Python GERÇEK işlevleri; `char_width` TÜM kod noktalarında karşılaştırı
 (`tests/gen_watch_unitab.py` > `src/watch/unitab.rs`, Unicode 13.0: oracle python3 sürümü değişirse yeniden üret, test kırılır).
 Bilinçli sınırlar: `classify_frame` dize olmayan `error` için JSON metni; `py_repr` yalnız ASCII/C1 kaçışları.
 Kalan: `KeyParser/Keys`, `Screen/Viewer`, taşıyıcılar (WS/REST), `InputController`, `ContextClient`, `watch_loop`, `run/run_once`.
+
+## Dilim 3 (16 Ara): girdi yardımcıları (`watch/keys.rs`)
+`KeyParser` (+`Tok::Key|Paste`, bracketed paste durumu, `PASTE_STALE_SECONDS`, `PASTE_MAX_CHARS` aşımı bütünüyle atılır),
+`wants_quit/wants_dismiss`, `one_line`, `drop_last_char/word`, `tail_fit`. Parite `tests/watch_keys_parity.rs`
+(+ `py_watch_keys_oracle.py`): Python GERÇEK işlevleri; 12 ayrıştırıcı senaryosu (çok okumaya yayılan yapıştırma, bayat yapıştırma,
+1 MiB aşımı, ESC tek başına) + yardımcı örnekleri. Mutasyon (bayat süre eşiği) testi kırdı.
+Kalan: `Keys` (ham terminal/tty), `Screen/Viewer`, WS/REST taşıyıcıları, `InputController`, `ContextClient`, `watch_loop`, `run/run_once`.
