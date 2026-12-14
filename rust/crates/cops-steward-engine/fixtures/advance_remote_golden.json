@@ -1,0 +1,406 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"yuhem\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+ },
+ "cases": [
+  {
+   "name": "local_only",
+   "now": 1700000000.0,
+   "findings": {
+    "f1": {
+     "project": "p1",
+     "state": "exported",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": "<ROOT>/p1/TODO.md"
+    }
+   },
+   "sessions_by_host": {},
+   "gets": {},
+   "remote_actions": true,
+   "res": [
+    {
+     "id": "f1",
+     "project": "p1",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "<ROOT>/p1/TODO.md",
+     "todo": "open"
+    }
+   ],
+   "gets_log": []
+  },
+  {
+   "name": "remote_open_tracked_missing_done",
+   "now": 1700000001.0,
+   "findings": {
+    "r1": {
+     "project": "p3",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    },
+    "r2": {
+     "project": "p3",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    },
+    "r3": {
+     "project": "p3",
+     "state": "exported",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    },
+    "r4": {
+     "project": "p4",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    },
+    "r5": {
+     "project": "p3",
+     "state": "new",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    }
+   },
+   "sessions_by_host": {
+    "ulak_31": [
+     {
+      "name": "p320261214",
+      "running": true,
+      "cwd": "/srv/p3",
+      "tmux": true,
+      "cli": "claude"
+     }
+    ],
+    "yuhem": [
+     {
+      "name": "p420261214",
+      "running": true,
+      "cwd": "/srv/p4",
+      "tmux": true,
+      "cli": "claude"
+     }
+    ]
+   },
+   "gets": {
+    "p320261214": [
+     {
+      "ok": true,
+      "text": "# TODO\n- [ ] (review r1) a\n- [x] (review r2) b\n"
+     },
+     200
+    ],
+    "p420261214": [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ]
+   },
+   "remote_actions": true,
+   "res": [
+    {
+     "id": "r1",
+     "project": "p3",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "open",
+     "remote": "ulak_31",
+     "body": "govde metni",
+     "body_omitted": false,
+     "remote_state": "tracked"
+    },
+    {
+     "id": "r2",
+     "project": "p3",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "done",
+     "remote": "ulak_31",
+     "body": "govde metni",
+     "body_omitted": false
+    },
+    {
+     "id": "r3",
+     "project": "p3",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "open",
+     "remote": "ulak_31",
+     "body": "govde metni",
+     "body_omitted": false,
+     "remote_state": "missing"
+    },
+    {
+     "id": "r4",
+     "project": "p4",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "open",
+     "remote": "yuhem",
+     "body": "govde metni",
+     "body_omitted": false,
+     "remote_state": "missing"
+    }
+   ],
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "yuhem",
+     "/api/files/read",
+     {
+      "name": "p420261214",
+      "path": "/srv/p4/TODO.md"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "remote_unreadable_gives_empty_state",
+   "now": 1700000002.0,
+   "findings": {
+    "r1": {
+     "project": "p3",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    }
+   },
+   "sessions_by_host": {
+    "ulak_31": [
+     {
+      "name": "p320261214",
+      "running": true,
+      "cwd": "/srv/p3",
+      "tmux": true,
+      "cli": "claude"
+     }
+    ]
+   },
+   "gets": {
+    "p320261214": [
+     {
+      "ok": false
+     },
+     500
+    ]
+   },
+   "remote_actions": true,
+   "res": [
+    {
+     "id": "r1",
+     "project": "p3",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "open",
+     "remote": "ulak_31",
+     "body": "govde metni",
+     "body_omitted": false
+    }
+   ],
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "remote_actions_off_no_read",
+   "now": 1700000003.0,
+   "findings": {
+    "r1": {
+     "project": "p3",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    }
+   },
+   "sessions_by_host": {
+    "ulak_31": [
+     {
+      "name": "p320261214",
+      "running": true,
+      "cwd": "/srv/p3",
+      "tmux": true,
+      "cli": "claude"
+     }
+    ]
+   },
+   "gets": {},
+   "remote_actions": false,
+   "res": [
+    {
+     "id": "r1",
+     "project": "p3",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "open",
+     "remote": "ulak_31",
+     "body": "govde metni",
+     "body_omitted": false
+    }
+   ],
+   "gets_log": []
+  },
+  {
+   "name": "remote_no_folder_no_read",
+   "now": 1700000004.0,
+   "findings": {
+    "r1": {
+     "project": "p3",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "govde metni",
+     "exported_to": ""
+    }
+   },
+   "sessions_by_host": {
+    "ulak_31": []
+   },
+   "gets": {},
+   "remote_actions": true,
+   "res": [
+    {
+     "id": "r1",
+     "project": "p3",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "open",
+     "remote": "ulak_31",
+     "body": "govde metni",
+     "body_omitted": false
+    }
+   ],
+   "gets_log": []
+  },
+  {
+   "name": "remote_sensitive_skipped_body_omitted",
+   "now": 1700000005.0,
+   "findings": {
+    "r1": {
+     "project": "p3",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "parola rotasyonu",
+     "body": "govde metni",
+     "exported_to": ""
+    },
+    "r2": {
+     "project": "p3",
+     "state": "approved",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "body": "api_key=abc",
+     "exported_to": ""
+    }
+   },
+   "sessions_by_host": {
+    "ulak_31": [
+     {
+      "name": "p320261214",
+      "running": true,
+      "cwd": "/srv/p3",
+      "tmux": true,
+      "cli": "claude"
+     }
+    ]
+   },
+   "gets": {
+    "p320261214": [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ]
+   },
+   "remote_actions": true,
+   "res": [
+    {
+     "id": "r2",
+     "project": "p3",
+     "severity": "P1",
+     "where": "yer",
+     "title": "baslik",
+     "file": "",
+     "todo": "open",
+     "remote": "ulak_31",
+     "body": "",
+     "body_omitted": true,
+     "remote_state": "missing"
+    }
+   ],
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ]
+  }
+ ]
+}

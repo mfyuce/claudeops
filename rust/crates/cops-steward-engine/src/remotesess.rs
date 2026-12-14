@@ -21,6 +21,20 @@ pub trait RemoteIo {
     fn rows(&mut self, host: &str) -> Option<Vec<Doc>>;
     /// `_remote.post(path, host, body, timeout)` ham sonucu: `(gövde, HTTP durumu)`; ağ hatası = `({ok:false,error:"<host> unreachable: ..."}, 0)`.
     fn post_raw(&mut self, host: &str, path: &str, body: &Value, timeout: f64) -> (Value, u16);
+    /// `_remote.status(host)` (poller önbelleği): taze DEĞİLSE (`_host_fresh` ve geri çekilmede değil) `None`. Ağa gitmez.
+    fn status_fresh(&mut self, _host: &str) -> Option<Doc> {
+        None
+    }
+    /// `_remote.get(path, host, params, timeout)` ham sonucu: `(gövde, HTTP durumu)`.
+    fn get_raw(
+        &mut self,
+        _host: &str,
+        _path: &str,
+        _params: &Value,
+        _timeout: f64,
+    ) -> (Value, u16) {
+        (Value::Null, 0)
+    }
     /// `rt.blocked(host)`: bu tick'te host'a ilk taşıma hatasından sonra kalan eylemler DENENMEZ.
     fn blocked(&mut self, _host: &str) -> bool {
         false
@@ -92,13 +106,13 @@ fn truthy(r: &Doc, k: &str) -> bool {
     r.get(k).is_some_and(cops_steward_core::pyc::truthy)
 }
 
-fn named_rows<'a>(rows: &'a [Doc], name: &str) -> Vec<&'a Doc> {
+pub(crate) fn named_rows<'a>(rows: &'a [Doc], name: &str) -> Vec<&'a Doc> {
     rows.iter()
         .filter(|r| r.get("name").and_then(Value::as_str) == Some(name) && truthy(r, "running"))
         .collect()
 }
 
-fn key_of(name: &str, host: &str, world: &World) -> String {
+pub(crate) fn key_of(name: &str, host: &str, world: &World) -> String {
     let (kind, key) = world.resolve(name);
     if kind == "project" && !key.is_empty() && world.host_of(&key) == host {
         key
@@ -107,7 +121,12 @@ fn key_of(name: &str, host: &str, world: &World) -> String {
     }
 }
 
-fn project_rows<'a>(rows: &'a [Doc], host: &str, key: &str, world: &World) -> Vec<&'a Doc> {
+pub(crate) fn project_rows<'a>(
+    rows: &'a [Doc],
+    host: &str,
+    key: &str,
+    world: &World,
+) -> Vec<&'a Doc> {
     let running: Vec<&Doc> = rows
         .iter()
         .filter(|r| {

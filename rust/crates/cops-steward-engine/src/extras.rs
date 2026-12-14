@@ -46,6 +46,9 @@ pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
     }
 }
 
+/// `remote_todo_of(proje, kimlik)`: uzak TODO satır durumu ("" = okunamadı).
+pub type RemoteTodoFn<'a> = &'a dyn Fn(&str, &str) -> String;
+
 /// py: `_advance_candidates`: yalnız `advance_findings` açık kimlikte.
 pub fn advance_candidates(
     reader: &Reader,
@@ -53,6 +56,7 @@ pub fn advance_candidates(
     reviewers: &[String],
     world: &World,
     cwd_of: CwdOf<'_>,
+    remote_todo: Option<RemoteTodoFn<'_>>,
 ) -> Vec<Doc> {
     if !cfg.advance_findings {
         return Vec::new();
@@ -66,12 +70,13 @@ pub fn advance_candidates(
     }
     let host_of = |n: &str| world.hosts.get(n).cloned().unwrap_or_default();
     let no_remote_todo = |_: &str, _: &str| String::new();
+    let remote_todo: RemoteTodoFn<'_> = remote_todo.unwrap_or(&no_remote_todo);
     let local_todo = |path: &str, cwd: &str, fid: &str| todo_status(path, cwd, fid);
     candidates(
         &data,
         cwd_of,
         Some(&host_of),
-        Some(&no_remote_todo),
+        Some(remote_todo),
         &local_todo,
     )
 }

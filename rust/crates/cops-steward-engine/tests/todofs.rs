@@ -190,7 +190,7 @@ fn lessons_and_advance_from_reviewer_dirs() {
         }
     };
     let world = cops_steward_core::types::World::default();
-    let adv = advance_candidates(&r, &cfg, &rv, &world, &cwd_of);
+    let adv = advance_candidates(&r, &cfg, &rv, &world, &cwd_of, None);
     assert_eq!(adv.len(), 1, "{adv:?}");
     assert_eq!(adv[0].get("todo").and_then(|v| v.as_str()), Some("open"));
     assert_eq!(
