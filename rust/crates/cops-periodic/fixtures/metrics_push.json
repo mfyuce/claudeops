@@ -1,0 +1,4982 @@
+{
+ "build": [
+  {
+   "name": "j",
+   "ms": 0.0,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.05,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.1
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.15,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.1
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.25,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.2
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.35,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.3
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.45,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.5
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.75,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.8
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1.25,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1.2
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1.75,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1.8
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 2.5,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 2.5
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 2.675,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 2.7
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.04,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": -0.04,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": {
+       "$f": "-0"
+      }
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": -0.05,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": -0.1
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": -0.25,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": -0.2
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": {
+    "$f": "-0"
+   },
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": {
+       "$f": "-0"
+      }
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1e-09,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 5e-324,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1e+22,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1e+22
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1e+23,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1e+23
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1e+300,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1e+300
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1.7976931348623157e+308,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1.7976931348623157e+308
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 123456789.98765433,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 123456790.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 4503599627370496.0,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 4503599627370496.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 9007199254740992.0,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 9007199254740992.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0.30000000000000004,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0.3
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 99.95,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 100.0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 99.94999999999999,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 99.9
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1234.5678,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1234.6
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1e+16,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1e+16
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1000000000000000.2,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1000000000000000.2
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": {
+    "$f": "nan"
+   },
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": {
+       "$f": "nan"
+      }
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": {
+    "$f": "inf"
+   },
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": {
+       "$f": "inf"
+      }
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": {
+    "$f": "-inf"
+   },
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": {
+       "$f": "-inf"
+      }
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 5,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 0,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": -3,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": -3
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": 1099511627776,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1099511627776
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": {
+    "$i": "1180591620717411303424"
+   },
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": {
+       "$i": "1180591620717411303424"
+      }
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": true,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": false,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.j",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.j",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.j",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "j",
+   "ms": null,
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "exc": "TypeError"
+   }
+  },
+  {
+   "name": "j",
+   "ms": "5",
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "exc": "TypeError"
+   }
+  },
+  {
+   "name": "j",
+   "ms": [
+    1
+   ],
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "exc": "TypeError"
+   }
+  },
+  {
+   "name": "j",
+   "ms": {
+    "a": 1
+   },
+   "res": {
+    "ok": true,
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "exc": "TypeError"
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {},
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": true
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": false
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": 0
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": "yes"
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": ""
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": null
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": []
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": [
+     0
+    ]
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": 0.0
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": 0.5
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": "0"
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "n": 1,
+    "f": 2.5,
+    "neg": -7,
+    "z": 0,
+    "big": {
+     "$i": "1180591620717411303424"
+    },
+    "nz": {
+     "$f": "-0"
+    }
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "f",
+      "ts": 1700000000.5,
+      "value": 2.5
+     },
+     {
+      "name": "job.job",
+      "key": "neg",
+      "ts": 1700000000.5,
+      "value": -7
+     },
+     {
+      "name": "job.job",
+      "key": "z",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "big",
+      "ts": 1700000000.5,
+      "value": {
+       "$i": "1180591620717411303424"
+      }
+     },
+     {
+      "name": "job.job",
+      "key": "nz",
+      "ts": 1700000000.5,
+      "value": {
+       "$f": "-0"
+      }
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "b": true,
+    "c": false,
+    "s": "x",
+    "l": [
+     1
+    ],
+    "d": {
+     "a": 1
+    },
+    "nul": null,
+    "i": 3
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "i",
+      "ts": 1700000000.5,
+      "value": 3
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "nan": {
+     "$f": "nan"
+    },
+    "inf": {
+     "$f": "inf"
+    },
+    "ninf": {
+     "$f": "-inf"
+    },
+    "ok_f": 1.5
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "ok_f",
+      "ts": 1700000000.5,
+      "value": 1.5
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk": 1,
+    "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü": 2,
+    "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé": 3,
+    "ééééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé": 4,
+    "": 5,
+    "a b": 6
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "kkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkkk",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "üüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüüü",
+      "ts": 1700000000.5,
+      "value": 2
+     },
+     {
+      "name": "job.job",
+      "key": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "ts": 1700000000.5,
+      "value": 3
+     },
+     {
+      "name": "job.job",
+      "key": "éééééééééééééééééééééééééééééééééééééééééééééééééééééééééééé",
+      "ts": 1700000000.5,
+      "value": 4
+     },
+     {
+      "name": "job.job",
+      "key": "",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.job",
+      "key": "a b",
+      "ts": 1700000000.5,
+      "value": 6
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "k00": 0,
+    "k01": 1,
+    "k02": 2,
+    "k03": 3,
+    "k04": 4,
+    "k05": 5,
+    "k06": 6,
+    "k07": 7,
+    "k08": 8,
+    "k09": 9,
+    "k10": 10
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k00",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k01",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "k02",
+      "ts": 1700000000.5,
+      "value": 2
+     },
+     {
+      "name": "job.job",
+      "key": "k03",
+      "ts": 1700000000.5,
+      "value": 3
+     },
+     {
+      "name": "job.job",
+      "key": "k04",
+      "ts": 1700000000.5,
+      "value": 4
+     },
+     {
+      "name": "job.job",
+      "key": "k05",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.job",
+      "key": "k06",
+      "ts": 1700000000.5,
+      "value": 6
+     },
+     {
+      "name": "job.job",
+      "key": "k07",
+      "ts": 1700000000.5,
+      "value": 7
+     },
+     {
+      "name": "job.job",
+      "key": "k08",
+      "ts": 1700000000.5,
+      "value": 8
+     },
+     {
+      "name": "job.job",
+      "key": "k09",
+      "ts": 1700000000.5,
+      "value": 9
+     },
+     {
+      "name": "job.job",
+      "key": "k10",
+      "ts": 1700000000.5,
+      "value": 10
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "k00": 0,
+    "k01": 1,
+    "k02": 2,
+    "k03": 3,
+    "k04": 4,
+    "k05": 5,
+    "k06": 6,
+    "k07": 7,
+    "k08": 8,
+    "k09": 9,
+    "k10": 10,
+    "k11": 11
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k00",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k01",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "k02",
+      "ts": 1700000000.5,
+      "value": 2
+     },
+     {
+      "name": "job.job",
+      "key": "k03",
+      "ts": 1700000000.5,
+      "value": 3
+     },
+     {
+      "name": "job.job",
+      "key": "k04",
+      "ts": 1700000000.5,
+      "value": 4
+     },
+     {
+      "name": "job.job",
+      "key": "k05",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.job",
+      "key": "k06",
+      "ts": 1700000000.5,
+      "value": 6
+     },
+     {
+      "name": "job.job",
+      "key": "k07",
+      "ts": 1700000000.5,
+      "value": 7
+     },
+     {
+      "name": "job.job",
+      "key": "k08",
+      "ts": 1700000000.5,
+      "value": 8
+     },
+     {
+      "name": "job.job",
+      "key": "k09",
+      "ts": 1700000000.5,
+      "value": 9
+     },
+     {
+      "name": "job.job",
+      "key": "k10",
+      "ts": 1700000000.5,
+      "value": 10
+     },
+     {
+      "name": "job.job",
+      "key": "k11",
+      "ts": 1700000000.5,
+      "value": 11
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "k00": 0,
+    "k01": 1,
+    "k02": 2,
+    "k03": 3,
+    "k04": 4,
+    "k05": 5,
+    "k06": 6,
+    "k07": 7,
+    "k08": 8,
+    "k09": 9,
+    "k10": 10,
+    "k11": 11,
+    "k12": 12
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k00",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k01",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "k02",
+      "ts": 1700000000.5,
+      "value": 2
+     },
+     {
+      "name": "job.job",
+      "key": "k03",
+      "ts": 1700000000.5,
+      "value": 3
+     },
+     {
+      "name": "job.job",
+      "key": "k04",
+      "ts": 1700000000.5,
+      "value": 4
+     },
+     {
+      "name": "job.job",
+      "key": "k05",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.job",
+      "key": "k06",
+      "ts": 1700000000.5,
+      "value": 6
+     },
+     {
+      "name": "job.job",
+      "key": "k07",
+      "ts": 1700000000.5,
+      "value": 7
+     },
+     {
+      "name": "job.job",
+      "key": "k08",
+      "ts": 1700000000.5,
+      "value": 8
+     },
+     {
+      "name": "job.job",
+      "key": "k09",
+      "ts": 1700000000.5,
+      "value": 9
+     },
+     {
+      "name": "job.job",
+      "key": "k10",
+      "ts": 1700000000.5,
+      "value": 10
+     },
+     {
+      "name": "job.job",
+      "key": "k11",
+      "ts": 1700000000.5,
+      "value": 11
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "k00": 0,
+    "k01": 1,
+    "k02": 2,
+    "k03": 3,
+    "k04": 4,
+    "k05": 5,
+    "k06": 6,
+    "k07": 7,
+    "k08": 8,
+    "k09": 9,
+    "k10": 10,
+    "k11": 11,
+    "k12": 12,
+    "k13": 13,
+    "k14": 14,
+    "k15": 15,
+    "k16": 16,
+    "k17": 17,
+    "k18": 18,
+    "k19": 19,
+    "k20": 20,
+    "k21": 21,
+    "k22": 22,
+    "k23": 23,
+    "k24": 24,
+    "k25": 25,
+    "k26": 26,
+    "k27": 27,
+    "k28": 28,
+    "k29": 29
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k00",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k01",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "k02",
+      "ts": 1700000000.5,
+      "value": 2
+     },
+     {
+      "name": "job.job",
+      "key": "k03",
+      "ts": 1700000000.5,
+      "value": 3
+     },
+     {
+      "name": "job.job",
+      "key": "k04",
+      "ts": 1700000000.5,
+      "value": 4
+     },
+     {
+      "name": "job.job",
+      "key": "k05",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.job",
+      "key": "k06",
+      "ts": 1700000000.5,
+      "value": 6
+     },
+     {
+      "name": "job.job",
+      "key": "k07",
+      "ts": 1700000000.5,
+      "value": 7
+     },
+     {
+      "name": "job.job",
+      "key": "k08",
+      "ts": 1700000000.5,
+      "value": 8
+     },
+     {
+      "name": "job.job",
+      "key": "k09",
+      "ts": 1700000000.5,
+      "value": 9
+     },
+     {
+      "name": "job.job",
+      "key": "k10",
+      "ts": 1700000000.5,
+      "value": 10
+     },
+     {
+      "name": "job.job",
+      "key": "k11",
+      "ts": 1700000000.5,
+      "value": 11
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "a": "x",
+    "k0": 0,
+    "ok": 1,
+    "k1": 1,
+    "b": null,
+    "m0": 0,
+    "m1": 1,
+    "m2": 2,
+    "m3": 3,
+    "m4": 4,
+    "m5": 5,
+    "m6": 6,
+    "m7": 7,
+    "m8": 8,
+    "m9": 9,
+    "m10": 10,
+    "m11": 11,
+    "m12": 12,
+    "m13": 13,
+    "m14": 14
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "k0",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "k1",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "m0",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "m1",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "m2",
+      "ts": 1700000000.5,
+      "value": 2
+     },
+     {
+      "name": "job.job",
+      "key": "m3",
+      "ts": 1700000000.5,
+      "value": 3
+     },
+     {
+      "name": "job.job",
+      "key": "m4",
+      "ts": 1700000000.5,
+      "value": 4
+     },
+     {
+      "name": "job.job",
+      "key": "m5",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.job",
+      "key": "m6",
+      "ts": 1700000000.5,
+      "value": 6
+     },
+     {
+      "name": "job.job",
+      "key": "m7",
+      "ts": 1700000000.5,
+      "value": 7
+     },
+     {
+      "name": "job.job",
+      "key": "m8",
+      "ts": 1700000000.5,
+      "value": 8
+     },
+     {
+      "name": "job.job",
+      "key": "m9",
+      "ts": 1700000000.5,
+      "value": 9
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "s0": "x",
+    "s1": "x",
+    "s2": "x",
+    "s3": "x",
+    "s4": "x",
+    "s5": "x",
+    "s6": "x",
+    "s7": "x",
+    "s8": "x",
+    "s9": "x",
+    "s10": "x",
+    "s11": "x",
+    "s12": "x",
+    "s13": "x",
+    "s14": "x",
+    "s15": "x",
+    "s16": "x",
+    "s17": "x",
+    "s18": "x",
+    "s19": "x",
+    "n": 1
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "n",
+      "ts": 1700000000.5,
+      "value": 1
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "ok": 1,
+    "k0": 0.0,
+    "k1": 1.0,
+    "k2": 2.0,
+    "k3": 3.0,
+    "k4": 4.0,
+    "k5": 5.0,
+    "k6": 6.0,
+    "k7": 7.0,
+    "k8": 8.0,
+    "k9": 9.0,
+    "k10": 10.0,
+    "k11": 11.0,
+    "k12": 12.0
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "k0",
+      "ts": 1700000000.5,
+      "value": 0.0
+     },
+     {
+      "name": "job.job",
+      "key": "k1",
+      "ts": 1700000000.5,
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "k2",
+      "ts": 1700000000.5,
+      "value": 2.0
+     },
+     {
+      "name": "job.job",
+      "key": "k3",
+      "ts": 1700000000.5,
+      "value": 3.0
+     },
+     {
+      "name": "job.job",
+      "key": "k4",
+      "ts": 1700000000.5,
+      "value": 4.0
+     },
+     {
+      "name": "job.job",
+      "key": "k5",
+      "ts": 1700000000.5,
+      "value": 5.0
+     },
+     {
+      "name": "job.job",
+      "key": "k6",
+      "ts": 1700000000.5,
+      "value": 6.0
+     },
+     {
+      "name": "job.job",
+      "key": "k7",
+      "ts": 1700000000.5,
+      "value": 7.0
+     },
+     {
+      "name": "job.job",
+      "key": "k8",
+      "ts": 1700000000.5,
+      "value": 8.0
+     },
+     {
+      "name": "job.job",
+      "key": "k9",
+      "ts": 1700000000.5,
+      "value": 9.0
+     },
+     {
+      "name": "job.job",
+      "key": "k10",
+      "ts": 1700000000.5,
+      "value": 10.0
+     },
+     {
+      "name": "job.job",
+      "key": "k11",
+      "ts": 1700000000.5,
+      "value": 11.0
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "a": 1e+300,
+    "b": 1e-300,
+    "c": 1.0,
+    "d": 1e+16,
+    "e": 123456789012345.0,
+    "f": 0.1,
+    "g": 1e+22,
+    "h": -1e-07
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "a",
+      "ts": 1700000000.5,
+      "value": 1e+300
+     },
+     {
+      "name": "job.job",
+      "key": "b",
+      "ts": 1700000000.5,
+      "value": 1e-300
+     },
+     {
+      "name": "job.job",
+      "key": "c",
+      "ts": 1700000000.5,
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "d",
+      "ts": 1700000000.5,
+      "value": 1e+16
+     },
+     {
+      "name": "job.job",
+      "key": "e",
+      "ts": 1700000000.5,
+      "value": 123456789012345.0
+     },
+     {
+      "name": "job.job",
+      "key": "f",
+      "ts": 1700000000.5,
+      "value": 0.1
+     },
+     {
+      "name": "job.job",
+      "key": "g",
+      "ts": 1700000000.5,
+      "value": 1e+22
+     },
+     {
+      "name": "job.job",
+      "key": "h",
+      "ts": 1700000000.5,
+      "value": -1e-07
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 12.34,
+   "res": {
+    "unicode": 1,
+    "emoji😀": 2,
+    "tab\t": 3,
+    "quote\"": 4,
+    "back\\": 5,
+    "nl\n": 6,
+    "del": 7,
+    "nul\u0000": 8,
+    " ": 9
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 12.3
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 0
+     },
+     {
+      "name": "job.job",
+      "key": "unicode",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "emoji😀",
+      "ts": 1700000000.5,
+      "value": 2
+     },
+     {
+      "name": "job.job",
+      "key": "tab\t",
+      "ts": 1700000000.5,
+      "value": 3
+     },
+     {
+      "name": "job.job",
+      "key": "quote\"",
+      "ts": 1700000000.5,
+      "value": 4
+     },
+     {
+      "name": "job.job",
+      "key": "back\\",
+      "ts": 1700000000.5,
+      "value": 5
+     },
+     {
+      "name": "job.job",
+      "key": "nl\n",
+      "ts": 1700000000.5,
+      "value": 6
+     },
+     {
+      "name": "job.job",
+      "key": "del",
+      "ts": 1700000000.5,
+      "value": 7
+     },
+     {
+      "name": "job.job",
+      "key": "nul\u0000",
+      "ts": 1700000000.5,
+      "value": 8
+     },
+     {
+      "name": "job.job",
+      "key": " ",
+      "ts": 1700000000.5,
+      "value": 9
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000.5,
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000.5,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "v",
+      "ts": 1700000000.5,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 0.0,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 0.0,
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 0.0,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "v",
+      "ts": 0.0,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1700000000,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1700000000,
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1700000000,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "v",
+      "ts": 1700000000,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": null,
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": null,
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": null,
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "v",
+      "ts": null,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": "t",
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": "t",
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": "t",
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "v",
+      "ts": "t",
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "job",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": {
+    "$f": "nan"
+   },
+   "want": {
+    "points": [
+     {
+      "name": "job.job",
+      "key": "ms",
+      "unit": "ms",
+      "ts": {
+       "$f": "nan"
+      },
+      "value": 1.0
+     },
+     {
+      "name": "job.job",
+      "key": "ok",
+      "unit": "bool",
+      "ts": {
+       "$f": "nan"
+      },
+      "value": 1
+     },
+     {
+      "name": "job.job",
+      "key": "v",
+      "ts": {
+       "$f": "nan"
+      },
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "x",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1.0,
+   "want": {
+    "points": [
+     {
+      "name": "job.x",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1.0,
+      "value": 1.0
+     },
+     {
+      "name": "job.x",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1.0,
+      "value": 1
+     },
+     {
+      "name": "job.x",
+      "key": "v",
+      "ts": 1.0,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "metrics_push",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1.0,
+   "want": {
+    "points": [
+     {
+      "name": "job.metrics_push",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1.0,
+      "value": 1.0
+     },
+     {
+      "name": "job.metrics_push",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1.0,
+      "value": 1
+     },
+     {
+      "name": "job.metrics_push",
+      "key": "v",
+      "ts": 1.0,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "ü",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1.0,
+   "want": {
+    "points": [
+     {
+      "name": "job.ü",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1.0,
+      "value": 1.0
+     },
+     {
+      "name": "job.ü",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1.0,
+      "value": 1
+     },
+     {
+      "name": "job.ü",
+      "key": "v",
+      "ts": 1.0,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "a.b",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1.0,
+   "want": {
+    "points": [
+     {
+      "name": "job.a.b",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1.0,
+      "value": 1.0
+     },
+     {
+      "name": "job.a.b",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1.0,
+      "value": 1
+     },
+     {
+      "name": "job.a.b",
+      "key": "v",
+      "ts": 1.0,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1.0,
+   "want": {
+    "points": [
+     {
+      "name": "job.",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1.0,
+      "value": 1.0
+     },
+     {
+      "name": "job.",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1.0,
+      "value": 1
+     },
+     {
+      "name": "job.",
+      "key": "v",
+      "ts": 1.0,
+      "value": 2
+     }
+    ]
+   }
+  },
+  {
+   "name": "q\"r",
+   "ms": 1.0,
+   "res": {
+    "ok": true,
+    "v": 2
+   },
+   "ts": 1.0,
+   "want": {
+    "points": [
+     {
+      "name": "job.q\"r",
+      "key": "ms",
+      "unit": "ms",
+      "ts": 1.0,
+      "value": 1.0
+     },
+     {
+      "name": "job.q\"r",
+      "key": "ok",
+      "unit": "bool",
+      "ts": 1.0,
+      "value": 1
+     },
+     {
+      "name": "job.q\"r",
+      "key": "v",
+      "ts": 1.0,
+      "value": 2
+     }
+    ]
+   }
+  }
+ ],
+ "push": [
+  {
+   "label": "no secret anywhere",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "env secret",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "tok-1",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "tok-1",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "env secret kept verbatim (no strip)",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "  tok 2 \n",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "  tok 2 \n",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file secret 0600",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "filetok\n",
+    "mode": 384
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "filetok",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file secret 0400",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "filetok",
+    "mode": 256
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "filetok",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file secret 0700",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "x1",
+    "mode": 448
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "x1",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file secret group readable refused",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "filetok",
+    "mode": 416
+   },
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "file secret world readable refused",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "filetok",
+    "mode": 420
+   },
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "file secret other 0604 refused",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "filetok",
+    "mode": 388
+   },
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "env beats bad file",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "e",
+   "file": {
+    "text": "f",
+    "mode": 420
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "e",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "env empty falls to file",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "",
+   "file": {
+    "text": " ftok \n",
+    "mode": 384
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "ftok",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file whitespace only",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": " \n\t ",
+    "mode": 384
+   },
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "file empty",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "",
+    "mode": 384
+   },
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "file crlf inner",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "a\r\nb\rc\n",
+    "mode": 384
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "a\nb\nc",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file unicode",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "﻿sçret ",
+    "mode": 384
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "﻿sçret",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file nbsp strip",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "text": "  tok ",
+    "mode": 384
+   },
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "tok",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "file invalid utf8",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "hex": "74fe6f6b",
+    "mode": 384
+   },
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "file latin1",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "file": {
+    "hex": "e7",
+    "mode": 384
+   },
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr '127.0.0.1:9000'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "127.0.0.1:9000",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 9000,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'host'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "host",
+   "want": {
+    "calls": [
+     {
+      "host": "host",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'host:'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "host:",
+   "want": {
+    "calls": [
+     {
+      "host": "host",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr ':80'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": ":80",
+   "want": {
+    "calls": [
+     {
+      "host": "",
+      "port": 80,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr ''",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "",
+   "want": {
+    "calls": [
+     {
+      "host": "",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'a:b:c'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "a:b:c",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:8_0'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:8_0",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 80,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h: 80 '",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h: 80 ",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 80,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h:+80'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:+80",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 80,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h:0x10'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:0x10",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:-5'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:-5",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": -5,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h:1.5'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:1.5",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:٨٠'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:٨٠",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 80,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr '[::1]:80'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "[::1]:80",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:  '",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:  ",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:0'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:0",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 0,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h:65536'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:65536",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 65536,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h:00080'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:00080",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 80,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h:1__0'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:1__0",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:_1'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:_1",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:1_'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:1_",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'localhost:8765'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "localhost:8765",
+   "want": {
+    "calls": [
+     {
+      "host": "localhost",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'h:80:90'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:80:90",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr '::1'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "::1",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:²'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:²",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "addr 'h:\\n80\\n'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "h:\n80\n",
+   "want": {
+    "calls": [
+     {
+      "host": "h",
+      "port": 80,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "addr 'ü:81'",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "addr": "ü:81",
+   "want": {
+    "calls": [
+     {
+      "host": "ü",
+      "port": 81,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "res not dict list",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": [
+    1,
+    2
+   ],
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 0}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "res not dict none",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": null,
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 0}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "res not dict str",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": "abc",
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 0}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "ms not number: no thread",
+   "name": "disk_clean",
+   "ms": "x",
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "ms None: no thread",
+   "name": "disk_clean",
+   "ms": null,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": []
+   }
+  },
+  {
+   "label": "ms bool",
+   "name": "disk_clean",
+   "ms": true,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "ms nan",
+   "name": "disk_clean",
+   "ms": {
+    "$f": "nan"
+   },
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": NaN}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000.5, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "nonascii body",
+   "name": "ü中😀",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "kéy": 1,
+    "q\"\\": 2
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.\\u00fc\\u4e2d\\ud83d\\ude00\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.\\u00fc\\u4e2d\\ud83d\\ude00\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.\\u00fc\\u4e2d\\ud83d\\ude00\", \"key\": \"k\\u00e9y\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.\\u00fc\\u4e2d\\ud83d\\ude00\", \"key\": \"q\\\"\\\\\", \"ts\": 1700000000.5, \"value\": 2}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "many fields",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "k0": 0.0,
+    "k1": 1.5,
+    "k2": 3.0,
+    "k3": 4.5,
+    "k4": 6.0,
+    "k5": 7.5,
+    "k6": 9.0,
+    "k7": 10.5,
+    "k8": 12.0,
+    "k9": 13.5,
+    "k10": 15.0,
+    "k11": 16.5,
+    "k12": 18.0,
+    "k13": 19.5,
+    "k14": 21.0,
+    "k15": 22.5,
+    "k16": 24.0,
+    "k17": 25.5,
+    "k18": 27.0,
+    "k19": 28.5
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"k0\", \"ts\": 1700000000.5, \"value\": 0.0}, {\"name\": \"job.disk_clean\", \"key\": \"k1\", \"ts\": 1700000000.5, \"value\": 1.5}, {\"name\": \"job.disk_clean\", \"key\": \"k2\", \"ts\": 1700000000.5, \"value\": 3.0}, {\"name\": \"job.disk_clean\", \"key\": \"k3\", \"ts\": 1700000000.5, \"value\": 4.5}, {\"name\": \"job.disk_clean\", \"key\": \"k4\", \"ts\": 1700000000.5, \"value\": 6.0}, {\"name\": \"job.disk_clean\", \"key\": \"k5\", \"ts\": 1700000000.5, \"value\": 7.5}, {\"name\": \"job.disk_clean\", \"key\": \"k6\", \"ts\": 1700000000.5, \"value\": 9.0}, {\"name\": \"job.disk_clean\", \"key\": \"k7\", \"ts\": 1700000000.5, \"value\": 10.5}, {\"name\": \"job.disk_clean\", \"key\": \"k8\", \"ts\": 1700000000.5, \"value\": 12.0}, {\"name\": \"job.disk_clean\", \"key\": \"k9\", \"ts\": 1700000000.5, \"value\": 13.5}, {\"name\": \"job.disk_clean\", \"key\": \"k10\", \"ts\": 1700000000.5, \"value\": 15.0}, {\"name\": \"job.disk_clean\", \"key\": \"k11\", \"ts\": 1700000000.5, \"value\": 16.5}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "int ts",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": 1700000000,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": 1700000000, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "none ts",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {
+    "ok": true,
+    "n": 3,
+    "label": "x"
+   },
+   "ts": null,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": null, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": null, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"n\", \"ts\": null, \"value\": 3}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "big ms and fields",
+   "name": "disk_clean",
+   "ms": 1e+300,
+   "res": {
+    "ok": 1,
+    "a": {
+     "$i": "1180591620717411303424"
+    },
+    "b": 1e+300,
+    "c": {
+     "$f": "-0"
+    },
+    "d": 1e+16,
+    "e": 1e-05,
+    "f": 123456789.0
+   },
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 1e+300}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 1}, {\"name\": \"job.disk_clean\", \"key\": \"a\", \"ts\": 1700000000.5, \"value\": 1180591620717411303424}, {\"name\": \"job.disk_clean\", \"key\": \"b\", \"ts\": 1700000000.5, \"value\": 1e+300}, {\"name\": \"job.disk_clean\", \"key\": \"c\", \"ts\": 1700000000.5, \"value\": -0.0}, {\"name\": \"job.disk_clean\", \"key\": \"d\", \"ts\": 1700000000.5, \"value\": 1e+16}, {\"name\": \"job.disk_clean\", \"key\": \"e\", \"ts\": 1700000000.5, \"value\": 1e-05}, {\"name\": \"job.disk_clean\", \"key\": \"f\", \"ts\": 1700000000.5, \"value\": 123456789.0}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  },
+  {
+   "label": "empty res",
+   "name": "disk_clean",
+   "ms": 12.34,
+   "res": {},
+   "ts": 1700000000.5,
+   "env_secret": "s",
+   "want": {
+    "calls": [
+     {
+      "host": "127.0.0.1",
+      "port": 8765,
+      "timeout": 1.5,
+      "method": "POST",
+      "url": "/api/metrics/points",
+      "body": "[{\"name\": \"job.disk_clean\", \"key\": \"ms\", \"unit\": \"ms\", \"ts\": 1700000000.5, \"value\": 12.3}, {\"name\": \"job.disk_clean\", \"key\": \"ok\", \"unit\": \"bool\", \"ts\": 1700000000.5, \"value\": 0}]",
+      "headers": {
+       "X-Cops-Front": "s",
+       "Content-Type": "application/json"
+      },
+      "header_order": [
+       "X-Cops-Front",
+       "Content-Type"
+      ]
+     }
+    ]
+   }
+  }
+ ]
+}
