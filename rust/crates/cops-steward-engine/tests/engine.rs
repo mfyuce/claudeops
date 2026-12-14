@@ -139,6 +139,18 @@ fn handover_both_directions_never_both_engines() {
         events(&db, "default"),
         ["engine_takeover", "engine_released"]
     );
+    // olaylar kimliğin log.jsonl'ine de yazıldı (Python günlüğünde görünür)
+    let log = std::fs::read_to_string(r.root("default").join("log.jsonl")).unwrap();
+    let evs: Vec<String> = log
+        .lines()
+        .map(|l| {
+            serde_json::from_str::<serde_json::Value>(l).unwrap()["event"]
+                .as_str()
+                .unwrap()
+                .to_string()
+        })
+        .collect();
+    assert_eq!(evs, ["engine_takeover", "engine_released"]);
 }
 
 /// K4 (a): Rust öldü (kilit bırakıldı), bayrak `rust` kaldı: Python DEVRALMAZ.

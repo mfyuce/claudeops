@@ -283,6 +283,28 @@ impl Owner {
                 (Engine::Rust, true) => None,
             };
             if let Some(e) = ev {
+                // olay kimliğin `log.jsonl`ine de (C8c açık izi): Python günlüğünde de görünür
+                let kind = e["kind"].as_str().unwrap_or("");
+                let logged = match kind {
+                    "engine_takeover" => Some((
+                        "engine_takeover",
+                        vec![
+                            ("engine", Json::from("rust")),
+                            ("version", Json::from(env!("CARGO_PKG_VERSION"))),
+                        ],
+                    )),
+                    "engine_released" => {
+                        Some(("engine_released", vec![("engine", Json::from("rust"))]))
+                    }
+                    "handover_timeout" => Some((
+                        "engine_handover_timeout",
+                        vec![("waited", Json::from(e["waited"].as_f64().unwrap_or(0.0)))],
+                    )),
+                    _ => None,
+                };
+                if let Some((name, fields)) = logged {
+                    reader.append_log(sid, name, fields, now);
+                }
                 let mut list = db
                     .mem_get(sid, "events")
                     .ok()
