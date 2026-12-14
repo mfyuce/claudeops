@@ -19,12 +19,15 @@ const MAX_SPEC_CHARS: usize = 200_000;
 const DEFAULT_SERVICE: &str = "varaka";
 const MAX_BODY: u64 = 4 * 1024 * 1024;
 
+/// Proje adı -> yerel klasör (`_cwd_resolver`).
+pub type CwdFn = Box<dyn Fn(&str) -> Option<String>>;
+
 /// `submit` bağlaması: kimlik, yerel iş kaydı, proje çözücü (`Some(cwd)` = KAYITLI ve çakışmasız proje; `None` = bu
 /// değnekçinin projesi değil), saat.
 pub struct SubmitCtx {
     pub sid: String,
     pub store: StoreWriter,
-    pub project_cwd: Box<dyn Fn(&str) -> Option<String>>,
+    pub project_cwd: CwdFn,
     pub clock: Box<dyn Fn() -> f64>,
     pub host: String,
 }
@@ -434,7 +437,7 @@ impl Varaka for HttpVaraka {
         let (ctype, body): (String, Vec<Seg>) = if files.is_empty() {
             ("application/json".into(), vec![Seg::Bytes(meta_bytes)])
         } else {
-            let boundary = format!("cops{}", &key_hex(&key, now));
+            let boundary = format!("cops{}", key_hex(&key, now));
             let mut segs = vec![Seg::Bytes(
                 format!("--{boundary}\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n").into_bytes(),
             )];

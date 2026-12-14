@@ -43,7 +43,7 @@ pub struct RealEffects {
     clock: Box<dyn FnMut() -> f64>,
     hex: Box<dyn FnMut(usize) -> String>,
     /// `Some` = bildirim bu işlevle (test); `None` = ntfy ([`ntfy::plan`] + [`ntfy::send`]).
-    notifier: Option<Box<dyn FnMut(&str) -> bool>>,
+    notifier: Option<Notifier>,
     fails: HashMap<String, i64>,
     fail_since: HashMap<String, f64>,
     unmarked: HashSet<(String, String, String)>,
@@ -67,6 +67,9 @@ pub struct RealEffects {
 fn unbound(what: &str) -> Value {
     json!({"ok": false, "error": format!("unbound: {what} (Rust Effects)")})
 }
+
+/// Test bildirim işlevi (metin -> gönderildi mi).
+pub type Notifier = Box<dyn FnMut(&str) -> bool>;
 
 fn jv(v: &Value) -> Json {
     Json::parse(&v.to_string()).unwrap_or(Json::Null)
@@ -199,7 +202,7 @@ impl RealEffects {
         "written".into()
     }
 
-    pub fn with_notifier(mut self, f: Box<dyn FnMut(&str) -> bool>) -> RealEffects {
+    pub fn with_notifier(mut self, f: Notifier) -> RealEffects {
         self.notifier = Some(f);
         self
     }
@@ -441,16 +444,16 @@ impl Effects for RealEffects {
                 ));
             }
         }
-        if !self.note_sent.contains_key(&name) && host.is_empty() {
-            if self.local_tmux_session(&name)
-                && self.dialog_refusal(&name).is_none()
-                && !self.box_has_typed_input(&name)
-            {
-                let line = cops_steward_core::idletext::one_line(&note, 1200);
-                noted = self.send(&name, &line);
-                if noted {
-                    self.note_sent.insert(name.clone(), now);
-                }
+        if !self.note_sent.contains_key(&name)
+            && host.is_empty()
+            && self.local_tmux_session(&name)
+            && self.dialog_refusal(&name).is_none()
+            && !self.box_has_typed_input(&name)
+        {
+            let line = cops_steward_core::idletext::one_line(&note, 1200);
+            noted = self.send(&name, &line);
+            if noted {
+                self.note_sent.insert(name.clone(), now);
             }
         }
         let head: String = body.chars().take(160).collect();
