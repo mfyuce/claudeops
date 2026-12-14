@@ -191,3 +191,18 @@ fn set_delegated() {
         false,
     );
 }
+
+#[test]
+fn drop_parity() {
+    for args in [
+        &["drop", "reg"][..],
+        &["drop", "uzak"],
+        &["drop", "yok"],
+        &["-s", "iso", "drop", "onlyiso"],
+        &["-s", "iso", "drop", "reg"],
+    ] {
+        case(None, args, true);
+    }
+    case(None, &["drop", "-x"], false);
+    case(None, &["drop", "Bad Name"], false);
+}

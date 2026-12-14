@@ -304,3 +304,62 @@ pub fn run(claudeops_dir: &str, sid: &str, a: &SetArgs, now: f64) -> Option<(Str
     }
     Some((text, 0))
 }
+
+/// `steward [-s SID] drop NAME` (Python `cmd_drop` -> `remove_project`): kaydı `projects.json`dan çıkarır, kalanlar
+/// normalleşir, `project_remove` günlüğü. Kayıt yoksa Python'un hata metni (çıkış 1). Bozuk belge/kilit: Python'a.
+pub fn drop_project(claudeops_dir: &str, sid: &str, name: &str, now: f64) -> Option<(String, i32)> {
+    if name.starts_with('-') || !crate::steward_cmd_b::valid_name(name) {
+        return None;
+    }
+    let docs = StateDocs::new(StateDir::at(claudeops_dir));
+    let root = store::root(&docs, sid);
+    if !root.is_dir() {
+        return None;
+    }
+    let path = root.join("projects.json");
+    {
+        let _o = FileLock::exclusive_within(&docs.dir().join("steward/.ownership.lock"), LOCK_WAIT)
+            .ok()?;
+        let _l = FileLock::exclusive_within(&root.join(".lock"), LOCK_WAIT).ok()?;
+        let cur = match store::load(&docs, &path)? {
+            None => Map::new(),
+            Some(Json::Object(m)) if !store::has_big_int(&Json::Object(m.clone())) => m,
+            _ => return None,
+        };
+        if !cur.get(name).is_some_and(|v| v.as_object().is_some()) {
+            return Some((
+                format!("hata: '{name}' bu kimliğin ({sid}) projesi değil\n"),
+                1,
+            ));
+        }
+        let mut out = Map::new();
+        for (n, rec) in &cur {
+            let Some(rec) = rec
+                .as_object()
+                .filter(|_| crate::steward_cmd_b::valid_name(n))
+            else {
+                continue;
+            };
+            if n == name {
+                continue;
+            }
+            out.insert(n.clone(), Json::Object(normalize_project(n, rec)?));
+        }
+        let pname = docs.name_for(&path);
+        docs.write(&pname, &path, &Json::Object(out), Some(0o600))
+            .ok()?;
+    }
+    let stamp = pyc::localtime(now).format("%Y-%m-%dT%H:%M:%S").to_string();
+    logwrite::log_event(
+        &docs,
+        &root,
+        "project_remove",
+        vec![("name", s(name)), ("source", s("cli"))],
+        &stamp,
+        now,
+    );
+    Some((
+        format!("✓ '{name}' değnekçi kaydından çıkarıldı ({sid}); çalışan oturumu varsa artık yönetilmez\n"),
+        0,
+    ))
+}
