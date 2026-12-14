@@ -31,6 +31,14 @@ pub trait Local {
     fn send_text(&mut self, _name: &str, _text: &str, _settle_secs: f64) -> bool {
         false
     }
+    /// `tmux_capture(name)`: son 2000 satır, renkli (`-e`); okunamazsa `None`.
+    fn capture_ansi(&mut self, _name: &str) -> Option<String> {
+        None
+    }
+    /// `tmux_send_raw(name, data, guard=True)`: ham veri (Enter eklenmez); gönderildi mi.
+    fn send_raw(&mut self, _name: &str, _data: &str) -> bool {
+        false
+    }
     /// Kayıtlı klasörde güven diyaloğunu geç (`trust_dialog.handle`); varsayılan: geçme (kör tuş YOK).
     fn recover_trust(&mut self, _name: &str) -> bool {
         false
