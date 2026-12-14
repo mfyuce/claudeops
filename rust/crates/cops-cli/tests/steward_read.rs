@@ -577,7 +577,7 @@ fn identity_env_and_help_are_delegated() {
         &["steward", "idea", "yeni"],
         &["steward", "ask", "soru?"],
         &["steward", "directive", "a", "b"],
-        &["steward", "summary", "--save"],
+        &["steward", "summary", "--save", "--save"],
         &["steward", "status"],
         &["steward", "brain", "start"],
         &["steward", "brain", "stop"],

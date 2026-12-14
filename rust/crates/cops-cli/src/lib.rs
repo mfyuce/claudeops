@@ -29,6 +29,8 @@ pub mod routing_cmd;
 pub mod selfcmd;
 pub mod steward_cmd;
 pub mod steward_cmd_b;
+pub mod steward_cmd_config;
+pub mod steward_cmd_quota;
 pub mod steward_cmd_cards;
 pub mod steward_cmd_e;
 pub mod steward_cmd_e2;

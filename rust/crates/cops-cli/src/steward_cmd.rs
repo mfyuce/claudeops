@@ -15,10 +15,12 @@
 //! UTF-8 olmayan paketlenmiş persona dosyası.
 
 use crate::steward_cmd_b as steward_b;
+use crate::steward_cmd_config as steward_config;
 use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
 use crate::steward_cmd_jobs as steward_jobs;
+use crate::steward_cmd_quota as steward_quota;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -48,11 +50,19 @@ pub enum StewardArgs {
         name: Option<String>,
     },
     QuotaStatus,
-    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L]`.
+    /// `config KEY [VALUE]` (VALUE varsa `default` kimlikte YAZAR).
+    Config {
+        key: String,
+        value: Option<String>,
+    },
+    /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
+    QuotaWrite(steward_quota::QuotaWrite),
+    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L] [--save]`.
     Brain,
     Summary {
         date: Option<String>,
         lang: Option<String>,
+        save: bool,
     },
     /// Dilim E2a: `exclude-check`.
     ExcludeCheck,
@@ -126,6 +136,15 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         }),
         ["cards", rest @ ..] if rest.contains(&"--refresh") => parse_cards_refresh(rest),
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
+        ["config", k] => Some(StewardArgs::Config {
+            key: (*k).to_string(),
+            value: None,
+        }),
+        ["config", k, v] => Some(StewardArgs::Config {
+            key: (*k).to_string(),
+            value: Some((*v).to_string()),
+        }),
+        ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
         ["status"] => Some(StewardArgs::Status {
@@ -135,9 +154,8 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             let port: u16 = v.parse().ok().filter(|p| *p != 0)?;
             Some(StewardArgs::Status { port })
         }
-        ["summary", rest @ ..] => {
-            steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
-        }
+        ["summary", rest @ ..] => steward_e::parse_summary(rest)
+            .map(|(date, lang, save)| StewardArgs::Summary { date, lang, save }),
         ["service" | "jobs", ..] => steward_jobs::parse(&a).map(StewardArgs::Jobs),
         ["engine", rest @ ..] if rest.len() <= 2 => Some(StewardArgs::Engine(
             rest.iter().map(|x| (*x).to_string()).collect(),
@@ -437,6 +455,18 @@ pub fn run_sid(
         StewardArgs::QuotaStatus => {
             return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
         }
+        StewardArgs::Config { key, value } => {
+            return other(steward_config::run(
+                claudeops_dir,
+                sid,
+                key,
+                value.as_deref(),
+                now,
+            ));
+        }
+        StewardArgs::QuotaWrite(w) => {
+            return other(steward_quota::run(claudeops_dir, w, now).map(|t| (t, 0)))
+        }
         StewardArgs::Status { port } => {
             // Python `mcp_queue.TOKEN_FILE` = `CLAUDEOPS_DIR/web.token`
             let token_file = Path::new(claudeops_dir).join("web.token");
@@ -458,7 +488,7 @@ pub fn run_sid(
         StewardArgs::Brain => {
             return other(steward_e::brain_status(&settings, sid, brain_running).map(|t| (t, 0)))
         }
-        StewardArgs::Summary { date, lang } => {
+        StewardArgs::Summary { date, lang, save } => {
             let today;
             let date = match date {
                 Some(d) => d.as_str(),
@@ -470,7 +500,14 @@ pub fn run_sid(
                 }
             };
             return other(
-                steward_e::summary(&docs, &settings, sid, date, lang.as_deref()).map(|t| (t, 0)),
+                steward_e::summary(&docs, &settings, sid, date, lang.as_deref()).and_then(|t| {
+                    if *save {
+                        let tail = steward_e::save_daily(&docs, sid, date, &t)?;
+                        Some((t + &tail, 0))
+                    } else {
+                        Some((t, 0))
+                    }
+                }),
             );
         }
         _ => {}
@@ -490,7 +527,9 @@ fn run_a(
         StewardArgs::List
         | StewardArgs::Projects { .. }
         | StewardArgs::Cards { .. }
-        | StewardArgs::QuotaStatus => Err("dilim B"),
+        | StewardArgs::QuotaStatus
+        | StewardArgs::QuotaWrite(_)
+        | StewardArgs::Config { .. } => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
         StewardArgs::Status { .. } => Err("dilim E2b"),
@@ -669,7 +708,7 @@ mod tests {
             &["status", "--por", "80"],
             &["status", "--port", "80", "x"],
             &["-s", "iso", "status"],
-            &["summary", "--save"],
+            &["summary", "--save", "--save"],
             &["summary", "--date", "2026-02-30"],
             &["brain", "start"],
             &["brain", "stop"],

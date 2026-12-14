@@ -2,7 +2,7 @@
 //! `cmd_api` brain `status` kolu ve `cmd_summary`). YALNIZ salt okunur: Rust hiçbir dosya/DB yazmaz, alt süreç başlatmaz
 //! (süreç taraması salt okunur `/proc` okumasıdır).
 //!
-//! Python'a devir (argv aynen): `brain start|stop` (POST), `brain --port`, `summary --save`, `-s/--steward`, `-h`,
+//! Python'a devir (argv aynen): `brain start|stop` (POST), `brain --port`, `-s/--steward`, `-h`,
 //! kısaltmalar, `--opt=değer`, yinelenen seçenek, boş/katı `YYYY-MM-DD` olmayan ya da takvimde geçersiz `--date` (Python
 //! hata metnini ve çıkış 1'i kendisi verir), `--lang` değeri `tr`/`en` dışı, `COPS_STEWARD`/`CLAUDEOPS_DB_URL` dolu,
 //! `steward` ayar bloğunda dize olmayan `brain_*` alanı, bozuk/UTF-8 olmayan/BOM'lu/NaN'lı belge, `i64` dışı sayı, zorunlu
@@ -55,10 +55,15 @@ pub fn strict_date(s: &str) -> bool {
 }
 
 /// `--date D` / `--lang L` (herhangi sırada, her biri en çok bir kez); değilse `None` (Python'a).
-pub fn parse_summary(rest: &[&str]) -> Option<(Option<String>, Option<String>)> {
-    let (mut date, mut lang) = (None, None);
+pub fn parse_summary(rest: &[&str]) -> Option<(Option<String>, Option<String>, bool)> {
+    let (mut date, mut lang, mut save) = (None, None, false);
     let mut i = 0;
     while i < rest.len() {
+        if rest[i] == "--save" && !save {
+            save = true;
+            i += 1;
+            continue;
+        }
         let v = rest.get(i + 1)?;
         match rest[i] {
             "--date" if date.is_none() && strict_date(v) => date = Some((*v).to_string()),
@@ -69,7 +74,7 @@ pub fn parse_summary(rest: &[&str]) -> Option<(Option<String>, Option<String>)> 
         }
         i += 2;
     }
-    Some((date, lang))
+    Some((date, lang, save))
 }
 
 /// `steward` bloğunda `key` yok ya da dize mi (Python `str(val).strip()` ile Rust ayarı aynı çıksın).
@@ -251,6 +256,16 @@ fn orphans(state_dir: &Path) -> Option<Value> {
     Some(serde_json::json!({"servers": counts.0, "procs": counts.1}))
 }
 
+/// `--save`: `sw.write_daily(date, text, sid)` (`steward/[stewards/<sid>/]daily/<tarih>.md`, `atomic_write_text`, izin
+/// umask/var olan dosya); dönen `→ yol` satırı. Yazılamazsa `None` (Python kendi hata çıktısını verir).
+pub fn save_daily(docs: &StateDocs, sid: &str, date: &str, text: &str) -> Option<String> {
+    let path = store::root(docs, sid)
+        .join("daily")
+        .join(format!("{date}.md"));
+    cops_state::fsutil::atomic_write_text(&path, text, None).ok()?;
+    Some(format!("\n→ {}\n", path.display()))
+}
+
 /// `summary_text(date, lang, sid)` çıktısı (`print(text, end="")`).
 pub fn summary(
     docs: &StateDocs,
@@ -328,14 +343,19 @@ mod tests {
     #[test]
     fn summary_args() {
         let p = |a: &[&str]| parse_summary(a);
-        assert_eq!(p(&[]), Some((None, None)));
+        assert_eq!(p(&[]), Some((None, None, false)));
+        assert_eq!(p(&["--save"]), Some((None, None, true)));
+        assert_eq!(
+            p(&["--date", "2026-12-12", "--save"]),
+            Some((Some("2026-12-12".into()), None, true))
+        );
         assert_eq!(
             p(&["--date", "2026-12-12"]),
-            Some((Some("2026-12-12".into()), None))
+            Some((Some("2026-12-12".into()), None, false))
         );
         assert_eq!(
             p(&["--lang", "en", "--date", "2026-12-12"]),
-            Some((Some("2026-12-12".into()), Some("en".into())))
+            Some((Some("2026-12-12".into()), Some("en".into()), false))
         );
         for bad in [
             &["--date"][..],
@@ -343,7 +363,7 @@ mod tests {
             &["--date", "2026-12-12", "--date", "2026-12-11"],
             &["--lang", "fr"],
             &["--lang=en"],
-            &["--save"],
+            &["--save", "--save"],
             &["--dat", "2026-12-12"],
             &["--date", "2026-12-12", "extra"],
         ] {
