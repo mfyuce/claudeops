@@ -1,0 +1,90 @@
+//! C8d dilim 10: asgari GERÇEK tick döngüsü iskeleti. Python `tick_once`in yalnız okuma + planlama + uygulama çekirdeği: gölge tick
+//! ([`shadow_tick_with`]) -> devir sonrası ilk tick `observe` ([`take_first_tick_observe`]) -> eylemleri [`apply`] ile uygula.
+//! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken ve kip `act` ise yapılır.
+//! Python'un tick önü/arkası adımları (`_maintain_owned`, `_maintain_manual_*`, `_sync_tbd_questions`, `_check_outcomes`, `_replay_journal`,
+//! bekleyen cevap/iş hızlı adımları) HENÜZ yok; tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
+use crate::apply::{apply, ApplyCfg, Effects};
+use crate::engine::{precheck, take_first_tick_observe, Owner};
+use crate::reader::Reader;
+use crate::shadow::{shadow_tick_with, Sources};
+use crate::shadowdb::{ShadowDb, ShadowRow};
+use cops_state::Json;
+use cops_steward_core::types::Action;
+use serde_json::{json, Value};
+
+/// Bir kimliğin bir turunun sonucu.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TickReport {
+    pub sid: String,
+    /// `shadow` (uygulama yok) | `observe` (devir sonrası ilk tick) | `applied` | `precheck:<neden>` | `error`
+    pub state: String,
+    pub forced_observe: bool,
+    pub results: Vec<Value>,
+}
+
+/// Bir tur. `fx` ve `apply_on` birlikte verilmedikçe hiçbir eylem uygulanmaz (gölge).
+#[allow(clippy::too_many_arguments)]
+pub fn live_tick(
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut dyn Sources,
+    owner: &Owner,
+    sid: &str,
+    now: f64,
+    starts_left: Option<i64>,
+    apply_on: bool,
+    fx: Option<&mut dyn Effects>,
+) -> (ShadowRow, TickReport) {
+    let row = shadow_tick_with(reader, src, sid, now, starts_left);
+    let mk = |state: &str, forced: bool, results: Vec<Value>| TickReport {
+        sid: sid.to_string(),
+        state: state.to_string(),
+        forced_observe: forced,
+        results,
+    };
+    if !owner.holds(sid) {
+        return (row, mk("shadow", false, vec![]));
+    }
+    if let Err(e) = precheck(reader, sid) {
+        return (row, mk(&format!("precheck:{e}"), false, vec![]));
+    }
+    if !row.error.is_empty() {
+        return (row, mk("error", false, vec![]));
+    }
+    if !row.skipped.is_empty() {
+        return (row, mk("shadow", false, vec![]));
+    }
+    if take_first_tick_observe(db, sid, now) {
+        reader.append_log(
+            sid,
+            "engine_first_tick_observe",
+            vec![("actions", Json::from(row.actions.len() as i64))],
+            now,
+        );
+        return (row, mk("observe", true, vec![]));
+    }
+    let (true, Some(fx), "act") = (apply_on, fx, row.mode.as_str()) else {
+        return (row, mk("shadow", false, vec![]));
+    };
+    let actions: Vec<Action> = serde_json::from_str(&row.actions).unwrap_or_default();
+    let cfg = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .map(|c| ApplyCfg {
+            sid: sid.to_string(),
+            lang: c.lang.clone(),
+            brain_name: c.brain_name.clone(),
+        });
+    let Some(cfg) = cfg else {
+        return (row, mk("error", false, vec![]));
+    };
+    let results: Vec<Value> = actions
+        .iter()
+        .map(|a| {
+            let r = apply(a, &cfg, fx);
+            json!({"kind": a.kind, "name": a.name, "result": r})
+        })
+        .collect();
+    (row, mk("applied", false, results))
+}
