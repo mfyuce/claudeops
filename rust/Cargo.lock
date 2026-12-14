@@ -370,6 +370,7 @@ name = "cops-ep-session"
 version = "0.1.0"
 dependencies = [
  "cops-ep-registry",
+ "cops-ep-status",
  "cops-ep-term",
  "cops-procscan",
  "cops-providers",

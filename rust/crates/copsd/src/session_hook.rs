@@ -22,7 +22,7 @@
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_session::real_host::{Hooks as HostHooks, ProcfsScan, RealHost, Spawner};
-use cops_ep_session::{Call, Ctx, Host, Proc, ResumeEnv, Resumed, SavedAt};
+use cops_ep_session::{Call, Ctx, Host, Proc, ResumeEnv, Resumed, SaveEnv, Saved, SavedAt};
 use cops_providers::hooks::Hooks as SpawnHooks;
 use cops_providers::real::docs::StateDocStore;
 use cops_providers::real::launch::SystemClock;
@@ -47,6 +47,9 @@ pub const CLOSE_ACTIVATION_FILE: &str = "front_session_close";
 /// Durum dizininde bu dosya varsa `POST /api/snapshot/resume` (W99) Rust'ta ([`SnapshotResumeHook`]).
 pub const RESUME_ACTIVATION_FILE: &str = "front_snapshot_resume";
 pub const RESUME_PATH: &str = "/api/snapshot/resume";
+/// Durum dizininde bu dosya varsa `POST /api/snapshot/save` (W92) Rust'ta ([`SnapshotSaveHook`]).
+pub const SAVE_ACTIVATION_FILE: &str = "front_snapshot_save";
+pub const SAVE_PATH: &str = "/api/snapshot/save";
 pub const START_PATH: &str = "/api/start";
 pub const NEW_CHAT_PATH: &str = "/api/new-chat";
 pub const ADOPT_PATH: &str = "/api/adopt";
@@ -80,6 +83,8 @@ pub struct SessionHook {
     close: bool,
     /// W99 snapshot resume (kendi etkinleştirme dosyası; açılış ön koşulları [`open_enabled`] ile aynı).
     resume: bool,
+    /// W92 snapshot save (kendi etkinleştirme dosyası; oturum AÇMAZ: K14 oturum MCP'si kuralı geçerli değil).
+    save: bool,
 }
 
 struct Inner {
@@ -129,7 +134,8 @@ impl SessionHook {
         let open = open_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let close = ctx.state_dir.join(CLOSE_ACTIVATION_FILE).is_file();
         let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
-        if !open && !close && !resume {
+        let save = ctx.state_dir.join(SAVE_ACTIVATION_FILE).is_file();
+        if !open && !close && !resume && !save {
             return None;
         }
         let refuse = |why: &str| {
@@ -191,6 +197,14 @@ impl SessionHook {
             open,
             close,
             resume,
+            save,
+        })
+    }
+
+    /// W92 kancası (`POST /api/snapshot/save`); etkin değilse `None`. Oturum kancasının `Inner`ını paylaşır.
+    pub fn save_hook(&self) -> Option<SnapshotSaveHook> {
+        self.save.then(|| SnapshotSaveHook {
+            inner: self.inner.clone(),
         })
     }
 
@@ -822,6 +836,104 @@ impl RouteHook for SnapshotResumeHook {
     }
 
     // `/api/snapshot/resume` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
+}
+
+/// Gerçek [`SaveEnv`] (W92): tarama `cops_procscan::find_sessions(Skip)`, aynalar `running_mirrors`, transkript `Live` (süreç başına
+/// tek `RealProbe`), geçmiş yükleyici `cops_ep_status::snapshot_entries` (= `snapshot._load_all`). X araçları (`xwininfo`/`wmctrl`)
+/// KULLANILMAZ: Python da aynalara süreç taramasıyla (`mirrors.running_mirrors`) bakar.
+struct RealSave<'a> {
+    inner: &'a Inner,
+}
+
+impl RealSave<'_> {
+    fn scan_config(&self) -> cops_procscan::Config {
+        scan_config(self.inner.rt.paths())
+    }
+}
+
+impl SaveEnv for RealSave<'_> {
+    fn docs(&self) -> &StateDocs {
+        &self.inner.docs
+    }
+    fn now(&self) -> f64 {
+        now_secs()
+    }
+    fn scan(&self) -> Option<Vec<cops_procscan::Session>> {
+        let scan = cops_procscan::find_sessions(&self.scan_config(), cops_procscan::CpuMode::Skip);
+        // Python `find_sessions` süreç tablosu okunamazsa istisna atar; yeni öğrenilen agy eşlemesini `agy_sids`e Python yazar.
+        if scan.diag.proc_root_error.is_some() || !scan.agy_learned.is_empty() {
+            return None;
+        }
+        Some(scan.sessions)
+    }
+    fn transcript_model_effort(&self, cwd: &str, sid: &str) -> (Option<String>, Option<String>) {
+        let settings = self.inner.settings();
+        let probe = self.inner.rt.probe();
+        let live = Live {
+            settings: &settings,
+            paths: self.inner.rt.paths(),
+            probe: &probe,
+            clock: self.inner.rt.clock(),
+        };
+        cops_ep_session::transcript_model_effort(&live, cwd, sid)
+    }
+    fn mirrors(&self) -> Vec<String> {
+        cops_procscan::mirrors::running_mirrors(&self.scan_config())
+            .into_keys()
+            .collect()
+    }
+    fn load_all(&self, now: f64) -> Option<Vec<Json>> {
+        cops_ep_status::snapshot_entries(&self.inner.docs, now).ok()
+    }
+}
+
+/// `POST /api/snapshot/save` (W92, `docs/rs-ep-session.md` §14). `None` = Python'a bırak.
+fn save_run(inner: &Inner) -> Option<(u16, Json)> {
+    match cops_ep_session::snapshot_save(&RealSave { inner }) {
+        Saved::Reply(j) => Some((200, j)),
+        Saved::Defer(why) => {
+            eprintln!("copsd: /api/snapshot/save Python'da: {why}");
+            None
+        }
+    }
+}
+
+pub struct SnapshotSaveHook {
+    inner: Arc<Inner>,
+}
+
+impl RouteHook for SnapshotSaveHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && view.path == SAVE_PATH).then_some(MAX_JSON_BODY_BYTES)
+    }
+
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal") })
+    }
+
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            // gövde içeriği kullanılmaz ama Python dispatch'i gibi önce ayrıştırılır (geçersiz JSON/nesne değil = 400)
+            if let Err(r) = parse_json_body(req.body) {
+                return r;
+            }
+            // `snapshot/*` Python'da host-routed DEĞİL: gövdedeki `host` yok sayılır (`web_hosts.HOST_ROUTED_PATHS`).
+            let inner = self.inner.clone();
+            let (status, body) = tokio::task::spawn_blocking(move || save_run(&inner))
+                .await
+                .ok()??;
+            if body.get("ok").is_some_and(Json::truthy) {
+                self.inner.wake.wake();
+            }
+            Some(json_reply(status, &body))
+        })
+    }
+
+    // `/api/snapshot/save` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
 }
 
 #[cfg(test)]
