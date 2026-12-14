@@ -306,12 +306,16 @@ class TestNtfy(_Cli):
         with open(ws.TUNNEL_URL_FILE, "w", encoding="utf-8") as f:
             f.write("https://tun.example.com\n")
 
-    def test_default_ask_is_byte_identical_to_before(self):
+    def test_default_ask_notification_has_no_link(self):
         r = ws.http_ask({"project": "p", "text": "A mı B mi?", "options": ["A", "B"]})
         q = sw.find_question(r["id"])
         n = self.notes[0]
         self.assertEqual((n["title"], n["topic"]), ("claudeops degnekci", ""))             # kwargs'a title/topic hiç girmez
-        self.assertEqual(n["text"], f"[p] A mı B mi?\n1) A\n2) B\n→ cevapla: https://tun.example.com/q/{q.id}?k={q.key}")
+        # 14 Ara güvenlik kararı: ntfy gövdesinde/Click'te `/q/` bağlantısı YOK (cevap anahtarı sızmasın); CLI ipucu kalır
+        self.assertEqual(n["text"], f"[p] A mı B mi?\n1) A\n2) B\n→ {sw.ask_hint(q.id)}")
+        self.assertNotIn("/q/", n["text"])
+        self.assertNotIn("tun.example.com", n["text"])
+        self.assertEqual(n["click"], "")
         self.assertEqual(r["link"], f"https://tun.example.com/q/{q.id}?k={q.key}")        # `&s=` YOK
 
     def test_other_identity_title_prefix_and_link(self):
@@ -322,12 +326,36 @@ class TestNtfy(_Cli):
         self.assertEqual((n["title"], n["topic"]), ("claudeops degnekci:kitap", ""))      # ortak topic
         self.assertTrue(n["text"].startswith("[kitap/kp] Soru?"))
         self.assertEqual(r["link"], f"https://tun.example.com/q/{q.id}?k={q.key}&s=kitap")
-        self.assertEqual(n["click"], r["link"])
+        self.assertEqual(n["click"], "")                      # ntfy'ye bağlantı gitmez; yetkili API yanıtında `link` kalır
+        self.assertNotIn("/q/", n["text"])
         with open(ws.TUNNEL_URL_FILE, "w"):
             pass
         sw.add_question("kp", "tünelsiz", paths="kitap")
         ws.http_ask({"project": "kp", "text": "tünelsiz?"}, "kitap")
         self.assertIn("py/cops steward -s kitap answer ", self.notes[-1]["text"])         # CLI ipucu kimlikli
+
+    def test_notify_phone_never_sends_a_question_link_as_click(self):
+        done, seen = threading.Event(), []
+
+        class _Resp:
+            def read(self):
+                return b""
+
+        def fake_open(req, timeout=0):
+            seen.append(dict(req.headers))
+            done.set()
+            return _Resp()
+
+        with mock.patch.object(ws, "notify_phone", _real_notify), mock.patch.object(ws.urllib.request, "urlopen", fake_open):
+            with open(ws.NTFY_TOPIC_FILE, "w", encoding="utf-8") as f:
+                f.write("ortak\n")
+            self.assertTrue(ws.notify_phone("x", click="https://tun.example.com/q/abc?k=gizli"))   # soru bağlantısı: Click'e girmez
+            self.assertTrue(done.wait(5))
+            self.assertNotIn("Click", seen[0])
+            done.clear()
+            self.assertTrue(ws.notify_phone("y", click="https://example.com/baska"))             # soru olmayan bağlantı serbest
+            self.assertTrue(done.wait(5))
+            self.assertEqual(seen[1].get("Click"), "https://example.com/baska")
 
     def test_per_identity_topic_reaches_urlopen(self):
         self.make("kitap", ntfy_topic="kitap-topic")

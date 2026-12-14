@@ -174,7 +174,7 @@ class HttpTest(_Tmp):
         self.assertEqual(state["summary"]["projects"]["planning"], 1)
         self.assertEqual(len(web_steward.http_get("/api/steward/log", {"n": ["100"]})["entries"]), 7)
 
-    def test_ask_with_options_notifies_with_link_once(self):
+    def test_ask_with_options_notifies_without_link_once(self):
         notes = []
         with open(web_steward.TUNNEL_URL_FILE, "w", encoding="utf-8") as f:
             f.write("https://tun.example.com\n")
@@ -182,8 +182,9 @@ class HttpTest(_Tmp):
             r = web_steward.http_post("/api/steward/ask", {"project": "p", "text": "A mı B mi?", "options": ["A", "B"], "source": "t"})
             self.assertTrue(r["ok"] and r["notified"])
             self.assertEqual(r["link"], f"https://tun.example.com/q/{r['id']}?k={sw.find_question(r['id']).key}")
-            self.assertEqual(notes[0][1], r["link"])                                  # ntfy Click başlığı = sayfa
-            self.assertIn("1) A\n2) B\n→ cevapla: https://tun.example.com/q/", notes[0][0])
+            self.assertEqual(notes[0][1], "")                                         # 14 Ara güvenlik: ntfy'ye bağlantı YOK (Click boş)
+            self.assertNotIn("/q/", notes[0][0])
+            self.assertIn("1) A\n2) B\n→ py/cops steward answer", notes[0][0])
             again = web_steward.http_post("/api/steward/ask", {"project": "p", "text": "A mı B mi?"})
         self.assertEqual((again["id"], again["notified"], again.get("dup")), (r["id"], False, True))   # ikinci bildirim yok
         self.assertEqual(len(notes), 1)

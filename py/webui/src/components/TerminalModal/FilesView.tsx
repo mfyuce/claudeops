@@ -34,7 +34,7 @@ import { callAction } from "../../api/errors";
 import { showToast } from "../../state/toast";
 import type { FileEntry, FileRoot } from "../../api/types";
 import { useLang } from "../../i18n/LangContext";
-import { isViewable } from "./fileViewerKind";
+import { fileIcon, isViewable } from "./fileViewerKind";
 import { ReaderLinks } from "./ReaderLinks";
 
 interface FilesViewProps {
@@ -332,7 +332,7 @@ function FileRow({
   onRename: () => void;
 }) {
   const rowStyle: React.CSSProperties = {
-    display: "flex", alignItems: "center", gap: ".4rem",
+    display: "flex", alignItems: "center", gap: ".4rem", flexWrap: "wrap",
     padding: ".25rem 0", borderBottom: "1px solid var(--border)", fontSize: ".85rem",
   };
   // Rename/delete apply equally to files and directories — rendered once,
@@ -356,15 +356,18 @@ function FileRow({
   // `minWidth: 0` is required on every flex ancestor down to the name span
   // itself — flex items don't shrink below their content's min-content width
   // by default, ellipsis-on-overflow needs that override to ever kick in.
+  // 14 Ara (sahip): mobilde ad KESİLMESİN/gizlenmesin. Satır sarar (`flexWrap`), ad en az ~6rem pay alır ve gerekirse
+  // satır içinde bölünerek TAM görünür; eylem düğmeleri dar ekranda alt satıra iner (tek harf/satır merdiveni olmaz,
+  // çünkü ad `flex-basis: 6rem` ile dar payda sıkışmaz, düğmeler sığmazsa kendileri sarar).
   const nameStyle: React.CSSProperties = {
-    minWidth: 0, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap",
+    minWidth: 0, flex: "1 1 6rem", overflowWrap: "anywhere", whiteSpace: "normal", textAlign: "left",
   };
   if (entry.is_dir) {
     return (
       <div style={rowStyle}>
         <button type="button" onClick={onOpenDir} title={entry.name}
-                style={{ flex: 1, minWidth: 0, textAlign: "left", background: "none", display: "flex", gap: ".4rem" }}>
-          <span>📁</span>
+                style={{ flex: "1 1 6rem", minWidth: 0, textAlign: "left", background: "none", display: "flex", gap: ".4rem" }}>
+          <span>{fileIcon(entry.name, true)}</span>
           <span style={nameStyle}>{entry.name}</span>
         </button>
         {mutationButtons}
@@ -373,8 +376,8 @@ function FileRow({
   }
   return (
     <div style={rowStyle}>
-      <span>📄</span>
-      <span style={{ ...nameStyle, flex: 1 }} title={entry.name}>{entry.name}</span>
+      <span>{fileIcon(entry.name, false)}</span>
+      <span style={nameStyle} title={entry.name}>{entry.name}</span>
       <span style={{ opacity: 0.6, whiteSpace: "nowrap" }}>{formatSize(entry.size)}</span>
       {onView && (
         <button type="button" title={viewLabel} style={{ whiteSpace: "nowrap" }} onClick={onView}>

@@ -205,6 +205,7 @@ _PERMISSION_FLAGS = {
     "plan": ["--mode", "plan"],
 }
 
+_MODELS_FETCH_TIMEOUT = 30  # `agy models` alt süreç sınırı (agy 1.5.30: ~11 sn)
 _MODELS_TTL = 300.0  # agy models sabit değil (2 günde bir kez değişti) — canlı çek, ama her 4s status poll'unda değil
 
 
@@ -431,8 +432,9 @@ class AgyProvider(CliProvider):
 
     def _fetch_models(self) -> None:
         try:
+            # 14 Ara: agy 1.5.x `models` ~11 sn sürüyor; 5 sn sınır her seferinde zaman aşımına düşüp listeyi hep boş bırakıyordu
             done = _run_grouped([resolved_binary("agy"), "models"], capture_output=True, text=True,
-                                timeout=5)
+                                timeout=_MODELS_FETCH_TIMEOUT)
             if done.returncode != 0:        # başarısız komutun çıktısı liste sayılmaz: eski liste kalır
                 diag_log("models_fetch_failed", source="agy")
                 return
@@ -453,33 +455,22 @@ class AgyProvider(CliProvider):
         with self._state_lock:
             due = self._cache_ts is None or now - self._cache_ts > _MODELS_TTL
             if not due:
-                if self._cache_models:
-                    return self._cache_models
-                fetching = False
-            else:
-                # Denemeyi başarısız/boş olsa BİLE damgala — yoksa (agy sign-out/hata
-                # durumunda) `if models:` hiç tetiklenmez, _cache_ts sabit kalır ve TTL
-                # asla dolmadığı için panel her 4s status poll'unda yeniden subprocess
-                # çalıştırır (canlı yaşandı: agy sign-out olunca her poll'da ~1s'lik
-                # `agy models` çağrısı — TTL'nin var oluş amacını boşa çıkarıyordu).
-                self._cache_ts = now
-                if self._cache_models:
-                    # bayat ama dolu önbellek: eskiyi HEMEN döndür, yenisini arka planda çek (/api/status her TTL'de ~1,4 sn
-                    # takılmasın; 21 Kas ölçümü: soğuk/TTL sonrası çağrı `agy models` alt sürecini istek iş parçacığında bekliyordu)
-                    stale = self._cache_models
-                    threading.Thread(target=self._fetch_models, daemon=True, name="agy-models-refresh").start()
-                    return stale
-                # soğuk: çekim kilidi durum kilidi altında alınır, arada gelen çağıran boş listeyle dönmez, bekler
-                fetching = self._fetch_lock.acquire(blocking=False)
-        if fetching:
+                return list(self._cache_models)     # soğuk çekim sürüyorsa/başarısızsa boş: ASLA beklemez
+            # Denemeyi başarısız/boş olsa BİLE damgala — yoksa (agy sign-out/hata durumunda) TTL asla dolmaz ve panel her
+            # 4s status poll'unda yeniden subprocess çalıştırırdı (canlı yaşandı).
+            self._cache_ts = now
+            if not self._fetch_lock.acquire(blocking=False):
+                return list(self._cache_models)     # bir çekim zaten sürüyor
+            stale = list(self._cache_models)
+        # Çekim HER ZAMAN arka planda (14 Ara): `agy models` ~11 sn sürebilir, /api/status istek iş parçacığını bloklamaz.
+        # Soğukta boş döner, sonraki poll dolu gelir; bayat ama doluysa eskiyi hemen döndürür.
+        def _bg() -> None:
             try:
-                self._fetch_models()      # önbellek hiç yok (soğuk): bloklayarak çek
+                self._fetch_models()
             finally:
                 self._fetch_lock.release()
-        else:
-            with self._fetch_lock:        # soğuk çekim başka çağıranda sürüyor: bitmesini bekle (en çok çekim süre sınırı)
-                pass
-        return self._cache_models
+        threading.Thread(target=_bg, daemon=True, name="agy-models-refresh").start()
+        return stale
 
     def permission_modes(self) -> List[str]:
         return PERMISSION_MODES
