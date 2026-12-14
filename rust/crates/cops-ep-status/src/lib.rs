@@ -20,7 +20,7 @@ mod topkeys;
 mod usage;
 pub mod wsstatus;
 
-pub use docs::{orch_draft, orch_recent, snapshot_info};
+pub use docs::{orch_draft, orch_recent, snapshot_entries, snapshot_info};
 pub use enrich::context_threshold;
 pub use labels::{attach_labels, label_assignments, label_definitions, label_key};
 pub use local::{local_slice, LocalSources, LocalState, MISSING_DIAG_KEYS};

@@ -67,15 +67,20 @@ fn mirror_count(v: Option<&Json>) -> Result<i64, StatusError> {
     Ok(i64::try_from(found.len()).unwrap_or(i64::MAX))
 }
 
-/// web.py `_snapshot_info` (`load_latest_snapshot`).
-pub fn snapshot_info(docs: &StateDocs, now: f64) -> Result<Json, StatusError> {
+/// `snapshot._load_all` (db-hazır belge ya da dosya; dict olmayan öğeler düşer).
+fn snapshots_all(docs: &StateDocs, now: f64) -> Result<Vec<Json>, StatusError> {
     let path = docs.dir().join("snapshots.json");
-    let all = match read_doc(docs, &path) {
+    Ok(match read_doc(docs, &path) {
         Some(Json::Array(a)) => a.into_iter().filter(|s| s.as_object().is_some()).collect(),
         Some(_) => Vec::new(),
         None if path.exists() => Vec::new(), // bozuk/okunamıyor: legacy diriltilmez
         None => legacy_snapshots(docs, now)?,
-    };
+    })
+}
+
+/// web.py `_snapshot_info` (`load_latest_snapshot`).
+pub fn snapshot_info(docs: &StateDocs, now: f64) -> Result<Json, StatusError> {
+    let all = snapshots_all(docs, now)?;
     let (saved_at, kind, count, mirrors) = match all.last() {
         Some(s) => (
             s.get("saved_at").cloned().unwrap_or_default(),
@@ -120,4 +125,9 @@ pub fn orch_recent(docs: &StateDocs) -> Json {
         .take(5)
         .collect();
     Json::Array(runs)
+}
+
+/// `snapshot._load_all()` (W99 `POST /api/snapshot/resume` yeniden kullanır: kopya okuyucu yok; en eski önce, en yeni son).
+pub fn snapshot_entries(docs: &StateDocs, now: f64) -> Result<Vec<Json>, StatusError> {
+    snapshots_all(docs, now)
 }
