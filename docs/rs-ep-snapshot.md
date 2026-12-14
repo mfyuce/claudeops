@@ -1,5 +1,12 @@
 # cops-ep-snapshot: `POST /api/snapshot/save` ve `/api/snapshot/resume`
 
+> **KARAR (15 Ara 2026, birlestirme, copsdev):** `POST /api/snapshot/save` VE `/api/snapshot/resume` icin canli yol **rs/prov** uygulamasidir
+> (`cops-ep-session` `save.rs`/resume, `copsd/src/session_hook.rs`, anahtarlar `front_snapshot_save` ve `front_snapshot_resume`;
+> gercek ikiliyle `copsd/tests/snapshot_save_e2e.rs` ve `snapshot_resume_e2e.rs`). Bu crate (`cops-ep-snapshot`, anahtar `front_snapshot_local`)
+> copsd'ye BAGLANMAZ ve rota eklenmez: tek rota, tek anahtar. Crate calisma alaninda ve testleriyle kalir (kehanetli parite vektorleri
+> degerli); ayri bir kok-neden gerekmedikce silinmez. Bu belgedeki "Baglama listesi" bu yuzden UYGULANMAZ.
+
+
 `/api/snapshot/list` rs/state'te (`cops-ep-status::snaplist`), burada DEĞİL. Anahtar `front_snapshot_local` (durum dizininde dosya varsa, açılışta bakılır; varsayılan KAPALI).
 
 **Kalıp:** Rust yalnız BAŞARI yolunu cevaplar, dış dünya `SnapshotGate` trait'inde (test sahtesi hiçbir şey başlatmaz). Geçmiş `StateDocs` (`snapshots` belgesi, db-hazır) üstünden, yazım `snapshots.json.lock` altında, en çok 50 kayıt, yazılan kayıtta `mirrors` `normalize_mirrors` gibi tekil+sıralı.
