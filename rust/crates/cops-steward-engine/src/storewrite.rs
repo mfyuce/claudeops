@@ -941,6 +941,15 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// state'i kilit altında düzenle; `f` `false` dönerse hiçbir şey yazılmaz (py `_persist_queue`: kayıt yokken silme dosyaya
+    /// dokunmaz). Dönen: yazıldı mı.
+    pub fn edit_state_if<F: FnOnce(&mut Map<String, Value>) -> bool>(
+        &self,
+        f: F,
+    ) -> Result<bool, String> {
+        self.with_state(f)
+    }
+
     /// py `_consume_fresh_start`: `no_work_reopen` bayrağı (bir SONRAKİ yerel başlatma `--new`); tüketilir. Dönen: bayrak vardı mı.
     pub fn consume_fresh_start(&self, project: &str) -> Result<bool, String> {
         let _l = self.lock()?;

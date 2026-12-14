@@ -1,7 +1,8 @@
 #!/usr/bin/env python3
 """C8d dilim 4b: `fixtures/ntfy_golden.json` = Python `web_steward._notify` (-> `notify_phone`) için kimlik/topic/başlık çözümü ve
 gönderilen istek (URL, Title, Click, gövde). Ağ YOK: `urlopen` yakalanır, iş parçacığı eşzamanlı koşar.
-Kullanım: `python3 -I parity/ntfy_golden.py`."""
+Kullanım: `ORACLE_PY=<main py/> python3 -I parity/ntfy_golden.py` (main `4f4d0ca4`: `/q/` içeren Click başlığı ntfy'ye GİTMEZ; oracle = main).
+`ORACLE_PY` yoksa bu çalışma ağacının py/si."""
 import json, os, site, sys, types
 from unittest import mock
 
@@ -9,6 +10,8 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.join(HERE, "../../cops-steward-core/parity"))
 import env  # noqa: E402
+if os.environ.get("ORACLE_PY"):
+    env.PY = os.path.abspath(os.environ["ORACLE_PY"])
 env.isolate()
 if sys.flags.isolated:
     at = next((i for i, p in enumerate(sys.path) if p.endswith("-packages")), len(sys.path))

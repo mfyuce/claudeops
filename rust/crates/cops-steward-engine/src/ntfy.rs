@@ -38,7 +38,8 @@ pub fn plan(state_dir: &Path, sid: &str, cfg_topic: &str, text: &str, click: &st
     Some(Post {
         url: format!("https://ntfy.sh/{topic}"),
         title,
-        click: (!click.is_empty()).then(|| click.to_string()),
+        // main `4f4d0ca4` (sahip kararı 14 Ara): soru bağlantısı (cevap anahtarı) ntfy'ye ASLA gitmez
+        click: (!click.is_empty() && !click.contains("/q/")).then(|| click.to_string()),
         body: text.to_string(),
     })
 }
