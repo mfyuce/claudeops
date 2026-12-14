@@ -22,6 +22,7 @@ pub mod live;
 pub mod localsess;
 pub mod ntfy;
 pub mod persist;
+pub mod qa_in;
 pub mod question_detail;
 /// `qa_log` ortak crate'te (`cops-ep-steward::qalog`: rsproc `steward answer` da kullanır); eski yol korunur.
 pub mod qalog {
