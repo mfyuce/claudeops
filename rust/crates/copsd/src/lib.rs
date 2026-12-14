@@ -226,6 +226,12 @@ pub struct Hooks {
     pub forward_filter: Option<Arc<dyn cops_proxy::gate::ForwardFilter>>,
     /// Rust'ın kendisinin cevapladığı uçlar (enterprise `/api/auth/*`); üstlenmediği istek bugünkü gibi.
     pub routes: Option<Arc<dyn cops_proxy::gate::RouteHook>>,
+    /// K14 (`attach_mcp_to_sessions`): Rust'ın açtığı claude oturumlarına eklenti MCP'si (enterprise `notes`). Çekirdek eklentiyi
+    /// import ETMEZ; yalnız fabrikayı çağırır. `None` = eklenti MCP'si yok (OSS davranışı).
+    pub session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
+    /// `Some(neden)`: eklenti MCP'si Rust'ta kurulamıyor (ör. notes Postgres'te): C5b açılış uçları (`front_session_open`)
+    /// KAYDEDİLMEZ, istek Python'a gider (oturum notes araçsız açılmasın). C5c (stop) etkilenmez.
+    pub session_open_block: Option<String>,
 }
 
 /// `copsd` ikilisi: kanca yok.
@@ -244,6 +250,8 @@ where
             local_auth: hook(ctx).await,
             forward_filter: None,
             routes: None,
+            session_mcp: None,
+            session_open_block: None,
         }
     })
     .await
@@ -461,6 +469,8 @@ where
     }
     rctx.wake = wake;
     rctx.multi_user = h.local_auth.is_some();
+    rctx.session_mcp = h.session_mcp.clone();
+    rctx.session_open_block = h.session_open_block.clone();
     rctx.status = arg("--dist").map(|d| routes::StatusWiring {
         upstream: up,
         front: status_front,

@@ -16,6 +16,8 @@ struct Fake {
     open: Opened,
     /// `scan()` yanıtları sırayla (son eleman tekrarlanır): kilit içi yeniden çözümü taklit eder.
     scans: RefCell<Vec<Vec<Proc>>>,
+    /// `diag` olayları (ayrı: `log` sırası testlerini bozmaz): `olay {json alanlar}`.
+    diags: RefCell<Vec<String>>,
 }
 
 impl Fake {
@@ -27,6 +29,7 @@ impl Fake {
             trust: "none".into(),
             open: Opened::Yes,
             scans: RefCell::new(vec![vec![]]),
+            diags: RefCell::new(vec![]),
         }
     }
     fn l(&self, s: impl Into<String>) {
@@ -94,6 +97,13 @@ impl Host for Fake {
     }
     fn log(&self, e: &str) {
         self.l(format!("diag {e}"));
+    }
+    fn diag(&self, e: &str, f: Vec<(&'static str, serde_json::Value)>) {
+        let m: serde_json::Map<String, serde_json::Value> =
+            f.into_iter().map(|(k, v)| (k.to_string(), v)).collect();
+        self.diags
+            .borrow_mut()
+            .push(format!("{e} {}", serde_json::Value::Object(m)));
     }
     fn sleep(&self, secs: f64) {
         self.l(format!("sleep {secs}"));
@@ -497,4 +507,76 @@ fn adopt_kilit_zaman_asimi_kill_yok() {
     let r = apply_adopt(&h, "tr", &adopt_plan(None), "acik").reply;
     assert_eq!(s(&r, "error"), "guard lock timeout");
     assert!(!h.log().iter().any(|x| x.starts_with("kill")));
+}
+
+// ---- tanılama olayları (Python `diag_log`: start_begin/end, stop_begin/end) ----
+
+#[test]
+fn start_begin_end_olaylari_alanlariyla() {
+    let h = Fake::new();
+    let _ = apply_start(&h, "tr", &spawn_plan("acik", "claude"), false);
+    let d = h.diags.borrow().clone();
+    assert_eq!(d.len(), 2, "{d:?}");
+    assert!(
+        d[0].starts_with("start_begin ") && d[0].contains("\"name\":\"acik\""),
+        "{d:?}"
+    );
+    assert!(
+        d[0].contains("\"cli\":\"claude\"") && d[0].contains("\"fresh\":false"),
+        "{d:?}"
+    );
+    assert!(
+        d[1].starts_with("start_end ") && d[1].contains("\"opened\":true"),
+        "{d:?}"
+    );
+    assert!(
+        d[1].contains("\"kind\":\"new\"") && d[1].contains("\"trust\""),
+        "{d:?}"
+    );
+}
+
+#[test]
+fn start_reddedilince_yalniz_begin_kalir() {
+    let h = Fake::new();
+    *h.spawn.borrow_mut() = Err(SpawnErr::Other("x".into()));
+    let _ = apply_start(&h, "tr", &spawn_plan("acik", "claude"), false);
+    let d = h.diags.borrow().clone();
+    assert_eq!(d.len(), 1, "{d:?}");
+    assert!(d[0].starts_with("start_begin "));
+}
+
+#[test]
+fn start_acilmadiysa_end_opened_false() {
+    let mut h = Fake::new();
+    h.open = Opened::NoProc;
+    let _ = apply_start(&h, "tr", &spawn_plan("acik", "claude"), false);
+    let d = h.diags.borrow().clone();
+    assert!(d[1].contains("\"opened\":false"), "{d:?}");
+}
+
+#[test]
+fn stop_begin_planlanan_pid_end_sonuclar() {
+    let h = Fake::new();
+    *h.scans.borrow_mut() = vec![vec![p("acik", 200)]];
+    let _ = apply_stop(&h, "tr", &stop_plan(&[("acik", 100)]), "acik", false);
+    let d = h.diags.borrow().clone();
+    assert_eq!(d.len(), 2, "{d:?}");
+    assert!(
+        d[0].starts_with("stop_begin ") && d[0].contains("\"pids\":[100]"),
+        "{d:?}"
+    );
+    assert!(
+        d[1].starts_with("stop_end ") && d[1].contains("\"results\":["),
+        "{d:?}"
+    );
+}
+
+#[test]
+fn stop_belirsizse_end_yok() {
+    let h = Fake::new();
+    *h.scans.borrow_mut() = vec![vec![]];
+    // exact + tam ad yok: kimse ölmez, stop_end yazılmaz (Python erken döner)
+    let _ = apply_stop(&h, "tr", &stop_plan(&[("acik", 100)]), "acik", true);
+    let d = h.diags.borrow().clone();
+    assert!(d.iter().all(|x| !x.starts_with("stop_end")), "{d:?}");
 }
