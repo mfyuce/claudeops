@@ -104,7 +104,7 @@ fn denied_logged() -> &'static Mutex<HashMap<DeniedKey, f64>> {
 }
 
 /// py `_log_remote_denied` kararı: bu (kimlik, aktör, ad, sebep) için olay yazılacak mı (saatte bir).
-fn dedup_ok(sid: &str, actor: &str, name: &str, code: &str, now: f64) -> bool {
+pub fn dedup_ok(sid: &str, actor: &str, name: &str, code: &str, now: f64) -> bool {
     let key = (
         sid.to_string(),
         actor.to_string(),

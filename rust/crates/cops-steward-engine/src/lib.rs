@@ -21,6 +21,7 @@ pub mod localsess;
 pub mod ntfy;
 pub mod question_detail;
 pub mod reader;
+pub mod remotesess;
 pub mod realfx;
 pub mod remote;
 pub mod sendfx;

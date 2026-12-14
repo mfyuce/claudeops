@@ -16,7 +16,6 @@ use std::path::{Path, PathBuf};
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
 pub const UNBOUND: &[&str] = &[
     "give_directive",
-    "remote_nudge",
     "run_tour",
     "brain_restart_for_stuck_input",
     "auto_detail",
@@ -57,6 +56,8 @@ pub struct RealEffects {
     local: Option<Box<dyn crate::localsess::Local>>,
     /// kimlik/uzak kapıları (`_target`, `_remote_denied`, `_locate`); yoksa üçü güvenli tarafa (yerel/RED)
     gate: Option<crate::gate::GateOwned>,
+    /// uzak host G/Ç bağı (dilim 27; gerçek HTTP bağı copsd vekilinde: yoksa uzak yöntemler RED)
+    remote: Option<Box<dyn crate::remotesess::RemoteIo>>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -102,7 +103,14 @@ impl RealEffects {
             detail_sync: false,
             local: None,
             gate: None,
+            remote: None,
         }
+    }
+
+    /// Uzak host G/Ç bağı.
+    pub fn with_remote(mut self, r: Box<dyn crate::remotesess::RemoteIo>) -> RealEffects {
+        self.remote = Some(r);
+        self
     }
 
     /// Kimlik/uzak kapı bağı (dilim 26).
@@ -756,8 +764,29 @@ impl Effects for RealEffects {
             None => Some(unbound("remote")),
         }
     }
-    fn remote_nudge(&mut self, _action: &cops_steward_core::types::Action, _host: &str) -> Value {
-        unbound("remote_nudge")
+    fn remote_nudge(&mut self, action: &cops_steward_core::types::Action, host: &str) -> Value {
+        let now = (self.clock)();
+        let (Some(io), Some(g)) = (self.remote.as_mut(), self.gate.as_ref()) else {
+            return unbound("remote_nudge");
+        };
+        let pl = &action.payload;
+        let (res, events) = crate::remotesess::remote_nudge(
+            io.as_mut(),
+            &g.world,
+            &self.sid,
+            &action.name,
+            host,
+            pl.get("text").and_then(Value::as_str),
+            pl.get("confirm").is_some_and(|v| v.as_bool() == Some(true)),
+            pl.get("n").unwrap_or(&Value::Null),
+            &action.reason,
+            now,
+        );
+        for (ev, f) in events {
+            let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+            self.w.log(&ev, f, now);
+        }
+        res
     }
     fn project_exists(&mut self, name: &str) -> bool {
         self.projects.contains_key(name)
