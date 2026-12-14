@@ -103,3 +103,12 @@ Alt adım başına `front_force_proxy` öneki + SIGHUP; Python yolu silinmez. Sa
 **Öneri:** ayrı bir iz açma. `/api/context`ı rstmux'ın C2 kuyruğuna (`cops_ep_term::write::PATHS` yanına, `usage.read` yetkisiyle) ekle; tek başına küçük (~1 gün), C0 + B2/C2 yazma kancası yeterli, C3 ya da C5a'ya bağlı değil. rstmux kapalı olduğu için sahibi yok: bir sonraki C2 oturumu yapar. Plan satırı C5a'dan `/api/context` düşülmeli (C5a = register/edit/labels, retire/reactivate C5b/C5c ile).
 
 **Küçük bulgu (kod gerekmez, not):** C3 `Wake` hariç listesine `/api/context` eklenmeli; `/api/live-model`, `/api/live-effort`, `/api/usage` için de aynı (Python bunlar için `_json` kullanır, `notify` yapmaz). Mevcut C3 listesi yalnız yazma-benzeri yüksek frekanslı uçları dışlıyor; sonuç yalnız fazladan bir yeniden hesap.
+
+## Etiket okuma/ad işlevleri: Python kehanetli parite (rs-prov, 15 Ara)
+
+`labels.py` `valid_name`, `key_for`, `attach` ve `ucli_cost.py` `credit_window`/`_date_ms` artık gerçek Python'a karşı sınanır (anahtar/canlı bağ yok, saf işlev):
+
+- `valid_name`: `cops-ep-registry/tests/parity_label_names.rs` (130 girdi: sınırlar, Unicode, satır sonları, dize olmayan JSON). Başka kopyalar: `cops-ep-status/labels.rs` (özel, `attach` testiyle dolaylı) ve `cops-cli/label_cmd.rs` (`cops-cli/tests/label_names_parity.rs`).
+- `key_for`: iki bağlam. `cops-ep-status::label_key(name, blueprint)` = durum satırı zenginleştirmesi (blueprint'li, `\d` Unicode, sondaki `\n`; `cops-ep-status/tests/parity_labels.rs`). `cops-cli::label_cmd::key_for(name)` = `cops label NAME` (blueprint yok, yalnız yazdırılabilir ASCII ad; ASCII dışı/denetim karakterli ad Python'a DEVREDİLİR, test devir değişmezini denetler).
+- `attach`: 31 `labels.json` varyantı x 36 satır; ayrıca `label_definitions`/`label_assignments`. Düzeltilen fark: dize olmayan doğru `blueprint` (sayı/true) Python'da `label_key`e aynen yazılır, Rust dizeye düşürüyordu. Tanımsız (Python `TypeError`): dize olmayan doğru `name`, liste/nesne `blueprint`. `attach(key_of=...)` parametresini hiçbir çağıran kullanmaz, Rust'ta yok.
+- `credit_window` + `date_ms`: `cops-providers/tests/credit_window_parity.rs`, 11 saat dilimi (yaz saati, gece yarısı atlayan, yarım saat kaymalı, kural değiştirmiş) x 84 tarih dizesi x 570 pencere.
