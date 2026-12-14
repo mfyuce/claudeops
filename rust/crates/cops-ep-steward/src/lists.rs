@@ -158,3 +158,8 @@ pub fn card(docs: &StateDocs, raw_query: &str) -> Option<Json> {
         _ => Some(store::error("no card")),
     }
 }
+
+/// `load_ideas`: ham belge -> `Idea` kayıtları (`None` = Python'a: şekilsiz kayıt). CLI yazanları için.
+pub fn ideas_records(raw: Option<Json>) -> Option<Vec<Map>> {
+    records(raw, IDEA)
+}

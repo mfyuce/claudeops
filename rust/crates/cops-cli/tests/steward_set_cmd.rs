@@ -280,3 +280,64 @@ fn owned_delegated() {
         true,
     );
 }
+
+/// `i<tarih>_<saat>_<hex4>` kimliği maskelenir (zamana/rastgeleliğe bağlı).
+fn mask_ids(s: &str) -> String {
+    let mut out = String::new();
+    let mut rest = s;
+    while let Some(i) = rest.find("\"i2") {
+        let (a, b) = rest.split_at(i + 1);
+        out.push_str(a);
+        let end = b.find('"').unwrap_or(b.len());
+        out.push_str("ID");
+        rest = &b[end..];
+    }
+    out.push_str(rest);
+    out
+}
+
+#[test]
+fn idea_parity() {
+    for args in [
+        &["idea", "bir fikir ş"][..],
+        &["idea", "  boşluklu  "],
+        &["-s", "iso", "idea", "kimlikli"],
+    ] {
+        let sb = Sandbox::new();
+        let mut a = vec!["steward"];
+        a.extend_from_slice(args);
+        let run_one = |prog: &std::path::Path, off: bool| {
+            seed(&sb, None);
+            let mut c = sb.cmd(prog);
+            if off {
+                c.env("COPS_PY", "/yok/cops");
+            }
+            let o = c.args(&a).output().unwrap();
+            let d = sb.state().join("steward");
+            let rd =
+                |p: std::path::PathBuf| mask_ids(&mask(&fs::read_to_string(p).unwrap_or_default()));
+            let log = rd(d.join("log.jsonl"));
+            let log = log
+                .lines()
+                .map(|l| l[l.find("\"event\"").unwrap_or(0)..].to_string())
+                .collect::<Vec<_>>()
+                .join("\n");
+            (
+                String::from_utf8_lossy(&o.stdout)
+                    .split_once(' ')
+                    .map(|(a, b)| format!("{a} {}", b.len()))
+                    .unwrap_or_default(),
+                o.status.code(),
+                rd(d.join("ideas.json")),
+                rd(d.join("stewards/iso/ideas.json")),
+                log,
+            )
+        };
+        let py = run_one(&py_cops(), false);
+        let rs = run_one(&bin(), true);
+        assert_eq!(py, rs, "{args:?}");
+    }
+    case(None, &["idea", ""], false);
+    case(None, &["idea", "   "], false);
+    case(None, &["idea", "-x"], false);
+}

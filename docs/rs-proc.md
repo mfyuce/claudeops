@@ -421,3 +421,9 @@ Tam `cargo test -p cops-cli --no-fail-fast` YEŞİL (tek koşu 3000 sn zaman aş
 
 ## Devir notu 15 Ara (rsproc) — `steward set` tamamlandı: `--append-note`, `--host/--force/--port`
 `steward_cmd_set.rs`: `--append-note` yerel kolda Rust'ta (`merge_note`: `rstrip`/`strip` = Python `isspace` kümesi; boş değer yok sayılır; `--note` ile ya da `--host` ile birlikte Python'un hata metni, çıkış 1). `--host H [--force] [--port N]`: panele `POST /api/steward/project` (gövde alan sırası Python'la aynı, `steward` kimlik alanı sona, `only_task` "on"/"off" dizesi; yanıt `project` indent=2 + `uyarı:`; `ok:false` -> `hata: <error>`, çıkış 1). ASCII dışı/denetim karakterli gövde Python'a (`json.dumps` `ensure_ascii`). `tests/steward_set_host.rs` (sahte panel; stdout/çıkış/istek Python ile eşit, Python'suz Rust da), `steward_set_cmd` `--append-note` vakaları.
+
+## Devir notu 15 Ara (rsproc) — `steward idea`, `steward on|off`; ask/directive/up ATLANDI
+**API istemcileri kararı (cops 15 Ara):** `origin/main`de Rust sunucu ucu YOK: `/api/steward/ask`, `/api/steward/directive`, `/api/steward/brain` (rsstew/rstmux henüz eklemedi; yalnız `/api/steward/idea` ucu main'de) -> `ask`, `directive`, `up` BİLEREK Python'da. İkisi de gerçek bir API istemcisi değil, yerel yazıcı olduğundan alındı:
+- `steward [-s SID] idea "metin"` (`steward_cmd_idea.rs`): `ideas.json`a ekler (`lists::ideas_records` yeni `pub`, `posthook::clock_now` yeni `pub`), `idea` günlüğü (id, source=cli), `✓ <id>`; boş/`-` ile başlayan metin Python'a. `steward_set_cmd::idea_parity` (kimlik maskeli).
+- `steward [-s SID] on|off` (`steward_cmd_toggle.rs`): `enabled` yazar (`merge::apply`), `enable|disable` denetim olayı, `on` iken mod açıklaması; `off --all` Python'da. `steward_config_cmd::toggle_parity`.
+**Sıradaki:** main'e `ask/directive/brain` Rust uçları gelince istemci kolları (panel_api::call hazır); `steward answer` bilerek Python'da.

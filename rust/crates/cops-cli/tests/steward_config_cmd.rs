@@ -121,3 +121,16 @@ fn config_other_sid_and_delegated() {
     case(s, &["config", "label", "ş"], false);
     case(s, &["config", "summary_hour", "٣"], false);
 }
+
+#[test]
+fn toggle_parity() {
+    for s in S {
+        for args in [&["on"][..], &["off"]] {
+            case(s, args, true);
+        }
+        let known = s == S[2];
+        case(s, &["-s", "iso", "on"], known);
+        case(s, &["-s", "iso", "off"], known);
+    }
+    case(S[2], &["off", "--all"], false);
+}

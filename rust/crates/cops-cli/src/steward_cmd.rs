@@ -19,11 +19,13 @@ use crate::steward_cmd_config as steward_config;
 use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
+use crate::steward_cmd_idea as steward_idea;
 use crate::steward_cmd_import as steward_import;
 use crate::steward_cmd_jobs as steward_jobs;
 use crate::steward_cmd_owned as steward_owned;
 use crate::steward_cmd_quota as steward_quota;
 use crate::steward_cmd_set as steward_set;
+use crate::steward_cmd_toggle as steward_toggle;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -62,6 +64,10 @@ pub enum StewardArgs {
     Set(Box<steward_set::SetArgs>),
     /// `drop NAME` (YAZAR: kaydı `projects.json`dan çıkarır).
     Drop(String),
+    /// `on` | `off` (YAZAR: `enabled`; `off --all` Python'da).
+    Toggle(bool),
+    /// `idea TEXT` (YAZAR: `ideas.json`).
+    Idea(String),
     /// `owned [show|set P S|clear P]` (set/clear YAZAR: `state.json` `owned`).
     Owned(steward_owned::OwnedArgs),
     /// `import [--phase P] [--cadence N]` (YAZAR: roster'dan toplu kayıt).
@@ -154,6 +160,9 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             value: Some((*v).to_string()),
         }),
         ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
+        ["on"] => Some(StewardArgs::Toggle(true)),
+        ["off"] => Some(StewardArgs::Toggle(false)),
+        ["idea", text] => Some(StewardArgs::Idea((*text).to_string())),
         ["owned", rest @ ..] => steward_owned::parse(rest).map(StewardArgs::Owned),
         ["import", rest @ ..] => steward_import::parse(rest).map(StewardArgs::Import),
         ["set", rest @ ..] => steward_set::parse(rest).map(|a| StewardArgs::Set(Box::new(a))),
@@ -469,6 +478,8 @@ pub fn run_sid(
         }
         StewardArgs::Import(a) => return other(steward_import::run(claudeops_dir, sid, a, now)),
         StewardArgs::Owned(o) => return other(steward_owned::run(claudeops_dir, sid, o, now)),
+        StewardArgs::Idea(t) => return other(steward_idea::run(claudeops_dir, sid, t)),
+        StewardArgs::Toggle(on) => return other(steward_toggle::run(claudeops_dir, sid, *on, now)),
         StewardArgs::Drop(n) => {
             return other(steward_set::drop_project(claudeops_dir, sid, n, now))
         }
@@ -540,6 +551,8 @@ fn run_a(
         | StewardArgs::QuotaWrite(_)
         | StewardArgs::Set(_)
         | StewardArgs::Drop(_)
+        | StewardArgs::Toggle(_)
+        | StewardArgs::Idea(_)
         | StewardArgs::Owned(_)
         | StewardArgs::Import(_)
         | StewardArgs::Config { .. } => Err("dilim B"),
@@ -722,7 +735,6 @@ mod tests {
             &["brain", "st"],
             &["exclude-check", "x"],
             &["exclude-check", "--all"],
-            &["idea", "x"],
             &["directive", "a", "b"],
         ] {
             assert_eq!(p(a), None, "{a:?}");
