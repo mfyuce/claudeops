@@ -11,11 +11,17 @@
 //! Güvenlik: yerel oturum adlandırması korunur: `rvw_<proje>` ([`REVIEW_SESSION_PREFIX`]) proje adıyla BAŞLAMAZ, `derived_of` ile proje
 //! oturumu sayılmaz (kayıtsız/ad hoc: değnekçi dokunmaz). Anahtar taşınmaz, uzak ağaca yazma yalnız `files/write` (dışa aktarım).
 pub mod driver;
-// D9 YARIM: `export` (_export_remote) ve `ops` (RemoteOps/sweep/ask/remote_ready...) HENUZ YAZILMADI (docs/rs-c9.md D9 SONUC).
+pub mod export;
+pub mod ops;
 pub mod proc;
 pub mod verify;
 
 pub use driver::{PollState, RemoteReviewDriver};
+pub use export::{ExportCfg, ExportFlow};
+pub use ops::{
+    owner_of, remote_projects, session_name, OwnIndex, RemoteOps, RemoteOwnership, RemoteProject,
+    RemoteQuestion, RemoteQuestions,
+};
 pub use proc::{CommOutcome, ProcTiming, RemoteReviewProc};
 pub use verify::{ProxyVerifyIo, RemoteVerifyCfg, RemoteVerifyIo};
 

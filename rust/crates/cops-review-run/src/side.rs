@@ -173,7 +173,7 @@ fn strs(v: &[String]) -> Json {
     Json::Array(v.iter().map(|s| Json::from(s.as_str())).collect())
 }
 
-fn local_date(t: f64) -> String {
+pub(crate) fn local_date(t: f64) -> String {
     use chrono::TimeZone;
     chrono::Local
         .timestamp_opt(t.floor() as i64, 0)

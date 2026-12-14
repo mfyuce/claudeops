@@ -218,6 +218,19 @@ impl SlotTable {
         self.inner.lock().unwrap().sweeping.insert(project.into());
     }
 
+    /// `_sweep_remote_locked` içindeki `_SLOT_LOCK` bloğu: projenin hiçbir işi yuva kayıtlarında (`_ACTIVE`) ya da çalışan işlerde
+    /// (`running` = `running_keys()`) yoksa süpürülüyor işaretler ve `true` döner; aksi hâlde `false` (süpürülmez).
+    pub fn begin_sweep_if_idle(&self, project: &str, running: &[String]) -> bool {
+        let mut g = self.inner.lock().unwrap();
+        let busy = g.active.iter().any(|a| key_project(&a.0) == project)
+            || running.iter().any(|k| key_project(k) == project);
+        if busy {
+            return false;
+        }
+        g.sweeping.insert(project.into());
+        true
+    }
+
     pub fn end_sweep(&self, project: &str) {
         self.inner.lock().unwrap().sweeping.remove(project);
     }
