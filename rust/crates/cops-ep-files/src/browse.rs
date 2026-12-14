@@ -9,13 +9,17 @@
 use crate::hooks::{signed_forward, FilesCfg};
 use crate::resolve::within_roots;
 use cops_auth::authz::{BoxFut, RequestView};
-use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse};
 use cops_state::{pycompat::strip, Json, Map};
 use std::os::unix::fs::MetadataExt;
 use std::sync::Arc;
 
 pub const LIST_PATH: &str = "/api/files/list";
 pub const READ_PATH: &str = "/api/files/read";
+pub const VALIDATE_PATH: &str = "/api/files/validate";
+/// web.py `_MAX_VALIDATE_CANDIDATES`.
+pub const MAX_VALIDATE_CANDIDATES: usize = 20;
+const BODY_LIMIT: usize = 2 * 1024 * 1024;
 /// Durum dizininde bu dosya varsa (açılışta) iki uç Rust'ta kaydedilir; yoksa Python (varsayılan KAPALI).
 pub const ACTIVATION_FILE: &str = "front_files_browse_local";
 /// `files.MAX_VIEW_BYTES`.
@@ -177,6 +181,106 @@ impl RouteHook for BrowseHook {
         let which = self.which;
         Box::pin(async move {
             tokio::task::spawn_blocking(move || BrowseHook::serve(&cfg, which, &view))
+                .await
+                .ok()
+                .flatten()
+        })
+    }
+}
+
+/// `files_mod.validate_candidates` + `_files_validate` başarı yolu. `paths` Python'daki gibi yorumlanır: liste değilse
+/// `valid: []`; yalnız metin öğeler, ilk [`MAX_VALIDATE_CANDIDATES`]. `None` = Python'a bırak (oturum canlı-tekil değil ya da
+/// NUL içeren aday: Python `realpath` ValueError ile 500 verir).
+pub fn validate(cfg: &FilesCfg, name: &str, paths: Option<&Json>) -> Option<Json> {
+    let f = cfg.find(name)?;
+    let mut valid: Vec<Json> = Vec::new();
+    if let Some(Json::Array(items)) = paths {
+        let cands: Vec<&str> = items
+            .iter()
+            .filter_map(Json::as_str)
+            .take(MAX_VALIDATE_CANDIDATES)
+            .collect();
+        if cands.iter().any(|c| c.contains('\0')) {
+            return None;
+        }
+        let roots = cfg.roots(&f);
+        let mut seen: Vec<std::path::PathBuf> = Vec::new();
+        if !roots.is_empty() {
+            for c in cands {
+                let Some(real) = within_roots(c, &roots) else {
+                    continue;
+                };
+                if seen.contains(&real) || !std::fs::metadata(&real).is_ok_and(|m| m.is_file()) {
+                    continue;
+                }
+                valid.push(Json::Str(real.to_str()?.to_string()));
+                seen.push(real);
+            }
+        }
+    }
+    let mut m = Map::new();
+    m.insert("ok".into(), Json::Bool(true));
+    m.insert("valid".into(), Json::Array(valid));
+    Some(Json::Object(m))
+}
+
+/// `POST /api/files/validate` (yerel dal; başarı yolu).
+pub struct ValidateHook(pub Arc<FilesCfg>);
+
+impl ValidateHook {
+    fn serve(cfg: &FilesCfg, view: &RequestView, body: &[u8]) -> Option<RouteResponse> {
+        if signed_forward(view) {
+            return None;
+        }
+        let text = std::str::from_utf8(body).ok()?;
+        let data = Json::parse(if text.is_empty() { "{}" } else { text }).ok()?;
+        let m = data.as_object()?;
+        // `_host_from_body`: `str(data.get("host") or "local").strip() or "local"`
+        match m.get("host") {
+            None => {}
+            Some(v) if !v.truthy() => {}
+            Some(Json::Str(h)) => {
+                let h = strip(h);
+                if !(h.is_empty() || h == "local") {
+                    return None;
+                }
+            }
+            Some(_) => return None,
+        }
+        // `(data.get("name") or "").strip()`: metin olmayan dolu değer Python'da AttributeError
+        let name = match m.get("name") {
+            None => String::new(),
+            Some(v) if !v.truthy() => String::new(),
+            Some(Json::Str(s)) => strip(s).to_string(),
+            Some(_) => return None,
+        };
+        if name.is_empty() {
+            return None;
+        }
+        // `data.get("paths") or []`
+        let paths = m.get("paths").filter(|v| v.truthy());
+        Some(json_ok(validate(cfg, &name, paths)?))
+    }
+}
+
+impl RouteHook for ValidateHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && view.path == VALIDATE_PATH).then_some(BODY_LIMIT)
+    }
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal error") }) // may_pass_body: çağrılmaz
+    }
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        let cfg = self.0.clone();
+        Box::pin(async move {
+            let b = match req.body {
+                Ok(b) => b,
+                Err(BodyError::TooLarge) | Err(BodyError::Read) => return None,
+            };
+            tokio::task::spawn_blocking(move || ValidateHook::serve(&cfg, &req.view, &b))
                 .await
                 .ok()
                 .flatten()

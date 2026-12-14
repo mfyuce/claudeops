@@ -26,7 +26,9 @@ struct Tree {
 }
 
 fn tree() -> Tree {
-    let root = std::env::temp_dir().join(format!("brw{}", std::process::id()));
+    static SEQ: std::sync::atomic::AtomicUsize = std::sync::atomic::AtomicUsize::new(0);
+    let seq = SEQ.fetch_add(1, std::sync::atomic::Ordering::Relaxed);
+    let root = std::env::temp_dir().join(format!("brw{}-{seq}", std::process::id()));
     let _ = std::fs::remove_dir_all(&root);
     let proj = root.join("proj");
     std::fs::create_dir_all(proj.join("Zdir/inner")).unwrap();
@@ -84,7 +86,9 @@ cwd = sys.argv[2]
 w._files_resolve = lambda name, lang="tr": (Session(name=name, pid=0, cwd=cwd, cli="codex"), None)
 out = []
 for kind, path in json.loads(sys.stdin.read()):
-    if kind == "list":
+    if kind == "validate":
+        r = w._files_validate("s", path or [], "tr")
+    elif kind == "list":
         r = w._files_list("s", path or None, "tr")
     else:
         r = w._files_read("s", path, "tr")
@@ -92,7 +96,7 @@ for kind, path in json.loads(sys.stdin.read()):
 sys.stdout.write(json.dumps(out))
 "#;
 
-fn py(t: &Tree, reqs: &[(&str, String)]) -> Vec<String> {
+fn py(t: &Tree, reqs: &[(&str, serde_json::Value)]) -> Vec<String> {
     let pydir = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../py")
         .canonicalize()
@@ -187,7 +191,12 @@ async fn browse_matches_python() {
         ("read", p("lnk_file")),
         ("read", p("Zdir/inner/n.txt")),
     ];
-    let want = py(&t, &ok);
+    let want = py(
+        &t,
+        &ok.iter()
+            .map(|(k, p)| (*k, serde_json::Value::String(p.clone())))
+            .collect::<Vec<_>>(),
+    );
     for (i, (kind, path)) in ok.iter().enumerate() {
         let qs = if path.is_empty() {
             "name=s".to_string()
@@ -230,6 +239,88 @@ async fn browse_matches_python() {
         assert!(
             rust(&t, kind, qs).await.is_none(),
             "Python'a bırakılmalıydı: {kind} {qs}"
+        );
+    }
+    let _ = std::fs::remove_dir_all(&t.root);
+}
+
+async fn validate_rust(t: &Tree, body: &str) -> Option<String> {
+    use cops_ep_files::browse::{ValidateHook, VALIDATE_PATH};
+    let hook = ValidateHook(cfg(t));
+    let mut v = view(VALIDATE_PATH, "");
+    v.method = "POST".into();
+    assert!(hook.route(&v).is_some());
+    let r = hook
+        .handle_or_pass_body(cops_proxy::gate::RouteRequest {
+            view: v,
+            body: Ok(bytes::Bytes::from(body.to_string())),
+            https: false,
+        })
+        .await?;
+    assert_eq!(r.status, 200);
+    Some(String::from_utf8(r.body).unwrap())
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn validate_matches_python() {
+    let t = tree();
+    let p = |rel: &str| t.root.join("proj").join(rel).to_string_lossy().into_owned();
+    let out = t.root.join("out/secret").to_string_lossy().into_owned();
+    let many: Vec<String> = (0..30)
+        .map(|i| p(if i % 2 == 0 { "a.txt" } else { "B.md" }))
+        .collect();
+    let cases: Vec<serde_json::Value> = vec![
+        serde_json::json!([
+            p("a.txt"),
+            p("B.md"),
+            p("a.txt"),
+            p("Zdir"),
+            p("yok"),
+            out,
+            p("leak"),
+            p("lnk_file"),
+            p("adir/../a.txt")
+        ]),
+        serde_json::json!([]),
+        serde_json::json!([1, null, {"a": 1}, p("a.txt"), ["x"], true]),
+        serde_json::json!("metin"),
+        serde_json::json!({"a": 1}),
+        serde_json::json!(5),
+        serde_json::json!(many),
+        serde_json::json!([p("uni.txt"), p("İz.txt"), p("zeta.txt"), p("kirik")]),
+        serde_json::json!(null),
+        serde_json::json!(false),
+    ];
+    let want = py(
+        &t,
+        &cases
+            .iter()
+            .map(|c| ("validate", c.clone()))
+            .collect::<Vec<_>>(),
+    );
+    for (i, c) in cases.iter().enumerate() {
+        let body = serde_json::json!({"name": " s ", "paths": c}).to_string();
+        let got = validate_rust(&t, &body)
+            .await
+            .unwrap_or_else(|| panic!("Rust Python'a bıraktı: {body}"));
+        assert_eq!(got, want[i], "#{i} {body}");
+    }
+    // `paths` yok: Python `[]`
+    let none = validate_rust(&t, r#"{"name": "s"}"#).await.unwrap();
+    assert_eq!(none, want[1]);
+    // Python'a bırakılanlar
+    for body in [
+        r#"{"paths": []}"#,
+        r#"{"name": "yok", "paths": []}"#,
+        r#"{"name": "s", "host": "uzak", "paths": []}"#,
+        r#"{"name": 5, "paths": []}"#,
+        r#"{"name": "s", "paths": ["a\u0000b"]}"#,
+        r#"[1]"#,
+        "{bozuk",
+    ] {
+        assert!(
+            validate_rust(&t, body).await.is_none(),
+            "Python'a bırakılmalıydı: {body}"
         );
     }
     let _ = std::fs::remove_dir_all(&t.root);
