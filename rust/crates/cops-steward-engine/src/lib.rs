@@ -16,6 +16,7 @@ pub mod httpface;
 pub mod jobpoll;
 pub mod jobport;
 pub mod live;
+pub mod localsess;
 pub mod ntfy;
 pub mod question_detail;
 pub mod reader;

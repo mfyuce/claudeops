@@ -1,6 +1,5 @@
 //! C8d dilim 6: [`Effects`] gerçek uygulaması (`RealEffects`). Bağlanan: kimlik deposu (soru/fikir/proje/state/iş sayacı, [`StoreWriter`]),
-//! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C2 tmux,
-//! C5b/C5c start/stop, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
+//! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C5b/C5c start/stop; tmux OKUMA bağı dilim 24: `with_local`, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
 //! başarısız, kapılar reddeder, sorgular "yok/boş" der; her biri [`UNBOUND`] listesinde. Anahtar KAPALI: canlı çağıran yok.
 use crate::apply::{AnswerQ, Effects, QuestionRec, QuestionReq, SentMark};
 use crate::jobport::{self, JobSubmit, KindsCache, Varaka};
@@ -16,9 +15,6 @@ use std::path::{Path, PathBuf};
 
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
 pub const UNBOUND: &[&str] = &[
-    "local_tmux_session",
-    "dialog_refusal",
-    "box_has_typed_input",
     "send",
     "send_fail_result",
     "give_directive",
@@ -62,6 +58,8 @@ pub struct RealEffects {
     detail_runner: crate::question_detail::Runner,
     /// test: üretimi çağıran iş parçacığında yap.
     detail_sync: bool,
+    /// yerel oturum/pane okuma bağı (yoksa üç okuma yöntemi güvenli tarafa: yok/`false`/`None`)
+    local: Option<Box<dyn crate::localsess::Local>>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -105,7 +103,14 @@ impl RealEffects {
             act: false,
             detail_runner: std::sync::Arc::new(crate::question_detail::claude_runner),
             detail_sync: false,
+            local: None,
         }
+    }
+
+    /// Yerel oturum/tmux okuma bağı (`LiveFacts` ya da test sahtesi).
+    pub fn with_local(mut self, l: Box<dyn crate::localsess::Local>) -> RealEffects {
+        self.local = Some(l);
+        self
     }
 
     /// Detay çalıştırıcısını değiştir (test: sahte, eşzamanlı).
@@ -329,14 +334,30 @@ impl Effects for RealEffects {
             );
         }
     }
-    fn local_tmux_session(&mut self, _name: &str) -> bool {
-        false
+    fn local_tmux_session(&mut self, name: &str) -> bool {
+        match self.local.as_mut() {
+            Some(l) => crate::localsess::local_tmux_session(l.as_mut(), name),
+            None => false,
+        }
     }
-    fn dialog_refusal(&mut self, _name: &str) -> Option<Value> {
-        None
+    fn dialog_refusal(&mut self, name: &str) -> Option<Value> {
+        let (reason, res) = crate::localsess::dialog_refusal(self.local.as_mut()?.as_mut(), name)?;
+        let now = (self.clock)();
+        self.w.log(
+            "send_refused_dialog",
+            vec![
+                ("name", Json::from(name)),
+                ("reason", Json::from(reason.as_str())),
+            ],
+            now,
+        );
+        Some(res)
     }
-    fn box_has_typed_input(&mut self, _name: &str) -> bool {
-        false
+    fn box_has_typed_input(&mut self, name: &str) -> bool {
+        match self.local.as_mut() {
+            Some(l) => crate::localsess::box_has_typed_input(l.as_mut(), name),
+            None => false,
+        }
     }
     fn send(&mut self, _name: &str, _text: &str) -> bool {
         false

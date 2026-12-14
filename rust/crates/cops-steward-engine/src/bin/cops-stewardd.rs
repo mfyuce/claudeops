@@ -161,7 +161,12 @@ fn rand_hex(k: usize) -> String {
 }
 
 /// `--apply`: kimlik için gerçek uygulayıcı (tmux/başlatma/uzak yöntemleri `realfx::UNBOUND`: güvenli tarafa düşer).
-fn effects_for(reader: &Reader, state_dir: &std::path::Path, sid: &str) -> Option<RealEffects> {
+fn effects_for(
+    reader: &Reader,
+    state_dir: &std::path::Path,
+    sid: &str,
+    live: bool,
+) -> Option<RealEffects> {
     let settings = reader.settings().ok()?;
     let cfg = reader.config(&settings, sid).ok()?;
     let projects = reader.projects(sid).ok()?;
@@ -182,7 +187,9 @@ fn effects_for(reader: &Reader, state_dir: &std::path::Path, sid: &str) -> Optio
         })
         .unwrap_or_default();
     let cwds2 = cwds.clone();
-    Some(
+    // `--live-facts` açıksa yerel oturum/tmux OKUMA bağı (dilim 24): gönderim/başlatma hâlâ bağlı değil
+    let local = live.then(|| make_live(state_dir)).flatten();
+    let fx = Some(
         RealEffects::new(
             state_dir,
             sid,
@@ -209,7 +216,23 @@ fn effects_for(reader: &Reader, state_dir: &std::path::Path, sid: &str) -> Optio
             ),
         ))
         .with_cwd_resolver(Box::new(move |n| cwds.get(n).cloned().unwrap_or_default())),
-    )
+    );
+    match (fx, local) {
+        (Some(f), Some(l)) => Some(f.with_local(Box::new(l))),
+        (f, _) => f,
+    }
+}
+
+/// `--live-facts` kaynağı: `LiveFacts` (HOME yoksa `None`).
+fn make_live(state_dir: &std::path::Path) -> Option<LiveFacts> {
+    let home = cops_state::paths::home_env().filter(|h| !h.is_empty())?;
+    let cfg = cops_procscan::Config::for_dirs(std::path::Path::new(&home), state_dir);
+    Some(LiveFacts::new(
+        cfg,
+        &home.to_string_lossy(),
+        &state_dir.to_string_lossy(),
+        cops_tmux::Tmux::cops(),
+    ))
 }
 
 fn now() -> f64 {
@@ -253,7 +276,7 @@ fn round(
         .map(|c| c.max_starts_total.max(0));
     for sid in sids {
         let mut fx = if args.apply {
-            effects_for(reader, &args.state_dir, &sid)
+            effects_for(reader, &args.state_dir, &sid, args.live_facts)
         } else {
             None
         };
@@ -293,7 +316,7 @@ fn round(
             // py `_kick_delivery`: iletilecek iş var, zamanlı tick'i beklemeden TEK ara tick (yinelemeli kick yok)
             if let Some(o) = owner.as_ref() {
                 let mut fx2 = if args.apply {
-                    effects_for(reader, &args.state_dir, &sid)
+                    effects_for(reader, &args.state_dir, &sid, args.live_facts)
                 } else {
                     None
                 };
