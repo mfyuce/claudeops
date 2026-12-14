@@ -667,6 +667,61 @@ impl StoreWriter {
         Ok(Some(changes))
     }
 
+    /// py `_maintain_manual_hold` durum yarısı (kilit altında): `manual_hold_step`, değişen `manual_hold` kaydı yazılır.
+    /// Dönen: (sorulacaklar, çözülenler). Bozuk `since` (Python `float()` istisnası) `Err`: hiçbir şey yazılmaz.
+    pub fn hold_step(
+        &self,
+        views: &[cops_steward_core::types::SessionView],
+        world: &cops_steward_core::types::World,
+        projects: &IndexMap<String, cops_steward_core::types::Project>,
+        now: f64,
+        lang: &str,
+    ) -> Result<
+        (
+            Vec<cops_steward_core::world::HoldAsk>,
+            Vec<cops_steward_core::world::HoldResolved>,
+        ),
+        String,
+    > {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let cur: Map<String, Value> = match st.get("manual_hold") {
+            Some(Value::Object(o)) => o.clone(),
+            _ => Map::new(),
+        };
+        let qs = self.reader.questions(&self.sid)?;
+        let (hold, asks, resolved) = cops_steward_core::world::manual_hold_step(
+            &cur, views, world, projects, &qs, now, lang,
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        if hold != cur {
+            st.insert("manual_hold".into(), Value::Object(hold));
+            self.save("state.json", &Value::Object(st))?;
+        }
+        Ok((asks, resolved))
+    }
+
+    /// py `_record_owned`: `state.owned[project] = name` (değişmediyse yazmaz). Dönen: önceki kayıt (yazıldıysa).
+    pub fn record_owned(&self, project: &str, name: &str) -> Result<Option<String>, String> {
+        if project.is_empty() || name.is_empty() {
+            return Ok(None);
+        }
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let mut owned: Map<String, Value> = match st.get("owned") {
+            Some(Value::Object(o)) => o.clone(),
+            _ => Map::new(),
+        };
+        let prev = owned.get(project).map(py_str_plain);
+        if prev.as_deref() == Some(name) {
+            return Ok(None);
+        }
+        owned.insert(project.to_string(), Value::from(name));
+        st.insert("owned".into(), Value::Object(owned));
+        self.save("state.json", &Value::Object(st))?;
+        Ok(Some(prev.unwrap_or_default()))
+    }
+
     /// py `submit_job` yerel tekilleştirme (kilit altında): aynı servis + anahtar (ya da `anahtar:r<n>`) kaydı; `failed`/`lost`
     /// olanlar sayılır (`tried`), yeniden denemeyi engellemez. Dönen: (tekilleştirilen kayıt | None, tried).
     pub fn job_dedup(

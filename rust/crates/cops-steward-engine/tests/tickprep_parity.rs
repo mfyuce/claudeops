@@ -40,6 +40,9 @@ fn pre_steps_match_python() {
         if let Some(pre) = c["state_pre"].as_str() {
             std::fs::write(d.join("steward/state.json"), pre).unwrap();
         }
+        for (f, t) in c["pre"].as_object().into_iter().flatten() {
+            std::fs::write(d.join("steward").join(f), t.as_str().unwrap()).unwrap();
+        }
         let now = c["now"].as_f64().unwrap();
         let settings = reader.settings().unwrap();
         let mut cfg = reader.config(&settings, "default").unwrap();

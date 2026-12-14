@@ -46,7 +46,7 @@ NOTES = []
 ws._notify = lambda cfg, text, click="": NOTES.append(text) or True
 ROOT = tempfile.mkdtemp(prefix="tickprep-")
 CWDS = {}
-for p in ("p1", "p2", "p3", "p4"):
+for p in ("p1", "p2", "p3", "p4", "p5", "p6"):
     CWDS[p] = os.path.join(ROOT, p)
     os.makedirs(CWDS[p])
     sw.upsert_project(p, phase="planned")
@@ -83,7 +83,7 @@ cfgd = {"sid": "default", "lang": "tr", "brain_name": "degnekci"}
 cases = []
 
 
-def case(name, now, views, docs=None, pending=None, lang="tr"):
+def case(name, now, views, docs=None, pending=None, lang="tr", owned=None, answer=None):
     NOW[0] = now
     del NOTES[:]
     for p, text in (docs or {}).items():
@@ -93,14 +93,26 @@ def case(name, now, views, docs=None, pending=None, lang="tr"):
         st = sw.load_state(None)
         st["outcome_pending"] = pending
         sw.save_state(st, None)
+    if owned is not None:
+        st = sw.load_state(None)
+        st["owned"] = dict(st.get("owned") or {}, **owned)
+        sw.save_state(st, None)
+    pre = {}
+    if answer is not None:
+        qs = [q for q in sw.load_questions(None) if q.project == answer[0] and q.status == "open"]
+        sw.answer_question(qs[0].id, answer[1], None)
+        pre["questions.json"] = snap()["questions.json"]
+    if owned is not None or pending is not None:
+        pre["state.json"] = snap()["state.json"]
     state_pre = snap()["state.json"] if pending is not None else None
     cfg = sw.Config(mode="act", **dict(cfgd, lang=lang))
     projects = sw.load_projects(None)
     world = ws._world("default", cfg, None, ws._ownership_index())
     world = ws._maintain_owned(views, projects, world, None, "default", now)
+    world = ws._maintain_manual_hold(views, projects, world, None, "default", now, cfg)
     ws._sync_tbd_questions(projects, None)
     ws._check_outcomes(cfg, views, None, now)
-    cases.append({"name": name, "now": now, "lang": lang, "docs": docs or {}, "state_pre": state_pre,
+    cases.append({"name": name, "now": now, "lang": lang, "docs": docs or {}, "state_pre": state_pre, "pre": pre,
                   "views": [dataclasses.asdict(v) for v in views], "notes": list(NOTES), "files": snap()})
 
 
@@ -118,6 +130,16 @@ case("outcome_none_notifies_tr", 1700001400.0, [],
               "directive|p1|1700001390": {"kind": "directive", "name": "p1", "at": 1700001390.0, "sigs": {"p1": "x"}}})
 case("outcome_none_notifies_en", 1700002900.0, [],
      pending={"respawn|p4|1700001000": {"kind": "respawn", "name": "p4", "project": "p4", "at": 1700001000.0, "sigs": {}}}, lang="en")
+H = sw.MANUAL_HOLD_ASK_SECONDS
+T = 1700010000.0
+mv = lambda n, bp: sv(n, blueprint=bp, started_at=T - 100)
+case("hold_clock_start", T, [mv("p5x", "p5"), mv("p6x", "p6")], owned={"p5": "p5", "p6": "p6"})
+case("hold_before_6h_noop", T + H - 1, [mv("p5x", "p5"), mv("p6x", "p6")])
+case("hold_asks_after_6h", T + H, [mv("p5x", "p5"), mv("p6x", "p6")])
+case("hold_asks_once", T + H + 600, [mv("p5x", "p5"), mv("p6x", "p6")])
+case("hold_answer_adopt_p5", T + H + 700, [mv("p5x", "p5"), mv("p6x", "p6")], answer=("p5", "evet"))
+case("hold_answer_refuse_p6", T + H + 800, [mv("p5x", "p5"), mv("p6x", "p6")], answer=("p6", "hayır"))
+case("hold_en_registered_runs_clears", T + H + 900, [sv("p6", started_at=1.0), mv("p6x", "p6")], lang="en")
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"cfg": cfgd, "seed": SEED, "seed_n": SEED_N, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases))

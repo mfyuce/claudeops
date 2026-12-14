@@ -1,12 +1,13 @@
 //! C8d dilim 12: Python `_tick_once_inner`in ÖN adımlarından, durumu YAZANLAR: `_maintain_owned` (tohumsuz yol), `_sync_tbd_questions`,
 //! `_check_outcomes`. Gölge tick'te çalışmaz; yalnız kilidi tutan + `--apply` açık kimlikte [`crate::tickloop::live_tick`] kancası olarak
 //! (`shadow::shadow_tick_prep`) görünümler kurulunca, planlamadan ÖNCE koşar (Python sırası). `_replay_journal` YOK: `engine::precheck`
-//! açık `act_journal` varken Rust'ın tick almasını zaten reddeder (Python bitirir). `_maintain_manual_adopt/hold` ve tohumlama
+//! açık `act_journal` varken Rust'ın tick almasını zaten reddeder (Python bitirir). `_maintain_manual_hold` ARTIK burada (1b); `_maintain_manual_adopt` ve tohumlama
 //! (`owned_seed.request`) Python'da kalır (adopt süreç/transkript boşta doğrulaması ister).
 use crate::shadow::PreCtx;
 use crate::storewrite::{Hex, StoreWriter};
 use crate::todofs::TodoFs;
 use cops_state::Json;
+use cops_steward_core::store::{AddKind, Ask};
 use serde_json::Value;
 
 fn jv(v: &Value) -> Json {
@@ -38,6 +39,78 @@ pub fn run_pre_steps(
                 ],
                 ctx.now,
             );
+        }
+    }
+    // 1b) _maintain_manual_hold (adopt Python'da kalır: süreç/transkript boşta doğrulaması ister)
+    if let Ok((asks, resolved)) =
+        store.hold_step(ctx.views, ctx.world, ctx.projects, ctx.now, &ctx.cfg.lang)
+    {
+        for r in &resolved {
+            if r.adopt {
+                if let Ok(Some(prev)) = store.record_owned(&r.project, &r.session) {
+                    store.log(
+                        "owned",
+                        vec![
+                            ("project", Json::from(r.project.as_str())),
+                            ("name", Json::from(r.session.as_str())),
+                            ("how", Json::from("owner_answer")),
+                            ("prev", Json::from(prev.as_str())),
+                        ],
+                        ctx.now,
+                    );
+                }
+            }
+            let _ = store.mark_delivered(&r.question_id, ctx.now);
+            store.log(
+                "manual_hold_answer",
+                vec![
+                    ("question_id", Json::from(r.question_id.as_str())),
+                    ("project", Json::from(r.project.as_str())),
+                    ("session", Json::from(r.session.as_str())),
+                    ("adopt", Json::from(r.adopt)),
+                ],
+                ctx.now,
+            );
+            dirty = true;
+        }
+        dirty |= !asks.is_empty();
+        let opts = serde_json::json!(["evet", "hayır"]);
+        for a in &asks {
+            let ask = Ask {
+                project: &a.project,
+                text: &a.text,
+                source: cops_steward_core::consts_gen::OWNED_ADOPT_SOURCE,
+                options: &opts,
+                routine: false,
+                detail: "",
+            };
+            let Ok((q, kind)) = store.add_question_ex(ask, ctx.now, hex) else {
+                continue;
+            };
+            store.log(
+                "manual_hold_ask",
+                vec![
+                    ("project", Json::from(a.project.as_str())),
+                    ("session", Json::from(a.session.as_str())),
+                    ("id", Json::from(q.id.as_str())),
+                    ("outcome", Json::from(kind.as_str())),
+                ],
+                ctx.now,
+            );
+            if matches!(kind, AddKind::New | AddKind::Promoted) && q.status == "open" {
+                let host = ctx
+                    .projects
+                    .get(&q.project)
+                    .map(|p| p.host.as_str())
+                    .unwrap_or("");
+                let text = format!(
+                    "{} {}\n→ {}",
+                    cops_steward_core::notify::ask_prefix(&q.project, &ctx.cfg.sid, host),
+                    q.text,
+                    cops_steward_core::notify::ask_hint(&q.id, &ctx.cfg.sid)
+                );
+                notify(&text);
+            }
         }
     }
     // 2) _sync_tbd_questions (hata tick'i düşürmez)
