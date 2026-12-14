@@ -510,7 +510,7 @@ fn identity_env_and_other_forms_are_delegated() {
         &["steward", "quota", "status", "x"],
         &["steward", "quota", "status", "--confirm"],
         &["steward", "quota", "check"],
-        &["steward", "quota", "mode", "off"],
+        &["steward", "quota", "mode", "zzz"],
         &["steward", "quota", "bogus"],
         &["steward", "quota", "-h"],
     ] {

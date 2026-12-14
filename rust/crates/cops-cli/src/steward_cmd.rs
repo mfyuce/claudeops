@@ -19,6 +19,7 @@ use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
 use crate::steward_cmd_jobs as steward_jobs;
+use crate::steward_cmd_quota as steward_quota;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -48,6 +49,8 @@ pub enum StewardArgs {
         name: Option<String>,
     },
     QuotaStatus,
+    /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
+    QuotaWrite(steward_quota::QuotaWrite),
     /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L] [--save]`.
     Brain,
     Summary {
@@ -125,6 +128,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         }),
         ["cards", rest @ ..] if rest.contains(&"--refresh") => parse_cards_refresh(rest),
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
+        ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
         ["status"] => Some(StewardArgs::Status {
@@ -425,6 +429,9 @@ pub fn run_sid(
         StewardArgs::QuotaStatus => {
             return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
         }
+        StewardArgs::QuotaWrite(w) => {
+            return other(steward_quota::run(claudeops_dir, w, now).map(|t| (t, 0)))
+        }
         StewardArgs::Status { port } => {
             // Python `mcp_queue.TOKEN_FILE` = `CLAUDEOPS_DIR/web.token`
             let token_file = Path::new(claudeops_dir).join("web.token");
@@ -485,7 +492,8 @@ fn run_a(
         StewardArgs::List
         | StewardArgs::Projects { .. }
         | StewardArgs::Cards { .. }
-        | StewardArgs::QuotaStatus => Err("dilim B"),
+        | StewardArgs::QuotaStatus
+        | StewardArgs::QuotaWrite(_) => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
         StewardArgs::Status { .. } => Err("dilim E2b"),
