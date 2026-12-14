@@ -18,6 +18,9 @@ pub struct TailCfg<'a> {
     pub sid: &'a str,
     pub lang: &'a str,
     pub summary_hour: i64,
+    /// `maybe_dry_ask`: ayarın bugünkü değerleri (`dry` ise sorulabilir)
+    pub wake_gate: &'a str,
+    pub keepwarm: &'a str,
     /// `rotate_log` eşiği (varsayılan [`LOG_MAX_BYTES`]; test küçültür).
     pub log_max_bytes: u64,
 }
@@ -219,4 +222,96 @@ pub fn maybe_pending_digest(
         );
     }
     sent
+}
+
+/// py `maybe_dry_ask` (TBD#138 a): bir ölçüm (dry) kipi `DRY_REPORT_HOURS` saattir olay üretiyorsa sahibe TEK "act?" sorusu (kip başına
+/// bir kez, `state.dry_asked`). Kip hâlâ dry değilse sorulmaz. Dönen: açılan sorunun kimliği ya da `None`.
+pub fn maybe_dry_ask(
+    store: &StoreWriter,
+    cfg: &TailCfg<'_>,
+    now: f64,
+    hex: crate::storewrite::Hex,
+    notify: &mut dyn FnMut(&str) -> bool,
+) -> Option<String> {
+    use cops_steward_core::consts_gen::DRY_REPORT_HOURS;
+    let state = store.reader().state(cfg.sid).unwrap_or_default();
+    let cur = [
+        ("wake_gate", cfg.wake_gate),
+        ("keepwarm", cfg.keepwarm),
+        ("idle_big_handover", "dry"),
+    ];
+    let mut p1 = log_path(store).into_os_string();
+    p1.push(".1");
+    let b1 = std::fs::read(PathBuf::from(p1)).ok();
+    let b0 = std::fs::read(log_path(store)).ok();
+    let logs = [b1.as_deref(), b0.as_deref()];
+    let long_rep = report::dry_report(&logs, 7.0 * 24.0, now);
+    let asked = state
+        .get("dry_asked")
+        .filter(|v| cops_steward_core::pyc::truthy(v))
+        .cloned()
+        .unwrap_or_else(|| serde_json::json!([]));
+    let due: Vec<String> = report::dry_ask_due(&long_rep, &asked, now, DRY_REPORT_HOURS as f64)
+        .unwrap_or_default()
+        .into_iter()
+        .filter(|k| cur.iter().any(|(n, v)| n == k && *v == "dry"))
+        .collect();
+    if due.is_empty() {
+        return None;
+    }
+    let rep = report::dry_report(&logs, DRY_REPORT_HOURS as f64, now);
+    let (en, hours) = (cfg.lang == "en", DRY_REPORT_HOURS);
+    let kips = due.join(", ");
+    let (headl, tail, options) = if en {
+        (
+            format!("Measurement (dry) modes have been running for {hours} hours, switch to act? Modes: {kips}.\n"),
+            "Report: py/cops steward dry-report. Suggestion: act if the numbers look reasonable, otherwise keep dry.",
+            serde_json::json!(["enable act", "keep dry"]),
+        )
+    } else {
+        (
+            format!("Ölçüm (dry) kipleri {hours} saattir çalışıyor, act'e geçelim mi? Kipler: {kips}.\n"),
+            "Rapor: py/cops steward dry-report. Öneri: sayılar makulse act, değilse dry kalsın.",
+            serde_json::json!(["act aç", "dry kalsın"]),
+        )
+    };
+    let body = report::dry_report_text(&rep, hours as f64, cfg.lang).ok()?;
+    let text = format!("{headl}{body}{tail}");
+    let (q, how) = store
+        .add_question_ex(
+            cops_steward_core::store::Ask {
+                project: "",
+                text: &text,
+                source: "dry-report",
+                options: &options,
+                routine: false,
+                detail: "",
+            },
+            now,
+            hex,
+        )
+        .ok()?;
+    let _ = store.merge_state_set("dry_asked", &due);
+    if matches!(
+        how,
+        cops_steward_core::store::AddKind::New | cops_steward_core::store::AddKind::Promoted
+    ) {
+        let msg = format!(
+            "{} {}\n→ {}",
+            cops_steward_core::notify::ask_prefix(&q.project, cfg.sid, ""),
+            q.text,
+            cops_steward_core::notify::ask_hint(&q.id, cfg.sid)
+        );
+        notify(&head(&msg, NTFY_SUMMARY_CHARS));
+        let _ = store.mark_notified(&q.id, now);
+    }
+    store.log(
+        "dry_ask",
+        vec![(
+            "kips",
+            Json::Array(due.iter().map(|k| Json::from(k.as_str())).collect()),
+        )],
+        now,
+    );
+    Some(q.id)
 }

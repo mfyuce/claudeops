@@ -208,6 +208,11 @@ impl StoreWriter {
         self.mutate(|qs| store::mark_delivered(qs, id, now))
     }
 
+    /// py `mark_notified`: sorunun `notified_at`ı.
+    pub fn mark_notified(&self, id: &str, now: f64) -> Result<bool, String> {
+        self.mutate(|qs| store::mark_notified(qs, id, now))
+    }
+
     pub fn mark_undeliverable(&self, id: &str, why: &str, now: f64) -> Result<bool, String> {
         self.mutate(|qs| store::mark_undeliverable(qs, id, why, now))
     }
@@ -902,6 +907,27 @@ impl StoreWriter {
         let _l = self.lock()?;
         let mut st = self.reader.state(&self.sid)?;
         st.insert(key.into(), Value::from(value));
+        self.save("state.json", &Value::Object(st))
+    }
+
+    /// `state[key] = değerler` (kümeye birleşik, sıralı): py `sorted(set(state.get(key) or []) | set(add))`.
+    pub fn merge_state_set(&self, key: &str, add: &[String]) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let mut all: std::collections::BTreeSet<String> = st
+            .get(key)
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(str::to_string))
+                    .collect()
+            })
+            .unwrap_or_default();
+        all.extend(add.iter().cloned());
+        st.insert(
+            key.into(),
+            Value::Array(all.into_iter().map(Value::from).collect()),
+        );
         self.save("state.json", &Value::Object(st))
     }
 

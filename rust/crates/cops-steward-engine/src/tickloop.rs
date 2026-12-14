@@ -12,7 +12,8 @@ use crate::storewrite::StoreWriter;
 use crate::tickpost::finish;
 use crate::tickprep::{rand_hex, run_pre_steps};
 use crate::ticktail::{
-    maybe_daily_summary, maybe_pending_digest, orphan_summary, TailCfg, LOG_MAX_BYTES,
+    maybe_daily_summary, maybe_dry_ask, maybe_pending_digest, orphan_summary, TailCfg,
+    LOG_MAX_BYTES,
 };
 use cops_state::Json;
 use cops_steward_core::types::Action;
@@ -123,11 +124,15 @@ pub fn live_tick(
             sid,
             lang: &tail.lang,
             summary_hour: tail.summary_hour,
+            wake_gate: &tail.wake_gate,
+            keepwarm: &tail.keepwarm,
             log_max_bytes: LOG_MAX_BYTES,
         };
         let orphans = orphan_summary(reader.state_root());
         let mut notify = |t: &str| fx.notify(t);
         maybe_daily_summary(&store, &tc, now, orphans.as_ref(), &mut notify);
+        let mut hex = |k: usize| crate::tickprep::rand_hex(k);
+        maybe_dry_ask(&store, &tc, now, &mut hex, &mut notify);
         maybe_pending_digest(&store, &tc, now, &mut notify);
     }
     // py `jobs_tick(cfg)`: açık varaka işlerini yokla + onay bildirimi (cfg.enabled'dan bağımsız)

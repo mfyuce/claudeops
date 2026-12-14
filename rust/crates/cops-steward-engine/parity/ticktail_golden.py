@@ -110,18 +110,24 @@ for dt, evs in [(D - 3 * 86400 + 10 * H, [("tick", dict(trigger="timer", mode="a
     at(dt)
     for ev, f in evs:
         sw.log_event(ev, paths=None, **f)
+for dt, evs in [(D - 4 * 86400 + 5 * H, [("would:idle_big_handover", dict(name="p1", reason="r", detail="x")), ("would:wake_repeat", dict(name="p2", reason="r", detail="y"))]),
+                (D - 1 * 86400 + 5 * H, [("would:keepwarm", dict(name="p1", reason="r", detail="z")), ("would:tour", dict(name="p1", reason="r", detail="3 madde"))])]:
+    at(dt)
+    for ev, f in evs:
+        sw.log_event(ev, paths=None, **f)
 at(D - 1000)
 qa, _ = sw.add_question_ex("p1", "Acik soru bir?", source="x", paths=None)
 qb, _ = sw.add_question_ex("p2", "Acik soru iki?", source="x", paths=None)
 sw.add_idea("fikir", source="x", project="p1", paths=None) if hasattr(sw, "add_idea") else None
 SEED = snap2()
 SEED_N = N[0]
-cfgd = {"sid": "default", "lang": "tr", "brain_name": "degnekci", "summary_hour": 21}
+cfgd = {"sid": "default", "lang": "tr", "brain_name": "degnekci", "summary_hour": 21, "wake_gate": "dry", "keepwarm": "dry"}
 cases = []
 
 
 def case(name, now, lang="tr", orphans=None, log_max=None, digest=True):
     pre = {"questions.json": snap()["questions.json"]}
+    hex_n = N[0]
     at(now)
     del NOTES[:]
     ORPH[0] = orphans
@@ -129,10 +135,11 @@ def case(name, now, lang="tr", orphans=None, log_max=None, digest=True):
         sw.rotate_log.__defaults__ = (log_max, None)
     cfg = sw.Config(mode="act", **dict(cfgd, lang=lang))
     ret = ws.maybe_daily_summary(cfg, now)
+    asked = ws.maybe_dry_ask(cfg, now)
     sent = ws.maybe_pending_digest(cfg, now) if digest else None
     sw.rotate_log.__defaults__ = (sw.LOG_MAX_BYTES, None)
-    cases.append({"name": name, "now": now, "lang": lang, "orphans": orphans, "log_max": log_max, "digest": digest, "pre": pre,
-                  "ret": (os.path.basename(ret) if ret else None), "sent": sent, "notes": list(NOTES), "files": snap2()})
+    cases.append({"name": name, "now": now, "lang": lang, "orphans": orphans, "log_max": log_max, "digest": digest, "pre": pre, "hex_n": hex_n,
+                  "ret": (os.path.basename(ret) if ret else None), "sent": sent, "asked": asked, "notes": list(NOTES), "files": snap2()})
 
 
 case("before_hour_missed_days_only", D + 9 * H + 30 * 60, orphans={"servers": 2, "procs": 3, "hogs": 0})
@@ -142,6 +149,7 @@ case("evening_again_noop", D + 21 * H + 10 * 60)
 for q in sw.load_questions(None):
     sw.answer_question(q.id, "evet", None)
 case("next_day_en_no_questions_slot_marked", D + 86400 + 9 * H + 5, lang="en", orphans={"servers": 0, "procs": 0})
+case("keepwarm_dry_ask_after_72h", D + 3 * 86400 + 6 * H, orphans={"servers": 0, "procs": 0})
 case("rotation_after_summary", D + 86400 + 22 * H, orphans={"servers": 1, "procs": 1}, log_max=500)
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"cfg": cfgd, "seed": SEED, "seed_n": SEED_N, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)

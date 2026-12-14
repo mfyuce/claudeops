@@ -1,7 +1,9 @@
 //! C8d dilim 18: `ticktail` (`maybe_daily_summary` + `maybe_pending_digest`) Python ile aynı dosyaları ve bildirimleri üretir
 //! (`parity/ticktail_golden.py`): state, questions, log.jsonl(.1), `daily/*.md` BİREBİR.
 use cops_steward_engine::storewrite::StoreWriter;
-use cops_steward_engine::ticktail::{maybe_daily_summary, maybe_pending_digest, TailCfg};
+use cops_steward_engine::ticktail::{
+    maybe_daily_summary, maybe_dry_ask, maybe_pending_digest, TailCfg,
+};
 use serde_json::Value;
 
 fn read(d: &std::path::Path, f: &str) -> String {
@@ -41,6 +43,8 @@ fn tail_steps_match_python() {
             sid: "default",
             lang,
             summary_hour: g["cfg"]["summary_hour"].as_i64().unwrap(),
+            wake_gate: g["cfg"]["wake_gate"].as_str().unwrap(),
+            keepwarm: g["cfg"]["keepwarm"].as_str().unwrap(),
             log_max_bytes: c["log_max"]
                 .as_u64()
                 .unwrap_or(cops_steward_engine::ticktail::LOG_MAX_BYTES),
@@ -52,6 +56,12 @@ fn tail_steps_match_python() {
         };
         let orphans = c["orphans"].as_object().map(|_| c["orphans"].clone());
         let ret = maybe_daily_summary(&store, &cfg, now, orphans.as_ref(), &mut notify);
+        let mut n = c["hex_n"].as_u64().unwrap();
+        let mut hex = |k: usize| {
+            n += 1;
+            format!("{:0width$x}", n, width = 2 * k)
+        };
+        let asked = maybe_dry_ask(&store, &cfg, now, &mut hex, &mut notify);
         let sent = c["digest"]
             .as_bool()
             .unwrap()
@@ -61,6 +71,7 @@ fn tail_steps_match_python() {
             .map(|p| p.rsplit('/').next().unwrap().to_string());
         assert_eq!(ret_name.as_deref(), c["ret"].as_str(), "{name}: ret");
         assert_eq!(sent, c["sent"].as_bool(), "{name}: sent");
+        assert_eq!(asked.as_deref(), c["asked"].as_str(), "{name}: asked");
         let want_notes: Vec<String> = c["notes"]
             .as_array()
             .unwrap()
