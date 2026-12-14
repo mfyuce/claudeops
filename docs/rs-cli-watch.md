@@ -29,3 +29,11 @@ Dış dünya: `Exec` (loginctl/wmctrl), `Panel` (loopback HTTP). Süreç ÖLDÜR
 TUI görüntüleyici: `Screen/Viewer` çizim, `WsTransport/RestTransport`, `KeyParser/Keys`, `InputController` (yazı/kısa tuş/ham/geçmiş/eylem),
 `ContextClient`, `watch_loop`, `run/run_once`. Saf yardımcılar (`parse_target`, `classify_frame`, `fit_lines`, `truncate_ansi`,
 `Backoff`) ilk aday. Bağlama = copsdev (`route` + anahtar).
+
+## Dilim 2 (16 Ara): saf metin/çerçeve katmanı (`watch/text.rs`, `unitab.rs`)
+`parse_target`, `classify_frame`, `char_width/display_width/truncate_ansi`, `frame_rows/fit_lines`, `fmt_age`, `build_body/build_status`,
+`clean_text`, `wrap_text`, `describe_problem`, `popup_layout/build_popup`, `Backoff`. Parite `tests/watch_text_parity.rs` (+ `py_watch_text_oracle.py`):
+Python GERÇEK işlevleri; `char_width` TÜM kod noktalarında karşılaştırılır. Genişlik tabloları Python `unicodedata`dan üretilir
+(`tests/gen_watch_unitab.py` > `src/watch/unitab.rs`, Unicode 13.0: oracle python3 sürümü değişirse yeniden üret, test kırılır).
+Bilinçli sınırlar: `classify_frame` dize olmayan `error` için JSON metni; `py_repr` yalnız ASCII/C1 kaçışları.
+Kalan: `KeyParser/Keys`, `Screen/Viewer`, taşıyıcılar (WS/REST), `InputController`, `ContextClient`, `watch_loop`, `run/run_once`.

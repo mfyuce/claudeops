@@ -251,6 +251,7 @@ dependencies = [
  "cops-steward-engine",
  "cops-tmux",
  "libc",
+ "regex",
  "rusqlite",
  "serde_json",
  "tempfile",
