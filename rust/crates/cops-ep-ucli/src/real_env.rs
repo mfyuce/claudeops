@@ -4,7 +4,7 @@
 
 use crate::compare::FileRow;
 use crate::metrics::Row;
-use crate::{to_py, Raised, RunOut, UcliEnv};
+use crate::{to_py, IoAsk, Raised, RunOut, UcliEnv};
 use cops_providers::bg_work::{Clock, Zone};
 use cops_providers::pyjson::Py;
 use cops_providers::real::approval::{ApprovalStore, INDEX_MAX_BYTES};
@@ -36,6 +36,10 @@ pub struct RealUcliEnv {
     env_vars: Option<std::collections::BTreeMap<String, String>>,
     /// Test: sürdürmeyi gerçekten başlatmak yerine çağrıyı kaydeder.
     resume_hook: Option<ResumeHook>,
+    /// PROC-07 taraması (`find_sessions`); `None` = hiç canlı oturum görülmez (çağıran üretimde MUTLAKA verir).
+    scan: Option<cops_procscan::Config>,
+    /// Test: `/proc` yerine sabit `(cli, ad)` listesi.
+    live_override: Option<Vec<(String, String)>>,
 }
 
 /// `(run_key, approval_id)` alan sürdürme başlatıcısı.
@@ -70,6 +74,8 @@ impl RealUcliEnv {
             clock: Box::new(wall_now),
             env_vars: None,
             resume_hook: None,
+            scan: None,
+            live_override: None,
             paths,
             probe,
             models,
@@ -83,6 +89,18 @@ impl RealUcliEnv {
         vars: std::collections::BTreeMap<String, String>,
     ) -> RealUcliEnv {
         self.env_vars = Some(vars);
+        self
+    }
+
+    /// Test: PROC-07 `/proc` taraması yerine bu canlı oturumları görür.
+    pub fn with_live_sessions(mut self, live: Vec<(String, String)>) -> RealUcliEnv {
+        self.live_override = Some(live);
+        self
+    }
+
+    /// PROC-07 için süreç taraması yapılandırması.
+    pub fn with_scan(mut self, cfg: cops_procscan::Config) -> RealUcliEnv {
+        self.scan = Some(cfg);
         self
     }
 
@@ -538,6 +556,48 @@ impl UcliEnv for RealUcliEnv {
             });
         // iş parçacığı açılamazsa kayıt `suspended`te kalır (cevap yazıldı, sürdürme başlamadı): yeniden cevaplanabilir
         drop(spawned);
+    }
+
+    fn live_session_exists(&self, cli: &str, name: &str) -> bool {
+        if let Some(live) = &self.live_override {
+            return live.iter().any(|(c, n)| c == cli && n == name);
+        }
+        let Some(cfg) = &self.scan else { return false };
+        cops_procscan::find_sessions(cfg, cops_procscan::CpuMode::Skip)
+            .sessions
+            .iter()
+            .any(|s| s.cli == cli && s.name == name)
+    }
+
+    fn io_chat_once(&self, req: &IoAsk) -> Result<Py, String> {
+        use cops_providers::real::oneshot::{ChatRequest, OneShot};
+        let settings = (self.settings)();
+        let catalog = cops_providers::ModelCatalog::default();
+        let providers = cops_providers::Providers {
+            settings: &settings,
+            catalog: &catalog,
+            paths: &self.paths,
+            probe: &*self.probe,
+        };
+        let env = match &self.env_vars {
+            Some(v) => cops_providers::real::Env::fixed(v.clone()),
+            None => cops_providers::real::Env::process(),
+        };
+        let diag = cops_providers::real::diaglog::DiagLog::from_env(&self.paths, &env);
+        let shot = OneShot {
+            providers: &providers,
+            env: &env,
+            approvals: &self.approvals,
+            diag: &diag,
+        };
+        let mut r = ChatRequest::new(&req.cwd, &req.prompt);
+        r.session = req.session.as_deref();
+        r.model = req.model.as_deref();
+        r.endpoint = req.endpoint.as_deref();
+        r.api_key_env = &req.api_key_env;
+        r.api_key = req.api_key.clone();
+        r.timeout = 90.0;
+        shot.chat_once(&r).map_err(|e| e.to_string())
     }
 }
 

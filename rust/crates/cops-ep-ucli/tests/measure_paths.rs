@@ -126,6 +126,12 @@ impl UcliEnv for Fake {
     fn start_resume(&self, _: &str, _: &str) {
         unimplemented!()
     }
+    fn live_session_exists(&self, _: &str, _: &str) -> bool {
+        unimplemented!()
+    }
+    fn io_chat_once(&self, _: &cops_ep_ucli::IoAsk) -> Result<cops_providers::pyjson::Py, String> {
+        unimplemented!()
+    }
     fn local_stamp(&self) -> String {
         unimplemented!()
     }

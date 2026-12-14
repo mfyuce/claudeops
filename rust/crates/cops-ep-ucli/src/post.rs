@@ -2,7 +2,9 @@
 //! `ucli_checks.set_mode`). YALNIZ yazılım hazırlığı: anahtar kapalı, copsd bağı yok (TBD#529 cevapsız). `approvals` POST,
 //! `ucli-resume` ve `checks` POST (ucli alt süreci) bu dilimde YOK. Kimlik/K2 çağıranda (`session.chat`/`session.control`).
 
-use crate::{obj, ok_reply, raised, to_json, Raised, Reply, UcliEnv};
+use crate::{io_err, io_prelude, obj, ok_reply, raised, to_json, IoAsk, Raised, Reply, UcliEnv};
+use cops_providers::real::oneshot::ApiKey;
+use cops_state::pycompat::strip;
 
 /// `do_POST`un yakaladığı `TypeError/ValueError/AttributeError/KeyError` -> 400 "bad request body"; diğer istisna 500.
 fn post_raised(r: Raised) -> Reply {
@@ -366,12 +368,81 @@ fn approvals_inner(env: &dyn UcliEnv, body: &Py) -> Result<Reply, Raised> {
     ])))
 }
 
+// -- /api/io/ask ------------------------------------------------------------------------------------------------------
+
+/// `str(v)` alanları: `fields.get(k) or None` (boş dize = yok).
+fn field(fields: &[(String, Py)], key: &str) -> Option<String> {
+    fields
+        .iter()
+        .rev()
+        .find(|(k, _)| k == key)
+        .map(|(_, v)| v.py_str())
+        .filter(|s| !s.is_empty())
+}
+
+/// `POST /api/io/ask`: `{provider, cwd, session, prompt, fields{model,endpoint,api_key,api_key_env}}` (`_io_ask`).
+/// Hata = `{"ok":false,"error":...}` 200; başarı `{"ok":true, **cevap}`. `api_key` hemen [`ApiKey`]e sarılır; hiçbir
+/// yanıtta/günlükte yer almaz. Alt süreç 90 sn'ye dek bloke eder (çağıran iş parçacığı ayırmalı).
+pub fn plan_io_ask(env: &dyn UcliEnv, body: &Py) -> Reply {
+    let provider = text_of(body, "provider", "");
+    let cwd = match io_prelude(env, &provider, &text_of(body, "cwd", "")) {
+        Ok(c) => c,
+        Err(r) => return r,
+    };
+    let prompt = strip(&text_of(body, "prompt", "")).to_string();
+    if prompt.is_empty() {
+        return io_err("prompt boş olamaz".into());
+    }
+    let session = strip(&text_of(body, "session", "")).to_string();
+    if !session.is_empty() && env.live_session_exists(&provider, &session) {
+        return io_err(format!(
+            "{} adlı canlı {provider} oturumu çalışıyor; başka bir ad seçin",
+            Py::Str(session).py_repr()
+        ));
+    }
+    // `data.get("fields") or {}`; sözlük değilse boş
+    let empty = Vec::new();
+    let fields: &Vec<(String, Py)> = match body.get("fields") {
+        Some(Py::Object(o)) => o,
+        _ => &empty,
+    };
+    let req = IoAsk {
+        cwd,
+        session: Some(session).filter(|s| !s.is_empty()),
+        prompt,
+        model: field(fields, "model"),
+        endpoint: field(fields, "endpoint"),
+        api_key_env: field(fields, "api_key_env").unwrap_or_else(|| "UCLI_API_KEY".into()),
+        api_key: field(fields, "api_key").map(ApiKey::new),
+    };
+    match env.io_chat_once(&req) {
+        Err(msg) => io_err(msg),
+        Ok(answer) => {
+            let mut pairs: Vec<(String, Json)> = vec![("ok".into(), Json::Bool(true))];
+            if let Py::Object(o) = &answer {
+                for (k, v) in o {
+                    match pairs.iter_mut().find(|(pk, _)| pk == k) {
+                        Some(slot) => slot.1 = to_json(v),
+                        None => pairs.push((k.clone(), to_json(v))),
+                    }
+                }
+            }
+            let mut m = Map::new();
+            for (k, v) in pairs {
+                m.insert(k, v);
+            }
+            ok_reply(Json::Object(m))
+        }
+    }
+}
+
 /// Bu crate'in POST yolları.
-pub const POST_PATHS: [&str; 4] = [
+pub const POST_PATHS: [&str; 5] = [
     "/api/ucli/ask",
     "/api/ucli/checks-mode",
     "/api/ucli/checks",
     "/api/ucli/approvals",
+    "/api/io/ask",
 ];
 
 /// `do_POST` dalı: gövde JSON nesnesi, kimlik/K2 geçti. Tanımadığı yol `None`.
@@ -381,6 +452,7 @@ pub fn dispatch_post(env: &dyn UcliEnv, path: &str, body: &Py, who: &Caller) -> 
         "/api/ucli/checks-mode" => plan_checks_mode_set(env, body, who),
         "/api/ucli/checks" => crate::post_checks::plan_checks_post(env, body, who),
         "/api/ucli/approvals" => plan_approvals_post(env, body),
+        "/api/io/ask" => plan_io_ask(env, body),
         _ => return None,
     })
 }

@@ -18,6 +18,7 @@
 //! - API anahtarı yalnız `service_models` çağrısına argüman olarak geçer; hiçbir yanıta/hataya/Debug'a girmez.
 
 use cops_providers::pyjson::Py;
+use cops_providers::real::oneshot::ApiKey;
 use cops_providers::settings::Settings;
 use cops_providers::ucli::InstructionsCheck;
 use cops_providers::ChatTurn;
@@ -134,6 +135,23 @@ pub trait UcliEnv {
     /// `threading.Thread(target=ucli_resume_approval, args=(run_key, id), daemon=True).start()`: sürdürmeyi ARKA PLANDA
     /// başlatır, beklemez. Planlayıcı sürdürmeyi kendisi koşmaz.
     fn start_resume(&self, run_key: &str, approval_id: &str);
+    /// PROC-07: `any(s.cli == cli and s.name == name for s in find_sessions(measure_cpu=False))` (canlı filo oturumu).
+    fn live_session_exists(&self, cli: &str, name: &str) -> bool;
+    /// `UcliIoProvider.ask` -> `ucli_chat_once(..., timeout=90.0)`: `Ok` = cevap nesnesi, `Err` = `UcliError` metni (anahtar
+    /// metinden silinmiş). Yavaş (90 sn'ye dek): çağıran bloke olur.
+    fn io_chat_once(&self, req: &IoAsk) -> Result<Py, String>;
+}
+
+/// `POST /api/io/ask` alt süreç isteği. `Debug` anahtarı basmaz ([`ApiKey`]).
+#[derive(Debug, Clone)]
+pub struct IoAsk {
+    pub cwd: String,
+    pub session: Option<String>,
+    pub prompt: String,
+    pub model: Option<String>,
+    pub endpoint: Option<String>,
+    pub api_key_env: String,
+    pub api_key: Option<ApiKey>,
 }
 
 /// Alt süreç sonucu (`returncode` sinyalle bitişte eksi sinyal numarası).

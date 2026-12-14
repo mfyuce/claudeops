@@ -470,6 +470,7 @@ dependencies = [
  "cops-auth",
  "cops-ep-agents",
  "cops-ep-state",
+ "cops-procscan",
  "cops-providers",
  "cops-review-core",
  "cops-state",

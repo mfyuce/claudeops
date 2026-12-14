@@ -1644,9 +1644,17 @@ fn rust_post(e: &Env, spec: &Value) -> Vec<PostOut> {
     let net = Arc::new(FakeNet::default());
     let resumes: Arc<std::sync::Mutex<Vec<(String, String)>>> = Arc::default();
     let log = resumes.clone();
-    let env = rust_env(e, &net, spec).with_resume_hook(Arc::new(move |k, id| {
-        log.lock().unwrap().push((k.to_string(), id.to_string()));
-    }));
+    let live: Vec<(String, String)> = spec["live"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .map(|p| (p[0].as_str().unwrap().into(), p[1].as_str().unwrap().into()))
+        .collect();
+    let env = rust_env(e, &net, spec)
+        .with_resume_hook(Arc::new(move |k, id| {
+            log.lock().unwrap().push((k.to_string(), id.to_string()));
+        }))
+        .with_live_sessions(live);
     spec["reqs"]
         .as_array()
         .unwrap()
@@ -1669,9 +1677,12 @@ fn rust_post(e: &Env, spec: &Value) -> Vec<PostOut> {
             if reply.status == 500 {
                 return Err("raised".into());
             }
+            let text = String::from_utf8(reply.body_bytes()).unwrap();
+            // `/api/io/ask` formundaki anahtar hiçbir yanıt gövdesinde geçmemeli
+            assert!(!text.contains("sk-SECRET"), "anahtar yanıta sızdı: {text}");
             Ok((
                 reply.status,
-                String::from_utf8(reply.body_bytes()).unwrap(),
+                text,
                 snap_files(spec, &resumes.lock().unwrap()),
             ))
         })
@@ -2584,6 +2595,317 @@ fn checks_post_vectors() -> Vec<V> {
     v.into_iter().map(Ck::into_v).collect()
 }
 
+/// `/api/io/ask` vektörleri (IO4-IO7): sahte `ucli` betiği; çıktısı istemin metnine göre seçilir.
+fn io_ask_vectors() -> Vec<V> {
+    const SCRIPT: &str = r#"#!/bin/sh
+if [ "$1" = "--root" ] && [ "$3 $4" = "chat --help" ]; then echo "--model --endpoint --api-key-env --session --state-dir"; exit 0; fi
+if [ "$1 $2" = "chat --help" ]; then echo "--model --endpoint --api-key-env --session --state-dir"; exit 0; fi
+for last; do :; done
+case "$last" in
+  ok) echo '{"answer":"merhaba çş","model_rounds":1,"tool_calls":0}' ;;
+  okok) echo '{"ok":false,"answer":"x","extra":[1,2]}' ;;
+  args) a="$*"; printf '{"answer":"%s"}' "$(printf '%s' "$a" | sed 's#--root [^ ]* ##; s#--state-dir [^ ]* ##')" ;;
+  err) echo "boom $SECRETVAR $UCLI_API_KEY" >&2; exit 3 ;;
+  errempty) exit 4 ;;
+  notjson) echo hello ;;
+  array) echo '[1]' ;;
+  errfield) echo "{\"error\":\"bad $UCLI_API_KEY\"}" ;;
+  errnum) echo '{"error":5}' ;;
+  budget) echo '{"answer":"kısmi","budget_exhausted":"failures"}' ;;
+  budget2) echo '{"answer":"[⚠ zaten","budget_exhausted":"failures"}' ;;
+  budget3) echo '{"answer":7,"budget_exhausted":"zzz"}' ;;
+  dash) echo '{}' ;;
+  *) echo '{"answer":"?"}' ;;
+esac
+"#;
+    let mk = |tag: &str, reqs: Value, extra: Value| -> V {
+        let mut spec = json!({
+            "reqs": reqs,
+            "settings": {"provider_bin": {"ucli": "@ROOT@/bin/ucli"}},
+            "dirs": ["@ROOT@/work"],
+            "files": {"@ROOT@/bin/ucli": SCRIPT},
+            "modes": {"@ROOT@/bin/ucli": 0o755},
+            "watch": [],
+            "env": {"PATH": "/usr/bin:/bin"},
+        });
+        for (k, v) in extra.as_object().into_iter().flatten() {
+            if k == "env" {
+                for (ek, ev) in v.as_object().into_iter().flatten() {
+                    spec["env"][ek] = ev.clone();
+                }
+            } else {
+                spec[k] = v.clone();
+            }
+        }
+        V {
+            tag: format!("io {tag}"),
+            spec,
+        }
+    };
+    let ask = |body: Value| json!({"path": "/api/io/ask", "body": body});
+    let base = |prompt: &str, fields: Value| json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": "", "prompt": prompt, "fields": fields});
+    let v = vec![
+        // IO4
+        mk(
+            "unknown provider",
+            json!([ask(
+                json!({"provider": "x", "cwd": "@ROOT@/work", "prompt": "ok"})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "no provider",
+            json!([ask(json!({"cwd": "@ROOT@/work", "prompt": "ok"}))]),
+            json!({}),
+        ),
+        mk(
+            "provider number",
+            json!([ask(
+                json!({"provider": 5, "cwd": "@ROOT@/work", "prompt": "ok"})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "bad cwd",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/nope", "prompt": "ok"})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "empty cwd",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "  ", "prompt": "ok"})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "cwd is file",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/bin/ucli", "prompt": "ok"})
+            )]),
+            json!({}),
+        ),
+        mk("empty prompt", json!([ask(base("", json!({})))]), json!({})),
+        mk(
+            "blank prompt",
+            json!([ask(base(" \n\t ", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "prompt null",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "prompt": null})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "fields not dict",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "prompt": "ok", "fields": [1, 2]})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "fields string",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "prompt": "ok", "fields": "model"})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "fields null",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "prompt": "ok", "fields": null})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "fields empty",
+            json!([ask(base("ok", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "prompt trimmed",
+            json!([ask(base("  ok  ", json!({})))]),
+            json!({}),
+        ),
+        // IO5
+        mk(
+            "live session",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": "busy", "prompt": "ok"})
+            )]),
+            json!({"live": [["ucli", "busy"]]}),
+        ),
+        mk(
+            "live session spaced",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": " busy ", "prompt": "ok"})
+            )]),
+            json!({"live": [["ucli", "busy"]]}),
+        ),
+        mk(
+            "live other cli",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": "busy", "prompt": "ok"})
+            )]),
+            json!({"live": [["claude", "busy"]]}),
+        ),
+        mk(
+            "live other name",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": "idle", "prompt": "ok"})
+            )]),
+            json!({"live": [["ucli", "busy"]]}),
+        ),
+        mk(
+            "live quote name",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": "o'k", "prompt": "ok"})
+            )]),
+            json!({"live": [["ucli", "o'k"]]}),
+        ),
+        mk(
+            "live no session",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": "", "prompt": "ok"})
+            )]),
+            json!({"live": [["ucli", ""]]}),
+        ),
+        // IO6
+        mk(
+            "key env refused",
+            json!([ask(base("ok", json!({"api_key_env": "PATH"})))]),
+            json!({}),
+        ),
+        mk(
+            "key env lower",
+            json!([ask(base("ok", json!({"api_key_env": "x; rm"})))]),
+            json!({}),
+        ),
+        mk(
+            "key env default",
+            json!([ask(base("ok", json!({"api_key_env": "UCLI_API_KEY"})))]),
+            json!({}),
+        ),
+        mk(
+            "key env service",
+            json!([ask(base("ok", json!({"api_key_env": "SVC_API_KEY"})))]),
+            json!({"settings": {"provider_bin": {"ucli": "@ROOT@/bin/ucli"}, "ucli_services": [{"id": "svc", "env": "SVC_API_KEY", "endpoint": "https://x.example/v1"}]}}),
+        ),
+        mk(
+            "key env service bad settings",
+            json!([ask(base("ok", json!({"api_key_env": "SVC_API_KEY"})))]),
+            json!({"settings": {"provider_bin": {"ucli": "@ROOT@/bin/ucli"}, "ucli_services": {"a": 1}}}),
+        ),
+        // IO7
+        mk(
+            "answer",
+            json!([ask(base("ok", json!({"model": "m1"})))]),
+            json!({}),
+        ),
+        mk(
+            "answer ok key",
+            json!([ask(base("okok", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "argv all fields",
+            json!([ask(
+                json!({"provider": "ucli", "cwd": "@ROOT@/work", "session": "s1", "prompt": "args",
+            "fields": {"model": "m 1", "endpoint": "http://h:1/v1", "api_key_env": "UCLI_API_KEY", "api_key": "sk-SECRET-abcdef12"}})
+            )]),
+            json!({}),
+        ),
+        mk(
+            "argv fields non-str",
+            json!([ask(base(
+                "args",
+                json!({"model": 5, "endpoint": null, "api_key": false})
+            ))]),
+            json!({}),
+        ),
+        mk(
+            "argv empty fields",
+            json!([ask(base(
+                "args",
+                json!({"model": "", "endpoint": "", "api_key_env": ""})
+            ))]),
+            json!({}),
+        ),
+        mk(
+            "exit nonzero",
+            json!([ask(base("err", json!({})))]),
+            json!({"env": {"SECRETVAR": "sv"}}),
+        ),
+        mk(
+            "exit nonzero redacts key",
+            json!([ask(base("err", json!({"api_key": "sk-SECRET-abcdef12"})))]),
+            json!({"env": {"SECRETVAR": "sv"}}),
+        ),
+        mk(
+            "exit nonzero short key",
+            json!([ask(base("err", json!({"api_key": "abc"})))]),
+            json!({}),
+        ),
+        mk(
+            "exit nonzero no stderr",
+            json!([ask(base("errempty", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "json array",
+            json!([ask(base("array", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "error field redacts",
+            json!([ask(base(
+                "errfield",
+                json!({"api_key": "sk-SECRET-abcdef12"})
+            ))]),
+            json!({}),
+        ),
+        mk(
+            "error field number",
+            json!([ask(base("errnum", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "budget exhausted",
+            json!([ask(base("budget", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "budget marked once",
+            json!([ask(base("budget2", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "budget non-str answer",
+            json!([ask(base("budget3", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "prompt dash",
+            json!([ask(base("-x", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "prompt single dash",
+            json!([ask(base("-", json!({})))]),
+            json!({}),
+        ),
+        mk(
+            "principal user",
+            json!([{"path": "/api/io/ask", "body": base("ok", json!({})), "principal": {"uid": "ali", "roles": [], "kind": "human"}}]),
+            json!({}),
+        ),
+    ];
+    v
+}
+
 fn run_post(v: &V) -> Result<(), String> {
     let e = Env::new();
     let spec: Value = serde_json::from_str(&e.fill(&v.spec.to_string())).unwrap();
@@ -2612,6 +2934,9 @@ fn run_post(v: &V) -> Result<(), String> {
                 rest = &tail[n..];
             }
             out.push_str(rest);
+            let b = b
+                .replace(&e.root.to_string_lossy().into_owned(), "@ROOT@")
+                .replace(&e.state.to_string_lossy().into_owned(), "@STATE@");
             (s, b, serde_json::from_str(&out).unwrap())
         })
     };
@@ -2626,7 +2951,8 @@ fn run_post(v: &V) -> Result<(), String> {
 
 #[test]
 fn post_endpoints_match_python() {
-    let all = post_vectors();
+    let mut all = post_vectors();
+    all.extend(io_ask_vectors());
     let bad: Vec<String> = all.iter().filter_map(|v| run_post(v).err()).collect();
     assert!(
         bad.is_empty(),
@@ -2635,5 +2961,5 @@ fn post_endpoints_match_python() {
         all.len(),
         bad.join("\n")
     );
-    assert!(all.len() >= 140, "{}", all.len());
+    assert!(all.len() >= 185, "{}", all.len());
 }

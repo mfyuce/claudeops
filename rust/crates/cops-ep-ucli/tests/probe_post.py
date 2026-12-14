@@ -42,6 +42,11 @@ RESUMES = []
 ucli_client.ucli_resume_approval = lambda rk, aid, **kw: RESUMES.append([rk, aid])
 
 
+# PROC-07: `/api/io/ask` canlı filo taraması yerine spec["live"] = [[cli, ad], ...]
+import types
+web.find_sessions = lambda *a, **kw: [types.SimpleNamespace(cli=c, name=n) for c, n in spec.get("live") or []]
+
+
 def snap():
     for t in threading.enumerate():
         if t.name.startswith("ucli-resume-"):
