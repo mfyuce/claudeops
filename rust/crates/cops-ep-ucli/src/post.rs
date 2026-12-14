@@ -312,8 +312,67 @@ fn set_mode(
     ])))
 }
 
+// -- /api/ucli/approvals (POST) --------------------------------------------------------------------------------------
+
+/// `str(data.get(key) or "")`.
+fn text_or_empty(body: &Py, key: &str) -> String {
+    body.get(key)
+        .filter(|v| v.truthy())
+        .map(Py::py_str)
+        .unwrap_or_default()
+}
+
+/// `POST /api/ucli/approvals`: `{run_key, id, decision, edited_arguments?, note?}`. Kayıt yok ya da `suspended` değilse
+/// 409; cevap reddedilirse (`pending`/`expired` geçen metin 409, diğeri 400); başarıda cevabı yazar, sürdürmeyi ARKA
+/// PLANDA başlatır ([`UcliEnv::start_resume`]) ve `{"ok":true,"state":"resuming"}` döner. Kimlik/K2 çağıranda.
+pub fn plan_approvals_post(env: &dyn UcliEnv, body: &Py) -> Reply {
+    approvals_inner(env, body).unwrap_or_else(post_raised)
+}
+
+fn approvals_inner(env: &dyn UcliEnv, body: &Py) -> Result<Reply, Raised> {
+    let run_key = text_or_empty(body, "run_key");
+    // `_ua.get`: son yinelenen anahtar kazanır; kayıt nesne değilse None
+    let suspended = env
+        .approval_index()
+        .into_iter()
+        .rfind(|(k, _)| *k == run_key)
+        .is_some_and(|(_, rec)| {
+            rec.is_object() && rec.get("state") == Some(&Py::Str("suspended".into()))
+        });
+    if !suspended {
+        return Ok(err("run is not suspended", 409));
+    }
+    let id = text_or_empty(body, "id");
+    let decision = text_or_empty(body, "decision");
+    let note = text_or_empty(body, "note");
+    if let Err(msg) = env.approval_answer(
+        &run_key,
+        &id,
+        &decision,
+        body.get("edited_arguments"),
+        &note,
+    )? {
+        let code = if msg.contains("pending") || msg.contains("expired") {
+            409
+        } else {
+            400
+        };
+        return Ok(err(&msg, code));
+    }
+    env.start_resume(&run_key, &id);
+    Ok(ok_reply(obj(vec![
+        ("ok", Json::Bool(true)),
+        ("state", Json::from("resuming")),
+    ])))
+}
+
 /// Bu crate'in POST yolları.
-pub const POST_PATHS: [&str; 3] = ["/api/ucli/ask", "/api/ucli/checks-mode", "/api/ucli/checks"];
+pub const POST_PATHS: [&str; 4] = [
+    "/api/ucli/ask",
+    "/api/ucli/checks-mode",
+    "/api/ucli/checks",
+    "/api/ucli/approvals",
+];
 
 /// `do_POST` dalı: gövde JSON nesnesi, kimlik/K2 geçti. Tanımadığı yol `None`.
 pub fn dispatch_post(env: &dyn UcliEnv, path: &str, body: &Py, who: &Caller) -> Option<Reply> {
@@ -321,6 +380,7 @@ pub fn dispatch_post(env: &dyn UcliEnv, path: &str, body: &Py, who: &Caller) -> 
         "/api/ucli/ask" => plan_ask(env, body),
         "/api/ucli/checks-mode" => plan_checks_mode_set(env, body, who),
         "/api/ucli/checks" => crate::post_checks::plan_checks_post(env, body, who),
+        "/api/ucli/approvals" => plan_approvals_post(env, body),
         _ => return None,
     })
 }

@@ -284,7 +284,11 @@ fn viewer_of(req: &Value) -> Viewer {
 
 fn rust_side(e: &Env, spec: &Value) -> Vec<Outcome> {
     let net = Arc::new(FakeNet::default());
-    let env = rust_env(e, &net, spec);
+    let resumes: Arc<std::sync::Mutex<Vec<(String, String)>>> = Arc::default();
+    let log = resumes.clone();
+    let env = rust_env(e, &net, spec).with_resume_hook(Arc::new(move |k, id| {
+        log.lock().unwrap().push((k.to_string(), id.to_string()));
+    }));
     spec["reqs"]
         .as_array()
         .unwrap()
@@ -1603,8 +1607,9 @@ fn norm_at(s: &str) -> String {
     out + rest
 }
 
-fn snap_files(spec: &Value) -> Value {
+fn snap_files(spec: &Value, resumes: &[(String, String)]) -> Value {
     let mut m = serde_json::Map::new();
+    m.insert("@resumes".into(), json!(resumes));
     for p in spec["watch"].as_array().into_iter().flatten() {
         let p = p.as_str().unwrap();
         if p.ends_with('/') {
@@ -1637,7 +1642,11 @@ fn snap_files(spec: &Value) -> Value {
 
 fn rust_post(e: &Env, spec: &Value) -> Vec<PostOut> {
     let net = Arc::new(FakeNet::default());
-    let env = rust_env(e, &net, spec);
+    let resumes: Arc<std::sync::Mutex<Vec<(String, String)>>> = Arc::default();
+    let log = resumes.clone();
+    let env = rust_env(e, &net, spec).with_resume_hook(Arc::new(move |k, id| {
+        log.lock().unwrap().push((k.to_string(), id.to_string()));
+    }));
     spec["reqs"]
         .as_array()
         .unwrap()
@@ -1663,7 +1672,7 @@ fn rust_post(e: &Env, spec: &Value) -> Vec<PostOut> {
             Ok((
                 reply.status,
                 String::from_utf8(reply.body_bytes()).unwrap(),
-                snap_files(spec),
+                snap_files(spec, &resumes.lock().unwrap()),
             ))
         })
         .collect()
@@ -1946,6 +1955,271 @@ fn post_vectors() -> Vec<V> {
         v.push(x);
     }
     v.extend(checks_post_vectors());
+    v.extend(approvals_post_vectors());
+    v
+}
+
+/// UA4-UA6: `POST /api/ucli/approvals` (cevap yazımı + sürdürme isteği).
+fn approvals_post_vectors() -> Vec<V> {
+    let idx = "@STATE@/ucli_approval/index.json";
+    let card = |k: &str, id: &str| format!("@STATE@/ucli_approval/{k}/pending/{id}.json");
+    let rec = |state: &str| json!({"cwd": "/c", "session": "", "argv_resume": ["/bin/true"], "owner": "", "created_at": 1.0, "state": state});
+    let live = |id: &str, status: &str, exp: f64| json!({"id": id, "kind": "edit", "tool": "write_file", "summary": "s", "expires_at": exp, "status": status});
+    let post = |b: Value| json!({"path": "/api/ucli/approvals", "body": b});
+    let ans = |a: Value| {
+        json!({"run_key": "k1", "id": "a1", "decision": "approve"})
+            .as_object()
+            .unwrap()
+            .iter()
+            .chain(a.as_object().unwrap().iter())
+            .map(|(k, v)| (k.clone(), v.clone()))
+            .collect::<serde_json::Map<_, _>>()
+    };
+    let watch = json!([
+        idx,
+        "@STATE@/ucli_approval/k1/answers/",
+        "@STATE@/ucli_approval/k1/answers/a1.json",
+        "@STATE@/ucli_approval/k1/answers/a2.json"
+    ]);
+    let mk = |tag: &str, index: Value, cards: Vec<(&str, &str, Value)>, reqs: Vec<Value>| {
+        let mut files = serde_json::Map::new();
+        files.insert(idx.to_string(), json!(index.to_string()));
+        for (k, id, c) in cards {
+            files.insert(card(k, id), json!(c.to_string()));
+        }
+        V {
+            tag: format!("ap {tag}"),
+            spec: json!({"reqs": reqs, "instances": {}, "watch": watch, "dirs": [], "files": files}),
+        }
+    };
+    let far = 9e12;
+    let susp = json!({"k1": rec("suspended")});
+    let ok_card = vec![("k1", "a1", live("a1", "pending", far))];
+    let mut v = vec![
+        mk(
+            "no index",
+            json!({}),
+            vec![],
+            vec![post(
+                json!({"run_key": "k1", "id": "a1", "decision": "approve"}),
+            )],
+        ),
+        mk(
+            "no body",
+            json!({"k1": rec("suspended")}),
+            vec![],
+            vec![post(json!({}))],
+        ),
+        mk(
+            "state done",
+            json!({"k1": rec("done")}),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "state running",
+            json!({"k1": rec("running")}),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "state resuming",
+            json!({"k1": rec("resuming")}),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "record not object",
+            json!({"k1": [1]}),
+            vec![],
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "no card",
+            susp.clone(),
+            vec![],
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "card resumed",
+            susp.clone(),
+            vec![("k1", "a1", live("a1", "resumed", far))],
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "card expired",
+            susp.clone(),
+            vec![("k1", "a1", live("a1", "pending", 1.0))],
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "other id",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"id": "zz"}))))],
+        ),
+        mk(
+            "bad decision",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"decision": "maybe"}))))],
+        ),
+        mk(
+            "no decision",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!({"run_key": "k1", "id": "a1"}))],
+        ),
+        mk(
+            "decision number",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"decision": 5}))))],
+        ),
+        mk(
+            "edit without args",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"decision": "edit"}))))],
+        ),
+        mk(
+            "edit null args",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(
+                json!({"decision": "edit", "edited_arguments": null})
+            )))],
+        ),
+        mk(
+            "approve with args",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"edited_arguments": {"a": 1}}))))],
+        ),
+        mk(
+            "approve null args",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"edited_arguments": null}))))],
+        ),
+        mk(
+            "edit list args",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(
+                json!({"decision": "edit", "edited_arguments": [1]})
+            )))],
+        ),
+        mk(
+            "edit too big",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(
+                json!({"decision": "edit", "edited_arguments": {"x": "é".repeat(11000)}})
+            )))],
+        ),
+        mk(
+            "edit big ascii ok",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(
+                json!({"decision": "edit", "edited_arguments": {"x": "a".repeat(60000)}})
+            )))],
+        ),
+        mk(
+            "note too big",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"note": "n".repeat(4097)}))))],
+        ),
+        mk(
+            "note exactly max",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"note": "n".repeat(4096)}))))],
+        ),
+        mk(
+            "bad id chars",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"id": "../x"}))))],
+        ),
+        mk(
+            "empty id",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"id": ""}))))],
+        ),
+        mk(
+            "success approve",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({}))))],
+        ),
+        mk(
+            "success approve_session",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(json!({"decision": "approve_session"}))))],
+        ),
+        mk(
+            "success reject note",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(
+                json!({"decision": "reject", "note": "hayır çş"})
+            )))],
+        ),
+        mk(
+            "success edit unicode",
+            susp.clone(),
+            ok_card.clone(),
+            vec![post(json!(ans(
+                json!({"decision": "edit", "edited_arguments": {"p": "/ü", "n": [1, 2.5, null, true]}})
+            )))],
+        ),
+        mk(
+            "run_key number",
+            json!({"1": rec("suspended")}),
+            vec![("1", "a1", live("a1", "pending", far))],
+            vec![post(
+                json!({"run_key": 1, "id": "a1", "decision": "approve"}),
+            )],
+        ),
+        mk(
+            "bad key format present",
+            json!({"Bad Key": rec("suspended")}),
+            vec![],
+            vec![post(
+                json!({"run_key": "Bad Key", "id": "a1", "decision": "approve"}),
+            )],
+        ),
+        mk(
+            "two cards second id",
+            susp.clone(),
+            vec![
+                ("k1", "a1", live("a1", "resumed", far)),
+                ("k1", "a2", live("a2", "pending", far)),
+            ],
+            vec![post(json!(ans(json!({"id": "a2"}))))],
+        ),
+        mk(
+            "answered twice",
+            susp.clone(),
+            ok_card.clone(),
+            vec![
+                post(json!(ans(json!({})))),
+                post(json!(ans(json!({"decision": "reject"})))),
+            ],
+        ),
+    ];
+    // başarı: cevap dosyası 0600
+    v.push(mk(
+        "success then bad",
+        susp,
+        ok_card,
+        vec![post(json!(ans(json!({})))), post(json!({"run_key": "zz"}))],
+    ));
     v
 }
 
@@ -2361,5 +2635,5 @@ fn post_endpoints_match_python() {
         all.len(),
         bad.join("\n")
     );
-    assert!(all.len() >= 110, "{}", all.len());
+    assert!(all.len() >= 140, "{}", all.len());
 }

@@ -34,7 +34,12 @@ pub struct RealUcliEnv {
     docs: Arc<StateDocs>,
     approvals: ApprovalStore,
     env_vars: Option<std::collections::BTreeMap<String, String>>,
+    /// Test: sürdürmeyi gerçekten başlatmak yerine çağrıyı kaydeder.
+    resume_hook: Option<ResumeHook>,
 }
+
+/// `(run_key, approval_id)` alan sürdürme başlatıcısı.
+pub type ResumeHook = Arc<dyn Fn(&str, &str) + Send + Sync>;
 
 fn is_executable_file(p: &std::path::Path) -> bool {
     use std::os::unix::fs::PermissionsExt;
@@ -64,6 +69,7 @@ impl RealUcliEnv {
             }),
             clock: Box::new(wall_now),
             env_vars: None,
+            resume_hook: None,
             paths,
             probe,
             models,
@@ -77,6 +83,12 @@ impl RealUcliEnv {
         vars: std::collections::BTreeMap<String, String>,
     ) -> RealUcliEnv {
         self.env_vars = Some(vars);
+        self
+    }
+
+    /// Sürdürme başlatıcısını değiştirir (test): gerçek koşucu çalışmaz.
+    pub fn with_resume_hook(mut self, hook: ResumeHook) -> RealUcliEnv {
+        self.resume_hook = Some(hook);
         self
     }
 
@@ -480,6 +492,52 @@ impl UcliEnv for RealUcliEnv {
             }
         }
         Ok(out)
+    }
+    fn approval_answer(
+        &self,
+        run_key: &str,
+        approval_id: &str,
+        decision: &str,
+        edited: Option<&Py>,
+        note: &str,
+    ) -> Result<Result<(), String>, Raised> {
+        self.approvals
+            .answer(run_key, approval_id, decision, edited, note, None)
+            .map(|r| r.map_err(str::to_string))
+            .map_err(|e| Raised(e.class.to_string()))
+    }
+
+    fn start_resume(&self, run_key: &str, approval_id: &str) {
+        if let Some(hook) = &self.resume_hook {
+            hook(run_key, approval_id);
+            return;
+        }
+        let approvals = self.approvals.clone();
+        let (run_key, approval_id) = (run_key.to_string(), approval_id.to_string());
+        let vars = self.env_vars.clone();
+        let paths = self.paths.clone();
+        let spawned = std::thread::Builder::new()
+            .name(format!("ucli-resume-{run_key}"))
+            .spawn(move || {
+                let env = match vars {
+                    Some(v) => cops_providers::real::Env::fixed(v),
+                    None => cops_providers::real::Env::process(),
+                };
+                let diag = cops_providers::real::diaglog::DiagLog::from_env(&paths, &env);
+                let runner = cops_providers::real::resume::ResumeRunner {
+                    env: &env,
+                    approvals: &approvals,
+                    diag: &diag,
+                };
+                runner.resume(
+                    &run_key,
+                    &approval_id,
+                    cops_providers::real::resume::RESUME_TIMEOUT,
+                    None,
+                );
+            });
+        // iş parçacığı açılamazsa kayıt `suspended`te kalır (cevap yazıldı, sürdürme başlamadı): yeniden cevaplanabilir
+        drop(spawned);
     }
 }
 

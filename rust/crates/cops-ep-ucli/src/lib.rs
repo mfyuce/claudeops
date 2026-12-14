@@ -121,6 +121,19 @@ pub trait UcliEnv {
     fn chmod(&self, path: &str, mode: u32) -> Result<(), Raised>;
     /// `ucli_ask`/`ucli_checks.set_mode` dışı: `ucli_metrics`/`compare` günlük taraması.
     fn compare_files(&self, since: f64) -> Result<Vec<compare::FileRow>, Raised>;
+    /// `ucli_approval.answer(run_key, id, decision, edited_arguments, note)`: `Ok(Err(metin))` = Python `(False, hata)`.
+    /// `OSError` (yazım) `Err(Raised)`.
+    fn approval_answer(
+        &self,
+        run_key: &str,
+        approval_id: &str,
+        decision: &str,
+        edited: Option<&Py>,
+        note: &str,
+    ) -> Result<Result<(), String>, Raised>;
+    /// `threading.Thread(target=ucli_resume_approval, args=(run_key, id), daemon=True).start()`: sürdürmeyi ARKA PLANDA
+    /// başlatır, beklemez. Planlayıcı sürdürmeyi kendisi koşmaz.
+    fn start_resume(&self, run_key: &str, approval_id: &str);
 }
 
 /// Alt süreç sonucu (`returncode` sinyalle bitişte eksi sinyal numarası).
