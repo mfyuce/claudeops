@@ -109,8 +109,13 @@ fn config_other_sid_and_delegated() {
     case(s, &["-s", "iso", "config", "tour_minutes"], true);
     case(s, &["-s", "iso", "config", "tick_seconds", "5"], true);
     case(s, &["-s", "iso", "config", "brain_name"], true);
-    // kimlik yazımı, argparse yorumları, Unicode: Python
-    case(s, &["-s", "iso", "config", "tour_minutes", "9"], false);
+    // kimlikli yazım (iki seviyeli birleştirme) Rust'ta
+    case(s, &["-s", "iso", "config", "tour_minutes", "9"], true);
+    case(s, &["-s", "iso", "config", "label", "yeni"], true);
+    case(s, &["-s", "iso", "config", "label", ""], true);
+    case(s, &["-s", "iso", "config", "mode", "act"], true);
+    case(s, &["-s", "iso", "config", "mode", "zz"], true);
+    // argparse yorumları, Unicode: Python
     case(s, &["config", "tick_seconds", "-5"], false);
     case(s, &["config", "tick_seconds", "abc"], false);
     case(s, &["config", "label", "ş"], false);

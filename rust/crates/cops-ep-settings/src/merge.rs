@@ -24,13 +24,12 @@ const THEMES: [&str; 3] = ["system", "light", "dark"];
 /// Python `providers.PROVIDERS` anahtarları (listede olmayan `cli` Python'a: liste büyürse yanlış ret çıkmasın).
 const CLIS: [&str; 6] = ["claude", "agy", "codex", "copilot", "shell", "ucli"];
 /// Yan etkisi Python'da olan ya da Rust'ın yorumlamadığı anahtarlar.
-const PASS_KEYS: [&str; 8] = [
+const PASS_KEYS: [&str; 7] = [
     "tunnel_protocol",
     "ucli_cost",
     "routing_guidance",
     "routing_guidance_text",
     "usage_mode",
-    "stewards",
     "ucli_services",
     "store_backend",
 ];
@@ -156,6 +155,50 @@ fn merge_byok(current: &mut Map, patch: &Map) -> Result<(), ()> {
     Ok(())
 }
 
+/// `stewards` iki seviyeli birleştirme. `Err` = Python'a (`str(float/dict)` yorumu).
+fn merge_stewards(current: &mut Map, patch: &Map) -> Result<(), ()> {
+    let mut merged: Map = Map::new();
+    if let Some(Json::Object(m)) = current.get("stewards") {
+        for (sk, sv) in m {
+            if let Json::Object(inner) = sv {
+                merged.insert(sk.clone(), Json::Object(inner.clone()));
+            }
+        }
+    }
+    for (sid, fields) in patch {
+        if matches!(fields, Json::Null) {
+            merged.shift_remove(sid);
+            continue;
+        }
+        let Json::Object(fields) = fields else {
+            continue;
+        };
+        if !cops_state::steward_settings::valid_custom_id(sid) {
+            continue;
+        }
+        let mut target = match merged.get(sid) {
+            Some(Json::Object(m)) => m.clone(),
+            _ => Map::new(),
+        };
+        for (fk, fv) in fields {
+            if matches!(fv, Json::Object(_)) {
+                return Err(()); // `str(dict)`
+            }
+            match block_value(fv)? {
+                Some(s) => {
+                    target.insert(fk.clone(), Json::Str(s));
+                }
+                None => {
+                    target.shift_remove(fk);
+                }
+            }
+        }
+        merged.insert(sid.clone(), Json::Object(target));
+    }
+    current.insert("stewards".into(), Json::Object(merged));
+    Ok(())
+}
+
 /// `_save_settings_locked` (yalnız Rust'ın bildiği anahtarlar). `Err` = Python'a.
 fn merge(current: &mut Map, patch: &Map) -> Result<(), ()> {
     for (k, v) in patch {
@@ -170,6 +213,14 @@ fn merge(current: &mut Map, patch: &Map) -> Result<(), ()> {
                 merge_byok(current, p)?;
             }
             continue; // dict olmayan byok bloğu tümden silmesin
+        }
+        if k == "stewards" {
+            // İKİ seviye {sid: {alan: değer}} (Python `_save_settings_locked`): dict olmayan yama bloğu silmez; `{sid: null}`
+            // kimliği siler; geçersiz kimlik/dict olmayan alan kümesi atlanır
+            if let Json::Object(p) = v {
+                merge_stewards(current, p)?;
+            }
+            continue;
         }
         match (BLOCKS.contains(&k.as_str()), v) {
             (true, Json::Object(p)) => {
