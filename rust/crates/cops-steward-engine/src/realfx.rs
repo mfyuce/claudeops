@@ -30,7 +30,6 @@ pub const UNBOUND: &[&str] = &[
     "job_marker_gate",
     "job_fast_path",
     "auto_detail",
-    "mark_after_send(Job|Advance)",
 ];
 
 const ANSWER_FAIL_ALERT: i64 = 3;
@@ -195,7 +194,11 @@ impl RealEffects {
         for _ in 0..attempts.max(1) {
             let r = match mark {
                 SentMark::Lesson { hashes } => self.w.lesson_mark_sent(hashes, now),
-                _ => Err("unbound: job/advance mark".to_string()),
+                SentMark::Job { id, service, stage } => self
+                    .w
+                    .job_mark_delivered(id, service, stage, now)
+                    .map(|_| ()),
+                SentMark::Advance { ids } => self.w.advance_mark_sent(ids, now),
             };
             match r {
                 Ok(()) => {

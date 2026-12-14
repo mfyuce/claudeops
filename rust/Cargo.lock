@@ -714,6 +714,7 @@ name = "cops-steward-engine"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "cops-ep-registry",
  "cops-ep-steward",
  "cops-procscan",
  "cops-providers",

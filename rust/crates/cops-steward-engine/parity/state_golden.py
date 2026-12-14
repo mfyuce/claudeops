@@ -44,6 +44,14 @@ def read(name):
         return ""
 
 
+def read_labels():
+    from claudeops import paths as _paths
+    try:
+        return open(os.path.join(_paths.CLAUDEOPS_DIR, "labels.json"), encoding="utf-8").read()
+    except OSError:
+        return ""
+
+
 # başka kimlik "z" projesine sahip
 os.makedirs(os.path.join(STEW, "stewards", "iso"), exist_ok=True)
 iso = {"z": {"name": "z", "phase": "planned"}}
@@ -88,6 +96,15 @@ def step(op, now, **a):
         elif op == "seed_jobs":
             from claudeops import steward_jobs as sj
             sj._save_jobs(a["jobs"])
+        elif op == "seed_labels":
+            from claudeops import paths as _paths
+            open(os.path.join(_paths.CLAUDEOPS_DIR, "labels.json"), "w", encoding="utf-8").write(a["text"])
+        elif op == "job_delivered":
+            from claudeops import steward_jobs as sj
+            ret = sj.mark_delivered(a["id"], a["service"], a["stage"], now)
+        elif op == "advance_sent":
+            from claudeops import steward_advance as sa
+            sa.mark_sent(a["fids"], now)
         elif op == "attempt":
             from claudeops import steward_jobs as sj
             ret = sj.mark_attempt(a["id"], a["service"])
@@ -98,7 +115,7 @@ def step(op, now, **a):
     except Exception as e:
         err = True
         ret = type(e).__name__
-    ops.append({"op": op, "now": now, "args": a, "err": err, "ret": ret, "state": read("state.json"), "projects": read("projects.json"), "jobs": read("jobs.json")})
+    ops.append({"op": op, "now": now, "args": a, "err": err, "ret": ret, "state": read("state.json"), "projects": read("projects.json"), "jobs": read("jobs.json"), "labels": read_labels(), "log": read("log.jsonl")})
 
 
 step("set_phase", 1700000000.0, project="p", phase="planned")                  # yeni proje
@@ -122,5 +139,22 @@ step("attempt", 1700000150.0, id=7, service="varaka")
 step("attempt", 1700000160.0, id="8", service="varaka")
 step("attempt", 1700000170.0, id=8, service="x")                              # servis uymuyor: 0
 step("attempt", 1700000180.0, id=99, service="varaka")
+step("seed_labels", 1700000200.0, text=json.dumps({"version": 1, "defs": {}, "assign": {"p": ["stuck", "x", "waiting-owner"], "q": ["stuck"], "r": ["periodic"]}}, indent=2))
+step("set_phase", 1700000210.0, project="p", phase="paused")                    # planned -> paused: etiket kalmaz
+step("set_phase", 1700000220.0, project="p", phase="planned")                   # paused -> planned: stuck+waiting-owner kalkar, x kalır
+step("set_phase", 1700000230.0, project="q", phase="done")
+step("set_phase", 1700000240.0, project="q", phase="planning")                  # q'nun tek etiketi: anahtar silinir
+step("set_phase", 1700000250.0, project="r", phase="paused")
+step("set_phase", 1700000260.0, project="r", phase="planned")                   # periodic kalır, dosyaya/loga dokunulmaz
+step("seed_jobs", 1700000300.0, jobs=[{"id": 7, "service": "varaka", "state": "done", "attempts": 2}, {"id": "8", "service": "varaka", "notified": ["z_old", "awaiting_approval"], "attempts": 1}, {"id": 9, "service": "varaka"}])
+step("job_delivered", 1700000310.0, id=7, service="varaka", stage="result")
+step("job_delivered", 1700000320.0, id="8", service="varaka", stage="approval")
+step("job_delivered", 1700000325.0, id=9, service="varaka", stage="approval")
+step("job_delivered", 1700000330.0, id=99, service="varaka", stage="result")
+step("job_delivered", 1700000340.0, id=9, service="x", stage="result")
+step("advance_sent", 1700000400.0, fids=["f1", "f2"])
+step("advance_sent", 1700000410.0, fids=["f1"])
+step("advance_sent", 1700000420.0, fids=["g%04d" % i for i in range(1000)])      # 1002 > 1000: en eski 2 (f2 ve g0000'dan eskiler) atılır
+step("advance_sent", 1700000430.0, fids=["f2"])
 json.dump({"iso": iso, "ops": ops}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(ops))

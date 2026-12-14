@@ -410,8 +410,7 @@ impl StoreWriter {
     }
 
     /// `upsert_project(project, phase=phase)` + `_drop_no_work_record`. `Err` hiçbir şey yazmadan döner. Faz `paused|done` ->
-    /// `planned|planning` geçişinde projenin `stuck`/`waiting-owner` etiketi varsa `Err("unimplemented: labels")`: etiket
-    /// temizliği henüz Rust'ta yok, YARIM İŞ yapılmaz (önce denetlenir, hiçbir şey yazılmaz).
+    /// `planned|planning` geçişinde projenin `stuck`/`waiting-owner` etiketleri kalkar (`auto_remove_labels`).
     pub fn set_phase(&self, project: &str, phase: &str, now: f64) -> Result<(), String> {
         use cops_steward_core::store::{upsert_project, UpsertContext};
         let settings = self.reader.settings()?;
@@ -447,33 +446,41 @@ impl StoreWriter {
         // dry-run kopya: etiket denetimi yazımdan ÖNCE
         let mut probe = projects.clone();
         let up = upsert_project(&mut probe, project, &fields, &ctx).map_err(|e| e.to_string())?;
-        if up.auto_label_via.is_some() && self.has_blocking_labels(project) {
-            return Err("unimplemented: labels auto-remove (stuck/waiting-owner)".into());
-        }
         projects = probe;
         self.save(
             "projects.json",
             &serde_json::to_value(&projects).map_err(|e| e.to_string())?,
         )?;
         self.rmw_state(|st| Self::drop_no_work(st, project))?;
+        if let Some(via) = up.auto_label_via {
+            self.auto_remove_labels(project, &via, now);
+        }
         Ok(())
     }
 
-    fn has_blocking_labels(&self, project: &str) -> bool {
-        let p = self.reader.state_root().join("labels.json");
-        let Ok(t) = std::fs::read_to_string(p) else {
-            return false;
-        };
-        let Ok(v) = serde_json::from_str::<Value>(&t) else {
-            return false;
-        };
-        v.get("assign")
-            .and_then(|a| a.get(project))
-            .and_then(Value::as_array)
-            .is_some_and(|l| {
-                l.iter()
-                    .any(|x| matches!(x.as_str(), Some("stuck") | Some("waiting-owner")))
-            })
+    /// py: `auto_remove_labels` (`label_auto_removed` olayı; hata yutulur). `labels.json` durum köküne yazılır.
+    pub fn auto_remove_labels(&self, project: &str, via: &str, now: f64) -> Vec<String> {
+        let docs = StateDocs::new(cops_state::StateDir::at(self.reader.state_root()));
+        let gone = cops_ep_registry::labels::auto_remove(
+            &docs,
+            project,
+            &cops_ep_registry::labels::AUTO_REMOVE_ON_ENTER,
+        );
+        if !gone.is_empty() {
+            self.log(
+                "label_auto_removed",
+                vec![
+                    ("project", Json::from(project)),
+                    (
+                        "labels",
+                        Json::Array(gone.iter().cloned().map(Json::from).collect()),
+                    ),
+                    ("via", Json::from(via)),
+                ],
+                now,
+            );
+        }
+        gone
     }
 
     /// `_no_work_reopen` durum bloğu: `no_work_paused`dan sil, `fresh_start[project]=now`, sonra faz `planned`.
@@ -490,6 +497,83 @@ impl StoreWriter {
             true
         })?;
         self.set_phase(project, "planned", now)
+    }
+
+    /// py: `steward_jobs.mark_delivered`: `approval` -> `notified`a `awaiting_approval` (sıralı küme), diğer -> `delivered`+`delivered_at`;
+    /// sayaç sıfırlanır. İş yoksa `false` (yazım yok).
+    pub fn job_mark_delivered(
+        &self,
+        jid: &Value,
+        svc: &str,
+        stage: &str,
+        now: f64,
+    ) -> Result<bool, String> {
+        let _l = self.lock()?;
+        let mut jobs: Vec<Map<String, Value>> = self.reader.jobs(&self.sid)?;
+        let key = py_str(jid);
+        let Some(j) = jobs.iter_mut().find(|j| {
+            j.get("id").map(py_str).unwrap_or_else(|| "None".into()) == key
+                && (svc.is_empty() || j.get("service").and_then(Value::as_str) == Some(svc))
+        }) else {
+            return Ok(false);
+        };
+        if stage == "approval" {
+            let mut set: Vec<String> = j
+                .get("notified")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().map(py_str).collect())
+                .unwrap_or_default();
+            set.push("awaiting_approval".into());
+            set.sort();
+            set.dedup();
+            j.insert("notified".into(), Value::from(set));
+        } else {
+            j.insert("delivered".into(), Value::Bool(true));
+            j.insert("delivered_at".into(), Value::from(now));
+        }
+        j.insert("attempts".into(), Value::from(0));
+        self.save(
+            "jobs.json",
+            &Value::Array(jobs.into_iter().map(Value::Object).collect()),
+        )?;
+        Ok(true)
+    }
+
+    /// py: `steward_advance.mark_sent`: bulgu başına `{at, n}` (`state.advance_sent`), en çok 1000 (en eski `at` atılır).
+    pub fn advance_mark_sent(&self, fids: &[String], now: f64) -> Result<(), String> {
+        const SENT_KEEP: usize = 1000;
+        self.with_state(|st| {
+            let mut sent: Map<String, Value> = st
+                .get("advance_sent")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for f in fids {
+                let n = sent
+                    .get(f)
+                    .and_then(|v| v.get("n"))
+                    .and_then(Value::as_i64)
+                    .unwrap_or(0)
+                    + 1;
+                sent.insert(f.clone(), serde_json::json!({"at": now, "n": n}));
+            }
+            if sent.len() > SENT_KEEP {
+                let at = |m: &Map<String, Value>, k: &String| {
+                    m.get(k)
+                        .and_then(|v| v.get("at"))
+                        .and_then(Value::as_f64)
+                        .unwrap_or(0.0)
+                };
+                let mut keys: Vec<String> = sent.keys().cloned().collect();
+                keys.sort_by(|a, b| at(&sent, a).total_cmp(&at(&sent, b)));
+                for k in keys.into_iter().take(sent.len() - SENT_KEEP) {
+                    sent.shift_remove(&k);
+                }
+            }
+            st.insert("advance_sent".into(), Value::Object(sent));
+            true
+        })?;
+        Ok(())
     }
 
     /// `steward_jobs.mark_attempt`: yeni sayaç (iş yoksa 0).

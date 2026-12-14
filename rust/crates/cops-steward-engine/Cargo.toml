@@ -10,6 +10,7 @@ license.workspace = true
 cops-steward-core = { path = "../cops-steward-core" }
 cops-ep-steward = { path = "../cops-ep-steward" }
 cops-state = { path = "../cops-state" }
+cops-ep-registry = { path = "../cops-ep-registry" }
 serde_json = { version = "1", features = ["preserve_order"] }
 indexmap = "2"
 rusqlite = { version = "0.37", features = ["bundled"] }

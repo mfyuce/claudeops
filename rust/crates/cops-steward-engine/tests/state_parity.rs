@@ -50,6 +50,16 @@ fn state_writes_match_python() {
                 std::fs::write(d.join("steward/jobs.json"), op["jobs"].as_str().unwrap()).unwrap();
                 Ok(Value::Null)
             }
+            "seed_labels" => {
+                std::fs::write(d.join("labels.json"), a["text"].as_str().unwrap()).unwrap();
+                Ok(Value::Null)
+            }
+            "job_delivered" => w
+                .job_mark_delivered(&a["id"], &s("service"), &s("stage"), now)
+                .map(Value::from),
+            "advance_sent" => w
+                .advance_mark_sent(&strs(&a["fids"]), now)
+                .map(|_| Value::Null),
             "attempt" => w.job_mark_attempt(&a["id"], &s("service")).map(Value::from),
             o => panic!("{o}"),
         };
@@ -58,7 +68,9 @@ fn state_writes_match_python() {
             op["err"].as_bool().unwrap(),
             "adım {i} hata: {got:?}"
         );
-        if !op["err"].as_bool().unwrap() && (op["op"] == "done" || op["op"] == "attempt") {
+        if !op["err"].as_bool().unwrap()
+            && (op["op"] == "done" || op["op"] == "attempt" || op["op"] == "job_delivered")
+        {
             assert_eq!(got.unwrap(), op["ret"], "adım {i} dönüş");
         }
         let read = |f: &str| std::fs::read_to_string(d.join("steward").join(f)).unwrap_or_default();
@@ -68,6 +80,21 @@ fn state_writes_match_python() {
             "adım {i} state.json"
         );
         assert_eq!(
+            std::fs::read_to_string(d.join("labels.json")).unwrap_or_default(),
+            op["labels"].as_str().unwrap(),
+            "adım {i} labels.json"
+        );
+        assert_eq!(
+            read("jobs.json"),
+            op["jobs"].as_str().unwrap(),
+            "adım {i} jobs.json"
+        );
+        assert_eq!(
+            read("log.jsonl"),
+            op["log"].as_str().unwrap(),
+            "adım {i} log.jsonl"
+        );
+        assert_eq!(
             read("projects.json"),
             op["projects"].as_str().unwrap(),
             "adım {i} projects.json"
@@ -75,24 +102,4 @@ fn state_writes_match_python() {
     }
     assert_eq!(w.tour_fail_get().unwrap(), 0);
     assert_eq!(w.lessons_sent().unwrap(), vec!["h1", "h2", "h3", "h9"]);
-}
-
-#[test]
-fn set_phase_refuses_label_cleanup_without_writing() {
-    let dir = tempfile::tempdir().unwrap();
-    let d = dir.path();
-    let w = StoreWriter::new(d, "default");
-    w.set_phase("p", "paused", 1.0).unwrap();
-    std::fs::write(
-        d.join("labels.json"),
-        r#"{"defs":{},"assign":{"p":["stuck"]}}"#,
-    )
-    .unwrap();
-    let before = std::fs::read_to_string(d.join("steward/projects.json")).unwrap();
-    let e = w.set_phase("p", "planned", 2.0).unwrap_err();
-    assert!(e.contains("unimplemented"), "{e}");
-    assert_eq!(
-        std::fs::read_to_string(d.join("steward/projects.json")).unwrap(),
-        before
-    );
 }

@@ -194,6 +194,47 @@ fn update(docs: &StateDocs, key: &str, add: &[String], remove: &[String]) -> Rep
     reply(true, m)
 }
 
+/// Değnekçi projeye girince kaldırılan etiketler (py `AUTO_REMOVE_ON_ENTER`).
+pub const AUTO_REMOVE_ON_ENTER: [&str; 2] = ["stuck", "waiting-owner"];
+
+/// py: `labels.auto_remove`. Kaldırılanları döner; etiket yoksa kilit/yazım YOK; hata = boş (Python'da çağıran yutar).
+pub fn auto_remove(docs: &StateDocs, key: &str, which: &[&str]) -> Vec<String> {
+    if key.is_empty()
+        || !read_raw(docs)
+            .assign
+            .get(key)
+            .is_some_and(|c| c.iter().any(|x| which.contains(&x.as_str())))
+    {
+        return vec![];
+    }
+    let Ok(_lock) = FileLock::acquire(&path(docs)) else {
+        return vec![];
+    };
+    let mut d = read_raw(docs);
+    let cur = d.assign.get(key).cloned().unwrap_or_default();
+    let gone: Vec<String> = cur
+        .iter()
+        .filter(|x| which.contains(&x.as_str()))
+        .cloned()
+        .collect();
+    if gone.is_empty() {
+        return vec![];
+    }
+    let left: Vec<String> = cur
+        .into_iter()
+        .filter(|x| !which.contains(&x.as_str()))
+        .collect();
+    if left.is_empty() {
+        d.assign.shift_remove(key);
+    } else {
+        d.assign.insert(key.to_string(), left);
+    }
+    if write(docs, &d).is_err() {
+        return vec![];
+    }
+    gone
+}
+
 fn define(docs: &StateDocs, name: &str, color: &str, desc: &str) -> Reply {
     if !valid_name(name) {
         return fail("geçersiz etiket adı (a-z 0-9 _ -, en çok 32)");
