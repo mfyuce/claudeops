@@ -15,7 +15,7 @@
 //! Aynı gövde Python'a bayt bayt iletilir (C0). Python'un `term_dedup` tablosu ile BU tablo ayrıdır: aile tek SIGHUP ile
 //! geçer (Y1); devir anında iki tablo arasında yeniden teslim aynı tuşu iki kez yazabilir (kabul edilen risk, `docs/rs-ep-term.md`).
 use crate::err::{err, Key};
-use crate::resolve::{term_resolve_with, Target};
+use crate::resolve::{term_resolve_exact_with, term_resolve_with, Target};
 use crate::{local_and_unsigned, Term};
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse};
@@ -208,7 +208,18 @@ fn is_ok(v: &Json) -> bool {
 
 /// Çözülmüş hedef ya da Python'un döndüreceği hata çerçevesi. Çözüm TAZE ve çok kullanıcıda yalnız tam ad.
 fn resolve(t: &Term, name: &str, en: bool) -> Result<Target, Json> {
-    match term_resolve_with(&*t.probe, name, en, !t.cache.is_exact_only()) {
+    resolve_x(t, name, en, false)
+}
+
+/// `exact`: Python `_term_resolve(exact=True)` (yalnız `/api/term/input` `exact:true`): tam ad değilse `no_exact_match`.
+fn resolve_x(t: &Term, name: &str, en: bool, exact: bool) -> Result<Target, Json> {
+    let base = !t.cache.is_exact_only();
+    let r = if exact {
+        term_resolve_exact_with(&*t.probe, name, en, base)
+    } else {
+        term_resolve_with(&*t.probe, name, en, base)
+    };
+    match r {
         Ok(Ok(target)) => Ok(target),
         Ok(Err(e)) => Err(e),
         // Python: tarama istisnası 500 verir; burada da hata çerçevesi değil, çağıran 500 görsün
@@ -221,7 +232,12 @@ fn gone(en: bool, name: &str) -> Json {
 }
 
 pub fn do_input(t: &Term, name: &str, text: &str, en: bool) -> Json {
-    let target = match resolve(t, name, en) {
+    do_input_x(t, name, text, en, false)
+}
+
+/// [`do_input`] + `exact:true` (yalnız tam ad).
+pub fn do_input_x(t: &Term, name: &str, text: &str, en: bool, exact: bool) -> Json {
+    let target = match resolve_x(t, name, en, exact) {
         Ok(x) => x,
         Err(e) => return e,
     };
@@ -244,7 +260,12 @@ pub fn do_input(t: &Term, name: &str, text: &str, en: bool) -> Json {
 /// (`pane_is_masked_input` `Some(false)` değil) gönderilmez; açık diyalog varsa (`open_dialog_reason`) gönderilmez.
 /// Sıra Python'la aynı: çözüm, maske, diyalog, gönderim (`MaskGuard::RefuseMasked`: gönderime en yakın ikinci yoklama).
 pub fn do_input_auto(t: &Term, name: &str, text: &str, en: bool) -> Json {
-    let target = match resolve(t, name, en) {
+    do_input_auto_x(t, name, text, en, false)
+}
+
+/// [`do_input_auto`] + `exact:true` (yalnız tam ad).
+pub fn do_input_auto_x(t: &Term, name: &str, text: &str, en: bool, exact: bool) -> Json {
+    let target = match resolve_x(t, name, en, exact) {
         Ok(x) => x,
         Err(e) => return e,
     };
@@ -507,9 +528,9 @@ impl RouteHook for WriteHook {
             if !(host.is_empty() || host == "local") {
                 return None;
             }
-            if m.get("exact").and_then(Json::as_bool) == Some(true) {
-                return None;
-            }
+            // `exact:true` yalnız `/api/term/input` okur (Python `_term_input(exact=...)`); diğer yollar yok sayar
+            let exact =
+                self.path == INPUT_PATH && m.get("exact").and_then(Json::as_bool) == Some(true);
             // Python `auto=data.get("auto") is True`; yalnız `/api/term/input` okur
             let auto = self.path == INPUT_PATH && m.get("auto") == Some(&Json::Bool(true));
             let en = m.get("lang").and_then(Json::as_str) == Some("en");
@@ -530,7 +551,7 @@ impl RouteHook for WriteHook {
             }
             // Alanlar: Python'a bırakma kararı claim'den ÖNCE verilemez ama alan okuma yan etkisizdir; claim yapıldıysa
             // bırakmak çift yazım riski doğurur, bu yüzden alanlar claim'den önce doğrulanır.
-            let fields = Fields::read(path, &m, auto).ok();
+            let fields = Fields::read(path, &m, auto, exact).ok();
             let Some(fields) = fields else {
                 if let (true, Some(id)) = (dedup_path, iid.as_deref()) {
                     self.term.dedup.release(path, &name, id);
@@ -568,8 +589,8 @@ fn json(status: u16, v: &Json) -> RouteResponse {
 
 /// Yol başına gövde alanları (yalnız metin/tam sayı; başkası Python'a).
 enum Fields {
-    Input(String),
-    InputAuto(String),
+    Input(String, bool),
+    InputAuto(String, bool),
     Key(String),
     Raw(String),
     Resize {
@@ -581,10 +602,10 @@ enum Fields {
 }
 
 impl Fields {
-    fn read(path: &str, m: &Map, auto: bool) -> Result<Fields, ()> {
+    fn read(path: &str, m: &Map, auto: bool, exact: bool) -> Result<Fields, ()> {
         Ok(match path {
-            INPUT_PATH if auto => Fields::InputAuto(text_field(m, "text")?),
-            INPUT_PATH => Fields::Input(text_field(m, "text")?),
+            INPUT_PATH if auto => Fields::InputAuto(text_field(m, "text")?, exact),
+            INPUT_PATH => Fields::Input(text_field(m, "text")?, exact),
             KEY_PATH => Fields::Key(text_field(m, "key")?),
             RAW_PATH => Fields::Raw(text_field(m, "data")?),
             RESIZE_PATH => Fields::Resize {
@@ -598,8 +619,8 @@ impl Fields {
 
     fn run(self, t: &Term, name: &str, en: bool) -> Json {
         match self {
-            Fields::Input(x) => do_input(t, name, &x, en),
-            Fields::InputAuto(x) => do_input_auto(t, name, &x, en),
+            Fields::Input(x, e) => do_input_x(t, name, &x, en, e),
+            Fields::InputAuto(x, e) => do_input_auto_x(t, name, &x, en, e),
             Fields::Key(x) => do_key(t, name, &x, en),
             Fields::Raw(x) => do_raw(t, name, &x, en),
             Fields::Resize {
