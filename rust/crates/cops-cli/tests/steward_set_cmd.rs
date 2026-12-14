@@ -132,6 +132,14 @@ fn set_parity() {
         &["set", "paus", "--note", "n"],
         &["set", "paus", "--phase", "idea"],
         &["-s", "iso", "set", "onlyiso", "--goal", "i"],
+        // --append-note
+        &["set", "reg", "--append-note", "ek satır"],
+        &["set", "reg", "--append-note", "  ek  "],
+        &["set", "reg", "--append-note", ""],
+        &["set", "yeniap", "--append-note", "ilk"],
+        &["set", "reg", "--append-note", "x", "--note", "y"],
+        &["set", "reg", "--append-note", "x", "--host", "yuhem"],
+        &["set", "reg", "--force", "--port", "9"],
         // yeni proje
         &["set", "yeni", "--goal", "x"],
         &["set", "yeni"],
@@ -178,9 +186,9 @@ fn set_delegated() {
         false,
     );
     case(None, &["set", "onlyiso", "--goal", "x"], false);
-    case(None, &["set", "reg", "--host", "yuhem"], false);
-    case(None, &["set", "reg", "--append-note", "x"], false);
-    case(None, &["set", "reg", "--force"], false);
+    case(None, &["set", "reg", "--port", "0"], false);
+    case(None, &["set", "reg", "--port", "x"], false);
+    case(None, &["set", "reg", "--force", "--force"], false);
     case(None, &["set", "reg", "--goal", "-x"], false);
     case(None, &["set", "reg", "--phase", "bogus"], false);
     case(None, &["set", "reg", "--priority", "abc"], false);
