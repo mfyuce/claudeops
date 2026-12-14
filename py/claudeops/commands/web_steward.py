@@ -48,6 +48,7 @@ from .. import steward_keepwarm as skw
 from .. import steward_nowork as snw
 from .. import steward_advance as sa
 from .. import steward_quota as sq
+from ..steward_engine import engine_of, python_gate
 from ..diaglog import diag_log
 from ..discovery import find_sessions
 from ..guard import guard_lock
@@ -5141,8 +5142,11 @@ def _replay_journal(cfg: sw.Config, projects: Dict[str, sw.Project], world: Any,
 def tick_once(trigger: str = "timer", sid: str = "default", *, starts_left: Optional[int] = None,
               cards: bool = True, index: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Bir tick; tarama önbelleği kapsamında (`_scan_scope`) `_tick_once_inner`i çalıştırır."""
-    with _scan_scope():
-        return _tick_once_inner(trigger, sid, starts_left=starts_left, cards=cards, index=index)
+    with python_gate(sid) as ok:
+        if not ok:
+            return {"ok": True, "sid": sid, "started": 0, "skipped": "engine"}
+        with _scan_scope():
+            return _tick_once_inner(trigger, sid, starts_left=starts_left, cards=cards, index=index)
 
 
 def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_left: Optional[int] = None,
@@ -5360,6 +5364,14 @@ def passive_scan(sid: str = "default", *, views: Optional[List[sw.SessionView]] 
     """Değnekçi KAPALIYKEN salt kayıt: proje oturumlarının yanıtlarındaki STEWARD-ASK/-ROUTINE/-BLOCKED/-IDEA satırları
     soru/fikir olarak kaydedilir (`sw.plan_markers`); oturuma HİÇBİR şey gönderilmez, faz/durdurma/başlatma yok.
     Kapalıyken düşen soru kaybolmasın, açınca cevap iletimi çalışsın."""
+    with python_gate(sid) as ok:
+        if not ok:
+            return {"ok": True, "recorded": 0, "skipped": "engine"}
+        return _passive_scan_inner(sid, views=views, index=index)
+
+
+def _passive_scan_inner(sid: str, *, views: Optional[List[sw.SessionView]] = None,
+                        index: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     ctx = _ctx(sid)
     with ctx.lock:
         cfg = steward_config(sid)
@@ -5516,6 +5528,13 @@ def _shutdown_blockers(views: List[sw.SessionView], projects: Dict[str, sw.Proje
 def shutdown_tick(sid: str = "default", views: Optional[List[sw.SessionView]] = None) -> Optional[Dict[str, Any]]:
     """Süren kapatmayı bir adım ilerlet (yoksa None). Eylemler `_apply` ile (observe kipi ATLANIR: kullanıcı açıkça kapatıyor),
     yine de `_target` kapısından geçer (yalnız kimliğin kendi projeleri + beyni)."""
+    with python_gate(sid) as ok:
+        if not ok:
+            return None
+        return _shutdown_tick_inner(sid, views)
+
+
+def _shutdown_tick_inner(sid: str, views: Optional[List[sw.SessionView]] = None) -> Optional[Dict[str, Any]]:
     ctx = _ctx(sid)
     with ctx.lock:
         cfg = steward_config(sid)
@@ -6137,8 +6156,10 @@ def jobs_fast_step() -> None:
             _persist_retry_step(sid)        # sahip cevabının uzak yazımı: değnekçi kapalı olsa da
             if not cfg.enabled:
                 continue
-            jobs_tick(cfg)
-            _kick_delivery(cfg)
+            with python_gate(sid) as ok:
+                if ok:
+                    jobs_tick(cfg)
+                    _kick_delivery(cfg)
         except Exception as e:
             diag_log("steward_jobs_fast_crashed", sid=sid, error=repr(e))
 
@@ -7214,6 +7235,12 @@ def _persist_failed_notify(q: "sw.Question", sid: str, why: str, retrying: bool)
 def _persist_retry_step(sid: str, now: Optional[float] = None) -> None:
     """Kuyruktaki EN ESKİ vadesi gelmiş uzak cevap yazımını bir kez dener (iş döngüsünden; tick kilidi tutulmaz).
     Yazım aynı soru kimliğini iki kez eklemez."""
+    with python_gate(sid) as ok:
+        if ok:
+            _persist_retry_step_inner(sid, now)
+
+
+def _persist_retry_step_inner(sid: str, now: Optional[float] = None) -> None:
     now = time.time() if now is None else now
     queue = sw.load_state(sw.paths_for(sid)).get("persist_retry") or {}
     due = sorted((float(e.get("next") or 0.0), qid) for qid, e in queue.items() if float(e.get("next") or 0.0) <= now)
@@ -9507,6 +9534,8 @@ def http_post(path: str, data: Dict[str, Any], qs: Optional[Dict[str, List[str]]
             sid = _ctx_for(data if data.get("steward") not in (None, "") else (qs or {})).sid
         except UnknownSteward:
             return _unknown_steward()
+        if engine_of(sid) == "rust":      # K1: bu kimliği Rust motoru işler (copsd oraya yönlendirir)
+            return {"ok": False, "error": "engine_rust", "engine": "rust", "steward": sid}
         return fn(data, sid=sid)
     finally:
         invalidate_summary()
