@@ -15,6 +15,7 @@
 //! UTF-8 olmayan paketlenmiş persona dosyası.
 
 use crate::steward_cmd_b as steward_b;
+use crate::steward_cmd_config as steward_config;
 use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
@@ -49,6 +50,11 @@ pub enum StewardArgs {
         name: Option<String>,
     },
     QuotaStatus,
+    /// `config KEY [VALUE]` (VALUE varsa `default` kimlikte YAZAR).
+    Config {
+        key: String,
+        value: Option<String>,
+    },
     /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
     QuotaWrite(steward_quota::QuotaWrite),
     /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L] [--save]`.
@@ -128,6 +134,14 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         }),
         ["cards", rest @ ..] if rest.contains(&"--refresh") => parse_cards_refresh(rest),
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
+        ["config", k] => Some(StewardArgs::Config {
+            key: (*k).to_string(),
+            value: None,
+        }),
+        ["config", k, v] => Some(StewardArgs::Config {
+            key: (*k).to_string(),
+            value: Some((*v).to_string()),
+        }),
         ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
@@ -429,6 +443,15 @@ pub fn run_sid(
         StewardArgs::QuotaStatus => {
             return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
         }
+        StewardArgs::Config { key, value } => {
+            return other(steward_config::run(
+                claudeops_dir,
+                sid,
+                key,
+                value.as_deref(),
+                now,
+            ));
+        }
         StewardArgs::QuotaWrite(w) => {
             return other(steward_quota::run(claudeops_dir, w, now).map(|t| (t, 0)))
         }
@@ -493,7 +516,8 @@ fn run_a(
         | StewardArgs::Projects { .. }
         | StewardArgs::Cards { .. }
         | StewardArgs::QuotaStatus
-        | StewardArgs::QuotaWrite(_) => Err("dilim B"),
+        | StewardArgs::QuotaWrite(_)
+        | StewardArgs::Config { .. } => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
         StewardArgs::Status { .. } => Err("dilim E2b"),
