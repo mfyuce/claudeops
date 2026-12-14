@@ -88,3 +88,6 @@ Herhangi biri bozulursa hemen rollback. Temiz geçerse yuhem için ayrı sahip/c
 
 ### yuhem 24 sa izleme (14 Ara ~03:35 -> 15 Ara ~03:35)
 Bölüm 6'daki 1-4 maddesi aynen (`rsh.py run yuhem shell_yuhem20261206`; ortak panoda kısa komut, benzersiz marker, meşgulse bekle); 5. madde yuhem'de yok (tünel). Ek: Python RSS'si (yuhem paneli büyük transkriptte asılmıştı, hafıza `yuhem-panel-hang`) ve `front` günlüğünde `502` yağmuru (Python restart/asılma işareti). Bozulursa `--rollback --apply`.
+
+### yuhem izleme ara kontrol (14 Ara 17:07, ~13,5 sa, salt okuma): TEMİZ
+- `claudeops-front` + `claudeops-web` active, NRestarts 0, copsd RSS 10,7 MB (başta 10,3), 6 sa günlükte `reddedildi|panic|error|502` 0. Kalan: 15 Ara ~03:35 son kontrol; temizse C10 kapanır.
