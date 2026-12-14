@@ -25,6 +25,10 @@ pub trait RemoteIo {
     fn status_fresh(&mut self, _host: &str) -> Option<Doc> {
         None
     }
+    /// `_remote.status(host)` HAM (tazelik denetimsiz; bayat satır dahil). Varsayılan: taze görüntü.
+    fn status_any(&mut self, host: &str) -> Option<Doc> {
+        self.status_fresh(host)
+    }
     /// `_remote.get(path, host, params, timeout)` ham sonucu: `(gövde, HTTP durumu)`.
     fn get_raw(
         &mut self,

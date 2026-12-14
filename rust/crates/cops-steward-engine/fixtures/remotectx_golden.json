@@ -1,0 +1,1420 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+ },
+ "cases": [
+  {
+   "name": "p320261214:last:ok",
+   "kind": "last",
+   "tname": "p320261214",
+   "now": 1700000000.0,
+   "args": {
+    "label": "ok",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "user": "u",
+    "assistant": "a"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:last:unsupported",
+   "kind": "last",
+   "tname": "p320261214",
+   "now": 1700000001.0,
+   "args": {
+    "label": "unsupported",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": false
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {},
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:last:not_ok",
+   "kind": "last",
+   "tname": "p320261214",
+   "now": 1700000002.0,
+   "args": {
+    "label": "not_ok",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": false,
+       "supported": true
+      },
+      500
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {},
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:last:budget_low",
+   "kind": "last",
+   "tname": "p320261214",
+   "now": 1700000003.0,
+   "args": {
+    "label": "budget_low",
+    "budget": 0.1,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {},
+   "gets_log": [],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:last:non_dict",
+   "kind": "last",
+   "tname": "p320261214",
+   "now": 1700000004.0,
+   "args": {
+    "label": "non_dict",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      "junk",
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {},
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:last:null_fields",
+   "kind": "last",
+   "tname": "p320261214",
+   "now": 1700000005.0,
+   "args": {
+    "label": "null_fields",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": null,
+       "assistant": 7
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "user": "",
+    "assistant": "7"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:ctx:docs_mixed",
+   "kind": "ctx",
+   "tname": "p320261214",
+   "now": 1700000010.0,
+   "args": {
+    "label": "docs_mixed",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {
+     "PLAN.md": "plan metni",
+     "GOAL.md": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "remote_cwd": "/srv/p3"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     9.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/PLAN.md"
+     },
+     8.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     7.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     6.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/GOAL.md"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0,
+    102.0,
+    103.0,
+    104.0,
+    105.0
+   ]
+  },
+  {
+   "name": "p320261214:ctx:no_docs",
+   "kind": "ctx",
+   "tname": "p320261214",
+   "now": 1700000011.0,
+   "args": {
+    "label": "no_docs",
+    "budget": 5.0,
+    "want_docs": false
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {},
+    "remote_cwd": "/srv/p3"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     9.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0
+   ]
+  },
+  {
+   "name": "p3:ctx:project_name_resolves",
+   "kind": "ctx",
+   "tname": "p3",
+   "now": 1700000012.0,
+   "args": {
+    "label": "project_name_resolves",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {
+     "PLAN.md": "plan metni",
+     "GOAL.md": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "remote_cwd": "/srv/p3"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     9.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/PLAN.md"
+     },
+     8.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     7.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     6.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/GOAL.md"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0,
+    102.0,
+    103.0,
+    104.0,
+    105.0
+   ]
+  },
+  {
+   "name": "p320261214:ctx:budget_exhausts",
+   "kind": "ctx",
+   "tname": "p320261214",
+   "now": 1700000013.0,
+   "args": {
+    "label": "budget_exhausts",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 4.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {
+     "PLAN.md": "plan metni"
+    },
+    "remote_cwd": "/srv/p3"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     6.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/PLAN.md"
+     },
+     2.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    104.0,
+    108.0,
+    112.0,
+    116.0,
+    120.0
+   ]
+  },
+  {
+   "name": "p320261214:ctx:dup_running_ambiguous",
+   "kind": "ctx",
+   "tname": "p320261214",
+   "now": 1700000014.0,
+   "args": {
+    "label": "dup_running_ambiguous",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    },
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/other",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "last_exchange": {},
+    "docs": {},
+    "remote_cwd": ""
+   },
+   "gets_log": [],
+   "posts_log": [],
+   "mono": [
+    100.0
+   ]
+  },
+  {
+   "name": "p3:ctx:two_live_project_sessions",
+   "kind": "ctx",
+   "tname": "p3",
+   "now": 1700000015.0,
+   "args": {
+    "label": "two_live_project_sessions",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    },
+    {
+     "name": "p320261215",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "last_exchange": {},
+    "docs": {},
+    "remote_cwd": ""
+   },
+   "gets_log": [],
+   "posts_log": [],
+   "mono": [
+    100.0
+   ]
+  },
+  {
+   "name": "zzz:ctx:unknown_no_folder",
+   "kind": "ctx",
+   "tname": "zzz",
+   "now": 1700000016.0,
+   "args": {
+    "label": "unknown_no_folder",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {},
+    "remote_cwd": ""
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "zzz",
+      "mode": "last"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "name": "zzz:ctx:same_name_two_folders_closed",
+   "kind": "ctx",
+   "tname": "zzz",
+   "now": 1700000017.0,
+   "args": {
+    "label": "same_name_two_folders_closed",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [],
+   "closed": [
+    {
+     "name": "zzz",
+     "running": false,
+     "cwd": "/a",
+     "tmux": true,
+     "cli": "claude"
+    },
+    {
+     "name": "zzz",
+     "running": false,
+     "cwd": "/b",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "last_exchange": {},
+    "docs": {},
+    "remote_cwd": ""
+   },
+   "gets_log": [],
+   "posts_log": [],
+   "mono": [
+    100.0
+   ]
+  },
+  {
+   "name": "p320261214:ctx:stale_host",
+   "kind": "ctx",
+   "tname": "p320261214",
+   "now": 1700000018.0,
+   "args": {
+    "label": "stale_host",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "stale",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {},
+    "remote_cwd": ""
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "name": "p320261214:ctx:no_status",
+   "kind": "ctx",
+   "tname": "p320261214",
+   "now": 1700000019.0,
+   "args": {
+    "label": "no_status",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "none",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {},
+    "remote_cwd": ""
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    100.0
+   ]
+  },
+  {
+   "name": "p3:ctx:closed_only_project",
+   "kind": "ctx",
+   "tname": "p3",
+   "now": 1700000020.0,
+   "args": {
+    "label": "closed_only_project",
+    "budget": 5.0,
+    "want_docs": true
+   },
+   "gets": {
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "plan metni"
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+      },
+      200
+     ]
+    ],
+    "": [
+     [
+      {
+       "ok": true,
+       "supported": true,
+       "user": "u",
+       "assistant": "a"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [],
+   "closed": [
+    {
+     "name": "p320261214",
+     "running": false,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": {
+    "last_exchange": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "docs": {
+     "PLAN.md": "plan metni",
+     "GOAL.md": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    "remote_cwd": "/srv/p3"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/term/chat",
+     {
+      "name": "p320261214",
+      "mode": "last"
+     },
+     9.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/PLAN.md"
+     },
+     8.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     7.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     6.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/GOAL.md"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0,
+    102.0,
+    103.0,
+    104.0,
+    105.0
+   ]
+  }
+ ]
+}
