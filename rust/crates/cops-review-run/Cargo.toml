@@ -4,13 +4,14 @@ version = "0.1.0"
 edition.workspace = true
 license.workspace = true
 
-# C9 (docs/rs-c9.md) reviewer koşucusu. D1 dilimi: argv kurucuları + ortam (saf). Süreç/dosya/ağ YOK; dış dünya kancalarla gelir.
+# C9 (docs/rs-c9.md) reviewer koşucusu. D1-D3 saf; D4 gerçek süreç (yalnız `sys.rs` unsafe: setsid + killpg). Dış dünya kancalarla gelir.
 # `cops-steward-core`a BAĞLANMAZ (docs/rs-c9.md §4).
 [dependencies]
 cops-review-core = { path = "../cops-review-core" }
 cops-providers = { path = "../cops-providers" }
 cops-state = { path = "../cops-state" }
 regex = "1"
+libc = "0.2"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 
 [dev-dependencies]
