@@ -1185,3 +1185,62 @@ async fn prefixed_redirect_never_leaves_the_origin() {
         }
     }
 }
+
+/// TBD#533 (a): panel token'ı/çerezi yoksa takılı yerel kanca sorulur (enterprise: yalnız admin rolü); kimlik upstream'e GİTMEZ.
+struct MountHook;
+
+impl cops_proxy::gate::LocalAuth for MountHook {
+    fn decide<'a>(
+        &'a self,
+        view: &'a cops_auth::authz::RequestView,
+    ) -> cops_auth::authz::BoxFut<'a, cops_proxy::gate::LocalVerdict> {
+        use cops_proxy::gate::LocalVerdict as V;
+        Box::pin(async move {
+            match view.cookie("cops_t") {
+                Some("admin") => V::Allow,
+                Some("user") => V::Forbidden,
+                Some(_) => V::Unauthorized,
+                None => V::Default,
+            }
+        })
+    }
+}
+
+#[tokio::test]
+async fn local_hook_decides_when_no_panel_token_and_identity_never_reaches_app() {
+    let app = fake_app().await;
+    let d = tempfile::tempdir().unwrap();
+    let f = write_mounts(d.path(), &GRAFANA.replace("APP", &app.to_string()), 0o600);
+    let m = Mounts::new(f);
+    m.refresh();
+    let px = Proxy::with_secret(fake_python().await, "gizli")
+        .with_mounts(MountCfg {
+            mounts: m,
+            token: cops_auth::Token::new(TOKEN),
+        })
+        .with_local_auth(Arc::new(MountHook));
+    let l = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let p = l.local_addr().unwrap();
+    tokio::spawn(cops_proxy::serve_on(l, px));
+    tokio::time::sleep(std::time::Duration::from_millis(100)).await;
+    let ok = raw(p, &get("/grafana/x", "Cookie: cops_t=admin\r\n")).await;
+    assert!(ok.starts_with("HTTP/1.1 200"), "{ok}");
+    assert!(ok.contains("APP"), "{ok}");
+    assert!(
+        !ok.contains("cops_t") && !ok.contains("authorization"),
+        "kimlik upstream'e gitti: {ok}"
+    );
+    let r = raw(p, &get("/grafana/x", "Cookie: cops_t=user\r\n")).await;
+    assert!(r.starts_with("HTTP/1.1 403"), "{r}");
+    let r = raw(p, &get("/grafana/x", "Cookie: cops_t=ex\r\n")).await;
+    assert!(r.starts_with("HTTP/1.1 401"), "{r}");
+    let r = raw(p, &get("/grafana/x", "")).await;
+    assert!(r.starts_with("HTTP/1.1 401"), "{r}");
+    // panel token'ı kancadan önce ve kancasız çalışır
+    let r = raw(
+        p,
+        &get("/grafana/x", &format!("Cookie: cops_ext={COOKIE}\r\n")),
+    )
+    .await;
+    assert!(r.starts_with("HTTP/1.1 200"), "{r}");
+}
