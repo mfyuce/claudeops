@@ -382,3 +382,175 @@ impl RemoteTodo<'_> {
         }
     }
 }
+
+/// py `REMOTE_CARD_BUDGET_SECONDS`.
+pub const REMOTE_CARD_BUDGET_SECONDS: f64 = 10.0;
+/// py `_EXPORT_HEADING`.
+pub const IDEA_HEADING: &str = "## Değnekçi fikirleri";
+
+/// py `_remote_file_head`: (metin[:max_chars], kesildi mi, okundu mu). Bütçe <= 0.2 sn ya da hata = ("", false, false).
+pub fn remote_file_head(
+    io: &mut dyn RemoteIo,
+    host: &str,
+    name: &str,
+    path: &str,
+    max_chars: usize,
+    budget: f64,
+) -> (String, bool, bool) {
+    if budget <= 0.2 {
+        return (String::new(), false, false);
+    }
+    let (parsed, _status) = io.get_raw(
+        host,
+        "/api/files/read",
+        &json!({"name": name, "path": path}),
+        budget,
+    );
+    let Some(o) = parsed.as_object() else {
+        return (String::new(), false, false);
+    };
+    let ok = o.get("ok").is_some_and(cops_steward_core::pyc::truthy);
+    let Some(text) = o.get("text").and_then(Value::as_str).filter(|_| ok) else {
+        return (String::new(), false, false);
+    };
+    let n = text.chars().count();
+    (text.chars().take(max_chars).collect(), n > max_chars, true)
+}
+
+/// py `_remote_raw_card`: uzak projenin ham kartı (`CARD_DOCS` başları host-routed okumadan, git YOK). `None` = bilinmiyor (klasör yok, bütçe
+/// bitti ya da hiçbir belge okunamadı). `mono` = `time.monotonic()` (saniye).
+pub fn remote_raw_card(
+    env: &DocEnv<'_>,
+    io: &mut dyn RemoteIo,
+    host: &str,
+    name: &str,
+    budget: f64,
+    mono: &mut dyn FnMut() -> f64,
+) -> Option<cops_steward_core::cards::RawCard> {
+    use cops_steward_core::consts_gen::{CARD_DOCS, CARD_DOC_CHARS};
+    let (real, cwd) = remote_ref(env, io, host, name, false);
+    if cwd.is_empty() {
+        return None;
+    }
+    let name = if real.is_empty() {
+        name.to_string()
+    } else {
+        real
+    };
+    let deadline = mono() + budget;
+    let mut docs: indexmap::IndexMap<String, String> = indexmap::IndexMap::new();
+    let mut reads = 0;
+    for d in CARD_DOCS {
+        let left = deadline - mono();
+        if left <= 0.2 {
+            return None;
+        }
+        let (text, _cut, ok) = remote_file_head(
+            io,
+            host,
+            &name,
+            &format!("{}/{d}", cwd.trim_end_matches('/')),
+            CARD_DOC_CHARS as usize,
+            left.min(REMOTE_CARD_BUDGET_SECONDS),
+        );
+        if ok {
+            reads += 1;
+            let t = cops_steward_core::pyc::strip(&text);
+            if !t.is_empty() {
+                docs.insert((*d).to_string(), t.to_string());
+            }
+        }
+    }
+    (reads > 0).then(|| cops_steward_core::cards::raw_card_from_docs(&docs))
+}
+
+/// py `_idea_appended`: `text`in sonuna fikir `- [ ]` maddesi; aynı fikir kimliği zaten varsa `None`.
+pub fn idea_appended(text: &str, idea_id: &str, idea_text: &str, stamp: &str) -> Option<String> {
+    if text.contains(idea_id) {
+        return None;
+    }
+    let line = format!(
+        "- [ ] (değnekçi fikri {idea_id}) {}",
+        cops_steward_core::pyc::collapse_ws(idea_text)
+    );
+    let last_head = cops_steward_core::pyc::splitlines(text)
+        .into_iter()
+        .rev()
+        .find(|l| l.starts_with("## "))
+        .unwrap_or("");
+    let body = text.trim_end_matches('\n');
+    Some(if last_head.starts_with(IDEA_HEADING) {
+        format!("{body}\n{line}\n")
+    } else {
+        let pre = if body.is_empty() {
+            String::new()
+        } else {
+            format!("{body}\n\n")
+        };
+        format!("{pre}{IDEA_HEADING} ({stamp})\n{line}\n")
+    })
+}
+
+/// py `_remote_append_idea`: `written | already | would | denied | no_folder | unreadable | remote_conflict | write_failed`.
+#[allow(clippy::too_many_arguments)]
+pub fn remote_append_idea(
+    env: &DocEnv<'_>,
+    io: &mut dyn RemoteIo,
+    host: &str,
+    name: &str,
+    fname: &str,
+    idea_id: &str,
+    idea_text: &str,
+    stamp: &str,
+    dry: bool,
+) -> &'static str {
+    if !remote_files_gate(env, io, host) {
+        return "denied";
+    }
+    let (real, cwd) = remote_ref(env, io, host, name, false);
+    if cwd.is_empty() {
+        return "no_folder";
+    }
+    let name2 = if real.is_empty() {
+        name.to_string()
+    } else {
+        real.clone()
+    };
+    if fname.contains('/') || fname.contains("..") || fname.contains('\0') {
+        return "unreadable";
+    }
+    let path = format!("{}/{fname}", cwd.trim_end_matches('/'));
+    let (before, create) = remote_before(io, host, &name2, &path, fname);
+    let Some(before) = before else {
+        return "unreadable";
+    };
+    let Some(new) = idea_appended(&before, idea_id, idea_text, stamp) else {
+        return "already";
+    };
+    if dry {
+        return "would";
+    }
+    if remote_read_full(io, host, &name2, &path) != if create { None } else { Some(before.clone()) }
+    {
+        return "remote_conflict";
+    }
+    if remote_ref(env, io, host, name, false) != (real, cwd) {
+        return "no_folder";
+    }
+    let mut body = json!({"name": name2, "path": path, "content": new});
+    if create {
+        body["create"] = json!(true);
+    }
+    let res = remote_post(
+        io,
+        host,
+        "/api/files/write",
+        &body,
+        REMOTE_INPUT_TIMEOUT_SECONDS,
+    );
+    if res.get("ok").is_some_and(cops_steward_core::pyc::truthy) {
+        "written"
+    } else {
+        "write_failed"
+    }
+}

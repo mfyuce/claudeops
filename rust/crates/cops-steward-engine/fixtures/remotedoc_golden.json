@@ -1,0 +1,1731 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+ },
+ "cases": [
+  {
+   "name": "p3:append:written_new_heading",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000000.0,
+   "args": {
+    "label": "written_new_heading",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "written",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri idea1) bir fikir metni\n"
+     }
+    ]
+   ],
+   "mono": []
+  },
+  {
+   "name": "p3:append:written_existing_heading",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000001.0,
+   "args": {
+    "label": "written_existing_heading",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n\n## Değnekçi fikirleri (2023-11-01)\n- [ ] (değnekçi fikri old1) eski\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n\n## Değnekçi fikirleri (2023-11-01)\n- [ ] (değnekçi fikri old1) eski\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "written",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n\n## Değnekçi fikirleri (2023-11-01)\n- [ ] (değnekçi fikri old1) eski\n- [ ] (değnekçi fikri idea1) bir fikir metni\n"
+     }
+    ]
+   ],
+   "mono": []
+  },
+  {
+   "name": "p3:append:already_has_id",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000002.0,
+   "args": {
+    "label": "already_has_id",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n- (değnekçi fikri idea1) var\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "already",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:dry_would",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000003.0,
+   "args": {
+    "label": "dry_would",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": true
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "would",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:denied_actions_off",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000004.0,
+   "args": {
+    "label": "denied_actions_off",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": false,
+   "step": 0.0,
+   "res": "denied",
+   "gets_log": [],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:denied_stale",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000005.0,
+   "args": {
+    "label": "denied_stale",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "status": "stale",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "denied",
+   "gets_log": [],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:no_folder",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000006.0,
+   "args": {
+    "label": "no_folder",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "no_folder",
+   "gets_log": [],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:unreadable",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000007.0,
+   "args": {
+    "label": "unreadable",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": false
+      },
+      500
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "unreadable",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:bad_fname",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000008.0,
+   "args": {
+    "label": "bad_fname",
+    "fname": "../x.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "unreadable",
+   "gets_log": [],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:creatable_missing",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000009.0,
+   "args": {
+    "label": "creatable_missing",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": false,
+       "code": "files_not_found"
+      },
+      404
+     ],
+     [
+      {
+       "ok": false,
+       "code": "files_not_found"
+      },
+      404
+     ],
+     [
+      {
+       "ok": false,
+       "code": "files_not_found"
+      },
+      404
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "written",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri idea1) bir fikir metni\n",
+      "create": true
+     }
+    ]
+   ],
+   "mono": []
+  },
+  {
+   "name": "p3:append:conflict",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000010.0,
+   "args": {
+    "label": "conflict",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\nbaska\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "remote_conflict",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:append:write_failed",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000011.0,
+   "args": {
+    "label": "write_failed",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": false
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "write_failed",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri idea1) bir fikir metni\n"
+     }
+    ]
+   ],
+   "mono": []
+  },
+  {
+   "name": "p3:append:empty_file_no_leading_blank",
+   "kind": "append",
+   "tname": "p3",
+   "now": 1700000012.0,
+   "args": {
+    "label": "empty_file_no_leading_blank",
+    "fname": "TODO.md",
+    "id": "idea1",
+    "text": "bir  fikir\nmetni",
+    "stamp": "2023-11-14",
+    "dry": false
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": "written",
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri idea1) bir fikir metni\n"
+     }
+    ]
+   ],
+   "mono": []
+  },
+  {
+   "name": "p320261214:head:ok_short",
+   "kind": "head",
+   "tname": "p320261214",
+   "now": 1700000020.0,
+   "args": {
+    "label": "ok_short",
+    "path": "/srv/p3/TODO.md",
+    "max": 10,
+    "budget": 5.0
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "kisa"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": [
+    "kisa",
+    false,
+    true
+   ],
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:head:cut",
+   "kind": "head",
+   "tname": "p320261214",
+   "now": 1700000021.0,
+   "args": {
+    "label": "cut",
+    "path": "/srv/p3/TODO.md",
+    "max": 4,
+    "budget": 5.0
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "uzun metin burada"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": [
+    "uzun",
+    true,
+    true
+   ],
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:head:error",
+   "kind": "head",
+   "tname": "p320261214",
+   "now": 1700000022.0,
+   "args": {
+    "label": "error",
+    "path": "/srv/p3/TODO.md",
+    "max": 10,
+    "budget": 5.0
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": false
+      },
+      500
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": [
+    "",
+    false,
+    false
+   ],
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:head:budget_too_low",
+   "kind": "head",
+   "tname": "p320261214",
+   "now": 1700000023.0,
+   "args": {
+    "label": "budget_too_low",
+    "path": "/srv/p3/TODO.md",
+    "max": 10,
+    "budget": 0.1
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "x"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": [
+    "",
+    false,
+    false
+   ],
+   "gets_log": [],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p320261214:head:non_dict",
+   "kind": "head",
+   "tname": "p320261214",
+   "now": 1700000024.0,
+   "args": {
+    "label": "non_dict",
+    "path": "/srv/p3/TODO.md",
+    "max": 10,
+    "budget": 5.0
+   },
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      "junk",
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": [
+    "",
+    false,
+    false
+   ],
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     5.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": []
+  },
+  {
+   "name": "p3:card:all_docs",
+   "kind": "card",
+   "tname": "p3",
+   "now": 1700000030.0,
+   "args": {
+    "label": "all_docs",
+    "budget": 20.0
+   },
+   "gets": {
+    "/srv/p3/STEWARD_BRIEF.md": [
+     [
+      {
+       "ok": true,
+       "text": "STEWARD_BRIEF.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "GOAL.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "PLAN.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "TODO.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": true,
+       "text": "TOBEDECIDED.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/DONE.md": [
+     [
+      {
+       "ok": true,
+       "text": "DONE.md baslik\n  "
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": {
+    "docs": {
+     "STEWARD_BRIEF.md": "STEWARD_BRIEF.md baslik",
+     "GOAL.md": "GOAL.md baslik",
+     "PLAN.md": "PLAN.md baslik",
+     "TODO.md": "TODO.md baslik",
+     "TOBEDECIDED.md": "TOBEDECIDED.md baslik",
+     "DONE.md": "DONE.md baslik"
+    },
+    "git_log": [],
+    "last_commit": 0.0,
+    "git_unknown": true,
+    "source_hash": "56e166da8d49dac5"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/STEWARD_BRIEF.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/GOAL.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/PLAN.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/DONE.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0,
+    102.0,
+    103.0,
+    104.0,
+    105.0,
+    106.0
+   ]
+  },
+  {
+   "name": "p3:card:blank_and_missing_docs",
+   "kind": "card",
+   "tname": "p3",
+   "now": 1700000031.0,
+   "args": {
+    "label": "blank_and_missing_docs",
+    "budget": 20.0
+   },
+   "gets": {
+    "/srv/p3/STEWARD_BRIEF.md": [
+     [
+      {
+       "ok": true,
+       "text": "STEWARD_BRIEF.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "   "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "TODO.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": true,
+       "text": "TOBEDECIDED.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/DONE.md": [
+     [
+      {
+       "ok": true,
+       "text": "DONE.md baslik\n  "
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": {
+    "docs": {
+     "STEWARD_BRIEF.md": "STEWARD_BRIEF.md baslik",
+     "TODO.md": "TODO.md baslik",
+     "TOBEDECIDED.md": "TOBEDECIDED.md baslik",
+     "DONE.md": "DONE.md baslik"
+    },
+    "git_log": [],
+    "last_commit": 0.0,
+    "git_unknown": true,
+    "source_hash": "617ea248e8004067"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/STEWARD_BRIEF.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/GOAL.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/PLAN.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/DONE.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0,
+    102.0,
+    103.0,
+    104.0,
+    105.0,
+    106.0
+   ]
+  },
+  {
+   "name": "p3:card:none_readable",
+   "kind": "card",
+   "tname": "p3",
+   "now": 1700000032.0,
+   "args": {
+    "label": "none_readable",
+    "budget": 20.0
+   },
+   "gets": {
+    "/srv/p3/STEWARD_BRIEF.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ],
+    "/srv/p3/DONE.md": [
+     [
+      {
+       "ok": false
+      },
+      404
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/STEWARD_BRIEF.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/GOAL.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/PLAN.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/DONE.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0,
+    102.0,
+    103.0,
+    104.0,
+    105.0,
+    106.0
+   ]
+  },
+  {
+   "name": "p3:card:budget_runs_out",
+   "kind": "card",
+   "tname": "p3",
+   "now": 1700000033.0,
+   "args": {
+    "label": "budget_runs_out",
+    "budget": 3.0
+   },
+   "gets": {
+    "/srv/p3/STEWARD_BRIEF.md": [
+     [
+      {
+       "ok": true,
+       "text": "STEWARD_BRIEF.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "GOAL.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "PLAN.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "TODO.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": true,
+       "text": "TOBEDECIDED.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/DONE.md": [
+     [
+      {
+       "ok": true,
+       "text": "DONE.md baslik\n  "
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "remote_actions": true,
+   "step": 1.0,
+   "res": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/STEWARD_BRIEF.md"
+     },
+     2.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/GOAL.md"
+     },
+     1.0
+    ]
+   ],
+   "posts_log": [],
+   "mono": [
+    100.0,
+    101.0,
+    102.0,
+    103.0
+   ]
+  },
+  {
+   "name": "p3:card:no_folder",
+   "kind": "card",
+   "tname": "p3",
+   "now": 1700000034.0,
+   "args": {
+    "label": "no_folder",
+    "budget": 20.0
+   },
+   "gets": {
+    "/srv/p3/STEWARD_BRIEF.md": [
+     [
+      {
+       "ok": true,
+       "text": "STEWARD_BRIEF.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/GOAL.md": [
+     [
+      {
+       "ok": true,
+       "text": "GOAL.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/PLAN.md": [
+     [
+      {
+       "ok": true,
+       "text": "PLAN.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "TODO.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": true,
+       "text": "TOBEDECIDED.md baslik\n  "
+      },
+      200
+     ]
+    ],
+    "/srv/p3/DONE.md": [
+     [
+      {
+       "ok": true,
+       "text": "DONE.md baslik\n  "
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "status": "fresh",
+   "sessions": [],
+   "closed": [],
+   "remote_actions": true,
+   "step": 0.0,
+   "res": null,
+   "gets_log": [],
+   "posts_log": [],
+   "mono": []
+  }
+ ]
+}
