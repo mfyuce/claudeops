@@ -5,6 +5,7 @@
 //! Hiçbir eylem uygulanmaz: tmux, süreç açma, ağ yazımı ve `cops-state` yazıcıları bu crate'te YOKTUR. Henüz bağlanmamış
 //! girdiler her satırın `gaps` listesinde adıyla durur (karşılaştırma raporu bunları ayrı sınıflar).
 pub mod apply;
+pub mod audit;
 pub mod closectx;
 pub mod compare;
 pub mod convert;

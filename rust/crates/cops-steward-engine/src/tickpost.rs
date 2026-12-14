@@ -35,6 +35,10 @@ pub struct PostPlan {
     pub views: Vec<SessionView>,
     /// planlamada kullanılan dünya (`project_key` için); yoksa proje anahtarı boş sayılır
     pub world: Option<cops_steward_core::types::World>,
+    /// `_audit_upper_main` girdileri (yoksa denetim atlanır)
+    pub projects: indexmap::IndexMap<String, cops_steward_core::types::Project>,
+    pub cfg: Option<cops_steward_core::types::Config>,
+    pub main_default: String,
 }
 
 fn jv(v: &Value) -> Json {
@@ -243,6 +247,21 @@ pub fn finish(
         applied.push((a.clone(), res));
     }
     let _ = store.register_outcomes(&verify);
+    if let (Some(cfg), Some(world)) = (&plan.cfg, &plan.world) {
+        if cfg.enabled {
+            crate::audit::audit_upper_main(
+                store,
+                &crate::audit::UpperIn {
+                    cfg,
+                    views: &plan.views,
+                    projects: &plan.projects,
+                    world,
+                    main_default: &plan.main_default,
+                },
+                now,
+            );
+        }
+    }
     store.log(
         "tick",
         tick_fields(trigger, mode, applied.len(), plan.dry.len(), ""),

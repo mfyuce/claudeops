@@ -130,6 +130,7 @@ pub fn live_tick(
         };
         let orphans = orphan_summary(reader.state_root());
         let mut notify = |t: &str| fx.notify(t);
+        crate::audit::audit_fable_rule(&store, crate::audit::usage_summary(now).as_ref(), now);
         maybe_daily_summary(&store, &tc, now, orphans.as_ref(), &mut notify);
         let mut hex = |k: usize| crate::tickprep::rand_hex(k);
         maybe_dry_ask(&store, &tc, now, &mut hex, &mut notify);

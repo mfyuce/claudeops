@@ -59,6 +59,9 @@ fn post_steps_match_python() {
             dry: actions(&c["dry"]),
             views: serde_json::from_value::<Vec<SessionView>>(c["views"].clone()).unwrap(),
             world: Some(world.clone()),
+            projects: Default::default(),
+            cfg: None, // denetim ayrı parite (audit_parity)
+            main_default: String::new(),
         };
         let mut i = 0;
         let fin = finish(

@@ -308,6 +308,15 @@ pub fn shadow_tick_prep(
                 dry: c.dry.clone(),
                 views: views.clone(),
                 world: Some(world.clone()),
+                projects: projects.clone(),
+                cfg: Some(cfg.clone()),
+                main_default: settings
+                    .get("default_model")
+                    .and_then(|m| m.get("claude"))
+                    .and_then(|v| v.as_str())
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or(cops_steward_core::consts_gen::GENERIC_MODEL)
+                    .to_string(),
             }));
         }
         row.idle_why = c.idle_why.as_ref().map(to_text);

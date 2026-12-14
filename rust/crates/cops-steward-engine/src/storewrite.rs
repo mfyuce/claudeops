@@ -910,6 +910,19 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// Kimlik adı.
+    pub fn sid_str(&self) -> String {
+        self.sid.clone()
+    }
+
+    /// `state[key] = value` (kilit altında okuma-değiştir-yaz).
+    pub fn set_state_value(&self, key: &str, value: Value) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        st.insert(key.into(), value);
+        self.save("state.json", &Value::Object(st))
+    }
+
     /// `state[key] = değerler` (kümeye birleşik, sıralı): py `sorted(set(state.get(key) or []) | set(add))`.
     pub fn merge_state_set(&self, key: &str, add: &[String]) -> Result<(), String> {
         let _l = self.lock()?;
