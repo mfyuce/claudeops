@@ -14,6 +14,7 @@ pub mod facts;
 pub mod live;
 pub mod ntfy;
 pub mod reader;
+pub mod realfx;
 pub mod remote;
 pub mod shadow;
 pub mod shadowdb;

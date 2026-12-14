@@ -52,6 +52,10 @@ impl StoreWriter {
         }
     }
 
+    pub fn reader(&self) -> &Reader {
+        &self.reader
+    }
+
     fn lock(&self) -> Result<FileLock, String> {
         let _ = std::fs::create_dir_all(&self.root);
         io(
@@ -486,5 +490,36 @@ impl StoreWriter {
             true
         })?;
         self.set_phase(project, "planned", now)
+    }
+
+    /// `steward_jobs.mark_attempt`: yeni sayaç (iş yoksa 0).
+    pub fn job_mark_attempt(&self, jid: &Value, svc: &str) -> Result<i64, String> {
+        let _l = self.lock()?;
+        let mut jobs: Vec<Map<String, Value>> = self.reader.jobs(&self.sid)?;
+        let key = py_str(jid);
+        let Some(j) = jobs.iter_mut().find(|j| {
+            j.get("id").map(py_str).unwrap_or_else(|| "None".into()) == key
+                && (svc.is_empty() || j.get("service").and_then(Value::as_str) == Some(svc))
+        }) else {
+            return Ok(0);
+        };
+        let n = j.get("attempts").and_then(Value::as_i64).unwrap_or(0) + 1;
+        j.insert("attempts".into(), Value::from(n));
+        self.save(
+            "jobs.json",
+            &Value::Array(jobs.into_iter().map(Value::Object).collect()),
+        )?;
+        Ok(n)
+    }
+}
+
+/// `str(v)` (kimlik karşılaştırması): metin olduğu gibi, sayı yazıldığı gibi.
+pub fn py_str(v: &Value) -> String {
+    match v {
+        Value::String(s) => s.clone(),
+        Value::Null => "None".into(),
+        Value::Bool(true) => "True".into(),
+        Value::Bool(false) => "False".into(),
+        other => other.to_string(),
     }
 }

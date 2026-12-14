@@ -46,6 +46,11 @@ fn state_writes_match_python() {
             "done" => w
                 .lesson_mark_done(&s("id"), &s("status"), &s("note"), &s("session"), now)
                 .map(Value::from),
+            "seed_jobs" => {
+                std::fs::write(d.join("steward/jobs.json"), op["jobs"].as_str().unwrap()).unwrap();
+                Ok(Value::Null)
+            }
+            "attempt" => w.job_mark_attempt(&a["id"], &s("service")).map(Value::from),
             o => panic!("{o}"),
         };
         assert_eq!(
@@ -53,7 +58,7 @@ fn state_writes_match_python() {
             op["err"].as_bool().unwrap(),
             "adım {i} hata: {got:?}"
         );
-        if !op["err"].as_bool().unwrap() && op["op"] == "done" {
+        if !op["err"].as_bool().unwrap() && (op["op"] == "done" || op["op"] == "attempt") {
             assert_eq!(got.unwrap(), op["ret"], "adım {i} dönüş");
         }
         let read = |f: &str| std::fs::read_to_string(d.join("steward").join(f)).unwrap_or_default();

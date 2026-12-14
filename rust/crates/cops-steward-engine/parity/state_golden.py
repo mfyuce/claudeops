@@ -85,6 +85,12 @@ def step(op, now, **a):
             sl.mark_sent(a["hashes"])
         elif op == "failed":
             sl.mark_failed(a["hashes"])
+        elif op == "seed_jobs":
+            from claudeops import steward_jobs as sj
+            sj._save_jobs(a["jobs"])
+        elif op == "attempt":
+            from claudeops import steward_jobs as sj
+            ret = sj.mark_attempt(a["id"], a["service"])
         elif op == "done":
             ret = sl.mark_done(a["id"], a["status"], a["note"], a["session"], now)
         else:
@@ -92,7 +98,7 @@ def step(op, now, **a):
     except Exception as e:
         err = True
         ret = type(e).__name__
-    ops.append({"op": op, "now": now, "args": a, "err": err, "ret": ret, "state": read("state.json"), "projects": read("projects.json")})
+    ops.append({"op": op, "now": now, "args": a, "err": err, "ret": ret, "state": read("state.json"), "projects": read("projects.json"), "jobs": read("jobs.json")})
 
 
 step("set_phase", 1700000000.0, project="p", phase="planned")                  # yeni proje
@@ -111,5 +117,10 @@ step("sent", 1700000105.0, hashes=["h9"])                                      #
 step("done", 1700000110.0, id="h1", status="ok", note="n", session="s")
 step("done", 1700000120.0, id="yok", status="ok", note="n", session="s")
 step("done", 1700000130.0, id="h1", status="x", note="n2", session="s")        # ikinci onay: yazılmaz
+step("seed_jobs", 1700000140.0, jobs=[{"id": 7, "service": "varaka", "state": "done"}, {"id": "8", "service": "varaka", "attempts": 2}])
+step("attempt", 1700000150.0, id=7, service="varaka")
+step("attempt", 1700000160.0, id="8", service="varaka")
+step("attempt", 1700000170.0, id=8, service="x")                              # servis uymuyor: 0
+step("attempt", 1700000180.0, id=99, service="varaka")
 json.dump({"iso": iso, "ops": ops}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(ops))

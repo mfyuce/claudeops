@@ -16,7 +16,8 @@
    "err": false,
    "ret": null,
    "state": "",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "set_phase",
@@ -28,7 +29,8 @@
    "err": false,
    "ret": null,
    "state": "",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000010.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000010.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "seed_state",
@@ -51,7 +53,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"p\": {\n      \"at\": 1.0,\n      \"sha\": \"x\"\n    },\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000010.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000010.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "set_phase",
@@ -63,7 +66,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000020.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000020.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "reopen",
@@ -74,7 +78,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "set_phase",
@@ -86,7 +91,8 @@
    "err": true,
    "ret": "OwnedElsewhere",
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "set_phase",
@@ -98,7 +104,8 @@
    "err": true,
    "ret": "ValueError",
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "tour_fail",
@@ -109,7 +116,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 2,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "tour_fail",
@@ -120,7 +128,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "sent",
@@ -134,7 +143,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000080.0\n  },\n  \"lessons_fail\": {}\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "sent",
@@ -148,7 +158,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0\n  },\n  \"lessons_fail\": {}\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "failed",
@@ -162,7 +173,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1,\n    \"h9\": 1\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "sent",
@@ -175,7 +187,8 @@
    "err": false,
    "ret": null,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "done",
@@ -189,7 +202,8 @@
    "err": false,
    "ret": true,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "done",
@@ -203,7 +217,8 @@
    "err": false,
    "ret": false,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
   },
   {
    "op": "done",
@@ -217,7 +232,83 @@
    "err": false,
    "ret": false,
    "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
-   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": ""
+  },
+  {
+   "op": "seed_jobs",
+   "now": 1700000140.0,
+   "args": {
+    "jobs": [
+     {
+      "id": 7,
+      "service": "varaka",
+      "state": "done"
+     },
+     {
+      "id": "8",
+      "service": "varaka",
+      "attempts": 2
+     }
+    ]
+   },
+   "err": false,
+   "ret": null,
+   "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": "[\n  {\n    \"id\": 7,\n    \"service\": \"varaka\",\n    \"state\": \"done\"\n  },\n  {\n    \"id\": \"8\",\n    \"service\": \"varaka\",\n    \"attempts\": 2\n  }\n]"
+  },
+  {
+   "op": "attempt",
+   "now": 1700000150.0,
+   "args": {
+    "id": 7,
+    "service": "varaka"
+   },
+   "err": false,
+   "ret": 1,
+   "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": "[\n  {\n    \"id\": 7,\n    \"service\": \"varaka\",\n    \"state\": \"done\",\n    \"attempts\": 1\n  },\n  {\n    \"id\": \"8\",\n    \"service\": \"varaka\",\n    \"attempts\": 2\n  }\n]"
+  },
+  {
+   "op": "attempt",
+   "now": 1700000160.0,
+   "args": {
+    "id": "8",
+    "service": "varaka"
+   },
+   "err": false,
+   "ret": 3,
+   "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": "[\n  {\n    \"id\": 7,\n    \"service\": \"varaka\",\n    \"state\": \"done\",\n    \"attempts\": 1\n  },\n  {\n    \"id\": \"8\",\n    \"service\": \"varaka\",\n    \"attempts\": 3\n  }\n]"
+  },
+  {
+   "op": "attempt",
+   "now": 1700000170.0,
+   "args": {
+    "id": 8,
+    "service": "x"
+   },
+   "err": false,
+   "ret": 0,
+   "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": "[\n  {\n    \"id\": 7,\n    \"service\": \"varaka\",\n    \"state\": \"done\",\n    \"attempts\": 1\n  },\n  {\n    \"id\": \"8\",\n    \"service\": \"varaka\",\n    \"attempts\": 3\n  }\n]"
+  },
+  {
+   "op": "attempt",
+   "now": 1700000180.0,
+   "args": {
+    "id": 99,
+    "service": "varaka"
+   },
+   "err": false,
+   "ret": 0,
+   "state": "{\n  \"no_work_paused\": {\n    \"q\": {\n      \"at\": 2.0,\n      \"sha\": \"y\"\n    }\n  },\n  \"tour_fail\": 0,\n  \"fresh_start\": {\n    \"p\": 1700000030.0\n  },\n  \"lessons_sent\": [\n    \"h1\",\n    \"h2\",\n    \"h3\",\n    \"h9\"\n  ],\n  \"lessons_sent_at\": {\n    \"h1\": 1700000080.0,\n    \"h2\": 1700000090.0,\n    \"h3\": 1700000090.0,\n    \"h9\": 1700000105.0\n  },\n  \"lessons_fail\": {\n    \"h3\": 1\n  },\n  \"lessons_done\": {\n    \"h1\": {\n      \"at\": 1700000110.0,\n      \"status\": \"ok\",\n      \"note\": \"n\",\n      \"session\": \"s\"\n    }\n  }\n}",
+   "projects": "{\n  \"p\": {\n    \"name\": \"p\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+   "jobs": "[\n  {\n    \"id\": 7,\n    \"service\": \"varaka\",\n    \"state\": \"done\",\n    \"attempts\": 1\n  },\n  {\n    \"id\": \"8\",\n    \"service\": \"varaka\",\n    \"attempts\": 3\n  }\n]"
   }
  ]
 }
