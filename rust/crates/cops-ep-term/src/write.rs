@@ -121,7 +121,7 @@ fn fill(tpl: &str, params: &[(&str, &str)]) -> String {
 }
 
 /// Bu uçlara özgü hata anahtarları (`code`, tr, en).
-pub const WRITE_ERRORS: [(&str, &str, &str); 11] = [
+pub const WRITE_ERRORS: [(&str, &str, &str); 16] = [
     (
         "term_mask_blocked",
         "{name}: pane parola bekliyor olabilir (durum kesin değil), otomatik gönderim yapılmadı",
@@ -172,6 +172,31 @@ pub const WRITE_ERRORS: [(&str, &str, &str); 11] = [
         "window_already_attached",
         "{name}: zaten bağlı {count} pencere var — ikincisi yeni bir session AÇMAZ, aynı ekranı aynalar (tmux pane'i istemcilere göre yeniden boyutlandırır). Pencereyi bulamıyorsanız önce masaüstlerine bakın; yine de istiyorsanız istek `force` ile gönderilmeli",
         "{name}: {count} window(s) already attached — a second one does NOT open a new session, it mirrors the same screen (and tmux resizes the pane to fit the clients). Check your other desktops first; send the request with `force` if you really want another one",
+    ),
+    (
+        "mirror_local",
+        "{name}: yerel session'ın zaten kendi terminal penceresi var (mirror yalnız uzak host session'ları içindir); penceresi yoksa \"pencere aç\" kullanın",
+        "{name}: a local session already has its own terminal window (mirror is for remote-host sessions only); if it has none, use \"open window\"",
+    ),
+    (
+        "mirror_bad_target",
+        "{name}: geçersiz host/ad (harf, rakam, _ . - dışında karakter var)",
+        "{name}: invalid host/name (characters other than letters, digits, _ . -)",
+    ),
+    (
+        "unknown_host",
+        "{name}: kayıtlı bir uzak host değil",
+        "{name}: not a registered remote host",
+    ),
+    (
+        "no_x11",
+        "X11 display bulunamadı (Wayland'da çalışmaz)",
+        "X11 display not found (doesn't work on Wayland)",
+    ),
+    (
+        "mirror_launch_failed",
+        "{name}: mirror penceresi açılamadı (gnome-terminal/DISPLAY sorunu olabilir)",
+        "{name}: couldn't open the mirror window (could be a gnome-terminal/DISPLAY issue)",
     ),
 ];
 
