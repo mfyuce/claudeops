@@ -14,6 +14,7 @@ cops-ep-term = { path = "../cops-ep-term" }         # `resolve::find_for_action_
 cops-procscan = { path = "../cops-procscan" }       # `session::base_name` (Python `Session.base`)
 cops-tmux = { path = "../cops-tmux" }             # `real_env`: `Tmux::{is_tmux_backed,find_outer_bash_pids,kill_session}` (tam ad `=ad`)
 cops-providers = { path = "../cops-providers" }   # `real::guard::GuardLock`, `real::start::{wait_stable,died_within}`, `spawn_exec::spawn_session` (real_host.rs)
+cops-turns = { path = "../cops-turns" }        # `ho_stop`: yerel bekleme döngüsü (`wait_for_reply`)
 serde_json = "1"
 libc = "0.2" # kill.rs gerçek işletim sistemi uygulaması (`LibcOs`): SIGTERM/SIGKILL + /proc
 
