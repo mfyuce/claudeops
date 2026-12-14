@@ -233,6 +233,14 @@ impl crate::localsess::Local for LiveFacts {
     fn capture_plain(&mut self, name: &str) -> Option<String> {
         self.tmux.capture_plain(name, 2000).ok()
     }
+    fn capture_ansi(&mut self, name: &str) -> Option<String> {
+        self.tmux.capture(name, 2000).ok()
+    }
+    fn send_raw(&mut self, name: &str, data: &str) -> bool {
+        self.tmux
+            .send_raw(name, data, cops_tmux::MaskGuard::RefuseMasked)
+            .is_ok()
+    }
     fn send_text(&mut self, name: &str, text: &str, settle_secs: f64) -> bool {
         self.tmux
             .send_text(

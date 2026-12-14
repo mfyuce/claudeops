@@ -9,6 +9,7 @@ pub mod audit;
 pub mod closectx;
 pub mod compare;
 pub mod convert;
+pub mod delivery;
 pub mod engine;
 pub mod extras;
 pub mod facts;
