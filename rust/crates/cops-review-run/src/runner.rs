@@ -312,6 +312,18 @@ impl Runner {
         self.slots.busy_keys(&self.running_keys())
     }
 
+    /// `_REVIEW_LOCK.acquire(blocking=False)`: uzak yetim süpürücüsü (`remote::ops`) tek iş kipi kilidine yarışmaz.
+    pub fn try_review_lock(&self) -> bool {
+        self.review_lock
+            .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
+            .is_ok()
+    }
+
+    /// `_REVIEW_LOCK.release()` ([`Runner::try_review_lock`] ile alınan kilidi bırakır).
+    pub fn unlock_review(&self) {
+        self.review_lock.store(false, Ordering::SeqCst);
+    }
+
     /// `_REVIEW_LOCK.locked()`.
     pub fn review_locked(&self) -> bool {
         self.review_lock.load(Ordering::SeqCst)

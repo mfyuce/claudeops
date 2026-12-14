@@ -735,7 +735,14 @@ fn register_session(table: &mut RouteTable, ctx: &RouteCtx) {
     for p in &paths {
         table.post(p, h.clone());
     }
-    eprintln!("copsd: {} (C5b/C5c) Rust'ta", paths.join("|"));
+    if !paths.is_empty() {
+        eprintln!("copsd: {} (C5b/C5c) Rust'ta", paths.join("|"));
+    }
+    // W99: `POST /api/snapshot/resume` (ayrı etkinleştirme dosyası, ayrı kanca: uzun rota süre sınırı)
+    if let Some(r) = h.resume_hook() {
+        table.post(crate::session_hook::RESUME_PATH, Arc::new(r));
+        eprintln!("copsd: {} (W99) Rust'ta", crate::session_hook::RESUME_PATH);
+    }
 }
 
 /// B3b-1: gölge yoklayıcının görünüm ucu (`docs/rs-ep-status.md` §13). Yazmaz, Python poller sürer.

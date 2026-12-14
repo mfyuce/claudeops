@@ -22,7 +22,7 @@
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_session::real_host::{Hooks as HostHooks, ProcfsScan, RealHost, Spawner};
-use cops_ep_session::{Call, Ctx, Host, Plan};
+use cops_ep_session::{Call, Ctx, Host, Proc, ResumeEnv, Resumed, SavedAt};
 use cops_providers::hooks::Hooks as SpawnHooks;
 use cops_providers::real::docs::StateDocStore;
 use cops_providers::real::launch::SystemClock;
@@ -35,16 +35,18 @@ use cops_providers::spawn_exec::{
 };
 use cops_providers::{Cli, Live, Providers, Settings as ProviderSettings};
 use cops_proxy::gate::{BodyError, RouteEvent, RouteHook, RouteRequest, RouteResponse, WakeSink};
-use cops_state::instances::Instances;
-use cops_state::roster::Roster;
 use cops_state::{pycompat, Json, StateDir, StateDocs};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// Durum dizininde bu dosya varsa C5b uçları (start/new-chat/adopt) Rust'ta.
 pub const OPEN_ACTIVATION_FILE: &str = "front_session_open";
 /// Durum dizininde bu dosya varsa C5c `/api/stop` (`force`/`exact` kolu) Rust'ta.
 pub const CLOSE_ACTIVATION_FILE: &str = "front_session_close";
+/// Durum dizininde bu dosya varsa `POST /api/snapshot/resume` (W99) Rust'ta ([`SnapshotResumeHook`]).
+pub const RESUME_ACTIVATION_FILE: &str = "front_snapshot_resume";
+pub const RESUME_PATH: &str = "/api/snapshot/resume";
 pub const START_PATH: &str = "/api/start";
 pub const NEW_CHAT_PATH: &str = "/api/new-chat";
 pub const ADOPT_PATH: &str = "/api/adopt";
@@ -76,6 +78,8 @@ pub struct SessionHook {
     inner: Arc<Inner>,
     open: bool,
     close: bool,
+    /// W99 snapshot resume (kendi etkinleştirme dosyası; açılış ön koşulları [`open_enabled`] ile aynı).
+    resume: bool,
 }
 
 struct Inner {
@@ -105,12 +109,27 @@ fn open_enabled(state_dir: &Path, block: Option<&str>) -> bool {
     true
 }
 
+/// W99 etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (resume oturum AÇAR: K14 kuralı aynı).
+fn resume_enabled(state_dir: &Path, block: Option<&str>) -> bool {
+    if !state_dir.join(RESUME_ACTIVATION_FILE).is_file() {
+        return false;
+    }
+    if let Some(why) = block {
+        eprintln!(
+            "copsd: /api/snapshot/resume Python'da: oturum MCP'si (K14) Rust'ta kurulamadı: {why}"
+        );
+        return false;
+    }
+    true
+}
+
 impl SessionHook {
     /// `None` = hiçbir uç kaydedilmemeli (iki dosya da yok ya da ön koşul eksik; neden stderr'e).
     pub fn new(ctx: &RouteCtx) -> Option<SessionHook> {
         let open = open_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let close = ctx.state_dir.join(CLOSE_ACTIVATION_FILE).is_file();
-        if !open && !close {
+        let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
+        if !open && !close && !resume {
             return None;
         }
         let refuse = |why: &str| {
@@ -171,6 +190,14 @@ impl SessionHook {
             }),
             open,
             close,
+            resume,
+        })
+    }
+
+    /// W99 kancası (`POST /api/snapshot/resume`); etkin değilse `None`. Oturum kancasının `Inner`ını paylaşır.
+    pub fn resume_hook(&self) -> Option<SnapshotResumeHook> {
+        self.resume.then(|| SnapshotResumeHook {
+            inner: self.inner.clone(),
         })
     }
 
@@ -368,13 +395,6 @@ impl Spawner for RtSpawner<'_> {
     }
 }
 
-fn spawn_cli(plan: &Plan) -> Option<&str> {
-    plan.calls.iter().find_map(|c| match c {
-        Call::Spawn(a) => a.iter().find(|(k, _)| k == "cli").map(|(_, v)| v.as_str()),
-        _ => None,
-    })
-}
-
 /// İşleyici sonucu: `None` = Python'a bırak (HİÇBİR yan etki yapılmadı).
 type Outcome = Option<(u16, Json)>;
 
@@ -408,6 +428,17 @@ impl Inner {
             return None; // `validate_cli_opts` Rust'ta yok
         }
 
+        let mut reply: Option<Option<Json>> = None;
+        self.with_ctx(lang, &mut |ctx, host| {
+            reply = Some(self.dispatch(kind, body, lang, ctx, host));
+        });
+        reply.flatten().map(|r| (200, r))
+    }
+
+    /// Gerçek yan etkiler (`RealHost`) ve planlayıcı bağlamı ([`Ctx`]) TAZE taramayla kurulur, `f` çağrılır. Her çağrıda yeniden
+    /// kurulur (Python `_start`/`_stop` de her çağrıda taze `find_sessions`/`_fleet_status` yapar); `/api/snapshot/resume` her
+    /// oturum için bir kez çağırır.
+    fn with_ctx(&self, lang: &str, f: &mut dyn FnMut(&Ctx, &RealHost)) {
         let settings = self.settings();
         let probe = self.rt.probe();
         let paths = self.rt.paths();
@@ -485,7 +516,18 @@ impl Inner {
             prepare_input: &|_, t| t.to_string(),
             handover_message: &|_| String::new(),
         };
+        f(&ctx, &host);
+    }
 
+    /// Uç gövdesi: `None` = Python'a bırak (yan etki yapılmadı).
+    fn dispatch(
+        &self,
+        kind: Kind,
+        body: &Json,
+        lang: &str,
+        ctx: &Ctx,
+        host: &RealHost,
+    ) -> Option<Json> {
         let reply = match kind {
             Kind::Start => {
                 // Python dispatch `hidden` iletmez (her zaman False); diğerleri `str(...)`.
@@ -501,22 +543,7 @@ impl Inner {
                         ("lang", "lang"),
                     ],
                 );
-                let plan = cops_ep_session::plan_start(&ctx, &b);
-                if spawn_cli(&plan) == Some("ucli") {
-                    return None;
-                }
-                if plan.calls.is_empty() {
-                    plan.reply
-                } else {
-                    let name = stripped(body, "name");
-                    let in_roster = Roster::new(&self.docs)
-                        .fleet_status()
-                        .map(|f| f.contains_key(&name))
-                        .unwrap_or(false);
-                    let rec_is_instance =
-                        !in_roster && Instances::new(&self.docs).get(&name).is_some();
-                    cops_ep_session::apply_start(&host, lang, &plan, rec_is_instance).reply
-                }
+                cops_ep_session::start_session(ctx, host, lang, &b)?
             }
             Kind::NewChat => {
                 let mut b = pick(
@@ -534,15 +561,15 @@ impl Inner {
                 }
                 let plan = {
                     let _g = self.new_chat.lock().unwrap_or_else(|e| e.into_inner());
-                    if cops_ep_session::new_chat_cli(&ctx, &b).as_deref() == Some("ucli") {
+                    if cops_ep_session::new_chat_cli(ctx, &b).as_deref() == Some("ucli") {
                         return None;
                     }
-                    cops_ep_session::plan_new_chat(&ctx, &b)
+                    cops_ep_session::plan_new_chat(ctx, &b)
                 };
                 if plan.calls.is_empty() {
                     plan.reply
                 } else {
-                    cops_ep_session::apply_reopen(&host, lang, &plan, false).reply
+                    cops_ep_session::apply_reopen(host, lang, &plan, false).reply
                 }
             }
             Kind::Adopt => {
@@ -560,14 +587,14 @@ impl Inner {
                 if let Json::Object(m) = &mut b {
                     m.insert("old_name".into(), Json::from(old.clone()));
                 }
-                if cops_ep_session::adopt_cli(&ctx, &b).as_deref() == Some("ucli") {
+                if cops_ep_session::adopt_cli(ctx, &b).as_deref() == Some("ucli") {
                     return None;
                 }
-                let plan = cops_ep_session::plan_adopt(&ctx, &b);
+                let plan = cops_ep_session::plan_adopt(ctx, &b);
                 if plan.calls.is_empty() {
                     plan.reply
                 } else {
-                    cops_ep_session::apply_adopt(&host, lang, &plan, &old).reply
+                    cops_ep_session::apply_adopt(host, lang, &plan, &old).reply
                 }
             }
             Kind::Stop => {
@@ -578,7 +605,7 @@ impl Inner {
                     m.insert("name".into(), Json::from(name.clone()));
                     m.insert("exact".into(), Json::Bool(exact));
                 }
-                let plan = cops_ep_session::plan_stop(&ctx, &b);
+                let plan = cops_ep_session::plan_stop(ctx, &b);
                 let related = std::iter::once(name.as_str())
                     .chain(plan.calls.iter().filter_map(|c| match c {
                         Call::Kill { name, .. } => Some(name.as_str()),
@@ -591,12 +618,40 @@ impl Inner {
                 if plan.calls.is_empty() {
                     plan.reply
                 } else {
-                    cops_ep_session::apply_stop(&host, lang, &plan, &name, exact).reply
+                    cops_ep_session::apply_stop(host, lang, &plan, &name, exact).reply
                 }
             }
         };
-        Some((200, reply))
+        Some(reply)
     }
+}
+
+/// Python `do_POST` gövde ayrıştırması: `Err(Some(yanıt))` = 400 (Python'un verdiği gövde), `Err(None)` = Python'a bırak.
+fn parse_json_body<B: AsRef<[u8]>>(
+    body: Result<B, BodyError>,
+) -> Result<Json, Option<RouteResponse>> {
+    let bytes = match body {
+        Ok(b) => b,
+        Err(BodyError::TooLarge) => {
+            return Err(Some(fail(
+                400,
+                "geçersiz/aşırı büyük istek gövdesi / invalid or oversized request body",
+            )))
+        }
+        Err(_) => return Err(None),
+    };
+    let text = std::str::from_utf8(bytes.as_ref()).ok();
+    let text = text.map(|t| if t.trim().is_empty() { "{}" } else { t });
+    let Some(parsed) = text.and_then(|t| Json::parse(t).ok()) else {
+        return Err(Some(fail(400, "geçersiz JSON / invalid JSON")));
+    };
+    if !matches!(parsed, Json::Object(_)) {
+        return Err(Some(fail(
+            400,
+            "JSON gövde bir nesne olmalı / JSON body must be an object",
+        )));
+    }
+    Ok(parsed)
 }
 
 impl RouteHook for SessionHook {
@@ -617,26 +672,10 @@ impl RouteHook for SessionHook {
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async move {
             let kind = Kind::of(&req.view.path)?;
-            let bytes =
-                match req.body {
-                    Ok(b) => b,
-                    Err(BodyError::TooLarge) => return Some(fail(
-                        400,
-                        "geçersiz/aşırı büyük istek gövdesi / invalid or oversized request body",
-                    )),
-                    Err(_) => return None,
-                };
-            let text = std::str::from_utf8(&bytes).ok();
-            let text = text.map(|t| if t.trim().is_empty() { "{}" } else { t });
-            let Some(parsed) = text.and_then(|t| Json::parse(t).ok()) else {
-                return Some(fail(400, "geçersiz JSON / invalid JSON"));
+            let parsed = match parse_json_body(req.body) {
+                Ok(p) => p,
+                Err(r) => return r,
             };
-            if !matches!(parsed, Json::Object(_)) {
-                return Some(fail(
-                    400,
-                    "JSON gövde bir nesne olmalı / JSON body must be an object",
-                ));
-            }
             // Python sırası: `ho:true` dalı host yönlendirmesinden ÖNCE; ikisi de Python'da.
             if kind == Kind::Stop && is_true(&parsed, "ho") {
                 return None;
@@ -667,6 +706,122 @@ impl RouteHook for SessionHook {
             payload: serde_json::json!({"path": view.path}),
         })
     }
+}
+
+/// Gerçek [`ResumeEnv`]: her adım `Inner::with_ctx` ile TAZE taramayla kurulur.
+struct RealResume<'a> {
+    inner: &'a Inner,
+    lang: &'a str,
+}
+
+impl ResumeEnv for RealResume<'_> {
+    fn docs(&self) -> &StateDocs {
+        &self.inner.docs
+    }
+    fn lang(&self) -> &str {
+        self.lang
+    }
+    fn scan(&self) -> Vec<Proc> {
+        let mut out = Vec::new();
+        self.inner
+            .with_ctx(self.lang, &mut |ctx, _| out = ctx.running.to_vec());
+        out
+    }
+    fn default_model(&self, cli: &str) -> String {
+        let mut out = String::new();
+        self.inner
+            .with_ctx(self.lang, &mut |ctx, _| out = (ctx.default_model)(cli));
+        out
+    }
+    fn with_start(&self, f: &mut dyn FnMut(&Ctx, &dyn Host)) {
+        self.inner
+            .with_ctx(self.lang, &mut |ctx, host| f(ctx, host));
+    }
+}
+
+/// `POST /api/snapshot/resume` (W99, `docs/rs-ep-session.md` §13). Ayrı kanca: bir istek N oturum açar (her biri 25-35 sn), vekilin
+/// varsayılan 60 sn rota süre sınırı bunu 503 ile keserdi (iş sürerdi, istemci yeniden denerdi); Python'da süre sınırı yok.
+pub struct SnapshotResumeHook {
+    inner: Arc<Inner>,
+}
+
+/// Rota süre sınırı (snapshot en çok 50 kayıt, oturum başına en kötü ~95 sn).
+const RESUME_TIMEOUT: Duration = Duration::from_secs(2 * 3600);
+
+fn now_secs() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
+}
+
+/// `None` = Python'a bırak (hiçbir yan etki yapılmadı).
+fn resume_run(inner: &Inner, body: &Json) -> Option<(u16, Json)> {
+    {
+        let lang = if body.get("lang").and_then(Json::as_str) == Some("en") {
+            "en"
+        } else {
+            "tr"
+        };
+        let saved_at = match cops_ep_session::parse_saved_at(body) {
+            SavedAt::Absent => None,
+            SavedAt::At(t) => Some(t),
+            SavedAt::Invalid => {
+                let mut m = cops_state::Map::new();
+                m.insert("ok".into(), Json::Bool(false));
+                m.insert("error".into(), Json::from("saved_at must be a number"));
+                return Some((400, Json::Object(m)));
+            }
+            SavedAt::Unsupported => return None,
+        };
+        let hidden = body.get("hidden").is_some_and(Json::truthy);
+        let all = cops_ep_status::snapshot_entries(&inner.docs, now_secs()).ok()?;
+        let env = RealResume { inner, lang };
+        match cops_ep_session::snapshot_resume(&env, &all, saved_at, hidden) {
+            Resumed::Reply(j) => Some((200, j)),
+            Resumed::Defer(why) => {
+                eprintln!("copsd: /api/snapshot/resume Python'da: {why}");
+                None
+            }
+        }
+    }
+}
+
+impl RouteHook for SnapshotResumeHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && view.path == RESUME_PATH).then_some(MAX_JSON_BODY_BYTES)
+    }
+
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal") })
+    }
+
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            let parsed = match parse_json_body(req.body) {
+                Ok(p) => p,
+                Err(r) => return r,
+            };
+            // `snapshot/*` Python'da host-routed DEĞİL: gövdedeki `host` yok sayılır (`web_hosts.HOST_ROUTED_PATHS`).
+            let inner = self.inner.clone();
+            let (status, body) = tokio::task::spawn_blocking(move || resume_run(&inner, &parsed))
+                .await
+                .ok()??;
+            if body.get("ok").is_some_and(Json::truthy) {
+                self.inner.wake.wake();
+            }
+            Some(json_reply(status, &body))
+        })
+    }
+
+    fn timeout(&self) -> Duration {
+        RESUME_TIMEOUT
+    }
+
+    // `/api/snapshot/resume` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
 }
 
 #[cfg(test)]

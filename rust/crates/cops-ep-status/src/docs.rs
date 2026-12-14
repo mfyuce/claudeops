@@ -160,3 +160,8 @@ pub fn orch_recent(docs: &StateDocs) -> Json {
         .collect();
     Json::Array(runs)
 }
+
+/// `snapshot._load_all()` (W99 `POST /api/snapshot/resume` yeniden kullanır: kopya okuyucu yok; en eski önce, en yeni son).
+pub fn snapshot_entries(docs: &StateDocs, now: f64) -> Result<Vec<Json>, StatusError> {
+    snapshots_all(docs, now)
+}
