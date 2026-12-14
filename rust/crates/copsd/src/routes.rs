@@ -51,6 +51,10 @@ pub struct RouteCtx {
     pub wake: Arc<cops_proxy::gate::Wake>,
     /// B3b-1: süreç başına TEK gölge yoklayıcı (hem `/api/poller-shadow` hem D2a-4 uzak satırları kullanır).
     pub shadow: Arc<ShadowCell>,
+    /// K14 oturum MCP fabrikası ([`crate::Hooks::session_mcp`]); `None` = yok.
+    pub session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
+    /// [`crate::Hooks::session_open_block`].
+    pub session_open_block: Option<String>,
 }
 
 /// Gölge yoklayıcının tembel, tek seferlik kurulumu.
@@ -205,6 +209,8 @@ impl RouteCtx {
             status: None,
             wake: Arc::default(),
             shadow: Arc::default(),
+            session_mcp: None,
+            session_open_block: None,
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),

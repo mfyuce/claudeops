@@ -4,16 +4,17 @@
 //! Belirsizlikte RET: okunamayan ya da normal olmayan defter ezilmez; bozuk defterin önce `.corrupt-<özet>` kopyası
 //! bırakılır; bitmemiş kayıt aynı anahtarla değiştirilmez; sembolik bağ olan koşu dizini kullanılmaz; kilit alınamazsa
 //! yazılmaz. Onay kartı yalnız normal dosyadan okunur; `suspended/` (transkript) ASLA okunmaz. Cevap yazma, sürdürme ve
-//! koşu listeleme panel uçlarındadır (T7), burada yok.
+//! koşu listeleme aşağıdaki yazan yarıdadır (C6c dilim 1): hepsi aynı `index.json.lock` altında.
 
 use crate::approval::{self, NewRun, StateChange};
-use crate::probe::Paths;
+use crate::probe::{Diag, Paths};
 use crate::pyfmt::abspath;
 use crate::pyjson::Py;
 use crate::real::effects::{atomic_write_text, makedirs};
 use crate::real::lock::{log_refused, FileLock, LOCK_TIMEOUT};
 use crate::real::oserr;
 use crate::spawn_exec::DiagSink;
+use serde_json::json;
 use sha2::{Digest, Sha256};
 use std::fmt;
 use std::fs::{self, OpenOptions, Permissions};
@@ -399,5 +400,122 @@ impl ApprovalStore {
             self.write_index(index)?;
         }
         Ok(n)
+    }
+
+    /// `list_runs`: kayıttaki koşular (`argv_resume` sunulmaz), anahtara göre sıralı. `all_users` yanlışsa yalnız
+    /// `owner == uid`. `suspended` satıra `pending` eklenir.
+    pub fn list_runs(&self, uid: &str, all_users: bool) -> Vec<Py> {
+        let mut index = self.load_index();
+        index.sort_by(|a, b| a.0.cmp(&b.0));
+        index
+            .iter()
+            .filter_map(|(key, rec)| {
+                if !all_users && rec.get("owner").and_then(Py::as_str) != Some(uid) {
+                    return None;
+                }
+                let Py::Object(mut row) = approval::run_row(key, rec)? else {
+                    return None;
+                };
+                if rec.get("state").and_then(Py::as_str) == Some("suspended") {
+                    row.push(("pending".into(), Py::Array(self.pending(key, None))));
+                }
+                Some(Py::Object(row))
+            })
+            .collect()
+    }
+
+    /// `set_result`: durum + kısa sonuç + `finished_at`; kayıt yoksa `Ok(false)`.
+    pub fn set_result(
+        &self,
+        run_key: &str,
+        state: &str,
+        result: &Py,
+    ) -> Result<bool, ApprovalError> {
+        if !approval::STATES.contains(&state) {
+            return Err(fail("ValueError", "geçersiz durum"));
+        }
+        let _lock = self.lock()?;
+        let mut index = self.load_index();
+        match approval::apply_result(&mut index, run_key, state, result, (self.now)()) {
+            StateChange::Missing => Ok(false),
+            StateChange::NotARecord => Err(fail("AttributeError", "onay kaydı nesne değil")),
+            StateChange::Changed => self.write_index(index).map(|()| true),
+        }
+    }
+
+    /// `begin_resume`: `suspended` -> `resuming` kilit altında ATOMİK (çift sürdürme yok); kayıtlı argv döner. Başka
+    /// durumdaysa, kayıt yoksa ya da `consumed` işareti varsa `None` (kimse sürdürmez).
+    pub fn begin_resume(&self, run_key: &str) -> Result<Option<Vec<String>>, ApprovalError> {
+        let _lock = self.lock()?;
+        let mut index = self.load_index();
+        if self.consumed(run_key) {
+            return Ok(None);
+        }
+        let Some(argv) = approval::take_resume(&mut index, run_key) else {
+            return Ok(None);
+        };
+        self.write_index(index)?;
+        Ok(Some(argv))
+    }
+
+    /// `_mark_consumed`: kayıt kilitlenemediğinde bile yazılabilen işaret (kilitsiz). Yazılamazsa yalnız günlüğe düşer.
+    pub fn mark_consumed(&self, run_key: &str) {
+        let made = (|| -> Result<(), ApprovalError> {
+            let dir = self.dir_for(run_key, false)?;
+            makedirs(&dir, 0o700).map_err(|(p, e)| os_error(&e, &p))?;
+            let mark = format!("{dir}/consumed");
+            OpenOptions::new()
+                .write(true)
+                .create(true)
+                .truncate(false)
+                .mode(0o600)
+                .custom_flags(libc::O_NOFOLLOW)
+                .open(&mark)
+                .map(drop)
+                .map_err(|e| os_error(&e, &mark))
+        })();
+        if let (Err(e), Some(sink)) = (made, self.diag.as_deref()) {
+            let error = format!("{}: {}", e.class, e.text);
+            sink.log(&Diag {
+                event: "ucli_approval_mark_failed",
+                fields: vec![
+                    ("run_key", json!(run_key)),
+                    ("error", json!(error.chars().take(200).collect::<String>())),
+                ],
+            });
+        }
+    }
+
+    /// `answer`: cevabı `answers/<id>.json` olarak yazar (0600, atomik). Doğrulama hatası `Ok(Err(metin))`
+    /// (Python `(False, hata)`); bekleyen kart yok ya da süresi dolmuşsa da öyle. Kilit ALMAZ (Python da almaz): tek
+    /// dosya, atomik yazım.
+    pub fn answer(
+        &self,
+        run_key: &str,
+        approval_id: &str,
+        decision: &str,
+        edited: Option<&Py>,
+        note: &str,
+        now: Option<f64>,
+    ) -> Result<Result<(), &'static str>, ApprovalError> {
+        if let Err(text) = approval::check_answer(approval_id, decision, edited, note) {
+            return Ok(Err(text));
+        }
+        let cards = self.pending(run_key, now);
+        let Some(card) = cards
+            .iter()
+            .find(|c| c.get("id").and_then(Py::as_str) == Some(approval_id))
+        else {
+            return Ok(Err("no such pending approval"));
+        };
+        if matches!(card.get("expired"), Some(Py::Bool(true))) {
+            return Ok(Err("approval expired"));
+        }
+        let dir = self.dir_for(run_key, false)?;
+        let path = format!("{dir}/answers/{approval_id}.json");
+        let body = approval::answer_body(approval_id, decision, edited, note);
+        atomic_write_text(&path, &body.dumps_pretty(), Some(0o600))
+            .map_err(|e| os_error(&e, &path))?;
+        Ok(Ok(()))
     }
 }

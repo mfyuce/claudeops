@@ -337,9 +337,11 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "cops-turns",
  "libc",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -472,6 +474,7 @@ dependencies = [
  "cops-auth",
  "cops-ep-agents",
  "cops-ep-state",
+ "cops-procscan",
  "cops-providers",
  "cops-review-core",
  "cops-state",
@@ -492,9 +495,12 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "cops-turns",
  "fancy-regex",
  "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]
@@ -683,6 +689,22 @@ dependencies = [
  "sha1",
  "tempfile",
  "unicode-normalization",
+]
+
+[[package]]
+name = "cops-review-run"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "cops-periodic",
+ "cops-providers",
+ "cops-review-core",
+ "cops-state",
+ "libc",
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

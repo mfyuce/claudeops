@@ -61,6 +61,9 @@ pub trait Host {
     /// Adopt kaydı: yalnız açılış BAŞARILI olunca (planlayıcı kaydı önden yazıyor; bağda bölünür).
     fn commit_record(&self, name: &str);
     fn log(&self, event: &str);
+    /// Alanlı tanılama olayı (Python `diag_log(olay, **alanlar)`: `start_begin/end`, `stop_begin/end`). Varsayılan no-op:
+    /// yalnız gerçek uygulayıcı günlüğe yazar (parite sahteleri etkilenmez).
+    fn diag(&self, _event: &str, _fields: Vec<(&'static str, serde_json::Value)>) {}
     /// roster.tsv + models.tsv'ye adopt'un eklediği iki satırı geri al (`Undo::Roster`).
     fn forget_roster_rows(&self, name: &str);
     /// `time.sleep` (adopt öldürme sonrası 6 sn); sahte saatte günlüğe düşer.
@@ -104,6 +107,16 @@ fn spawn_args(plan: &Plan) -> Option<&[(String, String)]> {
 fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String, Json> {
     let name = pair(a, "name");
     let cli = pair(a, "cli");
+    // Python `_start`: kilitten ÖNCE iz bırakır (çökme anında "start_begin var, start_end yok" kanıtı).
+    h.diag(
+        "start_begin",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            ("fresh", serde_json::Value::Bool(pair(a, "fresh") == "True")),
+            ("cli", serde_json::Value::from(cli)),
+            ("model", serde_json::Value::from(pair(a, "model"))),
+        ],
+    );
     if let Err(m) = h.lock(LOCK_SECS) {
         return Err(fail(&m));
     }
@@ -130,6 +143,15 @@ fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String,
     };
     let opened = h.wait_open(name);
     h.unlock();
+    h.diag(
+        "start_end",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            ("kind", serde_json::Value::from(kind.as_str())),
+            ("opened", serde_json::Value::Bool(opened == Opened::Yes)),
+            ("trust", serde_json::Value::from(trust.as_str())),
+        ],
+    );
     let e = |k: &str, extra: &[(&str, &str)]| {
         let mut args = vec![("name", name), ("kind", kind.as_str())];
         args.extend_from_slice(extra);
@@ -212,6 +234,22 @@ fn kill_word(r: KillResult) -> &'static str {
 
 /// `_stop` kilitli kısmı: kilit içi yeniden çözüm, yalnız yeniden çözülen pid'ler `kill`, kilit sonrası `parent_closed`.
 pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool) -> Applied {
+    // Python `_stop`: `stop_begin` kilitten önce, planlanan (kilit öncesi çözülen) pid'lerle.
+    let pids: Vec<serde_json::Value> = plan
+        .calls
+        .iter()
+        .filter_map(|c| match c {
+            Call::Kill { pid, .. } => Some(serde_json::Value::from(*pid)),
+            _ => None,
+        })
+        .collect();
+    h.diag(
+        "stop_begin",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            ("pids", serde_json::Value::Array(pids)),
+        ],
+    );
     if let Err(m) = h.lock(LOCK_SECS) {
         return Applied { reply: fail(&m) };
     }
@@ -241,6 +279,21 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
         .map(|p| Json::from(kill_word(h.kill(p.pid, &p.name))))
         .collect();
     h.unlock();
+    h.diag(
+        "stop_end",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            (
+                "results",
+                serde_json::Value::Array(
+                    results
+                        .iter()
+                        .map(|r| serde_json::Value::from(r.as_str().unwrap_or("")))
+                        .collect(),
+                ),
+            ),
+        ],
+    );
     for p in &procs {
         h.parent_closed(&p.name);
     }

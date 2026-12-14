@@ -136,3 +136,9 @@ hepsi `#[ignore]` kırmızı, uygulayıcı yazılınca kalkar.
   `spawn_blocking`te bekler (Python'da da aynı).
 - Testler: `copsd` birim (`agent_related` kapalı yön, gövde yardımcıları), uçtan uca `tests/c5bc_e2e.rs` (gerçek ikili, özel tmux soketi `cops-test-*`,
   sahte terminal/CLI; gerçek oturuma dokunmaz).
+
+## 12. Canlı ön koşulları kapandı (14 Ara 2026, rs-prov) — kodda, anahtar KAPALI
+- (1) K14: `copsd::Hooks::session_mcp` (`cops_providers::hooks::SessionMcpFactory`, her açılışta taze `SessionMcpEntry` listesi) + `session_open_block` (`Some(neden)` = MCP Rust'ta kurulamıyor, C5b KAYDEDİLMEZ, istek Python'a gider; C5c etkilenmez). Çekirdek eklentiyi import ETMEZ; enterprise `copsd-ent` fabrikayı verir (notes: `projects.migrated=1` kökü/altı). `SessionHook` her açılışta `SpawnHooks.session_mcp`e koyar.
+- (2) `Host::diag` (varsayılan no-op) + `RealHost`: `start_begin/start_end` (`run_spawn`), `stop_begin/stop_end` (`apply_stop`), Python `diag_log` alanlarıyla; spawn reddi/hatasında `start_end` YOK, belirsiz/`exact` yok'ta `stop_end` YOK (Python erken dönüşleri). Testler `cops-ep-session/tests/executor.rs`.
+- (3) `SessionHook` tanı günlüğü `StateDocStore::diag_mirror` ile aynalanır (db/dual; files'ta no-op).
+- Hâlâ açık: new-chat ad kilidi süreç içi (§11 madde 3), yükte 25-35 sn ölçümü (madde 5).

@@ -89,12 +89,26 @@ struct Inner {
     wake: Arc<dyn WakeSink>,
     /// `_NEW_CHAT_NAME_LOCK`: ad üretimi + kayıt.
     new_chat: Mutex<()>,
+    /// K14 oturum MCP fabrikası (enterprise `notes`); her açılışta çağrılır.
+    session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
+}
+
+/// C5b etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (`block` = kurulamama nedeni).
+fn open_enabled(state_dir: &Path, block: Option<&str>) -> bool {
+    if !state_dir.join(OPEN_ACTIVATION_FILE).is_file() {
+        return false;
+    }
+    if let Some(why) = block {
+        eprintln!("copsd: /api/start|new-chat|adopt Python'da: oturum MCP'si (K14) Rust'ta kurulamadı: {why}");
+        return false;
+    }
+    true
 }
 
 impl SessionHook {
     /// `None` = hiçbir uç kaydedilmemeli (iki dosya da yok ya da ön koşul eksik; neden stderr'e).
     pub fn new(ctx: &RouteCtx) -> Option<SessionHook> {
-        let open = ctx.state_dir.join(OPEN_ACTIVATION_FILE).is_file();
+        let open = open_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let close = ctx.state_dir.join(CLOSE_ACTIVATION_FILE).is_file();
         if !open && !close {
             return None;
@@ -135,12 +149,16 @@ impl SessionHook {
             repo_dir: repo,
         };
         // `python`: yalnız SearXNG ayrık kurulumu (ucli) kullanır; ucli açılışı Python'a bırakıldığından koşmaz.
-        let rt = SpawnRuntime::build(RuntimeParts::new(
-            paths,
-            w.env.clone(),
-            "python3",
-            Arc::new(StateDocStore::new(docs.clone())),
-        ));
+        // Tanı günlüğü: `db`/`dual` kipinde Python `diag_log` gibi DB `log` akışına da aynalanır (`files` kipinde ayna no-op).
+        let store = StateDocStore::new(docs.clone());
+        let diag = cops_providers::real::diaglog::DiagLog::from_env(&paths, &w.env);
+        let diag = {
+            let mirror = store.diag_mirror(diag.path().to_string());
+            diag.with_mirror(mirror)
+        };
+        let mut parts = RuntimeParts::new(paths, w.env.clone(), "python3", Arc::new(store));
+        parts.diag = Some(diag);
+        let rt = SpawnRuntime::build(parts);
         Some(SessionHook {
             inner: Arc::new(Inner {
                 rt,
@@ -149,6 +167,7 @@ impl SessionHook {
                 state_dir: ctx.state_dir.clone(),
                 wake: ctx.wake.clone(),
                 new_chat: Mutex::new(()),
+                session_mcp: ctx.session_mcp.clone(),
             }),
             open,
             close,
@@ -306,6 +325,7 @@ struct RtSpawner<'a> {
     settings: &'a ProviderSettings,
     probe: &'a RealProbe,
     launcher: Launcher,
+    session_mcp: Option<&'a cops_providers::hooks::SessionMcpFactory>,
 }
 
 impl Spawner for RtSpawner<'_> {
@@ -330,9 +350,11 @@ impl Spawner for RtSpawner<'_> {
         };
         let agy = self.rt.agy_sids();
         let scan = ProcScan::new(scan_config(paths), &agy, &self.rt.diag);
-        // OSS: kanca yok (çok kullanıcı kipinde bu uç kaydedilmez); K14 oturum MCP'si bağlı DEĞİL (modül belgesi).
+        // OSS: spawn kancası yok (çok kullanıcı kipinde bu uç kaydedilmez). K14 oturum MCP'si: enterprise fabrikası (copsd-ent),
+        // eklenti yoksa boş (Python `attach_mcp_to_sessions` hiç çağrılmamış gibi).
         let hooks = SpawnHooks {
             repo_dir: paths.repo_dir.clone(),
+            session_mcp: self.session_mcp.map(|f| f.entries()).unwrap_or_default(),
             ..SpawnHooks::default()
         };
         let deps = SpawnDeps {
@@ -405,6 +427,7 @@ impl Inner {
                 settings: &settings,
                 probe: &probe,
                 launcher,
+                session_mcp: self.session_mcp.as_ref(),
             }),
             Box::new(ProcfsScan(scan_cfg)),
             Box::new(SystemClock),
@@ -649,6 +672,15 @@ impl RouteHook for SessionHook {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn open_needs_file_and_no_mcp_block() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(!open_enabled(d.path(), None));
+        std::fs::write(d.path().join(OPEN_ACTIVATION_FILE), "").unwrap();
+        assert!(open_enabled(d.path(), None));
+        assert!(!open_enabled(d.path(), Some("notes postgres")));
+    }
 
     #[test]
     fn agent_relation_fails_closed() {
