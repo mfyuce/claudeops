@@ -32,6 +32,8 @@ cops-review-core = { path = "../cops-review-core" }
 # (docs/rs-b0.md R1): `cargo build -p copsd -p cops-cli` birlikte derlenirse copsd özellikli olur; ayrı derleyin.
 cops-ep-steward = { path = "../cops-ep-steward" }
 cops-steward-core = { path = "../cops-steward-core" }
+# C8c: `steward engine` (motor bayrağı + kilit denetimi); yalnız `engine` modülü kullanılır
+cops-steward-engine = { path = "../cops-steward-engine" }
 libc = "0.2"
 serde_json = "1"
 

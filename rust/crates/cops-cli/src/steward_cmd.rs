@@ -67,6 +67,8 @@ pub enum StewardArgs {
     },
     /// `service [list]`, `jobs [list ...]`, `jobs show ID` (`steward_cmd_jobs`; salt okur, varaka'ya istek YOK).
     Jobs(steward_jobs::JobsArgs),
+    /// C8c: `engine [status | <kimlik> [rust|python]]` (motor bayrağı; yazar: yalnız `settings.json` `engine` anahtarı).
+    Engine(Vec<String>),
 }
 
 /// `mcp_queue.DEFAULT_PORT`.
@@ -137,6 +139,9 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
         }
         ["service" | "jobs", ..] => steward_jobs::parse(&a).map(StewardArgs::Jobs),
+        ["engine", rest @ ..] if rest.len() <= 2 => Some(StewardArgs::Engine(
+            rest.iter().map(|x| (*x).to_string()).collect(),
+        )),
         _ => None,
     }
 }
@@ -384,6 +389,13 @@ pub fn run_sid(
     brain_running: &dyn Fn(&str) -> Option<bool>,
     now: f64,
 ) -> Result<(String, i32), &'static str> {
+    if let StewardArgs::Engine(rest) = a {
+        let rest: Vec<&str> = rest.iter().map(String::as_str).collect();
+        return Ok(cops_steward_engine::engine::cli(
+            Path::new(claudeops_dir),
+            &rest,
+        ));
+    }
     if std::env::var_os("COPS_STEWARD").is_some_and(|v| !v.is_empty()) {
         return Err("COPS_STEWARD dolu");
     }
@@ -484,6 +496,7 @@ fn run_a(
         StewardArgs::Status { .. } => Err("dilim E2b"),
         StewardArgs::CardsRefresh { .. } => Err("cards --refresh"),
         StewardArgs::Jobs(_) => Err("steward_cmd_jobs"),
+        StewardArgs::Engine(_) => Err("engine"),
         StewardArgs::Questions { all } => {
             let q = format!("status={}&steward={sid}", if *all { "all" } else { "open" });
             let j = lists::questions(docs, &q).ok_or("soru belgesi Rust'ın okuyamadığı durumda")?;
@@ -595,6 +608,12 @@ mod tests {
         assert_eq!(p(&["log"]), Some(StewardArgs::Log { n: 50 }));
         assert_eq!(p(&["log", "-n", "007"]), Some(StewardArgs::Log { n: 7 }));
         assert_eq!(p(&["persona"]), Some(StewardArgs::Persona));
+        assert_eq!(p(&["engine"]), Some(StewardArgs::Engine(vec![])));
+        assert_eq!(
+            p(&["engine", "iso", "rust"]),
+            Some(StewardArgs::Engine(vec!["iso".into(), "rust".into()]))
+        );
+        assert_eq!(p(&["engine", "a", "b", "c"]), None);
         assert_eq!(
             p(&["dry-report"]),
             Some(StewardArgs::DryReport { hours: 72.0 })
@@ -679,5 +698,39 @@ mod tests {
     fn padding_counts_code_points() {
         assert_eq!(pad("şş", 4), "şş  ");
         assert_eq!(pad("abcdefgh", 4), "abcdefgh");
+    }
+}
+
+#[cfg(test)]
+mod engine_tests {
+    use super::*;
+
+    /// `cops steward engine`: bayrak yazımı yalnız geçici durum dizininde; Python'a devir YOK (Err dönmez).
+    #[test]
+    fn engine_cli_runs_without_python() {
+        let tmp = tempfile::tempdir().unwrap();
+        std::fs::write(
+            tmp.path().join("settings.json"),
+            r#"{"steward": {"enabled": true}}"#,
+        )
+        .unwrap();
+        let dir = tmp.path().to_str().unwrap();
+        let none = || None;
+        let nobrain = |_: &str| None;
+        let run = |args: &[&str]| {
+            let a = StewardArgs::Engine(args.iter().map(|x| (*x).to_string()).collect());
+            run_sid(&a, None, dir, &none, &nobrain, 0.0).unwrap()
+        };
+        let (t, c) = run(&["status"]);
+        assert_eq!(c, 0, "{t}");
+        assert!(t.contains("default") && t.contains("python"), "{t}");
+        let (t, c) = run(&["default", "rust"]);
+        assert_eq!(c, 0, "{t}");
+        let v: serde_json::Value = serde_json::from_str(
+            &std::fs::read_to_string(tmp.path().join("settings.json")).unwrap(),
+        )
+        .unwrap();
+        assert_eq!(v["steward"]["engine"], "rust");
+        assert_eq!(v["steward"]["enabled"], true);
     }
 }
