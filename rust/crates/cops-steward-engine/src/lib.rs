@@ -12,6 +12,7 @@ pub mod engine;
 pub mod extras;
 pub mod facts;
 pub mod live;
+pub mod ntfy;
 pub mod reader;
 pub mod remote;
 pub mod shadow;
