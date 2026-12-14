@@ -283,6 +283,28 @@ impl Owner {
                 (Engine::Rust, true) => None,
             };
             if let Some(e) = ev {
+                // olay kimliğin `log.jsonl`ine de (C8c açık izi): Python günlüğünde de görünür
+                let kind = e["kind"].as_str().unwrap_or("");
+                let logged = match kind {
+                    "engine_takeover" => Some((
+                        "engine_takeover",
+                        vec![
+                            ("engine", Json::from("rust")),
+                            ("version", Json::from(env!("CARGO_PKG_VERSION"))),
+                        ],
+                    )),
+                    "engine_released" => {
+                        Some(("engine_released", vec![("engine", Json::from("rust"))]))
+                    }
+                    "handover_timeout" => Some((
+                        "engine_handover_timeout",
+                        vec![("waited", Json::from(e["waited"].as_f64().unwrap_or(0.0)))],
+                    )),
+                    _ => None,
+                };
+                if let Some((name, fields)) = logged {
+                    reader.append_log(sid, name, fields, now);
+                }
                 let mut list = db
                     .mem_get(sid, "events")
                     .ok()
@@ -297,6 +319,21 @@ impl Owner {
         }
         out
     }
+}
+
+/// Devir sonrası ilk gerçek tick'te çağrılır: `first_tick_observe` bayrağı kuruluysa TÜKETİR (false yazar) ve
+/// `true` döner; çağıran o tick'i `observe` kipinde koşturur (eylem uygulanmaz). Sonraki çağrılar `false`.
+pub fn take_first_tick_observe(db: &ShadowDb, sid: &str, now: f64) -> bool {
+    let set = db
+        .mem_get(sid, "first_tick_observe")
+        .ok()
+        .flatten()
+        .and_then(|v| v.as_bool())
+        .unwrap_or(false);
+    if set {
+        let _ = db.mem_put(sid, "first_tick_observe", &json!(false), now);
+    }
+    set
 }
 
 /// `cops steward engine [status | <sid> [rust|python]]`. `Err` = kullanım hatası metni (çıkış kodu 2).

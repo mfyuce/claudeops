@@ -1,0 +1,709 @@
+//! C8d dilim 6: [`Effects`] gerçek uygulaması (`RealEffects`). Bağlanan: kimlik deposu (soru/fikir/proje/state/iş sayacı, [`StoreWriter`]),
+//! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C2 tmux,
+//! C5b/C5c start/stop, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
+//! başarısız, kapılar reddeder, sorgular "yok/boş" der; her biri [`UNBOUND`] listesinde. Anahtar KAPALI: canlı çağıran yok.
+use crate::apply::{AnswerQ, Effects, QuestionRec, QuestionReq, SentMark};
+use crate::jobport::{self, JobSubmit, KindsCache, Varaka};
+use crate::ntfy;
+use crate::storewrite::{py_str, StoreWriter};
+use cops_state::Json;
+use cops_steward_core::store::Ask;
+use cops_steward_core::types::Project;
+use indexmap::IndexMap;
+use serde_json::{json, Map, Value};
+use std::collections::{HashMap, HashSet};
+use std::path::{Path, PathBuf};
+
+/// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
+pub const UNBOUND: &[&str] = &[
+    "local_tmux_session",
+    "dialog_refusal",
+    "box_has_typed_input",
+    "send",
+    "send_fail_result",
+    "give_directive",
+    "locate_host",
+    "remote_denied",
+    "remote_nudge",
+    "run_tour",
+    "brain_restart_for_stuck_input",
+    "target_denied",
+    "auto_detail",
+];
+
+const ANSWER_FAIL_ALERT: i64 = 3;
+const PERSIST_NOTIFY_SECONDS: f64 = 1800.0;
+
+pub struct RealEffects {
+    w: StoreWriter,
+    dir: PathBuf,
+    sid: String,
+    ntfy_topic: String,
+    projects: IndexMap<String, Project>,
+    clock: Box<dyn FnMut() -> f64>,
+    hex: Box<dyn FnMut(usize) -> String>,
+    /// `Some` = bildirim bu işlevle (test); `None` = ntfy ([`ntfy::plan`] + [`ntfy::send`]).
+    notifier: Option<Box<dyn FnMut(&str) -> bool>>,
+    fails: HashMap<String, i64>,
+    fail_since: HashMap<String, f64>,
+    unmarked: HashSet<(String, String, String)>,
+    lang: String,
+    /// Proje adı -> yerel klasör (`_cwd_resolver`; uzak/bilinmeyen = "").
+    cwd_of: Box<dyn Fn(&str) -> String>,
+    /// Sahiplik indeksindeki uzak host eşlemesi (`_ownership_index()["hosts"]`).
+    hosts: HashMap<String, String>,
+    varaka: Option<Box<dyn Varaka>>,
+    kinds: KindsCache,
+    /// py `_JOB_NOTE_SENT`: oturum -> not zamanı (oturum başına BİR kez).
+    note_sent: HashMap<String, f64>,
+    /// `cfg.mode == "act"` (hızlı yol yalnız act kipinde).
+    act: bool,
+}
+
+fn unbound(what: &str) -> Value {
+    json!({"ok": false, "error": format!("unbound: {what} (Rust Effects)")})
+}
+
+fn jv(v: &Value) -> Json {
+    Json::parse(&v.to_string()).unwrap_or(Json::Null)
+}
+
+impl RealEffects {
+    pub fn new(
+        dir: &Path,
+        sid: &str,
+        ntfy_topic: &str,
+        projects: IndexMap<String, Project>,
+        clock: Box<dyn FnMut() -> f64>,
+        hex: Box<dyn FnMut(usize) -> String>,
+    ) -> RealEffects {
+        RealEffects {
+            w: StoreWriter::new(dir, sid),
+            dir: dir.to_path_buf(),
+            sid: sid.to_string(),
+            ntfy_topic: ntfy_topic.to_string(),
+            projects,
+            clock,
+            hex,
+            notifier: None,
+            fails: HashMap::new(),
+            fail_since: HashMap::new(),
+            unmarked: HashSet::new(),
+            lang: "tr".into(),
+            cwd_of: Box::new(|_| String::new()),
+            hosts: HashMap::new(),
+            varaka: None,
+            kinds: KindsCache::default(),
+            note_sent: HashMap::new(),
+            act: false,
+        }
+    }
+
+    /// Varaka kapısı (gerçek HTTP YOK; testte sahte depo). Verilmezse iş kapıları eski güvenli yola (`None`) düşer.
+    pub fn with_varaka(mut self, v: Box<dyn Varaka>) -> RealEffects {
+        self.varaka = Some(v);
+        self
+    }
+
+    pub fn with_act(mut self, act: bool) -> RealEffects {
+        self.act = act;
+        self
+    }
+
+    pub fn with_lang(mut self, lang: &str) -> RealEffects {
+        self.lang = lang.to_string();
+        self
+    }
+
+    pub fn with_cwd_resolver(mut self, f: Box<dyn Fn(&str) -> String>) -> RealEffects {
+        self.cwd_of = f;
+        self
+    }
+
+    pub fn with_hosts(mut self, hosts: HashMap<String, String>) -> RealEffects {
+        self.hosts = hosts;
+        self
+    }
+
+    /// py: `_preserve_undelivered_answer` gövdesi (günlük + bildirim dışı). Sonuç: written|already|remote|no_folder|failed.
+    fn preserve(&mut self, q: &cops_steward_core::types::Question) -> String {
+        let host = self
+            .projects
+            .get(&q.project)
+            .map(|p| p.host.clone())
+            .filter(|h| !h.is_empty())
+            .or_else(|| {
+                self.hosts
+                    .get(&q.project)
+                    .cloned()
+                    .filter(|h| !h.is_empty())
+            })
+            .unwrap_or_default();
+        if !host.is_empty() {
+            return "remote".into();
+        }
+        let cwd = (self.cwd_of)(&q.project);
+        if cwd.is_empty() || !Path::new(&cwd).is_dir() {
+            return "no_folder".into();
+        }
+        let real = crate::todofs::doc_path(&cwd, "TOBEDECIDED.md")
+            .unwrap_or_else(|| Path::new(&cwd).join("TOBEDECIDED.md"));
+        let before = match std::fs::read(&real) {
+            Ok(b) => String::from_utf8_lossy(&b).into_owned(),
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
+            Err(_) => return "failed".into(),
+        };
+        let now = (self.clock)();
+        let date = self.fmt_day(now);
+        let Some(new) = cops_steward_core::inserts::tbd_insert_answer(
+            &before, &q.id, &q.text, &q.answer, &date,
+        ) else {
+            return "already".into();
+        };
+        if cops_state::fsutil::atomic_write_text(&real, &new, None).is_err() {
+            return "failed".into();
+        }
+        let git = |args: &[&str]| {
+            std::process::Command::new("git")
+                .arg("-C")
+                .arg(&cwd)
+                .args(args)
+                .stdout(std::process::Stdio::null())
+                .stderr(std::process::Stdio::null())
+                .status()
+                .map(|s| s.success())
+                .unwrap_or(false)
+        };
+        let rp = real.to_string_lossy().into_owned();
+        if git(&["add", "--", &rp]) {
+            let msg = format!("TOBEDECIDED: sahip cevabı [{}] (değnekçi iletemedi)", q.id);
+            git(&["commit", "-q", "-m", &msg, "--", &rp]);
+        }
+        "written".into()
+    }
+
+    pub fn with_notifier(mut self, f: Box<dyn FnMut(&str) -> bool>) -> RealEffects {
+        self.notifier = Some(f);
+        self
+    }
+
+    fn rec(q: &cops_steward_core::types::Question) -> QuestionRec {
+        QuestionRec {
+            id: q.id.clone(),
+            project: q.project.clone(),
+            text: q.text.clone(),
+            status: q.status.clone(),
+            routine: q.routine,
+        }
+    }
+
+    fn transient(res: &Value) -> bool {
+        let err = res.get("error").and_then(Value::as_str).unwrap_or("");
+        matches!(
+            res.get("code").and_then(Value::as_str),
+            Some("host_down" | "host_unreachable")
+        ) || err.contains(" unreachable: ")
+            || err.contains("Connection reset by peer")
+    }
+
+    /// `_mark_after_send`.
+    fn mark(&mut self, mark: &SentMark, kind: &str, ident: &str, attempts: usize) -> bool {
+        let key = (self.sid.clone(), kind.to_string(), ident.to_string());
+        let now = (self.clock)();
+        let mut last = String::new();
+        for _ in 0..attempts.max(1) {
+            let r = match mark {
+                SentMark::Lesson { hashes } => self.w.lesson_mark_sent(hashes, now),
+                SentMark::Job { id, service, stage } => self
+                    .w
+                    .job_mark_delivered(id, service, stage, now)
+                    .map(|_| ()),
+                SentMark::Advance { ids } => self.w.advance_mark_sent(ids, now),
+            };
+            match r {
+                Ok(()) => {
+                    self.unmarked.remove(&key);
+                    return true;
+                }
+                Err(e) => last = e,
+            }
+        }
+        self.unmarked.insert(key);
+        self.w.log(
+            "delivery_unrecorded",
+            vec![
+                ("what", Json::from(kind)),
+                ("id", Json::from(ident)),
+                ("error", Json::from(last.as_str())),
+            ],
+            now,
+        );
+        false
+    }
+}
+
+impl Effects for RealEffects {
+    fn log_event(&mut self, event: &str, fields: Vec<(String, Value)>) {
+        let now = (self.clock)();
+        let f: Vec<(&str, Json)> = fields.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+        self.w.log(event, f, now);
+    }
+    fn notify(&mut self, text: &str) -> bool {
+        if let Some(n) = self.notifier.as_mut() {
+            return n(text);
+        }
+        match ntfy::plan(&self.dir, &self.sid, &self.ntfy_topic, text, "") {
+            Some(p) => ntfy::send(&p),
+            None => false,
+        }
+    }
+    fn answer_question(&mut self, id: &str, answer: &str, by: &str) -> Option<String> {
+        let now = (self.clock)();
+        let r = cops_steward_core::store::Reply {
+            question_id: id,
+            answer,
+            by,
+            only_open: false,
+            prefix: "",
+        };
+        self.w
+            .answer_question(r, now, &mut *self.hex)
+            .ok()
+            .flatten()
+            .map(|q| q.id)
+    }
+    fn mark_delivered(&mut self, id: &str) {
+        let now = (self.clock)();
+        let _ = self.w.mark_delivered(id, now);
+    }
+    fn add_question(&mut self, project: &str, text: &str, source: &str, routine: bool) {
+        let now = (self.clock)();
+        let opts = Value::Null;
+        let ask = Ask {
+            project,
+            text,
+            source,
+            options: &opts,
+            routine,
+            detail: "",
+        };
+        let _ = self.w.add_question_ex(ask, now, &mut *self.hex);
+    }
+    fn add_idea(&mut self, text: &str, source: &str) -> String {
+        let now = (self.clock)();
+        self.w
+            .add_idea(text, source, "", now, &mut *self.hex)
+            .map(|i| i.id)
+            .unwrap_or_default()
+    }
+    fn set_phase(&mut self, project: &str, phase: &str) {
+        let now = (self.clock)();
+        if let Err(e) = self.w.set_phase(project, phase, now) {
+            self.w.log(
+                "set_phase_failed",
+                vec![
+                    ("project", Json::from(project)),
+                    ("error", Json::from(e.as_str())),
+                ],
+                now,
+            );
+        }
+    }
+    fn local_tmux_session(&mut self, _name: &str) -> bool {
+        false
+    }
+    fn dialog_refusal(&mut self, _name: &str) -> Option<Value> {
+        None
+    }
+    fn box_has_typed_input(&mut self, _name: &str) -> bool {
+        false
+    }
+    fn send(&mut self, _name: &str, _text: &str) -> bool {
+        false
+    }
+    fn send_fail_result(&mut self, _name: &str) -> Value {
+        unbound("send")
+    }
+    fn add_question_ex(&mut self, req: &QuestionReq) -> (QuestionRec, String) {
+        let now = (self.clock)();
+        let ask = Ask {
+            project: &req.project,
+            text: &req.text,
+            source: &req.source,
+            options: &req.options,
+            routine: req.routine,
+            detail: &req.detail,
+        };
+        match self.w.add_question_ex(ask, now, &mut *self.hex) {
+            Ok((q, kind)) => (Self::rec(&q), kind.as_str().to_string()),
+            Err(e) => (
+                QuestionRec {
+                    id: String::new(),
+                    project: req.project.clone(),
+                    text: e,
+                    status: "error".into(),
+                    routine: req.routine,
+                },
+                "error".into(),
+            ),
+        }
+    }
+    fn auto_detail(&mut self, _id: &str) {}
+    fn job_marker_gate(
+        &mut self,
+        action: &cops_steward_core::types::Action,
+        host: &str,
+    ) -> Option<Value> {
+        use cops_steward_core::consts_gen::{JOB_NOTE_TEXT, JOB_REQUEST_PREFIX};
+        let name = action.name.clone();
+        let text = action.payload.get("text").map(py_str).unwrap_or_default();
+        let body: String = text
+            .chars()
+            .skip(JOB_REQUEST_PREFIX.chars().count())
+            .collect();
+        let now = (self.clock)();
+        let port = self.varaka.as_mut()?;
+        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let kv: Option<Vec<Value>> = kinds
+            .as_ref()
+            .map(|k| k.iter().cloned().map(Value::from).collect());
+        let (ok, why) =
+            cops_steward_core::gates::job_marker_verdict(&body, kv.as_deref(), registered);
+        if ok {
+            return None;
+        }
+        let mut noted = false;
+        let mut note = format!(
+            "{JOB_NOTE_TEXT} {}; {}.",
+            cops_steward_core::jobs2::KINDS_HINT,
+            cops_steward_core::jobs2::file_rule_text(cops_steward_core::jobs::MAX_FILES as i64)
+        );
+        if why == "unknown_kind" {
+            if let Some(k) = kv.as_ref().filter(|k| !k.is_empty()) {
+                let bad = body
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .trim_matches('`')
+                    .to_string();
+                note.push_str(&format!(
+                    " `{bad}` geçerli bir tür değil; en yakın 3: {}.",
+                    cops_steward_core::jobs2::closest_kinds(&bad, k, 3).join(", ")
+                ));
+            }
+        }
+        if !self.note_sent.contains_key(&name) && host.is_empty() {
+            if self.local_tmux_session(&name)
+                && self.dialog_refusal(&name).is_none()
+                && !self.box_has_typed_input(&name)
+            {
+                let line = cops_steward_core::idletext::one_line(&note, 1200);
+                noted = self.send(&name, &line);
+                if noted {
+                    self.note_sent.insert(name.clone(), now);
+                }
+            }
+        }
+        let head: String = body.chars().take(160).collect();
+        self.log_event(
+            "job_marker_rejected",
+            vec![
+                ("name".into(), json!(name)),
+                (
+                    "project".into(),
+                    action
+                        .payload
+                        .get("project")
+                        .cloned()
+                        .unwrap_or(Value::Null),
+                ),
+                ("reason".into(), json!(why)),
+                ("text".into(), json!(head)),
+                ("noted".into(), json!(noted)),
+            ],
+        );
+        Some(json!({"ok": true, "skipped": format!("job_marker_{why}"), "noted": noted}))
+    }
+    fn job_fast_path(
+        &mut self,
+        action: &cops_steward_core::types::Action,
+        q: &QuestionRec,
+    ) -> Option<Value> {
+        use cops_steward_core::consts_gen::JOB_REQUEST_PREFIX;
+        let text = action.payload.get("text").map(py_str).unwrap_or_default();
+        if !self.act || !text.starts_with(JOB_REQUEST_PREFIX) {
+            return None;
+        }
+        let body: String = text
+            .chars()
+            .skip(JOB_REQUEST_PREFIX.chars().count())
+            .collect();
+        let mut req = cops_steward_core::jobs2::parse_auto_request(
+            &body,
+            &cops_steward_core::jobs2::JOB_AUTO_KINDS,
+        )
+        .ok()??;
+        let proj = match action.payload.get("project").map(py_str) {
+            Some(p) if !p.is_empty() && p != "None" => p,
+            _ => action.name.clone(),
+        };
+        let now = (self.clock)();
+        let port = self.varaka.as_mut()?;
+        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let kind = req.get("kind").map(py_str).unwrap_or_default();
+        let kinds = kinds.unwrap_or_default();
+        if !registered || kinds.is_empty() || !kinds.contains(&kind) {
+            return None;
+        }
+        if let Some(sql_file) = req.remove("sql_file") {
+            let cwd = (self.cwd_of)(&proj);
+            let sql = jobport::resolve_local_files(&cwd, &[py_str(&sql_file)])
+                .ok()
+                .and_then(|v| v.into_iter().next())
+                .and_then(|p| jobport::read_chars(&p, 70000).ok())
+                .and_then(|t| cops_steward_core::jobs2::sql_from_file_text(&t, 65536))?;
+            req.insert("params".into(), json!({"sql": sql}));
+        }
+        let sub = JobSubmit {
+            project: proj.clone(),
+            kind: kind.clone(),
+            params: req.get("params").cloned().unwrap_or_else(|| json!({})),
+            spec_text: req.get("spec_text").map(py_str).unwrap_or_default(),
+            files: req
+                .get("files")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().map(py_str).collect())
+                .unwrap_or_default(),
+            actor: "engine".into(),
+        };
+        let res = self.varaka.as_mut()?.submit(&sub);
+        let get = |k: &str| res.get(k).cloned().unwrap_or(Value::Null);
+        if res.get("ok").map(|v| v.as_bool() == Some(true)) != Some(true) {
+            let err: String = res
+                .get("error")
+                .map(py_str)
+                .filter(|e| e != "None")
+                .unwrap_or_default()
+                .chars()
+                .take(200)
+                .collect();
+            self.log_event(
+                "job_auto_failed",
+                vec![
+                    ("project".into(), json!(proj)),
+                    ("kind".into(), json!(kind)),
+                    ("error".into(), json!(err)),
+                ],
+            );
+            return None;
+        }
+        let msg = format!(
+            "{kind} işi varaka'ya GÖNDERİLDİ: #{} ({}); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.",
+            py_str(&get("id")),
+            py_str(&get("state"))
+        );
+        self.answer_question(&q.id, &msg, "motor");
+        self.log_event(
+            "job_auto_submit",
+            vec![
+                ("project".into(), json!(proj)),
+                ("kind".into(), json!(kind)),
+                ("id".into(), get("id")),
+                ("state".into(), get("state")),
+                ("question".into(), json!(q.id)),
+            ],
+        );
+        Some(
+            json!({"ok": true, "id": q.id, "notified": false, "routine": true, "auto_job": get("id")}),
+        )
+    }
+    fn ask_prefix(&mut self, project: &str) -> String {
+        let host = self
+            .projects
+            .get(project)
+            .map(|p| p.host.clone())
+            .unwrap_or_default();
+        cops_steward_core::notify::ask_prefix(project, &self.sid, &host)
+    }
+    fn escalate_routine(&mut self, id: &str) -> Option<QuestionRec> {
+        self.w
+            .escalate_routine(id)
+            .ok()
+            .flatten()
+            .map(|q| Self::rec(&q))
+    }
+    fn undelivered_answer(&mut self, id: &str) -> bool {
+        self.w
+            .reader()
+            .questions(&self.sid)
+            .ok()
+            .and_then(|qs| qs.into_iter().find(|q| q.id == id))
+            .is_some_and(|q| !q.answer.is_empty() && q.delivered_at == 0.0)
+    }
+    fn preserve_undelivered_answer(&mut self, id: &str) -> String {
+        let Some(q) = self
+            .w
+            .reader()
+            .questions(&self.sid)
+            .ok()
+            .and_then(|qs| qs.into_iter().find(|q| q.id == id))
+        else {
+            return "failed".into();
+        };
+        let out = self.preserve(&q);
+        let now = (self.clock)();
+        self.w.log(
+            "answer_preserved",
+            vec![
+                ("id", Json::from(q.id.as_str())),
+                ("project", Json::from(q.project.as_str())),
+                ("result", Json::from(out.as_str())),
+            ],
+            now,
+        );
+        if matches!(out.as_str(), "remote" | "no_folder" | "failed") {
+            let head: String = q.answer.chars().take(200).collect();
+            let text = if self.lang != "en" {
+                let why = if out == "remote" {
+                    "uzak proje"
+                } else {
+                    "proje klasörü bilinmiyor"
+                };
+                format!("[{}] Cevabın {} projesine İLETİLEMEDİ ve hiçbir dosyaya YAZILMADI ({why}): [{}] {head}", self.sid, q.project, q.id)
+            } else {
+                let why = if out == "remote" {
+                    "remote project"
+                } else {
+                    "project folder unknown"
+                };
+                format!("[{}] Your answer to {} could NOT be delivered and was NOT written anywhere ({why}): [{}] {head}", self.sid, q.project, q.id)
+            };
+            self.notify(&text);
+        }
+        out
+    }
+    fn mark_undeliverable(&mut self, id: &str, why: &str) {
+        let now = (self.clock)();
+        let _ = self.w.mark_undeliverable(id, why, now);
+    }
+    fn lesson_mark_done(&mut self, id: &str, status: &str, note: &str, session: &str) -> bool {
+        let now = (self.clock)();
+        self.w
+            .lesson_mark_done(id, status, note, session, now)
+            .unwrap_or(false)
+    }
+    fn locate_host(&mut self, _name: &str) -> String {
+        String::new()
+    }
+    fn remote_denied(&mut self, _name: &str, _kind: &str, _host: &str) -> Option<Value> {
+        Some(unbound("remote"))
+    }
+    fn remote_nudge(&mut self, _action: &cops_steward_core::types::Action, _host: &str) -> Value {
+        unbound("remote_nudge")
+    }
+    fn project_exists(&mut self, name: &str) -> bool {
+        self.projects.contains_key(name)
+    }
+    fn job_find(&mut self, jid: &Value, svc: &str) -> Option<Map<String, Value>> {
+        let key = py_str(jid);
+        self.w.reader().jobs(&self.sid).ok()?.into_iter().find(|j| {
+            j.get("id").map(py_str).unwrap_or_else(|| "None".into()) == key
+                && (svc.is_empty() || j.get("service").and_then(Value::as_str) == Some(svc))
+        })
+    }
+    fn already_sent(&mut self, mark: &SentMark, kind: &str, ident: &str) -> bool {
+        let key = (self.sid.clone(), kind.to_string(), ident.to_string());
+        if !self.unmarked.contains(&key) {
+            return false;
+        }
+        self.mark(mark, kind, ident, 1);
+        true
+    }
+    fn mark_after_send(&mut self, mark: &SentMark, kind: &str, ident: &str) {
+        self.mark(mark, kind, ident, 2);
+    }
+    fn give_directive(&mut self, _req: &crate::apply::DirectiveReq) -> Value {
+        unbound("give_directive")
+    }
+    fn job_mark_attempt(&mut self, jid: &Value, svc: &str) -> i64 {
+        self.w.job_mark_attempt(jid, svc).unwrap_or(0)
+    }
+    fn lessons_sent(&mut self) -> Vec<String> {
+        self.w.lessons_sent().unwrap_or_default()
+    }
+    fn lesson_mark_failed(&mut self, hashes: &[String]) {
+        let _ = self.w.lesson_mark_failed(hashes);
+    }
+    fn question(&mut self, id: &str) -> Option<AnswerQ> {
+        self.w
+            .reader()
+            .questions(&self.sid)
+            .ok()?
+            .into_iter()
+            .find(|q| q.id == id)
+            .map(|q| AnswerQ {
+                id: q.id,
+                project: q.project,
+                answer: q.answer,
+                delivered_at: q.delivered_at,
+                answered_at: q.answered_at,
+            })
+    }
+    fn now(&mut self) -> f64 {
+        (self.clock)()
+    }
+    fn fmt_day(&mut self, ts: f64) -> String {
+        use chrono::TimeZone;
+        chrono::Local
+            .timestamp_opt(ts as i64, 0)
+            .single()
+            .map(|d| d.format("%Y-%m-%d").to_string())
+            .unwrap_or_default()
+    }
+    fn answer_fail_note(&mut self, id: &str, res: &Value) -> (i64, bool) {
+        let now = (self.clock)();
+        let n = self.fails.get(id).copied().unwrap_or(0) + 1;
+        self.fails.insert(id.to_string(), n);
+        let mut alert = n == ANSWER_FAIL_ALERT;
+        if Self::transient(res) {
+            let since = *self.fail_since.entry(id.to_string()).or_insert(now);
+            alert = now - since >= PERSIST_NOTIFY_SECONDS;
+            if alert {
+                self.fail_since.insert(id.to_string(), f64::INFINITY);
+            }
+        }
+        (n, alert)
+    }
+    fn answer_fail_clear(&mut self, id: &str) {
+        self.fails.remove(id);
+        self.fail_since.remove(id);
+    }
+    fn reopen_state(&mut self, project: &str) {
+        let now = (self.clock)();
+        if let Err(e) = self.w.reopen_state(project, now) {
+            self.w.log(
+                "reopen_state_failed",
+                vec![
+                    ("project", Json::from(project)),
+                    ("error", Json::from(e.as_str())),
+                ],
+                now,
+            );
+        }
+    }
+    fn run_tour(&mut self, _items: &Value) -> Value {
+        unbound("run_tour")
+    }
+    fn tour_fail_get(&mut self) -> i64 {
+        self.w.tour_fail_get().unwrap_or(0)
+    }
+    fn tour_fail_set(&mut self, n: i64) {
+        let _ = self.w.tour_fail_set(n);
+    }
+    fn brain_restart_for_stuck_input(&mut self) -> Value {
+        unbound("brain_restart")
+    }
+    fn target_denied(&mut self, _name: &str, _kind: &str) -> Option<Value> {
+        Some(unbound("target"))
+    }
+}

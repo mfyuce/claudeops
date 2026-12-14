@@ -13,10 +13,13 @@
 //! kimlik başına bir JSON rapor satırı (`compare.rs`). Python günlüğü (`log.jsonl.1` + `log.jsonl`) yalnız OKUNUR.
 use cops_steward_engine::compare;
 use cops_steward_engine::engine::{self, Owner};
+use cops_steward_engine::httpface;
 use cops_steward_engine::live::LiveFacts;
 use cops_steward_engine::reader::{Doc, Reader};
-use cops_steward_engine::shadow::{shadow_tick_with, Sources};
+use cops_steward_engine::realfx::RealEffects;
+use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
+use cops_steward_engine::tickloop::live_tick;
 use cops_steward_engine::views::LocalFacts;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -69,6 +72,11 @@ struct Args {
     live_facts: bool,
     /// C8c: bayrağı `rust` olan kimliklerin `.engine.lock` kilidini tut (devir; tick yine gölge)
     own_engine: bool,
+    /// C8d: kilidi tutulan, kip `act` kimlikte eylemleri GERÇEKTEN uygula (`--own-engine` ister; varsayılan KAPALI = gölge)
+    apply: bool,
+    /// C8d: salt okuma HTTP yüzü (yalnız loopback, `--secret-file` ister)
+    listen: Option<String>,
+    secret_file: Option<PathBuf>,
 }
 
 fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
@@ -81,6 +89,7 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         mut live_facts,
         mut own_engine,
     ) = (None, None, None, None, false, false, false);
+    let (mut apply, mut listen, mut secret_file) = (false, None, None);
     let mut sids = Vec::new();
     while let Some(a) = it.next() {
         let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
@@ -98,9 +107,18 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             "--once" => once = true,
             "--live-facts" => live_facts = true,
             "--own-engine" => own_engine = true,
+            "--apply" => apply = true,
+            "--listen" => listen = Some(val()?),
+            "--secret-file" => secret_file = Some(PathBuf::from(val()?)),
             "-h" | "--help" => return Err(String::new()),
             other => return Err(format!("unknown argument: {other}")),
         }
+    }
+    if apply && !own_engine {
+        return Err("--apply needs --own-engine".into());
+    }
+    if listen.is_some() != secret_file.is_some() {
+        return Err("--listen and --secret-file go together".into());
     }
     if once && interval.is_some() {
         return Err("--once and --interval are exclusive".into());
@@ -116,7 +134,77 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         interval,
         live_facts,
         own_engine,
+        apply,
+        listen,
+        secret_file,
     })
+}
+
+fn rand_hex(k: usize) -> String {
+    use std::io::Read;
+    let mut b = vec![0u8; k];
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut b))
+        .is_err()
+    {
+        let t = now().to_bits().to_le_bytes();
+        for (i, x) in b.iter_mut().enumerate() {
+            *x = t[i % 8] ^ (i as u8);
+        }
+    }
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// `--apply`: kimlik için gerçek uygulayıcı (tmux/başlatma/uzak yöntemleri `realfx::UNBOUND`: güvenli tarafa düşer).
+fn effects_for(reader: &Reader, state_dir: &std::path::Path, sid: &str) -> Option<RealEffects> {
+    let settings = reader.settings().ok()?;
+    let cfg = reader.config(&settings, sid).ok()?;
+    let projects = reader.projects(sid).ok()?;
+    let cwds: std::collections::HashMap<String, String> = reader
+        .instance_index()
+        .into_iter()
+        .map(|(n, v)| (n, v.0))
+        .collect();
+    // py `_owns_project`: kayıtlı VE çakışmasız (sahiplik indeksi) proje.
+    let owned: std::collections::HashSet<String> = reader
+        .ownership_index(&settings)
+        .map(|i| {
+            i.owners
+                .into_iter()
+                .filter(|(n, o)| o == sid && projects.contains_key(n))
+                .map(|(n, _)| n)
+                .collect()
+        })
+        .unwrap_or_default();
+    let cwds2 = cwds.clone();
+    Some(
+        RealEffects::new(
+            state_dir,
+            sid,
+            &cfg.ntfy_topic,
+            projects,
+            Box::new(now),
+            Box::new(rand_hex),
+        )
+        .with_lang(&cfg.lang)
+        .with_act(cfg.mode == "act")
+        .with_varaka(Box::new(
+            cops_steward_engine::varaka_http::HttpVaraka::new(state_dir).with_submit(
+                cops_steward_engine::varaka_http::SubmitCtx {
+                    sid: sid.to_string(),
+                    store: cops_steward_engine::storewrite::StoreWriter::new(state_dir, sid),
+                    project_cwd: Box::new(move |n| {
+                        owned
+                            .contains(n)
+                            .then(|| cwds2.get(n).cloned().unwrap_or_default())
+                    }),
+                    clock: Box::new(now),
+                    host: "local".into(),
+                },
+            ),
+        ))
+        .with_cwd_resolver(Box::new(move |n| cwds.get(n).cloned().unwrap_or_default())),
+    )
 }
 
 fn now() -> f64 {
@@ -159,7 +247,42 @@ fn round(
         .ok()
         .map(|c| c.max_starts_total.max(0));
     for sid in sids {
-        let row = shadow_tick_with(reader, src, &sid, now(), left);
+        let mut fx = if args.apply {
+            effects_for(reader, &args.state_dir, &sid)
+        } else {
+            None
+        };
+        let (row, rep) = match owner.as_ref() {
+            Some(o) => live_tick(
+                reader,
+                db,
+                src,
+                o,
+                &sid,
+                now(),
+                left,
+                args.apply,
+                fx.as_mut()
+                    .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+            ),
+            None => {
+                let row =
+                    cops_steward_engine::shadow::shadow_tick_with(reader, src, &sid, now(), left);
+                let rep = cops_steward_engine::tickloop::TickReport {
+                    sid: sid.clone(),
+                    state: "shadow".into(),
+                    forced_observe: false,
+                    results: vec![],
+                };
+                (row, rep)
+            }
+        };
+        if rep.state != "shadow" {
+            println!(
+                "{}",
+                serde_json::json!({"sid": rep.sid, "tick": rep.state, "forced_observe": rep.forced_observe, "results": rep.results})
+            );
+        }
         if let Some(l) = left.as_mut() {
             let started = serde_json::from_str::<Vec<Value>>(&row.actions)
                 .map(|v| {
@@ -297,7 +420,7 @@ fn main() -> ExitCode {
             if !e.is_empty() {
                 eprintln!("cops-stewardd: {e}");
             }
-            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine] (--once | --interval SECONDS)");
+            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply]] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
             return ExitCode::from(2);
         }
     };
@@ -332,6 +455,25 @@ fn main() -> ExitCode {
         path: args.status_file.clone(),
         live,
     };
+    if let (Some(addr), Some(sf)) = (args.listen.as_deref(), args.secret_file.as_ref()) {
+        let secret = std::fs::read_to_string(sf)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let l = match httpface::bind(addr) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let ctx = httpface::Ctx {
+            state_dir: args.state_dir.clone(),
+            db_path: db_path.clone(),
+            secret,
+        };
+        std::thread::spawn(move || httpface::serve(l, ctx));
+    }
     let mut owner = args
         .own_engine
         .then(|| Owner::new(engine::HANDOVER_TIMEOUT_SECS));

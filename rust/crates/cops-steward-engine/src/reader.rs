@@ -5,7 +5,7 @@
 use crate::convert::to_value;
 use cops_ep_steward::{post, resolver, store};
 use cops_state::settings::Settings;
-use cops_state::{StateDir, StateDocs};
+use cops_state::{Json, StateDir, StateDocs};
 use cops_steward_core::consts_gen::PHASES;
 use cops_steward_core::identity::{
     build_ownership_index, coerce_bool, from_dict, normalize_host, valid_name, OwnershipIndex,
@@ -29,6 +29,25 @@ impl Reader {
         Reader {
             docs: StateDocs::new(StateDir::at(root)),
         }
+    }
+
+    /// TEK yazma istisnası (C8c olay günlüğü): kimliğin `log.jsonl`ine Python `log_event` ile aynı biçimde (kilitli, tekilleştirmeli,
+    /// db aynalı) satır ekler. `now` epoch saniye; damga yerel saat `%Y-%m-%dT%H:%M:%S`. Hata yutulur.
+    pub fn append_log(&self, sid: &str, event: &str, fields: Vec<(&str, Json)>, now: f64) {
+        use chrono::TimeZone;
+        let stamp = chrono::Local
+            .timestamp_opt(now as i64, 0)
+            .single()
+            .map(|d| d.format("%Y-%m-%dT%H:%M:%S").to_string())
+            .unwrap_or_default();
+        cops_ep_steward::logwrite::log_event(
+            &self.docs,
+            &self.root(sid),
+            event,
+            fields,
+            &stamp,
+            now,
+        );
     }
 
     pub fn state_root(&self) -> &Path {
