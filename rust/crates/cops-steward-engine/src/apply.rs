@@ -1175,6 +1175,13 @@ impl Recorder {
             tour_res: opt("tour_res"),
             tour_fail: v["tour_fail"].as_i64().unwrap_or(0),
             brain_ok: b("brain_ok"),
+            already: b("already"),
+            attempts: v["attempts"].as_i64().unwrap_or(0),
+            lessons_sent_v: strs("lessons_sent"),
+            jobs: v["jobs"]
+                .as_array()
+                .map(|a| a.iter().filter_map(|j| j.as_object().cloned()).collect())
+                .unwrap_or_default(),
             ..Default::default()
         }
     }
@@ -1261,11 +1268,13 @@ impl Effects for Recorder {
         self.jobs.iter().find(|j| j.get("id") == Some(jid)).cloned()
     }
     fn already_sent(&mut self, mark: &SentMark, kind: &str, ident: &str) -> bool {
+        self.j.push(json!(["already_sent", kind, ident]));
         self.calls
             .push(format!("already_sent {kind} {ident} {mark:?}"));
         self.already
     }
     fn mark_after_send(&mut self, _mark: &SentMark, kind: &str, ident: &str) {
+        self.j.push(json!(["mark_after_send", kind, ident]));
         self.calls.push(format!("mark_after_send {kind} {ident}"));
     }
     fn give_directive(&mut self, r: &DirectiveReq) -> Value {
@@ -1302,6 +1311,7 @@ impl Effects for Recorder {
         self.lessons_sent_v.clone()
     }
     fn lesson_mark_failed(&mut self, hashes: &[String]) {
+        self.j.push(json!(["lesson_failed", hashes]));
         self.calls
             .push(format!("lesson_failed {}", hashes.join(",")));
     }

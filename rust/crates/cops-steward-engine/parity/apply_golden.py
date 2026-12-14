@@ -15,6 +15,7 @@ if sys.flags.isolated:
     sys.path.insert(at, site.getusersitepackages())
 from claudeops import steward as sw  # noqa: E402
 from claudeops import steward_lessons as sl  # noqa: E402
+from claudeops import steward_jobs as sj  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
 OUT = os.path.join(HERE, "../fixtures/apply_golden.json")
@@ -24,7 +25,7 @@ SETUP0 = {"host": "", "tmux": [], "dialog": None, "typed": False, "send_ok": Tru
           "notify_ok": True, "known_questions": [], "unknown_projects": [], "questions": [], "now": 1700000000.0,
           "directive_res": {"ok": True}, "kept": "", "fail_note": [1, False], "lesson_wrote": True,
           "ask_result": ["open", False, "new"], "gate": None, "fast": None, "escalate_text": None,
-          "undelivered": False, "tour_fail": 0, "tour_res": None, "brain_ok": False}
+          "undelivered": False, "jobs": [], "already": False, "attempts": 0, "lessons_sent": [], "tour_fail": 0, "tour_res": None, "brain_ok": False}
 
 
 def A(_k, name="s", reason="", **payload):
@@ -33,6 +34,10 @@ def A(_k, name="s", reason="", **payload):
 
 def Q(id, project="p", answer="evet", delivered_at=0.0, answered_at=0.0):
     return {"id": id, "project": project, "answer": answer, "delivered_at": delivered_at, "answered_at": answered_at}
+
+
+def JOB(**kw):
+    return dict({"id": 7, "project": "p", "kind": "embed", "state": "done", "service": "varaka", "file": "a.txt"}, **kw)
 
 
 CASES = [
@@ -101,6 +106,27 @@ CASES = [
      A("deliver_answer", "s", question_id="q1")),
     ("deliver_answer remote denied", CFG, {"questions": [Q("q1")], "host": "ulak", "remote_denied": {"ok": False, "error": "h"}},
      A("deliver_answer", "s", question_id="q1")),
+    ("deliver_job gone", CFG, {}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_job delivered", CFG, {"jobs": [JOB(delivered=True)]}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_job stage mismatch", CFG, {"jobs": [JOB()]}, A("deliver_job", "s", job_id=7, service="varaka", stage="approval")),
+    ("deliver_job unknown proj", CFG, {"jobs": [JOB()], "unknown_projects": ["p"]}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_job already sent", CFG, {"jobs": [JOB()], "already": True}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_job ok", CFG, {"jobs": [JOB()]}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_job ok en", EN, {"jobs": [JOB()]}, A("deliver_job", "s", job_id=7, service="varaka")),
+    ("deliver_job fail max", CFG, {"jobs": [JOB()], "directive_res": {"ok": False, "error": "e"}, "attempts": 5}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_job fail low", CFG, {"jobs": [JOB()], "directive_res": {"ok": False, "error": "e"}, "attempts": 1}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_job question_open", CFG, {"jobs": [JOB()], "directive_res": {"ok": False, "code": "question_open"}, "attempts": 9}, A("deliver_job", "s", job_id=7, service="varaka", stage="result")),
+    ("deliver_lesson ok", CFG, {}, A("deliver_lesson", "s", project="p", hashes=["a", "b"], lines=["l1", "l2"])),
+    ("deliver_lesson partial", CFG, {"lessons_sent": ["a"]}, A("deliver_lesson", "s", project="p", hashes=["a", "b"], lines=["l1", "l2"])),
+    ("deliver_lesson all sent", CFG, {"lessons_sent": ["a", "b"]}, A("deliver_lesson", "s", project="p", hashes=["a", "b"], lines=["l1", "l2"])),
+    ("deliver_lesson already", CFG, {"already": True}, A("deliver_lesson", "s", project="p", hashes=["a"], lines=["l1"])),
+    ("deliver_lesson fail", CFG, {"directive_res": {"ok": False, "error": "e"}}, A("deliver_lesson", "s", project="p", hashes=["a"], lines=["l1"])),
+    ("deliver_lesson empty", CFG, {}, A("deliver_lesson", "s", project="p", hashes=[], lines=[])),
+    ("deliver_findings ok", CFG, {}, A("deliver_findings", "s", project="p", rows=[{"id": "f1", "title": "T", "file": "a.py", "line": 3}, {"id": "f2", "title": "U"}, {"x": 1}])),
+    ("deliver_findings en", EN, {}, A("deliver_findings", "s", project="p", rows=[{"id": "f1", "title": "T"}])),
+    ("deliver_findings already", CFG, {"already": True}, A("deliver_findings", "s", project="p", rows=[{"id": "f1"}])),
+    ("deliver_findings fail", CFG, {"directive_res": {"ok": False}}, A("deliver_findings", "s", project="p", rows=[{"id": "f1"}])),
+    ("deliver_findings none", CFG, {}, A("deliver_findings", "s", project="p", rows=[])),
     ("no_work_reopen", CFG, {"questions": [Q("q1")]}, A("no_work_reopen", "p", project="p", trigger="todo", question_id="q1")),
     ("no_work_reopen unknown", CFG, {"unknown_projects": ["p"]}, A("no_work_reopen", "p", trigger="todo")),
     ("tour ok reset", CFG, {"tour_fail": 1}, A("tour", "degnekci", items=[])),
@@ -179,7 +205,7 @@ def run_case(cfgd, setup, action):
         return dict(s.get("tour_res") or {"ok": True})
 
     def load_state(paths=None):
-        return {"tour_fail": tour_fail["n"]}
+        return {"tour_fail": tour_fail["n"], "lessons_sent": list(s["lessons_sent"])}
 
     def save_state(st, paths=None):
         if action["kind"] == "tour":
@@ -215,6 +241,11 @@ def run_case(cfgd, setup, action):
         P(ws, "run_tour", tour)
         P(ws, "brain_restart_for_stuck_input", lambda c: (r.j("brain_restart"), {"ok": s.get("brain_ok", False)})[1])
         P(ws, "_world", lambda *a, **k: sw.World() if hasattr(sw, "World") else None)
+        P(ws, "_already_sent", lambda mark, sid, what, ident: (r.j("already_sent", what, str(ident)), s["already"])[1])
+        P(ws, "_mark_after_send", lambda mark, sid, what, ident, attempts=2: r.j("mark_after_send", what, str(ident)))
+        P(sj, "load_jobs", lambda paths=None: [dict(j) for j in s["jobs"]])
+        P(sj, "mark_attempt", lambda jid, svc, paths=None: s["attempts"])
+        P(sl, "mark_failed", lambda hashes, paths=None: r.j("lesson_failed", list(hashes)))
         P(sw, "log_event", log_event)
         P(sw, "answer_question", answer_question)
         P(sw, "mark_delivered", lambda id, paths=None: r.j("delivered", id))
