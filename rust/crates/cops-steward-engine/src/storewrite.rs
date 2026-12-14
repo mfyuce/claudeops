@@ -951,6 +951,11 @@ impl StoreWriter {
         Ok(true)
     }
 
+    /// Kimlik kökünde adlı JSON belgeyi yaz (0600; `StateDocs` yolu: db/dual aynası).
+    pub fn save_root_json(&self, file: &str, v: &Value) -> Result<(), String> {
+        self.save(file, v)
+    }
+
     /// Kimlik adı.
     pub fn sid_str(&self) -> String {
         self.sid.clone()
