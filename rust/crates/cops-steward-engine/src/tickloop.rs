@@ -9,6 +9,7 @@ use crate::reader::Reader;
 use crate::shadow::{shadow_tick_prep, shadow_tick_with, PreCtx, Sources};
 use crate::shadowdb::{ShadowDb, ShadowRow};
 use crate::storewrite::StoreWriter;
+use crate::tickpost::finish;
 use crate::tickprep::{rand_hex, run_pre_steps};
 use cops_state::Json;
 use cops_steward_core::types::Action;
@@ -40,7 +41,7 @@ pub fn live_tick(
     // Ön adımlar (state/soru yazar) YALNIZ kilit tutuluyken + önkoşul geçtiyse + uygulayıcı verildiyse (Python sırası: planlamadan önce).
     let mut fx = fx;
     let prep_ok = apply_on && owner.holds(sid) && precheck(reader, sid).is_ok() && fx.is_some();
-    let row = if prep_ok {
+    let mut row = if prep_ok {
         let store = StoreWriter::new(reader.state_root(), sid);
         let fxr = fx.as_mut().expect("prep_ok");
         let mut hex = |k: usize| rand_hex(k);
@@ -92,12 +93,26 @@ pub fn live_tick(
     let Some(cfg) = cfg else {
         return (row, mk("error", false, vec![]));
     };
-    let results: Vec<Value> = actions
+    let Some(plan) = row.post.take() else {
+        return (row, mk("error", false, vec![]));
+    };
+    let store = StoreWriter::new(reader.state_root(), sid);
+    let fin = finish(
+        &store,
+        &plan,
+        &actions,
+        &row.mode,
+        "engine",
+        now,
+        &mut |a| apply(a, &cfg, fx),
+    );
+    if !fin.error.is_empty() {
+        return (row, mk("error", false, vec![]));
+    }
+    let results: Vec<Value> = fin
+        .applied
         .iter()
-        .map(|a| {
-            let r = apply(a, &cfg, fx);
-            json!({"kind": a.kind, "name": a.name, "result": r})
-        })
+        .map(|(a, r)| json!({"kind": a.kind, "name": a.name, "result": r}))
         .collect();
     (row, mk("applied", false, results))
 }

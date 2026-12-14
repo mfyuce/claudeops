@@ -120,6 +120,7 @@ pub fn shadow_tick_prep(
     starts_left: Option<i64>,
     prep: Prep<'_>,
 ) -> ShadowRow {
+    let live = prep.is_some();
     let mut row = ShadowRow {
         sid: sid.to_string(),
         at: now,
@@ -299,6 +300,16 @@ pub fn shadow_tick_prep(
         let c = out.result.map_err(|e| format!("compose: {e:?}"))?;
         row.actions = to_text(&c.actions);
         row.dry = to_text(&c.dry);
+        if live {
+            row.post = Some(Box::new(crate::tickpost::PostPlan {
+                state_before: state.clone(),
+                state_after: c.state.clone(),
+                logs: out.logs.clone(),
+                dry: c.dry.clone(),
+                views: views.clone(),
+                world: Some(world.clone()),
+            }));
+        }
         row.idle_why = c.idle_why.as_ref().map(to_text);
         Ok(())
     })();

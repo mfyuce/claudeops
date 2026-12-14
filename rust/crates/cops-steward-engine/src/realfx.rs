@@ -43,7 +43,7 @@ pub struct RealEffects {
     clock: Box<dyn FnMut() -> f64>,
     hex: Box<dyn FnMut(usize) -> String>,
     /// `Some` = bildirim bu işlevle (test); `None` = ntfy ([`ntfy::plan`] + [`ntfy::send`]).
-    notifier: Option<Box<dyn FnMut(&str) -> bool>>,
+    notifier: Option<Notifier>,
     fails: HashMap<String, i64>,
     fail_since: HashMap<String, f64>,
     unmarked: HashSet<(String, String, String)>,
@@ -58,11 +58,18 @@ pub struct RealEffects {
     note_sent: HashMap<String, f64>,
     /// `cfg.mode == "act"` (hızlı yol yalnız act kipinde).
     act: bool,
+    /// `question_detail` çalıştırıcısı (varsayılan `claude -p` Haiku).
+    detail_runner: crate::question_detail::Runner,
+    /// test: üretimi çağıran iş parçacığında yap.
+    detail_sync: bool,
 }
 
 fn unbound(what: &str) -> Value {
     json!({"ok": false, "error": format!("unbound: {what} (Rust Effects)")})
 }
+
+/// Test bildirim işlevi (metin -> gönderildi mi).
+pub type Notifier = Box<dyn FnMut(&str) -> bool>;
 
 fn jv(v: &Value) -> Json {
     Json::parse(&v.to_string()).unwrap_or(Json::Null)
@@ -96,7 +103,20 @@ impl RealEffects {
             kinds: KindsCache::default(),
             note_sent: HashMap::new(),
             act: false,
+            detail_runner: std::sync::Arc::new(crate::question_detail::claude_runner),
+            detail_sync: false,
         }
+    }
+
+    /// Detay çalıştırıcısını değiştir (test: sahte, eşzamanlı).
+    pub fn with_detail_runner(
+        mut self,
+        r: crate::question_detail::Runner,
+        sync: bool,
+    ) -> RealEffects {
+        self.detail_runner = r;
+        self.detail_sync = sync;
+        self
     }
 
     /// Varaka kapısı (gerçek HTTP YOK; testte sahte depo). Verilmezse iş kapıları eski güvenli yola (`None`) düşer.
@@ -182,7 +202,7 @@ impl RealEffects {
         "written".into()
     }
 
-    pub fn with_notifier(mut self, f: Box<dyn FnMut(&str) -> bool>) -> RealEffects {
+    pub fn with_notifier(mut self, f: Notifier) -> RealEffects {
         self.notifier = Some(f);
         self
     }
@@ -348,7 +368,39 @@ impl Effects for RealEffects {
             ),
         }
     }
-    fn auto_detail(&mut self, _id: &str) {}
+    fn auto_detail(&mut self, id: &str) {
+        // py `_auto_detail` -> `question_detail.ensure_async`: arka planda üret, soruya yaz; her hata sessiz.
+        let Some((text, project, options)) = self.w.detail_candidate(id) else {
+            return;
+        };
+        let (dir, sid, id) = (self.dir.clone(), self.sid.clone(), id.to_string());
+        let runner = self.detail_runner.clone();
+        let sync = self.detail_sync;
+        let now = (self.clock)();
+        let work = move || {
+            let w = StoreWriter::new(&dir, &sid);
+            let cache = w.root().join("question_detail_cache.json");
+            let det = crate::question_detail::generate_detail(
+                &text,
+                &project,
+                &options,
+                &*runner,
+                &cache,
+                crate::question_detail::DAILY_CAP,
+                now,
+            );
+            if !det.is_empty() {
+                let _ = w.set_question_detail(&id, &det);
+            }
+        };
+        if sync {
+            work();
+        } else {
+            let _ = std::thread::Builder::new()
+                .name("qdetail".into())
+                .spawn(work);
+        }
+    }
     fn job_marker_gate(
         &mut self,
         action: &cops_steward_core::types::Action,
@@ -392,16 +444,16 @@ impl Effects for RealEffects {
                 ));
             }
         }
-        if !self.note_sent.contains_key(&name) && host.is_empty() {
-            if self.local_tmux_session(&name)
-                && self.dialog_refusal(&name).is_none()
-                && !self.box_has_typed_input(&name)
-            {
-                let line = cops_steward_core::idletext::one_line(&note, 1200);
-                noted = self.send(&name, &line);
-                if noted {
-                    self.note_sent.insert(name.clone(), now);
-                }
+        if !self.note_sent.contains_key(&name)
+            && host.is_empty()
+            && self.local_tmux_session(&name)
+            && self.dialog_refusal(&name).is_none()
+            && !self.box_has_typed_input(&name)
+        {
+            let line = cops_steward_core::idletext::one_line(&note, 1200);
+            noted = self.send(&name, &line);
+            if noted {
+                self.note_sent.insert(name.clone(), now);
             }
         }
         let head: String = body.chars().take(160).collect();

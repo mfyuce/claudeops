@@ -74,7 +74,7 @@ fn chunked_and_failures_are_none() {
     let url4 = fake("HTTP/1.1 403 Forbidden\r\n\r\n", seen);
     let (_d4, mut c4) = setup(&url4);
     assert_eq!(c4.kinds("varaka"), None);
-    let (_d6, mut c6) = setup("https://example.invalid"); // TLS yok: None, ağa çıkılmaz
+    let (_d6, mut c6) = setup("https://example.invalid"); // çözümlenemeyen ad: None
     assert_eq!(c6.kinds("varaka"), None);
     assert_eq!(c6.kinds("yok"), None);
     let r = c6.submit(&JobSubmit {

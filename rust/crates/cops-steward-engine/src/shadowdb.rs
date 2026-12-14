@@ -45,6 +45,8 @@ pub struct ShadowRow {
     pub logs: String,
     pub gaps: String,
     pub error: String,
+    /// Canlı tick'in uygulama sonrası adımları için plan (DB'ye yazılmaz; yalnız ön-adım kancası verildiyse dolu).
+    pub post: Option<Box<crate::tickpost::PostPlan>>,
 }
 
 pub struct ShadowDb {
@@ -162,6 +164,7 @@ impl ShadowDb {
                     logs: r.get(7)?,
                     gaps: r.get(8)?,
                     error: r.get(9)?,
+                    post: None,
                 })
             })
             .map_err(|e| e.to_string())?;

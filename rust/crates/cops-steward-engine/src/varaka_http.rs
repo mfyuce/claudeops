@@ -1,6 +1,6 @@
 //! C8d dilim 10: gerçek varaka istemcisi ([`Varaka`]) — SALT OKUMA kısmı. `services()` = `<durum>/steward/services.json` (Python `load_services`),
-//! `kinds()` = `GET <url>/api/jobs/kinds` (Bearer token DOSYASINDAN, her istekte; yönlendirme izlenmez, 5 sn, yanıt <= 4 MiB; yalnız `http://`,
-//! `https://` TLS bağımlılığı olmadığından `None`). `submit()` (dilim 11) `with_submit` ile bağlanır (sahiplik kapısı = proje çözücü, servis kaydı, dosya yolu kapısı çağıranda;
+//! `kinds()` = `GET <url>/api/jobs/kinds` (Bearer token DOSYASINDAN, her istekte; yönlendirme izlenmez, 5 sn, yanıt <= 4 MiB; `http://` ve `https://`:
+//! TLS rustls+ring, sertifika zinciri VE ad doğrulaması HER ZAMAN açık, kökler sistem deposu; doğrulanamazsa `unreachable`). `submit()` (dilim 11) `with_submit` ile bağlanır (sahiplik kapısı = proje çözücü, servis kaydı, dosya yolu kapısı çağıranda;
 //! yerel tekilleştirme + `jobs.json` kaydı kilit altında; JSON ya da akışlı `multipart/form-data`, 120 sn); bağlı değilse `{ok:false}` döner
 //! (hızlı yol `job_auto_failed` yazıp beyne bırakır). Testler SAHTE yerel sunucu kullanır.
 use crate::jobport::{JobSubmit, Varaka};
@@ -11,6 +11,7 @@ use serde_json::{json, Map, Value};
 use std::io::{Read, Write};
 use std::net::{TcpStream, ToSocketAddrs};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, OnceLock};
 use std::time::Duration;
 
 const TIMEOUT: Duration = Duration::from_secs(5);
@@ -19,12 +20,15 @@ const MAX_SPEC_CHARS: usize = 200_000;
 const DEFAULT_SERVICE: &str = "varaka";
 const MAX_BODY: u64 = 4 * 1024 * 1024;
 
+/// Proje adı -> yerel klasör (`_cwd_resolver`).
+pub type CwdFn = Box<dyn Fn(&str) -> Option<String>>;
+
 /// `submit` bağlaması: kimlik, yerel iş kaydı, proje çözücü (`Some(cwd)` = KAYITLI ve çakışmasız proje; `None` = bu
 /// değnekçinin projesi değil), saat.
 pub struct SubmitCtx {
     pub sid: String,
     pub store: StoreWriter,
-    pub project_cwd: Box<dyn Fn(&str) -> Option<String>>,
+    pub project_cwd: CwdFn,
     pub clock: Box<dyn Fn() -> f64>,
     pub host: String,
 }
@@ -32,6 +36,9 @@ pub struct SubmitCtx {
 pub struct HttpVaraka {
     services_file: PathBuf,
     submit: Option<SubmitCtx>,
+    /// `Some` = bu kökler (test); `None` = sistem kök deposu.
+    roots: Option<rustls::RootCertStore>,
+    tls: OnceLock<Option<Arc<rustls::ClientConfig>>>,
 }
 
 impl HttpVaraka {
@@ -40,7 +47,34 @@ impl HttpVaraka {
         HttpVaraka {
             services_file: state_dir.join("steward").join("services.json"),
             submit: None,
+            roots: None,
+            tls: OnceLock::new(),
         }
+    }
+
+    /// `https://` kök sertifikaları (varsayılan: sistem deposu). Doğrulama yine açık; yalnız güven kökü değişir.
+    pub fn with_tls_roots(mut self, roots: rustls::RootCertStore) -> HttpVaraka {
+        self.roots = Some(roots);
+        self
+    }
+
+    fn tls_config(&self) -> Option<Arc<rustls::ClientConfig>> {
+        self.tls
+            .get_or_init(|| {
+                let roots = self.roots.clone().unwrap_or_else(|| {
+                    let mut r = rustls::RootCertStore::empty();
+                    r.add_parsable_certificates(rustls_native_certs::load_native_certs().certs);
+                    r
+                });
+                let provider = Arc::new(rustls::crypto::ring::default_provider());
+                let b = rustls::ClientConfig::builder_with_provider(provider)
+                    .with_safe_default_protocol_versions()
+                    .ok()?;
+                Some(Arc::new(
+                    b.with_root_certificates(roots).with_no_client_auth(),
+                ))
+            })
+            .clone()
     }
 
     pub fn with_submit(mut self, ctx: SubmitCtx) -> HttpVaraka {
@@ -71,22 +105,46 @@ fn token(rec: &Value) -> Option<String> {
     (!t.is_empty() && !t.contains('\n') && !t.contains('\r')).then_some(t)
 }
 
-/// (host:port, yol öneki). Yalnız `http://`.
-fn split_url(url: &str) -> Option<(String, String)> {
-    let rest = url.strip_prefix("http://")?;
+/// Hedef: `host:port` (Host başlığı + bağlantı), TLS için sunucu adı, yol öneki.
+struct Target {
+    hostport: String,
+    host: String,
+    prefix: String,
+    tls: bool,
+    /// TLS yapılandırması (`tls` iken dolu olmalı; yoksa bağlantı kurulmaz).
+    cfg: Option<Arc<rustls::ClientConfig>>,
+}
+
+/// `http://` (varsayılan 80) ya da `https://` (443). Kullanıcı bilgisi / köşeli (IPv6) ad kabul edilmez.
+fn split_url(url: &str) -> Option<Target> {
+    let (tls, rest) = match url.strip_prefix("https://") {
+        Some(r) => (true, r),
+        None => (false, url.strip_prefix("http://")?),
+    };
     let (hostport, prefix) = rest
         .split_once('/')
         .map(|(h, p)| (h, format!("/{p}")))
         .unwrap_or((rest, String::new()));
-    if hostport.is_empty() || hostport.contains('@') {
+    if hostport.is_empty() || hostport.contains('@') || hostport.contains('[') {
         return None;
     }
-    let hp = if hostport.contains(':') {
-        hostport.to_string()
-    } else {
-        format!("{hostport}:80")
+    let (host, hp) = match hostport.split_once(':') {
+        Some((h, port)) if !h.is_empty() && port.parse::<u16>().is_ok() => {
+            (h.to_string(), hostport.to_string())
+        }
+        Some(_) => return None,
+        None => (
+            hostport.to_string(),
+            format!("{hostport}:{}", if tls { 443 } else { 80 }),
+        ),
     };
-    Some((hp, prefix.trim_end_matches('/').to_string()))
+    Some(Target {
+        hostport: hp,
+        host,
+        prefix: prefix.trim_end_matches('/').to_string(),
+        tls,
+        cfg: None,
+    })
 }
 
 fn dechunk(mut b: &[u8]) -> Vec<u8> {
@@ -120,11 +178,14 @@ enum Seg {
 /// (hata türü, ileti): Python `ServiceError(kind, msg)`.
 type SvcErr = (&'static str, String);
 
+trait ReadWrite: Read + Write {}
+impl<T: Read + Write> ReadWrite for T {}
+
 /// Tek istek -> (durum, gövde). Ağ/zaman aşımı = `unreachable`, 5xx = `unavailable`, 401/403 = `auth`, 3xx = `bad_response`;
 /// 2xx/4xx gövdesi JSON (değilse `{}`).
 fn request(
     method: &str,
-    hostport: &str,
+    target: &Target,
     path: &str,
     token: &str,
     content_type: Option<&str>,
@@ -132,14 +193,25 @@ fn request(
     timeout: Duration,
 ) -> Result<(u16, Value), SvcErr> {
     let unreachable = |what: &str| ("unreachable", format!("erişilemiyor ({what})"));
+    let hostport = target.hostport.as_str();
     let addr = hostport
         .to_socket_addrs()
         .ok()
         .and_then(|mut a| a.next())
         .ok_or_else(|| unreachable("gaierror"))?;
-    let mut s = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(|_| unreachable("OSError"))?;
-    s.set_read_timeout(Some(timeout)).ok();
-    s.set_write_timeout(Some(timeout)).ok();
+    let tcp = TcpStream::connect_timeout(&addr, TIMEOUT).map_err(|_| unreachable("OSError"))?;
+    tcp.set_read_timeout(Some(timeout)).ok();
+    tcp.set_write_timeout(Some(timeout)).ok();
+    let mut s: Box<dyn ReadWrite> = if target.tls {
+        let cfg = target.cfg.as_ref().ok_or_else(|| unreachable("SSLError"))?;
+        let name = rustls::pki_types::ServerName::try_from(target.host.clone())
+            .map_err(|_| unreachable("SSLError"))?;
+        let conn = rustls::ClientConnection::new(cfg.clone(), name)
+            .map_err(|_| unreachable("SSLError"))?;
+        Box::new(rustls::StreamOwned::new(conn, tcp))
+    } else {
+        Box::new(tcp)
+    };
     let mut len = 0u64;
     for seg in body {
         len += match seg {
@@ -167,9 +239,17 @@ fn request(
         }
     }
     let mut raw = vec![];
-    s.take(MAX_BODY + 65536)
-        .read_to_end(&mut raw)
-        .map_err(|_| unreachable("timeout"))?;
+    if let Err(e) = (&mut s).take(MAX_BODY + 65536).read_to_end(&mut raw) {
+        // TLS: `Connection: close` ile kapanışta close_notify gelmeyebilir (UnexpectedEof); alınan veri geçerli sayılır.
+        // Sertifika/el sıkışma hataları ilk okumada gelir (veri yok) ve burada `unreachable`a düşer.
+        if !(e.kind() == std::io::ErrorKind::UnexpectedEof && !raw.is_empty()) {
+            return Err(if target.tls && raw.is_empty() {
+                unreachable("SSLError")
+            } else {
+                unreachable("timeout")
+            });
+        }
+    }
     let split = raw
         .windows(4)
         .position(|w| w == b"\r\n\r\n")
@@ -203,8 +283,8 @@ fn request(
 }
 
 /// `GET` -> (durum, gövde); her hata `None`.
-fn get(hostport: &str, path: &str, token: &str) -> Option<(u16, Value)> {
-    request("GET", hostport, path, token, None, &[], TIMEOUT).ok()
+fn get(target: &Target, path: &str, token: &str) -> Option<(u16, Value)> {
+    request("GET", target, path, token, None, &[], TIMEOUT).ok()
 }
 
 fn sha256_file(p: &str) -> Option<String> {
@@ -302,8 +382,9 @@ impl Varaka for HttpVaraka {
 
     fn kinds(&mut self, svc: &str) -> Option<Vec<String>> {
         let rec = self.record(svc)?;
-        let (hp, prefix) = split_url(rec.get("url")?.as_str()?)?;
-        let (code, body) = get(&hp, &format!("{prefix}/api/jobs/kinds"), &token(&rec)?)?;
+        let mut t = split_url(rec.get("url")?.as_str()?)?;
+        t.cfg = self.tls_config();
+        let (code, body) = get(&t, &format!("{}/api/jobs/kinds", t.prefix), &token(&rec)?)?;
         if code != 200 {
             return None;
         }
@@ -424,17 +505,18 @@ impl Varaka for HttpVaraka {
             );
             json!({"ok": false, "error": format!("{service}: {msg}"), "kind": kind})
         };
-        let Some((hp, prefix)) = rec.get("url").and_then(Value::as_str).and_then(split_url) else {
+        let Some(mut target) = rec.get("url").and_then(Value::as_str).and_then(split_url) else {
             return fail("config", "servis kaydında url yok");
         };
+        target.cfg = self.tls_config();
         let Some(tok) = token(&rec) else {
             return fail("config", "token dosyası okunamadı");
         };
-        let path = format!("{prefix}/api/jobs");
+        let path = format!("{}/api/jobs", target.prefix);
         let (ctype, body): (String, Vec<Seg>) = if files.is_empty() {
             ("application/json".into(), vec![Seg::Bytes(meta_bytes)])
         } else {
-            let boundary = format!("cops{}", &key_hex(&key, now));
+            let boundary = format!("cops{}", key_hex(&key, now));
             let mut segs = vec![Seg::Bytes(
                 format!("--{boundary}\r\nContent-Disposition: form-data; name=\"meta\"\r\nContent-Type: application/json\r\n\r\n").into_bytes(),
             )];
@@ -451,7 +533,7 @@ impl Varaka for HttpVaraka {
         };
         let (status, resp) = match request(
             "POST",
-            &hp,
+            &target,
             &path,
             &tok,
             Some(&ctype),

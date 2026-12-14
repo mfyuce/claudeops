@@ -21,6 +21,10 @@ cops-tmux = { path = "../cops-tmux" }
 sha2 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 serde = "1"
+# https:// (varaka/uzak istemci): rustls + ring, sertifika doğrulaması HER ZAMAN açık (kök: sistem; test: enjekte)
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12", "logging"] }
+rustls-native-certs = "0.8"
 
 [dev-dependencies]
 tempfile = "3"
+rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }
