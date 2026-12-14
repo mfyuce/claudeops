@@ -403,3 +403,7 @@ Rust'ta (`steward_cmd_quota.rs`): yama `cops_ep_settings::merge::apply` (POST /a
 
 ## Devir notu 15 Ara (rsproc) — kimlikli `steward -s SID config KEY VALUE` yazımı
 `cops-ep-settings::merge`: `stewards` artık Rust'ta İKİ SEVİYELİ birleştirilir (Python `_save_settings_locked` ile aynı: dict olmayan blok silmez, `{sid: null}` kimliği siler, geçersiz kimlik `valid_custom_id` atlanır, boş değer alanı kaldırır, liste/bool dönüşümü; `str(dict)` ve kesirli sayı Python'a). `parity.rs` Python kehanetli 5 yeni vaka. CLI `steward_cmd_config`: kimlik yazımı `{"stewards":{SID:{KEY:V}}}` yamasıyla Rust'ta (`tests/steward_config_cmd.rs` kimlikli yazım vakaları eşit).
+
+## Devir notu 15 Ara (rsproc) — `steward set` yeni proje oluşturma Rust'ta
+`steward_cmd_set.rs`: yeni ad `.ownership.lock` + kimlik kilidi altında kaydedilir (`created_at = now`, öteki alanlar `normalize_project` varsayılanı). Rezerve ad denetimi `identity::reserved_reason` + elle kurulan indeks (her kimliğin `brain_name_for` adı: diskteki + ayardaki kimlikler, `degnekci`; `services.json` `match`): rezerve ya da başka kimlikte olan ad HATA metni için Python'a devredilir. `steward_cmd_config.rs` clippy düzeltmesi (davranış aynı). `tests/steward_set_cmd.rs` yeni proje vakaları + rezerve (brain öneki/uzantısı, exact/önek servis) devir vakaları.
+**Sıradaki:** `steward answer` BİLEREK Python'da (`preserve_undelivered_answer` CLI'dan çağrılabilir olunca); `--host`/`--append-note` kolları; rsproc'a ait başka açık kalem yok.

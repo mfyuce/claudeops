@@ -109,15 +109,13 @@ pub fn run(
         let r = py_repr(cfg0.get(field)?)?;
         return Some((format!("{}.{field} = {r}\n", label(sid)), 0));
     };
-    if sid != "default" {
-        if MACHINE_KEYS.contains(&field) {
-            return Some((
-                format!(
-                    "uyarı: '{field}' MAKİNE GENELİ bir anahtar: stewards.{sid} içinde yok sayılır, YAZILMADI. Makine geneli değer için: py/cops steward config {field} {value}  (default bloğu)\n"
-                ),
-                1,
-            ));
-        }
+    if sid != "default" && MACHINE_KEYS.contains(&field) {
+        return Some((
+            format!(
+                "uyarı: '{field}' MAKİNE GENELİ bir anahtar: stewards.{sid} içinde yok sayılır, YAZILMADI. Makine geneli değer için: py/cops steward config {field} {value}  (default bloğu)\n"
+            ),
+            1,
+        ));
     }
     // yazmadan ÖNCE: sonuç değerin Python `repr`i güvenilir kurulacak (yazım sonrası vazgeçilemez)
     let simple = |v: &str| {

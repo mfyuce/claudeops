@@ -1,10 +1,10 @@
 //! `cops steward [-s SID] set NAME [--phase --kind --goal --priority --cadence --note --model --effort --only-task]`
 //! (CLI-2 B sınıfı; Python `commands/steward.py` `cmd_set` yerel kolu = `sw.upsert_project`).
 //!
-//! Rust'ta YALNIZ: mevcut proje, tam uzun seçenek adları, değerler `-` ile başlamaz, `priority/cadence` = 1-6 ASCII rakam,
+//! Rust'ta YALNIZ: mevcut ya da yeni proje (rezerve değil), tam uzun seçenek adları, değerler `-` ile başlamaz, `priority/cadence` = 1-6 ASCII rakam,
 //! reviewer olmayan kimlik, adın başka kimlikte olmadığı, roster/`state.json` okunabilir. Yazım `.ownership.lock` +
 //! kimlik kilidi altında; kalan kayıtlar `Project`e göre normalleşir (`post::normalize_project`, `note` ucuyla aynı).
-//! Python'a devir (argv aynen, hiçbir şey yazılmadan): yeni proje (rezerve ad denetimi), `--host/--force/--append-note/
+//! Python'a devir (argv aynen, hiçbir şey yazılmadan): rezerve ad (hata metni), `--host/--force/--append-note/
 //! --port`, kısaltılmış/yinelenen seçenek, geçersiz faz/tür/`on|off`, faz değişince `no_work_paused` kaydı ya da
 //! `paused|done -> planned|planning` (etiket temizliği), bozuk belge, kilit zaman aşımı.
 
@@ -90,6 +90,39 @@ pub fn parse(args: &[&str]) -> Option<SetArgs> {
     Some(a)
 }
 
+/// `reserved_reason(name, ownership_index(fresh=True)) != ""`: beyin adları (her kimlik + `degnekci`) ve `services.json`.
+/// `None` = bozuk belge (Python'a).
+fn reserved(
+    docs: &StateDocs,
+    settings: &cops_state::settings::Settings,
+    name: &str,
+) -> Option<bool> {
+    let mut idx = cops_steward_core::identity::OwnershipIndex::default();
+    let mut ids = discover_ids(&docs.dir().join("steward"));
+    for id in settings.steward_ids() {
+        if cops_state::steward_settings::valid_steward_id(&id) && !ids.contains(&id) {
+            ids.push(id);
+        }
+    }
+    for id in ids {
+        idx.brains
+            .insert(cops_state::steward_settings::brain_name_for(&id), id);
+    }
+    if let Some(Json::Object(svc)) = store::load(docs, &docs.dir().join("steward/services.json"))? {
+        for (n, rec) in svc {
+            if !crate::steward_cmd_b::valid_name(&n) {
+                continue;
+            }
+            let mut m = serde_json::Map::new();
+            if let Some(Json::Str(mt)) = rec.as_object().and_then(|o| o.get("match")) {
+                m.insert("match".into(), serde_json::Value::from(mt.clone()));
+            }
+            idx.services.insert(n, serde_json::Value::Object(m));
+        }
+    }
+    Some(!cops_steward_core::identity::reserved_reason(name, &idx).is_empty())
+}
+
 fn s(v: &str) -> Json {
     Json::from(v)
 }
@@ -109,12 +142,6 @@ pub fn run(claudeops_dir: &str, sid: &str, a: &SetArgs, now: f64) -> Option<(Str
         .ok()?
         .iter()
         .any(|e| e.name == a.name);
-    let load_obj = |p: &std::path::Path| -> Option<Map> {
-        match store::load(&docs, p)? {
-            Some(Json::Object(m)) if !store::has_big_int(&Json::Object(m.clone())) => Some(m),
-            _ => None,
-        }
-    };
     let host;
     let out_json;
     {
@@ -133,15 +160,31 @@ pub fn run(claudeops_dir: &str, sid: &str, a: &SetArgs, now: f64) -> Option<(Str
                 _ => {}
             }
         }
-        let cur = load_obj(&path)?;
-        if !cur.get(&a.name).is_some_and(|v| v.as_object().is_some()) {
-            return None; // yeni proje: rezerve ad denetimi Python'da
+        let cur = if root.is_dir() {
+            match store::load(&docs, &path)? {
+                None => Map::new(),
+                Some(Json::Object(m)) if !store::has_big_int(&Json::Object(m.clone())) => m,
+                _ => return None,
+            }
+        } else {
+            return None;
+        };
+        let is_new = match cur.get(&a.name) {
+            Some(v) if v.as_object().is_some() => false,
+            None => true,
+            _ => return None, // nesne olmayan kayıt: Python yeniden yazar
+        };
+        if is_new && reserved(&docs, &settings, &a.name)? {
+            return None; // `ReservedName` hata metni Python'da
         }
-        let old_phase = normalize_project(&a.name, cur.get(&a.name)?.as_object()?)?
-            .get("phase")
-            .and_then(Json::as_str)
-            .unwrap_or("")
-            .to_string();
+        let old_phase = match cur.get(&a.name).and_then(Json::as_object) {
+            Some(rec) => normalize_project(&a.name, rec)?
+                .get("phase")
+                .and_then(Json::as_str)
+                .unwrap_or("")
+                .to_string(),
+            None => String::new(),
+        };
         if let Some(ph) = &a.phase {
             // `_drop_no_work_record` ve `auto_remove_labels` Python'da
             if (old_phase == "paused" || old_phase == "done")
@@ -161,6 +204,12 @@ pub fn run(claudeops_dir: &str, sid: &str, a: &SetArgs, now: f64) -> Option<(Str
         }
         let mut out = Map::new();
         let mut target = None;
+        let mut cur = cur;
+        if is_new {
+            let mut rec = Map::new();
+            rec.insert("created_at".into(), Json::Float(now));
+            cur.insert(a.name.clone(), Json::Object(rec));
+        }
         for (n, rec) in &cur {
             let Some(rec) = rec
                 .as_object()

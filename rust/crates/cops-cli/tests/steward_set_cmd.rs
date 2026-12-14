@@ -22,6 +22,11 @@ fn seed(sb: &Sandbox, state: Option<&str>) {
     fs::write(d.join("roster.tsv"), ROSTER).unwrap();
     fs::write(d.join("steward/projects.json"), PROJECTS).unwrap();
     fs::write(
+        d.join("steward/services.json"),
+        r#"{"varaka":{"match":"exact"},"gw":{}}"#,
+    )
+    .unwrap();
+    fs::write(
         d.join("steward/stewards/iso/projects.json"),
         r#"{"onlyiso":{"name":"onlyiso"}}"#,
     )
@@ -31,23 +36,28 @@ fn seed(sb: &Sandbox, state: Option<&str>) {
     }
 }
 
-/// `updated_at`/`ts` maskeli (sayı biçimi/anahtar sırası korunur).
+/// `updated_at`/`created_at` maskeli (1.0/2.0 sabit tohum değerleri korunur; biçim/anahtar sırası korunur).
 fn mask(s: &str) -> String {
-    let re = |l: &str| -> String {
-        let mut out = String::new();
-        let mut rest = l;
-        while let Some(i) = rest.find("\"updated_at\": ") {
-            let (a, b) = rest.split_at(i + 14);
-            out.push_str(a);
+    let mut out = s.to_string();
+    for key in ["\"updated_at\": ", "\"created_at\": "] {
+        let mut res = String::new();
+        let mut rest = out.as_str();
+        while let Some(i) = rest.find(key) {
+            let (a, b) = rest.split_at(i + key.len());
+            res.push_str(a);
             let end = b.find([',', '}', '\n']).unwrap_or(b.len());
             let v: f64 = b[..end].trim().parse().unwrap_or(0.0);
-            out.push_str(if v == 2.0 { "2.0" } else { "#" });
+            res.push_str(if v == 1.0 || v == 2.0 || v == 0.0 {
+                b[..end].trim()
+            } else {
+                "#"
+            });
             rest = &b[end..];
         }
-        out.push_str(rest);
-        out
-    };
-    re(s)
+        res.push_str(rest);
+        out = res;
+    }
+    out
 }
 
 fn files(sb: &Sandbox) -> (String, String, String) {
@@ -120,6 +130,24 @@ fn set_parity() {
         &["set", "paus", "--note", "n"],
         &["set", "paus", "--phase", "idea"],
         &["-s", "iso", "set", "onlyiso", "--goal", "i"],
+        // yeni proje
+        &["set", "yeni", "--goal", "x"],
+        &["set", "yeni"],
+        &[
+            "set",
+            "yeni",
+            "--phase",
+            "idea",
+            "--kind",
+            "article",
+            "--priority",
+            "5",
+            "--note",
+            "n",
+        ],
+        &["set", "reg2", "--only-task", "on"],
+        &["-s", "iso", "set", "yeniiso", "--goal", "i"],
+        &["set", "varakax", "--goal", "x"], // exact servis: önek serbest
     ] {
         case(None, args, true);
     }
@@ -133,7 +161,20 @@ fn set_parity() {
 #[test]
 fn set_delegated() {
     // yeni proje, başka kimlikteki ad, devredilen seçenekler, argparse yorumları, kayıt temizliği gerektiren faz
-    case(None, &["set", "yeni", "--goal", "x"], false);
+    case(None, &["set", "de", "--goal", "x"], false);
+    case(None, &["set", "gwx", "--goal", "x"], false);
+    case(None, &["set", "deg", "--goal", "x"], false);
+    case(None, &["set", "degnekci_x", "--goal", "x"], false);
+    case(None, &["set", "degnekci", "--goal", "x"], false);
+    case(None, &["set", "varaka", "--goal", "x"], false);
+    case(None, &["set", "gw", "--goal", "x"], false);
+    case(None, &["set", "gw2", "--goal", "x"], false);
+    case(None, &["-s", "iso", "set", "reg", "--goal", "x"], false);
+    case(
+        None,
+        &["-s", "iso", "set", "degnekci_iso", "--goal", "x"],
+        false,
+    );
     case(None, &["set", "onlyiso", "--goal", "x"], false);
     case(None, &["set", "reg", "--host", "yuhem"], false);
     case(None, &["set", "reg", "--append-note", "x"], false);
