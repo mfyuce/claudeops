@@ -7,9 +7,12 @@
 //! ve yerel tmux'a TEK satır gönderenler (`keepwarm`, `idle_nudge`/`owner_todo_move`/`todo_triage`, `nudge`).
 //! Henüz bağlanmayanlar `{"ok": false, "error": "unimplemented kind <k>"}` döner (Python'daki "unknown action" DEĞİL).
 use cops_steward_core::consts_gen::API_NUDGE_TEXT;
+use cops_steward_core::consts_gen::{BLOCKED_TEXT_PREFIX, JOB_REQUEST_PREFIX};
 use cops_steward_core::idletext::one_line;
 use cops_steward_core::keepwarm::KEEPWARM_TEXT;
+use cops_steward_core::lessons::parse_ack;
 use cops_steward_core::markers::reply_language_line;
+use cops_steward_core::notify::ask_hint;
 use cops_steward_core::types::Action;
 use serde_json::{json, Map, Value};
 
@@ -38,8 +41,48 @@ pub trait Effects {
     fn send(&mut self, name: &str, text: &str) -> bool;
     /// `_send_fail_result(name)`.
     fn send_fail_result(&mut self, name: &str) -> Value;
+    /// `sw.add_question_ex(...)`: (kayıt, sonuç `new|same|merged|...`).
+    fn add_question_ex(&mut self, req: &QuestionReq) -> (QuestionRec, String);
+    /// `_auto_detail(q)`: detaysız soru için arka plan detayı.
+    fn auto_detail(&mut self, id: &str);
+    /// `_job_marker_gate(action, ...)`: `Some(sonuç)` = iş isteği geçersiz, soru açılmaz.
+    fn job_marker_gate(&mut self, action: &Action) -> Option<Value>;
+    /// `_job_fast_path(action, q)`.
+    fn job_fast_path(&mut self, action: &Action, q: &QuestionRec) -> Option<Value>;
+    /// `_ask_prefix(project, sid)` (uzak projede `proje@host`).
+    fn ask_prefix(&mut self, project: &str) -> String;
+    /// `sw.escalate_routine(id)`.
+    fn escalate_routine(&mut self, id: &str) -> Option<QuestionRec>;
+    /// Cevaplanmış ama iletilmemiş soru var mı (`close_stale_answer` için).
+    fn undelivered_answer(&mut self, id: &str) -> bool;
+    /// `_preserve_undelivered_answer`: `written|already|<hata>`.
+    fn preserve_undelivered_answer(&mut self, id: &str) -> String;
+    fn mark_undeliverable(&mut self, id: &str, why: &str);
+    /// `sl.mark_done(id, status, note, session, now)`: yazıldı mı.
+    fn lesson_mark_done(&mut self, id: &str, status: &str, note: &str, session: &str) -> bool;
     /// `_target(name, "engine", ...)` kapısı: `Some(sonuç)` = reddedildi.
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value>;
+}
+
+/// `add_question_ex` isteği.
+#[derive(Debug, Clone)]
+pub struct QuestionReq {
+    pub project: String,
+    pub text: String,
+    pub source: String,
+    pub options: Value,
+    pub routine: bool,
+    pub detail: String,
+}
+
+/// Soru kaydının uygulayıcıların okuduğu kısmı.
+#[derive(Debug, Clone)]
+pub struct QuestionRec {
+    pub id: String,
+    pub project: String,
+    pub text: String,
+    pub status: String,
+    pub routine: bool,
 }
 
 /// `Config` alanlarından yalnız uygulayıcıların okuduğu kısım.
@@ -140,6 +183,116 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             fx.log_event("negative_answer_closed", f);
             json!({"ok": true})
         }
+        "ask_user" => {
+            if action.reason == "STEWARD-JOB" && s(pl, "text").starts_with(JOB_REQUEST_PREFIX) {
+                if let Some(g) = fx.job_marker_gate(action) {
+                    return g;
+                }
+            }
+            let project = match s(pl, "project") {
+                "" => name,
+                p => p,
+            };
+            let req = QuestionReq {
+                project: project.to_string(),
+                text: s(pl, "text").to_string(),
+                source: name.to_string(),
+                options: pl.get("options").cloned().unwrap_or(Value::Null),
+                routine: pl.get("routine").map(truthy).unwrap_or(false),
+                detail: s(pl, "detail").to_string(),
+            };
+            let (q, outcome) = fx.add_question_ex(&req);
+            if outcome == "new" && q.status == "open" && !q.routine {
+                fx.auto_detail(&q.id);
+            }
+            if q.status == "open" && q.routine {
+                if outcome != "same" && outcome != "merged" {
+                    if let Some(f) = fx.job_fast_path(action, &q) {
+                        return f;
+                    }
+                }
+                return json!({"ok": true, "id": q.id, "notified": false, "routine": true});
+            }
+            if q.status != "open" {
+                return json!({"ok": true, "id": q.id, "notified": false, "reasked": true});
+            }
+            if outcome == "same" || outcome == "merged" {
+                return json!({"ok": true, "id": q.id, "notified": false, "merged": true});
+            }
+            let text = format!(
+                "{} {}\n→ {}",
+                fx.ask_prefix(&q.project),
+                q.text,
+                ask_hint(&q.id, &cfg.sid)
+            );
+            let notified = fx.notify(&text);
+            json!({"ok": true, "id": q.id, "notified": notified})
+        }
+        "escalate_routine" => match fx.escalate_routine(s(pl, "question_id")) {
+            None => json!({"ok": false, "error": "not an open routine question"}),
+            Some(q) => {
+                let lead = if q.text.starts_with(BLOCKED_TEXT_PREFIX) {
+                    "Beyin çözemedi: "
+                } else {
+                    ""
+                };
+                let text = format!(
+                    "{} {}{}\n→ {}",
+                    fx.ask_prefix(&q.project),
+                    lead,
+                    q.text,
+                    ask_hint(&q.id, &cfg.sid)
+                );
+                let notified = fx.notify(&text);
+                json!({"ok": true, "id": q.id, "notified": notified})
+            }
+        },
+        "close_stale_answer" => {
+            let qid = s(pl, "question_id");
+            let mut why = s(pl, "reason").to_string();
+            if fx.undelivered_answer(qid) {
+                let kept = fx.preserve_undelivered_answer(qid);
+                if why.is_empty() {
+                    why = "bayat blokaj kaydı".into();
+                }
+                if kept == "written" || kept == "already" {
+                    why.push_str("; cevap TOBEDECIDED.md'ye yazıldı");
+                } else {
+                    why.push_str(&format!("; cevap yazılamadı ({kept})"));
+                }
+            }
+            if !why.is_empty() {
+                fx.mark_undeliverable(qid, &why);
+            } else {
+                fx.mark_delivered(qid);
+            }
+            let mut f = fields(&[
+                ("id", pl.get("question_id").cloned().unwrap_or(Value::Null)),
+                ("project", json!(name)),
+            ]);
+            if !why.is_empty() {
+                f.push(("reason".into(), json!(why)));
+            }
+            fx.log_event("stale_answer_closed", f);
+            json!({"ok": true})
+        }
+        "lesson_ack" => match parse_ack(s(pl, "text")) {
+            None => json!({"ok": true, "skipped": "bad ack"}),
+            Some((id, status, note)) => {
+                let wrote = fx.lesson_mark_done(&id, &status, &note, name);
+                if wrote {
+                    fx.log_event(
+                        "lesson_acked",
+                        fields(&[
+                            ("id", json!(id)),
+                            ("status", json!(status)),
+                            ("session", json!(name)),
+                        ]),
+                    );
+                }
+                json!({"ok": true, "recorded": wrote})
+            }
+        },
         "idea" => {
             let id = fx.add_idea(s(pl, "text"), name);
             json!({"ok": true, "id": id})
@@ -406,6 +559,14 @@ pub struct Recorder {
     pub send_ok: Option<bool>,
     pub denied: Option<Value>,
     pub notify_ok: bool,
+    /// `add_question_ex` sonucu: (durum, routine, sonuç).
+    pub ask_result: Option<(String, bool, String)>,
+    pub gate: Option<Value>,
+    pub fast: Option<Value>,
+    pub escalate_text: Option<String>,
+    pub undelivered: bool,
+    pub kept: String,
+    pub lesson_wrote: bool,
 }
 
 impl Effects for Recorder {
@@ -456,6 +617,63 @@ impl Effects for Recorder {
     }
     fn target_denied(&mut self, _name: &str, _kind: &str) -> Option<Value> {
         self.denied.clone()
+    }
+    fn add_question_ex(&mut self, req: &QuestionReq) -> (QuestionRec, String) {
+        self.calls.push(format!(
+            "add_question_ex {} {} {} {} {}",
+            req.project, req.text, req.source, req.routine, req.detail
+        ));
+        let (status, routine, out) =
+            self.ask_result
+                .clone()
+                .unwrap_or(("open".into(), req.routine, "new".into()));
+        (
+            QuestionRec {
+                id: "q9".into(),
+                project: req.project.clone(),
+                text: req.text.clone(),
+                status,
+                routine,
+            },
+            out,
+        )
+    }
+    fn auto_detail(&mut self, id: &str) {
+        self.calls.push(format!("auto_detail {id}"));
+    }
+    fn job_marker_gate(&mut self, _a: &Action) -> Option<Value> {
+        self.gate.clone()
+    }
+    fn job_fast_path(&mut self, _a: &Action, _q: &QuestionRec) -> Option<Value> {
+        self.fast.clone()
+    }
+    fn ask_prefix(&mut self, project: &str) -> String {
+        format!("[{project}]")
+    }
+    fn escalate_routine(&mut self, id: &str) -> Option<QuestionRec> {
+        self.calls.push(format!("escalate {id}"));
+        self.escalate_text.clone().map(|t| QuestionRec {
+            id: id.into(),
+            project: "p".into(),
+            text: t,
+            status: "open".into(),
+            routine: false,
+        })
+    }
+    fn undelivered_answer(&mut self, _id: &str) -> bool {
+        self.undelivered
+    }
+    fn preserve_undelivered_answer(&mut self, id: &str) -> String {
+        self.calls.push(format!("preserve {id}"));
+        self.kept.clone()
+    }
+    fn mark_undeliverable(&mut self, id: &str, why: &str) {
+        self.calls.push(format!("undeliverable {id} {why}"));
+    }
+    fn lesson_mark_done(&mut self, id: &str, status: &str, note: &str, session: &str) -> bool {
+        self.calls
+            .push(format!("lesson_done {id} {status} {note} {session}"));
+        self.lesson_wrote
     }
 }
 
@@ -634,6 +852,91 @@ mod tests {
         assert_eq!(
             apply(&a, &cfg(), &mut Recorder::default())["error"],
             "unimplemented kind start"
+        );
+    }
+
+    #[test]
+    fn ask_user_paths() {
+        let a = act("ask_user", "s", "", json!({"text": "ne?", "project": "p"}));
+        let mut r = Recorder::default();
+        let v = apply(&a, &cfg(), &mut r);
+        assert_eq!(v, json!({"ok": true, "id": "q9", "notified": false}));
+        assert_eq!(r.calls[1], "auto_detail q9");
+        assert_eq!(
+            r.calls[2],
+            "notify [p] ne?\n→ py/cops steward answer q9 \"...\""
+        );
+        let mut r = Recorder {
+            ask_result: Some(("open".into(), false, "same".into())),
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r)["merged"], true);
+        let mut r = Recorder {
+            ask_result: Some(("answered".into(), false, "new".into())),
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r)["reasked"], true);
+        let ar = act("ask_user", "s", "", json!({"text": "x", "routine": true}));
+        assert_eq!(
+            apply(&ar, &cfg(), &mut Recorder::default()),
+            json!({"ok": true, "id": "q9", "notified": false, "routine": true})
+        );
+        let mut r = Recorder {
+            fast: Some(json!({"ok": true, "fast": 1})),
+            ..Default::default()
+        };
+        assert_eq!(apply(&ar, &cfg(), &mut r)["fast"], 1);
+        let aj = act(
+            "ask_user",
+            "s",
+            "STEWARD-JOB",
+            json!({"text": format!("{JOB_REQUEST_PREFIX}x")}),
+        );
+        let mut r = Recorder {
+            gate: Some(json!({"ok": false})),
+            ..Default::default()
+        };
+        assert_eq!(apply(&aj, &cfg(), &mut r), json!({"ok": false}));
+        assert!(r.calls.is_empty());
+    }
+
+    #[test]
+    fn stale_and_escalate_and_lesson() {
+        let a = act(
+            "close_stale_answer",
+            "p",
+            "",
+            json!({"question_id": "q1", "reason": "eski"}),
+        );
+        let mut r = Recorder {
+            undelivered: true,
+            kept: "written".into(),
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert_eq!(
+            r.calls[1],
+            "undeliverable q1 eski; cevap TOBEDECIDED.md'ye yazıldı"
+        );
+        let a = act("close_stale_answer", "p", "", json!({"question_id": "q1"}));
+        let mut r = Recorder::default();
+        apply(&a, &cfg(), &mut r);
+        assert_eq!(r.calls[0], "delivered q1");
+        let a = act("escalate_routine", "p", "", json!({"question_id": "q1"}));
+        let mut r = Recorder {
+            escalate_text: Some(format!("{BLOCKED_TEXT_PREFIX}x")),
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert!(r.calls[1].starts_with("notify [p] Beyin çözemedi: Takıldım: x"));
+        assert_eq!(
+            apply(&a, &cfg(), &mut Recorder::default())["error"],
+            "not an open routine question"
+        );
+        let a = act("lesson_ack", "s", "", json!({"text": "zzz"}));
+        assert_eq!(
+            apply(&a, &cfg(), &mut Recorder::default())["skipped"],
+            "bad ack"
         );
     }
 }
