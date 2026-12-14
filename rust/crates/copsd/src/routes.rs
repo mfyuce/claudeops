@@ -794,6 +794,25 @@ fn register_hosts_test(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: POST /api/hosts/test (W91) Rust'ta");
 }
 
+/// W93: `POST /api/snapshot/list` Rust'ta (`cops_ep_status::snaplist`, salt okuma). `front_snapshot_list` dosyası varsa (açılışta;
+/// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_snapshot_list(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_status::snaplist::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/snapshot/list Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    table.post(
+        cops_ep_status::snaplist::PATH,
+        Arc::new(cops_ep_status::snaplist::SnapshotListHook::new(
+            ctx.state.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/snapshot/list (W93) Rust'ta");
+}
+
 /// C6a (`cops-ep-settings`, `docs/rs-ep-settings.md`): `POST /api/settings` ve `POST /api/settings/byok`. YALNIZ durum
 /// dizininde [`cops_ep_settings::ACTIVATION_FILE`] varsa (açılışta bakılır) ve çok kullanıcı kipinde DEĞİLKEN kaydedilir
 /// (çok kullanıcıda ayar yetkisi kişiye bağlı, Python cevaplar). Yazma için ayrı, SALT OKUMA OLMAYAN `StateDocs`.
@@ -890,6 +909,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_poller_shadow(table, ctx);
     register_hosts_list(table, ctx);
     register_hosts_test(table, ctx);
+    register_snapshot_list(table, ctx);
     register_registry(table, ctx);
     register_session(table, ctx);
 }

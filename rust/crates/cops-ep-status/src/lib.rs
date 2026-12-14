@@ -16,6 +16,7 @@ mod model_usage;
 mod periodic;
 mod root;
 mod serve;
+pub mod snaplist;
 mod topkeys;
 mod usage;
 pub mod wsstatus;

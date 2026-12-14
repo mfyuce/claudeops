@@ -67,15 +67,20 @@ fn mirror_count(v: Option<&Json>) -> Result<i64, StatusError> {
     Ok(i64::try_from(found.len()).unwrap_or(i64::MAX))
 }
 
-/// web.py `_snapshot_info` (`load_latest_snapshot`).
-pub fn snapshot_info(docs: &StateDocs, now: f64) -> Result<Json, StatusError> {
+/// `snapshot._load_all` (db-hazır belge ya da dosya; dict olmayan öğeler düşer).
+fn snapshots_all(docs: &StateDocs, now: f64) -> Result<Vec<Json>, StatusError> {
     let path = docs.dir().join("snapshots.json");
-    let all = match read_doc(docs, &path) {
+    Ok(match read_doc(docs, &path) {
         Some(Json::Array(a)) => a.into_iter().filter(|s| s.as_object().is_some()).collect(),
         Some(_) => Vec::new(),
         None if path.exists() => Vec::new(), // bozuk/okunamıyor: legacy diriltilmez
         None => legacy_snapshots(docs, now)?,
-    };
+    })
+}
+
+/// web.py `_snapshot_info` (`load_latest_snapshot`).
+pub fn snapshot_info(docs: &StateDocs, now: f64) -> Result<Json, StatusError> {
+    let all = snapshots_all(docs, now)?;
     let (saved_at, kind, count, mirrors) = match all.last() {
         Some(s) => (
             s.get("saved_at").cloned().unwrap_or_default(),
@@ -91,6 +96,40 @@ pub fn snapshot_info(docs: &StateDocs, now: f64) -> Result<Json, StatusError> {
         ("count", Json::Int(count)),
         ("mirrors", Json::Int(mirrors)),
     ]))
+}
+
+/// `len(s.get("sessions") or [])`: Python her türün uzunluğunu alır; sayı/`true` `TypeError` (500) verir: `None`.
+fn py_len_or(v: Option<&Json>) -> Option<i64> {
+    let n = match v {
+        None | Some(Json::Null) => 0,
+        Some(Json::Array(a)) => a.len(),
+        Some(Json::Object(o)) => o.len(),
+        Some(Json::Str(t)) => t.chars().count(),
+        Some(x) if !x.truthy() => 0, // `or []`
+        Some(_) => return None,
+    };
+    i64::try_from(n).ok()
+}
+
+/// `snapshot.list_snapshots()`: en yeni önce {saved_at, kind (yoksa "manual"), count, mirrors}. `None` = Python bu girdide
+/// istisna fırlatırdı (500): çağıran isteği Python'a bırakır.
+pub fn snapshot_list(docs: &StateDocs, now: f64) -> Result<Option<Json>, StatusError> {
+    let mut rows = Vec::new();
+    for s in snapshots_all(docs, now)?.iter().rev() {
+        let Some(count) = py_len_or(s.get("sessions")) else {
+            return Ok(None);
+        };
+        rows.push(object([
+            ("saved_at", s.get("saved_at").cloned().unwrap_or_default()),
+            (
+                "kind",
+                s.get("kind").cloned().unwrap_or_else(|| "manual".into()),
+            ),
+            ("count", Json::Int(count)),
+            ("mirrors", Json::Int(mirror_count(s.get("mirrors"))?)),
+        ]));
+    }
+    Ok(Some(Json::Array(rows)))
 }
 
 /// `orch_store.load_draft`.
