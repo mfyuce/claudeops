@@ -348,9 +348,19 @@ pub fn remote_post(
                 ("status".into(), Json::Int(i64::from(status))),
                 (
                     "error".into(),
-                    py::head(&py::str_or_empty(parsed.get("error")), 200)
-                        .to_string()
-                        .into(),
+                    // Python: `str((parsed or {}).get("error") if isinstance(parsed, dict) else parsed)[:200]`
+                    // (`error` yoksa "None", sözlük değilse gövdenin `str`i)
+                    py::head(
+                        &match &parsed {
+                            Json::Object(_) => {
+                                py::to_str(parsed.get("error").unwrap_or(&Json::Null))
+                            }
+                            other => py::to_str(other),
+                        },
+                        200,
+                    )
+                    .to_string()
+                    .into(),
                 ),
             ],
         );
