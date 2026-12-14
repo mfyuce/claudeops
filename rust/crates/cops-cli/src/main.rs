@@ -211,12 +211,13 @@ fn run_simple(c: &Simple) -> Option<i32> {
                 .duration_since(std::time::UNIX_EPOCH)
                 .ok()?
                 .as_secs_f64();
-            let text = cops_cli::db_cmd::run(da, &roots.claudeops_dir, url.as_deref(), &|| {
-                cops_cli::db_cmd::local_stamp(now)
-            })
-            .ok()?;
+            let (text, code) =
+                cops_cli::db_cmd::run(da, &roots.claudeops_dir, url.as_deref(), &|| {
+                    cops_cli::db_cmd::local_stamp(now)
+                })
+                .ok()?;
             buf.extend_from_slice(text.as_bytes());
-            0
+            code
         }
         Simple::RoutingShow => {
             let py = delegate::locate(&locate_input(Some(&roots))).ok()?;
