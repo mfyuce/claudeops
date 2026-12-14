@@ -1,13 +1,15 @@
 //! C8d dilim 10: asgari GERÇEK tick döngüsü iskeleti. Python `tick_once`in yalnız okuma + planlama + uygulama çekirdeği: gölge tick
 //! ([`shadow_tick_with`]) -> devir sonrası ilk tick `observe` ([`take_first_tick_observe`]) -> eylemleri [`apply`] ile uygula.
 //! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken ve kip `act` ise yapılır.
-//! Python'un tick önü/arkası adımları (`_maintain_owned`, `_maintain_manual_*`, `_sync_tbd_questions`, `_check_outcomes`, `_replay_journal`,
-//! bekleyen cevap/iş hızlı adımları) HENÜZ yok; tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
+//! Python'un tick ön adımlarından `_maintain_owned`, `_sync_tbd_questions`, `_check_outcomes` dilim 12'de `tickprep`te (`_replay_journal` precheck ile
+//! kapsanır); `_maintain_manual_*`, bekleyen cevap/iş hızlı adımları HENÜZ yok; tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
 use crate::apply::{apply, ApplyCfg, Effects};
 use crate::engine::{precheck, take_first_tick_observe, Owner};
 use crate::reader::Reader;
-use crate::shadow::{shadow_tick_with, Sources};
+use crate::shadow::{shadow_tick_prep, shadow_tick_with, PreCtx, Sources};
 use crate::shadowdb::{ShadowDb, ShadowRow};
+use crate::storewrite::StoreWriter;
+use crate::tickprep::{rand_hex, run_pre_steps};
 use cops_state::Json;
 use cops_steward_core::types::Action;
 use serde_json::{json, Value};
@@ -35,7 +37,18 @@ pub fn live_tick(
     apply_on: bool,
     fx: Option<&mut dyn Effects>,
 ) -> (ShadowRow, TickReport) {
-    let row = shadow_tick_with(reader, src, sid, now, starts_left);
+    // Ön adımlar (state/soru yazar) YALNIZ kilit tutuluyken + önkoşul geçtiyse + uygulayıcı verildiyse (Python sırası: planlamadan önce).
+    let mut fx = fx;
+    let prep_ok = apply_on && owner.holds(sid) && precheck(reader, sid).is_ok() && fx.is_some();
+    let row = if prep_ok {
+        let store = StoreWriter::new(reader.state_root(), sid);
+        let fxr = fx.as_mut().expect("prep_ok");
+        let mut hex = |k: usize| rand_hex(k);
+        let mut cb = |c: &PreCtx| run_pre_steps(&store, c, &mut |t| fxr.notify(t), &mut hex);
+        shadow_tick_prep(reader, src, sid, now, starts_left, Some(&mut cb))
+    } else {
+        shadow_tick_with(reader, src, sid, now, starts_left)
+    };
     let mk = |state: &str, forced: bool, results: Vec<Value>| TickReport {
         sid: sid.to_string(),
         state: state.to_string(),

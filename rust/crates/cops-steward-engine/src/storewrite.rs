@@ -576,6 +576,97 @@ impl StoreWriter {
         Ok(())
     }
 
+    /// py `tbd_questions.sync` kilit altındaki yarı: proje TOBEDECIDED belgelerinden soru aç/kapat. Dönen: açılan soru sayısı.
+    pub fn sync_tbd(&self, docs: &[(String, String)], now: f64, hex: Hex) -> Result<usize, String> {
+        if docs.is_empty() {
+            return Ok(0);
+        }
+        let _l = self.lock()?;
+        let mut qs = self.reader.questions(&self.sid)?;
+        let mut mint = || Minted {
+            id: Self::new_id("q", now, &mut *hex),
+            key: self.unique_key(&mut *hex),
+        };
+        let res = cops_steward_core::tbd::sync_apply(docs, &mut qs, now, &mut mint)
+            .map_err(|e| e.to_string())?;
+        if res.changed {
+            self.save_questions(&qs)?;
+        }
+        Ok(res.added)
+    }
+
+    /// py `_check_outcomes` durum yarısı: bekleyen doğrulamaları sonuçlandır, kalanı yaz. Dönen: sonuçlananlar.
+    pub fn outcomes_step(
+        &self,
+        views: &[cops_steward_core::types::SessionView],
+        now: f64,
+    ) -> Result<Vec<Map<String, Value>>, String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let pend = st
+            .get("outcome_pending")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        if pend.is_empty() {
+            return Ok(vec![]);
+        }
+        let (done, rest) = cops_steward_core::recovery::check_outcomes(&pend, views, now)
+            .map_err(|e| e.to_string())?;
+        if done.is_empty() {
+            return Ok(done);
+        }
+        if rest.is_empty() {
+            st.shift_remove("outcome_pending");
+        } else {
+            st.insert("outcome_pending".into(), Value::Object(rest));
+        }
+        self.save("state.json", &Value::Object(st))?;
+        Ok(done)
+    }
+
+    /// py `_maintain_owned` (tohumsuz yol): sahiplik kaydı olmayan projelere kayıt. `None` = tohumlama isteği var
+    /// (`owned_seed.request`, `owned_seeded` yok): bu adım Python'a bırakılır.
+    pub fn owned_step(
+        &self,
+        views: &[cops_steward_core::types::SessionView],
+        world: &cops_steward_core::types::World,
+        projects: &IndexMap<String, cops_steward_core::types::Project>,
+    ) -> Result<Option<Vec<cops_steward_core::world::OwnedChange>>, String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let seeded = st.get("owned_seeded").is_some_and(|v| match v {
+            Value::Bool(b) => *b,
+            Value::Null => false,
+            Value::Number(n) => n.as_f64() != Some(0.0),
+            Value::String(t) => !t.is_empty(),
+            Value::Array(a) => !a.is_empty(),
+            Value::Object(o) => !o.is_empty(),
+        });
+        if !seeded && self.root.join("owned_seed.request").exists() {
+            return Ok(None);
+        }
+        let owned: IndexMap<String, String> = st
+            .get("owned")
+            .and_then(Value::as_object)
+            .map(|o| {
+                o.iter()
+                    .map(|(k, v)| (k.clone(), py_str_plain(v)))
+                    .collect()
+            })
+            .unwrap_or_default();
+        let (new, changes) =
+            cops_steward_core::world::update_owned(&owned, views, world, projects, false, None);
+        if !changes.is_empty() {
+            st.insert(
+                "owned".into(),
+                Value::Object(new.into_iter().map(|(k, v)| (k, Value::from(v))).collect()),
+            );
+            self.save("state.json", &Value::Object(st))?;
+        }
+        Ok(Some(changes))
+    }
+
     /// py `submit_job` yerel tekilleştirme (kilit altında): aynı servis + anahtar (ya da `anahtar:r<n>`) kaydı; `failed`/`lost`
     /// olanlar sayılır (`tried`), yeniden denemeyi engellemez. Dönen: (tekilleştirilen kayıt | None, tried).
     pub fn job_dedup(
@@ -660,4 +751,9 @@ pub fn py_str(v: &Value) -> String {
         Value::Bool(false) => "False".into(),
         other => other.to_string(),
     }
+}
+
+/// `str(v)` metin değerleri için (sahiplik kaydı değerleri metindir).
+fn py_str_plain(v: &Value) -> String {
+    v.as_str().map(str::to_string).unwrap_or_else(|| py_str(v))
 }

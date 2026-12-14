@@ -1,0 +1,326 @@
+{
+ "cfg": {
+  "sid": "default",
+  "lang": "tr",
+  "brain_name": "degnekci"
+ },
+ "seed": {
+  "state.json": "",
+  "questions.json": "",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+ },
+ "seed_n": 0,
+ "cases": [
+  {
+   "name": "owned_adopt_and_questions",
+   "now": 1700000100.0,
+   "lang": "tr",
+   "docs": {
+    "p1": "# TOBEDECIDED\n\n## #1 Soru 1?\nÖneri: evet \n\n## #2 Soru 2?\nÖneri: evet \n\n## #3 Eksik\nöneri yok\n\n",
+    "p2": "# TOBEDECIDED\n\n## #9 Soru 9?\nÖneri: evet \n\n"
+   },
+   "state_pre": null,
+   "views": [
+    {
+     "name": "p1",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 1699999000.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    },
+    {
+     "name": "p2",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 1.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    },
+    {
+     "name": "p2b",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": "p2",
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 2.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    }
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221500_0001\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#2] 2 Soru 2? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#2\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #2 Soru 2?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0003\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#1] 1 Soru 1? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#1\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #1 Soru 1?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0005\",\n    \"project\": \"p2\",\n    \"text\": \"[TOBEDECIDED TBD#9] 9 Soru 9? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#9\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #9 Soru 9?\\nÖneri: evet\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p1\", \"name\": \"p1\", \"how\": \"adopt\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p2\", \"name\": \"\", \"how\": \"ambiguous\", \"sessions\": [\"p2\", \"p2b\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p3\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p4\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"tbd_questions_added\", \"count\": 3}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   }
+  },
+  {
+   "name": "owned_again_noop_questions_close",
+   "now": 1700000200.0,
+   "lang": "tr",
+   "docs": {
+    "p1": "# TOBEDECIDED\n\n## #2 Soru 2?\nÖneri: evet \n\n## #5 Soru 5?\nÖneri: evet \n\n",
+    "p2": "# TOBEDECIDED\n\n## #9 Soru 9?\nÖneri: evet ~~kapandı~~\n\n"
+   },
+   "state_pre": null,
+   "views": [
+    {
+     "name": "p1",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 1699999000.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    }
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221500_0001\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#2] 2 Soru 2? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#2\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #2 Soru 2?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0003\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#1] 1 Soru 1? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#1\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #1 Soru 1?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0005\",\n    \"project\": \"p2\",\n    \"text\": \"[TOBEDECIDED TBD#9] 9 Soru 9? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#9\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #9 Soru 9?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_0007\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#5] 5 Soru 5? Öneri: evet\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#5\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 1700000200.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #5 Soru 5?\\nÖneri: evet\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p1\", \"name\": \"p1\", \"how\": \"adopt\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p2\", \"name\": \"\", \"how\": \"ambiguous\", \"sessions\": [\"p2\", \"p2b\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p3\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p4\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"tbd_questions_added\", \"count\": 3}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"tbd_questions_added\", \"count\": 1}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   }
+  },
+  {
+   "name": "shared_file_dedup",
+   "now": 1700000300.0,
+   "lang": "tr",
+   "docs": {
+    "p3": "# TOBEDECIDED\n\n## #7 Soru 7?\nÖneri: evet \n\n",
+    "p4": "# TOBEDECIDED\n\n## #7 Soru 7?\nÖneri: evet \n\n"
+   },
+   "state_pre": null,
+   "views": [
+    {
+     "name": "p1",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 0.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    },
+    {
+     "name": "p4",
+     "running": false,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 0.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    }
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221500_0001\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#2] 2 Soru 2? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#2\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #2 Soru 2?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0003\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#1] 1 Soru 1? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#1\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #1 Soru 1?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0005\",\n    \"project\": \"p2\",\n    \"text\": \"[TOBEDECIDED TBD#9] 9 Soru 9? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#9\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #9 Soru 9?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_0007\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#5] 5 Soru 5? Öneri: evet\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#5\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 1700000200.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #5 Soru 5?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221820_0009\",\n    \"project\": \"p3\",\n    \"text\": \"[TOBEDECIDED TBD#7] 7 Soru 7? Öneri: evet\",\n    \"created_at\": 1700000300.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#7\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 1700000300.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #7 Soru 7?\\nÖneri: evet\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p1\", \"name\": \"p1\", \"how\": \"adopt\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p2\", \"name\": \"\", \"how\": \"ambiguous\", \"sessions\": [\"p2\", \"p2b\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p3\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p4\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"tbd_questions_added\", \"count\": 3}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"tbd_questions_added\", \"count\": 1}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   }
+  },
+  {
+   "name": "outcome_changed",
+   "now": 1700000400.0,
+   "lang": "tr",
+   "docs": {},
+   "state_pre": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  },\n  \"outcome_pending\": {\n    \"start|p1|1700000380\": {\n      \"kind\": \"start\",\n      \"name\": \"p1\",\n      \"project\": \"p1\",\n      \"at\": 1700000380.0,\n      \"sigs\": {}\n    }\n  }\n}",
+   "views": [
+    {
+     "name": "p1",
+     "running": true,
+     "cwd": "",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": false,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 1700000390.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "local",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    }
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221500_0001\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#2] 2 Soru 2? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#2\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #2 Soru 2?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0003\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#1] 1 Soru 1? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#1\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #1 Soru 1?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0005\",\n    \"project\": \"p2\",\n    \"text\": \"[TOBEDECIDED TBD#9] 9 Soru 9? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#9\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #9 Soru 9?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_0007\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#5] 5 Soru 5? Öneri: evet\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#5\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 1700000200.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #5 Soru 5?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221820_0009\",\n    \"project\": \"p3\",\n    \"text\": \"[TOBEDECIDED TBD#7] 7 Soru 7? Öneri: evet\",\n    \"created_at\": 1700000300.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#7\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 1700000300.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #7 Soru 7?\\nÖneri: evet\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p1\", \"name\": \"p1\", \"how\": \"adopt\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p2\", \"name\": \"\", \"how\": \"ambiguous\", \"sessions\": [\"p2\", \"p2b\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p3\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p4\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"tbd_questions_added\", \"count\": 3}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"tbd_questions_added\", \"count\": 1}\n{\"ts\": \"2023-11-14T22:20:00\", \"event\": \"outcome\", \"kind\": \"start\", \"name\": \"p1\", \"result\": \"changed\", \"secs\": 20}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   }
+  },
+  {
+   "name": "outcome_none_notifies_tr",
+   "now": 1700001400.0,
+   "lang": "tr",
+   "docs": {},
+   "state_pre": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  },\n  \"outcome_pending\": {\n    \"start|p3|1700000100\": {\n      \"kind\": \"start\",\n      \"name\": \"p3\",\n      \"project\": \"p3\",\n      \"at\": 1700000100.0,\n      \"sigs\": {}\n    },\n    \"directive|p1|1700001390\": {\n      \"kind\": \"directive\",\n      \"name\": \"p1\",\n      \"at\": 1700001390.0,\n      \"sigs\": {\n        \"p1\": \"x\"\n      }\n    }\n  }\n}",
+   "views": [],
+   "notes": [
+    "[default] p3: 'start' başarılı göründü ama 21 dk'da oturum açılmadı (güven diyaloğu/çökme olabilir)."
+   ],
+   "files": {
+    "state.json": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  },\n  \"outcome_pending\": {\n    \"directive|p1|1700001390\": {\n      \"kind\": \"directive\",\n      \"name\": \"p1\",\n      \"at\": 1700001390.0,\n      \"sigs\": {\n        \"p1\": \"x\"\n      }\n    }\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221500_0001\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#2] 2 Soru 2? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#2\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #2 Soru 2?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0003\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#1] 1 Soru 1? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#1\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #1 Soru 1?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0005\",\n    \"project\": \"p2\",\n    \"text\": \"[TOBEDECIDED TBD#9] 9 Soru 9? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#9\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #9 Soru 9?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_0007\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#5] 5 Soru 5? Öneri: evet\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#5\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 1700000200.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #5 Soru 5?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221820_0009\",\n    \"project\": \"p3\",\n    \"text\": \"[TOBEDECIDED TBD#7] 7 Soru 7? Öneri: evet\",\n    \"created_at\": 1700000300.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#7\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 1700000300.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #7 Soru 7?\\nÖneri: evet\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p1\", \"name\": \"p1\", \"how\": \"adopt\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p2\", \"name\": \"\", \"how\": \"ambiguous\", \"sessions\": [\"p2\", \"p2b\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p3\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p4\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"tbd_questions_added\", \"count\": 3}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"tbd_questions_added\", \"count\": 1}\n{\"ts\": \"2023-11-14T22:20:00\", \"event\": \"outcome\", \"kind\": \"start\", \"name\": \"p1\", \"result\": \"changed\", \"secs\": 20}\n{\"ts\": \"2023-11-14T22:36:40\", \"event\": \"outcome\", \"kind\": \"start\", \"name\": \"p3\", \"result\": \"none\", \"secs\": 1300}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   }
+  },
+  {
+   "name": "outcome_none_notifies_en",
+   "now": 1700002900.0,
+   "lang": "en",
+   "docs": {},
+   "state_pre": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  },\n  \"outcome_pending\": {\n    \"respawn|p4|1700001000\": {\n      \"kind\": \"respawn\",\n      \"name\": \"p4\",\n      \"project\": \"p4\",\n      \"at\": 1700001000.0,\n      \"sigs\": {}\n    }\n  }\n}",
+   "views": [],
+   "notes": [
+    "[default] p4: 'respawn' looked ok but no session appeared in 31 min."
+   ],
+   "files": {
+    "state.json": "{\n  \"owned\": {\n    \"p1\": \"p1\",\n    \"p2\": \"\",\n    \"p3\": \"\",\n    \"p4\": \"\"\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221500_0001\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#2] 2 Soru 2? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#2\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #2 Soru 2?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0003\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#1] 1 Soru 1? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#1\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #1 Soru 1?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221500_0005\",\n    \"project\": \"p2\",\n    \"text\": \"[TOBEDECIDED TBD#9] 9 Soru 9? Öneri: evet\",\n    \"created_at\": 1700000100.0,\n    \"status\": \"answered\",\n    \"answer\": \"(TOBEDECIDED.md'de kapandı)\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 1700000200.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#9\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 1700000100.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #9 Soru 9?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_0007\",\n    \"project\": \"p1\",\n    \"text\": \"[TOBEDECIDED TBD#5] 5 Soru 5? Öneri: evet\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#5\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 1700000200.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #5 Soru 5?\\nÖneri: evet\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221820_0009\",\n    \"project\": \"p3\",\n    \"text\": \"[TOBEDECIDED TBD#7] 7 Soru 7? Öneri: evet\",\n    \"created_at\": 1700000300.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"tbd-file:TBD#7\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 1700000300.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"## #7 Soru 7?\\nÖneri: evet\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p1\", \"name\": \"p1\", \"how\": \"adopt\", \"sessions\": [\"p1\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p2\", \"name\": \"\", \"how\": \"ambiguous\", \"sessions\": [\"p2\", \"p2b\"]}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p3\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"owned\", \"project\": \"p4\", \"name\": \"\", \"how\": \"none\", \"sessions\": []}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"tbd_questions_added\", \"count\": 3}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"tbd_questions_added\", \"count\": 1}\n{\"ts\": \"2023-11-14T22:20:00\", \"event\": \"outcome\", \"kind\": \"start\", \"name\": \"p1\", \"result\": \"changed\", \"secs\": 20}\n{\"ts\": \"2023-11-14T22:36:40\", \"event\": \"outcome\", \"kind\": \"start\", \"name\": \"p3\", \"result\": \"none\", \"secs\": 1300}\n{\"ts\": \"2023-11-14T23:01:40\", \"event\": \"outcome\", \"kind\": \"respawn\", \"name\": \"p4\", \"result\": \"none\", \"secs\": 1900}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   }
+  }
+ ]
+}

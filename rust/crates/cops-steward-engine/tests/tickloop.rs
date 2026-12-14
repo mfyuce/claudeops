@@ -74,6 +74,10 @@ fn first_tick_observe_then_apply_only_when_held_and_act() {
         Some(&mut fx),
     );
     assert_eq!(r.state, "shadow");
+    assert!(
+        !d.join("steward/state.json").exists(),
+        "gölge tick durum yazmaz (ön adımlar koşmaz)"
+    );
     // devir: bayrak rust + kilit
     engine::set_flag(d, "default", Engine::Rust).unwrap();
     owner.sync(&reader, &db, &["default".to_string()], 1700000110.0);
@@ -96,6 +100,11 @@ fn first_tick_observe_then_apply_only_when_held_and_act() {
         "{row:?}"
     );
     assert!(r.results.is_empty());
+    let st = std::fs::read_to_string(d.join("steward/state.json")).unwrap_or_default();
+    assert!(
+        st.contains("\"owned\"") && st.contains("alfa"),
+        "kilit + apply: ön adım `_maintain_owned` koştu: {st}"
+    );
     assert_eq!(
         db.mem_get("default", "first_tick_observe").unwrap(),
         Some(json!(false))
