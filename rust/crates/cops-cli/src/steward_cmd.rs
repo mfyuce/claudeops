@@ -14,6 +14,7 @@
 //! öğeleri dize değil, `ts` dize değil, `event` dize değil...), 1e12'den büyük zaman damgası, 64 MiB'den büyük günlük,
 //! UTF-8 olmayan paketlenmiş persona dosyası.
 
+use crate::steward_cmd_answer as steward_answer;
 use crate::steward_cmd_b as steward_b;
 use crate::steward_cmd_config as steward_config;
 use crate::steward_cmd_e as steward_e;
@@ -68,6 +69,8 @@ pub enum StewardArgs {
     Toggle(bool),
     /// `idea TEXT` (YAZAR: `ideas.json`).
     Idea(String),
+    /// `fix-answered-by ID... [--to X]` (YAZAR: `questions.json` `answered_by`).
+    FixAnsweredBy(steward_answer::FixArgs),
     /// `owned [show|set P S|clear P]` (set/clear YAZAR: `state.json` `owned`).
     Owned(steward_owned::OwnedArgs),
     /// `import [--phase P] [--cadence N]` (YAZAR: roster'dan toplu kayıt).
@@ -162,6 +165,9 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
         ["on"] => Some(StewardArgs::Toggle(true)),
         ["off"] => Some(StewardArgs::Toggle(false)),
+        ["fix-answered-by", rest @ ..] => {
+            steward_answer::parse_fix(rest).map(StewardArgs::FixAnsweredBy)
+        }
         ["idea", text] => Some(StewardArgs::Idea((*text).to_string())),
         ["owned", rest @ ..] => steward_owned::parse(rest).map(StewardArgs::Owned),
         ["import", rest @ ..] => steward_import::parse(rest).map(StewardArgs::Import),
@@ -479,6 +485,9 @@ pub fn run_sid(
         StewardArgs::Import(a) => return other(steward_import::run(claudeops_dir, sid, a, now)),
         StewardArgs::Owned(o) => return other(steward_owned::run(claudeops_dir, sid, o, now)),
         StewardArgs::Idea(t) => return other(steward_idea::run(claudeops_dir, sid, t)),
+        StewardArgs::FixAnsweredBy(f) => {
+            return other(steward_answer::run_fix(claudeops_dir, sid, f))
+        }
         StewardArgs::Toggle(on) => return other(steward_toggle::run(claudeops_dir, sid, *on, now)),
         StewardArgs::Drop(n) => {
             return other(steward_set::drop_project(claudeops_dir, sid, n, now))
@@ -553,6 +562,7 @@ fn run_a(
         | StewardArgs::Drop(_)
         | StewardArgs::Toggle(_)
         | StewardArgs::Idea(_)
+        | StewardArgs::FixAnsweredBy(_)
         | StewardArgs::Owned(_)
         | StewardArgs::Import(_)
         | StewardArgs::Config { .. } => Err("dilim B"),

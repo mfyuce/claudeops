@@ -194,7 +194,11 @@ mod tests {
         assert!(in_claude_session(&e(&[("COPS_NAME", "x")]), &[], p));
         assert!(!in_claude_session(&e(&[("COPS_NAME", "")]), &[], p));
         assert!(in_claude_session(&e(&[("CLAUDECODE", "1")]), &[], p));
-        assert!(in_claude_session(&e(&[("CLAUDE_CODE_ENTRYPOINT", "")]), &[], p));
+        assert!(in_claude_session(
+            &e(&[("CLAUDE_CODE_ENTRYPOINT", "")]),
+            &[],
+            p
+        ));
         assert!(!in_claude_session(&e(&[("CLAUDE_CODEX", "1")]), &[], p));
     }
 
@@ -225,7 +229,10 @@ mod tests {
     fn fix_parse() {
         assert_eq!(
             parse_fix(&["q1", "q2"]),
-            Some(FixArgs { ids: vec!["q1".into(), "q2".into()], to: "cops".into() })
+            Some(FixArgs {
+                ids: vec!["q1".into(), "q2".into()],
+                to: "cops".into()
+            })
         );
         assert_eq!(parse_fix(&["q1", "--to", "brain"]).unwrap().to, "brain");
         assert_eq!(parse_fix(&["--to", "brain", "q1"]).unwrap().ids, vec!["q1"]);
