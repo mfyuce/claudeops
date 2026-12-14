@@ -1,0 +1,152 @@
+//! CLI-2 `steward [-s SID] set NAME ...` yerel kol: Rust <-> Python PARİTE (stdout, çıkış kodu, `projects.json` ve
+//! `project_set` günlük satırı; zaman damgaları maskelenir). Geçici CLAUDEOPS_DIR.
+mod common;
+use common::{bin, py_cops, same, Sandbox};
+use std::fs;
+
+const ROSTER: &str = "reg\t/tmp\tsonnet\tclaude\n";
+const SETTINGS: &str = r#"{"steward_ids":["iso"],"stewards":{"iso":{"label":"i"}}}"#;
+const PROJECTS: &str = r#"{
+  "reg": {"name": "reg", "phase": "planned", "kind": "software", "goal": "g", "priority": 3, "cadence_minutes": 240,
+          "notes": "eski", "model": "", "effort": "", "last_visit": 0.0, "last_directive": "", "visits": 2,
+          "created_at": 1.0, "updated_at": 2.0, "host": "", "review_where": "", "local_path": "", "only_task": false, "ekstra": 1},
+  "paus": {"name": "paus", "phase": "paused", "created_at": 1.0, "updated_at": 2.0},
+  "uzak": {"name": "uzak", "phase": "planned", "host": "yuhem", "created_at": 1.0, "updated_at": 2.0}
+}"#;
+
+fn seed(sb: &Sandbox, state: Option<&str>) {
+    let d = sb.state();
+    let _ = fs::remove_dir_all(d.join("steward"));
+    fs::create_dir_all(d.join("steward/stewards/iso")).unwrap();
+    fs::write(d.join("settings.json"), SETTINGS).unwrap();
+    fs::write(d.join("roster.tsv"), ROSTER).unwrap();
+    fs::write(d.join("steward/projects.json"), PROJECTS).unwrap();
+    fs::write(
+        d.join("steward/stewards/iso/projects.json"),
+        r#"{"onlyiso":{"name":"onlyiso"}}"#,
+    )
+    .unwrap();
+    if let Some(s) = state {
+        fs::write(d.join("steward/state.json"), s).unwrap();
+    }
+}
+
+/// `updated_at`/`ts` maskeli (sayı biçimi/anahtar sırası korunur).
+fn mask(s: &str) -> String {
+    let re = |l: &str| -> String {
+        let mut out = String::new();
+        let mut rest = l;
+        while let Some(i) = rest.find("\"updated_at\": ") {
+            let (a, b) = rest.split_at(i + 14);
+            out.push_str(a);
+            let end = b.find([',', '}', '\n']).unwrap_or(b.len());
+            let v: f64 = b[..end].trim().parse().unwrap_or(0.0);
+            out.push_str(if v == 2.0 { "2.0" } else { "#" });
+            rest = &b[end..];
+        }
+        out.push_str(rest);
+        out
+    };
+    re(s)
+}
+
+fn files(sb: &Sandbox) -> (String, String, String) {
+    let d = sb.state().join("steward");
+    let rd = |p: std::path::PathBuf| fs::read_to_string(p).unwrap_or_default();
+    let log = rd(d.join("log.jsonl"))
+        .lines()
+        .map(|l| {
+            l.find("\"event\"")
+                .map_or(l.to_string(), |i| l[i..].to_string())
+        })
+        .collect::<Vec<_>>()
+        .join("\n");
+    (
+        mask(&rd(d.join("projects.json"))),
+        log,
+        mask(&rd(d.join("stewards/iso/projects.json"))),
+    )
+}
+
+fn case(state: Option<&str>, args: &[&str], expect_rust: bool) {
+    let sb = Sandbox::new();
+    let mut a = vec!["steward"];
+    a.extend_from_slice(args);
+    seed(&sb, state);
+    let py = sb.run(&py_cops(), &a);
+    let py_files = files(&sb);
+    seed(&sb, state);
+    let before = files(&sb);
+    let mut c = sb.cmd(&bin());
+    c.env("COPS_PY", "/yok/cops").args(&a);
+    let rs = c.output().unwrap();
+    if expect_rust {
+        let (po, ro) = (
+            mask(&String::from_utf8_lossy(&py.stdout)),
+            mask(&String::from_utf8_lossy(&rs.stdout)),
+        );
+        assert_eq!(po, ro, "stdout {args:?}");
+        assert_eq!(py.status.code(), rs.status.code(), "çıkış {args:?}");
+        assert_eq!(py_files, files(&sb), "dosyalar {args:?}");
+    } else {
+        assert_eq!(rs.status.code(), Some(125), "{args:?} devredilmeliydi");
+        assert_eq!(before, files(&sb), "devir yazmamalı {args:?}");
+        let _ = same;
+    }
+}
+
+#[test]
+fn set_parity() {
+    for args in [
+        &["set", "reg", "--goal", "yeni amaç"][..],
+        &["set", "reg", "--phase", "paused", "--kind", "book"],
+        &["set", "reg", "--priority", "9", "--cadence", "0"],
+        &["set", "reg", "--priority", "0", "--cadence", "15"],
+        &["set", "reg", "--note", "satır1\nşş 'x' \"y\" \\"],
+        &[
+            "set",
+            "reg",
+            "--model",
+            "opus",
+            "--effort",
+            "high",
+            "--only-task",
+            "on",
+        ],
+        &["set", "reg", "--only-task", "off"],
+        &["set", "reg"],
+        &["set", "reg", "--goal", ""],
+        &["set", "uzak", "--goal", "u"],
+        &["set", "paus", "--note", "n"],
+        &["set", "paus", "--phase", "idea"],
+        &["-s", "iso", "set", "onlyiso", "--goal", "i"],
+    ] {
+        case(None, args, true);
+    }
+    case(
+        Some(r#"{"no_work_paused":{"other":1}}"#),
+        &["set", "reg", "--phase", "done"],
+        true,
+    );
+}
+
+#[test]
+fn set_delegated() {
+    // yeni proje, başka kimlikteki ad, devredilen seçenekler, argparse yorumları, kayıt temizliği gerektiren faz
+    case(None, &["set", "yeni", "--goal", "x"], false);
+    case(None, &["set", "onlyiso", "--goal", "x"], false);
+    case(None, &["set", "reg", "--host", "yuhem"], false);
+    case(None, &["set", "reg", "--append-note", "x"], false);
+    case(None, &["set", "reg", "--force"], false);
+    case(None, &["set", "reg", "--goal", "-x"], false);
+    case(None, &["set", "reg", "--phase", "bogus"], false);
+    case(None, &["set", "reg", "--priority", "abc"], false);
+    case(None, &["set", "reg", "--pri", "2"], false);
+    case(None, &["set", "reg", "--goal", "a", "--goal", "b"], false);
+    case(None, &["set", "paus", "--phase", "planned"], false);
+    case(
+        Some(r#"{"no_work_paused":{"reg":1}}"#),
+        &["set", "reg", "--phase", "done"],
+        false,
+    );
+}

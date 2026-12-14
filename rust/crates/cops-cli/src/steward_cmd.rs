@@ -21,6 +21,7 @@ use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
 use crate::steward_cmd_jobs as steward_jobs;
 use crate::steward_cmd_quota as steward_quota;
+use crate::steward_cmd_set as steward_set;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -55,6 +56,8 @@ pub enum StewardArgs {
         key: String,
         value: Option<String>,
     },
+    /// `set NAME [--alan DEĞER]...` (YAZAR: mevcut projenin `projects.json` kaydı).
+    Set(steward_set::SetArgs),
     /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
     QuotaWrite(steward_quota::QuotaWrite),
     /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L] [--save]`.
@@ -142,6 +145,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             key: (*k).to_string(),
             value: Some((*v).to_string()),
         }),
+        ["set", rest @ ..] => steward_set::parse(rest).map(StewardArgs::Set),
         ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
@@ -452,6 +456,7 @@ pub fn run_sid(
                 now,
             ));
         }
+        StewardArgs::Set(a) => return other(steward_set::run(claudeops_dir, sid, a, now)),
         StewardArgs::QuotaWrite(w) => {
             return other(steward_quota::run(claudeops_dir, w, now).map(|t| (t, 0)))
         }
@@ -517,6 +522,7 @@ fn run_a(
         | StewardArgs::Cards { .. }
         | StewardArgs::QuotaStatus
         | StewardArgs::QuotaWrite(_)
+        | StewardArgs::Set(_)
         | StewardArgs::Config { .. } => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),

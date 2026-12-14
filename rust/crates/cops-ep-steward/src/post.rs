@@ -1641,7 +1641,7 @@ fn expanduser_with(path: &str, home: Option<String>) -> Option<String> {
 
 /// `load_projects` + `dataclasses.asdict(Project)`: bilinmeyen alanlar düşer, eksikler varsayılan olur, `phase`/`host`/`only_task`
 /// düzelir; anahtar sırası veri sınıfınınki. `None` = Python'un farklı yazabileceği tür (dize olmayan faz/host gibi).
-fn normalize_project(name: &str, rec: &Map) -> Option<Map> {
+pub fn normalize_project(name: &str, rec: &Map) -> Option<Map> {
     const PHASES: [&str; 5] = ["idea", "planning", "planned", "paused", "done"];
     let mut out = Map::new();
     let get = |k: &str, d: Json| rec.get(k).cloned().unwrap_or(d);
