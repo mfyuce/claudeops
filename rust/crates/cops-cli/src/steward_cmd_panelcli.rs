@@ -38,6 +38,27 @@ pub enum PanelCmd {
     Tour {
         port: u16,
     },
+    /// `skip NAME` / `handover NAME` (`handover` = true).
+    SkipHandover {
+        handover: bool,
+        name: String,
+        reason: String,
+        port: u16,
+    },
+    Restart {
+        name: String,
+        text: String,
+        model: String,
+        effort: String,
+        reason: String,
+        force: bool,
+        port: u16,
+    },
+    /// `brain start|stop`.
+    Brain {
+        action: String,
+        port: u16,
+    },
 }
 
 fn port_of(v: &str) -> Option<u16> {
@@ -57,7 +78,14 @@ fn scan(
 ) -> Option<Parsed> {
     let (mut vals, mut fl, mut pos): Parsed = (Vec::new(), Vec::new(), Vec::new());
     let mut rest = args;
+    let mut gap = false; // argparse: konumsallar bitişik değilse ikincisi "unrecognized" olur
     while let Some((a, tail)) = rest.split_first() {
+        if !a.starts_with('-') && !value_opts.contains(a) && !pos.is_empty() && gap {
+            return None;
+        }
+        if (value_opts.contains(a) || flags.contains(a)) && !pos.is_empty() {
+            gap = true;
+        }
         if value_opts.contains(a) {
             let (v, tail) = tail.split_first()?;
             if v.starts_with('-') || (!repeat.contains(a) && vals.iter().any(|(k, _)| k == a)) {
@@ -142,6 +170,52 @@ pub fn parse(args: &[&str]) -> Option<PanelCmd> {
                 status: !f.is_empty(),
                 keep: val(&v, &["--keep"]).unwrap_or_default(),
                 only: val(&v, &["--only"]).unwrap_or_default(),
+                port: match val(&v, &["--port"]) {
+                    Some(p) => port_of(&p)?,
+                    None => DEFAULT_PORT,
+                },
+            })
+        }
+        "skip" | "handover" => {
+            let (v, _, pos) = scan(rest, &["--reason", "--port"], &[], &[], 1)?;
+            Some(PanelCmd::SkipHandover {
+                handover: *cmd == "handover",
+                name: pos.into_iter().next()?,
+                reason: val(&v, &["--reason"]).unwrap_or_default(),
+                port: match val(&v, &["--port"]) {
+                    Some(p) => port_of(&p)?,
+                    None => DEFAULT_PORT,
+                },
+            })
+        }
+        "restart" => {
+            let (v, f, pos) = scan(
+                rest,
+                &["--model", "--effort", "--reason", "--port"],
+                &[],
+                &["--force"],
+                2,
+            )?;
+            let mut it = pos.into_iter();
+            Some(PanelCmd::Restart {
+                name: it.next()?,
+                text: it.next().unwrap_or_default(),
+                model: val(&v, &["--model"]).unwrap_or_default(),
+                effort: val(&v, &["--effort"]).unwrap_or_default(),
+                reason: val(&v, &["--reason"]).unwrap_or_default(),
+                force: !f.is_empty(),
+                port: match val(&v, &["--port"]) {
+                    Some(p) => port_of(&p)?,
+                    None => DEFAULT_PORT,
+                },
+            })
+        }
+        "brain" => {
+            let (v, _, pos) = scan(rest, &["--port"], &[], &[], 1)?;
+            let action = pos.into_iter().next()?;
+            matches!(action.as_str(), "start" | "stop").then_some(())?;
+            Some(PanelCmd::Brain {
+                action,
                 port: match val(&v, &["--port"]) {
                     Some(p) => port_of(&p)?,
                     None => DEFAULT_PORT,
@@ -414,6 +488,78 @@ pub fn run(
             };
             Ok((format!("✓ kapatma başladı{tail}; ilerleme: py/cops steward shutdown --status (tick başına bir adım)\n"), 0))
         }
+        PanelCmd::SkipHandover {
+            handover,
+            name,
+            reason,
+            port,
+        } => {
+            let body = obj(vec![
+                ("name", Json::Str(name.clone())),
+                (
+                    "reason",
+                    Json::Str(if reason.is_empty() {
+                        "cli".into()
+                    } else {
+                        reason.clone()
+                    }),
+                ),
+            ]);
+            let path = if *handover {
+                "/api/steward/handover"
+            } else {
+                "/api/steward/skip"
+            };
+            let res = post(*port, path, body, sid, token_file, token_display)?;
+            Ok((format!("{}\n", res.to_indented()), i32::from(!ok_of(&res))))
+        }
+        PanelCmd::Restart {
+            name,
+            text,
+            model,
+            effort,
+            reason,
+            force,
+            port,
+        } => {
+            let mut pairs = vec![
+                ("name", Json::Str(name.clone())),
+                ("text", Json::Str(text.clone())),
+                ("model", Json::Str(model.clone())),
+                ("effort", Json::Str(effort.clone())),
+                (
+                    "reason",
+                    Json::Str(if reason.is_empty() {
+                        "cli".into()
+                    } else {
+                        reason.clone()
+                    }),
+                ),
+            ];
+            if *force {
+                pairs.push(("force", Json::Bool(true)));
+            }
+            let res = post(
+                *port,
+                "/api/steward/restart",
+                obj(pairs),
+                sid,
+                token_file,
+                token_display,
+            )?;
+            Ok((format!("{}\n", res.to_indented()), i32::from(!ok_of(&res))))
+        }
+        PanelCmd::Brain { action, port } => {
+            let res = post(
+                *port,
+                "/api/steward/brain",
+                obj(vec![("action", Json::Str(action.clone()))]),
+                sid,
+                token_file,
+                token_display,
+            )?;
+            Ok((format!("{}\n", res.to_indented()), i32::from(!ok_of(&res))))
+        }
         PanelCmd::Tick { port } | PanelCmd::Tour { port } => {
             let path = if matches!(c, PanelCmd::Tick { .. }) {
                 "/api/steward/tick"
@@ -477,6 +623,12 @@ mod tests {
             &["tick", "--port", "0"],
             &["tour", "--port", "99999"],
             &["tour", "x"],
+            &["skip"],
+            &["restart", "a", "b", "--force", "c"],
+            &["restart", "a", "--model=x"],
+            &["brain", "status"],
+            &["brain", "start", "stop"],
+            &["brain"],
         ] {
             assert_eq!(parse(bad), None, "{bad:?}");
         }
