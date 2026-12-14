@@ -214,7 +214,9 @@ fn real_binary_snapshot_save() {
     );
     for s in last["sessions"].as_array().unwrap() {
         // serde_json anahtarları sıralı verir (kayıt sırası bayt paritesi `parity_save`te sınanır): burada yalnız küme
-        let keys: Vec<&str> = s.as_object().unwrap().keys().map(String::as_str).collect();
+        // `--workspace` derlemesinde serde_json `preserve_order` copsd'ye de yayilir (docs/rs-b0.md R1): sirayi degil kumeyi sinariz
+        let mut keys: Vec<&str> = s.as_object().unwrap().keys().map(String::as_str).collect();
+        keys.sort_unstable();
         assert_eq!(
             keys,
             ["cli", "cwd", "effort", "model", "name", "permission_mode"],
