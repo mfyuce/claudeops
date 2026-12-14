@@ -1,0 +1,15 @@
+[package]
+name = "cops-review-run"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# C9 (docs/rs-c9.md) reviewer koşucusu. D1 dilimi: argv kurucuları + ortam (saf). Süreç/dosya/ağ YOK; dış dünya kancalarla gelir.
+# `cops-steward-core`a BAĞLANMAZ (docs/rs-c9.md §4).
+[dependencies]
+cops-review-core = { path = "../cops-review-core" }
+cops-providers = { path = "../cops-providers" }
+
+[dev-dependencies]
+serde_json = "1"
+tempfile = "3"

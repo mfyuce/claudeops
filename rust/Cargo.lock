@@ -690,6 +690,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-review-run"
+version = "0.1.0"
+dependencies = [
+ "cops-providers",
+ "cops-review-core",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-state"
 version = "0.1.0"
 dependencies = [

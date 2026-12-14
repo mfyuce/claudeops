@@ -242,6 +242,8 @@ Her dilimde kapı: `cargo fmt -p`, `clippy -D warnings`, `cargo test -p cops-rev
 - Vektör: ~180. Anahtar sızıntı testi: `UCLI_API_KEY`/`ANTHROPIC_API_KEY` değeri argv'de YOK, yalnız ortamda (Python ile aynı).
 - Risk: düşük. `supports_flag` Python'da `--help` önbelleği; Rust'ta kanca. `build_review_prompt` dil/mercek vektörleri `cops-review-core`ta zaten var.
 
+- **D1 SONUÇ (15 Ara, rs-prov):** `rust/crates/cops-review-run` (`argv`, `job`, `verify`, `secret`), 408 Python kehanetli vektör (`parity/argv_golden.py` -> `fixtures/argv.json` -> `tests/argv_parity.rs`; `run_job` vektörleri `_execute` yakalayıcısıyla gerçek argv/ortam, 180 adet) + anahtar sızıntı + Sync + crc32/realpath testleri. `ucli_budget` Rust'ta saf işlev; ek olarak `plan_job_argv` (mod başına argv + ortam eki; agy HOME yolu hesaplanır, dizin/dosya KURULMAZ, D4'e kalır). Kancalar: `UcliProbe` (supports_flag + reasoning_effort), `AgyEffort`, `JobHost` (hepsi `Sync`). Bilinçli farklar: `verify_argv`/`run_job` anahtarı çözülmüş `Secret` olarak alır (dosya/ayar okuma D4); uzak (rdrv) kol ve `agy_home`/`_ensure_claude_trust` yan etkileri kapsam dışı; `verify_agy_slot` yalnız mutlak yol vektörlü (Python `realpath("")` süreç cwd'sine bağlı).
+
 ### D2: yuvalar + `evren_scale` (saf + ağ kancası)
 
 - Kapsam: `SlotTable` (`_take_slot`, `_release_slot`, `active_slots`, `busy_keys`, `_key_mode`, `_evren_model_slug`, adopt yolundaki
