@@ -1,7 +1,7 @@
 //! C8d dilim 6: [`Effects`] gerçek uygulaması (`RealEffects`). Bağlanan: kimlik deposu (soru/fikir/proje/state/iş sayacı, [`StoreWriter`]),
 //! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C5b/C5c start/stop + `give_directive`; dilim 24-28 bağları: `with_local`/`with_gate`/`with_remote`/`with_tour`, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
 //! başarısız, kapılar reddeder, sorgular "yok/boş" der; her biri [`UNBOUND`] listesinde. Anahtar KAPALI: canlı çağıran yok.
-use crate::apply::{AnswerQ, Effects, QuestionRec, QuestionReq, SentMark};
+use crate::apply::{AnswerQ, DirectiveReq, Effects, QuestionRec, QuestionReq, SentMark};
 use crate::jobport::{self, JobSubmit, KindsCache, Varaka};
 use crate::ntfy;
 use crate::storewrite::{py_str, StoreWriter};
@@ -13,8 +13,11 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+mod directive;
+pub use directive::DirectivePorts;
+
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
-pub const UNBOUND: &[&str] = &["give_directive"];
+pub const UNBOUND: &[&str] = &[];
 
 const ANSWER_FAIL_ALERT: i64 = 3;
 const PERSIST_NOTIFY_SECONDS: f64 = 1800.0;
@@ -55,6 +58,8 @@ pub struct RealEffects {
     remote: Option<Box<dyn crate::remotesess::RemoteIo>>,
     /// beyin turu bağı (dilim 28; beyin açma/durdurma C5b/C5c: yoksa tur/yeniden açma RED)
     tour: Option<Box<dyn crate::tourrun::TourPorts>>,
+    /// `_give_directive` yerel kol bağı (dilim 29; spawn C5b/C5c: yoksa RED)
+    dports: Option<Box<dyn DirectivePorts>>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -102,7 +107,14 @@ impl RealEffects {
             gate: None,
             remote: None,
             tour: None,
+            dports: None,
         }
+    }
+
+    /// `_give_directive` bağı (oturum çözümü/başlatma/durdurma kapıları).
+    pub fn with_directive(mut self, d: Box<dyn DirectivePorts>) -> RealEffects {
+        self.dports = Some(d);
+        self
     }
 
     /// Beyin turu bağı (`brain_start`/zenginleştirme/durdurma portları).
@@ -825,8 +837,8 @@ impl Effects for RealEffects {
     fn mark_after_send(&mut self, mark: &SentMark, kind: &str, ident: &str) {
         self.mark(mark, kind, ident, 2);
     }
-    fn give_directive(&mut self, _req: &crate::apply::DirectiveReq) -> Value {
-        unbound("give_directive")
+    fn give_directive(&mut self, req: &DirectiveReq) -> Value {
+        self.give_directive_impl(req)
     }
     fn job_mark_attempt(&mut self, jid: &Value, svc: &str) -> i64 {
         self.w.job_mark_attempt(jid, svc).unwrap_or(0)

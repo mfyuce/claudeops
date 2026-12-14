@@ -1,0 +1,972 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "labels.json": ""
+ },
+ "cases": [
+  {
+   "name": "send_full_preamble",
+   "now": 1700000000.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1700.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 4218
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nAmaç: hedef\n\nyap\n\nDeğnekçi protokolü (yanıtının SONUNDA, her biri ayrı satır, gerektiğinde):\n- bana sormadan ilerleyemeyeceğin bir karar varsa: `STEWARD-ASK: <soru>`. Soru TEK BAŞINA anlaşılır olsun: kısaltma/kimlik (R8, §55, D2-D6, STR-19) yazacaksan yanında ne olduğunu söyle; neyi, neden sorduğunu, seçenekleri ve her birinin sonucunu, önerini ('öneri: ...') yaz; bağlamı hatırlamadığımı varsay. Birkaç cümle olabilir, tek satırda\n- işleyiş sorusu (ne zaman açılsın, hangi modelle, devir notuyla mı): `STEWARD-ROUTINE: <soru>`; bunu değnekçi beyni cevaplar, sana değil bana sorma. YALNIZ gerçek bir soru için ve soru işaretiyle bitir; 'bekliyorum', 'bitti', 'yeni soru yok' gibi durum cümlesi için KULLANMA\n- aklına bu projeyle ilgisiz yeni bir fikir gelirse: `STEWARD-IDEA: <fikir>`\n- (opsiyonel) uzun soruyu açıklamak için `STEWARD-ASK:` satırının hemen altına `STEWARD-DETAIL: <Markdown: Durum, Seçenekler ve sonuçları, Öneri>` (alt satırlar madde işaretiyle sürebilir, boş satır keser); panelde 'Detay' düğmesi olur\n- cevabının sonunda sıradaki işini bildir: `STEWARD-NEXT: <iş>` ya da sahipsiz iş kalmadıysa `STEWARD-NEXT: yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir). Bir koşunun bitişini bekliyorsan oluşacak işaret dosyasının (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) proje klasörüne göreli yolunu parantezle yaz, ör. `STEWARD-NEXT: eğitim bitince (logs/train.done) değerlendirme`; dosya oluşunca değnekçi fark eder\n- paylaşımlı servise (varaka) iş göndermek istiyorsan, istek dosyasını projede hazırla ve: `STEWARD-JOB: <iş türü> <dosya yolu> [kısa açıklama]`; değnekçi beyni işi kuyruğa gönderir, sonucu sana iletilir; sahibe 'devam de' deme. HIZLI YOL (beyin turu beklemeden, saniyeler içinde gider): sql_readonly için `STEWARD-JOB: sql_readonly SELECT ...`, embed/import_registry/import_shamela için parametreleri JSON olarak yaz `STEWARD-JOB: embed {\"kaynak\": \"x\"} <dosya>`; serbest metin yazarsan beyin yorumlar (daha yavaş). İş numarası (iş kuyruğa girdi bildirimi) gelmeden 'varaka yanıtını bekliyorum' diye DURMA: numara yoksa `STEWARD-BLOCKED: iş gönderilmedi: <neden>` yaz\n- teknik olarak takıldın, düşündün, çözemedin: `STEWARD-BLOCKED: <nerede takıldın>` (bunu beyin cevaplar; beyin 4 saatte çözemezse bana düşer; 'bekliyorum/bitti' durum bildirimi için KULLANMA: açık TODO'n varsa onu yürüt, bana bağlı her TBD için ayrı bir `STEWARD-ASK:` yaz)\nKurallar: commit, push, merge, build ve deploy için KALICI izin var (sahip, 2026-10-27): sorma, testler geçerse yap ve bildir; tüm remote'lara push et. Force-push, silme, harcama, parola/token/yetki ve paket kurulumu (apt/sudo) yine bana aittir. İçerik/yazar kararlarında (metin, üslup, künye, kimlik, kavram tercihi) öneriyi KENDİN UYGULAMA: TOBEDECIDED.md'ye yaz ve tek başına anlaşılır bir `STEWARD-ASK:` aç. Sıra/öncelik ('hangisinden başlayayım', 'hangi sırayla') bana da beyne de SORULMAZ; sırayı kendin belirle, gerekçeni bir cümleyle yaz ve ilerle. cevaplarım kısadır ('ikisi de', 'sıradan git', 'sen devam') ve KALICI kuraldır; aynı konuyu yeniden sorma. Cevap yetmiyorsa makul bir varsayılanla ilerle (yalnız teknik konularda), varsayımını TOBEDECIDED.md'ye yaz. Aşağıdaki 'Önceki cevaplarım' listesi sana verdiğim kararlardır, onlara uy.\nTODO/TBD kuralı: sahibin kararı, girdisi, erişimi ya da dış birimden gelecek bir şey BEKLEYEN madde TODO.md'ye YAZILMAZ; TOBEDECIDED.md'ye kısa, tek cevapla kapanır soru (seçenekler + öneri) olarak yazılır. TODO.md yalnız sahipsiz, şimdi yapılabilir iştir: 'SAHİPTE', 'sahip bekliyor', 'DIŞ GİRDİ BEKLİYOR' gibi etiketli TODO maddesi bırakma, görürsen TBD'ye taşı.\nHafıza dosyaları (`memory/`): `-prv` YALNIZ repo PUBLIC ise ya da proje 'ileride public olacak' diye işaretliyse gerekir (o zaman `memory/` ana repoya GİRMEZ: `.git/info/exclude`; kopya `-prv`'ye yalnız AÇIK yolla `git add`, `add -A` yok; `-prv`'yi claudeops hafıza aracı kurar, kendin kurma). Repo ZATEN PRIVATE ise (şirket remote'u dahil) hafıza o repoda kalabilir, dokunma; şirket reposuna hafıza yazma. Görünürlük: `gh repo view --json visibility` / `glab repo view`.\n\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000000.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1700.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000000.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 1,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "send_compact_same_life",
+   "now": 1700000010.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1700.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 128
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nyap\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000010.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1700.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000010.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 2,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000010.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "new_life_full_again",
+   "now": 1700000020.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 4218
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nAmaç: hedef\n\nyap\n\nDeğnekçi protokolü (yanıtının SONUNDA, her biri ayrı satır, gerektiğinde):\n- bana sormadan ilerleyemeyeceğin bir karar varsa: `STEWARD-ASK: <soru>`. Soru TEK BAŞINA anlaşılır olsun: kısaltma/kimlik (R8, §55, D2-D6, STR-19) yazacaksan yanında ne olduğunu söyle; neyi, neden sorduğunu, seçenekleri ve her birinin sonucunu, önerini ('öneri: ...') yaz; bağlamı hatırlamadığımı varsay. Birkaç cümle olabilir, tek satırda\n- işleyiş sorusu (ne zaman açılsın, hangi modelle, devir notuyla mı): `STEWARD-ROUTINE: <soru>`; bunu değnekçi beyni cevaplar, sana değil bana sorma. YALNIZ gerçek bir soru için ve soru işaretiyle bitir; 'bekliyorum', 'bitti', 'yeni soru yok' gibi durum cümlesi için KULLANMA\n- aklına bu projeyle ilgisiz yeni bir fikir gelirse: `STEWARD-IDEA: <fikir>`\n- (opsiyonel) uzun soruyu açıklamak için `STEWARD-ASK:` satırının hemen altına `STEWARD-DETAIL: <Markdown: Durum, Seçenekler ve sonuçları, Öneri>` (alt satırlar madde işaretiyle sürebilir, boş satır keser); panelde 'Detay' düğmesi olur\n- cevabının sonunda sıradaki işini bildir: `STEWARD-NEXT: <iş>` ya da sahipsiz iş kalmadıysa `STEWARD-NEXT: yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir). Bir koşunun bitişini bekliyorsan oluşacak işaret dosyasının (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) proje klasörüne göreli yolunu parantezle yaz, ör. `STEWARD-NEXT: eğitim bitince (logs/train.done) değerlendirme`; dosya oluşunca değnekçi fark eder\n- paylaşımlı servise (varaka) iş göndermek istiyorsan, istek dosyasını projede hazırla ve: `STEWARD-JOB: <iş türü> <dosya yolu> [kısa açıklama]`; değnekçi beyni işi kuyruğa gönderir, sonucu sana iletilir; sahibe 'devam de' deme. HIZLI YOL (beyin turu beklemeden, saniyeler içinde gider): sql_readonly için `STEWARD-JOB: sql_readonly SELECT ...`, embed/import_registry/import_shamela için parametreleri JSON olarak yaz `STEWARD-JOB: embed {\"kaynak\": \"x\"} <dosya>`; serbest metin yazarsan beyin yorumlar (daha yavaş). İş numarası (iş kuyruğa girdi bildirimi) gelmeden 'varaka yanıtını bekliyorum' diye DURMA: numara yoksa `STEWARD-BLOCKED: iş gönderilmedi: <neden>` yaz\n- teknik olarak takıldın, düşündün, çözemedin: `STEWARD-BLOCKED: <nerede takıldın>` (bunu beyin cevaplar; beyin 4 saatte çözemezse bana düşer; 'bekliyorum/bitti' durum bildirimi için KULLANMA: açık TODO'n varsa onu yürüt, bana bağlı her TBD için ayrı bir `STEWARD-ASK:` yaz)\nKurallar: commit, push, merge, build ve deploy için KALICI izin var (sahip, 2026-10-27): sorma, testler geçerse yap ve bildir; tüm remote'lara push et. Force-push, silme, harcama, parola/token/yetki ve paket kurulumu (apt/sudo) yine bana aittir. İçerik/yazar kararlarında (metin, üslup, künye, kimlik, kavram tercihi) öneriyi KENDİN UYGULAMA: TOBEDECIDED.md'ye yaz ve tek başına anlaşılır bir `STEWARD-ASK:` aç. Sıra/öncelik ('hangisinden başlayayım', 'hangi sırayla') bana da beyne de SORULMAZ; sırayı kendin belirle, gerekçeni bir cümleyle yaz ve ilerle. cevaplarım kısadır ('ikisi de', 'sıradan git', 'sen devam') ve KALICI kuraldır; aynı konuyu yeniden sorma. Cevap yetmiyorsa makul bir varsayılanla ilerle (yalnız teknik konularda), varsayımını TOBEDECIDED.md'ye yaz. Aşağıdaki 'Önceki cevaplarım' listesi sana verdiğim kararlardır, onlara uy.\nTODO/TBD kuralı: sahibin kararı, girdisi, erişimi ya da dış birimden gelecek bir şey BEKLEYEN madde TODO.md'ye YAZILMAZ; TOBEDECIDED.md'ye kısa, tek cevapla kapanır soru (seçenekler + öneri) olarak yazılır. TODO.md yalnız sahipsiz, şimdi yapılabilir iştir: 'SAHİPTE', 'sahip bekliyor', 'DIŞ GİRDİ BEKLİYOR' gibi etiketli TODO maddesi bırakma, görürsen TBD'ye taşı.\nHafıza dosyaları (`memory/`): `-prv` YALNIZ repo PUBLIC ise ya da proje 'ileride public olacak' diye işaretliyse gerekir (o zaman `memory/` ana repoya GİRMEZ: `.git/info/exclude`; kopya `-prv`'ye yalnız AÇIK yolla `git add`, `add -A` yok; `-prv`'yi claudeops hafıza aracı kurar, kendin kurma). Repo ZATEN PRIVATE ise (şirket remote'u dahil) hafıza o repoda kalabilir, dokunma; şirket reposuna hafıza yazma. Görünürlük: `gh repo view --json visibility` / `glab repo view`.\n\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000020.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000020.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 3,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000020.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "answer_and_more_delivered",
+   "now": 1700000030.0,
+   "text": "yap",
+   "reason": "answer",
+   "answer": "q20231114_221320_0001",
+   "more": [
+    "q20231114_221320_0003"
+   ],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 215
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nSorduğun soru: Soru bir?\n\nCevabım: evet yap\n\nSorduğun soru: Soru iki?\n\nCevabım: tamam\n\nyap\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000030.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000030.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 4,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000030.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "answer_already_marked_resend_is_new_directive",
+   "now": 1700000035.0,
+   "text": "yap",
+   "reason": "",
+   "answer": "q20231114_221320_0001",
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 173
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nSorduğun soru: Soru bir?\n\nCevabım: evet yap\n\nyap\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000035.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000035.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 5,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "send_fails",
+   "now": 1700000040.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "send_ok": false
+   },
+   "dlg": "",
+   "res": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nAmaç: hedef\n\nyap\n\nDeğnekçi protokolü (yanıtının SONUNDA, her biri ayrı satır, gerektiğinde):\n- bana sormadan ilerleyemeyeceğin bir karar varsa: `STEWARD-ASK: <soru>`. Soru TEK BAŞINA anlaşılır olsun: kısaltma/kimlik (R8, §55, D2-D6, STR-19) yazacaksan yanında ne olduğunu söyle; neyi, neden sorduğunu, seçenekleri ve her birinin sonucunu, önerini ('öneri: ...') yaz; bağlamı hatırlamadığımı varsay. Birkaç cümle olabilir, tek satırda\n- işleyiş sorusu (ne zaman açılsın, hangi modelle, devir notuyla mı): `STEWARD-ROUTINE: <soru>`; bunu değnekçi beyni cevaplar, sana değil bana sorma. YALNIZ gerçek bir soru için ve soru işaretiyle bitir; 'bekliyorum', 'bitti', 'yeni soru yok' gibi durum cümlesi için KULLANMA\n- aklına bu projeyle ilgisiz yeni bir fikir gelirse: `STEWARD-IDEA: <fikir>`\n- (opsiyonel) uzun soruyu açıklamak için `STEWARD-ASK:` satırının hemen altına `STEWARD-DETAIL: <Markdown: Durum, Seçenekler ve sonuçları, Öneri>` (alt satırlar madde işaretiyle sürebilir, boş satır keser); panelde 'Detay' düğmesi olur\n- cevabının sonunda sıradaki işini bildir: `STEWARD-NEXT: <iş>` ya da sahipsiz iş kalmadıysa `STEWARD-NEXT: yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir). Bir koşunun bitişini bekliyorsan oluşacak işaret dosyasının (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) proje klasörüne göreli yolunu parantezle yaz, ör. `STEWARD-NEXT: eğitim bitince (logs/train.done) değerlendirme`; dosya oluşunca değnekçi fark eder\n- paylaşımlı servise (varaka) iş göndermek istiyorsan, istek dosyasını projede hazırla ve: `STEWARD-JOB: <iş türü> <dosya yolu> [kısa açıklama]`; değnekçi beyni işi kuyruğa gönderir, sonucu sana iletilir; sahibe 'devam de' deme. HIZLI YOL (beyin turu beklemeden, saniyeler içinde gider): sql_readonly için `STEWARD-JOB: sql_readonly SELECT ...`, embed/import_registry/import_shamela için parametreleri JSON olarak yaz `STEWARD-JOB: embed {\"kaynak\": \"x\"} <dosya>`; serbest metin yazarsan beyin yorumlar (daha yavaş). İş numarası (iş kuyruğa girdi bildirimi) gelmeden 'varaka yanıtını bekliyorum' diye DURMA: numara yoksa `STEWARD-BLOCKED: iş gönderilmedi: <neden>` yaz\n- teknik olarak takıldın, düşündün, çözemedin: `STEWARD-BLOCKED: <nerede takıldın>` (bunu beyin cevaplar; beyin 4 saatte çözemezse bana düşer; 'bekliyorum/bitti' durum bildirimi için KULLANMA: açık TODO'n varsa onu yürüt, bana bağlı her TBD için ayrı bir `STEWARD-ASK:` yaz)\nKurallar: commit, push, merge, build ve deploy için KALICI izin var (sahip, 2026-10-27): sorma, testler geçerse yap ve bildir; tüm remote'lara push et. Force-push, silme, harcama, parola/token/yetki ve paket kurulumu (apt/sudo) yine bana aittir. İçerik/yazar kararlarında (metin, üslup, künye, kimlik, kavram tercihi) öneriyi KENDİN UYGULAMA: TOBEDECIDED.md'ye yaz ve tek başına anlaşılır bir `STEWARD-ASK:` aç. Sıra/öncelik ('hangisinden başlayayım', 'hangi sırayla') bana da beyne de SORULMAZ; sırayı kendin belirle, gerekçeni bir cümleyle yaz ve ilerle. cevaplarım kısadır ('ikisi de', 'sıradan git', 'sen devam') ve KALICI kuraldır; aynı konuyu yeniden sorma. Cevap yetmiyorsa makul bir varsayılanla ilerle (yalnız teknik konularda), varsayımını TOBEDECIDED.md'ye yaz. Aşağıdaki 'Önceki cevaplarım' listesi sana verdiğim kararlardır, onlara uy.\nTODO/TBD kuralı: sahibin kararı, girdisi, erişimi ya da dış birimden gelecek bir şey BEKLEYEN madde TODO.md'ye YAZILMAZ; TOBEDECIDED.md'ye kısa, tek cevapla kapanır soru (seçenekler + öneri) olarak yazılır. TODO.md yalnız sahipsiz, şimdi yapılabilir iştir: 'SAHİPTE', 'sahip bekliyor', 'DIŞ GİRDİ BEKLİYOR' gibi etiketli TODO maddesi bırakma, görürsen TBD'ye taşı.\nHafıza dosyaları (`memory/`): `-prv` YALNIZ repo PUBLIC ise ya da proje 'ileride public olacak' diye işaretliyse gerekir (o zaman `memory/` ana repoya GİRMEZ: `.git/info/exclude`; kopya `-prv`'ye yalnız AÇIK yolla `git add`, `add -A` yok; `-prv`'yi claudeops hafıza aracı kurar, kendin kurma). Repo ZATEN PRIVATE ise (şirket remote'u dahil) hafıza o repoda kalabilir, dokunma; şirket reposuna hafıza yazma. Görünürlük: `gh repo view --json visibility` / `glab repo view`.\n\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000035.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000035.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 5,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "not_running_no_start",
+   "now": 1700000050.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": false,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": []
+   },
+   "dlg": "",
+   "res": {
+    "ok": false,
+    "error": "not running"
+   },
+   "sent": [],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000035.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000035.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 5,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "not_running_start_ok",
+   "now": 1700000060.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [],
+    "live_after": [
+     [
+      "p1x",
+      102
+     ]
+    ],
+    "ensure": {
+     "ok": true,
+     "started": true
+    },
+    "born": 1900.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 4218
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nAmaç: hedef\n\nyap\n\nDeğnekçi protokolü (yanıtının SONUNDA, her biri ayrı satır, gerektiğinde):\n- bana sormadan ilerleyemeyeceğin bir karar varsa: `STEWARD-ASK: <soru>`. Soru TEK BAŞINA anlaşılır olsun: kısaltma/kimlik (R8, §55, D2-D6, STR-19) yazacaksan yanında ne olduğunu söyle; neyi, neden sorduğunu, seçenekleri ve her birinin sonucunu, önerini ('öneri: ...') yaz; bağlamı hatırlamadığımı varsay. Birkaç cümle olabilir, tek satırda\n- işleyiş sorusu (ne zaman açılsın, hangi modelle, devir notuyla mı): `STEWARD-ROUTINE: <soru>`; bunu değnekçi beyni cevaplar, sana değil bana sorma. YALNIZ gerçek bir soru için ve soru işaretiyle bitir; 'bekliyorum', 'bitti', 'yeni soru yok' gibi durum cümlesi için KULLANMA\n- aklına bu projeyle ilgisiz yeni bir fikir gelirse: `STEWARD-IDEA: <fikir>`\n- (opsiyonel) uzun soruyu açıklamak için `STEWARD-ASK:` satırının hemen altına `STEWARD-DETAIL: <Markdown: Durum, Seçenekler ve sonuçları, Öneri>` (alt satırlar madde işaretiyle sürebilir, boş satır keser); panelde 'Detay' düğmesi olur\n- cevabının sonunda sıradaki işini bildir: `STEWARD-NEXT: <iş>` ya da sahipsiz iş kalmadıysa `STEWARD-NEXT: yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir). Bir koşunun bitişini bekliyorsan oluşacak işaret dosyasının (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) proje klasörüne göreli yolunu parantezle yaz, ör. `STEWARD-NEXT: eğitim bitince (logs/train.done) değerlendirme`; dosya oluşunca değnekçi fark eder\n- paylaşımlı servise (varaka) iş göndermek istiyorsan, istek dosyasını projede hazırla ve: `STEWARD-JOB: <iş türü> <dosya yolu> [kısa açıklama]`; değnekçi beyni işi kuyruğa gönderir, sonucu sana iletilir; sahibe 'devam de' deme. HIZLI YOL (beyin turu beklemeden, saniyeler içinde gider): sql_readonly için `STEWARD-JOB: sql_readonly SELECT ...`, embed/import_registry/import_shamela için parametreleri JSON olarak yaz `STEWARD-JOB: embed {\"kaynak\": \"x\"} <dosya>`; serbest metin yazarsan beyin yorumlar (daha yavaş). İş numarası (iş kuyruğa girdi bildirimi) gelmeden 'varaka yanıtını bekliyorum' diye DURMA: numara yoksa `STEWARD-BLOCKED: iş gönderilmedi: <neden>` yaz\n- teknik olarak takıldın, düşündün, çözemedin: `STEWARD-BLOCKED: <nerede takıldın>` (bunu beyin cevaplar; beyin 4 saatte çözemezse bana düşer; 'bekliyorum/bitti' durum bildirimi için KULLANMA: açık TODO'n varsa onu yürüt, bana bağlı her TBD için ayrı bir `STEWARD-ASK:` yaz)\nKurallar: commit, push, merge, build ve deploy için KALICI izin var (sahip, 2026-10-27): sorma, testler geçerse yap ve bildir; tüm remote'lara push et. Force-push, silme, harcama, parola/token/yetki ve paket kurulumu (apt/sudo) yine bana aittir. İçerik/yazar kararlarında (metin, üslup, künye, kimlik, kavram tercihi) öneriyi KENDİN UYGULAMA: TOBEDECIDED.md'ye yaz ve tek başına anlaşılır bir `STEWARD-ASK:` aç. Sıra/öncelik ('hangisinden başlayayım', 'hangi sırayla') bana da beyne de SORULMAZ; sırayı kendin belirle, gerekçeni bir cümleyle yaz ve ilerle. cevaplarım kısadır ('ikisi de', 'sıradan git', 'sen devam') ve KALICI kuraldır; aynı konuyu yeniden sorma. Cevap yetmiyorsa makul bir varsayılanla ilerle (yalnız teknik konularda), varsayımını TOBEDECIDED.md'ye yaz. Aşağıdaki 'Önceki cevaplarım' listesi sana verdiğim kararlardır, onlara uy.\nTODO/TBD kuralı: sahibin kararı, girdisi, erişimi ya da dış birimden gelecek bir şey BEKLEYEN madde TODO.md'ye YAZILMAZ; TOBEDECIDED.md'ye kısa, tek cevapla kapanır soru (seçenekler + öneri) olarak yazılır. TODO.md yalnız sahipsiz, şimdi yapılabilir iştir: 'SAHİPTE', 'sahip bekliyor', 'DIŞ GİRDİ BEKLİYOR' gibi etiketli TODO maddesi bırakma, görürsen TBD'ye taşı.\nHafıza dosyaları (`memory/`): `-prv` YALNIZ repo PUBLIC ise ya da proje 'ileride public olacak' diye işaretliyse gerekir (o zaman `memory/` ana repoya GİRMEZ: `.git/info/exclude`; kopya `-prv`'ye yalnız AÇIK yolla `git add`, `add -A` yok; `-prv`'yi claudeops hafıza aracı kurar, kendin kurma). Repo ZATEN PRIVATE ise (şirket remote'u dahil) hafıza o repoda kalabilir, dokunma; şirket reposuna hafıza yazma. Görünürlük: `gh repo view --json visibility` / `glab repo view`.\n\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [
+    [
+     "ensure",
+     "p1",
+     "m1",
+     "e1",
+     false
+    ]
+   ],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000060.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1900.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000060.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 6,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000060.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "start_fails",
+   "now": 1700000070.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [],
+    "ensure": {
+     "ok": false,
+     "error": "no spawn"
+    }
+   },
+   "dlg": "",
+   "res": {
+    "ok": false,
+    "error": "no spawn"
+   },
+   "sent": [],
+   "calls": [
+    [
+     "ensure",
+     "p1",
+     "m1",
+     "e1",
+     false
+    ]
+   ],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000060.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1900.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000060.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 6,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000060.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "start_ho_on_open",
+   "now": 1700000080.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [],
+    "ensure": {
+     "ok": true,
+     "started": true,
+     "ho_on_open": true
+    }
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1",
+    "skipped": "ho_on_open",
+    "started": true
+   },
+   "sent": [],
+   "calls": [
+    [
+     "ensure",
+     "p1",
+     "m1",
+     "e1",
+     false
+    ]
+   ],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000060.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1900.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000060.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 6,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000060.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "start_ok_but_no_process",
+   "now": 1700000090.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [],
+    "live_after": [],
+    "ensure": {
+     "ok": true,
+     "started": true
+    }
+   },
+   "dlg": "",
+   "res": {
+    "ok": false,
+    "error": "start reported ok but no process found"
+   },
+   "sent": [],
+   "calls": [
+    [
+     "ensure",
+     "p1",
+     "m1",
+     "e1",
+     false
+    ]
+   ],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000060.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1900.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000060.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 6,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000060.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "ambiguous",
+   "now": 1700000100.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ],
+     [
+      "p1y",
+      102
+     ]
+    ]
+   },
+   "dlg": "",
+   "res": {
+    "ok": false,
+    "error": "ambiguous_sessions",
+    "code": "ambiguous_sessions",
+    "sessions": [
+     "p1x",
+     "p1y"
+    ]
+   },
+   "sent": [],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000060.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1900.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000060.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 6,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000060.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "ho_done_stops_and_fresh_starts",
+   "now": 1700000110.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "ho_done": true,
+    "live_after": [
+     [
+      "p1z",
+      103
+     ]
+    ],
+    "born": 2000.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1z",
+    "chars": 4218
+   },
+   "sent": [
+    [
+     "p1z",
+     "[claudeops değnekçi — p1]\n\nAmaç: hedef\n\nyap\n\nDeğnekçi protokolü (yanıtının SONUNDA, her biri ayrı satır, gerektiğinde):\n- bana sormadan ilerleyemeyeceğin bir karar varsa: `STEWARD-ASK: <soru>`. Soru TEK BAŞINA anlaşılır olsun: kısaltma/kimlik (R8, §55, D2-D6, STR-19) yazacaksan yanında ne olduğunu söyle; neyi, neden sorduğunu, seçenekleri ve her birinin sonucunu, önerini ('öneri: ...') yaz; bağlamı hatırlamadığımı varsay. Birkaç cümle olabilir, tek satırda\n- işleyiş sorusu (ne zaman açılsın, hangi modelle, devir notuyla mı): `STEWARD-ROUTINE: <soru>`; bunu değnekçi beyni cevaplar, sana değil bana sorma. YALNIZ gerçek bir soru için ve soru işaretiyle bitir; 'bekliyorum', 'bitti', 'yeni soru yok' gibi durum cümlesi için KULLANMA\n- aklına bu projeyle ilgisiz yeni bir fikir gelirse: `STEWARD-IDEA: <fikir>`\n- (opsiyonel) uzun soruyu açıklamak için `STEWARD-ASK:` satırının hemen altına `STEWARD-DETAIL: <Markdown: Durum, Seçenekler ve sonuçları, Öneri>` (alt satırlar madde işaretiyle sürebilir, boş satır keser); panelde 'Detay' düğmesi olur\n- cevabının sonunda sıradaki işini bildir: `STEWARD-NEXT: <iş>` ya da sahipsiz iş kalmadıysa `STEWARD-NEXT: yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir). Bir koşunun bitişini bekliyorsan oluşacak işaret dosyasının (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) proje klasörüne göreli yolunu parantezle yaz, ör. `STEWARD-NEXT: eğitim bitince (logs/train.done) değerlendirme`; dosya oluşunca değnekçi fark eder\n- paylaşımlı servise (varaka) iş göndermek istiyorsan, istek dosyasını projede hazırla ve: `STEWARD-JOB: <iş türü> <dosya yolu> [kısa açıklama]`; değnekçi beyni işi kuyruğa gönderir, sonucu sana iletilir; sahibe 'devam de' deme. HIZLI YOL (beyin turu beklemeden, saniyeler içinde gider): sql_readonly için `STEWARD-JOB: sql_readonly SELECT ...`, embed/import_registry/import_shamela için parametreleri JSON olarak yaz `STEWARD-JOB: embed {\"kaynak\": \"x\"} <dosya>`; serbest metin yazarsan beyin yorumlar (daha yavaş). İş numarası (iş kuyruğa girdi bildirimi) gelmeden 'varaka yanıtını bekliyorum' diye DURMA: numara yoksa `STEWARD-BLOCKED: iş gönderilmedi: <neden>` yaz\n- teknik olarak takıldın, düşündün, çözemedin: `STEWARD-BLOCKED: <nerede takıldın>` (bunu beyin cevaplar; beyin 4 saatte çözemezse bana düşer; 'bekliyorum/bitti' durum bildirimi için KULLANMA: açık TODO'n varsa onu yürüt, bana bağlı her TBD için ayrı bir `STEWARD-ASK:` yaz)\nKurallar: commit, push, merge, build ve deploy için KALICI izin var (sahip, 2026-10-27): sorma, testler geçerse yap ve bildir; tüm remote'lara push et. Force-push, silme, harcama, parola/token/yetki ve paket kurulumu (apt/sudo) yine bana aittir. İçerik/yazar kararlarında (metin, üslup, künye, kimlik, kavram tercihi) öneriyi KENDİN UYGULAMA: TOBEDECIDED.md'ye yaz ve tek başına anlaşılır bir `STEWARD-ASK:` aç. Sıra/öncelik ('hangisinden başlayayım', 'hangi sırayla') bana da beyne de SORULMAZ; sırayı kendin belirle, gerekçeni bir cümleyle yaz ve ilerle. cevaplarım kısadır ('ikisi de', 'sıradan git', 'sen devam') ve KALICI kuraldır; aynı konuyu yeniden sorma. Cevap yetmiyorsa makul bir varsayılanla ilerle (yalnız teknik konularda), varsayımını TOBEDECIDED.md'ye yaz. Aşağıdaki 'Önceki cevaplarım' listesi sana verdiğim kararlardır, onlara uy.\nTODO/TBD kuralı: sahibin kararı, girdisi, erişimi ya da dış birimden gelecek bir şey BEKLEYEN madde TODO.md'ye YAZILMAZ; TOBEDECIDED.md'ye kısa, tek cevapla kapanır soru (seçenekler + öneri) olarak yazılır. TODO.md yalnız sahipsiz, şimdi yapılabilir iştir: 'SAHİPTE', 'sahip bekliyor', 'DIŞ GİRDİ BEKLİYOR' gibi etiketli TODO maddesi bırakma, görürsen TBD'ye taşı.\nHafıza dosyaları (`memory/`): `-prv` YALNIZ repo PUBLIC ise ya da proje 'ileride public olacak' diye işaretliyse gerekir (o zaman `memory/` ana repoya GİRMEZ: `.git/info/exclude`; kopya `-prv`'ye yalnız AÇIK yolla `git add`, `add -A` yok; `-prv`'yi claudeops hafıza aracı kurar, kendin kurma). Repo ZATEN PRIVATE ise (şirket remote'u dahil) hafıza o repoda kalabilir, dokunma; şirket reposuna hafıza yazma. Görünürlük: `gh repo view --json visibility` / `glab repo view`.\n\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [
+    [
+     "stop",
+     "p1x"
+    ],
+    [
+     "ensure",
+     "p1",
+     "m1",
+     "e1",
+     true
+    ]
+   ],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000060.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1900.0,\n    \"p1z\": 2000.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000110.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 7,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000110.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "ho_done_stop_refused",
+   "now": 1700000120.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "ho_done": true,
+    "stop": {
+     "ok": false,
+     "error": "waiting_for",
+     "code": "waiting_for"
+    }
+   },
+   "dlg": "",
+   "res": {
+    "ok": false,
+    "error": "waiting_for",
+    "code": "waiting_for"
+   },
+   "sent": [],
+   "calls": [
+    [
+     "stop",
+     "p1x"
+    ]
+   ],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000060.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1900.0,\n    \"p1z\": 2000.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000110.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 7,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000110.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "ho_done_but_waiting_box_untouched",
+   "now": 1700000130.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "ho_done": true,
+    "waiting": true,
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 4218
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nAmaç: hedef\n\nyap\n\nDeğnekçi protokolü (yanıtının SONUNDA, her biri ayrı satır, gerektiğinde):\n- bana sormadan ilerleyemeyeceğin bir karar varsa: `STEWARD-ASK: <soru>`. Soru TEK BAŞINA anlaşılır olsun: kısaltma/kimlik (R8, §55, D2-D6, STR-19) yazacaksan yanında ne olduğunu söyle; neyi, neden sorduğunu, seçenekleri ve her birinin sonucunu, önerini ('öneri: ...') yaz; bağlamı hatırlamadığımı varsay. Birkaç cümle olabilir, tek satırda\n- işleyiş sorusu (ne zaman açılsın, hangi modelle, devir notuyla mı): `STEWARD-ROUTINE: <soru>`; bunu değnekçi beyni cevaplar, sana değil bana sorma. YALNIZ gerçek bir soru için ve soru işaretiyle bitir; 'bekliyorum', 'bitti', 'yeni soru yok' gibi durum cümlesi için KULLANMA\n- aklına bu projeyle ilgisiz yeni bir fikir gelirse: `STEWARD-IDEA: <fikir>`\n- (opsiyonel) uzun soruyu açıklamak için `STEWARD-ASK:` satırının hemen altına `STEWARD-DETAIL: <Markdown: Durum, Seçenekler ve sonuçları, Öneri>` (alt satırlar madde işaretiyle sürebilir, boş satır keser); panelde 'Detay' düğmesi olur\n- cevabının sonunda sıradaki işini bildir: `STEWARD-NEXT: <iş>` ya da sahipsiz iş kalmadıysa `STEWARD-NEXT: yok` (panelde görünür; yoksa boşta kalınca TODO'dan sıradaki işe geçmen istenir). Bir koşunun bitişini bekliyorsan oluşacak işaret dosyasının (`*.done`, `FINISHED`, `DONE`, `_SUCCESS`) proje klasörüne göreli yolunu parantezle yaz, ör. `STEWARD-NEXT: eğitim bitince (logs/train.done) değerlendirme`; dosya oluşunca değnekçi fark eder\n- paylaşımlı servise (varaka) iş göndermek istiyorsan, istek dosyasını projede hazırla ve: `STEWARD-JOB: <iş türü> <dosya yolu> [kısa açıklama]`; değnekçi beyni işi kuyruğa gönderir, sonucu sana iletilir; sahibe 'devam de' deme. HIZLI YOL (beyin turu beklemeden, saniyeler içinde gider): sql_readonly için `STEWARD-JOB: sql_readonly SELECT ...`, embed/import_registry/import_shamela için parametreleri JSON olarak yaz `STEWARD-JOB: embed {\"kaynak\": \"x\"} <dosya>`; serbest metin yazarsan beyin yorumlar (daha yavaş). İş numarası (iş kuyruğa girdi bildirimi) gelmeden 'varaka yanıtını bekliyorum' diye DURMA: numara yoksa `STEWARD-BLOCKED: iş gönderilmedi: <neden>` yaz\n- teknik olarak takıldın, düşündün, çözemedin: `STEWARD-BLOCKED: <nerede takıldın>` (bunu beyin cevaplar; beyin 4 saatte çözemezse bana düşer; 'bekliyorum/bitti' durum bildirimi için KULLANMA: açık TODO'n varsa onu yürüt, bana bağlı her TBD için ayrı bir `STEWARD-ASK:` yaz)\nKurallar: commit, push, merge, build ve deploy için KALICI izin var (sahip, 2026-10-27): sorma, testler geçerse yap ve bildir; tüm remote'lara push et. Force-push, silme, harcama, parola/token/yetki ve paket kurulumu (apt/sudo) yine bana aittir. İçerik/yazar kararlarında (metin, üslup, künye, kimlik, kavram tercihi) öneriyi KENDİN UYGULAMA: TOBEDECIDED.md'ye yaz ve tek başına anlaşılır bir `STEWARD-ASK:` aç. Sıra/öncelik ('hangisinden başlayayım', 'hangi sırayla') bana da beyne de SORULMAZ; sırayı kendin belirle, gerekçeni bir cümleyle yaz ve ilerle. cevaplarım kısadır ('ikisi de', 'sıradan git', 'sen devam') ve KALICI kuraldır; aynı konuyu yeniden sorma. Cevap yetmiyorsa makul bir varsayılanla ilerle (yalnız teknik konularda), varsayımını TOBEDECIDED.md'ye yaz. Aşağıdaki 'Önceki cevaplarım' listesi sana verdiğim kararlardır, onlara uy.\nTODO/TBD kuralı: sahibin kararı, girdisi, erişimi ya da dış birimden gelecek bir şey BEKLEYEN madde TODO.md'ye YAZILMAZ; TOBEDECIDED.md'ye kısa, tek cevapla kapanır soru (seçenekler + öneri) olarak yazılır. TODO.md yalnız sahipsiz, şimdi yapılabilir iştir: 'SAHİPTE', 'sahip bekliyor', 'DIŞ GİRDİ BEKLİYOR' gibi etiketli TODO maddesi bırakma, görürsen TBD'ye taşı.\nHafıza dosyaları (`memory/`): `-prv` YALNIZ repo PUBLIC ise ya da proje 'ileride public olacak' diye işaretliyse gerekir (o zaman `memory/` ana repoya GİRMEZ: `.git/info/exclude`; kopya `-prv`'ye yalnız AÇIK yolla `git add`, `add -A` yok; `-prv`'yi claudeops hafıza aracı kurar, kendin kurma). Repo ZATEN PRIVATE ise (şirket remote'u dahil) hafıza o repoda kalabilir, dokunma; şirket reposuna hafıza yazma. Görünürlük: `gh repo view --json visibility` / `glab repo view`.\n\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000130.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000130.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 8,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000130.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "not_tmux",
+   "now": 1700000140.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "backed": false
+   },
+   "dlg": "",
+   "res": {
+    "ok": false,
+    "error": "not tmux-backed (cannot inject)"
+   },
+   "sent": [],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000130.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000130.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 8,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000130.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "dialog_refusal",
+   "now": 1700000150.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ]
+   },
+   "dlg": "session:permission",
+   "res": {
+    "ok": false,
+    "error": "question_open",
+    "code": "question_open",
+    "name": "p1x"
+   },
+   "sent": [],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000130.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"send_refused_dialog\", \"name\": \"p1x\", \"reason\": \"session:permission\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000130.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 8,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000130.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "job_reason_non_entry",
+   "now": 1700000160.0,
+   "text": "yap",
+   "reason": "job",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 128
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nyap\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000160.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"send_refused_dialog\", \"name\": \"p1x\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"job\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true, \"repeated_prev\": 2}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000160.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 9,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000160.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "wake_due_first_goes",
+   "now": 1700000200.0,
+   "text": "ayni",
+   "reason": "due",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 129
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nayni\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000200.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  },\n  \"wake_sent\": {\n    \"p1x\": {\n      \"sha\": \"5c6984e1ba57\",\n      \"at\": 1700000200.0\n    }\n  },\n  \"auto_wake\": {\n    \"p1x\": [\n      1700000200.0\n    ]\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"send_refused_dialog\", \"name\": \"p1x\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"job\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true, \"repeated_prev\": 2}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"due\", \"chars\": 129, \"text_sha1\": \"5c6984e1ba578117\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000200.0,\n    \"last_directive\": \"ayni\",\n    \"visits\": 10,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000200.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "wake_due_repeat_dry_still_sends",
+   "now": 1700000260.0,
+   "text": "ayni",
+   "reason": "due",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 129
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nayni\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000260.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  },\n  \"wake_sent\": {\n    \"p1x\": {\n      \"sha\": \"5c6984e1ba57\",\n      \"at\": 1700000260.0\n    }\n  },\n  \"auto_wake\": {\n    \"p1x\": [\n      1700000200.0,\n      1700000260.0\n    ]\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"send_refused_dialog\", \"name\": \"p1x\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"job\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true, \"repeated_prev\": 2}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"due\", \"chars\": 129, \"text_sha1\": \"5c6984e1ba578117\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:17:40\", \"event\": \"would:wake_repeat\", \"name\": \"p1x\", \"reason\": \"due\", \"minutes\": 1.0, \"chars\": 129}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000260.0,\n    \"last_directive\": \"ayni\",\n    \"visits\": 11,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000260.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "wake_due_repeat_act_skips",
+   "now": 1700000320.0,
+   "text": "ayni",
+   "reason": "due",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "act",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "skipped": "wake_repeat"
+   },
+   "sent": [],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000260.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  },\n  \"wake_sent\": {\n    \"p1x\": {\n      \"sha\": \"5c6984e1ba57\",\n      \"at\": 1700000260.0\n    }\n  },\n  \"auto_wake\": {\n    \"p1x\": [\n      1700000200.0,\n      1700000260.0\n    ]\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"send_refused_dialog\", \"name\": \"p1x\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"job\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true, \"repeated_prev\": 2}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"due\", \"chars\": 129, \"text_sha1\": \"5c6984e1ba578117\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:17:40\", \"event\": \"would:wake_repeat\", \"name\": \"p1x\", \"reason\": \"due\", \"minutes\": 1.0, \"chars\": 129}\n{\"ts\": \"2023-11-14T22:18:40\", \"event\": \"wake_repeat_skipped\", \"name\": \"p1x\", \"reason\": \"due\", \"minutes\": 1.0, \"chars\": 129}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000260.0,\n    \"last_directive\": \"ayni\",\n    \"visits\": 11,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000260.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "wake_brain_actor",
+   "now": 1700000400.0,
+   "text": "beyin",
+   "reason": "brain",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "",
+   "gate": "act",
+   "actor": "brain",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 130
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nbeyin\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000400.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  },\n  \"wake_sent\": {\n    \"p1x\": {\n      \"sha\": \"2b6d48cee569\",\n      \"at\": 1700000400.0\n    }\n  },\n  \"auto_wake\": {\n    \"p1x\": [\n      1700000200.0,\n      1700000260.0\n    ]\n  },\n  \"brain_wake\": {\n    \"p1x\": [\n      1700000400.0\n    ]\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"send_refused_dialog\", \"name\": \"p1x\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"job\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true, \"repeated_prev\": 2}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"due\", \"chars\": 129, \"text_sha1\": \"5c6984e1ba578117\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:17:40\", \"event\": \"would:wake_repeat\", \"name\": \"p1x\", \"reason\": \"due\", \"minutes\": 1.0, \"chars\": 129}\n{\"ts\": \"2023-11-14T22:18:40\", \"event\": \"wake_repeat_skipped\", \"name\": \"p1x\", \"reason\": \"due\", \"minutes\": 1.0, \"chars\": 129}\n{\"ts\": \"2023-11-14T22:20:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"brain\", \"chars\": 130, \"text_sha1\": \"2b6d48cee56919b3\", \"delivered\": true, \"repeated_prev\": 1}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000400.0,\n    \"last_directive\": \"beyin\",\n    \"visits\": 12,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000400.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "session_name_target",
+   "now": 1700000500.0,
+   "text": "yap",
+   "reason": "",
+   "answer": null,
+   "more": [],
+   "start": true,
+   "session_name": "p1x",
+   "gate": "dry",
+   "actor": "",
+   "st": {
+    "live": [
+     [
+      "p1x",
+      101
+     ]
+    ],
+    "born": 1800.0
+   },
+   "dlg": "",
+   "res": {
+    "ok": true,
+    "name": "p1x",
+    "chars": 128
+   },
+   "sent": [
+    [
+     "p1x",
+     "[claudeops değnekçi — p1]\n\nyap\n\nYanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+    ]
+   ],
+   "calls": [],
+   "files": {
+    "state.json": "{\n  \"last_directive_at\": {\n    \"p1x\": 1700000500.0,\n    \"p1z\": 1700000110.0\n  },\n  \"preamble_sent\": {\n    \"p1x\": 1800.0,\n    \"p1z\": 2000.0\n  },\n  \"wake_sent\": {\n    \"p1x\": {\n      \"sha\": \"2b6d48cee569\",\n      \"at\": 1700000400.0\n    }\n  },\n  \"auto_wake\": {\n    \"p1x\": [\n      1700000200.0,\n      1700000260.0\n    ]\n  },\n  \"brain_wake\": {\n    \"p1x\": [\n      1700000400.0\n    ]\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Soru bir?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet yap\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000035.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Soru iki?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"tamam\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 1700000030.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"answer\", \"chars\": 215, \"text_sha1\": \"b2c9efa476913e1b\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 173, \"text_sha1\": \"5dc290734a29b756\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 4218, \"text_sha1\": \"352d557386ea9cb8\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"directive_ho_done_fresh\", \"name\": \"p1\", \"session\": \"p1x\"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"send_refused_dialog\", \"name\": \"p1x\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"job\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true, \"repeated_prev\": 2}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"due\", \"chars\": 129, \"text_sha1\": \"5c6984e1ba578117\", \"delivered\": true}\n{\"ts\": \"2023-11-14T22:17:40\", \"event\": \"would:wake_repeat\", \"name\": \"p1x\", \"reason\": \"due\", \"minutes\": 1.0, \"chars\": 129}\n{\"ts\": \"2023-11-14T22:18:40\", \"event\": \"wake_repeat_skipped\", \"name\": \"p1x\", \"reason\": \"due\", \"minutes\": 1.0, \"chars\": 129}\n{\"ts\": \"2023-11-14T22:20:00\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"brain\", \"chars\": 130, \"text_sha1\": \"2b6d48cee56919b3\", \"delivered\": true, \"repeated_prev\": 1}\n{\"ts\": \"2023-11-14T22:21:40\", \"event\": \"directive\", \"name\": \"p1\", \"reason\": \"\", \"chars\": 128, \"text_sha1\": \"e36cfc77abf6bf18\", \"delivered\": true}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"hedef\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 1700000500.0,\n    \"last_directive\": \"yap\",\n    \"visits\": 13,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000500.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  }
+ ]
+}

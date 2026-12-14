@@ -36,4 +36,5 @@ pub mod tickprep;
 pub mod todofs;
 pub mod varaka_http;
 pub mod views;
+pub mod wake;
 pub mod worldx;
