@@ -7,13 +7,15 @@
 //! ve yerel tmux'a TEK satır gönderenler (`keepwarm`, `idle_nudge`/`owner_todo_move`/`todo_triage`, `nudge`).
 //! Henüz bağlanmayanlar `{"ok": false, "error": "unimplemented kind <k>"}` döner (Python'daki "unknown action" DEĞİL).
 use cops_steward_core::consts_gen::API_NUDGE_TEXT;
+use cops_steward_core::consts_gen::OBSERVE_SKIPPED;
 use cops_steward_core::consts_gen::{BLOCKED_TEXT_PREFIX, JOB_REQUEST_PREFIX};
 use cops_steward_core::idletext::one_line;
 use cops_steward_core::keepwarm::KEEPWARM_TEXT;
-use cops_steward_core::lessons::parse_ack;
+use cops_steward_core::lessons::{self, parse_ack};
 use cops_steward_core::markers::reply_language_line;
 use cops_steward_core::notify::ask_hint;
 use cops_steward_core::types::Action;
+use cops_steward_core::{advance, jobs};
 use serde_json::{json, Map, Value};
 
 /// Yan etki portu. Her yöntem Python'daki tek bir çağrıya karşılık gelir.
@@ -60,6 +62,42 @@ pub trait Effects {
     fn mark_undeliverable(&mut self, id: &str, why: &str);
     /// `sl.mark_done(id, status, note, session, now)`: yazıldı mı.
     fn lesson_mark_done(&mut self, id: &str, status: &str, note: &str, session: &str) -> bool;
+    /// `_locate(name, projects, world)[0]`: oturumun uzak host'u ("" = yerel).
+    fn locate_host(&mut self, name: &str) -> String;
+    /// Uzak hedef için `_target(..., host=host, rt=rt)` kapıları: `Some(sonuç)` = reddedildi.
+    fn remote_denied(&mut self, name: &str, kind: &str, host: &str) -> Option<Value>;
+    /// `_remote_nudge(...)`.
+    fn remote_nudge(&mut self, action: &Action, host: &str) -> Value;
+    fn project_exists(&mut self, name: &str) -> bool;
+    /// `sj.find_job(sj.load_jobs(paths), jid, svc)`.
+    fn job_find(&mut self, jid: &Value, svc: &str) -> Option<Map<String, Value>>;
+    /// `_already_sent(mark, sid, kind, ident)`: aynı şey daha önce gittiyse (mark çağrılarak) true.
+    fn already_sent(&mut self, mark: &SentMark, kind: &str, ident: &str) -> bool;
+    /// `_mark_after_send(mark, sid, kind, ident)`.
+    fn mark_after_send(&mut self, mark: &SentMark, kind: &str, ident: &str);
+    /// `_give_directive(...)`.
+    fn give_directive(&mut self, req: &DirectiveReq) -> Value;
+    /// `sj.mark_attempt(jid, svc)`: yeni deneme sayısı.
+    fn job_mark_attempt(&mut self, jid: &Value, svc: &str) -> i64;
+    /// `state.lessons_sent`.
+    fn lessons_sent(&mut self) -> Vec<String>;
+    fn lesson_mark_failed(&mut self, hashes: &[String]);
+    /// Soru kaydı (cevap teslimi için).
+    fn question(&mut self, id: &str) -> Option<AnswerQ>;
+    fn now(&mut self) -> f64;
+    /// `time.strftime("%Y-%m-%d", localtime(ts))`.
+    fn fmt_day(&mut self, ts: f64) -> String;
+    /// Cevap teslim hatası sayacı (`_ANSWER_FAILS` + geçici host hatası kısıtı): (deneme, bildirim gerekli).
+    fn answer_fail_note(&mut self, id: &str, res: &Value) -> (i64, bool);
+    fn answer_fail_clear(&mut self, id: &str);
+    /// `no_work_reopen` durum yazımı: `no_work_paused`dan sil, `fresh_start` yaz, phase=planned.
+    fn reopen_state(&mut self, project: &str);
+    /// `run_tour(items, ...)`.
+    fn run_tour(&mut self, items: &Value) -> Value;
+    fn tour_fail_get(&mut self) -> i64;
+    fn tour_fail_set(&mut self, n: i64);
+    /// `brain_restart_for_stuck_input(cfg)`.
+    fn brain_restart_for_stuck_input(&mut self) -> Value;
     /// `_target(name, "engine", ...)` kapısı: `Some(sonuç)` = reddedildi.
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value>;
 }
@@ -84,6 +122,49 @@ pub struct QuestionRec {
     pub status: String,
     pub routine: bool,
 }
+
+/// `_already_sent`/`_mark_after_send` işaretçisi (Python'daki `mark` kapanışı).
+#[derive(Debug, Clone, PartialEq)]
+pub enum SentMark {
+    Job {
+        id: Value,
+        service: String,
+        stage: String,
+    },
+    Lesson {
+        hashes: Vec<String>,
+    },
+    Advance {
+        ids: Vec<String>,
+    },
+}
+
+/// `_give_directive` çağrı bilgisi.
+#[derive(Debug, Clone, PartialEq)]
+pub struct DirectiveReq {
+    pub project: String,
+    pub text: String,
+    pub answer: Option<String>,
+    pub more: Vec<String>,
+    pub start_if_stopped: bool,
+    pub reason: String,
+    pub session_name: String,
+    pub host: String,
+    pub actor: String,
+}
+
+/// Cevap teslimi için soru kaydı.
+#[derive(Debug, Clone)]
+pub struct AnswerQ {
+    pub id: String,
+    pub project: String,
+    pub answer: String,
+    pub delivered_at: f64,
+    pub answered_at: f64,
+}
+
+/// Cevap direktifi kapanış cümlesi (py `_answer_extra`): en eski bayat cevabın tarihi eklenir. 24 sa.
+pub const STALE_ANSWER_SECONDS: f64 = 24.0 * 3600.0;
 
 /// `Config` alanlarından yalnız uygulayıcıların okuduğu kısım.
 #[derive(Debug, Clone)]
@@ -153,6 +234,18 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
     let name = action.name.as_str();
     let pl = &action.payload;
     let tr = cfg.lang != "en";
+    let is_session_kind = OBSERVE_SKIPPED.contains(&k) && k != "tour";
+    let host = if is_session_kind {
+        fx.locate_host(name)
+    } else {
+        String::new()
+    };
+    if !host.is_empty() {
+        if let Some(d) = fx.remote_denied(name, k, &host) {
+            return d;
+        }
+    }
+    let local = host.is_empty();
     match k {
         "auto_answer" => {
             let qid = s(pl, "question_id");
@@ -293,6 +386,409 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 json!({"ok": true, "recorded": wrote})
             }
         },
+        "deliver_answer" => {
+            let Some(q) = fx.question(s(pl, "question_id")) else {
+                return json!({"ok": false, "error": "question gone"});
+            };
+            let more_ids: Vec<String> = pl
+                .get("more_ids")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut all = vec![q.clone()];
+            let mut more = Vec::new();
+            for i in &more_ids {
+                if let Some(m) = fx.question(i) {
+                    if !m.answer.is_empty() && m.delivered_at == 0.0 {
+                        more.push(m.id.clone());
+                        all.push(m);
+                    }
+                }
+            }
+            let now = fx.now();
+            let old: Vec<f64> = all
+                .iter()
+                .filter(|x| x.answered_at != 0.0 && now - x.answered_at > STALE_ANSWER_SECONDS)
+                .map(|x| x.answered_at)
+                .collect();
+            let en = !tr;
+            let mut extra = if en {
+                "Continue according to the answer.".to_string()
+            } else {
+                "Cevaba göre devam et.".to_string()
+            };
+            if !old.is_empty() {
+                let min = old.iter().cloned().fold(f64::INFINITY, f64::min);
+                let day = fx.fmt_day(min);
+                extra.push_str(&if en {
+                    format!(" The answer dates from {day}: if it was already carried out since, do not redo it.")
+                } else {
+                    format!(" Cevap {day} tarihli: o günden beri uygulandıysa yeniden yapma.")
+                });
+            }
+            if local {
+                // deliver_answer kayıtsız oturuma da gider: yerel hedefte kapı yalnız uzakta (yukarıda) çalışır
+            }
+            let known = fx.project_exists(&q.project);
+            let res = fx.give_directive(&DirectiveReq {
+                project: q.project.clone(),
+                text: extra,
+                answer: Some(q.id.clone()),
+                more,
+                start_if_stopped: false,
+                reason: "answer".into(),
+                session_name: name.to_string(),
+                host: host.clone(),
+                actor: "engine".into(),
+            });
+            if res.get("code").and_then(Value::as_str) == Some("question_open") {
+                return res;
+            }
+            let ok = res.get("ok").map(truthy).unwrap_or(false);
+            let err = res.get("error").map(py_str_or_empty).unwrap_or_default();
+            let a120: String = q.answer.chars().take(120).collect();
+            if !ok && !known {
+                let kept = fx.preserve_undelivered_answer(&q.id);
+                let why = if err.is_empty() {
+                    "undeliverable".to_string()
+                } else {
+                    err.clone()
+                };
+                let why = why
+                    + if kept == "written" || kept == "already" {
+                        "; TOBEDECIDED.md'ye yazıldı"
+                    } else {
+                        ""
+                    };
+                fx.mark_undeliverable(&q.id, &why);
+                fx.log_event(
+                    "answer_undeliverable",
+                    fields(&[
+                        ("id", json!(q.id)),
+                        ("session", json!(name)),
+                        ("error", json!(err)),
+                    ]),
+                );
+                let t = if tr {
+                    format!(
+                        "Cevabın {name} oturumuna İLETİLEMEDİ ({err}): [{}] {a120}",
+                        q.id
+                    )
+                } else {
+                    format!(
+                        "Your answer could NOT be delivered to {name} ({err}): [{}] {a120}",
+                        q.id
+                    )
+                };
+                fx.notify(&t);
+            }
+            if !ok && known {
+                let (n, alert) = fx.answer_fail_note(&q.id, &res);
+                if alert {
+                    fx.log_event(
+                        "answer_delivery_failing",
+                        fields(&[
+                            ("id", json!(q.id)),
+                            ("session", json!(name)),
+                            ("tries", json!(n)),
+                            ("error", json!(err)),
+                        ]),
+                    );
+                    let t = if tr {
+                        format!("Cevap {name} oturumuna {n} denemedir İLETİLEMİYOR ({err}): [{}] {a120}", q.id)
+                    } else {
+                        format!("Answer to {name} still NOT delivered after {n} tries ({err}): [{}] {a120}", q.id)
+                    };
+                    fx.notify(&t);
+                }
+            } else if ok {
+                fx.answer_fail_clear(&q.id);
+            }
+            res
+        }
+        "deliver_job" => {
+            if local {
+                if let Some(d) = fx.target_denied(name, k) {
+                    return d;
+                }
+            }
+            let jid = pl.get("job_id").cloned().unwrap_or(Value::Null);
+            let svc = s(pl, "service").to_string();
+            let stage = match s(pl, "stage") {
+                "" => "result".to_string(),
+                x => x.to_string(),
+            };
+            let Some(job) = fx.job_find(&jid, &svc) else {
+                return json!({"ok": false, "error": "job gone"});
+            };
+            match jobs::pending_stage(&job) {
+                Ok(st) if st == stage => {}
+                Ok(_) => return json!({"ok": true, "skipped": "already delivered"}),
+                Err(e) => return json!({"ok": false, "error": e.to_string()}),
+            }
+            let project = job.get("project").map(py_str_or_empty).unwrap_or_default();
+            if !fx.project_exists(&project) {
+                return json!({"ok": false, "error": "not a steward project"});
+            }
+            let mark = SentMark::Job {
+                id: jid.clone(),
+                service: svc.clone(),
+                stage: stage.clone(),
+            };
+            let ident = format!("{svc}#{}", py_str(&jid));
+            let kind = format!("job:{stage}");
+            if fx.already_sent(&mark, &kind, &ident) {
+                return json!({"ok": true, "skipped": "already sent"});
+            }
+            let text = match jobs::build_job_message(&job, &stage, &cfg.lang) {
+                Ok(t) => t,
+                Err(e) => return json!({"ok": false, "error": e.to_string()}),
+            };
+            let res = fx.give_directive(&DirectiveReq {
+                project: project.clone(),
+                text,
+                answer: None,
+                more: vec![],
+                start_if_stopped: false,
+                reason: "job".into(),
+                session_name: name.to_string(),
+                host: host.clone(),
+                actor: "engine".into(),
+            });
+            let ok = res.get("ok").map(truthy).unwrap_or(false);
+            if ok {
+                fx.mark_after_send(&mark, &kind, &ident);
+                fx.log_event(
+                    "job_delivered",
+                    fields(&[
+                        ("service", json!(svc)),
+                        ("id", jid.clone()),
+                        ("project", json!(project)),
+                        ("stage", json!(stage)),
+                        ("session", json!(name)),
+                    ]),
+                );
+            } else if res.get("code").and_then(Value::as_str) != Some("question_open")
+                && fx.job_mark_attempt(&jid, &svc) >= jobs::DELIVER_MAX_ATTEMPTS
+            {
+                fx.log_event(
+                    "job_undeliverable",
+                    fields(&[
+                        ("service", json!(svc)),
+                        ("id", jid.clone()),
+                        ("project", json!(project)),
+                        (
+                            "error",
+                            json!(res.get("error").map(py_str_or_empty).unwrap_or_default()),
+                        ),
+                    ]),
+                );
+            }
+            res
+        }
+        "deliver_lesson" => {
+            if local {
+                if let Some(d) = fx.target_denied(name, k) {
+                    return d;
+                }
+            }
+            let strs = |key: &str| -> Vec<String> {
+                pl.get(key)
+                    .and_then(Value::as_array)
+                    .map(|a| a.iter().map(py_str).collect())
+                    .unwrap_or_default()
+            };
+            let (mut hashes, mut lines) = (strs("hashes"), strs("lines"));
+            let project = s(pl, "project").to_string();
+            if !fx.project_exists(&project) || hashes.is_empty() || lines.is_empty() {
+                return json!({"ok": false, "error": "not a steward project"});
+            }
+            let mut ident = hashes.join(",");
+            let mut mark = SentMark::Lesson {
+                hashes: hashes.clone(),
+            };
+            if fx.already_sent(&mark, "lesson", &ident) {
+                return json!({"ok": true, "skipped": "already sent"});
+            }
+            let sent_now = fx.lessons_sent();
+            let keep: Vec<(String, String)> = hashes
+                .iter()
+                .cloned()
+                .zip(lines.iter().cloned())
+                .filter(|(h, _)| !sent_now.contains(h))
+                .collect();
+            if keep.is_empty() {
+                return json!({"ok": true, "skipped": "already sent"});
+            }
+            if keep.len() != hashes.len() {
+                hashes = keep.iter().map(|(h, _)| h.clone()).collect();
+                lines = keep.iter().map(|(_, l)| l.clone()).collect();
+                ident = hashes.join(",");
+                mark = SentMark::Lesson {
+                    hashes: hashes.clone(),
+                };
+            }
+            let text = lessons::build_lesson_message(&lines, &cfg.lang, Some(&hashes));
+            let res = fx.give_directive(&DirectiveReq {
+                project: project.clone(),
+                text,
+                answer: None,
+                more: vec![],
+                start_if_stopped: false,
+                reason: "lesson".into(),
+                session_name: name.to_string(),
+                host: host.clone(),
+                actor: "engine".into(),
+            });
+            if res.get("ok").map(truthy).unwrap_or(false) {
+                fx.mark_after_send(&mark, "lesson", &ident);
+                fx.log_event(
+                    "lesson_delivered",
+                    fields(&[
+                        ("project", json!(project)),
+                        ("session", json!(name)),
+                        ("n", json!(hashes.len())),
+                    ]),
+                );
+            } else if res.get("code").and_then(Value::as_str) != Some("question_open") {
+                fx.lesson_mark_failed(&hashes);
+            }
+            res
+        }
+        "deliver_findings" => {
+            if local {
+                if let Some(d) = fx.target_denied(name, k) {
+                    return d;
+                }
+            }
+            let rows: Vec<Map<String, Value>> = pl
+                .get("rows")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|r| r.as_object())
+                        .filter(|r| r.get("id").map(truthy).unwrap_or(false))
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            let project = s(pl, "project").to_string();
+            if !fx.project_exists(&project) || rows.is_empty() {
+                return json!({"ok": false, "error": "not a steward project"});
+            }
+            let fids: Vec<String> = rows.iter().map(|r| py_str(&r["id"])).collect();
+            let ident = fids.join(",");
+            let mark = SentMark::Advance { ids: fids.clone() };
+            if fx.already_sent(&mark, "advance", &ident) {
+                return json!({"ok": true, "skipped": "already sent"});
+            }
+            let text = match advance::build_advance_message(&rows, &cfg.lang) {
+                Ok(t) => t,
+                Err(e) => return json!({"ok": false, "error": e.to_string()}),
+            };
+            let res = fx.give_directive(&DirectiveReq {
+                project: project.clone(),
+                text,
+                answer: None,
+                more: vec![],
+                start_if_stopped: false,
+                reason: "advance".into(),
+                session_name: name.to_string(),
+                host: host.clone(),
+                actor: "engine".into(),
+            });
+            if res.get("ok").map(truthy).unwrap_or(false) {
+                fx.mark_after_send(&mark, "advance", &ident);
+                fx.log_event(
+                    "findings_advanced",
+                    fields(&[
+                        ("project", json!(project)),
+                        ("session", json!(name)),
+                        ("n", json!(fids.len())),
+                        ("ids", json!(fids)),
+                    ]),
+                );
+            }
+            res
+        }
+        "no_work_reopen" => {
+            let project = match s(pl, "project") {
+                "" => name,
+                p => p,
+            };
+            if !fx.project_exists(project) {
+                return json!({"ok": false, "error": "not a steward project"});
+            }
+            fx.reopen_state(project);
+            fx.log_event(
+                "no_work_reopen",
+                fields(&[
+                    ("name", json!(project)),
+                    ("project", json!(project)),
+                    ("trigger", json!(s(pl, "trigger"))),
+                ]),
+            );
+            let qid = s(pl, "question_id");
+            let answer = if qid.is_empty() {
+                None
+            } else {
+                fx.question(qid).map(|q| q.id)
+            };
+            fx.give_directive(&DirectiveReq {
+                project: project.to_string(),
+                text: String::new(),
+                answer,
+                more: vec![],
+                start_if_stopped: true,
+                reason: "no_work_reopen".into(),
+                session_name: String::new(),
+                host: host.clone(),
+                actor: "engine".into(),
+            })
+        }
+        "tour" => {
+            let res = fx.run_tour(pl.get("items").unwrap_or(&Value::Null));
+            if res.get("ok").map(truthy).unwrap_or(false) {
+                if fx.tour_fail_get() != 0 {
+                    fx.tour_fail_set(0);
+                }
+                return res;
+            }
+            if matches!(
+                res.get("code").and_then(Value::as_str),
+                Some("question_open") | Some("waiting_for")
+            ) {
+                return res;
+            }
+            let fails = fx.tour_fail_get() + 1;
+            fx.tour_fail_set(fails);
+            if fails >= TOUR_FAILS_BEFORE_RESTART {
+                fx.log_event(
+                    "brain_unstick",
+                    fields(&[
+                        ("fails", json!(fails)),
+                        (
+                            "error",
+                            json!(res.get("error").map(py_str_or_empty).unwrap_or_default()),
+                        ),
+                    ]),
+                );
+                let rb = fx.brain_restart_for_stuck_input();
+                fx.tour_fail_set(0);
+                let mut r = res.as_object().cloned().unwrap_or_default();
+                r.insert(
+                    "restarted".into(),
+                    json!(rb.get("ok").map(truthy).unwrap_or(false)),
+                );
+                return Value::Object(r);
+            }
+            res
+        }
         "idea" => {
             let id = fx.add_idea(s(pl, "text"), name);
             json!({"ok": true, "id": id})
@@ -306,8 +802,12 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 "" => KEEPWARM_TEXT,
                 t => t,
             };
-            if let Some(d) = fx.target_denied(name, k) {
-                return d;
+            if local {
+                if let Some(d) = fx.target_denied(name, k) {
+                    return d;
+                }
+            } else {
+                return json!({"ok": false, "error": "not a local running tmux session"});
             }
             match guarded_send(fx, name, text, "keepwarm_skipped") {
                 Err(r) => r,
@@ -324,8 +824,12 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             }
         }
         "idle_nudge" | "owner_todo_move" | "todo_triage" => {
-            if let Some(d) = fx.target_denied(name, k) {
-                return d;
+            if local {
+                if let Some(d) = fx.target_denied(name, k) {
+                    return d;
+                }
+            } else {
+                return json!({"ok": false, "error": "not a local running tmux session"});
             }
             let base = match s(pl, "text") {
                 "" => "devam",
@@ -351,6 +855,9 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             }
         }
         "nudge" => {
+            if !local {
+                return fx.remote_nudge(action, &host);
+            }
             if let Some(d) = fx.target_denied(name, k) {
                 return d;
             }
@@ -525,6 +1032,18 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
     }
 }
 
+/// Python `str(x or "")`.
+fn py_str_or_empty(v: &Value) -> String {
+    if truthy(v) {
+        py_str(v)
+    } else {
+        String::new()
+    }
+}
+
+/// py: `TOUR_FAILS_BEFORE_RESTART`.
+pub const TOUR_FAILS_BEFORE_RESTART: i64 = 2;
+
 /// Python doğruluk değeri (`bool(x)`).
 fn truthy(v: &Value) -> bool {
     match v {
@@ -567,18 +1086,116 @@ pub struct Recorder {
     pub undelivered: bool,
     pub kept: String,
     pub lesson_wrote: bool,
+    pub host: String,
+    pub remote_denied: Option<Value>,
+    pub remote_nudge_res: Option<Value>,
+    pub unknown_projects: Vec<String>,
+    pub jobs: Vec<Map<String, Value>>,
+    pub already: bool,
+    pub directive_res: Option<Value>,
+    pub attempts: i64,
+    pub lessons_sent_v: Vec<String>,
+    pub questions: Vec<AnswerQ>,
+    pub now_v: f64,
+    pub fail_note: (i64, bool),
+    pub tour_res: Option<Value>,
+    pub tour_fail: i64,
+    pub brain_ok: bool,
+    /// Yapısal çağrı günlüğü (Python `_apply` sahte yan etki günlüğüyle bayt bayt karşılaştırılır).
+    pub j: Vec<Value>,
+}
+
+impl Recorder {
+    /// `fixtures/apply_golden.json` vaka kurulumundan.
+    pub fn from_setup(v: &Value) -> Recorder {
+        let b = |k: &str| v[k].as_bool().unwrap_or(false);
+        let strs = |k: &str| -> Vec<String> {
+            v[k].as_array()
+                .map(|a| {
+                    a.iter()
+                        .filter_map(Value::as_str)
+                        .map(String::from)
+                        .collect()
+                })
+                .unwrap_or_default()
+        };
+        let opt = |k: &str| {
+            if v[k].is_null() {
+                None
+            } else {
+                Some(v[k].clone())
+            }
+        };
+        let qs = v["questions"]
+            .as_array()
+            .map(|a| {
+                a.iter()
+                    .map(|q| AnswerQ {
+                        id: q["id"].as_str().unwrap_or("").into(),
+                        project: q["project"].as_str().unwrap_or("").into(),
+                        answer: q["answer"].as_str().unwrap_or("").into(),
+                        delivered_at: q["delivered_at"].as_f64().unwrap_or(0.0),
+                        answered_at: q["answered_at"].as_f64().unwrap_or(0.0),
+                    })
+                    .collect()
+            })
+            .unwrap_or_default();
+        let ar = &v["ask_result"];
+        Recorder {
+            known_questions: strs("known_questions"),
+            tmux_sessions: strs("tmux"),
+            dialog: opt("dialog"),
+            typed: b("typed"),
+            send_ok: Some(v.get("send_ok").and_then(Value::as_bool).unwrap_or(true)),
+            denied: opt("denied"),
+            notify_ok: v.get("notify_ok").and_then(Value::as_bool).unwrap_or(true),
+            ask_result: ar.as_array().map(|a| {
+                (
+                    a[0].as_str().unwrap_or("").into(),
+                    a[1].as_bool().unwrap_or(false),
+                    a[2].as_str().unwrap_or("").into(),
+                )
+            }),
+            gate: opt("gate"),
+            fast: opt("fast"),
+            escalate_text: v["escalate_text"].as_str().map(String::from),
+            undelivered: b("undelivered"),
+            kept: v["kept"].as_str().unwrap_or("").into(),
+            lesson_wrote: b("lesson_wrote"),
+            host: v["host"].as_str().unwrap_or("").into(),
+            remote_denied: opt("remote_denied"),
+            unknown_projects: strs("unknown_projects"),
+            directive_res: opt("directive_res"),
+            questions: qs,
+            now_v: v["now"].as_f64().unwrap_or(0.0),
+            fail_note: (
+                v["fail_note"][0].as_i64().unwrap_or(0),
+                v["fail_note"][1].as_bool().unwrap_or(false),
+            ),
+            tour_res: opt("tour_res"),
+            tour_fail: v["tour_fail"].as_i64().unwrap_or(0),
+            brain_ok: b("brain_ok"),
+            ..Default::default()
+        }
+    }
 }
 
 impl Effects for Recorder {
     fn log_event(&mut self, event: &str, fields: Vec<(String, Value)>) {
+        {
+            let m: Map<String, Value> = fields.iter().cloned().collect();
+            self.j.push(json!(["log", event, m]));
+        }
         let m: Map<String, Value> = fields.into_iter().collect();
         self.calls.push(format!("log {event} {}", Value::Object(m)));
     }
     fn notify(&mut self, text: &str) -> bool {
+        self.j.push(json!(["notify", text]));
         self.calls.push(format!("notify {text}"));
         self.notify_ok
     }
     fn answer_question(&mut self, id: &str, answer: &str, by: &str) -> Option<String> {
+        self.j.push(json!(["answer", id, answer, by]));
         self.calls.push(format!("answer {id} {answer} {by}"));
         self.known_questions
             .iter()
@@ -586,17 +1203,22 @@ impl Effects for Recorder {
             .then(|| id.to_string())
     }
     fn mark_delivered(&mut self, id: &str) {
+        self.j.push(json!(["delivered", id]));
         self.calls.push(format!("delivered {id}"));
     }
     fn add_question(&mut self, project: &str, text: &str, source: &str, routine: bool) {
+        self.j
+            .push(json!(["add_question", project, text, source, routine]));
         self.calls
             .push(format!("add_question {project} {text} {source} {routine}"));
     }
     fn add_idea(&mut self, text: &str, source: &str) -> String {
+        self.j.push(json!(["add_idea", text, source]));
         self.calls.push(format!("add_idea {text} {source}"));
         "i1".into()
     }
     fn set_phase(&mut self, project: &str, phase: &str) {
+        self.j.push(json!(["phase", project, phase]));
         self.calls.push(format!("phase {project} {phase}"));
     }
     fn local_tmux_session(&mut self, name: &str) -> bool {
@@ -609,6 +1231,7 @@ impl Effects for Recorder {
         self.typed
     }
     fn send(&mut self, name: &str, text: &str) -> bool {
+        self.j.push(json!(["send", name, text]));
         self.calls.push(format!("send {name} {text}"));
         self.send_ok.unwrap_or(true)
     }
@@ -618,7 +1241,120 @@ impl Effects for Recorder {
     fn target_denied(&mut self, _name: &str, _kind: &str) -> Option<Value> {
         self.denied.clone()
     }
+    fn locate_host(&mut self, _name: &str) -> String {
+        self.host.clone()
+    }
+    fn remote_denied(&mut self, _n: &str, _k: &str, _h: &str) -> Option<Value> {
+        self.remote_denied.clone()
+    }
+    fn remote_nudge(&mut self, _a: &Action, host: &str) -> Value {
+        self.j.push(json!(["remote_nudge", host]));
+        self.calls.push(format!("remote_nudge {host}"));
+        self.remote_nudge_res
+            .clone()
+            .unwrap_or(json!({"ok": true, "host": host}))
+    }
+    fn project_exists(&mut self, name: &str) -> bool {
+        !self.unknown_projects.iter().any(|p| p == name)
+    }
+    fn job_find(&mut self, jid: &Value, _svc: &str) -> Option<Map<String, Value>> {
+        self.jobs.iter().find(|j| j.get("id") == Some(jid)).cloned()
+    }
+    fn already_sent(&mut self, mark: &SentMark, kind: &str, ident: &str) -> bool {
+        self.calls
+            .push(format!("already_sent {kind} {ident} {mark:?}"));
+        self.already
+    }
+    fn mark_after_send(&mut self, _mark: &SentMark, kind: &str, ident: &str) {
+        self.calls.push(format!("mark_after_send {kind} {ident}"));
+    }
+    fn give_directive(&mut self, r: &DirectiveReq) -> Value {
+        self.j.push(json!([
+            "directive",
+            r.project,
+            r.text,
+            r.answer,
+            r.more,
+            r.start_if_stopped,
+            r.reason,
+            r.session_name,
+            r.host,
+            r.actor
+        ]));
+        self.calls.push(format!(
+            "directive {} {:?} {:?} {:?} {} {} {} {} {}",
+            r.project,
+            r.text,
+            r.answer,
+            r.more,
+            r.start_if_stopped,
+            r.reason,
+            r.session_name,
+            r.host,
+            r.actor
+        ));
+        self.directive_res.clone().unwrap_or(json!({"ok": true}))
+    }
+    fn job_mark_attempt(&mut self, _jid: &Value, _svc: &str) -> i64 {
+        self.attempts
+    }
+    fn lessons_sent(&mut self) -> Vec<String> {
+        self.lessons_sent_v.clone()
+    }
+    fn lesson_mark_failed(&mut self, hashes: &[String]) {
+        self.calls
+            .push(format!("lesson_failed {}", hashes.join(",")));
+    }
+    fn question(&mut self, id: &str) -> Option<AnswerQ> {
+        self.questions.iter().find(|q| q.id == id).cloned()
+    }
+    fn now(&mut self) -> f64 {
+        self.now_v
+    }
+    fn fmt_day(&mut self, ts: f64) -> String {
+        chrono::DateTime::from_timestamp(ts as i64, 0)
+            .map(|d| d.format("%Y-%m-%d").to_string())
+            .unwrap_or_default()
+    }
+    fn answer_fail_note(&mut self, id: &str, _res: &Value) -> (i64, bool) {
+        self.calls.push(format!("fail_note {id}"));
+        self.fail_note
+    }
+    fn answer_fail_clear(&mut self, id: &str) {
+        self.calls.push(format!("fail_clear {id}"));
+    }
+    fn reopen_state(&mut self, project: &str) {
+        self.j.push(json!(["state_save"]));
+        self.j.push(json!(["phase", project, "planned"]));
+        self.calls.push(format!("reopen_state {project}"));
+    }
+    fn run_tour(&mut self, _items: &Value) -> Value {
+        self.j.push(json!(["run_tour"]));
+        self.calls.push("run_tour".into());
+        self.tour_res.clone().unwrap_or(json!({"ok": true}))
+    }
+    fn tour_fail_get(&mut self) -> i64 {
+        self.tour_fail
+    }
+    fn tour_fail_set(&mut self, n: i64) {
+        self.j.push(json!(["tour_fail_set", n]));
+        self.calls.push(format!("tour_fail_set {n}"));
+        self.tour_fail = n;
+    }
+    fn brain_restart_for_stuck_input(&mut self) -> Value {
+        self.j.push(json!(["brain_restart"]));
+        self.calls.push("brain_restart".into());
+        json!({"ok": self.brain_ok})
+    }
     fn add_question_ex(&mut self, req: &QuestionReq) -> (QuestionRec, String) {
+        self.j.push(json!([
+            "add_question_ex",
+            req.project,
+            req.text,
+            req.source,
+            req.routine,
+            req.detail
+        ]));
         self.calls.push(format!(
             "add_question_ex {} {} {} {} {}",
             req.project, req.text, req.source, req.routine, req.detail
@@ -639,6 +1375,7 @@ impl Effects for Recorder {
         )
     }
     fn auto_detail(&mut self, id: &str) {
+        self.j.push(json!(["auto_detail", id]));
         self.calls.push(format!("auto_detail {id}"));
     }
     fn job_marker_gate(&mut self, _a: &Action) -> Option<Value> {
@@ -651,6 +1388,7 @@ impl Effects for Recorder {
         format!("[{project}]")
     }
     fn escalate_routine(&mut self, id: &str) -> Option<QuestionRec> {
+        self.j.push(json!(["escalate", id]));
         self.calls.push(format!("escalate {id}"));
         self.escalate_text.clone().map(|t| QuestionRec {
             id: id.into(),
@@ -664,13 +1402,17 @@ impl Effects for Recorder {
         self.undelivered
     }
     fn preserve_undelivered_answer(&mut self, id: &str) -> String {
+        self.j.push(json!(["preserve", id]));
         self.calls.push(format!("preserve {id}"));
         self.kept.clone()
     }
     fn mark_undeliverable(&mut self, id: &str, why: &str) {
+        self.j.push(json!(["undeliverable", id, why]));
         self.calls.push(format!("undeliverable {id} {why}"));
     }
     fn lesson_mark_done(&mut self, id: &str, status: &str, note: &str, session: &str) -> bool {
+        self.j
+            .push(json!(["lesson_done", id, status, note, session]));
         self.calls
             .push(format!("lesson_done {id} {status} {note} {session}"));
         self.lesson_wrote
@@ -938,5 +1680,224 @@ mod tests {
             apply(&a, &cfg(), &mut Recorder::default())["skipped"],
             "bad ack"
         );
+    }
+
+    fn q(id: &str, project: &str, answered_at: f64) -> AnswerQ {
+        AnswerQ {
+            id: id.into(),
+            project: project.into(),
+            answer: "evet".into(),
+            delivered_at: 0.0,
+            answered_at,
+        }
+    }
+
+    #[test]
+    fn deliver_answer_stale_date_and_failures() {
+        let a = act(
+            "deliver_answer",
+            "s",
+            "",
+            json!({"question_id": "q1", "more_ids": ["q2", "qx"]}),
+        );
+        let mut r = Recorder {
+            questions: vec![q("q1", "p", 100.0), q("q2", "p", 0.0)],
+            now_v: 100.0 + 90000.0,
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r), json!({"ok": true}));
+        assert!(r.calls[0].contains("\"Cevaba göre devam et. Cevap 1970-01-01 tarihli: o günden beri uygulandıysa yeniden yapma.\""));
+        assert!(r.calls[0].contains("Some(\"q1\") [\"q2\"] false answer s  engine"));
+        assert_eq!(r.calls[1], "fail_clear q1");
+        // kayıtsız proje + başarısız
+        let mut r = Recorder {
+            questions: vec![q("q1", "p", 0.0)],
+            unknown_projects: vec!["p".into()],
+            directive_res: Some(json!({"ok": false, "error": "send failed"})),
+            kept: "written".into(),
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert_eq!(r.calls[1], "preserve q1");
+        assert_eq!(
+            r.calls[2],
+            "undeliverable q1 send failed; TOBEDECIDED.md'ye yazıldı"
+        );
+        assert!(r.calls[4]
+            .starts_with("notify Cevabın s oturumuna İLETİLEMEDİ (send failed): [q1] evet"));
+        // kayıtlı proje + eşik
+        let mut r = Recorder {
+            questions: vec![q("q1", "p", 0.0)],
+            directive_res: Some(json!({"ok": false, "error": "x"})),
+            fail_note: (3, true),
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert!(r.calls[3].starts_with("notify Cevap s oturumuna 3 denemedir"));
+        // diyalog açık: dokunulmaz
+        let mut r = Recorder {
+            questions: vec![q("q1", "p", 0.0)],
+            directive_res: Some(json!({"ok": false, "code": "question_open"})),
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert_eq!(r.calls.len(), 1);
+        assert_eq!(
+            apply(&a, &cfg(), &mut Recorder::default())["error"],
+            "question gone"
+        );
+    }
+
+    #[test]
+    fn deliver_lesson_partial_and_fail() {
+        let a = act(
+            "deliver_lesson",
+            "s",
+            "",
+            json!({"project": "p", "hashes": ["a", "b"], "lines": ["l1", "l2"]}),
+        );
+        let mut r = Recorder {
+            lessons_sent_v: vec!["a".into()],
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r), json!({"ok": true}));
+        assert!(r.calls[1].starts_with("directive p "));
+        assert!(r.calls[1].contains("false lesson s  engine"));
+        assert_eq!(r.calls[2], "mark_after_send lesson b");
+        let mut r = Recorder {
+            lessons_sent_v: vec!["a".into(), "b".into()],
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r)["skipped"], "already sent");
+        let mut r = Recorder {
+            directive_res: Some(json!({"ok": false})),
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert_eq!(r.calls.last().unwrap(), "lesson_failed a,b");
+        let mut r = Recorder {
+            already: true,
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r)["skipped"], "already sent");
+    }
+
+    #[test]
+    fn deliver_job_stages() {
+        let job = json!({"id": 7, "project": "p", "kind": "embed", "state": "done"})
+            .as_object()
+            .cloned()
+            .unwrap();
+        let a = act(
+            "deliver_job",
+            "s",
+            "",
+            json!({"job_id": 7, "service": "varaka", "stage": "result"}),
+        );
+        assert_eq!(
+            apply(&a, &cfg(), &mut Recorder::default())["error"],
+            "job gone"
+        );
+        let mut done = job.clone();
+        done.insert("delivered".into(), json!(true));
+        let mut r = Recorder {
+            jobs: vec![done],
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r)["skipped"], "already delivered");
+        let mut r = Recorder {
+            jobs: vec![job.clone()],
+            directive_res: Some(json!({"ok": false, "error": "e"})),
+            attempts: 5,
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert!(r
+            .calls
+            .last()
+            .unwrap()
+            .starts_with("log job_undeliverable "));
+        let mut r = Recorder {
+            jobs: vec![job],
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert!(r
+            .calls
+            .iter()
+            .any(|c| c == "mark_after_send job:result varaka#7"));
+        assert!(r.calls.last().unwrap().starts_with("log job_delivered "));
+    }
+
+    #[test]
+    fn no_work_reopen_and_tour() {
+        let a = act(
+            "no_work_reopen",
+            "p",
+            "",
+            json!({"trigger": "todo", "question_id": "q1"}),
+        );
+        let mut r = Recorder {
+            questions: vec![q("q1", "p", 0.0)],
+            ..Default::default()
+        };
+        apply(&a, &cfg(), &mut r);
+        assert_eq!(r.calls[0], "reopen_state p");
+        assert!(r.calls[1].starts_with(
+            "log no_work_reopen {\"name\":\"p\",\"project\":\"p\",\"trigger\":\"todo\"}"
+        ));
+        assert!(r.calls[2].contains("Some(\"q1\") [] true no_work_reopen  "));
+        let mut r = Recorder {
+            unknown_projects: vec!["p".into()],
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r)["error"], "not a steward project");
+        let t = act("tour", "degnekci", "", json!({"items": []}));
+        let mut r = Recorder {
+            tour_res: Some(json!({"ok": false, "error": "e"})),
+            tour_fail: 1,
+            brain_ok: true,
+            ..Default::default()
+        };
+        let v = apply(&t, &cfg(), &mut r);
+        assert_eq!(v["restarted"], true);
+        assert_eq!(r.calls[1], "tour_fail_set 2");
+        assert!(r.calls.contains(&"tour_fail_set 0".to_string()));
+        let mut r = Recorder {
+            tour_res: Some(json!({"ok": false, "code": "waiting_for"})),
+            ..Default::default()
+        };
+        apply(&t, &cfg(), &mut r);
+        assert_eq!(r.calls, vec!["run_tour".to_string()]);
+    }
+
+    #[test]
+    fn remote_gates() {
+        let a = act("nudge", "s", "", json!({"n": 1}));
+        let mut r = Recorder {
+            host: "ulak".into(),
+            ..Default::default()
+        };
+        assert_eq!(
+            apply(&a, &cfg(), &mut r),
+            json!({"ok": true, "host": "ulak"})
+        );
+        let mut r = Recorder {
+            host: "ulak".into(),
+            remote_denied: Some(json!({"ok": false, "error": "host_down"})),
+            ..Default::default()
+        };
+        assert_eq!(apply(&a, &cfg(), &mut r)["error"], "host_down");
+        let k = act("keepwarm", "s", "", json!({}));
+        let mut r = Recorder {
+            host: "ulak".into(),
+            tmux_sessions: vec!["s".into()],
+            ..Default::default()
+        };
+        assert_eq!(
+            apply(&k, &cfg(), &mut r)["error"],
+            "not a local running tmux session"
+        );
+        assert!(r.calls.is_empty());
     }
 }
