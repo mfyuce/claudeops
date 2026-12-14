@@ -22,7 +22,8 @@ flate2 = "1"
 rusqlite = { version = "0.37", features = ["bundled"] }
 
 [dev-dependencies]
-serde_json = "1"
+# C7 kalanı parite testleri: fixture sırası (`preserve_order`) ve tam gidiş-dönüş ondalık (`float_roundtrip`: 99.94999999999999 99.95e düşmesin)
+serde_json = { version = "1", features = ["preserve_order", "float_roundtrip"] }
 tempfile = "3"
 # U3 testleri gerçek güven diyaloğu mantığı ve copilot ayrıştırıcısıyla koşar; üretimde bağ copsd'de (bu crate onlara BAĞLANMAZ)
 cops-ep-session = { path = "../cops-ep-session" }

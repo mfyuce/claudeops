@@ -1,0 +1,4639 @@
+{
+ "is_due": [
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:01"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T09:59:59"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.000001"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T09:59:59.999999"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-05T10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-06T10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04 10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.5"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.123"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.123456"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.12"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.1234"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10.5"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10.123456"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00-05:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+03:00:30"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+03:00:30.123456"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+03"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+0300"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+99:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+24:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+23:59"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00Z"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+03:00:30.12"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00-00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10+03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00+03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-3-4"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "20260304"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00:"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-02-30T00:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-02-29"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2024-02-29T23:59:59"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "0000-01-01"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "0001-01-01"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "9999-12-31T23:59:59"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T24:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T23:60"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T23:59:60"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-13-01"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-00-10"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": " 2026-03-04T10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00 "
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00\n"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04t10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04X10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04ç10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04€10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04😀10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04ب10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04ç"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04€"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04😀"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "٢٠٢٦-03-04"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": ""
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "x"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "garbage"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00."
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.1234567"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T1:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:0:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:0"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10;00;00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00,123"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.123+03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.123456-03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.123-03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10-03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "exc": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00-0"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T-10:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00++03:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00+03:00 "
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026W101"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-W10-1"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.000"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.999999"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": null
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": 0
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": 0.0
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": ""
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": []
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": {}
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": false
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": true
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": 5
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": 1.5
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": -1
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": [
+     "2026-03-04T10:00:00"
+    ]
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": {
+     "a": 1
+    }
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": {
+     "$i": "1000000000000000000000000000000"
+    }
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {},
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "models": {}
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00"
+   },
+   "now": "2026-03-05T09:59:59.999999",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704799999999
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00"
+   },
+   "now": "2026-03-05T10:00:00.000001",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000001
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.250000"
+   },
+   "now": "2026-03-05T10:00:00.249999",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772704800249999
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.250000"
+   },
+   "now": "2026-03-05T10:00:00.250000",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800250000
+  },
+  {
+   "state": {
+    "checked_at": "1970-01-01T00:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "0001-01-01T00:00:00"
+   },
+   "now": "2026-03-05T10:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "state": {
+    "checked_at": "2026-03-05T10:00:00"
+   },
+   "now": "2026-03-01T00:00:00",
+   "want": {
+    "ret": false
+   },
+   "now_micros": 1772323200000000
+  },
+  {
+   "state": {
+    "checked_at": "2024-02-29T12:00:00"
+   },
+   "now": "2024-03-01T12:00:00",
+   "want": {
+    "ret": true
+   },
+   "now_micros": 1709294400000000
+  }
+ ],
+ "fetch": [
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"sonnet\":\"claude-sonnet-5-0\",\"opus\":\"claude-opus-5-0\"}"
+   },
+   "want": {
+    "ret": {
+     "sonnet": "claude-sonnet-5-0",
+     "opus": "claude-opus-5-0"
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "Here:\n```json\n{\"a\":\"b\"}\n```"
+   },
+   "want": {
+    "ret": {
+     "a": "b"
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "prose {\"a\": 1} more {\"b\": 2} tail"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{}"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "[]"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": ""
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "   \n"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "} {"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":\"x\"}}"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "no braces"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":NaN}"
+   },
+   "want": {
+    "ret": {
+     "a": {
+      "$f": "nan"
+     }
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":1}\n\n"
+   },
+   "want": {
+    "ret": {
+     "a": 1
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": " {\"a\":1} "
+   },
+   "want": {
+    "ret": {
+     "a": 1
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":{\"b\":1}}"
+   },
+   "want": {
+    "ret": {
+     "a": {
+      "b": 1
+     }
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\n\"a\":\"b\"\n}"
+   },
+   "want": {
+    "ret": {
+     "a": "b"
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":1,\"a\":2}"
+   },
+   "want": {
+    "ret": {
+     "a": 2
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":123456789012345678901234567890}"
+   },
+   "want": {
+    "ret": {
+     "a": {
+      "$i": "123456789012345678901234567890"
+     }
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "\"{\"a\":1}\""
+   },
+   "want": {
+    "ret": {
+     "a": 1
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":\"\\u00fc\"}"
+   },
+   "want": {
+    "ret": {
+     "a": "ü"
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "[{\"a\":1}]"
+   },
+   "want": {
+    "ret": {
+     "a": 1
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"sonnet\":null}"
+   },
+   "want": {
+    "ret": {
+     "sonnet": null
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":1e400}"
+   },
+   "want": {
+    "ret": {
+     "a": {
+      "$f": "inf"
+     }
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{'a':1}"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":1} {"
+   },
+   "want": {
+    "ret": {
+     "a": 1
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{ {\"a\":1}"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "x}{"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"é\":\"ü\"}"
+   },
+   "want": {
+    "ret": {
+     "é": "ü"
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 0,
+    "stdout": "{\"a\":-0.0}"
+   },
+   "want": {
+    "ret": {
+     "a": {
+      "$f": "-0"
+     }
+    },
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": 1,
+    "stdout": "{\"a\":1}"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "ok",
+    "code": -9,
+    "stdout": "{\"a\":1}"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  },
+  {
+   "runner": {
+    "kind": "exc"
+   },
+   "want": {
+    "ret": null,
+    "calls": [
+     {
+      "argv": [
+       "/opt/bin/claude",
+       "-p",
+       "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+       "--model",
+       "claude-haiku-4-5-20251001"
+      ],
+      "capture_output": true,
+      "text": true,
+      "timeout": 90,
+      "cwd": "/srv/repo"
+     }
+    ]
+   }
+  }
+ ],
+ "check": [
+  {
+   "name": "fresh: no state",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "fetch fails (None)",
+   "live": null,
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "fetch fails keeps old state",
+   "live": null,
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": {
+      "claude-sonnet-4": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": {
+      "claude-sonnet-4": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "fetch empty dict",
+   "live": {},
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "hallucinated prefixes only",
+   "live": {
+    "sonnet": "gpt-4",
+    "opus": "claude-sonnet-5",
+    "haiku": "",
+    "fable": "claude-fable"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-opus-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": {\n    \"claude-opus-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": {
+      "claude-opus-4": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_check_empty_response",
+      "raw": {
+       "sonnet": "gpt-4",
+       "opus": "claude-sonnet-5",
+       "haiku": "",
+       "fable": "claude-fable"
+      }
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": {\n    \"claude-opus-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": {
+      "claude-opus-4": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_check_empty_response",
+      "raw": {
+       "sonnet": "gpt-4",
+       "opus": "claude-sonnet-5",
+       "haiku": "",
+       "fable": "claude-fable"
+      }
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "one valid among invalid",
+   "live": {
+    "sonnet": "claude-sonnet-5-1",
+    "opus": 5,
+    "haiku": null,
+    "fable": [
+     "claude-fable-9"
+    ]
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-1\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-1": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-1"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-1\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-1": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-1"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "non-str and extra keys",
+   "live": {
+    "x": "claude-sonnet-9",
+    "sonnet": {
+     "a": 1
+    },
+    "opus": "claude-opus-7"
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-opus-7\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-opus-7": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-opus-7"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-opus-7\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-opus-7": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-opus-7"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "only wrong keys",
+   "live": {
+    "sonnet-4": "claude-sonnet-4"
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_empty_response",
+      "raw": {
+       "sonnet-4": "claude-sonnet-4"
+      }
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_empty_response",
+      "raw": {
+       "sonnet-4": "claude-sonnet-4"
+      }
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "no change",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-5-0": "enabled",
+     "claude-opus-5-0": "enabled",
+     "claude-haiku-5-0": "enabled",
+     "claude-fable-5-0": "enabled"
+    }
+   },
+   "now": "2026-03-05T10:00:00",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": []
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "newly enabled",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4-0": "enabled",
+     "claude-sonnet-5-0": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4-0\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4-0": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4-0"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4-0\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4-0": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4-0"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "newly disabled only",
+   "live": {
+    "sonnet": "claude-sonnet-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-5-0": "enabled",
+     "claude-opus-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-opus-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-opus-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [],
+      "disabled": [
+       "claude-opus-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-opus-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-opus-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [],
+      "disabled": [
+       "claude-opus-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "disabled returns",
+   "live": {
+    "sonnet": "claude-sonnet-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-5-0": "disabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "disabled stays disabled",
+   "live": {
+    "opus": "claude-opus-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4": "disabled",
+     "claude-opus-5-0": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled"
+     }
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled"
+     }
+    },
+    "diag": []
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "garbage state values",
+   "live": {
+    "sonnet": "claude-sonnet-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "a": null,
+     "b": "weird",
+     "c": 1,
+     "d": true,
+     "claude-sonnet-5-0": [
+      "enabled"
+     ],
+     "e": "ENABLED"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"a\": \"disabled\",\n    \"b\": \"disabled\",\n    \"c\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\",\n    \"d\": \"disabled\",\n    \"e\": \"disabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "a": "disabled",
+      "b": "disabled",
+      "c": "disabled",
+      "claude-sonnet-5-0": "enabled",
+      "d": "disabled",
+      "e": "disabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"a\": \"disabled\",\n    \"b\": \"disabled\",\n    \"c\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\",\n    \"d\": \"disabled\",\n    \"e\": \"disabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "a": "disabled",
+      "b": "disabled",
+      "c": "disabled",
+      "claude-sonnet-5-0": "enabled",
+      "d": "disabled",
+      "e": "disabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models null",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": null
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'NoneType' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": null\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": null
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": null\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": null
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'NoneType' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models list",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": [
+     "claude-sonnet-4"
+    ]
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'list' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": [\n    \"claude-sonnet-4\"\n  ]\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": [
+      "claude-sonnet-4"
+     ]
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": [\n    \"claude-sonnet-4\"\n  ]\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": [
+      "claude-sonnet-4"
+     ]
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'list' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models str",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": "x"
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'str' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": \"x\"\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": "x"
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": \"x\"\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": "x"
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'str' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models int",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": 5
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'int' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": 5\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": 5
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": 5\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": 5
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'int' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models float",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": 1.5
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'float' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": 1.5\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": 1.5
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": 1.5\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": 1.5
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'float' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models true",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": true
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'bool' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": true\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": true
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": true\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": true
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'bool' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models empty dict",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {}
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models missing",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00"
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "models missing bad checked",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "x": 1
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "extra keys dropped",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    },
+    "extra": {
+     "k": 1
+    },
+    "other": [
+     1,
+     2
+    ]
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "state is list",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "raw": "[1,2]",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "state corrupt",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "raw": "{broken",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "state empty file",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "raw": "",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "state null",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "raw": "null",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "sorted order mixed case unicode",
+   "live": {
+    "sonnet": "claude-sonnet-b",
+    "opus": "claude-opus-é",
+    "haiku": "claude-haiku-A",
+    "fable": "claude-fable-中"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-Z": "enabled",
+     "claude-sonnet-a": "disabled",
+     "claude-opus-1": "enabled",
+     "z": "x",
+     "é": "enabled",
+     "😀": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-中\": \"enabled\",\n    \"claude-haiku-A\": \"enabled\",\n    \"claude-opus-1\": \"disabled\",\n    \"claude-opus-é\": \"enabled\",\n    \"claude-sonnet-Z\": \"disabled\",\n    \"claude-sonnet-a\": \"disabled\",\n    \"claude-sonnet-b\": \"enabled\",\n    \"z\": \"disabled\",\n    \"é\": \"disabled\",\n    \"😀\": \"disabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-中": "enabled",
+      "claude-haiku-A": "enabled",
+      "claude-opus-1": "disabled",
+      "claude-opus-é": "enabled",
+      "claude-sonnet-Z": "disabled",
+      "claude-sonnet-a": "disabled",
+      "claude-sonnet-b": "enabled",
+      "z": "disabled",
+      "é": "disabled",
+      "😀": "disabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-中",
+       "claude-haiku-A",
+       "claude-opus-é",
+       "claude-sonnet-b"
+      ],
+      "disabled": [
+       "claude-opus-1",
+       "claude-sonnet-Z",
+       "é",
+       "😀"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-中\": \"enabled\",\n    \"claude-haiku-A\": \"enabled\",\n    \"claude-opus-1\": \"disabled\",\n    \"claude-opus-é\": \"enabled\",\n    \"claude-sonnet-Z\": \"disabled\",\n    \"claude-sonnet-a\": \"disabled\",\n    \"claude-sonnet-b\": \"enabled\",\n    \"z\": \"disabled\",\n    \"é\": \"disabled\",\n    \"😀\": \"disabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-中": "enabled",
+      "claude-haiku-A": "enabled",
+      "claude-opus-1": "disabled",
+      "claude-opus-é": "enabled",
+      "claude-sonnet-Z": "disabled",
+      "claude-sonnet-a": "disabled",
+      "claude-sonnet-b": "enabled",
+      "z": "disabled",
+      "é": "disabled",
+      "😀": "disabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-中",
+       "claude-haiku-A",
+       "claude-opus-é",
+       "claude-sonnet-b"
+      ],
+      "disabled": [
+       "claude-opus-1",
+       "claude-sonnet-Z",
+       "é",
+       "😀"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "checked recent: loop skips",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-05T09:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 0,
+    "file": "{\n  \"checked_at\": \"2026-03-05T09:00:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T09:00:00",
+     "models": {
+      "claude-sonnet-4": "enabled"
+     }
+    },
+    "diag": []
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "checked exactly 24h: due",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-04T10:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "checked 24h minus 1us: not due",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-04T10:00:00.000001",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 0,
+    "file": "{\n  \"checked_at\": \"2026-03-04T10:00:00.000001\",\n  \"models\": {\n    \"claude-sonnet-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-04T10:00:00.000001",
+     "models": {
+      "claude-sonnet-4": "enabled"
+     }
+    },
+    "diag": []
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "checked bad: due",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "not a date",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "checked aware: loop crashes",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00+03:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 0,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00+03:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00+03:00",
+     "models": {
+      "claude-sonnet-4": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "TypeError(\"can't subtract offset-naive and offset-aware datetimes\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "checked int: due",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": 5,
+    "models": {}
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "checked missing: due",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "loop crash on models null",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": null
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'NoneType' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": null\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": null
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": null\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": null
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'NoneType' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "microsecond now truncated",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "now": "2026-03-05T10:00:00.999999",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800999999
+  },
+  {
+   "name": "year 1000 formatting",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "now": "1000-01-02T03:04:05",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"1000-01-02T03:04:05\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "1000-01-02T03:04:05",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"1000-01-02T03:04:05\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "1000-01-02T03:04:05",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": -30610126555000000
+  },
+  {
+   "name": "db: fresh",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "backend": "db",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "db: prior state",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "backend": "db",
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled",
+     "claude-opus-5-0": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "db: fetch fails",
+   "live": null,
+   "backend": "db",
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": {
+      "claude-sonnet-4": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": {\n    \"claude-sonnet-4\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": {
+      "claude-sonnet-4": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_check_fetch_failed"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "db: models null crash",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "backend": "db",
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": null
+   },
+   "want_check": {
+    "exc": "AttributeError(\"'NoneType' object has no attribute 'keys'\")",
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": null\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": null
+    },
+    "diag": []
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-01T00:00:00\",\n  \"models\": null\n}",
+    "doc": {
+     "checked_at": "2026-03-01T00:00:00",
+     "models": null
+    },
+    "diag": [
+     {
+      "event": "model_check_crashed",
+      "error": "AttributeError(\"'NoneType' object has no attribute 'keys'\")"
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "db: corrupt file imports nothing",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "backend": "db",
+   "raw": "{broken",
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "dual: prior state",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "opus": "claude-opus-5-0",
+    "haiku": "claude-haiku-5-0",
+    "fable": "claude-fable-5-0"
+   },
+   "backend": "dual",
+   "state": {
+    "checked_at": "2026-03-01T00:00:00",
+    "models": {
+     "claude-sonnet-4": "enabled"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-fable-5-0\": \"enabled\",\n    \"claude-haiku-5-0\": \"enabled\",\n    \"claude-opus-5-0\": \"enabled\",\n    \"claude-sonnet-4\": \"disabled\",\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-fable-5-0": "enabled",
+      "claude-haiku-5-0": "enabled",
+      "claude-opus-5-0": "enabled",
+      "claude-sonnet-4": "disabled",
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-fable-5-0",
+       "claude-haiku-5-0",
+       "claude-opus-5-0",
+       "claude-sonnet-5-0"
+      ],
+      "disabled": [
+       "claude-sonnet-4"
+      ]
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "live with NaN in raw",
+   "live": {
+    "sonnet": "claude-sonnet-5-0",
+    "weird": {
+     "$f": "nan"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": "{\n  \"checked_at\": \"2026-03-05T10:00:00\",\n  \"models\": {\n    \"claude-sonnet-5-0\": \"enabled\"\n  }\n}",
+    "doc": {
+     "checked_at": "2026-03-05T10:00:00",
+     "models": {
+      "claude-sonnet-5-0": "enabled"
+     }
+    },
+    "diag": [
+     {
+      "event": "model_list_changed",
+      "enabled": [
+       "claude-sonnet-5-0"
+      ],
+      "disabled": []
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  },
+  {
+   "name": "live no valid with NaN raw",
+   "live": {
+    "weird": {
+     "$f": "nan"
+    },
+    "big": {
+     "$i": "1180591620717411303424"
+    },
+    "neg": {
+     "$f": "-0"
+    }
+   },
+   "want_check": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_empty_response",
+      "raw": {
+       "weird": {
+        "$f": "nan"
+       },
+       "big": {
+        "$i": "1180591620717411303424"
+       },
+       "neg": {
+        "$f": "-0"
+       }
+      }
+     }
+    ]
+   },
+   "want_loop": {
+    "exc": null,
+    "fetches": 1,
+    "file": null,
+    "doc": null,
+    "diag": [
+     {
+      "event": "model_check_empty_response",
+      "raw": {
+       "weird": {
+        "$f": "nan"
+       },
+       "big": {
+        "$i": "1180591620717411303424"
+       },
+       "neg": {
+        "$f": "-0"
+       }
+      }
+     }
+    ]
+   },
+   "now_micros": 1772704800000000
+  }
+ ],
+ "prompt": "List the current Claude model IDs you were given in your system prompt (the 'Model IDs' line under Environment), as compact JSON only, no prose. Format: {\"sonnet\":\"...\",\"opus\":\"...\",\"haiku\":\"...\",\"fable\":\"...\"}. If you don't have such a line, output {}.",
+ "db_schema": "BEGIN TRANSACTION;\nCREATE TABLE docs (\n        name    TEXT PRIMARY KEY,\n        body    TEXT NOT NULL,\n        version INTEGER NOT NULL DEFAULT 1,\n        updated REAL NOT NULL\n    );\nCREATE TABLE log (\n        id     INTEGER PRIMARY KEY AUTOINCREMENT,\n        stream TEXT NOT NULL,\n        ts     REAL NOT NULL,\n        body   TEXT NOT NULL\n    );\nCREATE TABLE schema_version (id INTEGER PRIMARY KEY, version INTEGER NOT NULL);\nINSERT INTO \"schema_version\" VALUES(1,2);\nCREATE TABLE tsv_rows (\n        file   TEXT NOT NULL,\n        seq    INTEGER NOT NULL,\n        kind   TEXT NOT NULL,\n        active INTEGER,\n        name   TEXT,\n        c1     TEXT,\n        c2     TEXT,\n        c3     TEXT,\n        c4     TEXT,\n        cols   TEXT,\n        raw    TEXT NOT NULL,\n        PRIMARY KEY (file, seq)\n    );\nCREATE INDEX log_stream_id ON log(stream, id);\nCREATE INDEX tsv_rows_name ON tsv_rows(file, name);\nDELETE FROM \"sqlite_sequence\";\nCOMMIT;"
+}

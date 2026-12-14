@@ -277,3 +277,27 @@ async fn registration_needs_explicit_activation_and_safe_context() {
     std::fs::remove_file(w.ctx.state_dir.join(cops_ep_status::ACTIVATION_FILE)).unwrap();
     assert!(!has_status(&w.ctx), "etkinleştirme yok");
 }
+
+/// `web._prewarm_status`: kayıtta bayrak AÇIKSA istek gelmeden tek hesap yapılır (Python dilimi bir kez); KAPALIYSA hiç.
+#[tokio::test]
+async fn prewarm_computes_once_only_when_enabled() {
+    let w = world().await;
+    let _t = registered(&w.ctx);
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(
+        w.py.seen.lock().unwrap().len(),
+        0,
+        "bayrak kapalı: ısıtma yok"
+    );
+    let mut c = w.ctx.clone();
+    c.status_prewarm = true;
+    let _t = registered(&c);
+    for _ in 0..100 {
+        if !w.py.seen.lock().unwrap().is_empty() {
+            break;
+        }
+        tokio::time::sleep(Duration::from_millis(100)).await;
+    }
+    tokio::time::sleep(Duration::from_millis(300)).await;
+    assert_eq!(w.py.seen.lock().unwrap().len(), 1);
+}
