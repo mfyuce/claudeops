@@ -17,32 +17,40 @@ pub fn wall_now() -> f64 {
     cops_state::now()
 }
 
-/// `proc_start(pid)`: `/proc/<pid>/stat` `starttime` (tik); süreç yoksa "". (`/proc/<pid>/fd` bağlarına dokunulmaz.)
-pub fn proc_start(pid: u32) -> String {
-    let Ok(raw) = fs::read(format!("/proc/{pid}/stat")) else {
-        return String::new();
+/// `/proc/<pid>/stat` alanları (`root` genellikle "/proc"; testte sahte kök): (durum harfi, süreç grubu, başlangıç saati tiki).
+/// Süreç yok/okunamaz/ayrıştırılamaz = ("", "", ""). `comm` parantez içinde boşluk/parantez taşıyabilir: SON `)`den sonrası.
+/// (`/proc/<pid>/fd` bağlarına dokunulmaz.)
+pub fn proc_stat_in(root: &str, pid: i64) -> (String, String, String) {
+    let none = || (String::new(), String::new(), String::new());
+    if pid < 0 {
+        return none();
+    }
+    let Ok(raw) = fs::read(format!("{root}/{pid}/stat")) else {
+        return none();
     };
     let s = String::from_utf8_lossy(&raw);
-    // `comm` parantez içinde ve boşluk/parantez taşıyabilir: SON `)`den sonrası.
     let Some(i) = s.rfind(')') else {
-        return String::new();
+        return none();
     };
-    s[i + 1..]
-        .split_whitespace()
-        .nth(19)
-        .unwrap_or("")
-        .to_string()
+    let rest: Vec<&str> = s[i + 1..].split_whitespace().collect();
+    match (rest.first(), rest.get(2), rest.get(19)) {
+        (Some(st), Some(pg), Some(start)) => (st.to_string(), pg.to_string(), start.to_string()),
+        _ => none(),
+    }
+}
+
+/// `proc_start(pid)`: `/proc/<pid>/stat` `starttime` (tik); süreç yoksa "".
+pub fn proc_start(pid: u32) -> String {
+    proc_start_in("/proc", i64::from(pid))
+}
+
+pub fn proc_start_in(root: &str, pid: i64) -> String {
+    proc_stat_in(root, pid).2
 }
 
 /// `proc_stat_fields` durum harfi (`Z`/`X` ölü sayılır); yok = "".
 pub fn proc_state(pid: u32) -> String {
-    let Ok(raw) = fs::read(format!("/proc/{pid}/stat")) else {
-        return String::new();
-    };
-    let s = String::from_utf8_lossy(&raw);
-    s.rfind(')')
-        .and_then(|i| s[i + 1..].split_whitespace().next().map(str::to_string))
-        .unwrap_or_default()
+    proc_stat_in("/proc", i64::from(pid)).0
 }
 
 /// `_read_rc`: sarmalayıcının `<ts>.rc` dosyası (çıkış kodu); yok/bozuk = `None`.

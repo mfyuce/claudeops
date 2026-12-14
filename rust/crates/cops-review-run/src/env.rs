@@ -138,6 +138,32 @@ pub trait ReviewEnv: Send + Sync {
     ) -> io::Result<Child>;
     /// `/proc/<pid>/stat` başlangıç saati ("" = süreç yok).
     fn proc_start(&self, pid: u32) -> String;
+    /// `/proc` kökü (D5: sahiplenme okuyucusu enjekte edilebilir; testte sahte kök). Üretim "/proc".
+    fn proc_root(&self) -> String {
+        "/proc".into()
+    }
+    /// D5 self doğrulama zaman aşımı (Python `SELF_VERIFY_TIMEOUT` 900 sn; testler küçültür).
+    fn verify_timeout(&self) -> Duration {
+        Duration::from_secs(900)
+    }
+    /// D5: `Popen(argv, cwd, env, stdin=DEVNULL, stdout=PIPE, stderr=PIPE)`; yeni oturum AÇILMAZ (Python self doğrulama).
+    fn spawn_piped(&self, argv: &[String], cwd: &str, env: &EnvPairs) -> io::Result<Child> {
+        use std::process::Stdio;
+        let Some((bin, rest)) = argv.split_first() else {
+            return Err(io::Error::from(io::ErrorKind::NotFound));
+        };
+        let mut cmd = Command::new(bin);
+        cmd.args(rest)
+            .current_dir(cwd)
+            .env_clear()
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::piped());
+        for (k, v) in env {
+            cmd.env(k, v.expose());
+        }
+        cmd.spawn()
+    }
     /// `<ts>.rc` (sarmalayıcının yazdığı çıkış kodu); yok/bozuk = `None`.
     fn read_rc(&self, rc_path: &str) -> Option<i64>;
     /// `os.killpg(pid, sig)`: YALNIZ kendi başlattığımız grup; `pid <= 1` no-op; `sig == 0` = grup var mı.
@@ -175,6 +201,8 @@ pub struct RealReviewEnv {
     paths: RealPaths,
     clock: Option<ClockFn>,
     timing: Timing,
+    proc_root: String,
+    verify_timeout: Duration,
 }
 
 impl RealReviewEnv {
@@ -184,7 +212,18 @@ impl RealReviewEnv {
             paths,
             clock: None,
             timing: Timing::default(),
+            proc_root: "/proc".into(),
+            verify_timeout: Duration::from_secs(900),
         }
+    }
+    /// Sahte `/proc` kökü (testler; `AdoptedProc` ve `proc_start` buradan okur).
+    pub fn with_proc_root(mut self, root: &str) -> RealReviewEnv {
+        self.proc_root = root.to_string();
+        self
+    }
+    pub fn with_verify_timeout(mut self, d: Duration) -> RealReviewEnv {
+        self.verify_timeout = d;
+        self
     }
     /// Python `now=` parametresi: sabit/sahte saat (testler).
     pub fn with_clock(mut self, clock: ClockFn) -> RealReviewEnv {
@@ -267,7 +306,13 @@ impl ReviewEnv for RealReviewEnv {
         crate::sys::spawn_new_session(cmd, stdout, stderr)
     }
     fn proc_start(&self, pid: u32) -> String {
-        crate::fsx::proc_start(pid)
+        crate::fsx::proc_start_in(&self.proc_root, i64::from(pid))
+    }
+    fn proc_root(&self) -> String {
+        self.proc_root.clone()
+    }
+    fn verify_timeout(&self) -> Duration {
+        self.verify_timeout
     }
     fn read_rc(&self, rc_path: &str) -> Option<i64> {
         crate::fsx::read_rc(rc_path)

@@ -4,6 +4,7 @@
 //! 0,2 sn adımlı tek döngü (kalp atışı + dosya izleme + çıkış/zaman aşımı/iptal) vardır. Yalnız BAĞIMSIZ kip (Python'un
 //! `detached` yolu: `/bin/sh -c _DETACH_SH`, çıktı `<ts>.stdout/.stderr`, çıkış kodu `<ts>.rc`) uygulanır; eski boru yolu ve
 //! uzak kol (D9) YOK. Süreç sinyali yalnız kendi `setsid` grubumuza gider. Anahtar KAPALI: bu modül hiçbir yola bağlı değil.
+use crate::adopt::{adoptable, recover_restart_report, AdoptedProc, Saved};
 use crate::argv::clean_env;
 use crate::env::{ReviewEnv, ReviewSettings, SIGKILL, SIGTERM};
 use crate::evren_scale::EvrenScale;
@@ -14,6 +15,7 @@ use crate::lesson::write_lesson;
 use crate::outcome::{local_minute, outcome, timeout_secs, Lesson, OutcomeIn};
 use crate::redact_guard::redaction_matches_python;
 use crate::secret::{EnvPairs, Secret};
+use crate::selfverify::SvState;
 use crate::slots::{slots_for, SlotConfig, SlotTable};
 use crate::text::{
     claude_usage_event, derive_text, extract_text, io_path_for, partial_turn_text, read_text,
@@ -21,6 +23,7 @@ use crate::text::{
 };
 use cops_review_core::paths::{draft_path, effort_for, finding_paths, partial_path, review_path};
 use cops_review_core::planner::pair_key;
+use cops_review_core::py;
 use cops_review_core::store::ReviewStore;
 use cops_review_core::targets::{claude_is_subscription, ReviewConfig, ReviewTarget, UCLI_MODES};
 use cops_state::fsutil::atomic_write_text;
@@ -34,6 +37,7 @@ use std::path::Path;
 use std::process::{Child, ExitStatus};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 /// `steward.Config`in koşucunun okuduğu alanları (Python `getattr(cfg, ad, varsayılan)` varsayılanları `Default`ta).
@@ -97,6 +101,18 @@ pub struct RunResult {
     pub handle: Option<std::thread::JoinHandle<()>>,
 }
 
+/// `recover_on_start` sonucu.
+#[derive(Debug, Default)]
+pub struct Recovered {
+    /// `partial` yapılan çift sayısı (Python dönüş değeri).
+    pub partial: usize,
+    /// Sahiplenilen çiftler (izleyici iş parçacığı çalışıyor).
+    pub adopted: Vec<String>,
+    /// Maskeleme Python'dan ayrışabileceği için `running` BIRAKILAN çiftler (Python sahiplenir).
+    pub deferred: Vec<String>,
+    pub handles: Vec<JoinHandle<()>>,
+}
+
 /// `_Job`: iptal edilebilir koşu kaydı.
 pub struct Job {
     pub key: String,
@@ -115,7 +131,7 @@ impl Job {
     }
 }
 
-fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
+pub(crate) fn lock<T>(m: &Mutex<T>) -> MutexGuard<'_, T> {
     m.lock().unwrap_or_else(PoisonError::into_inner)
 }
 
@@ -153,26 +169,34 @@ struct ExecIn {
 
 enum Ending {
     Finished,
+    /// `Runner::abandon_all` (servis kapanışı): sonuç YAZILMADI, süreç ÖLDÜRÜLMEDİ, kayıt `running` kalır; sonraki açılış
+    /// `recover_on_start` ile sahiplenir. Taşınan `Child` (varsa) `Runner::orphans`a girer (zombi biçilsin).
+    Abandoned(Option<Child>),
     /// Çıktı Rust maskelemesinin Python'dan ayrışabileceği metin içeriyor: sonuç YAZILMADI, kayıt `running` + akış dosyaları
     /// yerinde kalır (Python `recover_on_start` sahiplenir).
     LeftToPython(String),
 }
 
 pub struct Runner {
-    env: Arc<dyn ReviewEnv>,
-    store: Arc<ReviewStore>,
-    sid: String,
+    pub(crate) env: Arc<dyn ReviewEnv>,
+    pub(crate) store: Arc<ReviewStore>,
+    pub(crate) sid: String,
     slots: SlotTable,
     scale: EvrenScale,
     jobs: Mutex<HashMap<String, Arc<Job>>>,
     /// `_REVIEW_LOCK`: tek iş kipinde süreç geneli koşu kilidi.
     review_lock: AtomicBool,
+    /// D5: servis kapanışı (`abandon_all`): koşu döngüleri sonuç yazmadan çıkar, süreçler ÖLDÜRÜLMEZ.
+    abandon: AtomicBool,
+    orphans: Mutex<Vec<Child>>,
+    /// D5: self doğrulama iş parçacığı kaydı (`_SELF_VERIFY`, `_SELF_VERIFY_RESERVED`).
+    pub(crate) sv: Mutex<SvState>,
 }
 
 /// `UcliProbe` bağdaştırıcısı (ikili başına bayrak desteği + effort).
-struct Probe<'a> {
-    s: &'a dyn ReviewSettings,
-    bin: &'a str,
+pub(crate) struct Probe<'a> {
+    pub(crate) s: &'a dyn ReviewSettings,
+    pub(crate) bin: &'a str,
 }
 
 impl UcliProbe for Probe<'_> {
@@ -192,6 +216,15 @@ fn tail_msg(s: &str) -> String {
 fn fields(v: Vec<(&str, Json)>) -> Map {
     v.into_iter().map(|(k, j)| (k.to_string(), j)).collect()
 }
+
+/// Süreç türü: kendi başlattığımız çocuk ya da restart'tan önce başlamış (sahiplenilen) süreç.
+enum Proc {
+    Own(Child),
+    Adopted(AdoptedProc),
+}
+
+/// Çıkış kodu (`None` = hiç kod yok).
+type Rc = Option<i64>;
 
 fn exit_code(st: &ExitStatus) -> Option<i64> {
     st.code()
@@ -213,6 +246,9 @@ impl Runner {
             scale: EvrenScale::new(),
             jobs: Mutex::new(HashMap::new()),
             review_lock: AtomicBool::new(false),
+            abandon: AtomicBool::new(false),
+            orphans: Mutex::new(Vec::new()),
+            sv: Mutex::new(SvState::default()),
         })
     }
 
@@ -229,6 +265,11 @@ impl Runner {
         let mut v: Vec<String> = lock(&self.jobs).keys().cloned().collect();
         v.sort();
         v
+    }
+
+    /// `busy_keys()`: çalışan ya da başlamakta olan tüm işler (iş kayıtları + yuva kayıtları).
+    pub fn busy_keys(&self) -> Vec<String> {
+        self.slots.busy_keys(&self.running_keys())
     }
 
     /// `_REVIEW_LOCK.locked()`.
@@ -260,6 +301,264 @@ impl Runner {
     /// `cancel_job(project, target)`.
     pub fn cancel_job(&self, project: &str, target: &ReviewTarget) -> bool {
         self.cancel_key(&pair_key(project, target))
+    }
+
+    /// D5 servis kapanışı: koşu döngüleri sonuç YAZMADAN çıkar ve süreçleri ÖLDÜRMEZ (kayıt `running` kalır; sonraki açılışta
+    /// `recover_on_start` sahiplenir). Çağıran koşu iş parçacıklarının `JoinHandle`ını bekleyebilir.
+    pub fn abandon_all(&self) {
+        self.abandon.store(true, Ordering::SeqCst);
+    }
+
+    /// `abandon_all` ile bırakılan çocukların zombisini biçer (en çok `wait`; bitmeyen süreçler öldürülmez, listede kalır).
+    /// Dönen: hâlâ yaşayan bırakılmış süreç sayısı.
+    pub fn reap_orphans(&self, wait: Duration) -> usize {
+        let end = Instant::now() + wait;
+        loop {
+            let left = {
+                let mut g = lock(&self.orphans);
+                g.retain_mut(|c| !matches!(c.try_wait(), Ok(Some(_)) | Err(_)));
+                g.len()
+            };
+            if left == 0 || Instant::now() >= end {
+                return left;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+    }
+
+    /// Testler: dışarıdan bir iş kaydı ekler (Python `wr._JOBS[key] = wr._Job(key)`; `verify_busy` vb. için).
+    #[doc(hidden)]
+    pub fn insert_job_for_test(&self, key: &str) {
+        let job = Arc::new(Job {
+            key: key.to_string(),
+            sid: self.sid.clone(),
+            prompt: String::new(),
+            locked: false,
+            manual: false,
+            cancelled: AtomicBool::new(false),
+            pid: Mutex::new(None),
+        });
+        lock(&self.jobs).insert(key.to_string(), job);
+    }
+
+    /// `_adopt`: sahiplenilen koşuyu bu sürecin iş/yuva kayıtlarına al (planlayıcı çift koşu açmasın, yuva sayılsın) ve
+    /// izleyici iş parçacığını başlat.
+    fn adopt(
+        self: &Arc<Self>,
+        cfg: &RunCfg,
+        key: &str,
+        rec: &Map,
+        a: crate::adopt::Adoptable,
+    ) -> Result<JoinHandle<()>, String> {
+        let job = Arc::new(Job {
+            key: key.to_string(),
+            sid: self.sid.clone(),
+            prompt: String::new(),
+            locked: false,
+            manual: py::truthy(rec.get("manual")),
+            cancelled: AtomicBool::new(false),
+            pid: Mutex::new(None),
+        });
+        lock(&self.jobs).insert(key.to_string(), job.clone());
+        // yuva sınırı aşılsa bile kaydedilir: süreç zaten çalışıyor
+        self.slots.adopt(key, &a.target.mode);
+        let started = match py::num(rec.get("started_at")) {
+            n if n != 0.0 => n,
+            _ => self.env.now(),
+        };
+        let agy_dir = py::str_or_empty(rec.get("agy_log_dir"));
+        let x = ExecIn {
+            project: key.split('|').next().unwrap_or("").to_string(),
+            target: a.target,
+            argv: Vec::new(),
+            env: Vec::new(),
+            cwd: String::new(),
+            path: a.path,
+            started,
+            agy_log_dir: if agy_dir.is_empty() {
+                self.env.agy_log_dir()
+            } else {
+                agy_dir
+            },
+            timeout_minutes: cfg.budget.review_timeout_minutes,
+        };
+        let me = Arc::clone(self);
+        let proc = a.proc;
+        std::thread::Builder::new()
+            .name(format!("review-adopt-{key}"))
+            .spawn(move || me.execute(&job, &x, Some(proc)))
+            .map_err(|e| e.to_string())
+    }
+
+    /// `_mark_partial`: sahiplenilemeyen `running` çifti `partial` yap, diskte kalan raporu kurtar. Dönen: kurtarılan rapor yolu ya da "".
+    fn mark_partial(&self, key: &str, error: &str) -> String {
+        let Ok(_g) = self.store.lock() else {
+            return String::new();
+        };
+        let Ok(mut hist) = self.store.load_history() else {
+            return String::new();
+        };
+        let now = self.env.now();
+        let mut run = Map::new();
+        let saved = {
+            let Some(rec) = hist
+                .get_mut("pairs")
+                .and_then(Json::as_object_mut)
+                .and_then(|p| p.get_mut(key))
+                .and_then(Json::as_object_mut)
+            else {
+                return String::new();
+            };
+            if !py::is_str(rec.get("status"), "running") {
+                return String::new();
+            }
+            let saved = match recover_restart_report(rec) {
+                Saved::Path(p) => p,
+                Saved::Deferred => return String::new(),
+            };
+            rec.insert("status".into(), "partial".into());
+            rec.insert("finished_at".into(), Json::Float(now));
+            rec.insert("pid".into(), Json::Null);
+            rec.insert("error".into(), error.into());
+            if !saved.is_empty() {
+                rec.insert("file".into(), saved.as_str().into());
+            }
+            run.insert("pair".into(), key.into());
+            run.insert("status".into(), "partial".into());
+            run.insert("at".into(), Json::Float(now));
+            run.insert(
+                "file".into(),
+                rec.get("file").cloned().unwrap_or(Json::Null),
+            );
+            saved
+        };
+        if let Some(Json::Array(a)) = hist.get_mut("runs") {
+            a.push(Json::Object(run));
+        }
+        let _ = self.store.save_history(&hist);
+        saved
+    }
+
+    /// `recover_on_start`: servis yeniden başlayınca `running` kalan çiftler. Bağımsız başlatılmışsa (`detached`) SAHİPLENİLİR
+    /// (süreç yaşıyorsa izlemeye devam, bittiyse dosyadaki çıktı işlenir; `cfg` gerekir); değilse (eski boru yolu, süreç ölmüştür)
+    /// `partial` olur. Python'un yazdığı kayıt Rust'a, Rust'ın yazdığı Python'a aynı alanlarla okunur.
+    pub fn recover_on_start(self: &Arc<Self>, cfg: Option<&RunCfg>) -> Result<Recovered, String> {
+        let mut out = Recovered::default();
+        let mut recovered: Vec<(String, String)> = Vec::new();
+        let mut adopt: Vec<(String, Map, crate::adopt::Adoptable)> = Vec::new();
+        let root = root_str(&self.store);
+        let proc_root = self.env.proc_root();
+        {
+            let _g = self.store.lock().map_err(|e| e.to_string())?;
+            let mut hist = self.store.load_history().map_err(|e| e.to_string())?;
+            let busy = self.slots.busy_keys(&self.running_keys());
+            let now = self.env.now();
+            let mut runs: Vec<Map> = Vec::new();
+            let pairs = hist
+                .get_mut("pairs")
+                .and_then(Json::as_object_mut)
+                .ok_or("history[\"pairs\"] nesne değil")?;
+            for (key, rec) in pairs.iter_mut() {
+                let Some(rec) = rec.as_object_mut() else {
+                    continue;
+                };
+                if !py::is_str(rec.get("status"), "running") || busy.contains(key) {
+                    // bu süreçte CANLI ya da başlamakta olan iş: yarıda kalmış değil
+                    continue;
+                }
+                if cfg.is_some() {
+                    if let Some(a) = adoptable(rec, &proc_root) {
+                        adopt.push((key.clone(), rec.clone(), a));
+                        continue;
+                    }
+                }
+                let saved = match recover_restart_report(rec) {
+                    Saved::Path(p) => p,
+                    Saved::Deferred => {
+                        // belirsiz Unicode: kayıt `running` kalır, Python sahiplenir
+                        out.deferred.push(key.clone());
+                        continue;
+                    }
+                };
+                rec.insert("status".into(), "partial".into());
+                rec.insert("finished_at".into(), Json::Float(now));
+                rec.insert("pid".into(), Json::Null);
+                rec.insert("error".into(), "yeniden başlatma: koşu yarıda kaldı".into());
+                if !saved.is_empty() {
+                    rec.insert("file".into(), saved.as_str().into());
+                    recovered.push((key.split('|').next().unwrap_or("").to_string(), saved));
+                }
+                let mut run = Map::new();
+                run.insert("pair".into(), key.as_str().into());
+                run.insert("status".into(), "partial".into());
+                run.insert("at".into(), Json::Float(now));
+                run.insert(
+                    "file".into(),
+                    rec.get("file").cloned().unwrap_or(Json::Null),
+                );
+                runs.push(run);
+                out.partial += 1;
+            }
+            if out.partial > 0 {
+                match hist.get_mut("runs") {
+                    Some(Json::Array(a)) => a.extend(runs.into_iter().map(Json::Object)),
+                    _ => return Err("history[\"runs\"] liste değil".into()),
+                }
+                self.store.save_history(&hist).map_err(|e| e.to_string())?;
+            }
+        }
+        // kilit dışında: izleyici iş parçacığı kayıt yazar
+        for (key, rec, a) in adopt {
+            let cfg = cfg.expect("sahiplenme listesi yalnız cfg ile dolar");
+            let (pid, probe) = (a.proc.pid, a.proc.clone());
+            match self.adopt(cfg, &key, &rec, a) {
+                Ok(h) => {
+                    self.env.settings().log_event(
+                        &root,
+                        "review_adopted",
+                        vec![
+                            ("pair".into(), key.as_str().into()),
+                            ("pid".into(), Json::Int(pid)),
+                            ("alive".into(), Json::Bool(probe.alive())),
+                        ],
+                    );
+                    out.adopted.push(key);
+                    out.handles.push(h);
+                }
+                Err(e) => {
+                    self.env.settings().log_event(
+                        &root,
+                        "review_adopt_failed",
+                        vec![
+                            ("pair".into(), key.as_str().into()),
+                            ("error".into(), tail_msg(&e).into()),
+                        ],
+                    );
+                    lock(&self.jobs).remove(&key);
+                    self.slots.release(&key);
+                    let saved = self.mark_partial(&key, "yeniden başlatma: sahiplenme başarısız");
+                    if !saved.is_empty() {
+                        recovered.push((key.split('|').next().unwrap_or("").to_string(), saved));
+                    }
+                }
+            }
+        }
+        // bulgular kilit dışında (`add_findings` kendi kilidini alır)
+        for (proj, path) in recovered {
+            let text = read_text(&path);
+            let parsed = cops_review_core::parse::parse_findings(&text);
+            if let Err(e) = self.store.add_findings(&proj, &path, &parsed) {
+                self.env.settings().log_event(
+                    &root,
+                    "review_findings_failed",
+                    vec![
+                        ("project".into(), proj.as_str().into()),
+                        ("error".into(), tail_msg(&format!("{e:?}")).into()),
+                    ],
+                );
+            }
+        }
+        Ok(out)
     }
 
     /// `run_job`: (proje, mod, model) çiftinin review'ını arka plan iş parçacığında başlatır; hemen döner.
@@ -379,7 +678,7 @@ impl Runner {
         let me = Arc::clone(self);
         let spawned = std::thread::Builder::new()
             .name(format!("review-{key}"))
-            .spawn(move || me.execute(&job, &x));
+            .spawn(move || me.execute(&job, &x, None));
         match spawned {
             Ok(h) => RunResult {
                 ok: true,
@@ -541,14 +840,14 @@ impl Runner {
     }
 
     /// `_execute` (bağımsız kip): iş parçacığı gövdesi; her çıkışta iş kaydı + yuva + tek-iş kilidi bırakılır.
-    fn execute(&self, job: &Arc<Job>, x: &ExecIn) {
+    fn execute(&self, job: &Arc<Job>, x: &ExecIn, adopt: Option<AdoptedProc>) {
         let clock: Clock = {
             let env = Arc::clone(&self.env);
             Arc::new(move || env.now())
         };
         let ucli = UCLI_MODES.contains(&x.target.mode.as_str());
-        let mut live = IoLog::new(&io_path_for(&x.path), clock, ucli, false);
-        let res = self.run_with(job, x, &mut live);
+        let mut live = IoLog::new(&io_path_for(&x.path), clock, ucli, adopt.is_some());
+        let res = self.run_with(job, x, &mut live, adopt);
         match res {
             Err(msg) => {
                 // `except Exception`: çalıştırıcı asla `running` bırakıp ölmesin.
@@ -572,6 +871,11 @@ impl Runner {
                 ],
             ),
             Ok(Ending::Finished) => {}
+            Ok(Ending::Abandoned(child)) => {
+                if let Some(c) = child {
+                    lock(&self.orphans).push(c);
+                }
+            }
         }
         live.close();
         lock(&self.jobs).remove(&job.key);
@@ -581,29 +885,49 @@ impl Runner {
         }
     }
 
-    fn reap(&self, job: &Job, child: &mut Child) -> Option<ExitStatus> {
+    /// Çocuk/sahiplenilen sürecin bitişi: `Some(çıkış kodu)`; bitince `job.pid` silinir (artık sinyal gitmez).
+    fn reap(&self, job: &Job, p: &mut Proc) -> Option<Rc> {
         let mut g = lock(&job.pid);
-        match child.try_wait() {
-            Ok(Some(st)) => {
-                *g = None;
-                Some(st)
-            }
-            _ => None,
+        let done = match p {
+            Proc::Own(c) => match c.try_wait() {
+                Ok(Some(st)) => Some(exit_code(&st)),
+                _ => None,
+            },
+            Proc::Adopted(a) => a.poll().map(Some),
+        };
+        if done.is_some() {
+            *g = None;
+        }
+        done
+    }
+
+    /// Sinyal: kendi çocuğumuzda doğrudan; SAHİPLENİLENDE yalnız pid hâlâ aynı süreçse (başlangıç saati eşleşir) ve süreç
+    /// grubunun lideriyse (`AdoptedProc::owns_group`), yoksa HİÇBİR şey gitmez (pid yeniden kullanımı).
+    fn sig(&self, p: &Proc, pid: u32, sig: i32) -> bool {
+        match p {
+            Proc::Own(_) => self.env.killpg(pid, sig),
+            Proc::Adopted(a) => a
+                .signal_pid()
+                .is_some_and(|q| q == pid && self.env.killpg(q, sig)),
         }
     }
 
-    /// `_terminate`: SIGTERM, `kill_grace` içinde çocuk VE grubun kalanı bitmezse SIGKILL (Python yalnız `sh` sarmalayıcıyı
-    /// bekler: onu atlatan SIGTERM-yok-sayan torun orada kalırdı).
-    fn terminate(&self, job: &Job, child: &mut Child, pid: u32) -> Option<ExitStatus> {
+    /// `_terminate`: SIGTERM, `kill_grace` içinde çocuk VE (kendi çocuğumuzda) grubun kalanı bitmezse SIGKILL (Python yalnız
+    /// `sh` sarmalayıcıyı bekler: onu atlatan SIGTERM-yok-sayan torun orada kalırdı). Sahiplenilende grup taranmaz.
+    fn terminate(&self, job: &Job, p: &mut Proc, pid: u32) -> Option<Rc> {
         let t = self.env.timing();
-        self.env.killpg(pid, SIGTERM);
-        let mut st = None;
+        self.sig(p, pid, SIGTERM);
+        let mut st: Option<Rc> = None;
         let deadline = Instant::now() + t.kill_grace;
         loop {
             if st.is_none() {
-                st = self.reap(job, child);
+                st = self.reap(job, p);
             }
-            if st.is_some() && !self.env.killpg(pid, 0) {
+            let group_gone = match p {
+                Proc::Own(_) => !self.env.killpg(pid, 0),
+                Proc::Adopted(_) => true,
+            };
+            if st.is_some() && group_gone {
                 return st;
             }
             if Instant::now() >= deadline {
@@ -611,10 +935,10 @@ impl Runner {
             }
             std::thread::sleep(Duration::from_millis(20));
         }
-        self.env.killpg(pid, SIGKILL);
+        self.sig(p, pid, SIGKILL);
         let end = Instant::now() + t.kill_wait;
         while st.is_none() && Instant::now() < end {
-            st = self.reap(job, child);
+            st = self.reap(job, p);
             std::thread::sleep(Duration::from_millis(20));
         }
         st
@@ -632,116 +956,159 @@ impl Runner {
         }
     }
 
-    fn run_with(&self, job: &Arc<Job>, x: &ExecIn, live: &mut IoLog) -> Result<Ending, String> {
+    fn run_with(
+        &self,
+        job: &Arc<Job>,
+        x: &ExecIn,
+        live: &mut IoLog,
+        adopt: Option<AdoptedProc>,
+    ) -> Result<Ending, String> {
         let env = &self.env;
         let t = &x.target;
         let ucli = UCLI_MODES.contains(&t.mode.as_str());
-        let agy_before: BTreeSet<String> = if t.mode == "agy" {
+        let adopted = adopt.is_some();
+        let agy_before: BTreeSet<String> = if t.mode == "agy" && !adopted {
             fsx::agy_log_names(&x.agy_log_dir)
         } else {
             BTreeSet::new()
         };
-        if !job.prompt.is_empty() {
+        if !job.prompt.is_empty() && !adopted {
             live.event("user", &job.prompt, "prompt");
         }
         let (outp, errp, rcp) = stream_paths(&x.path);
-        // Süreç açma: Python'un `except OSError` bloğu (`süreç başlamadı`).
-        let spawned = (|| -> std::io::Result<Child> {
-            for fp in [&outp, &errp, &rcp] {
-                if std::fs::symlink_metadata(fp).is_ok() {
-                    std::fs::remove_file(fp)?;
+        let (mut off_out, mut off_err) = (0u64, 0u64);
+        let (mut proc, pid, pid_shown): (Proc, u32, String) = if let Some(a) = adopt {
+            // Sahiplenme: süreç AÇILMAZ; dosyalar mevcut boyuttan izlenir (önceki kısım günlükte zaten var).
+            let size = |p: &str| std::fs::metadata(p).map_or(0, |m| m.len());
+            off_out = size(&outp);
+            off_err = size(&errp);
+            let pid = u32::try_from(a.pid).unwrap_or(0);
+            let shown = a.pid.to_string();
+            let proc = Proc::Adopted(a);
+            if let Proc::Adopted(a) = &proc {
+                // yalnız SAHİBİ olduğumuz grup iptal/zaman aşımı sinyali alır
+                *lock(&job.pid) = a.signal_pid();
+            }
+            if job.cancelled() {
+                self.sig(&proc, pid, SIGTERM);
+            }
+            live.system(&format!(
+                "sahiplenildi (servis yeniden başladı): {} {}/{}, pid {shown}",
+                x.project, t.mode, t.slug
+            ));
+            (proc, pid, shown)
+        } else {
+            // Süreç açma: Python'un `except OSError` bloğu (`süreç başlamadı`).
+            let spawned = (|| -> std::io::Result<Child> {
+                for fp in [&outp, &errp, &rcp] {
+                    if std::fs::symlink_metadata(fp).is_ok() {
+                        std::fs::remove_file(fp)?;
+                    }
                 }
-            }
-            let open = |p: &str| {
-                OpenOptions::new()
-                    .write(true)
-                    .create_new(true)
-                    .mode(0o600)
-                    .open(p)
-            };
-            let (fo, fe) = (open(&outp)?, open(&errp)?);
-            env.settings().before_spawn();
-            env.spawn_detached(&x.argv, &x.cwd, &x.env, fo, fe, &rcp)
-        })();
-        let mut child = match spawned {
-            Ok(c) => c,
-            Err(e) => {
-                let fname = if Path::new(&x.cwd).is_dir() {
-                    "/bin/sh"
-                } else {
-                    x.cwd.as_str()
+                let open = |p: &str| {
+                    OpenOptions::new()
+                        .write(true)
+                        .create_new(true)
+                        .mode(0o600)
+                        .open(p)
                 };
-                let msg = fsx::py_oserror(&e, Some(fname));
-                live.system(&format!("süreç başlamadı: {msg}"));
-                self.update_pair(
-                    &x.project,
-                    t,
-                    fields(vec![
-                        ("status", "error".into()),
-                        ("finished_at", Json::Float(env.now())),
-                        ("error", format!("spawn: {msg}").into()),
-                    ]),
-                )?;
-                return Ok(Ending::Finished);
+                let (fo, fe) = (open(&outp)?, open(&errp)?);
+                env.settings().before_spawn();
+                env.spawn_detached(&x.argv, &x.cwd, &x.env, fo, fe, &rcp)
+            })();
+            let child = match spawned {
+                Ok(c) => c,
+                Err(e) => {
+                    let fname = if Path::new(&x.cwd).is_dir() {
+                        "/bin/sh"
+                    } else {
+                        x.cwd.as_str()
+                    };
+                    let msg = fsx::py_oserror(&e, Some(fname));
+                    live.system(&format!("süreç başlamadı: {msg}"));
+                    self.update_pair(
+                        &x.project,
+                        t,
+                        fields(vec![
+                            ("status", "error".into()),
+                            ("finished_at", Json::Float(env.now())),
+                            ("error", format!("spawn: {msg}").into()),
+                        ]),
+                    )?;
+                    return Ok(Ending::Finished);
+                }
+            };
+            let pid = child.id();
+            *lock(&job.pid) = Some(pid);
+            if job.cancelled() {
+                // süreç açılmadan gelen iptal (`cancel_key`): şimdi uygula
+                env.killpg(pid, SIGTERM);
             }
+            let mut target_rec = Map::new();
+            for (k, v) in [
+                ("mode", &t.mode),
+                ("model", &t.model),
+                ("slug", &t.slug),
+                ("effort", &t.effort),
+                ("lens", &t.lens),
+            ] {
+                target_rec.insert(k.into(), v.as_str().into());
+            }
+            self.update_pair(
+                &x.project,
+                t,
+                fields(vec![
+                    ("pid", Json::Int(i64::from(pid))),
+                    ("detached", Json::Bool(true)),
+                    ("proc_start", env.proc_start(pid).into()),
+                    ("agy_log_dir", x.agy_log_dir.as_str().into()),
+                    ("report", x.path.as_str().into()),
+                    ("target", Json::Object(target_rec)),
+                ]),
+            )?;
+            live.system(&format!(
+                "başladı: {} {}/{}, pid {pid}. {}",
+                x.project,
+                t.mode,
+                t.slug,
+                if ucli {
+                    "Çıktı canlı akar."
+                } else {
+                    "Çıktı iş bitince gelir."
+                }
+            ));
+            (Proc::Own(child), pid, pid.to_string())
         };
-        let pid = child.id();
-        *lock(&job.pid) = Some(pid);
-        if job.cancelled() {
-            // süreç açılmadan gelen iptal (`cancel_key`): şimdi uygula
-            env.killpg(pid, SIGTERM);
-        }
-        let mut target_rec = Map::new();
-        for (k, v) in [
-            ("mode", &t.mode),
-            ("model", &t.model),
-            ("slug", &t.slug),
-            ("effort", &t.effort),
-            ("lens", &t.lens),
-        ] {
-            target_rec.insert(k.into(), v.as_str().into());
-        }
-        self.update_pair(
-            &x.project,
-            t,
-            fields(vec![
-                ("pid", Json::Int(i64::from(pid))),
-                ("detached", Json::Bool(true)),
-                ("proc_start", env.proc_start(pid).into()),
-                ("agy_log_dir", x.agy_log_dir.as_str().into()),
-                ("report", x.path.as_str().into()),
-                ("target", Json::Object(target_rec)),
-            ]),
-        )?;
-        live.system(&format!(
-            "başladı: {} {}/{}, pid {pid}. {}",
-            x.project,
-            t.mode,
-            t.slug,
-            if ucli {
-                "Çıktı canlı akar."
-            } else {
-                "Çıktı iş bitince gelir."
-            }
-        ));
         // ── izleme döngüsü: dosya izleme + kalp atışı + çıkış/zaman aşımı/iptal ──
         let timing = env.timing();
-        let timeout = (x.timeout_minutes * 60.0).max(1.0);
+        let full = (x.timeout_minutes * 60.0).max(1.0);
+        // sahiplenilen: KALAN süre (Python `wait_for`)
+        let timeout = if adopted {
+            (full - (env.now() - x.started)).max(1.0)
+        } else {
+            full
+        };
         let begun = Instant::now();
         let mut next_beat = begun + timing.heartbeat;
-        let mut fo = Follower::new(&outp, true);
-        let mut fe = Follower::new(&errp, false);
+        let mut fo = Follower::new(&outp, true).at(off_out);
+        let mut fe = Follower::new(&errp, false).at(off_err);
         let (mut timed_out, mut term_at, mut killed) = (false, None::<Instant>, false);
-        let status: Option<ExitStatus> = loop {
+        let status: Option<Rc> = loop {
+            if self.abandon.load(Ordering::SeqCst) {
+                return Ok(Ending::Abandoned(match proc {
+                    Proc::Own(c) => Some(c),
+                    Proc::Adopted(_) => None,
+                }));
+            }
             fo.follow(live);
             fe.follow(live);
-            if let Some(st) = self.reap(job, &mut child) {
+            if let Some(st) = self.reap(job, &mut proc) {
                 break Some(st);
             }
             let now = Instant::now();
             if now.duration_since(begun).as_secs_f64() >= timeout {
                 timed_out = true;
-                break self.terminate(job, &mut child, pid);
+                break self.terminate(job, &mut proc, pid);
             }
             if job.cancelled() && term_at.is_none() {
                 term_at = Some(now);
@@ -751,25 +1118,25 @@ impl Runner {
                     // `_late`: SIGTERM'den `kill_grace` sonra hâlâ yaşıyorsa SIGKILL
                     killed = true;
                     if let Some(p) = *lock(&job.pid) {
-                        env.killpg(p, SIGKILL);
+                        self.sig(&proc, p, SIGKILL);
                     }
                 }
             }
             if now >= next_beat {
                 next_beat += timing.heartbeat;
                 live.system(&format!(
-                    "çalışıyor: {} sn, pid {pid}",
+                    "çalışıyor: {} sn, pid {pid_shown}",
                     (env.now() - x.started) as i64
                 ));
             }
             std::thread::sleep(timing.step);
         };
-        if timed_out || term_at.is_some() || job.cancelled() {
+        if matches!(proc, Proc::Own(_)) && (timed_out || term_at.is_some() || job.cancelled()) {
             self.sweep_group(pid, term_at.unwrap_or(Instant::now()));
         }
         fo.drain(live);
         fe.drain(live);
-        let rc = status.as_ref().and_then(exit_code);
+        let rc = status.flatten();
         let out = read_text(&outp);
         let err = read_text(&errp);
         // ── belirsiz Unicode: Rust maskelemesi Python'dan ayrışabilir, sonucu YAZMA ──
@@ -926,6 +1293,12 @@ impl Follower {
             prev: String::new(),
             diverged: false,
         }
+    }
+
+    /// Okumaya `pos` baytından başla (sahiplenme: önceki kısım günlükte zaten var).
+    fn at(mut self, pos: u64) -> Follower {
+        self.pos = pos;
+        self
     }
 
     fn feed(&mut self, live: &mut IoLog, txt: &str) {
