@@ -21,6 +21,7 @@ pub mod lesson;
 pub mod localcopy;
 pub mod outcome;
 pub mod redact_guard;
+pub mod remote;
 pub mod revstore;
 pub mod runner;
 pub mod secret;

@@ -32,8 +32,8 @@ pub const REMOTE_VERIFY_SESSION: &str = "remote";
 /// `_SELF_VERIFY` (proje -> canlı iş parçacığı bayrağı) ve `_SELF_VERIFY_RESERVED`.
 #[derive(Default)]
 pub(crate) struct SvState {
-    threads: HashMap<String, Arc<AtomicBool>>,
-    reserved: HashSet<String>,
+    pub(crate) threads: HashMap<String, Arc<AtomicBool>>,
+    pub(crate) reserved: HashSet<String>,
 }
 
 /// Doğrulama ayarı (`steward.Config`in okunan alanları + `lang`).
@@ -68,7 +68,7 @@ impl VerifyResult {
 }
 
 /// İş parçacığı bitince bayrağı kaldırır (panikte de).
-struct Finish(Arc<AtomicBool>);
+pub(crate) struct Finish(pub(crate) Arc<AtomicBool>);
 impl Drop for Finish {
     fn drop(&mut self) {
         self.0.store(true, Ordering::SeqCst);
@@ -95,7 +95,7 @@ pub fn os_repr(e: &std::io::Error) -> String {
     format!("{cls}({n}, {})", py::repr(&Json::Str(msg.to_string())))
 }
 
-fn runtime_repr(msg: &str) -> String {
+pub(crate) fn runtime_repr(msg: &str) -> String {
     format!("RuntimeError({})", py::repr(&Json::Str(msg.to_string())))
 }
 
