@@ -1,4 +1,5 @@
 //! C6b saf çekirdek: Python `read_ticket.py` + `files._resolve_within_roots/_resolve_file` + `web._ticket_file_headers`.
+pub mod browse;
 pub mod headers;
 pub mod hooks;
 pub mod resolve;
