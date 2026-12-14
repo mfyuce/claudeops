@@ -1,0 +1,384 @@
+{
+ "classify": [
+  {
+   "name": "ready",
+   "text": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "want": null
+  },
+  {
+   "name": "perm",
+   "text": "Bash command\n  rm -rf x\nDo you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel\n",
+   "want": [
+    "permission",
+    "rm -rf x | Do you want to proceed?"
+   ]
+  },
+  {
+   "name": "trust",
+   "text": "Is this a project you created or one you trust?\n❯ 1. Yes, I trust this folder\n  2. No, exit\nEnter to confirm\n",
+   "want": [
+    "trust",
+    "Is this a project you created or one you trust? | ❯ 1. Yes, I trust this folder"
+   ]
+  },
+  {
+   "name": "resume",
+   "text": "Resume a conversation\n> 1. foo\n  2. bar\nEnter to confirm\n",
+   "want": [
+    "resume_picker",
+    "Resume a conversation | > 1. foo"
+   ]
+  },
+  {
+   "name": "login",
+   "text": "Select login method:\n 1. A\n 2. B\n",
+   "want": [
+    "login",
+    "Select login method: | 1. A"
+   ]
+  },
+  {
+   "name": "unknown",
+   "text": "Pick one\n> 1. alpha\n  2. beta\nEnter to confirm\n",
+   "want": [
+    "unknown_dialog",
+    "Pick one | > 1. alpha"
+   ]
+  },
+  {
+   "name": "history_mentions_trust",
+   "text": "trust this folder\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "want": null
+  },
+  {
+   "name": "empty",
+   "text": "",
+   "want": null
+  },
+  {
+   "name": "plain",
+   "text": "merhaba\nnasilsin\n",
+   "want": null
+  },
+  {
+   "name": "menu_no_marker",
+   "text": "1. a\n2. b\nto select\n",
+   "want": [
+    "unknown_dialog",
+    "1. a | 2. b"
+   ]
+  }
+ ],
+ "cases": [
+  {
+   "name": "claude_ok",
+   "now": 1700000000.0,
+   "cli": "claude",
+   "text": "merhaba",
+   "pane": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "oks": [
+    true
+   ],
+   "ret": true,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "merhaba",
+     0.0
+    ]
+   ],
+   "notes": [],
+   "log": ""
+  },
+  {
+   "name": "shell_no_conversation",
+   "now": 1700000001.0,
+   "cli": "shell",
+   "text": "x",
+   "pane": null,
+   "oks": [],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [],
+   "notes": [],
+   "log": ""
+  },
+  {
+   "name": "codex_settle",
+   "now": 1700000002.0,
+   "cli": "codex",
+   "text": "x",
+   "pane": null,
+   "oks": [
+    true
+   ],
+   "ret": true,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "x",
+     0.15
+    ]
+   ],
+   "notes": [],
+   "log": ""
+  },
+  {
+   "name": "ucli_folds_lines",
+   "now": 1700000003.0,
+   "cli": "ucli",
+   "text": "a\n b\tc",
+   "pane": null,
+   "oks": [
+    true
+   ],
+   "ret": true,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "a b c",
+     0.0
+    ]
+   ],
+   "notes": [],
+   "log": ""
+  },
+  {
+   "name": "claude_send_fail_1",
+   "now": 1700000010.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "oks": [
+    false
+   ],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "x",
+     0.0
+    ]
+   ],
+   "notes": [],
+   "log": ""
+  },
+  {
+   "name": "claude_send_fail_2",
+   "now": 1700000020.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "oks": [
+    false
+   ],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "x",
+     0.0
+    ]
+   ],
+   "notes": [],
+   "log": ""
+  },
+  {
+   "name": "claude_send_fail_3_streak_notifies",
+   "now": 1700000030.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "oks": [
+    false
+   ],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "x",
+     0.0
+    ]
+   ],
+   "notes": [
+    "s oturumuna 3 kezdir mesaj GİDEMİYOR (send failed); oturum takılı olabilir."
+   ],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n"
+  },
+  {
+   "name": "claude_send_fail_4_within_6h_silent",
+   "now": 1700000040.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "oks": [
+    false
+   ],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "x",
+     0.0
+    ]
+   ],
+   "notes": [],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n"
+  },
+  {
+   "name": "claude_ok_clears",
+   "now": 1700000050.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "oks": [
+    true
+   ],
+   "ret": true,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "x",
+     0.0
+    ]
+   ],
+   "notes": [],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n"
+  },
+  {
+   "name": "permission_dialog_blocks_and_notifies",
+   "now": 1700000100.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "Bash command\n  rm -rf x\nDo you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel\n",
+   "oks": [],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "dialog_blocked:permission",
+    "code": "dialog_blocked",
+    "dialog": "rm -rf x | Do you want to proceed?"
+   },
+   "sent": [],
+   "notes": [
+    "s oturumu diyalogda takılı (permission): rm -rf x | Do you want to proceed?. Panelden terminali açıp elle geç; motor kör tuş basmadı."
+   ],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"dialog_stuck\", \"name\": \"s\", \"kind\": \"permission\", \"head\": \"rm -rf x | Do you want to proceed?\"}\n"
+  },
+  {
+   "name": "permission_dialog_again_silent",
+   "now": 1700000110.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "Bash command\n  rm -rf x\nDo you want to proceed?\n❯ 1. Yes\n  2. No\nEsc to cancel\n",
+   "oks": [],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "dialog_blocked:permission",
+    "code": "dialog_blocked",
+    "dialog": "rm -rf x | Do you want to proceed?"
+   },
+   "sent": [],
+   "notes": [],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"dialog_stuck\", \"name\": \"s\", \"kind\": \"permission\", \"head\": \"rm -rf x | Do you want to proceed?\"}\n"
+  },
+  {
+   "name": "trust_dialog_unregistered_blocks",
+   "now": 1700000120.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "Is this a project you created or one you trust?\n❯ 1. Yes, I trust this folder\n  2. No, exit\nEnter to confirm\n",
+   "oks": [],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "dialog_blocked:trust",
+    "code": "dialog_blocked",
+    "dialog": "Is this a project you created or one you trust? | ❯ 1. Yes, I trust this folder"
+   },
+   "sent": [],
+   "notes": [],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"dialog_stuck\", \"name\": \"s\", \"kind\": \"permission\", \"head\": \"rm -rf x | Do you want to proceed?\"}\n"
+  },
+  {
+   "name": "dialog_gone_clears_stuck_then_ok",
+   "now": 1700000130.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+   "oks": [
+    true
+   ],
+   "ret": true,
+   "fail_result": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "s",
+     "x",
+     0.0
+    ]
+   ],
+   "notes": [],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"dialog_stuck\", \"name\": \"s\", \"kind\": \"permission\", \"head\": \"rm -rf x | Do you want to proceed?\"}\n"
+  },
+  {
+   "name": "dialog_after_6h_notifies_again",
+   "now": 1700025300.0,
+   "cli": "claude",
+   "text": "x",
+   "pane": "Resume a conversation\n> 1. foo\n  2. bar\nEnter to confirm\n",
+   "oks": [],
+   "ret": false,
+   "fail_result": {
+    "ok": false,
+    "error": "dialog_blocked:resume_picker",
+    "code": "dialog_blocked",
+    "dialog": "Resume a conversation | > 1. foo"
+   },
+   "sent": [],
+   "notes": [
+    "s oturumu diyalogda takılı (resume_picker): Resume a conversation | > 1. foo. Panelden terminali açıp elle geç; motor kör tuş basmadı."
+   ],
+   "log": "{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"send_failed_streak\", \"name\": \"s\", \"n\": 3, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"dialog_stuck\", \"name\": \"s\", \"kind\": \"permission\", \"head\": \"rm -rf x | Do you want to proceed?\"}\n{\"ts\": \"2023-11-15T05:15:00\", \"event\": \"dialog_stuck\", \"name\": \"s\", \"kind\": \"resume_picker\", \"head\": \"Resume a conversation | > 1. foo\"}\n"
+  }
+ ]
+}

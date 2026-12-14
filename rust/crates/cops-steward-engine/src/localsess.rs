@@ -23,6 +23,18 @@ pub trait Local {
     fn pane_ansi(&mut self, name: &str) -> Option<String>;
     /// `open_dialog_reason(cli, cwd, sid, pid)`: "" = diyalog yok.
     fn open_dialog_reason(&mut self, s: &LocalSess) -> String;
+    /// `strip_ansi(tmux_capture(name))` (son 2000 satır); okunamazsa `None`.
+    fn capture_plain(&mut self, _name: &str) -> Option<String> {
+        None
+    }
+    /// `tmux_send_keys(name, text, settle_delay=)` (gizli girdi koruması AÇIK): gönderildi mi.
+    fn send_text(&mut self, _name: &str, _text: &str, _settle_secs: f64) -> bool {
+        false
+    }
+    /// Kayıtlı klasörde güven diyaloğunu geç (`trust_dialog.handle`); varsayılan: geçme (kör tuş YOK).
+    fn recover_trust(&mut self, _name: &str) -> bool {
+        false
+    }
 }
 
 /// py `s is not None and is_tmux_backed(s.pid)`.

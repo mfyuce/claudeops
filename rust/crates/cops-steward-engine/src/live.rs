@@ -230,6 +230,19 @@ impl crate::localsess::Local for LiveFacts {
     fn pane_ansi(&mut self, name: &str) -> Option<String> {
         self.tmux.snapshot(name).ok().map(|s| s.text)
     }
+    fn capture_plain(&mut self, name: &str) -> Option<String> {
+        self.tmux.capture_plain(name, 2000).ok()
+    }
+    fn send_text(&mut self, name: &str, text: &str, settle_secs: f64) -> bool {
+        self.tmux
+            .send_text(
+                name,
+                text,
+                std::time::Duration::from_secs_f64(settle_secs),
+                cops_tmux::MaskGuard::RefuseMasked,
+            )
+            .is_ok()
+    }
     fn open_dialog_reason(&mut self, s: &crate::localsess::LocalSess) -> String {
         cops_procscan::owner_dialog::open_dialog_reason(
             &self.cfg,

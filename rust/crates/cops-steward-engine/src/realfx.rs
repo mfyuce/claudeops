@@ -15,8 +15,6 @@ use std::path::{Path, PathBuf};
 
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
 pub const UNBOUND: &[&str] = &[
-    "send",
-    "send_fail_result",
     "give_directive",
     "locate_host",
     "remote_denied",
@@ -359,11 +357,69 @@ impl Effects for RealEffects {
             None => false,
         }
     }
-    fn send(&mut self, _name: &str, _text: &str) -> bool {
-        false
+    fn send(&mut self, name: &str, text: &str) -> bool {
+        use cops_providers::Cli;
+        let now = (self.clock)();
+        let en = self.lang == "en";
+        let Some(l) = self.local.as_mut() else {
+            return false;
+        };
+        let Some(s) = l.session(name) else {
+            return false;
+        };
+        let cli = Cli::parse(&s.cli);
+        if !cli.has_conversation() {
+            return false;
+        }
+        let mut outs: Vec<crate::sendfx::Out> = vec![];
+        let mut go = true;
+        if s.cli == "claude" {
+            let pane = l.capture_plain(name).unwrap_or_default();
+            match crate::sendfx::classify(&pane) {
+                Some((kind, head)) => {
+                    let recovered = kind == "trust" && l.recover_trust(name);
+                    if recovered {
+                        crate::sendfx::clear_stuck(name);
+                    } else {
+                        outs.push(crate::sendfx::block_on_dialog(name, &kind, &head, now, en));
+                        outs.push(crate::sendfx::note_send_result(
+                            name,
+                            false,
+                            &format!("dialog:{kind}"),
+                            now,
+                            en,
+                        ));
+                        go = false;
+                    }
+                }
+                None => crate::sendfx::clear_stuck(name),
+            }
+        }
+        let mut ok = false;
+        if go {
+            let prepared = cli.prepare_input(text).into_owned();
+            ok = l.send_text(name, &prepared, cli.input_settle_delay());
+            outs.push(crate::sendfx::note_send_result(
+                name,
+                ok,
+                if ok { "" } else { "send failed" },
+                now,
+                en,
+            ));
+        }
+        for o in outs {
+            for (ev, f) in o.events {
+                let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+                self.w.log(&ev, f, now);
+            }
+            for t in o.notify {
+                Effects::notify(self, &t);
+            }
+        }
+        ok
     }
-    fn send_fail_result(&mut self, _name: &str) -> Value {
-        unbound("send")
+    fn send_fail_result(&mut self, name: &str) -> Value {
+        crate::sendfx::fail_result(name)
     }
     fn add_question_ex(&mut self, req: &QuestionReq) -> (QuestionRec, String) {
         let now = (self.clock)();
