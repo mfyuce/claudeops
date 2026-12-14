@@ -40,6 +40,19 @@ fn pre_steps_match_python() {
         if let Some(pre) = c["state_pre"].as_str() {
             std::fs::write(d.join("steward/state.json"), pre).unwrap();
         }
+        for (p, text) in c["todo"].as_object().into_iter().flatten() {
+            std::fs::write(
+                std::path::Path::new(&cwd_of(p)).join("TODO.md"),
+                text.as_str().unwrap(),
+            )
+            .unwrap();
+        }
+        let idle: Vec<String> = c["idle"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect();
         for (f, t) in c["pre"].as_object().into_iter().flatten() {
             std::fs::write(d.join("steward").join(f), t.as_str().unwrap()).unwrap();
         }
@@ -47,6 +60,7 @@ fn pre_steps_match_python() {
         let settings = reader.settings().unwrap();
         let mut cfg = reader.config(&settings, "default").unwrap();
         cfg.lang = c["lang"].as_str().unwrap().into();
+        cfg.mode = c["mode"].as_str().unwrap().into();
         let projects = reader.projects("default").unwrap();
         let index = reader.ownership_index(&settings).unwrap();
         let state = reader.state("default").unwrap();
@@ -66,6 +80,7 @@ fn pre_steps_match_python() {
                 world: &world,
                 now,
                 cwd_of: &cwd_of,
+                idle_confirmed: &|n: &str| idle.iter().any(|x| x == n),
             },
             &mut |t| {
                 notes.push(t.to_string());

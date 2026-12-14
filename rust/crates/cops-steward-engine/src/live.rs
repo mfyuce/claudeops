@@ -114,6 +114,43 @@ impl LiveFacts {
         out
     }
 
+    /// py `_idle_confirmed_of(now)(name)`: yerel claude oturumunun KENDİ süreç kaydı `idle`, kendi transkriptinde
+    /// `MANUAL_HOLD_ASK_SECONDS`ten eski sahip girdisi var ve açık diyalog yok. Bilinmeyen = `false`.
+    pub fn idle_confirmed(&self, name: &str, now: f64) -> bool {
+        let scan = find_sessions(&self.cfg, CpuMode::Skip);
+        let Some(s) = scan.sessions.iter().find(|s| s.name == name) else {
+            return false;
+        };
+        if s.cli != "claude" {
+            return false;
+        }
+        let live = self.live(now);
+        let Some(current) = live
+            .session_file_sid(i64::from(s.pid))
+            .filter(|c| !c.is_empty())
+        else {
+            return false;
+        };
+        if live.session_record_status(Some(&current)).as_deref() != Some("idle") {
+            return false;
+        }
+        let mut convs: Vec<String> = vec![current.clone()];
+        if let Some(x) = s.sid.as_deref().filter(|x| !x.is_empty() && *x != current) {
+            convs.push(x.to_string());
+        }
+        let mut last = 0.0_f64;
+        for conv in &convs {
+            let path = live.jsonl_path_for(&s.cwd, Some(conv));
+            let lines = live.tail_lines(path.as_deref());
+            let (open, at) = facts::dialog_state(lines.iter().map(String::as_str));
+            if open || (*conv == current && at <= 0.0) {
+                return false;
+            }
+            last = last.max(at);
+        }
+        now - last >= cops_steward_core::consts_gen::MANUAL_HOLD_ASK_SECONDS as f64
+    }
+
     #[allow(clippy::field_reassign_with_default)]
     fn one(&self, s: &Session, now: f64) -> LocalFacts {
         let live = self.live(now);
