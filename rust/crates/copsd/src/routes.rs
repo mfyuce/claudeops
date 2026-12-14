@@ -55,6 +55,9 @@ pub struct RouteCtx {
     pub session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
     /// [`crate::Hooks::session_open_block`].
     pub session_open_block: Option<String>,
+    /// `web._prewarm_status` karşılığı: `/api/status` kancası kaydedilince arka planda bir kez hesaplatılır (varsayılan KAPALI;
+    /// çalışan tokio çalışma zamanı yoksa atlanır). copsdev bağlar: açılışta `true`.
+    pub status_prewarm: bool,
 }
 
 /// Gölge yoklayıcının tembel, tek seferlik kurulumu.
@@ -211,6 +214,7 @@ impl RouteCtx {
             shadow: Arc::default(),
             session_mcp: None,
             session_open_block: None,
+            status_prewarm: false,
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),
@@ -541,6 +545,16 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
         // `get`: kimliği vekil denetler (yetkisiz 401, diğer yerel uçlar gibi); `may_pass` yalnız bu kayıt türünde işler
         Ok(h) => {
             let h = Arc::new(h);
+            if ctx.status_prewarm {
+                if let Ok(rt) = tokio::runtime::Handle::try_current() {
+                    let p = h.clone();
+                    rt.spawn(async move {
+                        if !p.prewarm().await {
+                            eprintln!("copsd: status_prewarm_failed");
+                        }
+                    });
+                }
+            }
             table.get(cops_ep_status::STATUS_PATH, h.clone());
             register_status_ws(table, ctx, h);
         }
