@@ -1026,6 +1026,41 @@ impl StoreWriter {
         Ok(rec)
     }
 
+    /// py `steward_jobs.update_records`: `{(servis, str(id)): alan güncellemesi}`; kilit altında yeniden okur, artık olmayan kayıt atlanır.
+    /// Dönen: güncellenen kayıt sayısı.
+    pub fn update_jobs(&self, updates: &[JobUpdate]) -> Result<usize, String> {
+        if updates.is_empty() {
+            return Ok(0);
+        }
+        let _l = self.lock()?;
+        let mut jobs: Vec<Map<String, Value>> = self.reader.jobs(&self.sid)?;
+        let mut n = 0;
+        for j in jobs.iter_mut() {
+            let svc = py_str(j.get("service").unwrap_or(&Value::Null));
+            let id = py_str(j.get("id").unwrap_or(&Value::Null));
+            // Python sözlüğü: aynı anahtar son güncellemeyi tutar
+            if let Some((_, u)) = updates
+                .iter()
+                .rev()
+                .find(|((s, i), _)| *s == svc && *i == id)
+            {
+                if !u.is_empty() {
+                    for (k, v) in u {
+                        j.insert(k.clone(), v.clone());
+                    }
+                    n += 1;
+                }
+            }
+        }
+        if n > 0 {
+            self.save(
+                "jobs.json",
+                &Value::Array(jobs.into_iter().map(Value::Object).collect()),
+            )?;
+        }
+        Ok(n)
+    }
+
     /// `steward_jobs.mark_attempt`: yeni sayaç (iş yoksa 0).
     pub fn job_mark_attempt(&self, jid: &Value, svc: &str) -> Result<i64, String> {
         let _l = self.lock()?;
@@ -1069,6 +1104,9 @@ fn truthy(v: &Value) -> bool {
         Value::Object(o) => !o.is_empty(),
     }
 }
+
+/// `((servis, str(id)), alan güncellemesi)`.
+pub type JobUpdate = ((String, String), Map<String, Value>);
 
 /// py `tail_log(n)`: son `n` satırın nesne kayıtları; bozuk (UTF-8/JSON/nesne olmayan) satır atlanır, okunamayan dosya boş.
 fn tail_log_events(path: &Path, n: usize) -> Vec<Map<String, Value>> {

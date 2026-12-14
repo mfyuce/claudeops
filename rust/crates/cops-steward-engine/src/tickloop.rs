@@ -130,6 +130,29 @@ pub fn live_tick(
         maybe_daily_summary(&store, &tc, now, orphans.as_ref(), &mut notify);
         maybe_pending_digest(&store, &tc, now, &mut notify);
     }
+    // py `jobs_tick(cfg)`: açık varaka işlerini yokla + onay bildirimi (cfg.enabled'dan bağımsız)
+    {
+        let services = crate::jobpoll::service_names(
+            &reader.state_root().join("steward").join("services.json"),
+        );
+        let projects = reader.projects(sid).unwrap_or_default();
+        let host_of = |p: &str| projects.get(p).map(|x| x.host.clone()).unwrap_or_default();
+        let mut http = crate::varaka_http::HttpVaraka::new(reader.state_root());
+        let mut bo = crate::jobpoll::process_backoff()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        crate::jobpoll::jobs_tick(
+            &store,
+            sid,
+            &services,
+            &mut http,
+            &mut bo,
+            now,
+            false,
+            &host_of,
+            &mut |t| fx.notify(t),
+        );
+    }
     let results: Vec<Value> = fin
         .applied
         .iter()
