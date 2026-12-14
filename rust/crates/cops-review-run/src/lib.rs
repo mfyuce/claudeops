@@ -3,6 +3,7 @@
 //! D3: `IoLog`, çıktı metni yardımcıları ve saf sonuç kararı (`outcome`).
 //! D5: restart sahiplenmesi (`adopt`, `Runner::recover_on_start`), self doğrulama (`selfverify`), açık koşu bekçisi (`guards`).
 //! D6: tick yan işleri (`side`: yazanlar), `-prv` saklama + Fable dizini (`revstore`), git/gh/glab kapısı (`gitrun`).
+//! D7: tick planlayıcı (`tick`), yerel kopya + proje HEAD (`localcopy`).
 //! D4: koşu yürütücüsü (`runner`), gerçek süreç/dosya uygulayıcısı (`env`, `fsx`, `lesson`); tek `unsafe` yeri `sys`.
 #![deny(unsafe_code)]
 pub mod adopt;
@@ -15,6 +16,7 @@ pub mod guards;
 pub mod iolog;
 pub mod job;
 pub mod lesson;
+pub mod localcopy;
 pub mod outcome;
 pub mod redact_guard;
 pub mod revstore;
@@ -25,4 +27,5 @@ pub mod side;
 pub mod slots;
 pub mod sys;
 pub mod text;
+pub mod tick;
 pub mod verify;

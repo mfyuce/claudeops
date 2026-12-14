@@ -267,6 +267,17 @@ impl Runner {
         v
     }
 
+    /// `running_keys(sid)` + iş kaydının `manual` bayrağı (D7 tick: "havuzda yok" iptalinden elle koşu muaf). Anahtara göre sıralı.
+    pub fn running_jobs(&self, sid: &str) -> Vec<(String, bool)> {
+        let mut v: Vec<(String, bool)> = lock(&self.jobs)
+            .iter()
+            .filter(|(_, j)| sid.is_empty() || j.sid == sid)
+            .map(|(k, j)| (k.clone(), j.manual))
+            .collect();
+        v.sort();
+        v
+    }
+
     /// `busy_keys()`: çalışan ya da başlamakta olan tüm işler (iş kayıtları + yuva kayıtları).
     pub fn busy_keys(&self) -> Vec<String> {
         self.slots.busy_keys(&self.running_keys())
