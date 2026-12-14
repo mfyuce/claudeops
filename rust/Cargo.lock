@@ -247,6 +247,7 @@ dependencies = [
  "cops-review-core",
  "cops-state",
  "cops-steward-core",
+ "cops-steward-engine",
  "cops-tmux",
  "libc",
  "rusqlite",
