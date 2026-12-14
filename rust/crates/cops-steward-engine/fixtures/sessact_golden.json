@@ -1,0 +1,1036 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "labels.json": ""
+ },
+ "cases": [
+  {
+   "name": "handover_ok_with_open_question",
+   "now": 1700000000.0,
+   "kind": "handover",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    },
+    "resolved": {
+     "p120261214": "p120261214"
+    }
+   },
+   "pre_state": "",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "handover",
+     "p120261214",
+     "Sorduğum AÇIK sorular (hâlâ cevapsız; yeni oturum AYNISINI yeniden SORMASIN, cevabı değnekçi iletir). READY FOR HANDOVER özetine \"## Açık sorular\" başlığıyla aynen kopyala:\n- [q20231114_221320_0001] Acik soru?",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "handover_resolves_project_name",
+   "now": 1700000001.0,
+   "kind": "handover",
+   "tname": "p1",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "resolved": {
+     "p1": "p120261214"
+    }
+   },
+   "pre_state": "",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "handover",
+     "p120261214",
+     "Sorduğum AÇIK sorular (hâlâ cevapsız; yeni oturum AYNISINI yeniden SORMASIN, cevabı değnekçi iletir). READY FOR HANDOVER özetine \"## Açık sorular\" başlığıyla aynen kopyala:\n- [q20231114_221320_0001] Acik soru?",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "handover_denied_target",
+   "now": 1700000002.0,
+   "kind": "handover",
+   "tname": "zzz",
+   "payload": {},
+   "reason": "r",
+   "st": {},
+   "pre_state": "",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "target denied: not the brain session or a registered steward project"
+   },
+   "calls": [],
+   "notes": [],
+   "files": {
+    "state.json": "",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "handover_question_open_undoes",
+   "now": 1700000003.0,
+   "kind": "handover",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "act": {
+     "handover": {
+      "ok": false,
+      "code": "question_open",
+      "error": "q"
+     }
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"p120261214\": 5.0,\n    \"x\": 1.0\n  },\n  \"ho_close\": {\n    \"p120261214\": \"p1\"\n  },\n  \"ho_pause\": {\n    \"p120261214\": \"r\"\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "code": "question_open",
+    "error": "q"
+   },
+   "calls": [
+    [
+     "act",
+     "handover",
+     "p120261214",
+     "Sorduğum AÇIK sorular (hâlâ cevapsız; yeni oturum AYNISINI yeniden SORMASIN, cevabı değnekçi iletir). READY FOR HANDOVER özetine \"## Açık sorular\" başlığıyla aynen kopyala:\n- [q20231114_221320_0001] Acik soru?",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_ok",
+   "now": 1700000010.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {
+    "card_note": "devir notu"
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true,
+    "name": "x"
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p120261214",
+     "",
+     false
+    ],
+    [
+     "ensure",
+     "p120261214",
+     "m1",
+     "e1",
+     true,
+     true
+    ],
+    [
+     "card_stale",
+     "p1"
+    ],
+    [
+     "give",
+     "p1",
+     "devir notu",
+     null,
+     "respawn",
+     "p120261214",
+     "",
+     ""
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_stop_fails",
+   "now": 1700000011.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    },
+    "act": {
+     "stop": {
+      "ok": false,
+      "error": "kill refused"
+     }
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "kill refused",
+    "stop_failed": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p120261214",
+     "",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 1\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_not_running_ensure_fails_try1",
+   "now": 1700000012.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "ensure": {
+     "ok": false,
+     "error": "no spawn"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 1\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "no spawn"
+   },
+   "calls": [
+    [
+     "ensure",
+     "p120261214",
+     "m1",
+     "e1",
+     true,
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 2\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_ensure_fails_try2",
+   "now": 1700000013.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "ensure": {
+     "ok": false,
+     "error": "no spawn"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 2\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "no spawn"
+   },
+   "calls": [
+    [
+     "ensure",
+     "p120261214",
+     "m1",
+     "e1",
+     true,
+     true
+    ]
+   ],
+   "notes": [
+    "[default] p120261214 3 denemedir yeniden AÇILAMIYOR (no spawn); denemeye devam ediliyor."
+   ],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 3\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_ensure_fails_try3_notifies",
+   "now": 1700000014.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "ensure": {
+     "ok": false,
+     "error": "no spawn"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 3\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "no spawn"
+   },
+   "calls": [
+    [
+     "ensure",
+     "p120261214",
+     "m1",
+     "e1",
+     true,
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 4\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_directive_fails_alive",
+   "now": 1700000015.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    },
+    "give": {
+     "ok": false,
+     "error": "send failed"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {\n    \"p120261214\": 4\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p120261214",
+     "",
+     false
+    ],
+    [
+     "ensure",
+     "p120261214",
+     "m1",
+     "e1",
+     true,
+     true
+    ],
+    [
+     "card_stale",
+     "p1"
+    ],
+    [
+     "give",
+     "p1",
+     "",
+     null,
+     "respawn",
+     "p120261214",
+     "",
+     ""
+    ]
+   ],
+   "notes": [
+    "[default] p120261214 yeniden açıldı ama devir yönergesi gitmedi (send failed); oturuma elle bak."
+   ],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_waiting_refused",
+   "now": 1700000016.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    },
+    "waiting": {
+     "p120261214": "permission"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "code": "waiting_for",
+    "name": "p120261214",
+    "waiting_for": "permission",
+    "error": "waiting_for: p120261214 is waiting on a dialog (permission); not closed or restarted. The owner has to answer it in the session's terminal."
+   },
+   "calls": [],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_brain",
+   "now": 1700000017.0,
+   "kind": "respawn",
+   "tname": "degnekci",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "running": {
+     "degnekci": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true,
+    "started": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "degnekci",
+     "",
+     false
+    ],
+    [
+     "brain_start",
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "respawn_start_backoff_not_counted",
+   "now": 1700000018.0,
+   "kind": "respawn",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "ensure": {
+     "ok": false,
+     "error": "wait",
+     "code": "start_backoff"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "wait",
+    "code": "start_backoff"
+   },
+   "calls": [
+    [
+     "ensure",
+     "p120261214",
+     "m1",
+     "e1",
+     true,
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "start_with_answer",
+   "now": 1700000020.0,
+   "kind": "start",
+   "tname": "p1",
+   "payload": {
+    "question_id": "q20231114_221320_0001"
+   },
+   "reason": "due",
+   "st": {},
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true,
+    "name": "x"
+   },
+   "calls": [
+    [
+     "give",
+     "p1",
+     "",
+     "q20231114_221320_0001",
+     "due",
+     "",
+     "",
+     "engine"
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "start_unknown_project",
+   "now": 1700000021.0,
+   "kind": "start",
+   "tname": "zzz",
+   "payload": {},
+   "reason": "r",
+   "st": {},
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "not a steward project"
+   },
+   "calls": [],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "stop_plain",
+   "now": 1700000030.0,
+   "kind": "stop",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p120261214",
+     "",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "stop_waiting_refused",
+   "now": 1700000031.0,
+   "kind": "stop",
+   "tname": "p120261214",
+   "payload": {},
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    },
+    "waiting": {
+     "p120261214": "plan"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "code": "waiting_for",
+    "name": "p120261214",
+    "waiting_for": "plan",
+    "error": "waiting_for: p120261214 is waiting on a dialog (plan); not closed or restarted. The owner has to answer it in the session's terminal."
+   },
+   "calls": [],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "stop_pause_no_work_paused",
+   "now": 1700000032.0,
+   "kind": "stop",
+   "tname": "p320261214",
+   "payload": {
+    "pause": {
+     "project": "p3",
+     "reason": "iş yok"
+    }
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p320261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {}\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p320261214",
+     "",
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000032.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "stop_pause_no_work_periodic_only_task",
+   "now": 1700000033.0,
+   "kind": "stop",
+   "tname": "p220261214",
+   "payload": {
+    "pause": {
+     "project": "p2",
+     "reason": "iş yok"
+    }
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p220261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p220261214",
+     "",
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000032.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "stop_pause_keepwarm_chain_not_paused",
+   "now": 1700000034.0,
+   "kind": "stop",
+   "tname": "p120261214",
+   "payload": {
+    "pause": {
+     "project": "p1",
+     "reason": "keepwarm zinciri"
+    }
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p120261214",
+     "",
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:54\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p120261214\", \"project\": \"p1\", \"reason\": \"keepwarm zinciri\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"[kapandı 2023-11-14 22:13] keepwarm zinciri\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000034.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000032.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "stop_pause_owner_paused_no_trace",
+   "now": 1700000035.0,
+   "kind": "stop",
+   "tname": "p420261214",
+   "payload": {
+    "pause": {
+     "project": "p4",
+     "reason": "iş yok"
+    }
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p420261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p420261214",
+     "",
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:54\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p120261214\", \"project\": \"p1\", \"reason\": \"keepwarm zinciri\"}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p420261214\", \"project\": \"p4\", \"reason\": \"iş yok\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"[kapandı 2023-11-14 22:13] keepwarm zinciri\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000034.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000032.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "stop_pause_stop_fails",
+   "now": 1700000036.0,
+   "kind": "stop",
+   "tname": "p320261214",
+   "payload": {
+    "pause": {
+     "project": "p3",
+     "reason": "iş yok"
+    }
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p320261214": true
+    },
+    "act": {
+     "stop": {
+      "ok": false,
+      "error": "x"
+     }
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": false,
+    "error": "x"
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p320261214",
+     "",
+     true
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:54\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p120261214\", \"project\": \"p1\", \"reason\": \"keepwarm zinciri\"}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p420261214\", \"project\": \"p4\", \"reason\": \"iş yok\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"[kapandı 2023-11-14 22:13] keepwarm zinciri\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000034.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000032.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "idle_close_handover",
+   "now": 1700000040.0,
+   "kind": "idle_close",
+   "tname": "p120261214",
+   "payload": {
+    "mode": "handover",
+    "project": "p1",
+    "idle_secs": 99,
+    "marker": "m",
+    "n": 1
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    },
+    "resolved": {
+     "p120261214": "p120261214"
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "handover",
+     "p120261214",
+     "Sorduğum AÇIK sorular (hâlâ cevapsız; yeni oturum AYNISINI yeniden SORMASIN, cevabı değnekçi iletir). READY FOR HANDOVER özetine \"## Açık sorular\" başlığıyla aynen kopyala:\n- [q20231114_221320_0001] Acik soru?",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:54\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p120261214\", \"project\": \"p1\", \"reason\": \"keepwarm zinciri\"}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p420261214\", \"project\": \"p4\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"idle_close\", \"name\": \"p120261214\", \"ok\": true, \"mode\": \"handover\", \"project\": \"p1\", \"idle_secs\": 99, \"marker\": \"m\", \"pause\": null, \"next\": null}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"[kapandı 2023-11-14 22:13] keepwarm zinciri\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000034.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000032.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "idle_close_stop_pause",
+   "now": 1700000041.0,
+   "kind": "idle_close",
+   "tname": "p320261214",
+   "payload": {
+    "mode": "stop",
+    "project": "p3",
+    "pause": {
+     "project": "p3",
+     "reason": "iş yok"
+    }
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p320261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"no_work_paused\": {\n    \"p3\": {\n      \"at\": 1700000032.0,\n      \"sha\": \"\"\n    }\n  },\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p320261214",
+     "",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:54\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p120261214\", \"project\": \"p1\", \"reason\": \"keepwarm zinciri\"}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p420261214\", \"project\": \"p4\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"idle_close\", \"name\": \"p120261214\", \"ok\": true, \"mode\": \"handover\", \"project\": \"p1\", \"idle_secs\": 99, \"marker\": \"m\", \"pause\": null, \"next\": null}\n{\"ts\": \"2023-11-14T22:14:01\", \"event\": \"idle_close\", \"name\": \"p320261214\", \"ok\": true, \"mode\": \"stop\", \"project\": \"p3\", \"idle_secs\": null, \"marker\": null, \"pause\": {\"project\": \"p3\", \"reason\": \"iş yok\"}, \"next\": null}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"[kapandı 2023-11-14 22:13] keepwarm zinciri\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000034.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000041.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "idle_close_stop_turn_failed_asks",
+   "now": 1700000042.0,
+   "kind": "idle_close",
+   "tname": "p120261214",
+   "payload": {
+    "mode": "stop",
+    "project": "p1",
+    "marker": "turn_failed",
+    "pause": true,
+    "n": 3
+   },
+   "reason": "r",
+   "st": {
+    "running": {
+     "p120261214": true
+    }
+   },
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+   "hex_n": 2,
+   "res": {
+    "ok": true
+   },
+   "calls": [
+    [
+     "act",
+     "stop",
+     "p120261214",
+     "",
+     false
+    ]
+   ],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221402_0003\",\n    \"project\": \"p1\",\n    \"text\": \"p120261214 oturumu ardışık 3 başarısız model turu verdi (HTTP hatası/'This turn failed'); dürtmeyi kestim, oturumu kapattım ve projeyi paused yaptım (aksi halde cadence aynı hatalı oturumu yeniden açardı). Model/uç nokta/anahtar ayarı mı bozuk? Öneri: ayarı düzelt, sonra `steward set <proje> --phase planned`.\",\n    \"created_at\": 1700000042.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"engine\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:54\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p120261214\", \"project\": \"p1\", \"reason\": \"keepwarm zinciri\"}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p420261214\", \"project\": \"p4\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"idle_close\", \"name\": \"p120261214\", \"ok\": true, \"mode\": \"handover\", \"project\": \"p1\", \"idle_secs\": 99, \"marker\": \"m\", \"pause\": null, \"next\": null}\n{\"ts\": \"2023-11-14T22:14:01\", \"event\": \"idle_close\", \"name\": \"p320261214\", \"ok\": true, \"mode\": \"stop\", \"project\": \"p3\", \"idle_secs\": null, \"marker\": null, \"pause\": {\"project\": \"p3\", \"reason\": \"iş yok\"}, \"next\": null}\n{\"ts\": \"2023-11-14T22:14:02\", \"event\": \"idle_close\", \"name\": \"p120261214\", \"ok\": true, \"mode\": \"stop\", \"project\": \"p1\", \"idle_secs\": null, \"marker\": \"turn_failed\", \"pause\": true, \"next\": null}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"[kapandı 2023-11-14 22:13] keepwarm zinciri\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000042.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000041.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  },
+  {
+   "name": "idle_close_unsupported",
+   "now": 1700000043.0,
+   "kind": "idle_close",
+   "tname": "p120261214",
+   "payload": {
+    "mode": "nope"
+   },
+   "reason": "r",
+   "st": {},
+   "pre_state": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+   "hex_n": 4,
+   "res": {
+    "ok": false,
+    "error": "unsupported idle_close"
+   },
+   "calls": [],
+   "notes": [],
+   "files": {
+    "state.json": "{\n  \"ho_pending\": {\n    \"x\": 1.0,\n    \"p120261214\": 0.0\n  },\n  \"ho_close\": {},\n  \"ho_pause\": {},\n  \"pause_close\": {\n    \"p1\": 1700000003.0\n  },\n  \"respawn_fail\": {},\n  \"fresh_start\": {\n    \"p2\": 1700000033.0\n  }\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Acik soru?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"p120261214\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221402_0003\",\n    \"project\": \"p1\",\n    \"text\": \"p120261214 oturumu ardışık 3 başarısız model turu verdi (HTTP hatası/'This turn failed'); dürtmeyi kestim, oturumu kapattım ve projeyi paused yaptım (aksi halde cadence aynı hatalı oturumu yeniden açardı). Model/uç nokta/anahtar ayarı mı bozuk? Öneri: ayarı düzelt, sonra `steward set <proje> --phase planned`.\",\n    \"created_at\": 1700000042.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"engine\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:22\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"handover\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"ho_expired_card_note\", \"name\": \"p120261214\", \"chars\": 10}\n{\"ts\": \"2023-11-14T22:13:31\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 1, \"error\": \"kill refused\"}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 2, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 3, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:34\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 4, \"error\": \"no spawn\"}\n{\"ts\": \"2023-11-14T22:13:35\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": true, \"tries\": 0, \"error\": \"send failed\"}\n{\"ts\": \"2023-11-14T22:13:36\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"permission\", \"kind\": \"respawn\"}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"respawn_failed\", \"name\": \"p120261214\", \"running\": false, \"tries\": 0, \"error\": \"wait\"}\n{\"ts\": \"2023-11-14T22:13:51\", \"event\": \"close_refused_waiting\", \"name\": \"p120261214\", \"reason\": \"plan\", \"kind\": \"stop\"}\n{\"ts\": \"2023-11-14T22:13:52\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p320261214\", \"project\": \"p3\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:53\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p220261214\", \"project\": \"p2\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:13:54\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p120261214\", \"project\": \"p1\", \"reason\": \"keepwarm zinciri\"}\n{\"ts\": \"2023-11-14T22:13:55\", \"event\": \"keepwarm_chain_pause\", \"name\": \"p420261214\", \"project\": \"p4\", \"reason\": \"iş yok\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"idle_close\", \"name\": \"p120261214\", \"ok\": true, \"mode\": \"handover\", \"project\": \"p1\", \"idle_secs\": 99, \"marker\": \"m\", \"pause\": null, \"next\": null}\n{\"ts\": \"2023-11-14T22:14:01\", \"event\": \"idle_close\", \"name\": \"p320261214\", \"ok\": true, \"mode\": \"stop\", \"project\": \"p3\", \"idle_secs\": null, \"marker\": null, \"pause\": {\"project\": \"p3\", \"reason\": \"iş yok\"}, \"next\": null}\n{\"ts\": \"2023-11-14T22:14:02\", \"event\": \"idle_close\", \"name\": \"p120261214\", \"ok\": true, \"mode\": \"stop\", \"project\": \"p1\", \"idle_secs\": null, \"marker\": \"turn_failed\", \"pause\": true, \"next\": null}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"g1\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"[kapandı 2023-11-14 22:13] keepwarm zinciri\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000042.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[kapandı 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000033.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": true\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000041.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"paused\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 60,\n    \"notes\": \"[paused 2023-11-14 22:13] iş yok\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000035.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "labels.json": ""
+   }
+  }
+ ]
+}

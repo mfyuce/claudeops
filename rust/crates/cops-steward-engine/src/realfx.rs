@@ -1,7 +1,7 @@
 //! C8d dilim 6: [`Effects`] gerçek uygulaması (`RealEffects`). Bağlanan: kimlik deposu (soru/fikir/proje/state/iş sayacı, [`StoreWriter`]),
-//! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C5b/C5c start/stop; tmux OKUMA bağı dilim 24: `with_local`, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
+//! günlük, ntfy ([`crate::ntfy`]) ve süreç içi sayaçlar (cevap iletim hatası, yazılamayan iletim işareti). BAĞLANMAYAN (C5b/C5c start/stop + `give_directive`; dilim 24-28 bağları: `with_local`/`with_gate`/`with_remote`/`with_tour`, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
 //! başarısız, kapılar reddeder, sorgular "yok/boş" der; her biri [`UNBOUND`] listesinde. Anahtar KAPALI: canlı çağıran yok.
-use crate::apply::{AnswerQ, Effects, QuestionRec, QuestionReq, SentMark};
+use crate::apply::{AnswerQ, DirectiveReq, Effects, QuestionRec, QuestionReq, SentMark};
 use crate::jobport::{self, JobSubmit, KindsCache, Varaka};
 use crate::ntfy;
 use crate::storewrite::{py_str, StoreWriter};
@@ -13,13 +13,13 @@ use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
 
+mod directive;
+mod sessact;
+pub use directive::DirectivePorts;
+pub use sessact::SessOps;
+
 /// Henüz gerçek bağlaması olmayan [`Effects`] yöntemleri (hepsi güvenli tarafa düşer).
-pub const UNBOUND: &[&str] = &[
-    "give_directive",
-    "run_tour",
-    "brain_restart_for_stuck_input",
-    "auto_detail",
-];
+pub const UNBOUND: &[&str] = &[];
 
 const ANSWER_FAIL_ALERT: i64 = 3;
 const PERSIST_NOTIFY_SECONDS: f64 = 1800.0;
@@ -58,6 +58,12 @@ pub struct RealEffects {
     gate: Option<crate::gate::GateOwned>,
     /// uzak host G/Ç bağı (dilim 27; gerçek HTTP bağı copsd vekilinde: yoksa uzak yöntemler RED)
     remote: Option<Box<dyn crate::remotesess::RemoteIo>>,
+    /// beyin turu bağı (dilim 28; beyin açma/durdurma C5b/C5c: yoksa tur/yeniden açma RED)
+    tour: Option<Box<dyn crate::tourrun::TourPorts>>,
+    /// `_give_directive` yerel kol bağı (dilim 29; spawn C5b/C5c: yoksa RED)
+    dports: Option<Box<dyn DirectivePorts>>,
+    /// yerel oturum eylemleri bağı (dilim 30: handover/respawn/start/stop; spawn/kill C5b/C5c: yoksa RED)
+    sess: Option<Box<dyn SessOps>>,
 }
 
 fn unbound(what: &str) -> Value {
@@ -104,13 +110,99 @@ impl RealEffects {
             local: None,
             gate: None,
             remote: None,
+            tour: None,
+            dports: None,
+            sess: None,
         }
+    }
+
+    /// Yerel oturum eylemleri bağı.
+    pub fn with_sess(mut self, o: Box<dyn SessOps>) -> RealEffects {
+        self.sess = Some(o);
+        self
+    }
+
+    /// `_give_directive` bağı (oturum çözümü/başlatma/durdurma kapıları).
+    pub fn with_directive(mut self, d: Box<dyn DirectivePorts>) -> RealEffects {
+        self.dports = Some(d);
+        self
+    }
+
+    /// Beyin turu bağı (`brain_start`/zenginleştirme/durdurma portları).
+    pub fn with_tour(mut self, t: Box<dyn crate::tourrun::TourPorts>) -> RealEffects {
+        self.tour = Some(t);
+        self
     }
 
     /// Uzak host G/Ç bağı.
     pub fn with_remote(mut self, r: Box<dyn crate::remotesess::RemoteIo>) -> RealEffects {
         self.remote = Some(r);
         self
+    }
+
+    /// `_send` gövdesi: yerel oturum bağı çağıranca verilir (tur gönderimi de aynı yolu kullanır).
+    pub fn send_with(
+        &mut self,
+        l: &mut dyn crate::localsess::Local,
+        name: &str,
+        text: &str,
+    ) -> bool {
+        use cops_providers::Cli;
+        let now = (self.clock)();
+        let en = self.lang == "en";
+        let Some(s) = l.session(name) else {
+            return false;
+        };
+        let cli = Cli::parse(&s.cli);
+        if !cli.has_conversation() {
+            return false;
+        }
+        let mut outs: Vec<crate::sendfx::Out> = vec![];
+        let mut go = true;
+        if s.cli == "claude" {
+            let pane = l.capture_plain(name).unwrap_or_default();
+            match crate::sendfx::classify(&pane) {
+                Some((kind, head)) => {
+                    let recovered = kind == "trust" && l.recover_trust(name);
+                    if recovered {
+                        crate::sendfx::clear_stuck(name);
+                    } else {
+                        outs.push(crate::sendfx::block_on_dialog(name, &kind, &head, now, en));
+                        outs.push(crate::sendfx::note_send_result(
+                            name,
+                            false,
+                            &format!("dialog:{kind}"),
+                            now,
+                            en,
+                        ));
+                        go = false;
+                    }
+                }
+                None => crate::sendfx::clear_stuck(name),
+            }
+        }
+        let mut ok = false;
+        if go {
+            let prepared = cli.prepare_input(text).into_owned();
+            ok = l.send_text(name, &prepared, cli.input_settle_delay());
+            outs.push(crate::sendfx::note_send_result(
+                name,
+                ok,
+                if ok { "" } else { "send failed" },
+                now,
+                en,
+            ));
+        }
+        for o in outs {
+            for (ev, f) in o.events {
+                let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+                self.w.log(&ev, f, now);
+            }
+            for t in o.notify {
+                Effects::notify(self, &t);
+            }
+        }
+        ok
     }
 
     /// Kimlik/uzak kapı bağı (dilim 26).
@@ -389,64 +481,11 @@ impl Effects for RealEffects {
         }
     }
     fn send(&mut self, name: &str, text: &str) -> bool {
-        use cops_providers::Cli;
-        let now = (self.clock)();
-        let en = self.lang == "en";
-        let Some(l) = self.local.as_mut() else {
+        let Some(mut l) = self.local.take() else {
             return false;
         };
-        let Some(s) = l.session(name) else {
-            return false;
-        };
-        let cli = Cli::parse(&s.cli);
-        if !cli.has_conversation() {
-            return false;
-        }
-        let mut outs: Vec<crate::sendfx::Out> = vec![];
-        let mut go = true;
-        if s.cli == "claude" {
-            let pane = l.capture_plain(name).unwrap_or_default();
-            match crate::sendfx::classify(&pane) {
-                Some((kind, head)) => {
-                    let recovered = kind == "trust" && l.recover_trust(name);
-                    if recovered {
-                        crate::sendfx::clear_stuck(name);
-                    } else {
-                        outs.push(crate::sendfx::block_on_dialog(name, &kind, &head, now, en));
-                        outs.push(crate::sendfx::note_send_result(
-                            name,
-                            false,
-                            &format!("dialog:{kind}"),
-                            now,
-                            en,
-                        ));
-                        go = false;
-                    }
-                }
-                None => crate::sendfx::clear_stuck(name),
-            }
-        }
-        let mut ok = false;
-        if go {
-            let prepared = cli.prepare_input(text).into_owned();
-            ok = l.send_text(name, &prepared, cli.input_settle_delay());
-            outs.push(crate::sendfx::note_send_result(
-                name,
-                ok,
-                if ok { "" } else { "send failed" },
-                now,
-                en,
-            ));
-        }
-        for o in outs {
-            for (ev, f) in o.events {
-                let f: Vec<(&str, Json)> = f.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
-                self.w.log(&ev, f, now);
-            }
-            for t in o.notify {
-                Effects::notify(self, &t);
-            }
-        }
+        let ok = self.send_with(l.as_mut(), name, text);
+        self.local = Some(l);
         ok
     }
     fn send_fail_result(&mut self, name: &str) -> Value {
@@ -809,8 +848,11 @@ impl Effects for RealEffects {
     fn mark_after_send(&mut self, mark: &SentMark, kind: &str, ident: &str) {
         self.mark(mark, kind, ident, 2);
     }
-    fn give_directive(&mut self, _req: &crate::apply::DirectiveReq) -> Value {
-        unbound("give_directive")
+    fn give_directive(&mut self, req: &DirectiveReq) -> Value {
+        self.give_directive_impl(req)
+    }
+    fn session_kind(&mut self, action: &cops_steward_core::types::Action) -> Value {
+        self.session_kind_impl(action)
     }
     fn job_mark_attempt(&mut self, jid: &Value, svc: &str) -> i64 {
         self.w.job_mark_attempt(jid, svc).unwrap_or(0)
@@ -878,8 +920,31 @@ impl Effects for RealEffects {
             );
         }
     }
-    fn run_tour(&mut self, _items: &Value) -> Value {
-        unbound("run_tour")
+    fn run_tour(&mut self, items: &Value) -> Value {
+        let now = (self.clock)();
+        let cfg = self.gate.as_ref().map(|g| g.cfg.clone());
+        let (Some(mut ports), Some(mut local), Some(cfg)) =
+            (self.tour.take(), self.local.take(), cfg)
+        else {
+            return unbound("run_tour");
+        };
+        let docs: Vec<Map<String, Value>> = items
+            .as_array()
+            .map(|a| a.iter().filter_map(|v| v.as_object().cloned()).collect())
+            .unwrap_or_default();
+        let store = StoreWriter::new(&self.dir, &self.sid);
+        let ret = crate::tourrun::run_tour(
+            ports.as_mut(),
+            local.as_mut(),
+            &store,
+            &cfg,
+            &docs,
+            &mut |l, n, t| self.send_with(l, n, t),
+            now,
+        );
+        self.tour = Some(ports);
+        self.local = Some(local);
+        ret
     }
     fn tour_fail_get(&mut self) -> i64 {
         self.w.tour_fail_get().unwrap_or(0)
@@ -888,7 +953,14 @@ impl Effects for RealEffects {
         let _ = self.w.tour_fail_set(n);
     }
     fn brain_restart_for_stuck_input(&mut self) -> Value {
-        unbound("brain_restart")
+        let Some(mut ports) = self.tour.take() else {
+            return unbound("brain_restart");
+        };
+        let ret = crate::tourrun::brain_restart_for_stuck_input(ports.as_mut(), &mut |s| {
+            std::thread::sleep(std::time::Duration::from_secs_f64(s))
+        });
+        self.tour = Some(ports);
+        ret
     }
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value> {
         match self.gate_call(name, kind, None) {

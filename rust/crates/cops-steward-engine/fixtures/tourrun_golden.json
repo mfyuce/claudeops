@@ -1,0 +1,813 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "jobs.json": ""
+ },
+ "cases": [
+  {
+   "name": "short_tour_ok_with_similar",
+   "now": 1700000000.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": true
+   },
+   "recover": null,
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": true,
+    "items": 4,
+    "chars": 1403
+   },
+   "sent": [
+    [
+     "degnekci",
+     "[claudeops değnekçi turu — 2023-11-14 22:13]\nAşağıdaki maddelerin HER BİRİ için bir karar ver ve ilgili MCP aracını çağır (steward_project_context ile daha fazla bağlam alabilirsin): steward_directive (sıradaki işi ver), steward_restart (boş/yanlış iş yapıyor → durdur, daha iyi direktifle ve gerekirse başka model/effort ile yeniden aç), steward_stop (şimdilik dursun), steward_answer (RUTİN SORU: ne zaman/hangi sıra/hangi model gibi işleyiş sorusunu sen cevapla, bana sorma), steward_ask_user (benim kararım gerekiyor), steward_set_project (faz/öncelik/not), steward_idea_update (fikir: proje/sonra/çöp), steward_register_project (fikirden proje), steward_skip (bu tur dokunma). Kararsız kaldığında sor, ama sormadan verebileceğin kararı sorma.\nSAHİP SORUSU maddelerinde sahibin ne diyeceğini tahmin edip `steward_answer id cevap` çağır (seçenek varsa seçenek metnini aynen yaz); cevap kapıdan geçer. Karar gerçekten sahibinse ya da emin değilsen `steward_skip`; reddedilen cevabı yeniden deneme.\n\n### 1. SAHİP SORUSU — p1\nfaz: planned\nHangi dosya silinsin mi acaba?\nbenzer geçmiş karar [p1]: Hangi dosya silinsin mi? → evet sil\n\n### 2. RUTİN SORU — -\nfaz: planned\nBaska bir konu simdi\nbenzer geçmiş karar [p1]: Baska bir konu tamamen → hayir\n\n### 3. FİKİR — p1\nid=i1  bir fikir\n\n### 4. PLAIN — p2\nfaz: planned\n\nBütün maddeleri işledikten sonra yanıtını tek başına `COPS-STEWARD-END` satırıyla bitir."
+    ]
+   ],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000000.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "brain_start_fails",
+   "now": 1700000001.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": false,
+    "error": "no spawn"
+   },
+   "recover": null,
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": false,
+    "error": "no spawn"
+   },
+   "sent": [],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000000.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "already_running_notools_restart_failed",
+   "now": 1700000002.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": false
+   },
+   "recover": {
+    "ok": false,
+    "error": "x",
+    "notools_restart": true
+   },
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": false,
+    "error": "x",
+    "notools_restart": true
+   },
+   "sent": [],
+   "calls": [
+    "brain_start",
+    "recover"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000000.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "already_running_recover_ok_continues",
+   "now": 1700000003.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": false
+   },
+   "recover": {
+    "ok": true
+   },
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": true,
+    "items": 4,
+    "chars": 1403
+   },
+   "sent": [
+    [
+     "degnekci",
+     "[claudeops değnekçi turu — 2023-11-14 22:13]\nAşağıdaki maddelerin HER BİRİ için bir karar ver ve ilgili MCP aracını çağır (steward_project_context ile daha fazla bağlam alabilirsin): steward_directive (sıradaki işi ver), steward_restart (boş/yanlış iş yapıyor → durdur, daha iyi direktifle ve gerekirse başka model/effort ile yeniden aç), steward_stop (şimdilik dursun), steward_answer (RUTİN SORU: ne zaman/hangi sıra/hangi model gibi işleyiş sorusunu sen cevapla, bana sorma), steward_ask_user (benim kararım gerekiyor), steward_set_project (faz/öncelik/not), steward_idea_update (fikir: proje/sonra/çöp), steward_register_project (fikirden proje), steward_skip (bu tur dokunma). Kararsız kaldığında sor, ama sormadan verebileceğin kararı sorma.\nSAHİP SORUSU maddelerinde sahibin ne diyeceğini tahmin edip `steward_answer id cevap` çağır (seçenek varsa seçenek metnini aynen yaz); cevap kapıdan geçer. Karar gerçekten sahibinse ya da emin değilsen `steward_skip`; reddedilen cevabı yeniden deneme.\n\n### 1. SAHİP SORUSU — p1\nfaz: planned\nHangi dosya silinsin mi acaba?\nbenzer geçmiş karar [p1]: Hangi dosya silinsin mi? → evet sil\n\n### 2. RUTİN SORU — -\nfaz: planned\nBaska bir konu simdi\nbenzer geçmiş karar [p1]: Baska bir konu tamamen → hayir\n\n### 3. FİKİR — p1\nid=i1  bir fikir\n\n### 4. PLAIN — p2\nfaz: planned\n\nBütün maddeleri işledikten sonra yanıtını tek başına `COPS-STEWARD-END` satırıyla bitir."
+    ]
+   ],
+   "calls": [
+    "brain_start",
+    "recover"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000003.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "already_running_no_intervention",
+   "now": 1700000004.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": false
+   },
+   "recover": null,
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": true,
+    "items": 4,
+    "chars": 1403
+   },
+   "sent": [
+    [
+     "degnekci",
+     "[claudeops değnekçi turu — 2023-11-14 22:13]\nAşağıdaki maddelerin HER BİRİ için bir karar ver ve ilgili MCP aracını çağır (steward_project_context ile daha fazla bağlam alabilirsin): steward_directive (sıradaki işi ver), steward_restart (boş/yanlış iş yapıyor → durdur, daha iyi direktifle ve gerekirse başka model/effort ile yeniden aç), steward_stop (şimdilik dursun), steward_answer (RUTİN SORU: ne zaman/hangi sıra/hangi model gibi işleyiş sorusunu sen cevapla, bana sorma), steward_ask_user (benim kararım gerekiyor), steward_set_project (faz/öncelik/not), steward_idea_update (fikir: proje/sonra/çöp), steward_register_project (fikirden proje), steward_skip (bu tur dokunma). Kararsız kaldığında sor, ama sormadan verebileceğin kararı sorma.\nSAHİP SORUSU maddelerinde sahibin ne diyeceğini tahmin edip `steward_answer id cevap` çağır (seçenek varsa seçenek metnini aynen yaz); cevap kapıdan geçer. Karar gerçekten sahibinse ya da emin değilsen `steward_skip`; reddedilen cevabı yeniden deneme.\n\n### 1. SAHİP SORUSU — p1\nfaz: planned\nHangi dosya silinsin mi acaba?\nbenzer geçmiş karar [p1]: Hangi dosya silinsin mi? → evet sil\n\n### 2. RUTİN SORU — -\nfaz: planned\nBaska bir konu simdi\nbenzer geçmiş karar [p1]: Baska bir konu tamamen → hayir\n\n### 3. FİKİR — p1\nid=i1  bir fikir\n\n### 4. PLAIN — p2\nfaz: planned\n\nBütün maddeleri işledikten sonra yanıtını tek başına `COPS-STEWARD-END` satırıyla bitir."
+    ]
+   ],
+   "calls": [
+    "brain_start",
+    "recover"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000004.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "brain_not_running",
+   "now": 1700000005.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": true
+   },
+   "recover": null,
+   "session": false,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": false,
+    "error": "brain session not reachable"
+   },
+   "sent": [],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000004.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "brain_not_tmux",
+   "now": 1700000006.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": true
+   },
+   "recover": null,
+   "session": true,
+   "backed": false,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": false,
+    "error": "brain session not reachable"
+   },
+   "sent": [],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000004.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "dialog_refusal",
+   "now": 1700000007.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": true
+   },
+   "recover": null,
+   "session": true,
+   "backed": true,
+   "reason": "session:permission",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": false,
+    "error": "question_open",
+    "code": "question_open",
+    "name": "degnekci"
+   },
+   "sent": [],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000004.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"send_refused_dialog\", \"name\": \"degnekci\", \"reason\": \"session:permission\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "send_fails_no_state",
+   "now": 1700000008.0,
+   "items": [
+    {
+     "kind": "ask",
+     "id": "q9",
+     "name": "p1",
+     "text": "Hangi dosya silinsin mi acaba?"
+    },
+    {
+     "kind": "routine",
+     "id": "q8",
+     "name": "-",
+     "text": "Baska bir konu simdi"
+    },
+    {
+     "kind": "idea",
+     "id": "i1",
+     "name": "p1",
+     "text": "bir fikir"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "uzun sessizlik"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": true
+   },
+   "recover": null,
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": false,
+   "tours_pre": [],
+   "ret": {
+    "ok": false,
+    "error": "send failed"
+   },
+   "sent": [
+    [
+     "degnekci",
+     "[claudeops değnekçi turu — 2023-11-14 22:13]\nAşağıdaki maddelerin HER BİRİ için bir karar ver ve ilgili MCP aracını çağır (steward_project_context ile daha fazla bağlam alabilirsin): steward_directive (sıradaki işi ver), steward_restart (boş/yanlış iş yapıyor → durdur, daha iyi direktifle ve gerekirse başka model/effort ile yeniden aç), steward_stop (şimdilik dursun), steward_answer (RUTİN SORU: ne zaman/hangi sıra/hangi model gibi işleyiş sorusunu sen cevapla, bana sorma), steward_ask_user (benim kararım gerekiyor), steward_set_project (faz/öncelik/not), steward_idea_update (fikir: proje/sonra/çöp), steward_register_project (fikirden proje), steward_skip (bu tur dokunma). Kararsız kaldığında sor, ama sormadan verebileceğin kararı sorma.\nSAHİP SORUSU maddelerinde sahibin ne diyeceğini tahmin edip `steward_answer id cevap` çağır (seçenek varsa seçenek metnini aynen yaz); cevap kapıdan geçer. Karar gerçekten sahibinse ya da emin değilsen `steward_skip`; reddedilen cevabı yeniden deneme.\n\n### 1. SAHİP SORUSU — p1\nfaz: planned\nHangi dosya silinsin mi acaba?\nbenzer geçmiş karar [p1]: Hangi dosya silinsin mi? → evet sil\n\n### 2. RUTİN SORU — -\nfaz: planned\nBaska bir konu simdi\nbenzer geçmiş karar [p1]: Baska bir konu tamamen → hayir\n\n### 3. FİKİR — p1\nid=i1  bir fikir\n\n### 4. PLAIN — p2\nfaz: planned\n\nBütün maddeleri işledikten sonra yanıtını tek başına `COPS-STEWARD-END` satırıyla bitir."
+    ]
+   ],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {},
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000004.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"send_refused_dialog\", \"name\": \"degnekci\", \"reason\": \"session:permission\"}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "long_tour_file_and_prune",
+   "now": 1700000009.0,
+   "items": [
+    {
+     "kind": "plain",
+     "name": "p0",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p1",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p3",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p4",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p5",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p6",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p7",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p8",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p9",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p10",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p11",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": true
+   },
+   "recover": null,
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [
+    "tour-0001.md",
+    "tour-0002.md",
+    "tour-0003.md",
+    "tour-0004.md",
+    "tour-0005.md",
+    "tour-0006.md",
+    "tour-0007.md",
+    "tour-0008.md"
+   ],
+   "ret": {
+    "ok": true,
+    "items": 12,
+    "chars": 1226
+   },
+   "sent": [
+    [
+     "degnekci",
+     "[claudeops değnekçi turu — 2023-11-14 22:13]\nAşağıdaki maddelerin HER BİRİ için bir karar ver ve ilgili MCP aracını çağır (steward_project_context ile daha fazla bağlam alabilirsin): steward_directive (sıradaki işi ver), steward_restart (boş/yanlış iş yapıyor → durdur, daha iyi direktifle ve gerekirse başka model/effort ile yeniden aç), steward_stop (şimdilik dursun), steward_answer (RUTİN SORU: ne zaman/hangi sıra/hangi model gibi işleyiş sorusunu sen cevapla, bana sorma), steward_ask_user (benim kararım gerekiyor), steward_set_project (faz/öncelik/not), steward_idea_update (fikir: proje/sonra/çöp), steward_register_project (fikirden proje), steward_skip (bu tur dokunma). Kararsız kaldığında sor, ama sormadan verebileceğin kararı sorma.\n\n### 1. PLAIN — p0\nfaz: planned\n\n### 2. PLAIN — p1\nfaz: planned\n\n### 3. PLAIN — p2\nfaz: planned\n\n### 4. PLAIN — p3\nfaz: planned\n\n### 5. PLAIN — p4\nfaz: planned\n\n### 6. PLAIN — p5\nfaz: planned\n\n### 7. PLAIN — p6\nfaz: planned\n\n### 8. PLAIN — p7\nfaz: planned\n\n### 9. PLAIN — p8\nfaz: planned\n\n### 10. PLAIN — p9\nfaz: planned\n\n### 11. PLAIN — p10\nfaz: planned\n\n### 12. PLAIN — p11\nfaz: planned\n\nBütün maddeleri işledikten sonra yanıtını tek başına `COPS-STEWARD-END` satırıyla bitir."
+    ]
+   ],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {
+    "tour-0001.md": "old",
+    "tour-0002.md": "old",
+    "tour-0003.md": "old",
+    "tour-0004.md": "old",
+    "tour-0005.md": "old",
+    "tour-0006.md": "old",
+    "tour-0007.md": "old",
+    "tour-0008.md": "old"
+   },
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000009.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"send_refused_dialog\", \"name\": \"degnekci\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:13:29\", \"event\": \"tour\", \"items\": 12, \"chars\": 1226, \"repeated_prev\": 2}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  },
+  {
+   "name": "long_tour_again_prunes_more",
+   "now": 1700000010.0,
+   "items": [
+    {
+     "kind": "plain",
+     "name": "p0",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p1",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p2",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p3",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p4",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p5",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p6",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p7",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p8",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p9",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p10",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    },
+    {
+     "kind": "plain",
+     "name": "p11",
+     "reason": "xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx"
+    }
+   ],
+   "start": {
+    "ok": true,
+    "started": true
+   },
+   "recover": null,
+   "session": true,
+   "backed": true,
+   "reason": "",
+   "send_ok": true,
+   "tours_pre": [],
+   "ret": {
+    "ok": true,
+    "items": 12,
+    "chars": 1226
+   },
+   "sent": [
+    [
+     "degnekci",
+     "[claudeops değnekçi turu — 2023-11-14 22:13]\nAşağıdaki maddelerin HER BİRİ için bir karar ver ve ilgili MCP aracını çağır (steward_project_context ile daha fazla bağlam alabilirsin): steward_directive (sıradaki işi ver), steward_restart (boş/yanlış iş yapıyor → durdur, daha iyi direktifle ve gerekirse başka model/effort ile yeniden aç), steward_stop (şimdilik dursun), steward_answer (RUTİN SORU: ne zaman/hangi sıra/hangi model gibi işleyiş sorusunu sen cevapla, bana sorma), steward_ask_user (benim kararım gerekiyor), steward_set_project (faz/öncelik/not), steward_idea_update (fikir: proje/sonra/çöp), steward_register_project (fikirden proje), steward_skip (bu tur dokunma). Kararsız kaldığında sor, ama sormadan verebileceğin kararı sorma.\n\n### 1. PLAIN — p0\nfaz: planned\n\n### 2. PLAIN — p1\nfaz: planned\n\n### 3. PLAIN — p2\nfaz: planned\n\n### 4. PLAIN — p3\nfaz: planned\n\n### 5. PLAIN — p4\nfaz: planned\n\n### 6. PLAIN — p5\nfaz: planned\n\n### 7. PLAIN — p6\nfaz: planned\n\n### 8. PLAIN — p7\nfaz: planned\n\n### 9. PLAIN — p8\nfaz: planned\n\n### 10. PLAIN — p9\nfaz: planned\n\n### 11. PLAIN — p10\nfaz: planned\n\n### 12. PLAIN — p11\nfaz: planned\n\nBütün maddeleri işledikten sonra yanıtını tek başına `COPS-STEWARD-END` satırıyla bitir."
+    ]
+   ],
+   "calls": [
+    "brain_start"
+   ],
+   "tours": {
+    "tour-0001.md": "old",
+    "tour-0002.md": "old",
+    "tour-0003.md": "old",
+    "tour-0004.md": "old",
+    "tour-0005.md": "old",
+    "tour-0006.md": "old",
+    "tour-0007.md": "old",
+    "tour-0008.md": "old"
+   },
+   "files": {
+    "state.json": "{\n  \"last_tour\": 1700000010.0\n}",
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221320_0001\",\n    \"project\": \"p1\",\n    \"text\": \"Hangi dosya silinsin mi?\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"evet sil\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221320_0003\",\n    \"project\": \"p1\",\n    \"text\": \"Baska bir konu tamamen\",\n    \"created_at\": 1700000000.0,\n    \"status\": \"answered\",\n    \"answer\": \"hayir\",\n    \"answered_at\": 1700000000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"x\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": false,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"tour\", \"items\": 4, \"chars\": 1403}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"send_refused_dialog\", \"name\": \"degnekci\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:13:29\", \"event\": \"tour\", \"items\": 12, \"chars\": 1226, \"repeated_prev\": 2}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+    "jobs.json": ""
+   }
+  }
+ ],
+ "restarts": [
+  {
+   "name": "refused",
+   "waiting": {
+    "ok": false,
+    "error": "waiting_for",
+    "code": "waiting_for"
+   },
+   "stop": {
+    "ok": true
+   },
+   "ret": {
+    "ok": false,
+    "error": "waiting_for",
+    "code": "waiting_for"
+   },
+   "calls": []
+  },
+  {
+   "name": "stop_fails",
+   "waiting": null,
+   "stop": {
+    "ok": false,
+    "error": "cannot stop"
+   },
+   "ret": {
+    "ok": false,
+    "error": "cannot stop"
+   },
+   "calls": [
+    "stop"
+   ]
+  },
+  {
+   "name": "ok",
+   "waiting": null,
+   "stop": {
+    "ok": true
+   },
+   "ret": {
+    "ok": true,
+    "started": true
+   },
+   "calls": [
+    "stop",
+    "brain_start"
+   ]
+  }
+ ]
+}

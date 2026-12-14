@@ -426,6 +426,18 @@ impl StoreWriter {
     /// `upsert_project(project, phase=phase)` + `_drop_no_work_record`. `Err` hiçbir şey yazmadan döner. Faz `paused|done` ->
     /// `planned|planning` geçişinde projenin `stuck`/`waiting-owner` etiketleri kalkar (`auto_remove_labels`).
     pub fn set_phase(&self, project: &str, phase: &str, now: f64) -> Result<(), String> {
+        let mut fields = Map::new();
+        fields.insert("phase".into(), Value::from(phase));
+        self.upsert_project_fields(project, fields, now)
+    }
+
+    /// py `upsert_project(name, **fields)` (sahiplik kilidi + etiket denetimi); `phase` verildiyse `no_work_paused` izi düşer.
+    pub fn upsert_project_fields(
+        &self,
+        project: &str,
+        fields: Map<String, Value>,
+        now: f64,
+    ) -> Result<(), String> {
         use cops_steward_core::store::{upsert_project, UpsertContext};
         let settings = self.reader.settings()?;
         let reviewers = cops_ep_steward::post::reviewer_ids(&settings);
@@ -455,8 +467,6 @@ impl StoreWriter {
             force: false,
             now,
         };
-        let mut fields = Map::new();
-        fields.insert("phase".into(), Value::from(phase));
         // dry-run kopya: etiket denetimi yazımdan ÖNCE
         let mut probe = projects.clone();
         let up = upsert_project(&mut probe, project, &fields, &ctx).map_err(|e| e.to_string())?;
@@ -465,7 +475,9 @@ impl StoreWriter {
             "projects.json",
             &serde_json::to_value(&projects).map_err(|e| e.to_string())?,
         )?;
-        self.rmw_state(|st| Self::drop_no_work(st, project))?;
+        if fields.contains_key("phase") {
+            self.rmw_state(|st| Self::drop_no_work(st, project))?;
+        }
         if let Some(via) = up.auto_label_via {
             self.auto_remove_labels(project, &via, now);
         }
@@ -910,6 +922,35 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// state'i kilit altında düzenle (py: `with steward_lock: load_state; ...; save_state`).
+    pub fn edit_state<F: FnOnce(&mut Map<String, Value>)>(&self, f: F) -> Result<(), String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        f(&mut st);
+        self.save("state.json", &Value::Object(st))
+    }
+
+    /// py `_consume_fresh_start`: `no_work_reopen` bayrağı (bir SONRAKİ yerel başlatma `--new`); tüketilir. Dönen: bayrak vardı mı.
+    pub fn consume_fresh_start(&self, project: &str) -> Result<bool, String> {
+        let _l = self.lock()?;
+        let mut st = self.reader.state(&self.sid)?;
+        let mut fs: Map<String, Value> = st
+            .get("fresh_start")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        if fs.shift_remove(project).is_none() {
+            return Ok(false);
+        }
+        if fs.is_empty() {
+            st.shift_remove("fresh_start");
+        } else {
+            st.insert("fresh_start".into(), Value::Object(fs));
+        }
+        self.save("state.json", &Value::Object(st))?;
+        Ok(true)
+    }
+
     /// Kimlik adı.
     pub fn sid_str(&self) -> String {
         self.sid.clone()
@@ -921,6 +962,11 @@ impl StoreWriter {
         let mut st = self.reader.state(&self.sid)?;
         st.insert(key.into(), value);
         self.save("state.json", &Value::Object(st))
+    }
+
+    /// `state[key] = sayı` (kilit altında okuma-değiştir-yaz).
+    pub fn set_state_num(&self, key: &str, value: f64) -> Result<(), String> {
+        self.set_state_value(key, Value::from(value))
     }
 
     /// `state[key] = değerler` (kümeye birleşik, sıralı): py `sorted(set(state.get(key) or []) | set(add))`.
