@@ -41,6 +41,15 @@ class TestPoolFocusAction(unittest.TestCase):
     def _pool(self):
         return rv.load_pool(sw.paths_for("default"))["projects"]
 
+    def test_only_enables_target_disables_rest_atomically(self):
+        r = wr.pool_action(self.cfg, "only", "off")
+        self.assertTrue(r["ok"], r)
+        pool = self._pool()
+        self.assertTrue(pool["off"]["enabled"])
+        self.assertFalse(pool["on"]["enabled"])
+        self.assertFalse(wr.pool_action(self.cfg, "only", "yok")["ok"])
+        self.assertTrue(self._pool()["off"]["enabled"])      # hata durumda havuz değişmez
+
     def test_focus_then_unfocus(self):
         r = wr.pool_action(self.cfg, "focus", "on")
         self.assertTrue(r["ok"], r)

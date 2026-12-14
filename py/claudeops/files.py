@@ -173,10 +173,12 @@ def resolve_upload_target(s: Session, dir_path: Optional[str], filename: str,
     return dest, None
 
 
-def write_upload(dest: str, rfile, length: int, chunk_size: int) -> Optional[str]:
+def write_upload(dest: str, rfile, length: int, chunk_size: int, overwrite: bool = True) -> Optional[str]:
     """Gövdeyi `dest`e yazar: aynı dizinde O_EXCL|O_NOFOLLOW geçici dosyaya, TAM `length` bayt geldiyse `os.replace`.
     Hata kodu ya da None. Yarım gövde (istemci koptu) `incomplete`: geçici dosya silinir, mevcut hedef bozulmaz;
-    `os.replace` symlink'i izlemez (hedef symlink ise bağın kendisi değişir, kök dışına yazılmaz)."""
+    `os.replace` symlink'i izlemez (hedef symlink ise bağın kendisi değişir, kök dışına yazılmaz).
+    overwrite=False: `resolve_upload_target`'taki var-mı kontrolü ile yazım arasındaki yarışı kapatmak için
+    `os.link(tmp, dest)` (hedef varsa atomik FileExistsError -> "exists") + tmp unlink."""
     # Kısa sabit ad: dosya adına bağlı olmasın (NAME_MAX 255 bayt aşılmasın); bayat aynı-ad artık önce silinir.
     tmp = os.path.join(os.path.dirname(dest), f".upload-{os.getpid()}-{threading.get_ident()}")
     try:
@@ -204,7 +206,15 @@ def write_upload(dest: str, rfile, length: int, chunk_size: int) -> Optional[str
                 os.chmod(tmp, os.stat(dest).st_mode & 0o7777)
         except OSError:
             pass
-        os.replace(tmp, dest)
+        if overwrite:
+            os.replace(tmp, dest)
+        else:
+            try:
+                os.link(tmp, dest)
+            except FileExistsError:
+                os.unlink(tmp)
+                return "exists"
+            os.unlink(tmp)
     except OSError as e:
         try:
             os.unlink(tmp)

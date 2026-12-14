@@ -27,7 +27,7 @@ def kill_session(pid: int, grace: float = KILL_GRACE_SECONDS, name: Optional[str
     `create_time` verilirse (PID yeniden kullanımına karşı) sürecin create_time'ı eşleşmezse
     başka bir süreç olduğundan sinyal GÖNDERİLMEZ ve "already_dead" döner.
 
-    `name` verilirse (TODO.md 2026-10-01 EK #3 — kill_step bracket'ı ölümü bu
+    `name` verilirse (2026-10-01 EK #3 — kill_step bracket'ı ölümü bu
     fonksiyonun İÇİNE indirdi ama satır belirleyemedi) `psutil.Process(pid)` ve
     `send_signal(SIGTERM)`'den HEMEN SONRA birer diag_log("kill_step", ...)
     checkpoint'i bırakılır — best-effort/davranış-değiştirmez, diag_log zaten
@@ -115,7 +115,7 @@ def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
         tmux_backed = False  # tespit başarısızsa davranışı DEĞİŞTİRME, legacy yol
 
     if tmux_backed:
-        # TODO.md 2026-09-30 crash izleme — 2026-09-30 21:01 olayı web servisinin
+        # 2026-09-30 crash izleme — 2026-09-30 21:01 olayı web servisinin
         # kendisini TAM _stop()/kill_session_and_parent() sırasında (10s grace
         # dolmadan, ~2s içinde) kaybettiğini gösterdi ama HANGİ alt-adımda
         # olduğunu ayırt edemedi. Her alt-adımdan ÖNCE bir işaret bırakılıyor

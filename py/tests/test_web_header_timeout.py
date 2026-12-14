@@ -48,6 +48,19 @@ class HeaderTimeoutTests(unittest.TestCase):
         self.assertTrue(h.parse_request())
         self.assertEqual(conn.t, 99.0)          # parse_request sonrası eski değer
 
+    def _timeout_after(self, req):
+        conn = _Conn()
+        h = self._handler(req, conn)
+        h.raw_requestline = h.rfile.readline()
+        h._body_timeout = None
+        self.assertTrue(h.parse_request())
+        return conn.t
+
+    def test_body_idle_timeout_applied_except_ws(self):
+        self.assertEqual(self._timeout_after(b"POST /api/x HTTP/1.1\r\nHost: a\r\n\r\n"), web._Handler.BODY_IDLE_TIMEOUT)
+        self.assertIsNone(self._timeout_after(b"GET /ws?x=1 HTTP/1.1\r\nHost: a\r\n\r\n"))
+        self.assertIsNone(self._timeout_after(b"GET /api/y HTTP/1.1\r\nHost: a\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n"))
+
     def test_constant_is_15(self):
         self.assertEqual(web._Handler.HEADER_READ_TIMEOUT, 15.0)
 

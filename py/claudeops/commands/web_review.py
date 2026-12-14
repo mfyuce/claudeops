@@ -2058,10 +2058,11 @@ def pool_action(cfg: Any, action: str, project: str, now: Optional[float] = None
     if not project or not sw.valid_name(project):
         return {"ok": False, "error": "invalid project name"}
     p = sw.paths_for(cfg.sid)
-    if action not in ("add", "remove", "enable", "disable", "focus", "unfocus"):
-        return {"ok": False, "error": "action must be add|remove|enable|disable|focus|unfocus"}
+    if action not in ("add", "remove", "enable", "disable", "focus", "unfocus", "only"):
+        return {"ok": False, "error": "action must be add|remove|enable|disable|focus|unfocus|only"}
     idx = ownership()
-    if action in ("add", "enable"):
+    newly_off: list = []
+    if action in ("add", "enable", "only"):
         why = remote_block_reason(project, idx)
         if why:
             return {"ok": False, "error": why}
@@ -2077,6 +2078,13 @@ def pool_action(cfg: Any, action: str, project: str, now: Optional[float] = None
             return {"ok": False, "error": f"not in pool: {project}"}
         elif action == "enable":
             e.update(enabled=True, removed_at=None)
+        elif action == "only":      # tek kayıtta atomik: hedef açık, diğer hepsi kapalı (kısmen uygulanmış hal yok)
+            e.update(enabled=True, removed_at=None)
+            for name, o in pr.items():
+                if name != project and o.get("enabled"):
+                    o["enabled"] = False
+                    o.pop("focus", None)
+                    newly_off.append(name)
         elif action == "focus":
             if not e.get("enabled") or e.get("removed_at"):
                 return {"ok": False, "error": f"project is not enabled in the pool: {project} (enable it first)"}
@@ -2096,6 +2104,9 @@ def pool_action(cfg: Any, action: str, project: str, now: Optional[float] = None
     cancelled = []
     if action in ("remove", "disable"):
         cancelled = cancel_all(cfg.sid, project)
+    elif action == "only":
+        for name in newly_off:
+            cancelled += cancel_all(cfg.sid, name)
     return {"ok": True, "action": action, "project": project, "cancelled": cancelled}
 
 

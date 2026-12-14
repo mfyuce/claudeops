@@ -174,16 +174,9 @@ def _preflight(participants: List[dict]) -> Optional[str]:
 
 
 def _write_private(path: str, text: str) -> None:
-    """Run ek dosyası: her zaman 0600 (umask'tan bağımsız, mevcut dosyada da)."""
-    fd = os.open(path, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
-    try:
-        os.fchmod(fd, 0o600)
-        with os.fdopen(fd, "w", encoding="utf-8") as f:
-            fd = -1
-            f.write(text)
-    finally:
-        if fd != -1:
-            os.close(fd)
+    """Run ek dosyası: her zaman 0600 (umask'tan bağımsız, mevcut dosyada da); atomik (tmp+replace, O_NOFOLLOW)."""
+    from ..atomic_json import atomic_write_text
+    atomic_write_text(path, text, mode=0o600)
 
 
 def _inline_or_file(run_id: str, full_prompt: str, head_source: str, contract_tail: str, filename: str) -> str:

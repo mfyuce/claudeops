@@ -49,9 +49,10 @@ def save_run(run: Any) -> None:
     geliyor). `dataclasses.asdict` iç içe dataclass'ları (Participant/
     RunResult/Outcome, listelerin İÇİNDEKİLER dahil) otomatik dict'e çevirir."""
     data = dataclasses.asdict(run) if dataclasses.is_dataclass(run) else run
-    path = _run_path(data["id"])
+    rid = data.get("id") if isinstance(data, dict) else None
+    path = _run_path(rid) if isinstance(rid, str) else None
     if path is None:
-        raise ValueError(f"invalid run id: {data.get('id')!r}")
+        raise ValueError(f"invalid run id: {rid!r}")
     _atomic_write_json(path, data)
 
 
@@ -88,8 +89,29 @@ def save_draft(participants: List[Dict[str, Any]]) -> None:
     _atomic_write_json(DRAFT_JSON, {"participants": participants})
 
 
+def _backup_corrupt(path: str) -> None:
+    """Bozuk (parse edilemeyen) taslak sonraki save_draft ile sessizce ezilmesin: `.corrupt` yedeği (best-effort)."""
+    try:
+        with open(path, "rb") as f:
+            raw = f.read()
+        with open(path + ".corrupt", "wb") as f:
+            f.write(raw)
+        os.chmod(path + ".corrupt", 0o600)
+    except OSError:
+        pass
+
+
 def load_draft() -> List[Dict[str, Any]]:
-    data = _load_json(DRAFT_JSON, {})
+    try:
+        with open(DRAFT_JSON, encoding="utf-8") as f:
+            data = json.load(f)
+    except FileNotFoundError:
+        return []
+    except (json.JSONDecodeError, UnicodeDecodeError):
+        _backup_corrupt(DRAFT_JSON)
+        return []
+    except OSError:
+        return []
     p = data.get("participants") if isinstance(data, dict) else None
     return p if isinstance(p, list) else []
 
@@ -98,5 +120,8 @@ def run_dir(run_id: str) -> str:
     """Bu run'a özel ek dosyalar için dizin (ör. >4000 karakterlik prompt'un
     dosya-fallback'i, `web_orch._build_dispatch_prompt`). Var olduğunu
     GARANTİ ETMEZ — çağıran gerektiğinde `os.makedirs(..., exist_ok=True)`
-    çağırır; burada dosya sistemine dokunulmadan sadece yol hesaplanır."""
+    çağırır; burada dosya sistemine dokunulmadan sadece yol hesaplanır.
+    `run_id` `_run_path` ile AYNI doğrulamadan geçer (path traversal): geçersizse ValueError."""
+    if _run_path(run_id) is None:
+        raise ValueError(f"invalid run id: {run_id!r}")
     return os.path.join(RUNS_DIR, run_id)

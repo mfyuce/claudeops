@@ -14,6 +14,8 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional
 
+import psutil
+
 from .discovery import find_sessions
 from .kill import kill_session, KILL_GRACE_SECONDS
 from .providers import get_provider
@@ -96,7 +98,10 @@ def recover_stuck(
     if dry_run:
         return "dry-run"
 
-    result = kill_session(s.pid, grace=grace)
+    try:
+        result = kill_session(s.pid, grace=grace)
+    except psutil.AccessDenied:
+        return "access-denied"          # başka kullanıcının süreci: öldürülemez, respawn etme
     # already_dead olsa bile respawn et — proc ölmüş ama resume yine gerekli
 
     # Resume — prompt yok, jsonl'deki son user mesajı tetikleyecek

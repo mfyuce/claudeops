@@ -1061,7 +1061,10 @@ def _diag_restart_gt(lang: str = "tr") -> dict:
     if gt is None:
         return _err(lang, "gt_not_found")
     pid = gt.pid
-    result = kill_session(pid, grace=5.0)
+    try:
+        result = kill_session(pid, grace=5.0)
+    except psutil.AccessDenied:
+        return {"ok": False, "error": "access_denied", "pid": pid}
     diag_log("gt_restart", pid=pid, result=result)
     return {"ok": True, "result": result, "pid": pid}
 
@@ -3985,10 +3988,20 @@ class _Handler(BaseHTTPRequestHandler):
             self._body_timeout = None
         super().handle_one_request()
 
+    # Başlıktan sonra gövde okuma/yazma için tek recv/send boşta sınırı (yavaş-gövde / boşta soket); WS yükseltmesi
+    # ve /ws yolu MUAF (uzun süre sessiz kalabilen kalıcı akış, kendi zaman aşımını yönetir).
+    BODY_IDLE_TIMEOUT = 120.0
+
     def parse_request(self):
         ok = super().parse_request()      # başlıklar burada okunur
         try:
-            self.connection.settimeout(getattr(self, "_body_timeout", None))
+            t = getattr(self, "_body_timeout", None)
+            if ok and t is None:
+                is_ws = ("upgrade" in (self.headers.get("Connection", "") or "").lower()
+                         or (self.headers.get("Upgrade", "") or "").lower() == "websocket"
+                         or urlparse(self.path).path.startswith("/ws"))
+                t = None if is_ws else self.BODY_IDLE_TIMEOUT
+            self.connection.settimeout(t)
         except Exception:
             pass
         return ok
@@ -4315,7 +4328,10 @@ class _Handler(BaseHTTPRequestHandler):
             status = 409 if code == "exists" else 400
             self._json(_err(lang, f"files_{code}", name=name, filename=filename), status=status)
             return
-        werr = files_mod.write_upload(dest, self.rfile, length, _UPLOAD_CHUNK)
+        werr = files_mod.write_upload(dest, self.rfile, length, _UPLOAD_CHUNK, overwrite=overwrite)
+        if werr == "exists":
+            self._json(_err(lang, "files_exists", name=name, filename=filename), status=409)
+            return
         if werr == "incomplete":
             self._json(_err(lang, "files_upload_incomplete", name=name, filename=filename), status=400)
             return

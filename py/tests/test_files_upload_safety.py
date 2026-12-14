@@ -47,6 +47,13 @@ class UploadSafetyTest(unittest.TestCase):
         self.assertEqual(open(dest, "rb").read(), b"abcdef")
         self.assertEqual(os.listdir(self.root), ["a.bin"])               # geçici dosya kalmaz
 
+    def test_write_upload_no_overwrite_is_atomic(self):
+        dest = os.path.join(self.root, "n.bin")
+        self.assertIsNone(files.write_upload(dest, io.BytesIO(b"bir"), 3, 4, overwrite=False))
+        self.assertEqual(files.write_upload(dest, io.BytesIO(b"iki"), 3, 4, overwrite=False), "exists")
+        self.assertEqual(open(dest, "rb").read(), b"bir")                 # yarışta kaybeden ezmez
+        self.assertEqual(os.listdir(self.root), ["n.bin"])                # tmp kalmaz
+
     def test_overwrite_keeps_mode(self):
         dest = os.path.join(self.root, "run.sh")
         open(dest, "w").write("old")
