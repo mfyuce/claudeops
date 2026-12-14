@@ -4,6 +4,7 @@
 //! D5: restart sahiplenmesi (`adopt`, `Runner::recover_on_start`), self doğrulama (`selfverify`), açık koşu bekçisi (`guards`).
 //! D6: tick yan işleri (`side`: yazanlar), `-prv` saklama + Fable dizini (`revstore`), git/gh/glab kapısı (`gitrun`).
 //! D7: tick planlayıcı (`tick`), yerel kopya + proje HEAD (`localcopy`).
+//! D8: HTTP yüzeyi (`http`): `review/state|live|chat|runs`, `review/run|cancel|verify`, `review/pool` `disable|remove|only`.
 //! D4: koşu yürütücüsü (`runner`), gerçek süreç/dosya uygulayıcısı (`env`, `fsx`, `lesson`); tek `unsafe` yeri `sys`.
 #![deny(unsafe_code)]
 pub mod adopt;
@@ -13,6 +14,7 @@ pub mod evren_scale;
 pub mod fsx;
 pub mod gitrun;
 pub mod guards;
+pub mod http;
 pub mod iolog;
 pub mod job;
 pub mod lesson;

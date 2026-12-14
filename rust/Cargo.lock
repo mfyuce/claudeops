@@ -700,6 +700,7 @@ dependencies = [
  "cops-state",
  "libc",
  "regex",
+ "rusqlite",
  "serde_json",
  "tempfile",
 ]

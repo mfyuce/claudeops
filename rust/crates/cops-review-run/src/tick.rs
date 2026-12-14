@@ -191,6 +191,11 @@ impl RunnerOps {
         }
     }
 
+    /// D8: HTTP yüzeyinin başlattığı iş parçacığını (koşu, self doğrulama) kaydeder.
+    pub fn keep(&self, h: JoinHandle<()>) {
+        lock(&self.handles).push(h);
+    }
+
     /// Başlatılan koşu iş parçacıklarını (ve açılış sahiplenmelerini) alır (testler `join` eder).
     pub fn take_handles(&self) -> Vec<JoinHandle<()>> {
         std::mem::take(&mut *lock(&self.handles))
@@ -351,6 +356,11 @@ impl Tick {
 
     fn root(&self) -> String {
         self.store.paths.root.to_string_lossy().into_owned()
+    }
+
+    /// D8: HTTP yüzeyi günlük/saat/uzak kapı için aynı dış dünyayı kullanır.
+    pub fn host(&self) -> &Arc<dyn TickHost> {
+        &self.host
     }
 
     fn log(&self, event: &str, fields: Vec<(&str, Json)>) {
