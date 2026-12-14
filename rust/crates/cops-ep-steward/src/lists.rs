@@ -163,3 +163,8 @@ pub fn card(docs: &StateDocs, raw_query: &str) -> Option<Json> {
 pub fn ideas_records(raw: Option<Json>) -> Option<Vec<Map>> {
     records(raw, IDEA)
 }
+
+/// `load_questions`: ham belge -> `Question` kayıtları (`None` = Python'a: şekilsiz kayıt). CLI yazanları için.
+pub fn questions_records(raw: Option<Json>) -> Option<Vec<Map>> {
+    records(raw, QUESTION)
+}

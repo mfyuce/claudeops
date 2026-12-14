@@ -574,7 +574,7 @@ fn identity_env_and_help_are_delegated() {
     let before = snapshot(&sb.state());
     for args in [
         &["steward", "answer", "q1", "x"][..],
-        &["steward", "idea", "yeni"],
+        &["steward", "fix-answered-by"],
         &["steward", "ask", "soru?"],
         &["steward", "directive", "a", "b"],
         &["steward", "summary", "--save", "--save"],
