@@ -40,6 +40,7 @@ pub mod tourrun;
 pub mod tickpost;
 pub mod ticktail;
 pub mod tickprep;
+pub mod tickside;
 pub mod todofs;
 pub mod tododoc;
 pub mod varaka_http;

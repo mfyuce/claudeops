@@ -2,7 +2,7 @@
 //! ([`shadow_tick_with`]) -> devir sonrası ilk tick `observe` ([`take_first_tick_observe`]) -> eylemleri [`apply`] ile uygula.
 //! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken ve kip `act` ise yapılır.
 //! Python'un tick ön adımlarından `_maintain_owned`, `_sync_tbd_questions`, `_check_outcomes` dilim 12'de `tickprep`te (`_replay_journal` precheck ile
-//! kapsanır); `_maintain_manual_*`, bekleyen cevap/iş hızlı adımları HENÜZ yok; tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
+//! kapsanır); `_maintain_manual_*` `tickprep.rs`te (dilim 12), iş yoklaması `jobpoll.rs`te; ayrı hızlı iş iş parçacığı (`jobs_fast_step`), `persist_retry_step` ve `card_tick` HENÜZ yok (G2-G3); `passive_scan`/`shutdown_tick` kütüphanesi `tickside.rs`te (dilim 40, bu döngüye BAĞLI DEĞİL); tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
 use crate::apply::{apply, ApplyCfg, Effects};
 use crate::engine::{precheck, take_first_tick_observe, Owner};
 use crate::reader::Reader;
