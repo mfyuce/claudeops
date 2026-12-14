@@ -7,6 +7,7 @@
 pub mod closectx;
 pub mod compare;
 pub mod convert;
+pub mod engine;
 pub mod extras;
 pub mod facts;
 pub mod live;
