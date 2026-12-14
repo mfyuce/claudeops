@@ -254,7 +254,8 @@ pub fn shadow_tick_prep(
             .into_iter()
             .collect();
         let lessons = crate::extras::lessons(reader, &cfg, &reviewers);
-        let advance = crate::extras::advance_candidates(reader, &cfg, &reviewers, world, &cwd_of);
+        let advance =
+            crate::extras::advance_candidates(reader, &cfg, &reviewers, world, &cwd_of, None);
         let states = reader.all_states(&settings);
         let close = || {
             read_close_ctx(

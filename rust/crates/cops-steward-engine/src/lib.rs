@@ -36,6 +36,7 @@ pub mod tickpost;
 pub mod ticktail;
 pub mod tickprep;
 pub mod todofs;
+pub mod tododoc;
 pub mod varaka_http;
 pub mod views;
 pub mod wake;
