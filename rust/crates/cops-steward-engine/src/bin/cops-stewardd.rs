@@ -278,6 +278,7 @@ fn round(
                     state: "shadow".into(),
                     forced_observe: false,
                     results: vec![],
+                    kick: false,
                 };
                 (row, rep)
             }
@@ -287,6 +288,32 @@ fn round(
                 "{}",
                 serde_json::json!({"sid": rep.sid, "tick": rep.state, "forced_observe": rep.forced_observe, "results": rep.results})
             );
+        }
+        if rep.kick {
+            // py `_kick_delivery`: iletilecek iş var, zamanlı tick'i beklemeden TEK ara tick (yinelemeli kick yok)
+            if let Some(o) = owner.as_ref() {
+                let mut fx2 = if args.apply {
+                    effects_for(reader, &args.state_dir, &sid)
+                } else {
+                    None
+                };
+                let (_r2, rep2) = live_tick(
+                    reader,
+                    db,
+                    src,
+                    o,
+                    &sid,
+                    now(),
+                    left,
+                    args.apply,
+                    fx2.as_mut()
+                        .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+                );
+                println!(
+                    "{}",
+                    serde_json::json!({"sid": rep2.sid, "tick": rep2.state, "trigger": "jobs", "results": rep2.results})
+                );
+            }
         }
         if let Some(l) = left.as_mut() {
             let started = serde_json::from_str::<Vec<Value>>(&row.actions)

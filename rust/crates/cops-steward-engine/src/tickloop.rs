@@ -27,6 +27,8 @@ pub struct TickReport {
     pub state: String,
     pub forced_observe: bool,
     pub results: Vec<Value>,
+    /// `_kick_delivery`: iletilecek iş var, zamanlı tick beklenmeden bir ara tick koşturulmalı (çağıran yapar).
+    pub kick: bool,
 }
 
 /// Bir tur. `fx` ve `apply_on` birlikte verilmedikçe hiçbir eylem uygulanmaz (gölge).
@@ -59,6 +61,7 @@ pub fn live_tick(
         state: state.to_string(),
         forced_observe: forced,
         results,
+        kick: false,
     };
     if !owner.holds(sid) {
         return (row, mk("shadow", false, vec![]));
@@ -159,10 +162,23 @@ pub fn live_tick(
             &mut |t| fx.notify(t),
         );
     }
+    // py `_kick_delivery` kararı (ara tick'i çağıran koşturur)
+    let kick = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .is_some_and(|c| {
+            let mut k = crate::jobpoll::process_kicks()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            crate::jobpoll::kick_delivery(&store, sid, &c.mode, c.enabled, &mut k, now)
+        });
     let results: Vec<Value> = fin
         .applied
         .iter()
         .map(|(a, r)| json!({"kind": a.kind, "name": a.name, "result": r}))
         .collect();
-    (row, mk("applied", false, results))
+    let mut rep = mk("applied", false, results);
+    rep.kick = kick;
+    (row, rep)
 }

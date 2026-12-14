@@ -325,3 +325,65 @@ pub fn jobs_tick(
     notify_approvals(store, sid, host_of, notify);
     true
 }
+
+/// py `_KICKS`: kimlik -> (son ara tick zamanı, iş-aşama anahtarı -> ara tick sayısı).
+#[derive(Debug, Default)]
+pub struct Kicks(HashMap<String, (f64, HashMap<String, u32>)>);
+
+/// Tick'lerin ortak ara-tick tablosu.
+pub fn process_kicks() -> &'static Mutex<Kicks> {
+    static M: OnceLock<Mutex<Kicks>> = OnceLock::new();
+    M.get_or_init(|| Mutex::new(Kicks::default()))
+}
+
+const KICK_MIN_GAP: f64 = 15.0;
+const KICK_MAX_PER_JOB: u32 = 6;
+
+/// py `_kick_delivery` KARARI: iletilecek (bitmiş / onay bekleyen) iş varken zamanlı tick'i beklemeden tek ara tick gerekli mi.
+/// `true` ise çağıran ara tick'i koşturur (Python `tick_once("jobs")`). observe kipinde / kapalıyken hiçbir şey yapmaz.
+pub fn kick_delivery(
+    store: &StoreWriter,
+    sid: &str,
+    mode: &str,
+    enabled: bool,
+    kicks: &mut Kicks,
+    now: f64,
+) -> bool {
+    if mode == "observe" || !enabled {
+        return false;
+    }
+    let keys: Vec<String> = store
+        .reader()
+        .jobs(sid)
+        .unwrap_or_default()
+        .iter()
+        .filter_map(|j| {
+            let stage = sj::pending_stage(j).ok().filter(|s| !s.is_empty())?;
+            Some(format!(
+                "{}#{}:{stage}",
+                py_str(j.get("service").unwrap_or(&Value::Null)),
+                py_str(j.get("id").unwrap_or(&Value::Null))
+            ))
+        })
+        .collect();
+    if keys.is_empty() {
+        kicks.0.remove(sid);
+        return false;
+    }
+    let st = kicks
+        .0
+        .entry(sid.to_string())
+        .or_insert_with(|| (0.0, HashMap::new()));
+    if now - st.0 < KICK_MIN_GAP
+        || keys
+            .iter()
+            .all(|k| st.1.get(k).copied().unwrap_or(0) >= KICK_MAX_PER_JOB)
+    {
+        return false;
+    }
+    st.0 = now;
+    for k in keys {
+        *st.1.entry(k).or_insert(0) += 1;
+    }
+    true
+}
