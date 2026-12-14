@@ -3,6 +3,7 @@
 //! C5b/C5c start/stop, `_give_directive`, uzak host, tur, TBD dosyası, iş kapısı) yöntemler GÜVENLİ TARAFA düşer: gönderim/başlatma
 //! başarısız, kapılar reddeder, sorgular "yok/boş" der; her biri [`UNBOUND`] listesinde. Anahtar KAPALI: canlı çağıran yok.
 use crate::apply::{AnswerQ, Effects, QuestionRec, QuestionReq, SentMark};
+use crate::jobport::{self, JobSubmit, KindsCache, Varaka};
 use crate::ntfy;
 use crate::storewrite::{py_str, StoreWriter};
 use cops_state::Json;
@@ -27,8 +28,6 @@ pub const UNBOUND: &[&str] = &[
     "run_tour",
     "brain_restart_for_stuck_input",
     "target_denied",
-    "job_marker_gate",
-    "job_fast_path",
     "auto_detail",
 ];
 
@@ -53,6 +52,12 @@ pub struct RealEffects {
     cwd_of: Box<dyn Fn(&str) -> String>,
     /// Sahiplik indeksindeki uzak host eşlemesi (`_ownership_index()["hosts"]`).
     hosts: HashMap<String, String>,
+    varaka: Option<Box<dyn Varaka>>,
+    kinds: KindsCache,
+    /// py `_JOB_NOTE_SENT`: oturum -> not zamanı (oturum başına BİR kez).
+    note_sent: HashMap<String, f64>,
+    /// `cfg.mode == "act"` (hızlı yol yalnız act kipinde).
+    act: bool,
 }
 
 fn unbound(what: &str) -> Value {
@@ -87,7 +92,22 @@ impl RealEffects {
             lang: "tr".into(),
             cwd_of: Box::new(|_| String::new()),
             hosts: HashMap::new(),
+            varaka: None,
+            kinds: KindsCache::default(),
+            note_sent: HashMap::new(),
+            act: false,
         }
+    }
+
+    /// Varaka kapısı (gerçek HTTP YOK; testte sahte depo). Verilmezse iş kapıları eski güvenli yola (`None`) düşer.
+    pub fn with_varaka(mut self, v: Box<dyn Varaka>) -> RealEffects {
+        self.varaka = Some(v);
+        self
+    }
+
+    pub fn with_act(mut self, act: bool) -> RealEffects {
+        self.act = act;
+        self
     }
 
     pub fn with_lang(mut self, lang: &str) -> RealEffects {
@@ -329,15 +349,173 @@ impl Effects for RealEffects {
         }
     }
     fn auto_detail(&mut self, _id: &str) {}
-    fn job_marker_gate(&mut self, _action: &cops_steward_core::types::Action) -> Option<Value> {
-        None
+    fn job_marker_gate(
+        &mut self,
+        action: &cops_steward_core::types::Action,
+        host: &str,
+    ) -> Option<Value> {
+        use cops_steward_core::consts_gen::{JOB_NOTE_TEXT, JOB_REQUEST_PREFIX};
+        let name = action.name.clone();
+        let text = action.payload.get("text").map(py_str).unwrap_or_default();
+        let body: String = text
+            .chars()
+            .skip(JOB_REQUEST_PREFIX.chars().count())
+            .collect();
+        let now = (self.clock)();
+        let port = self.varaka.as_mut()?;
+        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let kv: Option<Vec<Value>> = kinds
+            .as_ref()
+            .map(|k| k.iter().cloned().map(Value::from).collect());
+        let (ok, why) =
+            cops_steward_core::gates::job_marker_verdict(&body, kv.as_deref(), registered);
+        if ok {
+            return None;
+        }
+        let mut noted = false;
+        let mut note = format!(
+            "{JOB_NOTE_TEXT} {}; {}.",
+            cops_steward_core::jobs2::KINDS_HINT,
+            cops_steward_core::jobs2::file_rule_text(cops_steward_core::jobs::MAX_FILES as i64)
+        );
+        if why == "unknown_kind" {
+            if let Some(k) = kv.as_ref().filter(|k| !k.is_empty()) {
+                let bad = body
+                    .split_whitespace()
+                    .next()
+                    .unwrap_or("")
+                    .trim_matches('`')
+                    .to_string();
+                note.push_str(&format!(
+                    " `{bad}` geçerli bir tür değil; en yakın 3: {}.",
+                    cops_steward_core::jobs2::closest_kinds(&bad, k, 3).join(", ")
+                ));
+            }
+        }
+        if !self.note_sent.contains_key(&name) && host.is_empty() {
+            if self.local_tmux_session(&name)
+                && self.dialog_refusal(&name).is_none()
+                && !self.box_has_typed_input(&name)
+            {
+                let line = cops_steward_core::idletext::one_line(&note, 1200);
+                noted = self.send(&name, &line);
+                if noted {
+                    self.note_sent.insert(name.clone(), now);
+                }
+            }
+        }
+        let head: String = body.chars().take(160).collect();
+        self.log_event(
+            "job_marker_rejected",
+            vec![
+                ("name".into(), json!(name)),
+                (
+                    "project".into(),
+                    action
+                        .payload
+                        .get("project")
+                        .cloned()
+                        .unwrap_or(Value::Null),
+                ),
+                ("reason".into(), json!(why)),
+                ("text".into(), json!(head)),
+                ("noted".into(), json!(noted)),
+            ],
+        );
+        Some(json!({"ok": true, "skipped": format!("job_marker_{why}"), "noted": noted}))
     }
     fn job_fast_path(
         &mut self,
-        _action: &cops_steward_core::types::Action,
-        _q: &QuestionRec,
+        action: &cops_steward_core::types::Action,
+        q: &QuestionRec,
     ) -> Option<Value> {
-        None
+        use cops_steward_core::consts_gen::JOB_REQUEST_PREFIX;
+        let text = action.payload.get("text").map(py_str).unwrap_or_default();
+        if !self.act || !text.starts_with(JOB_REQUEST_PREFIX) {
+            return None;
+        }
+        let body: String = text
+            .chars()
+            .skip(JOB_REQUEST_PREFIX.chars().count())
+            .collect();
+        let mut req = cops_steward_core::jobs2::parse_auto_request(
+            &body,
+            &cops_steward_core::jobs2::JOB_AUTO_KINDS,
+        )
+        .ok()??;
+        let proj = match action.payload.get("project").map(py_str) {
+            Some(p) if !p.is_empty() && p != "None" => p,
+            _ => action.name.clone(),
+        };
+        let now = (self.clock)();
+        let port = self.varaka.as_mut()?;
+        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let kind = req.get("kind").map(py_str).unwrap_or_default();
+        let kinds = kinds.unwrap_or_default();
+        if !registered || kinds.is_empty() || !kinds.contains(&kind) {
+            return None;
+        }
+        if let Some(sql_file) = req.remove("sql_file") {
+            let cwd = (self.cwd_of)(&proj);
+            let sql = jobport::resolve_local_files(&cwd, &[py_str(&sql_file)])
+                .ok()
+                .and_then(|v| v.into_iter().next())
+                .and_then(|p| jobport::read_chars(&p, 70000).ok())
+                .and_then(|t| cops_steward_core::jobs2::sql_from_file_text(&t, 65536))?;
+            req.insert("params".into(), json!({"sql": sql}));
+        }
+        let sub = JobSubmit {
+            project: proj.clone(),
+            kind: kind.clone(),
+            params: req.get("params").cloned().unwrap_or_else(|| json!({})),
+            spec_text: req.get("spec_text").map(py_str).unwrap_or_default(),
+            files: req
+                .get("files")
+                .and_then(Value::as_array)
+                .map(|a| a.iter().map(py_str).collect())
+                .unwrap_or_default(),
+            actor: "engine".into(),
+        };
+        let res = self.varaka.as_mut()?.submit(&sub);
+        let get = |k: &str| res.get(k).cloned().unwrap_or(Value::Null);
+        if res.get("ok").map(|v| v.as_bool() == Some(true)) != Some(true) {
+            let err: String = res
+                .get("error")
+                .map(py_str)
+                .filter(|e| e != "None")
+                .unwrap_or_default()
+                .chars()
+                .take(200)
+                .collect();
+            self.log_event(
+                "job_auto_failed",
+                vec![
+                    ("project".into(), json!(proj)),
+                    ("kind".into(), json!(kind)),
+                    ("error".into(), json!(err)),
+                ],
+            );
+            return None;
+        }
+        let msg = format!(
+            "{kind} işi varaka'ya GÖNDERİLDİ: #{} ({}); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.",
+            py_str(&get("id")),
+            py_str(&get("state"))
+        );
+        self.answer_question(&q.id, &msg, "motor");
+        self.log_event(
+            "job_auto_submit",
+            vec![
+                ("project".into(), json!(proj)),
+                ("kind".into(), json!(kind)),
+                ("id".into(), get("id")),
+                ("state".into(), get("state")),
+                ("question".into(), json!(q.id)),
+            ],
+        );
+        Some(
+            json!({"ok": true, "id": q.id, "notified": false, "routine": true, "auto_job": get("id")}),
+        )
     }
     fn ask_prefix(&mut self, project: &str) -> String {
         let host = self

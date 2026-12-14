@@ -48,7 +48,7 @@ pub trait Effects {
     /// `_auto_detail(q)`: detaysız soru için arka plan detayı.
     fn auto_detail(&mut self, id: &str);
     /// `_job_marker_gate(action, ...)`: `Some(sonuç)` = iş isteği geçersiz, soru açılmaz.
-    fn job_marker_gate(&mut self, action: &Action) -> Option<Value>;
+    fn job_marker_gate(&mut self, action: &Action, host: &str) -> Option<Value>;
     /// `_job_fast_path(action, q)`.
     fn job_fast_path(&mut self, action: &Action, q: &QuestionRec) -> Option<Value>;
     /// `_ask_prefix(project, sid)` (uzak projede `proje@host`).
@@ -278,7 +278,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
         }
         "ask_user" => {
             if action.reason == "STEWARD-JOB" && s(pl, "text").starts_with(JOB_REQUEST_PREFIX) {
-                if let Some(g) = fx.job_marker_gate(action) {
+                if let Some(g) = fx.job_marker_gate(action, &host) {
                     return g;
                 }
             }
@@ -1388,7 +1388,7 @@ impl Effects for Recorder {
         self.j.push(json!(["auto_detail", id]));
         self.calls.push(format!("auto_detail {id}"));
     }
-    fn job_marker_gate(&mut self, _a: &Action) -> Option<Value> {
+    fn job_marker_gate(&mut self, _a: &Action, _host: &str) -> Option<Value> {
         self.gate.clone()
     }
     fn job_fast_path(&mut self, _a: &Action, _q: &QuestionRec) -> Option<Value> {
