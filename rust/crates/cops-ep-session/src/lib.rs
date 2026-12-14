@@ -100,6 +100,7 @@ impl Plan {
     }
 }
 
+mod diag;
 mod exec;
 pub mod kill;
 mod ops;
@@ -108,8 +109,10 @@ pub mod real_host;
 pub mod resume;
 pub mod save;
 pub mod trust;
+pub use diag::{plan_diag_ask, Asked, DiagEnv};
 pub use exec::{
-    apply_adopt, apply_reopen, apply_start, apply_stop, Applied, Host, KillResult, Opened, SpawnErr,
+    apply_adopt, apply_diag_ask, apply_reopen, apply_start, apply_stop, Applied, Host, KillResult,
+    Opened, SpawnErr,
 };
 pub use ops::{adopt_cli, new_chat_cli, plan_adopt, plan_compact, plan_handover, plan_new_chat};
 pub use resume::{parse_saved_at, snapshot_resume, start_session, ResumeEnv, Resumed, SavedAt};
