@@ -1,0 +1,31 @@
+# `cops watch` Rust karşılığı: dilim 1 (dış dünya çekirdeği)
+
+Kod: `rust/crates/cops-cli/src/watch/{mod,size,sys}.rs`, parite `tests/watch_parity.rs` + `tests/py_watch_oracle.py`.
+Anahtar/bağ YOK: `cops-rs watch` yolu bağlı değil, komut Python'a devredilir (varsayılan KAPALI ile aynı sonuç).
+
+## Önce arama (15 Ara)
+Tüm `origin/*` ve `gitlab/*` rs/* dallarında `watch`/`SizeFollower`/`LockedHint` arandı: Rust karşılığı YOKTU
+(yalnız `cops-ep-term::write` sözleşme yorumu, `cops-ep-term::mirror` = panelin mirror-window ucu, `cops-procscan::mirrors`
+= süreç taraması). rsproc CLI izinde de yok.
+
+## Bu dilimde (Python GERÇEK işleviyle parite)
+| Python | Rust | not |
+|---|---|---|
+| `watch.SizeFollower` | `size::SizeFollower` (+ `interpret`, `body_json`) | saat/HTTP `Panel` trait'i; `observe` ateşlenecek boyutu döndürür, çağıran `send`i arka plan iş parçacığında koşar |
+| `web._screen_locked` | `sys::screen_locked` | bash boru hattı yerine iki `loginctl` çağrısı; sonuç aynı |
+| `graphical_session.status` | `sys::graph_status` | ayar alanları (`auto`, `unlock_enabled`) hariç; `activate/set_lock` YOK |
+| `mirrors.focus_window` | `sys::focus_window` | `wmctrl -F -a`, DISPLAY ortamı |
+Dış dünya: `Exec` (loginctl/wmctrl), `Panel` (loopback HTTP). Süreç ÖLDÜRME yok; `RealExec` zaman aşımında çocuğu bırakır.
+
+## Bilinçli farklar
+- `interpret`: `error` alanı dize olmayan (sayı/liste) değerde Python `str()` yerine JSON metni.
+- `LoopbackPanel::post_resize` hata metni `Other` olarak Rust `Debug`; Python `URLError.reason`. Yalnız görüntülenen `last_error`.
+
+## Python'da OLMAYANLAR (cops'un tarifindeki)
+- "mirror-window yenileme" Python'da `watch.py`de değil `web._open_mirror_window(force)`: ZATEN Rust'ta (`cops-ep-term::mirror`).
+- `xwininfo` Python kodunda YOK (yalnız CLAUDE.md kuralı ve testlerde nöbetçi); taşınacak kod yok.
+
+## Kalan (sonraki dilimler)
+TUI görüntüleyici: `Screen/Viewer` çizim, `WsTransport/RestTransport`, `KeyParser/Keys`, `InputController` (yazı/kısa tuş/ham/geçmiş/eylem),
+`ContextClient`, `watch_loop`, `run/run_once`. Saf yardımcılar (`parse_target`, `classify_frame`, `fit_lines`, `truncate_ansi`,
+`Backoff`) ilk aday. Bağlama = copsdev (`route` + anahtar).

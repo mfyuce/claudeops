@@ -49,6 +49,7 @@ pub mod token_cmd;
 pub mod ucli_cost_cmd;
 pub mod ucli_push_cmd;
 pub mod usage_cmd;
+pub mod watch;
 
 use std::ffi::OsString;
 
