@@ -71,9 +71,11 @@ def snap():
 
 
 import types as _t  # noqa: E402
-from claudeops import qa_log  # noqa: E402
+import tempfile  # noqa: E402
+QA = tempfile.mkdtemp(prefix="dirqa-")
+os.makedirs(QA + "/p1-prv")
+open(QA + "/p1-prv/SORU-CEVAP.md", "w").write("# QA\n")
 
-qa_log.append_qa = lambda *a, **k: None
 S = lambda name, pid=100, cli="claude": _t.SimpleNamespace(name=name, cli=cli, pid=pid, sid=None, cwd="/w")
 ST = {"live": [], "live_after": None, "waiting": False, "ho_done": False, "stop": None, "ensure": {"ok": True, "started": True},
       "backed": True, "born": 1700.0, "reason": "", "send_ok": True}
@@ -97,39 +99,46 @@ ws._ensure_running = lambda target, **kw: (CALLS.append(("ensure", target, kw.ge
 ws.is_tmux_backed = lambda pid: ST["backed"]
 ws._proc_born = lambda pid: ST["born"]
 ws.open_dialog_reason = lambda cli, cwd, sid, pid: ST["reason"]
-ws._send = lambda name, cli, text, sid="default": (SENT.append((name, text.replace(STEW, "<STEW>"))), ST["send_ok"])[1]
+from claudeops import qa_log  # noqa: E402
+qa_log.time = ws.time      # append_qa(now=None) gerçek saati okurdu: golden belirleyici olsun
+LASTRAW = [""]
+ws._send = lambda name, cli, text, sid="default": (SENT.append((name, text.replace(STEW, "<STEW>").replace(QA, "<QA>"))), LASTRAW.__setitem__(0, text), ST["send_ok"])[2]
+ws.tmux_capture = lambda name: (LASTRAW[0] if ST.get("pane") == "echo" else "")
+import functools  # noqa: E402
+ws._send_verified = functools.partial(ws._send_verified, sleep=lambda s: None)
 ws._name_host = lambda n: ""
 ws._cwd_resolver = lambda: (lambda n: "")
 cfg_for = lambda gate: sw.Config(mode="act", sid="default", lang="tr", brain_name="degnekci", wake_gate=gate, wake_repeat_minutes=240,
                                  wake_max_per_day=2, brain_wake_max_per_day=6)
-sw.upsert_project("p1", phase="planned", goal="hedef")
+sw.upsert_project("p1", phase="planned", goal="hedef", local_path=QA + "/p1")
 sw.add_question_ex("p1", "Soru bir?", source="x", paths=None)
 q1 = sw.load_questions(None)[0]
 sw.answer_question(q1.id, "evet yap", None)
 q2, _ = sw.add_question_ex("p1", "Soru iki?", source="x", paths=None)
 sw.answer_question(q2.id, "tamam", None)
-SEED = snap()
+SEED = {k: v.replace(QA, "<QA>") for k, v in snap().items()}
 T = 1700000000.0
 cases = []
 
 
-def case(name, now, text="yap", reason="", answer=False, more=False, start=True, session_name="", gate="dry", actor="", dlg="", **st):
+def case(name, now, text="yap", reason="", answer=False, more=False, start=True, session_name="", gate="dry", actor="", dlg="", verify=False, **st):
     NOW[0] = now
     del SENT[:]; del CALLS[:]
     phase["after"] = False
     ST.update({"live": [], "live_after": None, "waiting": False, "ho_done": False, "stop": None, "ensure": {"ok": True, "started": True},
-               "backed": True, "born": 1700.0, "reason": dlg, "send_ok": True})
+               "backed": True, "born": 1700.0, "reason": dlg, "send_ok": True, "pane": "blank"})
     ST.update(st)
     qs = sw.load_questions(None)
     ans = next((q for q in qs if q.id == q1.id), None) if answer else None
     mr = [next(q for q in qs if q.id == q2.id)] if more else None
     p = sw.load_projects(None)["p1"]
     res = ws._give_directive(p, text, answer=ans, more=mr, start_if_stopped=start, reason=reason, session_name=session_name,
-                             cfg=cfg_for(gate), host="", actor=actor)
+                             cfg=cfg_for(gate), host="", actor=actor, verify=verify)
     cases.append({"name": name, "now": now, "text": text, "reason": reason, "answer": q1.id if answer else None,
                   "more": [q2.id] if more else [], "start": start, "session_name": session_name, "gate": gate, "actor": actor,
-                  "st": dict(st), "dlg": dlg, "res": res, "sent": [list(x) for x in SENT], "calls": [list(c) for c in CALLS],
-                  "files": {k: v.replace(STEW, "<STEW>") for k, v in snap().items()}})
+                  "st": dict(st), "dlg": dlg, "verify": verify, "res": res, "sent": [list(x) for x in SENT], "calls": [list(c) for c in CALLS],
+                  "files": {k: v.replace(STEW, "<STEW>").replace(QA, "<QA>") for k, v in snap().items()},
+                  "qa": open(QA + "/p1-prv/SORU-CEVAP.md").read().replace(STEW, "<STEW>").replace(QA, "<QA>")})
 
 
 case("send_full_preamble", T, live=[("p1x", 101)], born=1700.0)
@@ -154,7 +163,11 @@ case("wake_due_first_goes", T + 200, live=[("p1x", 101)], reason="due", born=180
 case("wake_due_repeat_dry_still_sends", T + 260, live=[("p1x", 101)], reason="due", born=1800.0, gate="dry", text="ayni")
 case("wake_due_repeat_act_skips", T + 320, live=[("p1x", 101)], reason="due", born=1800.0, gate="act", text="ayni")
 case("wake_brain_actor", T + 400, live=[("p1x", 101)], reason="brain", actor="brain", born=1800.0, gate="act", text="beyin")
+case("verify_delivered", T + 450, live=[("p1x", 101)], born=1800.0, verify=True, pane="echo", reason="brain")
+case("verify_unconfirmed_resends", T + 460, live=[("p1x", 101)], born=1800.0, verify=True, pane="blank", actor="human", reason="ho")
+case("verify_send_fails", T + 470, live=[("p1x", 101)], born=1800.0, verify=True, pane="echo", send_ok=False)
 case("session_name_target", T + 500, live=[("p1x", 101)], session_name="p1x", born=1800.0)
 shutil.rmtree(ROOT, ignore_errors=True)
+shutil.rmtree(QA, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases), [(c["name"][:20], c["res"].get("error") or c["res"].get("skipped") or "ok") for c in cases])

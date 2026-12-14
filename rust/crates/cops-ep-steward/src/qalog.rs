@@ -1,6 +1,6 @@
-//! C8d dilim 38: `qa_log.append_qa` (soru-cevabın kalıcı kaydı: `<local_path>-prv/SORU-CEVAP.md` dosyasına TEK SATIR; dosya yoksa oluşturulmaz,
+//! C8d dilim 38 (rsstew; ortak crate: `cops-steward-engine` `give_directive` ve rsproc `cops-cli` `steward answer` kullanır): `qa_log.append_qa` (soru-cevabın kalıcı kaydı: `<local_path>-prv/SORU-CEVAP.md` dosyasına TEK SATIR; dosya yoksa oluşturulmaz,
 //! hata asla yükselmez, satır sonları boşluğa iner, `O_APPEND` tek `write`). Anahtar KAPALI: çağıran gerçek bağ (`give_directive`, `_answer_by`) sonraki iş.
-use cops_steward_core::pyc::{collapse_ws, strip};
+use cops_review_core::py::{collapse_ws, strip};
 use std::io::Write;
 use std::path::PathBuf;
 

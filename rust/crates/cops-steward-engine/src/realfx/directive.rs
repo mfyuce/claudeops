@@ -1,6 +1,6 @@
 //! C8d dilim 29: `_give_directive` YEREL kol (`host` boş): hedef oturumu çöz, kapalıysa aç ([`DirectivePorts::ensure_running`] = sahte kapı;
 //! gerçek spawn C5b/C5c), tam/kompakt başlık (`preamble_sent` + süreç yaşamı), uyandırma kapısı, diyalog reddi, gönderim, `delivered`/proje/state
-//! kayıtları ve `directive` olayı. Uzak kol (`host` dolu) BAĞLANMADI (RED). `qa_log.append_qa` YOK. Anahtar KAPALI.
+//! kayıtları ve `directive` olayı. Uzak kol (`host` dolu) BAĞLANMADI (RED). `verify` kolu (`_send_verified`) + `qa_log.append_qa` (dilim 39). Anahtar KAPALI.
 use super::*;
 use crate::apply::DirectiveReq;
 use crate::localsess::LocalSess;
@@ -179,7 +179,7 @@ impl RealEffects {
         if !local.tmux_backed(s.pid) {
             return json!({"ok": false, "error": "not tmux-backed (cannot inject)"});
         }
-        let (sname, born) = (s.name.clone(), ports.proc_born(s.pid));
+        let (sname, scli, born) = (s.name.clone(), s.cli.clone(), ports.proc_born(s.pid));
         let mut compact = false;
         if born != 0.0 {
             let stored = self
@@ -238,7 +238,25 @@ impl RealEffects {
             );
             return res;
         }
-        if !self.send_with(local, &sname, &message) {
+        if req.verify {
+            // py `_send_verified`: `failed` = teslim doğrulanamadı; `unverified` (ucli) gönderim ok sayılır.
+            let st = {
+                let mut sleeper = std::mem::replace(&mut self.sleeper, Box::new(|_| {}));
+                let r = crate::delivery::send_verified(
+                    local,
+                    &sname,
+                    &scli,
+                    &message,
+                    &mut |l, n, t| self.send_with(l, n, t),
+                    &mut *sleeper,
+                );
+                self.sleeper = sleeper;
+                r
+            };
+            if st == "failed" {
+                return json!({"ok": false, "error": "delivery_unconfirmed", "code": "delivery_unconfirmed", "name": sname});
+            }
+        } else if !self.send_with(local, &sname, &message) {
             return crate::sendfx::fail_result(&sname);
         }
         let mut unrecorded = false;
@@ -328,6 +346,19 @@ impl RealEffects {
         }
         f.push(("delivered", Json::from(true)));
         self.w.log("directive", f, now);
+        let actor = if req.actor.is_empty() {
+            "brain"
+        } else {
+            req.actor.as_str()
+        };
+        cops_ep_steward::qalog::append_qa(
+            &project.local_path,
+            "directive",
+            actor,
+            &message,
+            &req.reason,
+            now,
+        );
         let mut out = json!({"ok": true, "name": sname, "chars": message.chars().count()});
         if unrecorded {
             out["unrecorded"] = json!(true);

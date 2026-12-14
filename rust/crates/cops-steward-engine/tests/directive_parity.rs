@@ -78,6 +78,9 @@ struct Fake {
     send_ok: bool,
     sent: Arc<Mutex<Vec<Value>>>,
     d: String,
+    qa: String,
+    echo: bool,
+    last: String,
 }
 
 impl Local for Fake {
@@ -102,11 +105,19 @@ impl Local for Fake {
     fn capture_plain(&mut self, _: &str) -> Option<String> {
         Some("\u{2500}\n\u{276f}\u{a0}\n\u{2500}\n  ? for shortcuts\n".into())
     }
+    fn capture_ansi(&mut self, _: &str) -> Option<String> {
+        Some(if self.echo {
+            self.last.clone()
+        } else {
+            String::new()
+        })
+    }
     fn send_text(&mut self, name: &str, text: &str, _s: f64) -> bool {
-        self.sent
-            .lock()
-            .unwrap()
-            .push(serde_json::json!([name, text.replace(&self.d, "<STEW>")]));
+        self.sent.lock().unwrap().push(serde_json::json!([
+            name,
+            text.replace(&self.d, "<STEW>").replace(&self.qa, "<QA>")
+        ]));
+        self.last = text.to_string();
         self.send_ok
     }
 }
@@ -120,10 +131,19 @@ fn give_directive_matches_python() {
     std::fs::create_dir_all(d.join("steward")).unwrap();
     for (f, t) in g["seed"].as_object().unwrap() {
         if !t.as_str().unwrap().is_empty() {
-            std::fs::write(d.join("steward").join(f), t.as_str().unwrap()).unwrap();
+            std::fs::write(
+                d.join("steward").join(f),
+                t.as_str()
+                    .unwrap()
+                    .replace("<QA>", &d.join("qa").to_string_lossy()),
+            )
+            .unwrap();
         }
     }
     let stew = d.join("steward").to_string_lossy().into_owned();
+    let qa = d.join("qa").to_string_lossy().into_owned();
+    std::fs::create_dir_all(format!("{qa}/p1-prv")).unwrap();
+    std::fs::write(format!("{qa}/p1-prv/SORU-CEVAP.md"), "# QA\n").unwrap();
     let reader = Reader::new(d);
     for c in g["cases"].as_array().unwrap() {
         let name = c["name"].as_str().unwrap();
@@ -184,7 +204,11 @@ fn give_directive_matches_python() {
             send_ok: st.get("send_ok").and_then(Value::as_bool).unwrap_or(true),
             sent: sent.clone(),
             d: stew.clone(),
+            qa: qa.clone(),
+            echo: st.get("pane").and_then(Value::as_str) == Some("echo"),
+            last: String::new(),
         }))
+        .with_sleeper(Box::new(|_| {}))
         .with_directive(Box::new(Ports(script.clone())));
         let req = DirectiveReq {
             project: "p1".into(),
@@ -201,6 +225,7 @@ fn give_directive_matches_python() {
             session_name: c["session_name"].as_str().unwrap().into(),
             host: String::new(),
             actor: c["actor"].as_str().unwrap().into(),
+            verify: c["verify"].as_bool().unwrap(),
         };
         let res = fx.give_directive(&req);
         assert_eq!(res, c["res"], "{name}: sonuç");
@@ -217,9 +242,15 @@ fn give_directive_matches_python() {
         for (f, want) in c["files"].as_object().unwrap() {
             let got = std::fs::read_to_string(d.join("steward").join(f))
                 .unwrap_or_default()
-                .replace(&stew, "<STEW>");
+                .replace(&stew, "<STEW>")
+                .replace(&qa, "<QA>");
             assert_eq!(&got, want.as_str().unwrap(), "{name}: {f}");
         }
+        let got_qa = std::fs::read_to_string(format!("{qa}/p1-prv/SORU-CEVAP.md"))
+            .unwrap()
+            .replace(&stew, "<STEW>")
+            .replace(&qa, "<QA>");
+        assert_eq!(got_qa, c["qa"].as_str().unwrap(), "{name}: SORU-CEVAP");
     }
 }
 
