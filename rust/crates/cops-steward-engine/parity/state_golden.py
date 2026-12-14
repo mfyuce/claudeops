@@ -1,0 +1,115 @@
+#!/usr/bin/env python3
+"""C8d dilim 5: `fixtures/state_golden.json` = Python `state.json`/`projects.json` yazımlarının GERÇEK dosya sonucu: tour_fail,
+`steward_lessons.mark_sent/mark_failed/mark_done`, `upsert_project(phase=)` (+ `_drop_no_work_record`), `_no_work_reopen` durum bloğu
+(web_steward.py ~4590, burada AYNEN kopya: fonksiyonun kendisi oturuma yazı gönderir). Rust `tests/state_parity.rs` `StoreWriter` ile
+aynı adımları koşar, her adımdan sonra iki dosyanın metni BİREBİR eşit olmalı. Kullanım: `python3 -I parity/state_golden.py`."""
+import json, os, site, sys, types
+
+HERE = os.path.dirname(os.path.abspath(__file__))
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.join(HERE, "../../cops-steward-core/parity"))
+import env  # noqa: E402
+env.isolate()
+if sys.flags.isolated:
+    at = next((i for i, p in enumerate(sys.path) if p.endswith("-packages")), len(sys.path))
+    sys.path.insert(at, site.getusersitepackages())
+import time as _time  # noqa: E402
+from claudeops import steward as sw  # noqa: E402
+from claudeops import steward_lessons as sl  # noqa: E402
+
+OUT = os.path.join(HERE, "../fixtures/state_golden.json")
+STEW = sw.STEWARD_DIR
+NOW = [1700000000.0]
+
+
+class Clock:
+    def __getattr__(self, n):
+        return getattr(_time, n)
+
+    def time(self):
+        return NOW[0]
+
+    def strftime(self, fmt, t=None):
+        return _time.strftime(fmt, _time.gmtime(NOW[0]) if t is None else t)
+
+
+sw.time = Clock()
+sl.time = Clock()
+
+
+def read(name):
+    try:
+        return open(os.path.join(STEW, name), encoding="utf-8").read()
+    except OSError:
+        return ""
+
+
+# başka kimlik "z" projesine sahip
+os.makedirs(os.path.join(STEW, "stewards", "iso"), exist_ok=True)
+iso = {"z": {"name": "z", "phase": "planned"}}
+json.dump(iso, open(os.path.join(STEW, "stewards", "iso", "projects.json"), "w"))
+
+ops = []
+
+
+def step(op, now, **a):
+    NOW[0] = now
+    err = False
+    ret = None
+    try:
+        if op == "set_phase":
+            sw.upsert_project(a["project"], phase=a["phase"])
+        elif op == "reopen":
+            p = a["project"]
+            with sw.steward_lock(None):        # `_no_work_reopen` durum bloğu
+                st = sw.load_state(None)
+                npz = dict(st.get("no_work_paused") or {})
+                npz.pop(p, None)
+                if npz:
+                    st["no_work_paused"] = npz
+                else:
+                    st.pop("no_work_paused", None)
+                fs = dict(st.get("fresh_start") or {})
+                fs[p] = sw.time.time()
+                st["fresh_start"] = fs
+                sw.save_state(st, None)
+            sw.upsert_project(p, phase="planned")
+        elif op == "seed_state":
+            sw.save_state(a["state"], None)
+        elif op == "tour_fail":
+            with sw.steward_lock(None):
+                st = sw.load_state(None)
+                st["tour_fail"] = a["n"]
+                sw.save_state(st, None)
+        elif op == "sent":
+            sl.mark_sent(a["hashes"])
+        elif op == "failed":
+            sl.mark_failed(a["hashes"])
+        elif op == "done":
+            ret = sl.mark_done(a["id"], a["status"], a["note"], a["session"], now)
+        else:
+            raise SystemExit(op)
+    except Exception as e:
+        err = True
+        ret = type(e).__name__
+    ops.append({"op": op, "now": now, "args": a, "err": err, "ret": ret, "state": read("state.json"), "projects": read("projects.json")})
+
+
+step("set_phase", 1700000000.0, project="p", phase="planned")                  # yeni proje
+step("set_phase", 1700000010.0, project="p", phase="paused")
+step("seed_state", 1700000015.0, state={"no_work_paused": {"p": {"at": 1.0, "sha": "x"}, "q": {"at": 2.0, "sha": "y"}}, "tour_fail": 0})
+step("set_phase", 1700000020.0, project="p", phase="bogus")                    # geçersiz faz: yok sayılır, kayıt yine düşer
+step("reopen", 1700000030.0, project="p")
+step("set_phase", 1700000040.0, project="z", phase="paused")                   # başka kimlikte: OwnedElsewhere
+step("set_phase", 1700000050.0, project="Bad Name", phase="paused")           # geçersiz ad
+step("tour_fail", 1700000060.0, n=2)
+step("tour_fail", 1700000070.0, n=0)
+step("sent", 1700000080.0, hashes=["h1", "h2"])
+step("sent", 1700000090.0, hashes=["h2", "h3"])
+step("failed", 1700000100.0, hashes=["h3", "h9"])
+step("sent", 1700000105.0, hashes=["h9"])                                      # başarısızlık sayacı temizlenir
+step("done", 1700000110.0, id="h1", status="ok", note="n", session="s")
+step("done", 1700000120.0, id="yok", status="ok", note="n", session="s")
+step("done", 1700000130.0, id="h1", status="x", note="n2", session="s")        # ikinci onay: yazılmaz
+json.dump({"iso": iso, "ops": ops}, open(OUT, "w"), ensure_ascii=False, indent=1)
+print("ok", len(ops))

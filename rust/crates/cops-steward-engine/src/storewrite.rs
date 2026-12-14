@@ -8,6 +8,8 @@ use cops_state::fsutil::FileLock;
 use cops_state::{Json, StateDocs};
 use cops_steward_core::store::{self, AddKind, Added, Answered, Ask, Minted, Reply};
 use cops_steward_core::types::{Idea, Question};
+use indexmap::IndexMap;
+use serde_json::Map;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -218,5 +220,271 @@ impl StoreWriter {
     /// `log_event`: `now` epoch (damga yerel saat).
     pub fn log(&self, event: &str, fields: Vec<(&str, Json)>, now: f64) {
         self.reader.append_log(&self.sid, event, fields, now);
+    }
+
+    // ── state.json ────────────────────────────────────────────────────────────────
+
+    /// Kilitsiz okuma-değiştir-yaz (çağıran `.lock`u tutar). `f` true dönerse yazılır.
+    fn rmw_state<F: FnOnce(&mut Map<String, Value>) -> bool>(&self, f: F) -> Result<bool, String> {
+        let mut st = self.reader.state(&self.sid)?;
+        let dirty = f(&mut st);
+        if dirty {
+            self.save("state.json", &Value::Object(st))?;
+        }
+        Ok(dirty)
+    }
+
+    fn with_state<F: FnOnce(&mut Map<String, Value>) -> bool>(&self, f: F) -> Result<bool, String> {
+        let _l = self.lock()?;
+        self.rmw_state(f)
+    }
+
+    /// `int(state.get("tour_fail") or 0)`.
+    pub fn tour_fail_get(&self) -> Result<i64, String> {
+        let st = self.reader.state(&self.sid)?;
+        Ok(st.get("tour_fail").and_then(Value::as_i64).unwrap_or(0))
+    }
+
+    pub fn tour_fail_set(&self, n: i64) -> Result<(), String> {
+        self.with_state(|st| {
+            st.insert("tour_fail".into(), Value::from(n));
+            true
+        })
+        .map(|_| ())
+    }
+
+    /// `state.lessons_sent` (metin listesi).
+    pub fn lessons_sent(&self) -> Result<Vec<String>, String> {
+        let st = self.reader.state(&self.sid)?;
+        Ok(st
+            .get("lessons_sent")
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|v| v.as_str().map(String::from))
+                    .collect()
+            })
+            .unwrap_or_default())
+    }
+
+    /// `steward_lessons.mark_sent`.
+    pub fn lesson_mark_sent(&self, hashes: &[String], now: f64) -> Result<(), String> {
+        self.with_state(|st| {
+            let cur: Vec<String> = st
+                .get("lessons_sent")
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter_map(|v| v.as_str().map(String::from))
+                        .collect()
+                })
+                .unwrap_or_default();
+            let mut sent: Vec<String> = cur.into_iter().filter(|h| !hashes.contains(h)).collect();
+            sent.extend(hashes.iter().cloned());
+            let max = cops_steward_core::lessons::SENT_MAX as usize;
+            if sent.len() > max {
+                sent = sent.split_off(sent.len() - max);
+            }
+            st.insert("lessons_sent".into(), Value::from(sent.clone()));
+            let mut at: Map<String, Value> = st
+                .get("lessons_sent_at")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for h in hashes {
+                at.insert(h.clone(), Value::from(now));
+            }
+            at.retain(|k, _| sent.contains(k));
+            st.insert("lessons_sent_at".into(), Value::Object(at));
+            let mut fails: Map<String, Value> = st
+                .get("lessons_fail")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for h in hashes {
+                fails.shift_remove(h);
+            }
+            st.insert("lessons_fail".into(), Value::Object(fails));
+            true
+        })
+        .map(|_| ())
+    }
+
+    /// `steward_lessons.mark_failed`.
+    pub fn lesson_mark_failed(&self, hashes: &[String]) -> Result<(), String> {
+        self.with_state(|st| {
+            let mut fails: Map<String, Value> = st
+                .get("lessons_fail")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for h in hashes {
+                let n = fails.get(h).and_then(Value::as_i64).unwrap_or(0) + 1;
+                fails.insert(h.clone(), Value::from(n));
+            }
+            st.insert("lessons_fail".into(), Value::Object(fails));
+            true
+        })
+        .map(|_| ())
+    }
+
+    /// `steward_lessons.mark_done`: yeni kayıt yazıldı mı.
+    pub fn lesson_mark_done(
+        &self,
+        hid: &str,
+        status: &str,
+        note: &str,
+        session: &str,
+        now: f64,
+    ) -> Result<bool, String> {
+        self.with_state(|st| {
+            let sent = st
+                .get("lessons_sent")
+                .and_then(Value::as_array)
+                .is_some_and(|a| a.iter().any(|v| v.as_str() == Some(hid)));
+            if !sent {
+                return false;
+            }
+            let mut done: Map<String, Value> = st
+                .get("lessons_done")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            if done.contains_key(hid) {
+                return false;
+            }
+            done.insert(
+                hid.to_string(),
+                serde_json::json!({"at": now, "status": status, "note": note, "session": session}),
+            );
+            let max = cops_steward_core::lessons::DONE_MAX as usize;
+            while done.len() > max {
+                let first = done.keys().next().cloned().unwrap_or_default();
+                done.shift_remove(&first);
+            }
+            st.insert("lessons_done".into(), Value::Object(done));
+            true
+        })
+    }
+
+    fn drop_no_work(st: &mut Map<String, Value>, name: &str) -> bool {
+        let mut npz = st
+            .get("no_work_paused")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        if npz.shift_remove(name).is_none() {
+            return false;
+        }
+        if npz.is_empty() {
+            st.shift_remove("no_work_paused");
+        } else {
+            st.insert("no_work_paused".into(), Value::Object(npz));
+        }
+        true
+    }
+
+    // ── projects.json ─────────────────────────────────────────────────────────────
+
+    /// `project_owner(name, exclude=sid)`: yalnız dosyalara bakar, reviewer sayılmaz.
+    fn owner_elsewhere(
+        &self,
+        name: &str,
+        reviewers: &std::collections::BTreeSet<String>,
+    ) -> Option<String> {
+        for other in cops_ep_steward::post::discover_ids(&self.reader.root("default")) {
+            if other == self.sid || reviewers.contains(&other) {
+                continue;
+            }
+            if let Ok(p) = self.reader.projects(&other) {
+                if p.contains_key(name) {
+                    return Some(other);
+                }
+            }
+        }
+        None
+    }
+
+    /// `upsert_project(project, phase=phase)` + `_drop_no_work_record`. `Err` hiçbir şey yazmadan döner. Faz `paused|done` ->
+    /// `planned|planning` geçişinde projenin `stuck`/`waiting-owner` etiketi varsa `Err("unimplemented: labels")`: etiket
+    /// temizliği henüz Rust'ta yok, YARIM İŞ yapılmaz (önce denetlenir, hiçbir şey yazılmaz).
+    pub fn set_phase(&self, project: &str, phase: &str, now: f64) -> Result<(), String> {
+        use cops_steward_core::store::{upsert_project, UpsertContext};
+        let settings = self.reader.settings()?;
+        let reviewers = cops_ep_steward::post::reviewer_ids(&settings);
+        let _ = std::fs::create_dir_all(self.reader.root("default"));
+        let _o = io(
+            FileLock::exclusive_within(
+                &self.reader.root("default").join(".ownership.lock"),
+                LOCK_WAIT,
+            )
+            .ok(),
+            "ownership lock timeout",
+        )?;
+        let _l = self.lock()?;
+        let mut projects: IndexMap<String, _> = self.reader.projects(&self.sid)?;
+        let index = self.reader.ownership_index(&settings)?;
+        let owner = |n: &str| self.owner_elsewhere(n, &reviewers);
+        let host_known = |_: &str| true;
+        let ident = |p: &str| p.to_string();
+        let ctx = UpsertContext {
+            sid: &self.sid,
+            reviewers: &reviewers,
+            host_known: &host_known,
+            owner_elsewhere: &owner,
+            index: &|| index.clone(),
+            running: None,
+            expanduser: &ident,
+            force: false,
+            now,
+        };
+        let mut fields = Map::new();
+        fields.insert("phase".into(), Value::from(phase));
+        // dry-run kopya: etiket denetimi yazımdan ÖNCE
+        let mut probe = projects.clone();
+        let up = upsert_project(&mut probe, project, &fields, &ctx).map_err(|e| e.to_string())?;
+        if up.auto_label_via.is_some() && self.has_blocking_labels(project) {
+            return Err("unimplemented: labels auto-remove (stuck/waiting-owner)".into());
+        }
+        projects = probe;
+        self.save(
+            "projects.json",
+            &serde_json::to_value(&projects).map_err(|e| e.to_string())?,
+        )?;
+        self.rmw_state(|st| Self::drop_no_work(st, project))?;
+        Ok(())
+    }
+
+    fn has_blocking_labels(&self, project: &str) -> bool {
+        let p = self.reader.state_root().join("labels.json");
+        let Ok(t) = std::fs::read_to_string(p) else {
+            return false;
+        };
+        let Ok(v) = serde_json::from_str::<Value>(&t) else {
+            return false;
+        };
+        v.get("assign")
+            .and_then(|a| a.get(project))
+            .and_then(Value::as_array)
+            .is_some_and(|l| {
+                l.iter()
+                    .any(|x| matches!(x.as_str(), Some("stuck") | Some("waiting-owner")))
+            })
+    }
+
+    /// `_no_work_reopen` durum bloğu: `no_work_paused`dan sil, `fresh_start[project]=now`, sonra faz `planned`.
+    pub fn reopen_state(&self, project: &str, now: f64) -> Result<(), String> {
+        self.with_state(|st| {
+            Self::drop_no_work(st, project);
+            let mut fs = st
+                .get("fresh_start")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            fs.insert(project.to_string(), Value::from(now));
+            st.insert("fresh_start".into(), Value::Object(fs));
+            true
+        })?;
+        self.set_phase(project, "planned", now)
     }
 }
