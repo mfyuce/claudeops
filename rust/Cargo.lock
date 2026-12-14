@@ -290,6 +290,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-diag"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "cops-auth",
+ "cops-ep-state",
+ "cops-proxy",
+ "cops-state",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-files"
 version = "0.1.0"
 dependencies = [
