@@ -53,3 +53,27 @@ Parite `tests/watch_view_parity.rs` (+ `py_watch_view_oracle.py`): Python GERÇE
 3 sahne (canlı akış+yeniden boyut, sorun/popup yaşam döngüsü, override/overlay/bozuk kare alanları), her adımın çıktısı bayt bayt.
 Mutasyon: popup eşiği `>=`→`>` (sınır 3.0 sn senaryosu eklendikten sonra) testi kırdı. `real_size` paritesiz (tty gerektirir).
 Kalan: `Keys` (ham tty/termios), WS/REST taşıyıcıları, `InputController`, `ContextClient`, `watch_loop`, `run/run_once`.
+
+## Dilim 5 (16 Ara): taşıyıcı mantığı (`watch/transport.rs`)
+`read_token`, `query`/`ws_query` (urlencode), `parse_term_message`, `ws_error`, `WsTransport::run` ve `RestTransport::{fetch,run}`
+(Python üreteçleri yerine `on_item` geri çağrılı döngü; `stop` her döngü başında okunur). Dış dünya: `WsConnect/WsConn` (WS),
+`HttpGet` (REST), saat, uyku. Parite `tests/watch_transport_parity.rs` (+ `py_watch_transport_oracle.py`): Python GERÇEK
+`WsTransport/RestTransport` sahte bağlantı/HTTP/saat ile (8 WS + 10 REST senaryosu: sessizlik eşiği, hata sınıfları, 401/403, bozuk JSON,
+arka arkaya tick/uyku); `connect` çağrı argümanları dahil. Mutasyon: `WS_SILENCE` `>`→`>=` ve REST aralığı `<`→`<=` testleri kırdı.
+GERÇEK `WsConnect` (tungstenite, `Authorization: Bearer`, `open_timeout` 20 sn, `max_size` 16 MiB, ping yok) ve gerçek `HttpGet`
+(`cops_loopback`/`upstream_guard` üzerinden; loopback'e kimlik bilgisi gönderen her bağlantı `Guard::connect` ister) YAZILMADI.
+
+## DEVİR NOTU (rstmux, 16 Ara 2026, rs/tmux)
+- **Biten (iki remote'ta, anahtar/bağ YOK, Python kehanetli parite):** dilim 1 `cefc252f` (SizeFollower, `screen_locked`, `graph_status`,
+  `focus_window`), 2 `2843d1a7` (saf metin/çerçeve), 3 `93953f1f` (KeyParser, girdi yardımcıları), 4 `7a983400` (Screen, Viewer), 5 (bu commit; taşıyıcı mantığı).
+  Önceki: `GET /api/files/download` `22bbd072`, `snapshot/save|resume` `b0f470a0` (canlı yolu rs/prov, bu crate bağlanmaz).
+- **Yarım kalan: YOK.** Çalışma ağacı temiz; derleme hedefi silindi; alt ajan/arka plan işi yok.
+- **Sıradaki (cops-rs watch kalanı, bağımsızdan bağımlıya):** (1) `Keys` (ham tty/termios, `set_passthrough`; paritesi tty ister, pty ile) ;
+  (2) `InputSender`, `HistoryClient`, `ActionRunner` (iş parçacıklı HTTP istemcileri; `window_actions` Python modülüne bağlı: `ACTIONS/BY_ID/run_action/PanelClient`, önce onu incele);
+  (3) `InputController` (kip makinesi, ~500 satır: normal/yazı/kısa tuş/ham/geçmiş/eylem; saf mantık, Viewer + sahte gönderici ile parite);
+  (4) `ContextClient`, `context_text_from_facts`; (5) `watch_loop`, `run`, `run_once`, argparse kaydı (`register`), `quiet_terminal`;
+  (6) gerçek `WsConnect`/`HttpGet`; (7) `Route::Watch` + anahtar/varsayılan KAPALI (route eklemek copsdev kapısı).
+- **Tuzaklar:** `CARGO_TARGET_DIR=~/.cargo-target/rs-tmux CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0`, bitince `rm -rf`;
+  Cargo.toml `rust/` altında (repo kökünden `cargo` çalışmaz); ilk derleme ~90 sn: `run_in_background` + `until grep DONE` döngüsü (`sleep` zincirleme engelli);
+  `serde_json` ondalık ayrıştırması son basamağı kaydırır: float'ları metin olarak karşılaştır; sahte yanıt listesi tükenirse Python IndexError verir (limitleri yanıt sayısına göre ayarla);
+  mutasyon eşdeğer çıkabilir (koşul zaten hep doğru): eşik/sınır senaryosu ekle; Python oracle `python3 -B`, `env_clear`, `PYTHONUSERBASE`; `rust-wave3-plan.md` §5 YALNIZ ana checkout `docs/`ta.
