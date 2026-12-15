@@ -1,0 +1,453 @@
+[
+ {
+  "name": "steward_overview",
+  "description": "Fleet + steward projects (phase/priority/last directive/next_step from the project card) + open questions + new ideas + recent actions + the steward `mode` (in `observe` your directive/restart/stop/handover calls are recorded as would:<kind> but NOT applied; ask_user/idea/set_project still work). Call at the start of every tour. The project may live on a REMOTE host: its rows then carry a `host` field (local rows do not); the host is resolved from the project record, never pass one.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {},
+   "required": []
+  }
+ },
+ {
+  "name": "steward_project_context",
+  "description": "One project's steward record, last user/assistant exchange of its session, its project CARD (goal, phase guess, next step, open TBDs, blockers, recently done; refreshed by the engine) — or the heads of PLAN.md/TODO.md/TOBEDECIDED.md/GOAL.md when there is no card yet (docs=true gives both) — short git status, its open questions. The project may live on a REMOTE host: its rows then carry a `host` field (local rows do not); the host is resolved from the project record, never pass one. On a remote project the exchange and document heads are read over the host and the git status is `remote: bilinmiyor` (unknown).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "docs": {
+     "type": "boolean",
+     "description": "Also include the raw document heads next to the card."
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "steward_read_file",
+  "description": "Read a file inside the project folder (read-only, path relative to the project root). The project may live on a REMOTE host: its rows then carry a `host` field (local rows do not); the host is resolved from the project record, never pass one.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "path": {
+     "type": "string"
+    },
+    "max_chars": {
+     "type": "integer"
+    }
+   },
+   "required": [
+    "name",
+    "path"
+   ]
+  }
+ },
+ {
+  "name": "steward_directive",
+  "description": "Send the next task to a project session (starts it if stopped, same conversation). The text is wrapped with the project's goal/notes and the steward protocol tail. The project may live on a REMOTE host: its rows then carry a `host` field (local rows do not); the host is resolved from the project record, never pass one.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    },
+    "model": {
+     "type": "string",
+     "description": "Only when (re)starting the session; ignored while it already runs."
+    },
+    "effort": {
+     "type": "string",
+     "description": "low|medium|high|max… per CLI; applied at (re)start only."
+    },
+    "reason": {
+     "type": "string"
+    },
+    "start_if_stopped": {
+     "type": "boolean",
+     "default": true
+    }
+   },
+   "required": [
+    "name",
+    "text"
+   ]
+  }
+ },
+ {
+  "name": "steward_restart",
+  "description": "Stop the session (idle/wrong work/needs another model) and reopen it with the same conversation plus a new, narrower directive.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "directive": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    },
+    "model": {
+     "type": "string",
+     "description": "Only when (re)starting the session; ignored while it already runs."
+    },
+    "effort": {
+     "type": "string",
+     "description": "low|medium|high|max… per CLI; applied at (re)start only."
+    }
+   },
+   "required": [
+    "name",
+    "directive",
+    "reason"
+   ]
+  }
+ },
+ {
+  "name": "steward_stop",
+  "description": "Stop a session for now (project stays registered; slot freed).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "reason"
+   ]
+  }
+ },
+ {
+  "name": "steward_handover",
+  "description": "Send the wrap-up (handover) message to a session whose context looks exhausted. The engine already does this on its own at the scrollback threshold.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "steward_set_project",
+  "description": "Update an EXISTING project's steward record (a new name is refused: use steward_register_project): phase (idea|planning|planned|paused|done), kind (book|article|software|other), goal, priority 1-5, cadence_minutes (0 = manual only), notes, model, effort. `paused` needs `reason` and is REFUSED when a session runs, a commit landed in 24h, or the card shows open work without a blocker (idea/done stay owner-only).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "phase": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "goal": {
+     "type": "string"
+    },
+    "priority": {
+     "type": "integer"
+    },
+    "cadence_minutes": {
+     "type": "integer"
+    },
+    "notes": {
+     "type": "string"
+    },
+    "model": {
+     "type": "string"
+    },
+    "effort": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name"
+   ]
+  }
+ },
+ {
+  "name": "steward_register_project",
+  "description": "Create+register a new project: folder (created + git init if missing), GOAL.md with goal and resources (local files are copied into kaynaklar/, URLs listed), roster entry, steward record (default phase planning).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "cwd": {
+     "type": "string"
+    },
+    "goal": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "phase": {
+     "type": "string"
+    },
+    "cli": {
+     "type": "string"
+    },
+    "model": {
+     "type": "string"
+    },
+    "priority": {
+     "type": "integer"
+    },
+    "cadence_minutes": {
+     "type": "integer"
+    },
+    "idea_id": {
+     "type": "string"
+    },
+    "resources": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    }
+   },
+   "required": [
+    "name",
+    "cwd",
+    "goal"
+   ]
+  }
+ },
+ {
+  "name": "steward_ask_user",
+  "description": "Ask the owner a question (one sentence, easy to answer). Give `options` whenever the answer can be a pick (yes/no, A/B/C, 'later'): up to 6 short strings, answered with one tap on the phone page. Pushes a phone notification if ntfy is set up; the engine delivers the answer to the project's session.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string"
+    },
+    "question": {
+     "type": "string"
+    },
+    "options": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     },
+     "description": "Up to 6 short choices; omit for a free-text question."
+    }
+   },
+   "required": [
+    "question"
+   ]
+  }
+ },
+ {
+  "name": "steward_answer",
+  "description": "Answer a ROUTINE QUESTION (a project session's process question: when to reopen, which order, which model, with the handover note?) yourself; the engine delivers the answer to the session. Never use it for owner decisions (copyright, spending, commit/push): those stay with the owner. Exception: items a tour lists as OWNER QUESTION may be answered with your prediction of the owner's answer; it goes through a gate (shadow mode only records it; a refused answer must not be retried).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "answer": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "answer"
+   ]
+  }
+ },
+ {
+  "name": "steward_note",
+  "description": "Your own note on a project (replaces the previous one; included in the next directive).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string"
+    },
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "project",
+    "text"
+   ]
+  }
+ },
+ {
+  "name": "steward_idea",
+  "description": "Record a new idea in the inbox.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "text": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "text"
+   ]
+  }
+ },
+ {
+  "name": "steward_idea_update",
+  "description": "Triage an idea: status project|later|dropped (+ project name when it became one; give a short `reason` when dropping or deferring).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "id": {
+     "type": "string"
+    },
+    "status": {
+     "type": "string"
+    },
+    "project": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "id",
+    "status"
+   ]
+  }
+ },
+ {
+  "name": "steward_questions",
+  "description": "List questions (status open|answered|all).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "steward_log",
+  "description": "Recent steward events (what the engine/you did and why).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "n": {
+     "type": "integer"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "steward_job_submit",
+  "description": "Queue a job in the shared service's job queue (varaka: import/embed/regression work) on behalf of ONE OF YOUR OWN projects. `kind` is a queue job kind (see steward_jobs kinds=true), `params` its parameters, `spec_text` an optional request text, `files` optional local file paths INSIDE that project's folder (uploaded multipart; paths outside the folder are refused). The idempotency key is automatic: the same request returns the same job. A job that needs approval comes back `awaiting_approval`: only a HUMAN admin can approve it in varaka, NEVER try to approve/reject it yourself; tell the owner (the engine also pushes a phone notification and tells the project session). The result is delivered to the project session by the engine when the job finishes; you do not need to poll. In observe mode nothing is sent (recorded as would:job_submit).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "project": {
+     "type": "string"
+    },
+    "kind": {
+     "type": "string"
+    },
+    "params": {
+     "type": "object"
+    },
+    "spec_text": {
+     "type": "string"
+    },
+    "files": {
+     "type": "array",
+     "items": {
+      "type": "string"
+     }
+    },
+    "priority": {
+     "type": "integer"
+    },
+    "approval_ref": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "project",
+    "kind"
+   ]
+  }
+ },
+ {
+  "name": "steward_jobs",
+  "description": "Your queued jobs (local record of what you submitted): state, result summary, error, artifacts. `status`: open (default) | all | queued | running | awaiting_approval | done | failed | cancelled. `refresh=true` polls the queue right now; `kinds=true` returns the queue's job kind catalogue instead. Read-only.",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "status": {
+     "type": "string"
+    },
+    "project": {
+     "type": "string"
+    },
+    "id": {
+     "type": "string"
+    },
+    "refresh": {
+     "type": "boolean"
+    },
+    "kinds": {
+     "type": "boolean"
+    }
+   },
+   "required": []
+  }
+ },
+ {
+  "name": "steward_skip",
+  "description": "Explicitly leave a listed item alone this tour (recorded; defers the next idle check).",
+  "inputSchema": {
+   "type": "object",
+   "properties": {
+    "name": {
+     "type": "string"
+    },
+    "reason": {
+     "type": "string"
+    }
+   },
+   "required": [
+    "name",
+    "reason"
+   ]
+  }
+ }
+]
