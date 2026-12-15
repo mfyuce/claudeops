@@ -583,6 +583,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-mcp-stdio"
+version = "0.1.0"
+dependencies = [
+ "cops-steward-core",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-metrics"
 version = "0.1.0"
 dependencies = [
@@ -772,6 +780,7 @@ dependencies = [
  "chrono",
  "cops-ep-registry",
  "cops-ep-steward",
+ "cops-mcp-stdio",
  "cops-procscan",
  "cops-providers",
  "cops-state",

@@ -8,10 +8,12 @@
 //! `NaN`/`Infinity` sabitlerini kabul etmez: o satır "bozuk" sayılıp atlanır); (3) UTF-8 olmayan stdin Python'da çöker, burada döngü hata döner; (4) `u64`e sığmayan tam sayı argümanı (`serde_json`) ondalığa döner, Python tam sayı tutar.
 use cops_steward_core::pyc;
 use serde_json::{Map, Value};
-use std::io::{self, BufRead, Write};
+use std::io::{self, BufRead};
+
+pub use cops_mcp_stdio::{ascii_dumps, PROTOCOL_VERSION_FALLBACK};
+use cops_mcp_stdio::{no_get, Server, ToolErr};
 
 pub const SERVER_NAME: &str = "cops-steward";
-pub const PROTOCOL_VERSION_FALLBACK: &str = "2025-06-18";
 pub const DEFAULT_PORT: u16 = 8765;
 
 const TOOLS_JSON: &str = include_str!("mcpsteward_tools.json");
@@ -58,23 +60,6 @@ pub fn default_spec(sid: &str, repo_dir: &str) -> BrainSpec {
     }
 }
 
-/// `json.dumps(v)` (`ensure_ascii=True`).
-pub fn ascii_dumps(v: &Value) -> String {
-    let s = pyc::json_dumps(v);
-    let mut o = String::with_capacity(s.len());
-    for c in s.chars() {
-        if c.is_ascii() {
-            o.push(c);
-        } else {
-            let mut b = [0u16; 2];
-            for u in c.encode_utf16(&mut b) {
-                o.push_str(&format!("\\u{u:04x}"));
-            }
-        }
-    }
-    o
-}
-
 /// py `urllib.parse.quote_plus(str(v))` (utf-8, `safe=''`).
 fn quote_plus(s: &str) -> String {
     let mut o = String::new();
@@ -98,28 +83,6 @@ fn q(params: Vec<(&str, Value)>) -> String {
         .map(|(k, v)| format!("{}={}", quote_plus(k), quote_plus(&pyc::str_of(&v))))
         .collect();
     format!("?{}", parts.join("&"))
-}
-
-fn type_name(v: &Value) -> &'static str {
-    match v {
-        Value::Null => "NoneType",
-        Value::Bool(_) => "bool",
-        Value::Number(n) if n.is_f64() => "float",
-        Value::Number(_) => "int",
-        Value::String(_) => "str",
-        Value::Array(_) => "list",
-        Value::Object(_) => "dict",
-    }
-}
-
-fn no_get(v: &Value) -> String {
-    format!("'{}' object has no attribute 'get'", type_name(v))
-}
-
-/// Bir aracın sonucu: panel yanıtı (ya da araç içi `{"ok": False, ...}`), ya da hata.
-enum ToolErr {
-    Api(String),
-    Internal(String),
 }
 
 struct Ctx<'a> {
@@ -476,22 +439,9 @@ fn call_tool(c: &mut Ctx, name: &str, args: &Value) -> Option<Result<Value, Tool
     }
 }
 
-fn reply(id: &Value, key: &str, v: Value) -> Value {
-    let mut m = Map::new();
-    m.insert("jsonrpc".into(), s("2.0"));
-    m.insert("id".into(), id.clone());
-    m.insert(key.into(), v);
-    Value::Object(m)
-}
-
-fn text_result(text: String, is_error: bool) -> Value {
-    let mut c = Map::new();
-    c.insert("type".into(), s("text"));
-    c.insert("text".into(), Value::String(text));
-    let mut r = Map::new();
-    r.insert("content".into(), Value::Array(vec![Value::Object(c)]));
-    r.insert("isError".into(), Value::Bool(is_error));
-    Value::Object(r)
+/// Bu sunucunun protokol çekirdeği (ad `cops-steward`, sürüm `0.1.0`, araçlar `mcpsteward_tools.json`).
+fn server() -> Server {
+    Server::new(SERVER_NAME, "0.1.0", tools())
 }
 
 /// py `_handle`: İSTEK (id'li) için yanıt; notification için `None`. `Err(metin)` = `_handle`ın dışarı fırlattığı istisna
@@ -502,112 +452,20 @@ pub fn handle(
     cops_name: Option<&str>,
     panel: &mut dyn Panel,
 ) -> Result<Option<Value>, String> {
-    let null = Value::Null;
-    let msg_id = msg.get("id").unwrap_or(&null);
-    let method = msg.get("method");
-    let params_raw = msg.get("params");
-    let params_v = match params_raw {
-        Some(v) if pyc::truthy(v) => v.clone(),
-        _ => Value::Object(Map::new()),
-    };
-    let m = method.and_then(Value::as_str);
-    let params_obj = || -> Result<&Map<String, Value>, String> {
-        match &params_v {
-            Value::Object(o) => Ok(o),
-            other => Err(no_get(other)),
-        }
-    };
-    match m {
-        Some("initialize") => {
-            let p = params_obj()?;
-            let pv = match p.get("protocolVersion") {
-                Some(v) if pyc::truthy(v) => v.clone(),
-                _ => s(PROTOCOL_VERSION_FALLBACK),
-            };
-            let mut info = Map::new();
-            info.insert("name".into(), s(SERVER_NAME));
-            info.insert("version".into(), s("0.1.0"));
-            let mut caps = Map::new();
-            caps.insert("tools".into(), Value::Object(Map::new()));
-            let mut r = Map::new();
-            r.insert("protocolVersion".into(), pv);
-            r.insert("capabilities".into(), Value::Object(caps));
-            r.insert("serverInfo".into(), Value::Object(info));
-            return Ok(Some(reply(msg_id, "result", Value::Object(r))));
-        }
-        Some("notifications/initialized") => return Ok(None),
-        Some("ping") => return Ok(Some(reply(msg_id, "result", Value::Object(Map::new())))),
-        Some("tools/list") => {
-            let mut r = Map::new();
-            r.insert("tools".into(), tools());
-            return Ok(Some(reply(msg_id, "result", Value::Object(r))));
-        }
-        Some("tools/call") => {
-            let p = params_obj()?;
-            let name = p.get("name").unwrap_or(&null);
-            let args = match p.get("arguments") {
-                Some(v) if pyc::truthy(v) => v.clone(),
-                _ => Value::Object(Map::new()),
-            };
-            if matches!(name, Value::Array(_) | Value::Object(_)) {
-                return Err(format!("unhashable type: '{}'", type_name(name)));
-            }
-            let mut ctx = Ctx {
-                steward,
-                cops_name,
-                panel,
-            };
-            let out = match name.as_str().and_then(|n| call_tool(&mut ctx, n, &args)) {
-                None => {
-                    return Ok(Some(reply(
-                        msg_id,
-                        "result",
-                        text_result(format!("unknown tool: {}", pyc::repr_value(name)), true),
-                    )))
-                }
-                Some(r) => r,
-            };
-            let result = match out {
-                Err(ToolErr::Api(e)) => {
-                    return Ok(Some(reply(msg_id, "result", text_result(e, true))))
-                }
-                Err(ToolErr::Internal(e)) => {
-                    return Ok(Some(reply(
-                        msg_id,
-                        "result",
-                        text_result(format!("internal error: {e}"), true),
-                    )))
-                }
-                Ok(v) => v,
-            };
-            let text = ascii_dumps(&result);
-            let Value::Object(ro) = &result else {
-                return Err(no_get(&result));
-            };
-            let is_err = !ro.get("ok").is_none_or(pyc::truthy);
-            return Ok(Some(reply(msg_id, "result", text_result(text, is_err))));
-        }
-        _ => {}
-    }
-    if msg_id.is_null() {
-        return Ok(None);
-    }
-    let mut e = Map::new();
-    e.insert("code".into(), Value::from(-32601));
-    e.insert(
-        "message".into(),
-        Value::String(format!(
-            "method not found: {}",
-            pyc::str_of(method.unwrap_or(&null))
-        )),
-    );
-    Ok(Some(reply(msg_id, "error", Value::Object(e))))
+    server().handle(msg, &mut |name, args| {
+        let mut ctx = Ctx {
+            steward,
+            cops_name,
+            panel: &mut *panel,
+        };
+        call_tool(&mut ctx, name, args)
+    })
 }
 
 /// py `mcp_queue.run_server`: satır satır JSON-RPC. `touch(kind)` = beyin nabzı (`"connect"` initialize, `"call"` tools/call),
 /// `log` = stderr satırları. stdin kapanınca `Ok(())`.
-pub fn run_server<R: BufRead, W: Write>(
-    mut input: R,
+pub fn run_server<R: BufRead, W: std::io::Write>(
+    input: R,
     out: &mut W,
     steward: &str,
     cops_name: Option<&str>,
@@ -615,56 +473,19 @@ pub fn run_server<R: BufRead, W: Write>(
     touch: &mut dyn FnMut(&str),
     log: &mut dyn FnMut(&str),
 ) -> io::Result<()> {
-    let mut buf = Vec::new();
-    loop {
-        buf.clear();
-        if input.read_until(b'\n', &mut buf)? == 0 {
-            break;
-        }
-        let text = String::from_utf8(buf.clone())
-            .map_err(|e| io::Error::new(io::ErrorKind::InvalidData, e))?;
-        // Python metin kipi: `\r\n` ve yalın `\r` de satır sonudur (evrensel satır sonları)
-        for raw in pyc::universal_newlines(&text).split('\n') {
-            let line = pyc::strip(raw);
-            if line.is_empty() {
-                continue;
-            }
-            let msg = match serde_json::from_str::<Value>(line) {
-                Ok(v) => v,
-                Err(e) => {
-                    log(&format!("bad JSON-RPC line, skipped: {e}"));
-                    continue;
-                }
+    cops_mcp_stdio::run_server(
+        input,
+        out,
+        &server(),
+        &mut |name, args| {
+            let mut ctx = Ctx {
+                steward,
+                cops_name,
+                panel: &mut *panel,
             };
-            let Value::Object(msg) = msg else {
-                log("non-object JSON-RPC line, skipped");
-                continue;
-            };
-            match msg.get("method").and_then(Value::as_str) {
-                Some("initialize") => touch("connect"),
-                Some("tools/call") => touch("call"),
-                _ => {}
-            }
-            let rep = match handle(&msg, steward, cops_name, panel) {
-                Ok(r) => r,
-                Err(e) => {
-                    log(&format!("handler crashed: {e}"));
-                    let mut er = Map::new();
-                    er.insert("code".into(), Value::from(-32603));
-                    er.insert("message".into(), Value::String(e));
-                    Some(reply(
-                        msg.get("id").unwrap_or(&Value::Null),
-                        "error",
-                        Value::Object(er),
-                    ))
-                }
-            };
-            if let Some(r) = rep {
-                out.write_all(ascii_dumps(&r).as_bytes())?;
-                out.write_all(b"\n")?;
-                out.flush()?;
-            }
-        }
-    }
-    Ok(())
+            call_tool(&mut ctx, name, args)
+        },
+        touch,
+        log,
+    )
 }
