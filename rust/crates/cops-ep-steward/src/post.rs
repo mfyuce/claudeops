@@ -1618,7 +1618,7 @@ pub fn discover_ids(steward_dir: &Path) -> Vec<String> {
 }
 
 /// `os.path.expanduser`: `~`/`~/..` için `HOME`; `HOME` yoksa ya da `~kullanıcı` ise `None` (Python parola veritabanına bakar).
-fn expanduser(path: &str) -> Option<String> {
+pub(crate) fn expanduser(path: &str) -> Option<String> {
     expanduser_with(path, std::env::var("HOME").ok())
 }
 

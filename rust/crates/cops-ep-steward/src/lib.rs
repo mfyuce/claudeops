@@ -9,6 +9,9 @@
 //! iletimi (`X-Cops-Fwd*`) taşıyan istek de Python'a.
 pub mod digests;
 pub mod exportio;
+pub mod fileview;
+pub mod getplus;
+pub mod getports;
 pub mod lists;
 pub mod log;
 pub mod logwrite;
@@ -16,11 +19,13 @@ pub mod post;
 pub mod posthook;
 pub mod qalog;
 pub mod projdir;
+pub mod projview;
 pub mod quota;
 pub mod resolver;
 pub mod review;
 pub mod reviewfiles;
 pub mod store;
+pub mod svcjobs;
 
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
