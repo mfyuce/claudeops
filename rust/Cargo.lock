@@ -794,6 +794,7 @@ dependencies = [
  "chrono",
  "cops-ep-registry",
  "cops-ep-steward",
+ "cops-hosts",
  "cops-mcp-stdio",
  "cops-procscan",
  "cops-providers",
@@ -810,6 +811,7 @@ dependencies = [
  "serde_json",
  "sha2",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]

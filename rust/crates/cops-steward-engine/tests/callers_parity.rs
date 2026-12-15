@@ -661,7 +661,7 @@ fn concurrent_python_and_rust_writers_lose_no_update() {
     const RS_N: usize = 50;
     let sb = sandbox();
     let code = format!(
-        "from claudeops import steward as sw\nprint('START', flush=True)\nfor i in range({PY_N}):\n    sw.add_idea('py%d' % i, 'test', paths='default')\n    time.sleep(0.002)\nprint('DONE', flush=True)"
+        "from claudeops import steward as sw\nprint('START', flush=True)\nfor i in range({PY_N}):\n    for _t in range(6):\n        try:\n            sw.add_idea('py%d' % i, 'test', paths='default')\n            break\n        except sw.LockTimeout:\n            if _t == 5:\n                raise\n    time.sleep(0.002)\nprint('DONE', flush=True)"
     );
     let mut py = python(&sb.state, &sb.home, &code).spawn().unwrap();
     let mut out = BufReader::new(py.stdout.take().unwrap());
