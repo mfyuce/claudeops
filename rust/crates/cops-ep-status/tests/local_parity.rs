@@ -56,6 +56,7 @@ if [ "$sub" = list-sessions ]; then
   done
   exit 0
 fi
+[ "$sub" = display-message ] && { echo "batch" >>"$d/calls"; exit 1; }
 [ "$1" = "-t" ] || exit 1
 n=${2#=}
 n=${n%:}
@@ -711,4 +712,25 @@ fn context_threshold_matches_python() {
         })
         .collect();
     assert_eq!(out.trim(), format!("{mine:?}"));
+}
+
+/// Toplu ekran okuması başarısızsa (listede ölü oturum) tur başına en çok BİR toplu deneme; sonra oturum başına yol.
+#[test]
+fn batched_busy_capture_is_tried_once_per_turn() {
+    let w = World::new();
+    w.proc(10, 1, &["tmux", "-L", "cops"], "/", "/dev/null");
+    for (pid, n) in [(100, "a"), (101, "b"), (102, "c")] {
+        w.proc(pid, 10, &claude(n), "/w", "/dev/pts/1");
+        std::fs::write(w.bin.join(format!("capture-pane-{n}")), "boş ekran\n").unwrap();
+    }
+    w.rust(Backend::Files, &[NOW]).unwrap();
+    let calls = std::fs::read_to_string(w.bin.join("calls")).unwrap();
+    assert_eq!(calls.matches("batch").count(), 1, "{calls}");
+    for n in ["a", "b", "c"] {
+        assert_eq!(calls.matches(&format!("capture-pane {n}\n")).count(), 1, "{n}: {calls}");
+    }
+    // yeni tur (TTL doldu): yine tek toplu deneme
+    w.rust(Backend::Files, &[NOW, NOW + 5.0]).unwrap();
+    let calls = std::fs::read_to_string(w.bin.join("calls")).unwrap();
+    assert_eq!(calls.matches("batch").count(), 3, "{calls}");
 }

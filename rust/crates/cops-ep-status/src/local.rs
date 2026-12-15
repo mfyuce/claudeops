@@ -151,7 +151,7 @@ fn session_rows(
     let assigned_pids: HashSet<u32> = assigned.values().map(|s| s.pid).collect();
     let turn = Turn {
         src,
-        probe: Probe::new(src.procs),
+        probe: Probe::new(src.procs).memoized(),
         now,
         mono,
         peers: live,
@@ -279,7 +279,7 @@ fn session_rows(
 ///
 /// `found`: tarama aynı geçişte baktıysa sonucu ([`Scan::gnome_terminal`]); `None` ise burada ayrıca taranır.
 fn gnome_terminal(src: &LocalSources<'_>, found: Option<Option<u32>>, now: f64) -> Json {
-    let probe = Probe::new(src.procs);
+    let probe = Probe::new(src.procs).memoized();
     let pid = match found {
         Some(pid) => pid,
         None => ProcFs::new(&src.procs.proc_root, src.procs.uid)
@@ -502,7 +502,7 @@ fn diag(
     state: &mut LocalState,
     now: f64,
 ) -> Result<Json, StatusError> {
-    let probe = Probe::new(src.procs);
+    let probe = Probe::new(src.procs).memoized();
     // sayısı bilinmeyen (`Err`) oturum "penceresiz" sayılmaz
     // tek tmux çağrısı (oturum başına `list-clients` süreci açmaz); tmux sorulamazsa hiçbiri penceresiz sayılmaz
     let counts = src.tmux.client_counts().ok();

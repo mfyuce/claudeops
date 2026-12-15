@@ -37,6 +37,9 @@ type LiveValues = ((PathBuf, u128, u64), Option<String>, Option<String>);
 pub(crate) struct RowCaches {
     needs_ho: HashMap<String, (f64, Option<bool>)>,
     busy: HashMap<String, (f64, Option<bool>)>,
+    /// Toplu ekran okumasının en son denendiği tur (`Turn::mono`): turda en çok BİR deneme, başarısızsa satırlar
+    /// oturum başına yola düşer (ölü oturum listede kalınca her satırda yeniden denenmez).
+    busy_batch_mono: Option<f64>,
     /// (son istek epoch'u, ömür)
     cache: Keyed<(Option<f64>, u64)>,
     /// (token, eşik)
@@ -111,6 +114,9 @@ fn needs_ho(t: &Turn, c: &mut RowCaches, s: &Session) -> Option<bool> {
 /// doldurur (oturum başına `capture-pane` süreci açmaz). Toplu çağrı başarısız olursa önbellek boş kalır ve her satır eski
 /// oturum başına yola düşer; TTL ve sonuç aynı.
 fn prefetch_busy(t: &Turn, c: &mut RowCaches) {
+    if c.busy_batch_mono == Some(t.mono) {
+        return;
+    }
     let due: Vec<&Session> = t
         .peers
         .iter()
@@ -125,6 +131,7 @@ fn prefetch_busy(t: &Turn, c: &mut RowCaches) {
     if due.len() < 2 {
         return;
     }
+    c.busy_batch_mono = Some(t.mono);
     let names: Vec<String> = due.iter().map(|s| s.name.clone()).collect();
     let Ok(screens) = t.src.tmux.capture_plain_many(&names, BUSY_CAPTURE_LINES) else {
         return;

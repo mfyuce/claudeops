@@ -1089,3 +1089,23 @@ fn cmdline_cache_skips_non_candidates_but_catches_exec_to_claude() {
     let d = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
     assert!(d.sessions.iter().any(|s| s.name == "samecomm"));
 }
+
+/// `Probe::memoized`: aynı probe'ta aynı pid için ata yürüyüşü bir kez yapılır (`/proc` silinse de sonuç korunur);
+/// normal probe her çağrıda yeniden okur.
+#[test]
+fn memoized_probe_walks_ancestors_once() {
+    let f = Fake::new();
+    f.add(P { pid: 70, cmd: "/usr/bin/tmux -L cops new-session", ..Default::default() });
+    f.add(P { pid: 71, ppid: 70, cmd: "bash", ..Default::default() });
+    f.add(P { pid: 72, ppid: 71, cmd: "claude --remote-control m", ..Default::default() });
+    let plain = Probe::new(&f.cfg);
+    let memo = Probe::new(&f.cfg).memoized();
+    assert!(plain.is_tmux_backed(72) && memo.is_tmux_backed(72));
+    for p in [70, 71, 72] {
+        fs::remove_dir_all(f.root.join("proc").join(p.to_string())).unwrap();
+    }
+    assert!(memo.is_tmux_backed(72), "önbellekten");
+    assert!(!plain.is_tmux_backed(72), "önbelleksiz yeniden okur");
+    // olumsuz sonuç da önbelleklenir
+    assert!(!memo.is_tmux_backed(999));
+}

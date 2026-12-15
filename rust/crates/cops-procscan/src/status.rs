@@ -40,6 +40,9 @@ pub struct Orphan {
 pub struct Probe {
     proc: ProcFs,
     clk_tck: u64,
+    /// Yalnız [`Probe::memoized`]: `pid -> is_tmux_backed`. Probe bir turluk ömürlüdür (durum yükü başına yenisi
+    /// kurulur); aynı turda aynı pid için ata yürüyüşü bir kez yapılır.
+    tmux_memo: Option<std::sync::Arc<std::sync::Mutex<std::collections::HashMap<u32, bool>>>>,
 }
 
 impl Probe {
@@ -47,11 +50,33 @@ impl Probe {
         Probe {
             proc: ProcFs::new(&cfg.proc_root, cfg.uid),
             clk_tck: cfg.clk_tck,
+            tmux_memo: None,
         }
+    }
+
+    /// [`Probe::is_tmux_backed`] sonuçlarını bu probe'un ömrü boyunca önbellekler. Yalnız KISA ömürlü (bir durum yükü)
+    /// probe için: süreç ağacı değişince bayat kalır. Canlıda yük başına oturum başına ~5 çağrı, her biri ata
+    /// yürüyüşü (`/proc` okumaları) idi.
+    #[must_use]
+    pub fn memoized(mut self) -> Self {
+        self.tmux_memo = Some(Default::default());
+        self
     }
 
     /// Atalarda `tmux -L cops` var mı. Belirsizlik (okunamayan ya da başkasına ait halka) = hayır.
     pub fn is_tmux_backed(&self, pid: u32) -> bool {
+        let Some(memo) = &self.tmux_memo else { return self.walk_tmux_backed(pid) };
+        if let Some(v) = memo.lock().ok().and_then(|m| m.get(&pid).copied()) {
+            return v;
+        }
+        let v = self.walk_tmux_backed(pid);
+        if let Ok(mut m) = memo.lock() {
+            m.insert(pid, v);
+        }
+        v
+    }
+
+    fn walk_tmux_backed(&self, pid: u32) -> bool {
         let Some(mut cur) = self.proc.own(pid) else { return false };
         for _ in 0..ANCESTOR_WALK_LIMIT {
             let Some(parent) = cur.stat().and_then(|s| self.proc.own(s.ppid)) else {
