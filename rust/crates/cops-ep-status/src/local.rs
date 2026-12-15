@@ -154,6 +154,7 @@ fn session_rows(
         probe: Probe::new(src.procs),
         now,
         mono,
+        peers: live,
     };
     let probe = &turn.probe;
     let by_cwd = sort_by_cwd(src.settings);
@@ -503,10 +504,15 @@ fn diag(
 ) -> Result<Json, StatusError> {
     let probe = Probe::new(src.procs);
     // sayısı bilinmeyen (`Err`) oturum "penceresiz" sayılmaz
+    // tek tmux çağrısı (oturum başına `list-clients` süreci açmaz); tmux sorulamazsa hiçbiri penceresiz sayılmaz
+    let counts = src.tmux.client_counts().ok();
     let windowless: Vec<Json> = live
         .iter()
         .filter(|s| probe.is_tmux_backed(s.pid))
-        .filter(|s| matches!(src.tmux.client_count(&s.name), Ok(0)))
+        .filter(|s| {
+            cops_tmux::addressable(&s.name)
+                && counts.as_ref().and_then(|m| m.get(&s.name)) == Some(&0)
+        })
         .map(|s| s.name.as_str().into())
         .collect();
     let orphans: Vec<Json> = state

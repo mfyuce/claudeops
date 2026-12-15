@@ -95,3 +95,51 @@ fn git_signals_and_baseline() {
     std::fs::write(&t, "{\"type\":\"user\",\"message\":{\"content\":\"x\"}}\n{\"type\":\"assistant\",\"message\":{\"content\":\"READY FOR HANDOVER\"}}\n").unwrap();
     assert!(!ho.needs_ho(cwd, Some(&t)).value);
 }
+
+/// `repo_changed` (az süreçli yol) eski üçlü bileşimle her depo durumunda aynı sonucu verir.
+#[test]
+fn repo_changed_matches_old_composition_in_every_state() {
+    let tmp = tempfile::tempdir().unwrap();
+    let (repo, remote, state) = (
+        tmp.path().join("repo"),
+        tmp.path().join("remote.git"),
+        tmp.path().join("state"),
+    );
+    std::fs::create_dir_all(&repo).unwrap();
+    let cwd = repo.to_str().unwrap();
+    let ho = NeedsHo::new(&state);
+    let old = |ho: &NeedsHo| repo_dirty(cwd) || repo_untracked_count(cwd) > 0 || ho.repo_committed_since(cwd);
+    let check = |ho: &NeedsHo, what: &str, want: bool| {
+        assert_eq!(ho.repo_changed(cwd), old(ho), "{what}: eski bileşimle ayrıldı");
+        assert_eq!(ho.repo_changed(cwd), want, "{what}");
+    };
+
+    check(&ho, "depo değil", false);
+    git(&repo, &["init", "-q", "-b", "main"]);
+    check(&ho, "boş depo", false);
+    std::fs::write(repo.join("a"), "1").unwrap();
+    check(&ho, "izlenmeyen dosya", true);
+    git(&repo, &["add", "a"]);
+    check(&ho, "staged", true);
+    git(&repo, &["commit", "-q", "-m", "1"]);
+    check(&ho, "temiz, baseline yok, zaman damgası yok", false);
+    ho.repo_baseline_set(cwd).unwrap();
+    check(&ho, "temiz, baseline = HEAD", false);
+    std::fs::write(repo.join("a"), "2").unwrap();
+    check(&ho, "izlenen değişiklik", true);
+    git(&repo, &["commit", "-q", "-am", "2"]);
+    check(&ho, "baseline'dan sonra yeni commit", true);
+    ho.repo_baseline_set(cwd).unwrap();
+    check(&ho, "baseline yenilendi", false);
+
+    git(&repo, &["init", "-q", "--bare", "-b", "main", remote.to_str().unwrap()]);
+    git(&repo, &["remote", "add", "origin", remote.to_str().unwrap()]);
+    git(&repo, &["push", "-q", "origin", "main"]);
+    check(&ho, "uzakla eşit", false);
+    std::fs::write(repo.join("a"), "3").unwrap();
+    git(&repo, &["commit", "-q", "-am", "3"]);
+    ho.repo_baseline_set(cwd).unwrap();
+    check(&ho, "push edilmemiş commit", true);
+    git(&repo, &["checkout", "-q", "--detach"]);
+    check(&ho, "ayrık HEAD, temiz", false);
+}

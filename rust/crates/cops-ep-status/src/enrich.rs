@@ -63,6 +63,8 @@ pub(crate) struct Turn<'a, 'b> {
     pub now: f64,
     /// tekdüze saat
     pub mono: f64,
+    /// Bu turdaki canlı oturumlar (toplu tmux okuması için).
+    pub peers: &'a [Session],
 }
 
 fn opt<T: Into<Json>>(v: Option<T>) -> Json {
@@ -105,6 +107,36 @@ fn needs_ho(t: &Turn, c: &mut RowCaches, s: &Session) -> Option<bool> {
     value
 }
 
+/// Bu turda yenilenmesi gereken tüm tmux tabanlı oturumların ekranını TEK tmux çağrısıyla okuyup `busy` önbelleğini
+/// doldurur (oturum başına `capture-pane` süreci açmaz). Toplu çağrı başarısız olursa önbellek boş kalır ve her satır eski
+/// oturum başına yola düşer; TTL ve sonuç aynı.
+fn prefetch_busy(t: &Turn, c: &mut RowCaches) {
+    let due: Vec<&Session> = t
+        .peers
+        .iter()
+        .filter(|s| {
+            let cli = cli(s);
+            cli.busy_status_pattern().is_some()
+                && t.probe.is_tmux_backed(s.pid)
+                && t.src.live.live_busy(cli, &s.cwd, sid(s)).is_none()
+                && !c.busy.get(&s.name).is_some_and(|(until, _)| *until > t.mono)
+        })
+        .collect();
+    if due.len() < 2 {
+        return;
+    }
+    let names: Vec<String> = due.iter().map(|s| s.name.clone()).collect();
+    let Ok(screens) = t.src.tmux.capture_plain_many(&names, BUSY_CAPTURE_LINES) else {
+        return;
+    };
+    for (s, text) in due.iter().zip(screens) {
+        let value = cli(s)
+            .busy_status_pattern()
+            .and_then(|p| Some(regex::Regex::new(p).ok()?.is_match(&text)));
+        c.busy.insert(s.name.clone(), (t.mono + BUSY_TTL, value));
+    }
+}
+
 fn busy(t: &Turn, c: &mut RowCaches, s: &Session) -> Option<bool> {
     let cli = cli(s);
     if let Some(v) = t.src.live.live_busy(cli, &s.cwd, sid(s)) {
@@ -114,6 +146,12 @@ fn busy(t: &Turn, c: &mut RowCaches, s: &Session) -> Option<bool> {
         return None;
     }
     let pattern = cli.busy_status_pattern()?;
+    if let Some((until, v)) = c.busy.get(&s.name) {
+        if *until > t.mono {
+            return *v;
+        }
+    }
+    prefetch_busy(t, c);
     if let Some((until, v)) = c.busy.get(&s.name) {
         if *until > t.mono {
             return *v;

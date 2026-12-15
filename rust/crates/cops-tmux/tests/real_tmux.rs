@@ -352,3 +352,31 @@ fn no_server_is_an_error_not_a_panic() {
     ));
     assert_eq!(s.tmux.pane_is_masked_input("x"), None);
 }
+
+#[test]
+fn batched_capture_and_client_counts_match_per_session_calls() {
+    let s = Server::new();
+    let t = &s.tmux;
+    for (n, word) in [("ca", "alfa"), ("cb", "beta"), ("cc", "gama")] {
+        sink(&s, n);
+        t.send_raw(n, word, MaskGuard::UserTyped).unwrap();
+    }
+    wait_until(|| t.capture_plain("cc", 8).is_ok(), "pane");
+    let names: Vec<String> = ["ca", "cb", "cc"].map(String::from).to_vec();
+    let many = t.capture_plain_many(&names, 8).unwrap();
+    for (n, got) in names.iter().zip(&many) {
+        assert_eq!(*got, t.capture_plain(n, 8).unwrap(), "{n}");
+    }
+    // var olmayan oturum: toplu çağrı hata verir (çağıran oturum başına yola döner)
+    let mut with_missing = names.clone();
+    with_missing.push("yok".into());
+    assert!(t.capture_plain_many(&with_missing, 8).is_err());
+    assert!(t.capture_plain_many(&[], 8).unwrap().is_empty());
+
+    let counts = t.client_counts().unwrap();
+    for n in ["ca", "cb", "cc"] {
+        assert_eq!(counts.get(n), Some(&t.client_count(n).unwrap()), "{n}");
+        assert_eq!(counts.get(n), Some(&0));
+    }
+    assert!(!counts.contains_key("yok"));
+}
