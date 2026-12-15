@@ -1,0 +1,471 @@
+{
+ "cases": [
+  {
+   "name": "delivered_when_message_appears",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0
+   ],
+   "captures": 3
+  },
+  {
+   "name": "old_identical_header_does_not_fake_delivery",
+   "caps": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "failed",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "captures": 13
+  },
+  {
+   "name": "pasted_text_in_box_gets_enter",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1 +12 lines]\n────────────────────\n  ? for shortcuts\n",
+    "x\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [
+    "\r"
+   ],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0
+   ],
+   "captures": 3
+  },
+  {
+   "name": "pasted_text_ignoring_enter_gets_space_then_enter",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [
+    "\r",
+    " ",
+    "\r"
+   ],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    0.3,
+    1.0
+   ],
+   "captures": 4
+  },
+  {
+   "name": "permanently_stuck_paste_fails_without_resend",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [Pasted text #1]\n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "failed",
+   "raw": [
+    "\r",
+    " ",
+    "\r",
+    " ",
+    "\r"
+   ],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    0.3,
+    1.0,
+    0.3,
+    1.0
+   ],
+   "captures": 5
+  },
+  {
+   "name": "text_unsent_in_input_box_is_not_delivered",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [
+    "\r"
+   ],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0
+   ],
+   "captures": 3
+  },
+  {
+   "name": "text_stuck_in_box_forever_fails",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ [claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutf\n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "failed",
+   "raw": [
+    "\r",
+    " ",
+    "\r",
+    " ",
+    "\r"
+   ],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    0.3,
+    1.0,
+    0.3,
+    1.0
+   ],
+   "captures": 5
+  },
+  {
+   "name": "placeholder_in_transcript_does_not_trigger_enter",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "[Pasted text #1] eski kayit\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0
+   ],
+   "captures": 2
+  },
+  {
+   "name": "grey_suggestion_in_box_is_not_unsent",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \u001b[2m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0
+   ],
+   "captures": 2
+  },
+  {
+   "name": "colored_typed_text_in_box_counts_as_unsent",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ \u001b[32m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ \u001b[32m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ \u001b[32m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ \u001b[32m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ \u001b[32m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ \u001b[32m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n",
+    "x\n────────────────────\n❯ \u001b[32m[claudeops degnekci - p1] Amac: hedef. Simdi su is\u001b[0m\n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "failed",
+   "raw": [
+    "\r",
+    " ",
+    "\r",
+    " ",
+    "\r"
+   ],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    0.3,
+    1.0,
+    0.3,
+    1.0
+   ],
+   "captures": 5
+  },
+  {
+   "name": "resend_when_nothing_arrived",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "x\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "captures": 7
+  },
+  {
+   "name": "resend_exhausted_fails",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "failed",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "captures": 13
+  },
+  {
+   "name": "ucli_unverified_skip",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "ucli",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "unverified",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [],
+   "captures": 1
+  },
+  {
+   "name": "first_send_fails",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [
+    false
+   ],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "failed",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [],
+   "captures": 1
+  },
+  {
+   "name": "resend_fails",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n",
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [
+    true,
+    false
+   ],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "failed",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0,
+    1.0,
+    1.0,
+    1.0
+   ],
+   "captures": 5
+  },
+  {
+   "name": "no_box_placeholder_in_tail_enters",
+   "caps": [
+    "konusma\n[Pasted text #1]",
+    "konusma\n[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun",
+   "res": "delivered",
+   "raw": [],
+   "sends": [
+    "[claudeops degnekci - p1] Amac: hedef. Simdi su isi yap lutfen cok onemli bir mesaj uzun uzun"
+   ],
+   "sleeps": [
+    1.0
+   ],
+   "captures": 2
+  },
+  {
+   "name": "empty_message_unverified",
+   "caps": [
+    "onceki konusma\n────────────────────\n❯ \n────────────────────\n  ? for shortcuts\n"
+   ],
+   "cli": "claude",
+   "send_oks": [],
+   "message": "   ",
+   "res": "unverified",
+   "raw": [],
+   "sends": [
+    "   "
+   ],
+   "sleeps": [],
+   "captures": 1
+  }
+ ]
+}

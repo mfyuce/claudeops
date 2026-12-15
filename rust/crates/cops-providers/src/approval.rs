@@ -255,6 +255,153 @@ pub fn recover(
     Ok(n)
 }
 
+/// `DECISIONS`.
+pub const DECISIONS: [&str; 4] = ["approve", "approve_session", "reject", "edit"];
+/// `MAX_EDITED_BYTES`: `json.dumps(edited_arguments)` (ensure_ascii) en çok bu kadar bayt.
+pub const MAX_EDITED_BYTES: usize = 64 * 1024;
+/// `MAX_NOTE_BYTES`: not UTF-8 olarak en çok bu kadar bayt.
+pub const MAX_NOTE_BYTES: usize = 4 * 1024;
+/// `set_result`ın kayda aldığı sonuç alanları ve dize sınırı (karakter).
+pub const RESULT_KEYS: [&str; 4] = ["answer", "error", "approval_id", "status"];
+pub const RESULT_STR_MAX: usize = 4096;
+
+/// `json.dumps(v)` (ensure_ascii=True) uzunluğu, bayt: ASCII dışı karakter `\uXXXX` (astral: iki kez) olur.
+pub fn dumps_ascii_len(value: &Py) -> usize {
+    value
+        .dumps()
+        .chars()
+        .map(|c| match c as u32 {
+            0..=0x7f => 1,
+            0x80..=0xffff => 6,
+            _ => 12,
+        })
+        .sum()
+}
+
+/// `answer`ın girdi denetimi (kart aramadan önceki adımlar); hata metni Python ile bayt bayt aynı. `edited` JSON `null`
+/// ise verilmemiş sayılır (Python `None`).
+pub fn check_answer(
+    approval_id: &str,
+    decision: &str,
+    edited: Option<&Py>,
+    note: &str,
+) -> Result<(), &'static str> {
+    let edited = edited.filter(|v| !matches!(v, Py::Null));
+    if !DECISIONS.contains(&decision) {
+        return Err("invalid decision");
+    }
+    if (decision == "edit") != edited.is_some() {
+        return Err("edited_arguments only with decision edit");
+    }
+    if let Some(e) = edited {
+        if !matches!(e, Py::Object(_)) {
+            return Err("edited_arguments must be an object");
+        }
+        if dumps_ascii_len(e) > MAX_EDITED_BYTES {
+            return Err("edited_arguments too large");
+        }
+    }
+    if note.len() > MAX_NOTE_BYTES {
+        return Err("note too large");
+    }
+    if !valid_approval_id(approval_id) {
+        return Err("invalid id");
+    }
+    Ok(())
+}
+
+/// `answer`ın yazdığı `answers/<id>.json` gövdesi.
+pub fn answer_body(approval_id: &str, decision: &str, edited: Option<&Py>, note: &str) -> Py {
+    let mut body = vec![
+        ("id".to_string(), Py::Str(approval_id.to_string())),
+        ("decision".to_string(), Py::Str(decision.to_string())),
+    ];
+    if let Some(e) = edited.filter(|v| !matches!(v, Py::Null)) {
+        body.push(("edited_arguments".into(), e.clone()));
+    }
+    if !note.is_empty() {
+        body.push(("note".into(), Py::Str(note.to_string())));
+    }
+    Py::Object(body)
+}
+
+/// `set_result`ın kısa sonucu: yalnız [`RESULT_KEYS`], dizeler 4096 karaktere kesilir; sıra girdinin sırası.
+pub fn result_view(result: &Py) -> Py {
+    let Py::Object(fields) = result else {
+        return Py::Object(Vec::new());
+    };
+    Py::Object(
+        fields
+            .iter()
+            .filter(|(k, _)| RESULT_KEYS.contains(&k.as_str()))
+            .map(|(k, v)| {
+                let v = match v {
+                    Py::Str(s) => Py::Str(s.chars().take(RESULT_STR_MAX).collect()),
+                    other => other.clone(),
+                };
+                (k.clone(), v)
+            })
+            .collect(),
+    )
+}
+
+/// `set_result`in belge adımı: `state`, `result`, `finished_at` (var olan alan yerinde güncellenir).
+pub fn apply_result(
+    index: &mut [(String, Py)],
+    run_key: &str,
+    state: &str,
+    result: &Py,
+    now: f64,
+) -> StateChange {
+    let Some((_, record)) = index.iter_mut().find(|(k, _)| k == run_key) else {
+        return StateChange::Missing;
+    };
+    let Py::Object(fields) = record else {
+        return StateChange::NotARecord;
+    };
+    set_field(fields, "state", Py::Str(state.to_string()));
+    set_field(fields, "result", result_view(result));
+    set_field(fields, "finished_at", Py::Float(now));
+    StateChange::Changed
+}
+
+/// `begin_resume`in belge adımı: kayıt `suspended` ise `resuming` olur ve kayıtlı argv döner (`str(a)`); değilse None.
+pub fn take_resume(index: &mut [(String, Py)], run_key: &str) -> Option<Vec<String>> {
+    let (_, record) = index.iter_mut().find(|(k, _)| k == run_key)?;
+    let Py::Object(fields) = record else {
+        return None;
+    };
+    if !fields
+        .iter()
+        .any(|(k, v)| k == "state" && v.as_str() == Some("suspended"))
+    {
+        return None;
+    }
+    let argv = match fields.iter().find(|(k, _)| k == "argv_resume") {
+        Some((_, Py::Array(a))) => a.iter().map(Py::py_str).collect(),
+        _ => Vec::new(),
+    };
+    set_field(fields, "state", Py::Str("resuming".into()));
+    Some(argv)
+}
+
+/// `list_runs` satırı (argv_resume SUNULMAZ); `pending` yalnız `suspended` kayıtta eklenir (çağıran doldurur).
+pub fn run_row(run_key: &str, record: &Py) -> Option<Py> {
+    if !matches!(record, Py::Object(_)) {
+        return None;
+    }
+    let field = |k: &str| record.get(k).cloned().unwrap_or(Py::Null);
+    Some(Py::Object(vec![
+        ("run_key".into(), Py::Str(run_key.to_string())),
+        ("cwd".into(), field("cwd")),
+        ("session".into(), field("session")),
+        ("owner".into(), field("owner")),
+        ("state".into(), field("state")),
+        ("created_at".into(), field("created_at")),
+        ("result".into(), field("result")),
+    ]))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -1,0 +1,6475 @@
+[
+ {
+  "action": {
+   "kind": "auto_answer",
+   "name": "p",
+   "payload": {
+    "answer": "a",
+    "question_id": "q2"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "answer",
+    "q2",
+    "a",
+    "motor"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "auto_answer gone",
+  "result": {
+   "error": "question gone",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "auto_answer",
+   "name": "p",
+   "payload": {
+    "answer": "a",
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "answer",
+    "q1",
+    "a",
+    "motor"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "auto_answer ok",
+  "result": {
+   "handover": false,
+   "id": "q1",
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [
+    "q1"
+   ],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "auto_answer",
+   "name": "p",
+   "payload": {
+    "answer": "a",
+    "handover": true,
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "answer",
+    "q1",
+    "a",
+    "motor"
+   ],
+   [
+    "delivered",
+    "q1"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "auto_answer handover",
+  "result": {
+   "handover": true,
+   "id": "q1",
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [
+    "q1"
+   ],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "close_negative_answer",
+   "name": "proj",
+   "payload": {
+    "held": "bekle",
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "add_question",
+    "proj",
+    "bekle",
+    "motor",
+    true
+   ],
+   [
+    "delivered",
+    "q1"
+   ],
+   [
+    "log",
+    "negative_answer_closed",
+    {
+     "id": "q1",
+     "project": "proj",
+     "to_brain": true
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "close_negative held",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "close_negative_answer",
+   "name": "proj",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "delivered",
+    "q1"
+   ],
+   [
+    "log",
+    "negative_answer_closed",
+    {
+     "id": "q1",
+     "project": "proj"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "close_negative plain",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "idea",
+   "name": "s",
+   "payload": {
+    "text": "fikir"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "add_idea",
+    "fikir",
+    "s"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "idea",
+  "result": {
+   "id": "i1",
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "set_phase",
+   "name": "p",
+   "payload": {
+    "phase": "paused"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "phase",
+    "p",
+    "paused"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "set_phase",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {
+    "age_min": 5,
+    "n": 1,
+    "project": "p",
+    "tokens": 10
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "send",
+    "s",
+    "[keepwarm] Yalnızca 'ok' yaz; başka hiçbir şey yapma, araç çağırma."
+   ],
+   [
+    "log",
+    "keepwarm",
+    {
+     "age_min": 5,
+     "n": 1,
+     "name": "s",
+     "ok": true,
+     "project": "p",
+     "text": null,
+     "tokens": 10
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm ok",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "keepwarm_skipped",
+    {
+     "name": "s",
+     "reason": "input_box_not_empty"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm typed",
+  "result": {
+   "error": "input box has unsent text",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": true,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm dialog",
+  "result": {
+   "error": "dialog",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": {
+    "error": "dialog",
+    "ok": false
+   },
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm no tmux",
+  "result": {
+   "error": "not a local running tmux session",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {
+    "text": "x"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "send",
+    "s",
+    "x"
+   ],
+   [
+    "log",
+    "keepwarm",
+    {
+     "age_min": null,
+     "n": null,
+     "name": "s",
+     "ok": false,
+     "project": null,
+     "text": "x",
+     "tokens": null
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm send fails",
+  "result": {
+   "error": "send failed s",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": false,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm denied",
+  "result": {
+   "error": "no",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": {
+    "error": "no",
+    "ok": false
+   },
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm remote",
+  "result": {
+   "error": "not a local running tmux session",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "ulak",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "keepwarm",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "keepwarm remote denied",
+  "result": {
+   "error": "host_down",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "ulak",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": {
+    "error": "host_down",
+    "ok": false
+   },
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "idle_nudge",
+   "name": "s",
+   "payload": {
+    "idle_secs": 9,
+    "n": 2,
+    "next": "x",
+    "project": "p",
+    "text": "a\n  b",
+    "threshold": 5
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "send",
+    "s",
+    "a b Yanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+   ],
+   [
+    "log",
+    "idle_nudge",
+    {
+     "idle_secs": 9,
+     "n": 2,
+     "name": "s",
+     "next": "x",
+     "ok": true,
+     "project": "p",
+     "threshold": 5
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "idle_nudge",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "idle_nudge",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [
+   [
+    "send",
+    "s",
+    "devam Reply language: English (including STEWARD-* lines, questions, summaries and reports; do not write in another language)."
+   ],
+   [
+    "log",
+    "idle_nudge",
+    {
+     "idle_secs": null,
+     "n": null,
+     "name": "s",
+     "next": null,
+     "ok": true,
+     "project": null,
+     "threshold": null
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "idle_nudge en",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "owner_todo_move",
+   "name": "s",
+   "payload": {
+    "text": "taşı"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "send",
+    "s",
+    "taşı Yanıt dili: Türkçe (STEWARD-* satırları, sorular, özetler ve raporlar dahil; başka dilde yazma)."
+   ],
+   [
+    "log",
+    "owner_todo_move",
+    {
+     "idle_secs": null,
+     "n": null,
+     "name": "s",
+     "next": null,
+     "ok": true,
+     "project": null,
+     "threshold": null
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "owner_todo_move",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "todo_triage",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "todo_triage_skipped",
+    {
+     "name": "s",
+     "reason": "input_box_not_empty"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "todo_triage typed",
+  "result": {
+   "error": "input box has unsent text",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": true,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "nudge",
+   "name": "s",
+   "payload": {
+    "n": 2
+   },
+   "reason": "why"
+  },
+  "calls": [
+   [
+    "send",
+    "s",
+    "devam"
+   ],
+   [
+    "log",
+    "api_nudge",
+    {
+     "n": 2,
+     "name": "s",
+     "ok": true,
+     "reason": "why"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "nudge",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "nudge",
+   "name": "degnekci",
+   "payload": {
+    "n": 1
+   },
+   "reason": "why"
+  },
+  "calls": [
+   [
+    "send",
+    "degnekci",
+    "devam"
+   ],
+   [
+    "log",
+    "api_nudge",
+    {
+     "n": 1,
+     "name": "degnekci",
+     "ok": true,
+     "reason": "why"
+    }
+   ],
+   [
+    "notify",
+    "[default] beyin API'ye ulaşamıyor (tur yarım kaldı); otomatik 'devam' deneniyor."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "nudge brain first",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "degnekci"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "nudge",
+   "name": "degnekci",
+   "payload": {
+    "n": 1
+   },
+   "reason": "why"
+  },
+  "calls": [
+   [
+    "send",
+    "degnekci",
+    "devam"
+   ],
+   [
+    "log",
+    "api_nudge",
+    {
+     "n": 1,
+     "name": "degnekci",
+     "ok": false,
+     "reason": "why"
+    }
+   ],
+   [
+    "notify",
+    "[default] steward brain cannot reach the API (tour cut); retrying with 'devam'."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "nudge brain first en fail",
+  "result": {
+   "error": "send failed",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": false,
+   "tmux": [
+    "degnekci"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "nudge",
+   "name": "s",
+   "payload": {
+    "confirm": true,
+    "n": 1,
+    "text": "bitti mi"
+   },
+   "reason": "why"
+  },
+  "calls": [
+   [
+    "send",
+    "s",
+    "bitti mi"
+   ],
+   [
+    "log",
+    "done_confirm_asked",
+    {
+     "n": 1,
+     "name": "s",
+     "ok": true,
+     "reason": "why"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "nudge confirm",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "nudge",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "api_nudge_skipped",
+    {
+     "name": "s",
+     "reason": "input_box_not_empty"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "nudge typed",
+  "result": {
+   "error": "input box has unsent text",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [
+    "s"
+   ],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": true,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "nudge",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "nudge not running",
+  "result": {
+   "error": "not running or not tmux-backed",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "api_outage",
+   "name": "s",
+   "payload": {
+    "names": [
+     "a",
+     "b"
+    ]
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "api_outage",
+    {
+     "name": "s",
+     "reason": ""
+    }
+   ],
+   [
+    "notify",
+    "API kesintisi: a, b aynı anda hata veriyor. Tek tek uyandırma yok; 10 dk'da bir tek oturumla yoklanır."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "api_outage",
+  "result": {
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "api_outage",
+   "name": "s",
+   "payload": {
+    "names": [
+     "a"
+    ]
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "api_outage",
+    {
+     "name": "s",
+     "reason": ""
+    }
+   ],
+   [
+    "notify",
+    "API outage: a are failing at once. No per-session nudges; probing one session every 10 min."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "api_outage en",
+  "result": {
+   "notified": false,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": false,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "api_recovered",
+   "name": "s",
+   "payload": {},
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "api_recovered",
+    {
+     "name": "s",
+     "reason": ""
+    }
+   ],
+   [
+    "notify",
+    "API düzeldi (s ilerledi); takılı oturumlar 4'lü gruplarla uyandırılıyor."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "api_recovered",
+  "result": {
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "api_giveup",
+   "name": "s",
+   "payload": {},
+   "reason": "r"
+  },
+  "calls": [
+   [
+    "log",
+    "api_giveup",
+    {
+     "name": "s",
+     "reason": "r"
+    }
+   ],
+   [
+    "notify",
+    "s: stuck on an API error; 3 nudges did not help. Giving up; over to you."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "api_giveup en",
+  "result": {
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "loop_break",
+   "name": "s",
+   "payload": {
+    "kind": "keepwarm",
+    "last_reason": "r",
+    "n": 3,
+    "pause_h": 2
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "loop_break",
+    {
+     "kind": "keepwarm",
+     "n": 3,
+     "name": "s",
+     "reason": "r"
+    }
+   ],
+   [
+    "notify",
+    "[default] döngü durduruldu: s için 'keepwarm' 3 kez yapıldı, oturumda değişiklik yok. 120 dk uygulanmayacak (yeni madde gelirse hemen yeniden denenir). Son gerekçe: r"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "loop_break h",
+  "result": {
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "loop_break",
+   "name": "s",
+   "payload": {
+    "kind": "idle_nudge",
+    "last_reason": "x",
+    "n": 4,
+    "pause_min": 30
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "log",
+    "loop_break",
+    {
+     "kind": "idle_nudge",
+     "n": 4,
+     "name": "s",
+     "reason": "x"
+    }
+   ],
+   [
+    "notify",
+    "[default] loop stopped: 'idle_nudge' on s ran 4 times with no change. Paused 30 min (a new item resumes at once). Last reason: x"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "loop_break min en",
+  "result": {
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "ho_halted",
+   "name": "s",
+   "payload": {
+    "phase": "paused",
+    "step": "s1"
+   },
+   "reason": "why"
+  },
+  "calls": [
+   [
+    "log",
+    "ho_halted",
+    {
+     "name": "s",
+     "phase": "paused",
+     "reason": "why",
+     "step": "s1"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "ho_halted",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "wait_notice",
+   "name": "s",
+   "payload": {
+    "minutes": 42
+   },
+   "reason": "izin kutusu"
+  },
+  "calls": [
+   [
+    "log",
+    "wait_notice",
+    {
+     "minutes": 42,
+     "name": "s",
+     "reason": "izin kutusu"
+    }
+   ],
+   [
+    "notify",
+    "[default] s: 42 dk'dır onay/girdi kutusunda bekliyor (izin kutusu). Oturum kapatılmıyor; terminalini açıp cevaplayın."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "wait_notice",
+  "result": {
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "wait_notice",
+   "name": "s",
+   "payload": {
+    "minutes": 7
+   },
+   "reason": "perm"
+  },
+  "calls": [
+   [
+    "log",
+    "wait_notice",
+    {
+     "minutes": 7,
+     "name": "s",
+     "reason": "perm"
+    }
+   ],
+   [
+    "notify",
+    "[default] s: waiting on a dialog for 7 min (perm). The session is not being closed; open its terminal and answer."
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "wait_notice en",
+  "result": {
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "handover_deferred",
+   "name": "s",
+   "payload": {
+    "handover_reason": "subagent"
+   },
+   "reason": "busy"
+  },
+  "calls": [
+   [
+    "log",
+    "handover_deferred",
+    {
+     "handover": "subagent",
+     "name": "s",
+     "reason": "busy"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "handover_deferred",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "lesson_ack",
+   "name": "s",
+   "payload": {
+    "text": "zzz"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "lesson_ack bad",
+  "result": {
+   "ok": true,
+   "skipped": "bad ack"
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "lesson_ack",
+   "name": "s",
+   "payload": {
+    "text": "[0123456789ab] done iyi"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "lesson_ack ok",
+  "result": {
+   "ok": true,
+   "skipped": "bad ack"
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "close_stale_answer",
+   "name": "p",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "delivered",
+    "q1"
+   ],
+   [
+    "log",
+    "stale_answer_closed",
+    {
+     "id": "q1",
+     "project": "p"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "close_stale plain",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "close_stale_answer",
+   "name": "p",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": "eski"
+  },
+  "calls": [
+   [
+    "preserve",
+    "q1"
+   ],
+   [
+    "undeliverable",
+    "q1",
+    "bayat blokaj kaydı; cevap TOBEDECIDED.md'ye yazıldı"
+   ],
+   [
+    "log",
+    "stale_answer_closed",
+    {
+     "id": "q1",
+     "project": "p",
+     "reason": "bayat blokaj kaydı; cevap TOBEDECIDED.md'ye yazıldı"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "close_stale reason",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "written",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": true,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "close_stale_answer",
+   "name": "p",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "preserve",
+    "q1"
+   ],
+   [
+    "undeliverable",
+    "q1",
+    "bayat blokaj kaydı; cevap yazılamadı (err)"
+   ],
+   [
+    "log",
+    "stale_answer_closed",
+    {
+     "id": "q1",
+     "project": "p",
+     "reason": "bayat blokaj kaydı; cevap yazılamadı (err)"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "close_stale failed",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "err",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": true,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "ask_user",
+   "name": "s",
+   "payload": {
+    "project": "p",
+    "text": "ne?"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "add_question_ex",
+    "p",
+    "ne?",
+    "s",
+    false,
+    ""
+   ],
+   [
+    "auto_detail",
+    "q9"
+   ],
+   [
+    "notify",
+    "[p] ne?\n→ py/cops steward answer q9 \"...\""
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "ask_user new",
+  "result": {
+   "id": "q9",
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "ask_user",
+   "name": "s",
+   "payload": {
+    "project": "p",
+    "text": "ne?"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "add_question_ex",
+    "p",
+    "ne?",
+    "s",
+    false,
+    ""
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "ask_user same",
+  "result": {
+   "id": "q9",
+   "merged": true,
+   "notified": false,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "same"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "ask_user",
+   "name": "s",
+   "payload": {
+    "text": "ne?"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "add_question_ex",
+    "s",
+    "ne?",
+    "s",
+    false,
+    ""
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "ask_user reasked",
+  "result": {
+   "id": "q9",
+   "notified": false,
+   "ok": true,
+   "reasked": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "answered",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "ask_user",
+   "name": "s",
+   "payload": {
+    "routine": true,
+    "text": "x"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "add_question_ex",
+    "s",
+    "x",
+    "s",
+    true,
+    ""
+   ],
+   [
+    "auto_detail",
+    "q9"
+   ],
+   [
+    "notify",
+    "[s] x\n→ py/cops steward answer q9 \"...\""
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "ask_user routine",
+  "result": {
+   "id": "q9",
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "ask_user",
+   "name": "s",
+   "payload": {
+    "routine": true,
+    "text": "x"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "add_question_ex",
+    "s",
+    "x",
+    "s",
+    true,
+    ""
+   ],
+   [
+    "auto_detail",
+    "q9"
+   ],
+   [
+    "notify",
+    "[s] x\n→ py/cops steward answer q9 \"...\""
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "ask_user routine fast",
+  "result": {
+   "id": "q9",
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": {
+    "fast": 1,
+    "ok": true
+   },
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "escalate_routine",
+   "name": "p",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "escalate",
+    "q1"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "escalate gone",
+  "result": {
+   "error": "not an open routine question",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "escalate_routine",
+   "name": "p",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "escalate",
+    "q1"
+   ],
+   [
+    "notify",
+    "[p] Beyin çözemedi: Takıldım: x\n→ py/cops steward answer q1 \"...\""
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "escalate blocked",
+  "result": {
+   "id": "q1",
+   "notified": true,
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": "Takıldım: x",
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Cevaba göre devam et.",
+    "q1",
+    [],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer ok",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "more_ids": [
+     "q2",
+     "qx"
+    ],
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Cevaba göre devam et. Cevap 1970-01-01 tarihli: o günden beri uygulandıysa yeniden yapma.",
+    "q1",
+    [
+     "q2"
+    ],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer stale+more",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 1.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    },
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q2",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Continue according to the answer. The answer dates from 1970-01-04: if it was already carried out since, do not redo it.",
+    "q1",
+    [],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "deliver_answer stale en",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 259200.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer gone",
+  "result": {
+   "error": "question gone",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Cevaba göre devam et.",
+    "q1",
+    [],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "preserve",
+    "q1"
+   ],
+   [
+    "undeliverable",
+    "q1",
+    "send failed; TOBEDECIDED.md'ye yazıldı"
+   ],
+   [
+    "log",
+    "answer_undeliverable",
+    {
+     "error": "send failed",
+     "id": "q1",
+     "session": "s"
+    }
+   ],
+   [
+    "notify",
+    "Cevabın s oturumuna İLETİLEMEDİ (send failed): [q1] evet"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer unknown proj fail",
+  "result": {
+   "error": "send failed",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "error": "send failed",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "written",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": [
+    "p"
+   ]
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Continue according to the answer.",
+    "q1",
+    [],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "preserve",
+    "q1"
+   ],
+   [
+    "undeliverable",
+    "q1",
+    "undeliverable"
+   ],
+   [
+    "log",
+    "answer_undeliverable",
+    {
+     "error": "",
+     "id": "q1",
+     "session": "s"
+    }
+   ],
+   [
+    "notify",
+    "Your answer could NOT be delivered to s (): [q1] evet"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "deliver_answer unknown proj fail en",
+  "result": {
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "x",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": [
+    "p"
+   ]
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Cevaba göre devam et.",
+    "q1",
+    [],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "log",
+    "answer_delivery_failing",
+    {
+     "error": "x",
+     "id": "q1",
+     "session": "s",
+     "tries": 3
+    }
+   ],
+   [
+    "notify",
+    "Cevap s oturumuna 3 denemedir İLETİLEMİYOR (x): [q1] evet"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer fail alert",
+  "result": {
+   "error": "x",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "error": "x",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    3,
+    true
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Cevaba göre devam et.",
+    "q1",
+    [],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer fail quiet",
+  "result": {
+   "error": "x",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "error": "x",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "directive",
+    "p",
+    "Cevaba göre devam et.",
+    "q1",
+    [],
+    false,
+    "answer",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer question_open",
+  "result": {
+   "code": "question_open",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "code": "question_open",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_answer",
+   "name": "s",
+   "payload": {
+    "question_id": "q1"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_answer remote denied",
+  "result": {
+   "error": "h",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "ulak",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": {
+    "error": "h",
+    "ok": false
+   },
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job gone",
+  "result": {
+   "error": "job gone",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job delivered",
+  "result": {
+   "ok": true,
+   "skipped": "already delivered"
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "delivered": true,
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "approval"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job stage mismatch",
+  "result": {
+   "ok": true,
+   "skipped": "already delivered"
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job unknown proj",
+  "result": {
+   "error": "not a steward project",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": [
+    "p"
+   ]
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "job:result",
+    "varaka#7"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job already sent",
+  "result": {
+   "ok": true,
+   "skipped": "already sent"
+  },
+  "setup": {
+   "already": true,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "job:result",
+    "varaka#7"
+   ],
+   [
+    "directive",
+    "p",
+    "[varaka iş kuyruğu] İş #7 (embed): BİTTİ.",
+    null,
+    [],
+    false,
+    "job",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "mark_after_send",
+    "job:result",
+    "varaka#7"
+   ],
+   [
+    "log",
+    "job_delivered",
+    {
+     "id": 7,
+     "project": "p",
+     "service": "varaka",
+     "session": "s",
+     "stage": "result"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job ok",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "job:result",
+    "varaka#7"
+   ],
+   [
+    "directive",
+    "p",
+    "[varaka job queue] Job #7 (embed): DONE.",
+    null,
+    [],
+    false,
+    "job",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "mark_after_send",
+    "job:result",
+    "varaka#7"
+   ],
+   [
+    "log",
+    "job_delivered",
+    {
+     "id": 7,
+     "project": "p",
+     "service": "varaka",
+     "session": "s",
+     "stage": "result"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "deliver_job ok en",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "job:result",
+    "varaka#7"
+   ],
+   [
+    "directive",
+    "p",
+    "[varaka iş kuyruğu] İş #7 (embed): BİTTİ.",
+    null,
+    [],
+    false,
+    "job",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "log",
+    "job_undeliverable",
+    {
+     "error": "e",
+     "id": 7,
+     "project": "p",
+     "service": "varaka"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job fail max",
+  "result": {
+   "error": "e",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 5,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "error": "e",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "job:result",
+    "varaka#7"
+   ],
+   [
+    "directive",
+    "p",
+    "[varaka iş kuyruğu] İş #7 (embed): BİTTİ.",
+    null,
+    [],
+    false,
+    "job",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job fail low",
+  "result": {
+   "error": "e",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 1,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "error": "e",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_job",
+   "name": "s",
+   "payload": {
+    "job_id": 7,
+    "service": "varaka",
+    "stage": "result"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "job:result",
+    "varaka#7"
+   ],
+   [
+    "directive",
+    "p",
+    "[varaka iş kuyruğu] İş #7 (embed): BİTTİ.",
+    null,
+    [],
+    false,
+    "job",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_job question_open",
+  "result": {
+   "code": "question_open",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 9,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "code": "question_open",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [
+    {
+     "file": "a.txt",
+     "id": 7,
+     "kind": "embed",
+     "project": "p",
+     "service": "varaka",
+     "state": "done"
+    }
+   ],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_lesson",
+   "name": "s",
+   "payload": {
+    "hashes": [
+     "a",
+     "b"
+    ],
+    "lines": [
+     "l1",
+     "l2"
+    ],
+    "project": "p"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "lesson",
+    "a,b"
+   ],
+   [
+    "directive",
+    "p",
+    "[reviewer dersleri] Reviewer aşağıdaki model/proje çiftlerinde ucli ile review'u bitiremedi. Her biri için: nedenini bul, TODO/TBD'ye yaz ve düzelt. Zaten işlenmiş dersi yeniden açma.\nHer ders işlenince yanıtının SONUNDA, satır başında ayrı satır olarak onayla: `STEWARD-LESSON: <id> <durum> [kısa not]`; durum: todo|tbd|fixed|no-action|duplicate (todo/tbd: TODO.md/TOBEDECIDED.md'ye yazdım, fixed: düzelttim, no-action: gerekçeyle işlem yok, duplicate: zaten işlenmiş).\n[a] l1\n[b] l2",
+    null,
+    [],
+    false,
+    "lesson",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "mark_after_send",
+    "lesson",
+    "a,b"
+   ],
+   [
+    "log",
+    "lesson_delivered",
+    {
+     "n": 2,
+     "project": "p",
+     "session": "s"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_lesson ok",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_lesson",
+   "name": "s",
+   "payload": {
+    "hashes": [
+     "a",
+     "b"
+    ],
+    "lines": [
+     "l1",
+     "l2"
+    ],
+    "project": "p"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "lesson",
+    "a,b"
+   ],
+   [
+    "directive",
+    "p",
+    "[reviewer dersleri] Reviewer aşağıdaki model/proje çiftlerinde ucli ile review'u bitiremedi. Her biri için: nedenini bul, TODO/TBD'ye yaz ve düzelt. Zaten işlenmiş dersi yeniden açma.\nHer ders işlenince yanıtının SONUNDA, satır başında ayrı satır olarak onayla: `STEWARD-LESSON: <id> <durum> [kısa not]`; durum: todo|tbd|fixed|no-action|duplicate (todo/tbd: TODO.md/TOBEDECIDED.md'ye yazdım, fixed: düzelttim, no-action: gerekçeyle işlem yok, duplicate: zaten işlenmiş).\n[b] l2",
+    null,
+    [],
+    false,
+    "lesson",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "mark_after_send",
+    "lesson",
+    "b"
+   ],
+   [
+    "log",
+    "lesson_delivered",
+    {
+     "n": 1,
+     "project": "p",
+     "session": "s"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_lesson partial",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [
+    "a"
+   ],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_lesson",
+   "name": "s",
+   "payload": {
+    "hashes": [
+     "a",
+     "b"
+    ],
+    "lines": [
+     "l1",
+     "l2"
+    ],
+    "project": "p"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "lesson",
+    "a,b"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_lesson all sent",
+  "result": {
+   "ok": true,
+   "skipped": "already sent"
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [
+    "a",
+    "b"
+   ],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_lesson",
+   "name": "s",
+   "payload": {
+    "hashes": [
+     "a"
+    ],
+    "lines": [
+     "l1"
+    ],
+    "project": "p"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "lesson",
+    "a"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_lesson already",
+  "result": {
+   "ok": true,
+   "skipped": "already sent"
+  },
+  "setup": {
+   "already": true,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_lesson",
+   "name": "s",
+   "payload": {
+    "hashes": [
+     "a"
+    ],
+    "lines": [
+     "l1"
+    ],
+    "project": "p"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "lesson",
+    "a"
+   ],
+   [
+    "directive",
+    "p",
+    "[reviewer dersleri] Reviewer aşağıdaki model/proje çiftlerinde ucli ile review'u bitiremedi. Her biri için: nedenini bul, TODO/TBD'ye yaz ve düzelt. Zaten işlenmiş dersi yeniden açma.\nHer ders işlenince yanıtının SONUNDA, satır başında ayrı satır olarak onayla: `STEWARD-LESSON: <id> <durum> [kısa not]`; durum: todo|tbd|fixed|no-action|duplicate (todo/tbd: TODO.md/TOBEDECIDED.md'ye yazdım, fixed: düzelttim, no-action: gerekçeyle işlem yok, duplicate: zaten işlenmiş).\n[a] l1",
+    null,
+    [],
+    false,
+    "lesson",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "lesson_failed",
+    [
+     "a"
+    ]
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_lesson fail",
+  "result": {
+   "error": "e",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "error": "e",
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_lesson",
+   "name": "s",
+   "payload": {
+    "hashes": [],
+    "lines": [],
+    "project": "p"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_lesson empty",
+  "result": {
+   "error": "not a steward project",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_findings",
+   "name": "s",
+   "payload": {
+    "project": "p",
+    "rows": [
+     {
+      "file": "a.py",
+      "id": "f1",
+      "line": 3,
+      "title": "T"
+     },
+     {
+      "id": "f2",
+      "title": "U"
+     },
+     {
+      "x": 1
+     }
+    ]
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "advance",
+    "f1,f2"
+   ],
+   [
+    "directive",
+    "p",
+    "[review bulguları] Sahibin onayladığı bulgular projenin TODO/TBD dosyasında `(review <kimlik>)` satırı olarak (işaretsiz) duruyor; dosya: a.py. Sırayla ele al:\n- f1 | ? | ? | T\n- f2 | ? | ? | U\n1) Bulguyu GÜNCEL koda karşı yeniden doğrula. Yanlışsa satırı `[x]` yap ve nedenini yaz (\"reddedildi: ...\"). 2) Gerçekse düzelt, testleri çalıştır, satırı `[x]` yap, DONE.md'ye tek satır ekle. 3) Commit, push ya da servis restart'ı YALNIZ bu projenin notunda (CLAUDE.md) açıkça izin varsa yap; yoksa yapma ve sahibine söyle. 4) Bu proje dışındaki hiçbir şeye dokunma.",
+    null,
+    [],
+    false,
+    "advance",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "mark_after_send",
+    "advance",
+    "f1,f2"
+   ],
+   [
+    "log",
+    "findings_advanced",
+    {
+     "ids": [
+      "f1",
+      "f2"
+     ],
+     "n": 2,
+     "project": "p",
+     "session": "s"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_findings ok",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_findings",
+   "name": "s",
+   "payload": {
+    "project": "p",
+    "rows": [
+     {
+      "id": "f1",
+      "title": "T"
+     }
+    ]
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "advance",
+    "f1"
+   ],
+   [
+    "directive",
+    "p",
+    "[review findings] The owner approved these findings; they are in the project's TODO/TBD as `(review <id>)` lines (unchecked). Work them one by one:\n- f1 | ? | ? | T\n1) Re-check the finding against the CURRENT code. If it is wrong, mark the line `[x]` and write why (\"rejected: ...\"). 2) If it is real, fix it, run the tests, mark the line `[x]` and add one line to DONE.md. 3) Commit, push or restart a service ONLY if this project's notes (CLAUDE.md) explicitly allow it; otherwise do not, and tell the owner. 4) Touch nothing outside this project.",
+    null,
+    [],
+    false,
+    "advance",
+    "s",
+    "",
+    "engine"
+   ],
+   [
+    "mark_after_send",
+    "advance",
+    "f1"
+   ],
+   [
+    "log",
+    "findings_advanced",
+    {
+     "ids": [
+      "f1"
+     ],
+     "n": 1,
+     "project": "p",
+     "session": "s"
+    }
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "en",
+   "sid": "default"
+  },
+  "name": "deliver_findings en",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_findings",
+   "name": "s",
+   "payload": {
+    "project": "p",
+    "rows": [
+     {
+      "id": "f1"
+     }
+    ]
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "advance",
+    "f1"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_findings already",
+  "result": {
+   "ok": true,
+   "skipped": "already sent"
+  },
+  "setup": {
+   "already": true,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_findings",
+   "name": "s",
+   "payload": {
+    "project": "p",
+    "rows": [
+     {
+      "id": "f1"
+     }
+    ]
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "already_sent",
+    "advance",
+    "f1"
+   ],
+   [
+    "directive",
+    "p",
+    "[review bulguları] Sahibin onayladığı bulgular projenin TODO/TBD dosyasında `(review <kimlik>)` satırı olarak (işaretsiz) duruyor. Sırayla ele al:\n- f1 | ? | ? | \n1) Bulguyu GÜNCEL koda karşı yeniden doğrula. Yanlışsa satırı `[x]` yap ve nedenini yaz (\"reddedildi: ...\"). 2) Gerçekse düzelt, testleri çalıştır, satırı `[x]` yap, DONE.md'ye tek satır ekle. 3) Commit, push ya da servis restart'ı YALNIZ bu projenin notunda (CLAUDE.md) açıkça izin varsa yap; yoksa yapma ve sahibine söyle. 4) Bu proje dışındaki hiçbir şeye dokunma.",
+    null,
+    [],
+    false,
+    "advance",
+    "s",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_findings fail",
+  "result": {
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": false
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "deliver_findings",
+   "name": "s",
+   "payload": {
+    "project": "p",
+    "rows": []
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "deliver_findings none",
+  "result": {
+   "error": "not a steward project",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "no_work_reopen",
+   "name": "p",
+   "payload": {
+    "project": "p",
+    "question_id": "q1",
+    "trigger": "todo"
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "state_save"
+   ],
+   [
+    "phase",
+    "p",
+    "planned"
+   ],
+   [
+    "log",
+    "no_work_reopen",
+    {
+     "name": "p",
+     "project": "p",
+     "trigger": "todo"
+    }
+   ],
+   [
+    "directive",
+    "p",
+    "",
+    "q1",
+    [],
+    true,
+    "no_work_reopen",
+    "",
+    "",
+    "engine"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "no_work_reopen",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [
+    {
+     "answer": "evet",
+     "answered_at": 0.0,
+     "delivered_at": 0.0,
+     "id": "q1",
+     "project": "p"
+    }
+   ],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "no_work_reopen",
+   "name": "p",
+   "payload": {
+    "trigger": "todo"
+   },
+   "reason": ""
+  },
+  "calls": [],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "no_work_reopen unknown",
+  "result": {
+   "error": "not a steward project",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": [
+    "p"
+   ]
+  }
+ },
+ {
+  "action": {
+   "kind": "tour",
+   "name": "degnekci",
+   "payload": {
+    "items": []
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "run_tour"
+   ],
+   [
+    "tour_fail_set",
+    0
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "tour ok reset",
+  "result": {
+   "ok": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 1,
+   "tour_res": null,
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "tour",
+   "name": "degnekci",
+   "payload": {
+    "items": []
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "run_tour"
+   ],
+   [
+    "tour_fail_set",
+    2
+   ],
+   [
+    "log",
+    "brain_unstick",
+    {
+     "error": "e",
+     "fails": 2
+    }
+   ],
+   [
+    "brain_restart"
+   ],
+   [
+    "tour_fail_set",
+    0
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "tour fail restart",
+  "result": {
+   "error": "e",
+   "ok": false,
+   "restarted": true
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": true,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 1,
+   "tour_res": {
+    "error": "e",
+    "ok": false
+   },
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "tour",
+   "name": "degnekci",
+   "payload": {
+    "items": []
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "run_tour"
+   ],
+   [
+    "tour_fail_set",
+    1
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "tour fail first",
+  "result": {
+   "error": "e",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": {
+    "error": "e",
+    "ok": false
+   },
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ },
+ {
+  "action": {
+   "kind": "tour",
+   "name": "degnekci",
+   "payload": {
+    "items": []
+   },
+   "reason": ""
+  },
+  "calls": [
+   [
+    "run_tour"
+   ]
+  ],
+  "cfg": {
+   "brain_name": "degnekci",
+   "lang": "tr",
+   "sid": "default"
+  },
+  "name": "tour waiting",
+  "result": {
+   "code": "waiting_for",
+   "ok": false
+  },
+  "setup": {
+   "already": false,
+   "ask_result": [
+    "open",
+    false,
+    "new"
+   ],
+   "attempts": 0,
+   "brain_ok": false,
+   "denied": null,
+   "dialog": null,
+   "directive_res": {
+    "ok": true
+   },
+   "escalate_text": null,
+   "fail_note": [
+    1,
+    false
+   ],
+   "fast": null,
+   "gate": null,
+   "host": "",
+   "jobs": [],
+   "kept": "",
+   "known_questions": [],
+   "lesson_wrote": true,
+   "lessons_sent": [],
+   "notify_ok": true,
+   "now": 1700000000.0,
+   "questions": [],
+   "remote_denied": null,
+   "send_ok": true,
+   "tmux": [],
+   "tour_fail": 0,
+   "tour_res": {
+    "code": "waiting_for",
+    "ok": false
+   },
+   "typed": false,
+   "undelivered": false,
+   "unknown_projects": []
+  }
+ }
+]

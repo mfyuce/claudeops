@@ -1,0 +1,1236 @@
+{
+ "seed": {
+  "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"new\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+ },
+ "cases": [
+  {
+   "name": "bad_kind",
+   "now": 1700000000.0,
+   "data": {
+    "id": "i1",
+    "kind": "x"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "kind must be todo or tbd"
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"new\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "bad_target",
+   "now": 1700000001.0,
+   "data": {
+    "id": "i1",
+    "kind": "todo",
+    "target": "z"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "target must be project or all"
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"new\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "unknown_id",
+   "now": 1700000002.0,
+   "data": {
+    "id": "nope",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "unknown idea id"
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"new\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "local_todo_new_heading",
+   "now": 1700000003.0,
+   "data": {
+    "id": "i1",
+    "kind": "todo"
+   },
+   "local": {
+    "TODO.md": "# TODO\n- [ ] eski\n"
+   },
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p1"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": "# TODO\n- [ ] eski\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i1) bir fikir metni\n",
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "local_todo_already",
+   "now": 1700000004.0,
+   "data": {
+    "id": "i1",
+    "kind": "todo"
+   },
+   "local": {
+    "TODO.md": "# TODO\n- [ ] (değnekçi fikri i1) var\n"
+   },
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [],
+    "already": [
+     "p1"
+    ],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": "# TODO\n- [ ] (değnekçi fikri i1) var\n",
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "local_tbd_missing_file_created",
+   "now": 1700000005.0,
+   "data": {
+    "id": "i3",
+    "kind": "tbd"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p1"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": "## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i3) sonekli\n"
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "local_existing_idea_heading",
+   "now": 1700000006.0,
+   "data": {
+    "id": "i3",
+    "kind": "todo"
+   },
+   "local": {
+    "TODO.md": "# T\n\n## Değnekçi fikirleri (2023-11-01)\n- [ ] (değnekçi fikri old) eski\n"
+   },
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p1"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": "# T\n\n## Değnekçi fikirleri (2023-11-01)\n- [ ] (değnekçi fikri old) eski\n- [ ] (değnekçi fikri i3) sonekli\n",
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "local_empty_file",
+   "now": 1700000007.0,
+   "data": {
+    "id": "i9",
+    "kind": "todo"
+   },
+   "local": {
+    "TODO.md": ""
+   },
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p1"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": "## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i9) yeni satir\n",
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "no_cwd_skipped",
+   "now": 1700000008.0,
+   "data": {
+    "id": "i6",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "no project directory found",
+    "skipped": [
+     "p4"
+    ]
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "missing_dir_skipped",
+   "now": 1700000009.0,
+   "data": {
+    "id": "i5",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "no project directory found",
+    "skipped": [
+     "p2"
+    ]
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "no_project",
+   "now": 1700000010.0,
+   "data": {
+    "id": "i4",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "idea has no steward project; choose target=all"
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "underived_name_no_project",
+   "now": 1700000011.0,
+   "data": {
+    "id": "i8",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "idea has no steward project; choose target=all"
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"new\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "remote_written",
+   "now": 1700000012.0,
+   "data": {
+    "id": "i2",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p3"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"new\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i2) uzak fikir\n"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "remote_already",
+   "now": 1700000013.0,
+   "data": {
+    "id": "i7",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n(değnekçi fikri i7)\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [],
+    "already": [
+     "p3"
+    ],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "remote_denied_problem",
+   "now": 1700000014.0,
+   "data": {
+    "id": "i2",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": false,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "no project directory found",
+    "skipped": [
+     "p3"
+    ],
+    "remote": {
+     "p3": "denied"
+    }
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "remote_conflict_problem",
+   "now": 1700000015.0,
+   "data": {
+    "id": "i2",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\nbaska\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "no project directory found",
+    "skipped": [
+     "p3"
+    ],
+    "remote": {
+     "p3": "remote_conflict"
+    }
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "remote_write_failed",
+   "now": 1700000016.0,
+   "data": {
+    "id": "i7",
+    "kind": "todo"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": false
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": false,
+    "error": "no project directory found",
+    "skipped": [
+     "p3"
+    ],
+    "remote": {
+     "p3": "write_failed"
+    }
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i7) uzak ikinci\n"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "brain_observe_would",
+   "now": 1700000017.0,
+   "data": {
+    "id": "i2",
+    "kind": "todo",
+    "actor": "brain"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "observe",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "dry": true,
+    "would": [
+     "p3"
+    ],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:37\", \"event\": \"would:idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"would\": [\"p3\"], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "human_observe_writes",
+   "now": 1700000018.0,
+   "data": {
+    "id": "i7",
+    "kind": "todo",
+    "actor": "human"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "observe",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p3"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000018.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:37\", \"event\": \"would:idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"would\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i7) uzak ikinci\n"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "brain_act_writes",
+   "now": 1700000019.0,
+   "data": {
+    "id": "i2",
+    "kind": "tbd",
+    "actor": "brain"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TOBEDECIDED.md": [
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": ""
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p3"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      },\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000019.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000018.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:37\", \"event\": \"would:idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"would\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:39\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TOBEDECIDED.md",
+      "content": "## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i2) uzak fikir\n"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "all_both",
+   "now": 1700000020.0,
+   "data": {
+    "id": "i7",
+    "kind": "todo",
+    "target": "all"
+   },
+   "local": {
+    "TODO.md": "# TODO\n"
+   },
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ],
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [
+     "p1",
+     "p3"
+    ],
+    "already": [],
+    "skipped": [
+     "p2",
+     "p4"
+    ]
+   },
+   "after": {
+    "TODO.md": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i7) uzak ikinci\n",
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      },\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000019.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000018.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"all\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\",\n          \"p3\"\n        ],\n        \"at\": 1700000020.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:37\", \"event\": \"would:idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"would\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:39\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"all\", \"written\": [\"p1\", \"p3\"], \"present\": [], \"skipped\": [\"p2\", \"p4\"]}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i7) uzak ikinci\n"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "all_would_and_local_present",
+   "now": 1700000021.0,
+   "data": {
+    "id": "i1",
+    "kind": "todo",
+    "target": "all",
+    "actor": "brain"
+   },
+   "local": {
+    "TODO.md": "(değnekçi fikri i1)\n"
+   },
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "observe",
+   "projects_json": null,
+   "res": {
+    "ok": true,
+    "written": [],
+    "already": [
+     "p1"
+    ],
+    "skipped": [
+     "p2",
+     "p4"
+    ],
+    "would": [
+     "p3"
+    ]
+   },
+   "after": {
+    "TODO.md": "(değnekçi fikri i1)\n",
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"all\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000021.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      },\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000019.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000018.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"all\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\",\n          \"p3\"\n        ],\n        \"at\": 1700000020.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:37\", \"event\": \"would:idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"would\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:39\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"all\", \"written\": [\"p1\", \"p3\"], \"present\": [], \"skipped\": [\"p2\", \"p4\"]}\n{\"ts\": \"2023-11-14T22:13:41\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"all\", \"written\": [], \"present\": [\"p1\"], \"skipped\": [\"p2\", \"p4\"]}\n",
+    "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "all_only_would",
+   "now": 1700000022.0,
+   "data": {
+    "id": "i4",
+    "kind": "todo",
+    "target": "all",
+    "actor": "brain"
+   },
+   "local": {},
+   "status": "fresh",
+   "gets": {
+    "/srv/p3/TODO.md": [
+     [
+      {
+       "ok": true,
+       "text": "# TODO\n"
+      },
+      200
+     ]
+    ]
+   },
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "observe",
+   "projects_json": "{\"p3\": {\"name\": \"p3\", \"phase\": \"planned\", \"kind\": \"\", \"goal\": \"\", \"priority\": 3, \"cadence_minutes\": 240, \"notes\": \"\", \"model\": \"\", \"effort\": \"\", \"last_visit\": 0.0, \"last_directive\": \"\", \"visits\": 0, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.0, \"host\": \"ulak_31\", \"review_where\": \"\", \"local_path\": \"\", \"only_task\": false}}",
+   "res": {
+    "ok": true,
+    "dry": true,
+    "would": [
+     "p3"
+    ],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": null,
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"all\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000021.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      },\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000019.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000018.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"all\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\",\n          \"p3\"\n        ],\n        \"at\": 1700000020.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:37\", \"event\": \"would:idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"would\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:39\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"all\", \"written\": [\"p1\", \"p3\"], \"present\": [], \"skipped\": [\"p2\", \"p4\"]}\n{\"ts\": \"2023-11-14T22:13:41\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"all\", \"written\": [], \"present\": [\"p1\"], \"skipped\": [\"p2\", \"p4\"]}\n{\"ts\": \"2023-11-14T22:13:42\", \"event\": \"would:idea_export\", \"id\": \"i4\", \"kind\": \"todo\", \"target\": \"all\", \"would\": [\"p3\"], \"skipped\": []}\n",
+    "projects.json": "{\"p3\": {\"name\": \"p3\", \"phase\": \"planned\", \"kind\": \"\", \"goal\": \"\", \"priority\": 3, \"cadence_minutes\": 240, \"notes\": \"\", \"model\": \"\", \"effort\": \"\", \"last_visit\": 0.0, \"last_directive\": \"\", \"visits\": 0, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.0, \"host\": \"ulak_31\", \"review_where\": \"\", \"local_path\": \"\", \"only_task\": false}}"
+   },
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     },
+     10.0
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "single_project_fallback",
+   "now": 1700000023.0,
+   "data": {
+    "id": "i4",
+    "kind": "todo"
+   },
+   "local": {
+    "TODO.md": "# TODO\n"
+   },
+   "status": "fresh",
+   "gets": {},
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "mode": "act",
+   "projects_json": "{\"p1\": {\"name\": \"p1\", \"phase\": \"planned\", \"kind\": \"\", \"goal\": \"\", \"priority\": 3, \"cadence_minutes\": 240, \"notes\": \"\", \"model\": \"\", \"effort\": \"\", \"last_visit\": 0.0, \"last_directive\": \"\", \"visits\": 0, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.0, \"host\": \"\", \"review_where\": \"\", \"local_path\": \"\", \"only_task\": false}}",
+   "res": {
+    "ok": true,
+    "written": [
+     "p1"
+    ],
+    "already": [],
+    "skipped": []
+   },
+   "after": {
+    "TODO.md": "# TODO\n\n## Değnekçi fikirleri (2023-11-14)\n- [ ] (değnekçi fikri i4) projesiz\n",
+    "TOBEDECIDED.md": null
+   },
+   "state": {
+    "ideas.json": "[\n  {\n    \"id\": \"i1\",\n    \"text\": \"bir  fikir\\nmetni\",\n    \"created_at\": 1.0,\n    \"status\": \"exported\",\n    \"project\": \"p1\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000003.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000004.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"all\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000021.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i2\",\n    \"text\": \"uzak fikir\",\n    \"created_at\": 2.0,\n    \"status\": \"exported\",\n    \"project\": \"p320261214\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000012.0\n      },\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000019.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i3\",\n    \"text\": \"sonekli\",\n    \"created_at\": 3.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214_2\",\n    \"exported\": [\n      {\n        \"kind\": \"tbd\",\n        \"target\": \"project\",\n        \"file\": \"TOBEDECIDED.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000005.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000006.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i4\",\n    \"text\": \"projesiz\",\n    \"created_at\": 4.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"zzz\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000023.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i5\",\n    \"text\": \"eksik klasor\",\n    \"created_at\": 5.0,\n    \"status\": \"new\",\n    \"project\": \"p2\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i6\",\n    \"text\": \"klasorsuz\",\n    \"created_at\": 6.0,\n    \"status\": \"new\",\n    \"project\": \"p4\",\n    \"source\": \"\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i7\",\n    \"text\": \"uzak ikinci\",\n    \"created_at\": 7.0,\n    \"status\": \"exported\",\n    \"project\": \"p3\",\n    \"source\": \"\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000013.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p3\"\n        ],\n        \"at\": 1700000018.0\n      },\n      {\n        \"kind\": \"todo\",\n        \"target\": \"all\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\",\n          \"p3\"\n        ],\n        \"at\": 1700000020.0\n      }\n    ],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i8\",\n    \"text\": \"tarihsiz ad\",\n    \"created_at\": 8.0,\n    \"status\": \"new\",\n    \"project\": \"\",\n    \"source\": \"p12023\",\n    \"exported\": [],\n    \"reason\": \"\"\n  },\n  {\n    \"id\": \"i9\",\n    \"text\": \"yeni satir\",\n    \"created_at\": 9.0,\n    \"status\": \"exported\",\n    \"project\": \"\",\n    \"source\": \"p120261214\\n\",\n    \"exported\": [\n      {\n        \"kind\": \"todo\",\n        \"target\": \"project\",\n        \"file\": \"TODO.md\",\n        \"projects\": [\n          \"p1\"\n        ],\n        \"at\": 1700000007.0\n      }\n    ],\n    \"reason\": \"\"\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:13:23\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p1\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:25\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:26\", \"event\": \"idea_export\", \"id\": \"i3\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"idea_export\", \"id\": \"i9\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:32\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:33\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [], \"present\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:37\", \"event\": \"would:idea_export\", \"id\": \"i2\", \"kind\": \"todo\", \"target\": \"project\", \"would\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:38\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:39\", \"event\": \"idea_export\", \"id\": \"i2\", \"kind\": \"tbd\", \"target\": \"project\", \"written\": [\"p3\"], \"present\": [], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"idea_export\", \"id\": \"i7\", \"kind\": \"todo\", \"target\": \"all\", \"written\": [\"p1\", \"p3\"], \"present\": [], \"skipped\": [\"p2\", \"p4\"]}\n{\"ts\": \"2023-11-14T22:13:41\", \"event\": \"idea_export\", \"id\": \"i1\", \"kind\": \"todo\", \"target\": \"all\", \"written\": [], \"present\": [\"p1\"], \"skipped\": [\"p2\", \"p4\"]}\n{\"ts\": \"2023-11-14T22:13:42\", \"event\": \"would:idea_export\", \"id\": \"i4\", \"kind\": \"todo\", \"target\": \"all\", \"would\": [\"p3\"], \"skipped\": []}\n{\"ts\": \"2023-11-14T22:13:43\", \"event\": \"idea_export\", \"id\": \"i4\", \"kind\": \"todo\", \"target\": \"project\", \"written\": [\"p1\"], \"present\": [], \"skipped\": []}\n",
+    "projects.json": "{\"p1\": {\"name\": \"p1\", \"phase\": \"planned\", \"kind\": \"\", \"goal\": \"\", \"priority\": 3, \"cadence_minutes\": 240, \"notes\": \"\", \"model\": \"\", \"effort\": \"\", \"last_visit\": 0.0, \"last_directive\": \"\", \"visits\": 0, \"created_at\": 1700000000.0, \"updated_at\": 1700000000.0, \"host\": \"\", \"review_where\": \"\", \"local_path\": \"\", \"only_task\": false}}"
+   },
+   "gets_log": [],
+   "posts_log": []
+  }
+ ]
+}

@@ -114,6 +114,43 @@ impl LiveFacts {
         out
     }
 
+    /// py `_idle_confirmed_of(now)(name)`: yerel claude oturumunun KENDİ süreç kaydı `idle`, kendi transkriptinde
+    /// `MANUAL_HOLD_ASK_SECONDS`ten eski sahip girdisi var ve açık diyalog yok. Bilinmeyen = `false`.
+    pub fn idle_confirmed(&self, name: &str, now: f64) -> bool {
+        let scan = find_sessions(&self.cfg, CpuMode::Skip);
+        let Some(s) = scan.sessions.iter().find(|s| s.name == name) else {
+            return false;
+        };
+        if s.cli != "claude" {
+            return false;
+        }
+        let live = self.live(now);
+        let Some(current) = live
+            .session_file_sid(i64::from(s.pid))
+            .filter(|c| !c.is_empty())
+        else {
+            return false;
+        };
+        if live.session_record_status(Some(&current)).as_deref() != Some("idle") {
+            return false;
+        }
+        let mut convs: Vec<String> = vec![current.clone()];
+        if let Some(x) = s.sid.as_deref().filter(|x| !x.is_empty() && *x != current) {
+            convs.push(x.to_string());
+        }
+        let mut last = 0.0_f64;
+        for conv in &convs {
+            let path = live.jsonl_path_for(&s.cwd, Some(conv));
+            let lines = live.tail_lines(path.as_deref());
+            let (open, at) = facts::dialog_state(lines.iter().map(String::as_str));
+            if open || (*conv == current && at <= 0.0) {
+                return false;
+            }
+            last = last.max(at);
+        }
+        now - last >= cops_steward_core::consts_gen::MANUAL_HOLD_ASK_SECONDS as f64
+    }
+
     #[allow(clippy::field_reassign_with_default)]
     fn one(&self, s: &Session, now: f64) -> LocalFacts {
         let live = self.live(now);
@@ -170,5 +207,57 @@ impl LiveFacts {
             f.cache_ttl = facts::ucli_cache_ttl(&argv, self.settings.ucli_cost_config().cache_ttl);
         }
         f
+    }
+}
+
+impl crate::localsess::Local for LiveFacts {
+    fn session(&mut self, name: &str) -> Option<crate::localsess::LocalSess> {
+        find_sessions(&self.cfg, CpuMode::Skip)
+            .sessions
+            .into_iter()
+            .find(|s| s.name == name)
+            .map(|s| crate::localsess::LocalSess {
+                name: s.name,
+                cli: s.cli,
+                cwd: s.cwd,
+                sid: s.sid,
+                pid: s.pid,
+            })
+    }
+    fn tmux_backed(&mut self, pid: u32) -> bool {
+        self.tmux.is_tmux_backed(pid)
+    }
+    fn pane_ansi(&mut self, name: &str) -> Option<String> {
+        self.tmux.snapshot(name).ok().map(|s| s.text)
+    }
+    fn capture_plain(&mut self, name: &str) -> Option<String> {
+        self.tmux.capture_plain(name, 2000).ok()
+    }
+    fn capture_ansi(&mut self, name: &str) -> Option<String> {
+        self.tmux.capture(name, 2000).ok()
+    }
+    fn send_raw(&mut self, name: &str, data: &str) -> bool {
+        self.tmux
+            .send_raw(name, data, cops_tmux::MaskGuard::RefuseMasked)
+            .is_ok()
+    }
+    fn send_text(&mut self, name: &str, text: &str, settle_secs: f64) -> bool {
+        self.tmux
+            .send_text(
+                name,
+                text,
+                std::time::Duration::from_secs_f64(settle_secs),
+                cops_tmux::MaskGuard::RefuseMasked,
+            )
+            .is_ok()
+    }
+    fn open_dialog_reason(&mut self, s: &crate::localsess::LocalSess) -> String {
+        cops_procscan::owner_dialog::open_dialog_reason(
+            &self.cfg,
+            &s.cli,
+            &s.cwd,
+            s.sid.as_deref(),
+            s.pid,
+        )
     }
 }

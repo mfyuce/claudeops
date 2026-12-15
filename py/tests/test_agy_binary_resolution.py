@@ -1,6 +1,7 @@
 """agy provider: ikili yolu çözülmüş (Ayarlar override) ve kabuk için alıntılı kullanılır (stdlib unittest)."""
 import os
 import sys
+import time
 import unittest
 from unittest import mock
 
@@ -26,6 +27,11 @@ class AgyBinaryTest(unittest.TestCase):
         p._cache_ts = 0.0
         with mock.patch.object(agy_provider, "resolved_binary", lambda n: "/opt/agy"), \
              mock.patch.object(agy_provider, "_run_grouped", run):
+            p.model_choices()               # çekim arka planda (14 Ara): dolmasını bekle
+            for _ in range(100):
+                if p._cache_models:
+                    break
+                time.sleep(0.02)
             self.assertIn("m1", p.model_choices())
         self.assertEqual(seen, [["/opt/agy", "models"]])
 

@@ -1,0 +1,6450 @@
+{
+"now": 1797000000.5,
+"sk": "sk-VERIFY-",
+"cfg": {
+"review_codex_effort": "low",
+"review_agy_jail": true
+},
+"vectors": [
+{
+"name": "claude üç karar",
+"in": {
+"name": "claude üç karar",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified kodda var\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 refuted koda aykırı\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 unclear emin değilim\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "kodda var",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "d51457f4cdb5fa26f62a128a62ef06f37ac74a0e"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "refuted",
+"verdict": "koda aykırı",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "d51457f4cdb5fa26f62a128a62ef06f37ac74a0e"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "unclear",
+"verdict": "emin değilim",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "d51457f4cdb5fa26f62a128a62ef06f37ac74a0e"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude iki karar biri eksik",
+"in": {
+"name": "claude iki karar biri eksik",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified kodda var\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 refuted yok\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "kodda var",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "4a59deb65a074e58a510cf672711fd0977e60836"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "refuted",
+"verdict": "yok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "4a59deb65a074e58a510cf672711fd0977e60836"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude karar yok",
+"in": {
+"name": "claude karar yok",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "bir şey demedim\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude rc1",
+"in": {
+"name": "claude rc1",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "",
+"stderr": "çöktü",
+"rc": 1
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude rc1 yarım karar satırı",
+"in": {
+"name": "claude rc1 yarım karar satırı",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "STEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified x\n",
+"rc": 3
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude zaman aşımı",
+"in": {
+"name": "claude zaman aşımı",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"sleep": 30
+}
+},
+"action": "run",
+"timeout": 1.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude ikili yok",
+"in": {
+"name": "claude ikili yok",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": true,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_self_verify_failed",
+{
+"project": "proj",
+"error": "FileNotFoundError(2, 'No such file or directory')"
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude deneme sayacı dolar",
+"in": {
+"name": "claude deneme sayacı dolar",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {
+"0": 2,
+"1": 2
+},
+"states": {},
+"fake": {
+"default": {
+"stdout": "karar yok\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_tries": 2
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_tries": 2
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "unclear",
+"verdict": "otomatik doğrulama 3 denemede sonuç vermedi: kararsız/eksik çıktı",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_tries": 3,
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": ""
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "unclear",
+"verdict": "otomatik doğrulama 3 denemede sonuç vermedi: kararsız/eksik çıktı",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_tries": 3,
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": ""
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude deneme sayacı dolar uzun neden",
+"in": {
+"name": "claude deneme sayacı dolar uzun neden",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {
+"0": 2
+},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 verified tamam\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_tries": 2
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "unclear",
+"verdict": "otomatik doğrulama 3 denemede sonuç vermedi: kararsız/eksik çıktı",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_tries": 3,
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": ""
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "verified",
+"verdict": "tamam",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "999ad5d0a96737503bda8ca8c78af0c8a9eb7bf7"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude aynı model doğruladı",
+"in": {
+"name": "claude aynı model doğruladı",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/claude/claude-sonnet-5-5/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1 verified var\nSTEWARD-REVIEW-VERDICT: proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2 refuted yok\nSTEWARD-REVIEW-VERDICT: proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3 verified var\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/claude/claude-sonnet-5-5/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/claude/claude-sonnet-5-5/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/claude/claude-sonnet-5-5/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/claude/claude-sonnet-5-5/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "var [aynı model doğruladı]",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "8a83462b8fc7bf7669626b5821b4f8abff147df0",
+"same_model": true
+},
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/claude/claude-sonnet-5-5/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "refuted",
+"verdict": "yok [aynı model doğruladı]",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "8a83462b8fc7bf7669626b5821b4f8abff147df0",
+"same_model": true
+},
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/claude/claude-sonnet-5-5/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "verified",
+"verdict": "var [aynı model doğruladı]",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "8a83462b8fc7bf7669626b5821b4f8abff147df0",
+"same_model": true
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-1",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-2",
+"proj:projclaudeclaudesonnet55default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude bilinmeyen kimlik ve uzun gerekçe",
+"in": {
+"name": "claude bilinmeyen kimlik ve uzun gerekçe",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "STEWARD-REVIEW-VERDICT: f_yok_000000000000 verified x\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 bilinmez z\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "uuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuuu",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "db550b52fc276667b2607f931f29896ddce2c154"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude kod bloğu içi karar sayılmaz",
+"in": {
+"name": "claude kod bloğu içi karar sayılmaz",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "```\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified blok içi\n```\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 refuted gerçek\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "refuted",
+"verdict": "gerçek",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "491285a77af4268853b0de17c34246ff76966d53"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude ingilizce istem ve effort",
+"in": {
+"name": "claude ingilizce istem ve effort",
+"provider": "claude",
+"model": "",
+"lang": "en",
+"effort": "high",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 verified ok\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"An independent code review reported the findings below. Check EACH one against the CURRENT code in this directory (read-only: Read/Grep/Glob). Do not edit anything. A finding is `verified` when the code really shows it, `refuted` when the code contradicts it, `unclear` when you cannot tell.\nFindings (id | severity | location | title):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nAt the END write one line per finding, at the very start of the line (not inside a code block or quote):\nSTEWARD-REVIEW-VERDICT: <id> verified|refuted|unclear <one-sentence reason>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"high",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "f92fe12bcb35dcdb5f0ca6a514f6e291d50b929b"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "f92fe12bcb35dcdb5f0ca6a514f6e291d50b929b"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "f92fe12bcb35dcdb5f0ca6a514f6e291d50b929b"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "claude kimliksiz bulgu durumu",
+"in": {
+"name": "claude kimliksiz bulgu durumu",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {
+"1": "approved"
+},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 verified ok\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "approved",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "e60ac99bf5e41fdc6030cdfc5100728dcddd4b5f"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "approved",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "e60ac99bf5e41fdc6030cdfc5100728dcddd4b5f"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "hiçbiri doğrulanabilir değil",
+"in": {
+"name": "hiçbiri doğrulanabilir değil",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {
+"0": "approved",
+"1": "rejected",
+"2": "exported"
+},
+"fake": {},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "approved",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "rejected",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "exported",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": false,
+"code": null,
+"error": "no findings to verify",
+"project": null,
+"session": null,
+"findings": null
+},
+"ret2": null,
+"n": null,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "approved",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "rejected",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "exported",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"events": [],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "codex doğrulayıcı",
+"in": {
+"name": "codex doğrulayıcı",
+"provider": "codex",
+"model": "gpt-5.5",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 refuted no\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 verified ok\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "codex",
+"argv": [
+"exec",
+"-s",
+"read-only",
+"--skip-git-repo-check",
+"-C",
+"@ROOT@/proj",
+"-m",
+"gpt-5.5",
+"-c",
+"model_reasoning_effort=low",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "d754b64547218ec7f2d8b34f7e846d1764c893d4"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "refuted",
+"verdict": "no",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "d754b64547218ec7f2d8b34f7e846d1764c893d4"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "d754b64547218ec7f2d8b34f7e846d1764c893d4"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "codex/gpt-5.5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "evren doğrulayıcı",
+"in": {
+"name": "evren doğrulayıcı",
+"provider": "evren",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 unclear belki\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 refuted yok\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "ucli",
+"argv": [
+"--root",
+"@ROOT@/proj",
+"chat",
+"--model",
+"glm-5.3",
+"--endpoint",
+"http://evren.test/v1",
+"--api-key-env",
+"UCLI_API_KEY",
+"--max-steps",
+"200",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ",
+"UCLI_API_KEY"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {
+"UCLI_API_KEY": 34
+},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok [aynı model doğruladı]",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "aa38e96a6e1badf846b0d3ef49af5b18d0068fc6",
+"same_model": true
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "unclear",
+"verdict": "belki [aynı model doğruladı]",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "aa38e96a6e1badf846b0d3ef49af5b18d0068fc6",
+"same_model": true
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "refuted",
+"verdict": "yok [aynı model doğruladı]",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "aa38e96a6e1badf846b0d3ef49af5b18d0068fc6",
+"same_model": true
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "evren/glm-5.3"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "evren anahtar yok",
+"in": {
+"name": "evren anahtar yok",
+"provider": "evren",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": false,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "evren/glm-5.3"
+}
+],
+[
+"review_self_verify_failed",
+{
+"project": "proj",
+"error": "RuntimeError('Evren API anahtarı yok')"
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "evren meşgul",
+"in": {
+"name": "evren meşgul",
+"provider": "evren",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [
+"proj2|evren/m1"
+],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": false,
+"code": "verifier_busy",
+"error": "an Evren review is running (Evren runs one job at a time)",
+"project": null,
+"session": null,
+"findings": null
+},
+"ret2": null,
+"n": null,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"events": [],
+"leaks": [],
+"jobs": [
+"proj2|evren/m1"
+],
+"agy_home": []
+}
+},
+{
+"name": "agy doğrulayıcı",
+"in": {
+"name": "agy doğrulayıcı",
+"provider": "agy",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 refuted no\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "agy",
+"argv": [
+"--print=Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"gemini-3-pro-high",
+"--effort",
+"high",
+"--mode",
+"plan"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMPDIR",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/state/steward/agy_home_@SLOT@",
+"TMPDIR": "@ROOT@/state/steward/agy_home_@SLOT@/tmp"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "938f57a6fc8705a1d78078c5f26b01d4b69f0146"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "938f57a6fc8705a1d78078c5f26b01d4b69f0146"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "refuted",
+"verdict": "no",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "938f57a6fc8705a1d78078c5f26b01d4b69f0146"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "agy/gemini-3-pro-high"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": [
+"agy_home_@SLOT@"
+]
+}
+},
+{
+"name": "agy izin kapalı",
+"in": {
+"name": "agy izin kapalı",
+"provider": "agy",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"stdout": "Düşünüyorum.\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-2 verified ok\nSTEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-3 refuted no\n"
+}
+},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "off",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": null,
+"calls": [
+{
+"bin": "agy",
+"argv": [
+"--print=Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"gemini-3-pro-high",
+"--effort",
+"high",
+"--mode",
+"plan"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "938f57a6fc8705a1d78078c5f26b01d4b69f0146"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "938f57a6fc8705a1d78078c5f26b01d4b69f0146"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "refuted",
+"verdict": "no",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "938f57a6fc8705a1d78078c5f26b01d4b69f0146"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "agy/gemini-3-pro-high"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "doğrulayıcı modeli yok",
+"in": {
+"name": "doğrulayıcı modeli yok",
+"provider": "codex",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": false,
+"code": "verifier_busy",
+"error": "no verifier model for codex (set review_verify_model)",
+"project": null,
+"session": null,
+"findings": null
+},
+"ret2": null,
+"n": null,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"events": [],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "klasör yok",
+"in": {
+"name": "klasör yok",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": true,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": false,
+"code": "no_cwd",
+"error": "project 'proj' has no local folder to verify against",
+"project": null,
+"session": null,
+"findings": null
+},
+"ret2": null,
+"n": null,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"events": [],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "satır yok",
+"in": {
+"name": "satır yok",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "run",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": 0,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": false,
+"code": null,
+"error": "no findings to verify",
+"project": null,
+"session": null,
+"findings": null
+},
+"ret2": null,
+"n": null,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"events": [],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "proje başına tek canlı doğrulama",
+"in": {
+"name": "proje başına tek canlı doğrulama",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"sleep": 1.5,
+"stdout": "STEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\n"
+}
+},
+"action": "twice",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": null,
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": {
+"ok": false,
+"code": "already_running",
+"error": "a verification for 'proj' is already running",
+"project": null,
+"session": null,
+"findings": null
+},
+"n": null,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "27a4c25786347b403b26fb19c0c6eb2a5cde385f"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "açılışta kurtarma",
+"in": {
+"name": "açılışta kurtarma",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "recover",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": "stuck",
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+},
+"f_000000000000": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 0",
+"state": "verify_sent",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 0,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000001": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 1",
+"state": "verify_sent",
+"verify_session": "remote",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 0,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000002": {
+"project": "proj3",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 2",
+"state": "verify_sent",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"py": {
+"ret": null,
+"ret2": null,
+"n": 3,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+},
+"f_000000000000": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 0",
+"state": "new",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000001": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 1",
+"state": "new",
+"verify_session": "remote",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000002": {
+"project": "proj3",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 2",
+"state": "new",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 2,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"events": [],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "açılışta kurtarma deneme dolar",
+"in": {
+"name": "açılışta kurtarma deneme dolar",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {},
+"action": "recover",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": "stuck_full",
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+},
+"f_000000000000": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 0",
+"state": "verify_sent",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 2,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000001": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 1",
+"state": "verify_sent",
+"verify_session": "remote",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 0,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000002": {
+"project": "proj3",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 2",
+"state": "verify_sent",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"py": {
+"ret": null,
+"ret2": null,
+"n": 3,
+"calls": [],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+},
+"f_000000000000": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 0",
+"state": "unclear",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 3,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"verdict": "otomatik doğrulama 3 denemede sonuç vermedi: yeniden başlatma",
+"verdict_at": 0
+},
+"f_000000000001": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 1",
+"state": "new",
+"verify_session": "remote",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000002": {
+"project": "proj3",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 2",
+"state": "new",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 2,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"events": [],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+},
+{
+"name": "açılışta kurtarma canlı iş parçacığı korunur",
+"in": {
+"name": "açılışta kurtarma canlı iş parçacığı korunur",
+"provider": "claude",
+"model": "",
+"lang": "tr",
+"effort": "",
+"review_file": "reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"tries": {},
+"states": {},
+"fake": {
+"default": {
+"sleep": 1.5,
+"stdout": "STEWARD-REVIEW-VERDICT: proj:projevrenglm53default2026121114400020261211144000md:R-1 verified ok\n"
+}
+},
+"action": "recover_live",
+"timeout": 900.0,
+"cwd_missing": false,
+"keys": true,
+"no_bin": false,
+"codex_models": "",
+"evren_models": "glm-5.3",
+"agy_models": "gemini-3-pro-high",
+"rows_n": null,
+"seed": "stuck",
+"jobs": [],
+"agy_allow": "",
+"ids": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2",
+"proj:projevrenglm53default2026121114400020261211144000md:R-3"
+]
+},
+"pre": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278"
+},
+"f_000000000000": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 0",
+"state": "verify_sent",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 0,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000001": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 1",
+"state": "verify_sent",
+"verify_session": "remote",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 0,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000002": {
+"project": "proj3",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 2",
+"state": "verify_sent",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"py": {
+"ret": {
+"ok": true,
+"code": null,
+"error": null,
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+]
+},
+"ret2": null,
+"n": 3,
+"calls": [
+{
+"bin": "claude",
+"argv": [
+"-p",
+"Bağımsız bir kod incelemesi aşağıdaki bulguları raporladı. HER birini bu klasördeki GÜNCEL koda karşı kontrol et (salt okunur: Read/Grep/Glob). Hiçbir şeyi değiştirme. Kod bulguyu gerçekten gösteriyorsa `verified`, koda aykırıysa `refuted`, karar veremiyorsan `unclear`.\nBulgular (kimlik | önem | yer | başlık):\n- proj:projevrenglm53default2026121114400020261211144000md:R-3 | P1 | c.py:9 | Üçüncü bulgu\n- proj:projevrenglm53default2026121114400020261211144000md:R-1 | P2 | a.py:3 | Başlık bir\n- proj:projevrenglm53default2026121114400020261211144000md:R-2 | P3 | b.py | İkinci bulgu\nSONUNDA her bulgu için ayrı bir satır yaz, satırın EN BAŞINDA (kod bloğu ya da alıntı içinde değil):\nSTEWARD-REVIEW-VERDICT: <kimlik> verified|refuted|unclear <tek cümlelik gerekçe>",
+"--model",
+"claude-sonnet-5-5",
+"--effort",
+"low",
+"--tools",
+"default",
+"--permission-mode",
+"dontAsk",
+"--settings",
+"{\"claudeMdExcludes\": [\"**/CLAUDE.md\"], \"autoMemoryEnabled\": false}",
+"--allowedTools",
+"Read",
+"Grep",
+"Glob",
+"Bash(ls:*)",
+"Bash(wc:*)",
+"Bash(head:*)",
+"--disallowedTools",
+"Read(**/CLAUDE.md)",
+"Read(**/.env*)",
+"Read(**/*token*)",
+"Read(**/*credential*)",
+"Read(**/*.pem)",
+"Read(**/settings*.json)",
+"Bash(*CLAUDE.md*)",
+"Bash(*.env**)",
+"Bash(**token**)",
+"Bash(**credential**)",
+"Bash(**.pem*)",
+"Bash(*settings*.json*)",
+"Edit",
+"Write",
+"NotebookEdit"
+],
+"env": [
+"DISABLE_AUTOUPDATER",
+"HOME",
+"LANG",
+"PATH",
+"TMUX_TMPDIR",
+"TZ"
+],
+"vals": {
+"DISABLE_AUTOUPDATER": "1",
+"HOME": "@ROOT@/home"
+},
+"keylen": {},
+"cwd": "@ROOT@/proj"
+}
+],
+"findings": {
+"proj:projevrenglm53default2026121114400020261211144000md:R-1": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-1",
+"severity": "P2",
+"title": "Başlık bir",
+"where": "a.py:3",
+"body": "Gövde metni var.",
+"state": "verified",
+"verdict": "ok",
+"verdict_at": 0,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "acb6e45a07d42942",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verdict_session": "self",
+"verdict_src": "27a4c25786347b403b26fb19c0c6eb2a5cde385f"
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-2": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-2",
+"severity": "P3",
+"title": "İkinci bulgu",
+"where": "b.py",
+"body": "İkinci gövde ğüşiöç.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "aa5d03a941cdcd29",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"proj:projevrenglm53default2026121114400020261211144000md:R-3": {
+"project": "proj",
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md",
+"ref": "R-3",
+"severity": "P1",
+"title": "Üçüncü bulgu",
+"where": "c.py:9",
+"body": "Üçüncü gövde.",
+"state": "new",
+"verdict": "",
+"verdict_at": null,
+"decided_by": "",
+"decided_at": null,
+"exported_to": "",
+"created_at": 0,
+"key": "f4bfc588ba05b278",
+"verify_sent_at": 0,
+"verify_session": "self",
+"verify_baseline": "",
+"verify_tries": 1
+},
+"f_000000000000": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 0",
+"state": "new",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000001": {
+"project": "proj2",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 1",
+"state": "new",
+"verify_session": "remote",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 1,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+},
+"f_000000000002": {
+"project": "proj3",
+"ref": "R-9",
+"severity": "P3",
+"where": "z.py",
+"title": "takılı 2",
+"state": "new",
+"verify_session": "self",
+"verify_sent_at": 0,
+"verify_baseline": "",
+"verify_tries": 2,
+"review_file": "@ROOT@/state/steward/reviews/proj/evren/glm-5.3/default/20261211144000/20261211144000.md"
+}
+},
+"events": [
+[
+"review_verify",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-3",
+"proj:projevrenglm53default2026121114400020261211144000md:R-1",
+"proj:projevrenglm53default2026121114400020261211144000md:R-2"
+],
+"source": "self",
+"verifier": "claude/claude-sonnet-5-5"
+}
+],
+[
+"review_verdicts",
+{
+"project": "proj",
+"session": "self",
+"findings": [
+"proj:projevrenglm53default2026121114400020261211144000md:R-1"
+]
+}
+]
+],
+"leaks": [],
+"jobs": [],
+"agy_home": []
+}
+}
+]
+}

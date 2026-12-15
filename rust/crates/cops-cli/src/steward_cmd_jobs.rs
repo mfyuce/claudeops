@@ -1,8 +1,9 @@
 //! `cops steward service [list]`, `steward jobs [list [--all] [--state S]]`, `steward jobs show ID [--service S]`
 //! (CLI-2 salt okur dilimi; Python `commands/steward.py` `cmd_service` liste kolu, `cmd_jobs` list/show kolları).
-//! YALNIZ belge okur (`steward/services.json`, `<kimlik>/jobs.json`); varaka'ya HİÇ istek atılmaz, hiçbir şey yazılmaz.
+//! `list/show` YALNIZ belge okur (`steward/services.json`, `<kimlik>/jobs.json`), varaka'ya istek atmaz; `jobs kinds` tek salt-okuma GET
+//! atar (`steward_cmd_kinds`). Hiçbir şey yazılmaz.
 //!
-//! Python'a devir (argv aynen): `jobs kinds` (token'lı dış HTTP + Python `repr` biçimleri), `jobs poll` ve
+//! Python'a devir (argv aynen): `jobs poll` ve
 //! `service add|rm` (yazar), kısaltmalar, yinelenen/boş seçenek, `-` ile başlayan kimlik, `services.json`/`jobs.json`
 //! bozuk ya da `i64` dışı sayılı, alan türü Python biçimlemesinden farklı çıkabilecek kayıt (kimlik/servis/durum dize ya da
 //! tam sayı değil, `created_at` sayı değil, `~kullanıcı` token yolu, `HOME` yok).
@@ -30,6 +31,11 @@ pub enum JobsArgs {
     Ack {
         id: String,
         service: String,
+    },
+    /// `jobs kinds [--service S] [--kind K]`: tek `GET /api/jobs/kinds` (`steward_cmd_kinds`; loopback http, token dosyadan).
+    Kinds {
+        service: String,
+        kind: String,
     },
 }
 
@@ -90,6 +96,27 @@ pub fn parse(a: &[&str]) -> Option<JobsArgs> {
                 JobsArgs::Ack { id, service }
             } else {
                 JobsArgs::Show { id, service }
+            })
+        }
+        ["jobs", "kinds", rest @ ..] => {
+            let (mut service, mut kind) = (None::<String>, None::<String>);
+            let mut r = rest;
+            while let Some((o, tail)) = r.split_first() {
+                let slot = match *o {
+                    "--service" => &mut service,
+                    "--kind" => &mut kind,
+                    _ => return None,
+                };
+                let (v, tail) = tail.split_first()?;
+                if slot.is_some() || !value_ok(v) {
+                    return None;
+                }
+                *slot = Some((*v).to_string());
+                r = tail;
+            }
+            Some(JobsArgs::Kinds {
+                service: service.unwrap_or_default(),
+                kind: kind.unwrap_or_default(),
             })
         }
         _ => None,
@@ -285,6 +312,7 @@ pub fn run(
     match a {
         JobsArgs::ServiceList => service_list(docs).map(|t| (t, 0)),
         JobsArgs::Ack { .. } => Err("ack yazar: run_ack"),
+        JobsArgs::Kinds { service, kind } => crate::steward_cmd_kinds::run(docs, service, kind),
         JobsArgs::Show { id, service } => {
             let rows = load(docs, sid)?;
             let list: Vec<_> = rows.iter().map(|(_, m)| m.clone()).collect();
@@ -476,7 +504,6 @@ mod tests {
         );
         assert_eq!(p(&["jobs", "list", "--all", "--all"]), None);
         assert_eq!(p(&["jobs", "list", "--state", ""]), None);
-        assert_eq!(p(&["jobs", "kinds"]), None);
         assert_eq!(
             p(&["jobs", "ack", "1", "--service", "v"]),
             Some(JobsArgs::Ack {
@@ -486,6 +513,17 @@ mod tests {
         );
         assert_eq!(p(&["jobs", "ack"]), None);
         assert_eq!(p(&["jobs", "ack", "-1"]), None);
+        assert_eq!(
+            p(&["jobs", "kinds"]),
+            Some(JobsArgs::Kinds {
+                service: String::new(),
+                kind: String::new()
+            })
+        );
+        assert_eq!(p(&["jobs", "kinds", "--kind"]), None);
+        assert_eq!(p(&["jobs", "kinds", "--kind", "a", "--kind", "b"]), None);
+        assert_eq!(p(&["jobs", "kinds", "--kind="]), None);
+        assert_eq!(p(&["jobs", "kinds", "x"]), None);
         assert_eq!(
             p(&["jobs", "show", "--service", "v", "12"]),
             Some(JobsArgs::Show {

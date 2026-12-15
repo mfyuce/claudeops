@@ -731,10 +731,11 @@ class QuestionPageHttpTest(_Tmp):
             return _Resp()
 
         with mock.patch.object(web_steward.urllib.request, "urlopen", fake_open):
-            self.assertTrue(web_steward.notify_phone("soru?", click="https://t/q/1?k=a"))
+            self.assertTrue(web_steward.notify_phone("soru?", click="https://t/belge/1"))
             self.assertTrue(done.wait(5))
         self.assertEqual(seen["url"], "https://ntfy.sh/topic1")
-        self.assertEqual((seen["headers"].get("Click"), seen["headers"].get("Title")), ("https://t/q/1?k=a", "claudeops degnekci"))
+        # 14 Ara: `/q/` (soru anahtarı) bağlantısı Click'e girmez; başka bağlantılar serbest
+        self.assertEqual((seen["headers"].get("Click"), seen["headers"].get("Title")), ("https://t/belge/1", "claudeops degnekci"))
         self.assertEqual(seen["data"], "soru?".encode("utf-8"))
 
 

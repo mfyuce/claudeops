@@ -19,6 +19,478 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   parite vektörleri yine UTC iledir. Tekrar eden saatte Python (glibc) sonucu önceki çağrılara bağlı olabilir;
   vektör üreticinin gördüğü (erken) an esas alındı.
 
+## C8 kapsam denetimi (15 Ara 2026, rsstew; `web_steward.py` 9541 satır, 400 üst düzey öğe)
+
+**Yöntem.** `ast` ile `py/claudeops/commands/web_steward.py`nin her üst düzey `def`/`class`ı çıkarıldı (400); her adın Rust `src/` ağacındaki
+izi (Python adı ya da `_`siz biçimi, `git grep -w`) HEAD'de ve `origin/main` ile TÜM `origin/rs/*` dallarında (auth, auth-admin, cli, copsd-ent-a1, gate,
+hosts, proc, prov, prov-g9-wip, prov-merge, remote, rev, small-4ara, state, stew-387, stew-tz, stew-validators, tmux) arandı; HTTP uçları
+`POST_PATHS` + `http_get` ile Rust'ta kayıtlı `/api/steward/*` dizgeleri (`cops-ep-steward`, `cops-proxy::engine_route`, dallar) arasında karşılaştırıldı.
+Ad eşleşmesi "TAMAM" ölçütüdür: her satırın gerçekten Python ile bayt eşit olduğunu GÖSTERMEZ (o kanıt ilgili `*_golden.py`/`*_parity.rs`te, dilim başına
+yazılı); eşleşme yok ve yönlendirme dışıysa "YOK". `origin/main` rs/stew'in `6a9fe46a` (dilim 38) dahil dilimlerini içerir; `3df110ac` (dilim 39) main'de DEĞİL.
+
+**Özet.** TAMAM 287, KISMİ 60, YOK 3, KD 23, PORT 20, RED 4, DALDA 3. Durumlar: `TAMAM` Rust'ta karşılığı var (ad eşleşmesi);
+`KISMİ` bir kolu/ucu eksik; `PORT` karar Rust'ta, dış dünya `trait` kapısı (gerçek bağ copsdev); `RED` bilinçli RED (Python yapar); `YOK` Rust'ta karşılığı yok;
+`DALDA` yalnız başka `rs/*` dalında; `KD` kapsam dışı (test/panel/süreç belleği).
+
+### Konu bazlı eşleme (istenen alanlar)
+
+| Alan | Python | Rust | Durum |
+|---|---|---|---|
+| Değnekçi döngüsü (tur) | `tick_once`, `_tick_round_inner`, `_loop`, `start_loop` | `tickloop.rs` `live_tick` (gölge -> `observe` -> `apply`), `engine.rs` bayrak/kilit/`precheck`, `bin/cops-stewardd.rs` (`--own-engine`, `--apply`, `--interval`) | TAMAM (karar+uygulama); tek-süreç döngü ve `apply` gerçek bağı KAPALI/`UNBOUND`: B1 |
+| Tick ön adımları | `_maintain_owned/_manual_*`, `_sync_tbd_questions`, `_check_outcomes`, `_replay_journal` | `tickprep.rs`, `engine.rs::precheck` | TAMAM (`tickloop.rs` başlık yorumu "HENÜZ yok" BAYATTI, düzeltildi) |
+| Tick yan adımları | `_passive_scan_inner`, `_shutdown_tick_inner`, `_persist_retry_step`, `card_tick` | `passive_scan`+`shutdown_tick`+`shutdown_blockers`: `tickside.rs` (dilim 40, kütüphane; `tick_round`/`tickloop`a BAĞLI DEĞİL, anahtar KAPALI); `persist_retry_step`: `persist.rs` (dilim 41, kütüphane; bağ: B7); `card_tick`/`cards_round`: `cardjob.rs` (dilim 43, kütüphane; bağ: B9) | G1, G2, G3 kütüphane TAMAM (bağ: B6, B7, B9) |
+| İş döngüsü (varaka) | `jobs_fast_step`, `_jobs_loop`, `_poll_job`, `_kick_delivery` | `jobpoll.rs` (`jobs_tick`, `_kick_delivery` kararı), `varaka_http.rs` (`https`), `jobport.rs` | TAMAM; ayrı hızlı iş parçacığı copsd/stewardd tarafı: B1 |
+| Kota | `steward_quota`, `quota_tick`, `_quota_*`, `_shutdown_*` | `quotaguard.rs` (durum makinesi, `QuotaPorts`), `cops-ep-steward::quota` (GET), kapatma tick'i `tickside.rs` | TAMAM; `http_shutdown` (`shutdown_start` hariç durum kolu) ve `/shutdown` + `POST /quota` uçları YOK: G7; kullanım okuma/`shutdown_start` bağı: B3 |
+| Kartlar | `refresh_card`, `refresh_due_cards`, `summarize_card`, `card_tick`, `http_cards*` | okuma yanı: `cards.rs`, `tododoc::remote_raw_card`, `ep-steward` `GET /card`; yenileme işi `cardjob.rs` (dilim 43: özet, yenile, vadesi gelenler, uzak kol, kilit, `card_tick`/`cards_round`, `http_cards*`) | TAMAM (kütüphane; HTTP rotası/model bağı/tick bağı: B9) |
+| ntfy | `_notify`, `notify_phone`, `/q/` sayfası | `ntfy.rs` (başlık/konu/istek; `/q/` içeren `Click` GİTMEZ, main `4f4d0ca4` ile aynı), `ticktail.rs`/`audit.rs` çağıranları; `qa_in.rs` (dilim 42): `http_ask` bildirimi bağlantısız + `/q/<id>` sayfası (`question_page`) + cevap formu | TAMAM (gönderici + sayfa; HTTP rotası/bağ: B8) |
+| Direktif teslimi | `_give_directive(_impl)`, `_send`, `_send_verified`, `_wake_gate`, `_dialog_refusal`, `_todo_record_directive`, `qa_log` | `realfx/directive.rs`, `sendfx.rs`, `delivery.rs`, `wake.rs`, `localsess.rs`, `tododoc.rs`, `cops-ep-steward::qalog`, `directive_in.rs` | TAMAM (yerel, `verify` + `qa` dahil, dilim 29-39); uzak kol RED (G6); HTTP girişi `directive_in.rs` (dilim 44: `http_directive`/`restart`/`stop`/`handover`/`directive_status`, kuyruk + teslim kaydı, kapılar; kütüphane, bağ: B10) |
+| Varaka iş yoklama | `jobs_tick`, `_deliver_job`, `steward_jobs`, `STEWARD-JOB` | `jobpoll.rs`, `jobport.rs`, core `jobs.rs`, `apply.rs` (`deliver_job`) | TAMAM |
+| Uzak okuma | `_remote_ref`, `_remote_read_full`, `_remote_file_head`, `_remote_last_exchange`, `_remote_read_context`, `_remote_raw_card`, `_remote_append_idea`, `_remote_edit_doc` | `tododoc.rs` (hepsi, Python kehanetli parite), `remote.rs`, `remotesess.rs` (`RemoteIo`) | TAMAM; host vekili/olgu yoklaması `RemoteIo` gerçek bağı: B3 |
+| Fikir aktarımı | `http_idea_export`, `_append_idea_item`, `_idea_project` | `ideaexport.rs` (dilim 37) | TAMAM (mantık); `POST /idea/export` ucu YOK: G7 |
+| Q&A kaydı | `qa_log.append_qa` | `cops-ep-steward::qalog` (dilim 38; rsproc `steward answer` da kullanır) | TAMAM |
+| Çalışma ağacı yönetimi, reviewer | `web_review.py` | `cops-review-*`, rs/prov (`docs/rs-c9.md`) | bu denetimin DIŞINDA (C9) |
+
+### Eksik çıkanlar (SIRAYLA; hepsinin Rust'ta yazılması gerekir, Python'a özellik yazılmaz)
+
+Sıra, "motor gerçek tick'i tek başına koşabilsin" hedefine göre: önce tick içindeki yan adımlar, sonra uçlar. Her madde `cops steward` sahibine bildirildi.
+
+1. **G1: tick yan adımları. KÜTÜPHANE TAMAM (dilim 40, `tickside.rs`).** `passive_scan`, `shutdown_tick`, `shutdown_blockers`, `quota_skip_waiting`, `shell_command`/`bg_shells`/`bg_shell_running`/`long_bg_shells` (`ProcTree`: gerçek `ProcFsTree` = `/proc` + `cops-procscan::ProcFs` yalnız kendi uid'i; testte sahte), Python kehanetli parite (`parity/tickside_golden.py`: 9 `_shell_command` + 4 `bg_shells` + 4 `long_bg_shells` + 10 pasif tarama + 30 kapatma tick'i + 3 kota atlama durumu; dosya içeriği bayt eşit, `ProcFsTree` için sahte `/proc` testi). KALAN: `tick_round`/`tickloop` bağı (B6: `passive_scan`/`shutdown_tick` çağrısı, `views`/`pids`/`jobs` besleme, `find_sessions` pid haritası), `http_shutdown` durum kolu ve `POST /shutdown` (G7). Anahtar KAPALI.
+2. **G2: kart yenileme işi. KÜTÜPHANE TAMAM (dilim 43, `cardjob.rs`).** `summarize_card` (`CardModel` portu: `resolve_cli`/`model_choices`/`default_model`/`oneshot`; `ModelError::Oneshot` = özet başarısız, `Other` = yayılan istisna; `secs` = `round(t1-t0, 1)`), `refresh_card` (yerel kol: `cwd` ya da `_project_cwd`, klasör yoksa `project folder unknown`; uzak kol: proje/`_name_host` host'u, `remote_files_gate` + `remote_raw_card`; özet başarısızsa kart varsa YALNIZ `note_card_failure`, yoksa ham kart; her çağrı `card` olayı), `refresh_due_cards` (faz, çalışan proje, kartı olan/olmayan sıralaması `(kart var mı, updated_at, priority, ad)`, `limit`, default dışı kimlikte `own_projects`) + `refresh_remote_cards` (`remote_limit`, TOPLAM `remote_budget`, en eski denetlenen önce, `remote_checked` haritası çağıranda, okunamayan atlanır), `run_cards_job` + `CardLock` (try-lock, iş hatası `steward_card_job_crashed`, kilit her durumda bırakılır; iş SENKRON), `card_tick`, `cards_round` (bütçe kimlikler arasında ortak, bir kimliğin hatası ötekileri düşürmez), `running_names_for` + `remote_running_listing` + `running_project_names` (başka kimliğe çözülen oturumun tabanı "çalışıyor" sayılmaz, uzak projenin yerel adaşı filtrelenir), `http_cards`, `http_cards_refresh`; yerel ham kart `FsLocal` (`read_doc_head` metin kipi + `git_recent_real` 5 sn sınırlı) ve `Reader::{card_path, card, cards}` + `StoreWriter::save_card`. Python kehanetli parite (`parity/cardjob_golden.py` + `tests/cardjob_parity.rs`: 120 durum = 16 summarize + 23 refresh + 40 due (yerel, default dışı, uzak) + 3 kilit + 12 tick/round + 15 çalışan ad + 3 `http_cards` + 10 `http_cards_refresh`; dönüş değeri, model çağrı günlüğü [cli/model/prompt/cwd/timeout], tanı olayı, uzak okuma günlüğü (zaman aşımı 1e-9 payla), `_REMOTE_CARD_CHECKED`, `cards/*.json` + `log.jsonl` dosyaları bayt eşit) + 3 birim test (`read_doc_head`, kilit/panik, gerçek `git log`). KARAR: `http_summary` kart işi DEĞİL (etiket hatası; `summary_text` çekirdekte, `GET /summary` ucu G7). KALAN: tick/döngü ve HTTP bağı (B9). Anahtar KAPALI.
+3. **G3: sahip cevabının kalıcılığı. KÜTÜPHANE TAMAM (dilim 41, `persist.rs`).** `persist_owner_answer` (yerel kol: oku [evrensel satır sonu, `errors=replace`], `tbd_insert_answer`/`todo_insert_answer`, `atomic_write_text`, yalnız o dosya için `GitPort::add`+`commit`, hata yutulur; uzak kol `tododoc::remote_edit_doc`), `persist_if_due` (tek kapı), `persist_retryable`, `persist_queue` (`state.persist_retry`, kayıt yokken silme dosyaya dokunmaz: `StoreWriter::edit_state_if`), `persist_failed_notify` (tr/en, beyin cevabı bildirmez), `persist_retry_step` (en eski vadesi gelmiş madde, deneme ÖNCESİ kuyruk güncelleme, 30 dk bir kez bildirim, 24 sa vazgeç + `answer_persist_gave_up`) ve `http_answer_persist_only` (`http_answer`ın `persist_only` kolu). Python kehanetli parite (`parity/persist_golden.py` + `tests/persist_parity.rs`: 70 durum = 7 kapı + 19 yerel + 15 uzak + 6 `persist_only` + 23 yeniden deneme adımı; dönüş değeri, ntfy metni, diag olayı, git çağrı günlüğü, uzak okuma/yazma günlüğü, state/questions/log/projects ve proje dosyaları bayt eşit; log tekilleştirme `repeated` sayaçları dahil). KALAN: tick/döngü ve `/api/steward/answer` bağı (B7); `http_answer`ın geri kalanı G4. `engine.rs` `persist_retry` doluyken tick'i REDDETMEYE devam eder (bilinçli, değişmedi). Anahtar KAPALI.
+4. **G4: soru/cevap girişi. KÜTÜPHANE TAMAM (dilim 42, `qa_in.rs`).** `http_ask` (SAHİP KARARI `4f4d0ca4`: ntfy'ye bağlantı ve `Click` YOK, `question_notification(q, "", ..)`; `link` yalnız yetkili API yanıtında), `known_sids`, `find_question_any`, `question_page` (`/q/<id>` GET+POST: `?s=` kimlik çözümü, sorunun kendi anahtarıyla sabit zamanlı yetki `httpface::ct_eq`, `access_check` kancası, 404/401/400/200 + HTML `notify::question_page_html`; sayfa main'de DURUYOR, taşındı), `http_answer` (`persist_only` kolu `persist.rs`; sahip kolu `by` tanıma + `answer_question` + `answer` günlüğü + `persist_if_due`; beyin kolu `brain_may_answer`, `answer_denied` + `record_brain_denied`, rutin madde `escalate_routine` + ntfy, `job_request_gate` + RED akışı: `JobRedSeen` 24 sa tekrar penceresi, `job_red_feedback` direktifi, `job-red` sahip sorusu + ntfy, `job_request_red` günlüğü), `brain_ask_answer` (ASK kapısı `ask_gate` off|shadow|on, `claim_ask_gate`, `answer_gate` eklentisi PORT'u, `passes`, PANIC = shadow, yarış kapanışı, reddedilince ntfy), `record_brain_denied`, `claim_ask_gate`. Python kehanetli parite (`parity/qa_in_golden.py` + `tests/qa_in_parity.rs`: 149 durum = 19 ask + 44 sayfa + 20 sahip cevabı + 9 beyin rutin + 13 iş isteği/RED + 43 ASK kapısı + 1 kimlik listesi; ORACLE = main'in `py/`si; dönüş değeri, ntfy metni (`click` yok, `/q/` yok), tanı olayı, git, direktif/kapı/iş türü/`review_where`/`after_answer` çağrıları, state/questions/log/projects/jobs/PANIC (`default` + `aux`) ve proje dosyaları bayt eşit) + `tests/qa_in_units.rs` 3 birim test. KALAN: HTTP rotaları ve gerçek port bağları (B8). Anahtar KAPALI.
+5. **G5: HTTP direktif girişi. KÜTÜPHANE TAMAM (dilim 44, `directive_in.rs`).** `http_directive` (sıra: `invalid name`, beyin/uzantı için drain/kota/panik, `_gate` = `gate::target` + `brain_dry`, `upper_model_gate`, `brain_directive_blocks`, kuyruk kararı, `_did` biçim/yinelenme, uzantı park, kayıtsız oturum denetimi, `todo_record_directive`, `keep_phase`/`no_work_directive_reopen`/`phase_reopen`, `give_directive` portu, `_DID_DONE`, beyin için `register_brain_outcome`), `brain_directive_defer` (`status_payload` + `last_directive_at` + alt ajan/arka plan kabuğu; `tour_deferred` işareti, `directive_deferred`/`bg_shell_long` olayları, ilk 3 kabuk metne), `upper_model_gate` (generic kimlik; soru `http_ask` portuyla açılır, `upper_model_denied` olayı), `brain_directive_blocks` (drain/kota/panik, `only_task`, `owner_pending`), `extension_park_note` (TODO.md'ye `- [ ]` satırı, evrensel satır sonu, yinelenen satır eklenmez), `queue_directive` + `run_queued` (en çok 2 deneme; kalıcı red kodlarında durur; `delivered`/`failed` + `directive_failed` olayı + bildirim; arka plan başlatma `DirPorts::start_queued`), teslim kaydı (`DirState`: `deliveries.json` süreç içi sözlük, 200 sınırı, restart'ta `queued` -> `failed/restart_lost`; kırpılıp sonra güncellenen kayıt Python gibi adsız yeniden doğar), `http_directive_status` (+ `todo_directive_state`), `http_restart` (+ `restart_dialog_refusal`: yerel `dialog_reason`, uzak `remote_question_open`), `http_stop` (kayıtlı proje oturumunda önce devir + `ho_pending`/`ho_close`; beyin faz denetimi, bekleyen kutu reddi, `brain_stopped` soğuma), `human_stop_with_ho`, `http_handover` (+ `local_handover`: açık sorular devir mesajına), ortak `waiting_error`. Python kehanetli parite (`parity/directive_in_golden.py` + `tests/directive_in_parity.rs`: 217 durum; dönüş değeri, port çağrı günlükleri [ask, give, stop, handover, uzak durdur/devir/oturum, bildirim, `_remember_dry`, arka plan başlatma], `state/questions/log/projects/deliveries.json/PANIC` (`default` + `aux`) ve proje `TODO.md` dosyaları bayt eşit). KAPSAM DIŞI: uzak durdurma/devir/yeniden açma içleri (`_remote_stop`, `_remote_stop_and_wait`, `_remote_handover`, uzak oturum çözümü + `_probe_facts`): G6, port. KALAN: HTTP rotası, port gerçek bağları ve `DirectiveReq`/`DirectivePorts::main_model_effort`un model/effort + ad hoc proje taşıması: B10. Anahtar KAPALI.
+6. **G6: uzak yaşam döngüsü.** `_ensure_running_remote`, `_remote_handover`, `_remote_stop_and_wait`, `_remote_respawn`: BİLİNÇLİ RED (apply.rs/sessact.rs `UNBOUND`); uzak host projeleri bunlar Rust'a geçene dek Python motorunda kalır. `_remote_wait_closed`/`_human_only` rs/prov dalında (`DALDA`).
+7. **G7: HTTP uçları.** POST: `register`, `project`, `identity/create|remove`, `config`, `enable`, `up`, `brain`, `quota`, `ask`, `answer`, `idea/export`, `job/submit`, `shutdown`, `tick`, `tour`, `review/exclude` (+ `run|cancel|verify`: rs/prov D8 dalında); GET: `state`, `list`, `projects`, `summary`, `jobs`, `cards`, `context`, `file`, `services`, `directive/status`, `review/state|runs|live|chat|lessons`. `cops-ep-steward` yalnız: GET log/quota/digests/digest-file/questions/ideas/card/review(findings|models|file|io), POST (D sınıfı, opt-in) loop-reset/idea/job-ack/service(add|rm)/review(finding|bulk|lesson|pool|where|export)/panic/skip/note/project-remove/identity-transfer. MCP beyin araçları (`mcp_steward.py`) ve `/api/steward/context|file` Rust'ta YOK.
+8. **G8: beyin işleri.** `ensure_workspace` (beyin `CLAUDE.md`), `brain_spec`, `_verify_brain_mcp`, `_brain_ucli_opts`, `_brain_close_note`, `_brain_last_text`; `tourrun.rs` yalnız tur gönderimi/`brain_restart` taşır.
+9. **G9: kayıt/proje yönetimi.** `_register_remote`, `_resource_blocked`, `_prefix_warning`, `_note_conflicts`, `_project_running_anywhere`, `_normalize_*`, `loop_guard_list` (listeleme).
+
+### Bayat satırlar (bu denetimde düzeltildi)
+- `tickloop.rs` başlık yorumu "`_maintain_manual_*`, bekleyen cevap/iş hızlı adımları HENÜZ yok": `_maintain_manual_*` `tickprep.rs`te (dilim 12/1a-1b), iş hızlı adımı `jobpoll.rs`te; doğru metin yazıldı.
+- `realfx/directive.rs` başlığı "`qa_log.append_qa` YOK" (dilim 39'da düzeltildi).
+- "Python dersleri" 2.6/8 "Teslim doğrulanır; GEÇERSİZ (teslim bu crate'te yok); T10'da AÇIK": teslim doğrulama `delivery.rs` (`send_verified`), `sendfx.rs` (`_send`), `directive.rs` (`verify` kolu) ile Rust'ta (cops-steward-engine, çekirdek crate DEĞİL); satır güncellendi.
+- "Açık davranışlar": `web_steward.py` saf kararlarının T10 kapsamı, `steward_advance`/`steward_quota`/`steward_nowork` ile birlikte C8 dilim 12-39'da taşındı; kalan gerçek boşluklar yukarıdaki G1-G9.
+- CLAUDE.md "Kalan paritesiz" listesi (`_remote_read_context`, `http_idea_export`, `qa_log.append_qa`, `give_directive verify`) BOŞ: dilim 36-39.
+
+### C8 bağlama listesi (copsdev; tek yer)
+
+Hiçbiri canlıda DEĞİL; anahtarlar KAPALI. Sıra önerisi: B1 -> B2 -> B3 -> B4 -> B5 (her biri geri alınabilir).
+- **B1: tek süreç + uygulama.** `cops-stewardd` `--own-engine --apply` + `cops-proxy::engine_route` forwarder (`front_steward_engine`; `/api/steward/*` ve tick AYNI süreçte; makine geneli/`review/*` Python'da kalır). `RealEffects` bağları: `with_gate`, `with_local`, `with_directive`, `with_tour`, `with_sleeper` (varsayılan gerçek uyku), ayrı hızlı iş iş parçacığı (`jobs_fast_step` eşi). Anahtar: kimlikte `engine=rust` (+ `.engine.lock`).
+- **B2: yerel oturum kapıları (rs/prov `SpawnRuntime` + `cops-tmux`).** `DirectivePorts` (`live_sessions`, `running`, `session_waiting`, `live_ho_done`, `stop_exact_and_wait`, `main_model_effort`, `ensure_running` + `--resume`/hazır bekleme/bağlam kararları, `proc_born`), `Local` (`session`, `tmux_backed`, `capture_plain|ansi`, `send_text`, `send_raw`, `recover_trust`, `open_dialog_reason`), `SessOps`/`TourPorts`. Öldürme YALNIZ `cops-ep-session` kill kuralı (`killpg` istisnası gözden geçirilmeli). Gönderim `tmux` yığın tamponu, argv'de metin yok.
+- **B3: dış dünya portları.** `RemoteIo` (`rows`, `status_fresh`, `status_any`, `get_raw`, `post_raw`, `blocked`, `note_transport`; host vekili `cops-hosts`), `QuotaPorts` (kullanım okuma, `shutdown_start`, ayar yazma), `audit::set_usage_provider` (`cops-ep-status::ModelUsage`), `orphan_summary` kaynağı (orphan_watch periodic.db'ye geçtiyse `periodic_state.json` eski), stewardd `hosts[]` tazeliği, uzak `session_facts` zenginleştirmesi.
+- **B4: HTTP.** `ep-steward` GET (`StewardHook`, kayıtlı) + POST D sınıfı (`StewardPostHook`, `front_steward_post_local` dosyası; çok kullanıcıda Python). G7 uçları yazıldıkça aynı kancaya eklenir. Geri dönüş `front_force_proxy` + SIGHUP.
+- **B5: çağıran girdileri.** `idea_export` için `cwd_of` (`_project_cwd`), `observe` (`steward_config.mode`), `stamp` (yerel `%Y-%m-%d`); `append_qa` için `now` (gerçek saat); `StoreWriter` tek yazım yolu (`.lock` flock, Python ile aynı).
+- **B6: G1 bağı (dilim 40).** `tickside::passive_scan(&SideCtx, views, &mut SidePorts)` kapalı kimliklerde (`tickctx` `passive_prepare` + `passive_scan` sırası), `shutdown_tick(&SideCtx, ShutdownIn, &mut dyn ProcTree, &mut SidePorts)` her kimlikte tick başında; `SidePorts.apply` = `apply::apply` + `RealEffects` kapanışı, `notify` = ntfy, `status_changed` = panel yenileme, `diag` = diag günlüğü; `ProcFsTree::from_procscan(&cops_procscan::Config::from_env())`; `ShutdownIn.pids` = `find_sessions` ad->pid haritası (`Err` = tarama düştü), `jobs` = `reader.jobs(sid)`, `blueprint_of` = instance kaydı. Kimlik başına bellek kilidi ve `python_gate` çağıranda. Durum yazımı `commit_plan` (karşılaştır-ve-yaz): planlama sırasında state başkasınca değişirse pasif tarama `{ok:false}` döner (Python tek kilit bölgesi; sonuçta aynı dosya).
+- **B7: G3 bağı (dilim 41).** `persist::PersistCtx { store, cfg, env: &DocEnv, cwd_of (= `_cwd_resolver()`), index_host (= `reader.ownership_index(..).hosts[proje]`, okunamazsa ""), now }` + `PersistPorts { io: &mut dyn RemoteIo (host vekili, B3), git: &mut dyn GitPort (gerçek: `persist::GitCli`, 20/30 sn zaman aşımı), notify (ntfy), diag }`. Çağrı yerleri: `persist_if_due` cevap uçlarında (panel/telefon/CLI/beyin; G4), `http_answer_persist_only` `/api/steward/answer` başında (`persist_only` doluysa dön), `persist_retry_step` iş döngüsünde (`jobs_fast_step` yanı; Python `python_gate(sid)` + `ctx.lock` ÇAĞIRANDA, `ctx.now` = tek saat). `engine.rs::precheck` `persist_retry` doluyken Rust tick'ini reddetmeye DEVAM eder: bağ yapılınca kuyruğu Rust'ın kendi adımı boşaltır, kural gevşetilecekse ayrı karar. `answer_persist_failed` olayının `error` alanı Python `repr(e)` değil Rust hata metnidir.
+- **B8: G4 bağı (dilim 42).** `qa_in::QaCtx { dir, sid, now, cfg_of (= `steward_config(sid)`), env_of (= kimlik başına `DocEnv`), cwd_of, index_host, host_of (= `_name_host`), public_base (= `public_base()`), known_sids (= `qa_in::known_sids(&reader)` = `_known_sids()`) }` + `QaPorts { io (RemoteIo, B3), git (`persist::GitCli`), notify(sid, metin) (= `_notify(steward_config(sid), metin)`; `click` HİÇ verilmez, sahip kararı 14 Ara), diag, hex (`urandom_hex`), auto_detail (= `question_detail::ensure_async`), answer_gate (= `extensions.answer_gate()`; `None` = kanca yok = kapalı düşer; `Err` metni `f"{type(e).__name__}: {e}"`), directive (= `_give_directive(project, text, start_if_stopped=False, reason="job-red", cfg, actor="engine")`; `DirectiveReq.host` = `_name_host(proje)`), job_kinds (= `_job_kinds_list(sid)`, en çok 40 ad), review_where (= `apply_review_where_answer`; yalnız `source == reviewer-where` cevaplanınca), after_answer (= `invalidate_summary()` + `web_ws.notify_status_changed()`; yalnız telefon sayfası POST'u), job_red: &mut `JobRedSeen` (süreç içi, restart sıfırlar) }`. Rotalar: `POST /api/steward/ask` -> `http_ask`; `POST /api/steward/answer` -> `http_answer` (`persist_only` dahil); `GET|POST /q/<id>?k=&s=` -> `question_page` (yetki `web.py` do_GET/do_POST BAŞINDA, panel token'ından bağımsız, host-routed DEĞİL: `token_ok` panel girişinin sonucu, `access_check` çok kullanıcıda `(proje, kimlik) -> bool`, fırlatırsa False; `form` = POST gövdesi). Kimlik başına bellek kilidi (`ctx.lock`), `python_gate(sid)` ve beyin tarafı ÇAĞIRANDA. Bilinçli farklar: Python istisnası (`ValueError` dışı) `Err`; `repr(e)` metinleri portun döndürdüğü metindir; `http_ask`ın dönüşündeki `link` yetkili API yanıtında KALIR (yalnız ntfy'den çıkarıldı); okunamayan soru deposu `_find_question_any`te "soru yok" sayılır; yarışta kaybolan soru (`answer_question` None) telefon sayfasında `Err` (Python `AttributeError`). `ntfy::plan` artık `/q/` içeren `click`i düşürür (main `notify_phone` ile aynı; `ntfy_golden` main'den yeniden üretildi).
+- **B9: G2 bağı (dilim 43).** `cardjob::CardCtx { store, cfg, env: &DocEnv, projects (= `reader.projects(sid)` TÜM kayıt), cwd_of (= `_cwd_resolver()`: fleet anlık görüntüsü + `ownership_index().hosts` ile uzak proje "" + instance cwd), project_cwd (= `_project_cwd`), name_host (= `_name_host`), running_names (= `running_project_names(&GateEnv, live, io)`: `live` = `find_sessions(measure_cpu=False)` adları, `LiveName::new(ad)`), clock, mono }` + `CardPorts { model: &mut dyn CardModel, io (RemoteIo, B3), local: &mut dyn CardLocal (gerçek: `FsLocal { git: &git_recent_real }`), diag, remote_checked: &mut HashMap (süreç ömrü, restart sıfırlar) }`. Model ucu: `ProvidersCardModel { shot: &OneShot }` HAZIR ama `OneShot`ı (`Providers` + `Env` + `ApprovalStore` + `DiagLog`) kuran copsd tarafıdır (sahibi rs/prov, burada DEĞİŞMEDİ); `Cli::parse` bilinmeyen adı claude yapar (`resolve_cli` zaten ayrı). Çağrı yerleri: `tick_once`ta `card_tick(&CardLock, cfg, diag, refresh)` ve döngü turunda `cards_round(&CardLock, cfgs, diag, refresh)` (`tickctx::TickIo::cards_round`); `refresh` kapanışı kimlik başına bağlamı kurup `refresh_due_cards` çağırır; `POST /api/steward/cards/refresh` -> `http_cards_refresh`, `GET /cards` -> `http_cards` (`busy` = `CardLock::is_locked`). Arka plan: Python işi `threading.Thread(daemon)`te koşturur ve kilidi çağıranda alır; Rust'ta `CardLock::try_acquire` ile kilidi al, `thread::spawn` içinde işi koştur (`run_cards_job` senkron, `http_cards_refresh` yanıtı iş bitince döner: HTTP katmanı işi kendi iş parçacığına almalı, yoksa panelin 15 sn zaman aşımı aşılır). Kart işi `_LOCK` ALTINDA DEĞİL (model çağrısı 10-60 sn). Bilinçli farklar: `repr(e)` metinleri Rust hata metni; bozuk kart belgesi `None` sayılır ama `.corrupt-<ts>` yedeği YAZILMAZ; `_read_doc_head` ilk ~6 KB'ı okur (Python tümünü okuyup 1500 karaktere keser: sonuç aynı); `_running_names_for`un `world=None` kolu (yalnız testlerde) YOK; `serde_json` `float_roundtrip` kapalı olduğundan parite testi uzak okuma zaman aşımını 1e-9 payla karşılaştırır.
+- **B10: G5 bağı (dilim 44).** `directive_in::DirCtx { dir, sid, now, gate: &GateOwned (cfg + world + known_hosts + fresh_auto/fresh_human + blueprints; istek başı, `tickside` gibi), env: &DocEnv (uzak TODO kapıları), cwd_of (= `_cwd_resolver()`) }` + `DirState` (SÜREÇ ömrü, kimlik BAŞINA DEĞİL: `_DELIVERIES`/`_DID_DONE` modül globalleri; restart sıfırlar) + `&mut dyn DirPorts`: `status_payload` (= `_act("status_payload")`), `live_sessions` (= `_live_sessions(name, sid)`), `subagent_active` (= `subagent_active_for and not _shell_only_stale`), `long_bg_shells` (= `tickside::long_bg_shells(tree, .., BG_SHELL_REPORT_SECONDS)`), `running_exists`/`instance_exists`/`fleet_has`/`name_host`/`quota_blocks`, `ask` (= `http_ask`: `qa_in::http_ask` + `QaCtx`/`QaPorts`, B8), `give_directive(project, req, model, effort)` (= motorun `_give_directive`; `project` KAYITSIZ olabilir), `recent_dry` (= `ctx.recent.insert(0, entry)`), `notify` (= `_notify(steward_config(sid), metin)`), `hex(6)` (= `uuid4().hex[:12]`), `start_queued(did, data)` (arka plan iş parçacığı; çağıran işi kimlik kilidini TUTMADAN `run_queued` ile koşturur), `remote_io` (RemoteIo, B3), `dialog_stuck`/`dialog_still_open`/`dialog_reason`/`remote_question_open`/`session_waiting`, `act_stop`/`act_handover` (= `_act("stop"|"handover")`: süreç öldürme YALNIZ `kill.py` yolu, burada kod YOK), `remote_stop`/`remote_stop_and_wait`/`remote_handover` (G6). Rotalar: `POST /api/steward/directive|restart|stop|handover` -> `http_directive|http_restart|http_stop|http_handover`; `GET /api/steward/directive/status?id=` -> `http_directive_status` (`DirState` + `id`); panel Durdur `human_stop_with_ho`. Kimlik başına bellek kilidi (`_ctx(sid).lock`, yeniden girişli: `http_restart` içeride `http_directive` çağırır) ÇAĞIRANDA. KRİTİK AÇIKLAR: (1) `apply::DirectiveReq` model/effort TAŞIMAZ ve `DirectivePorts::main_model_effort(project, target)` istek değerini almaz (Python `_main_model_effort(.., req_model, req_effort)`): HTTP yolundaki `model`/`effort` gerçek bağda `give_directive` portundan `ensure_running`e geçmeli (`DirectiveReq` alanı eklemek 10 yapıcıyı etkiler, bu dilimde DEĞİŞMEDİ); (2) `RealEffects::directive_flow` kayıtsız (ad hoc) projede `not a steward project` döner, Python `sw.Project(name=name)` ile gönderir: port `project` argümanını kullanarak bu kolu bağ katmanı kapatmalı; (3) `local_handover` mantığı `realfx/sessact.rs` içindeki handover koluyla aynıdır (yinelenen küçük akış: soru notu + `act_handover`; ortak işleve çıkarma bağ sırasında). Bilinçli farklar: Python istisnası `Err` (`{"exc"}` parite); `_extension_park_note` TODO.md yazma hatasında Rust G/Ç hata metni (Python `OSError` metni değil); `deliveries.json` yazma hatası (Python `except: pass`) yutulur; uzak host `_remote_*` içleri port; `host` istek alanı sayı/bool ise `normalize_host` yolu `"local"` sahte değeriyle taklit edilir.
+- **Birleşme durumu:** `origin/main` rs/stew `6a9fe46a` (dilim 38) dahil; dilim 39 `3df110ac` birleştirilecek. Bu denetim commit'i sonrası güncel uç: bkz "copsdev'e hazır" satırı.
+
+### Python öğesi tablosu (`web_steward.py`, 400 satır)
+
+| Python adı (satır) | durum | Rust | not |
+|---|---|---|---|
+| `StewardContext` (94, 17s) | TAMAM | rust/crates/steward-engine:tickpost.rs |  |
+| `_ctx` (118, 10s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_reset_contexts` (130, 5s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_ownership_index` (137, 10s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:reader.rs, rust/crates/steward-engine:realfx.rs |  |
+| `_world` (149, 5s) | TAMAM | rust/crates/ep-steward:resolver.rs, rust/crates/steward-engine:reader.rs |  |
+| `_owned_of` (156, 7s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `_maintain_manual_hold` (165, 28s) | TAMAM | rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickprep.rs |  |
+| `_idle_confirmed_of` (195, 25s) | TAMAM | rust/crates/steward-engine:live.rs, rust/crates/steward-engine:shadow.rs |  |
+| `_maintain_manual_adopt` (222, 32s) | TAMAM | rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickprep.rs |  |
+| `_maintain_owned` (260, 26s) | TAMAM | rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickloop.rs |  |
+| `_record_owned` (288, 18s) | TAMAM | rust/crates/steward-engine:storewrite.rs |  |
+| `_owned_project` (308, 8s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `_manual_sessions` (318, 14s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `_wh` (368, 3s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_RemoteIO` (373, 22s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `_host_fresh` (400, 7s) | TAMAM | rust/crates/steward-core:hosthealth.rs, rust/crates/steward-engine:gate.rs, rust/crates/steward-engine:remote.rs |  |
+| `_fresh_hosts` (409, 2s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `_backing_off` (420, 3s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `_clear_backoff` (425, 10s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `_RemoteTick` (438, 28s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `_probe_stale_hosts` (472, 23s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `_remote_snapshot` (497, 6s) | TAMAM | rust/crates/steward-core:hosthealth.rs, rust/crates/steward-engine:remote.rs, rust/crates/steward-engine:shadow.rs |  |
+| `_with_availability` (505, 13s) | TAMAM | rust/crates/steward-core:hosthealth.rs, rust/crates/steward-engine:remote.rs, rust/crates/steward-engine:shadow.rs |  |
+| `_remote_tick_done` (520, 23s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `_is_transport_error` (545, 8s) | TAMAM | rust/crates/steward-core:hosthealth.rs, rust/crates/steward-engine:remotesess.rs |  |
+| `_box_has_typed_input` (555, 11s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:localsess.rs |  |
+| `_remote_post` (568, 26s) | TAMAM | rust/crates/hosts:health.rs, rust/crates/steward-core:hosthealth.rs, rust/crates/steward-engine:remotesess.rs |  |
+| `_locate` (596, 9s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:gate.rs, rust/crates/steward-engine:realfx.rs |  |
+| `_name_host` (607, 7s) | TAMAM | rust/crates/ep-steward:projdir.rs, rust/crates/ep-steward:resolver.rs |  |
+| `_remote_last_assistant` (616, 42s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `_remote_view` (660, 21s) | TAMAM | rust/crates/steward-engine:remote.rs |  |
+| `_caps_put` (690, 6s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_caps_cached` (698, 9s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_probe_facts` (709, 26s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `host_capabilities` (737, 8s) | TAMAM | rust/crates/hosts:health.rs |  |
+| `_apply_facts` (747, 24s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `_remote_views` (773, 79s) | TAMAM | rust/crates/steward-engine:remote.rs, rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:views.rs |  |
+| `configure` (854, 4s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_act` (863, 9s) | TAMAM | rust/crates/ep-steward:projdir.rs, rust/crates/steward-engine:realfx/sessact.rs, rust/crates/steward-engine:tourrun.rs |  |
+| `_remember` (879, 26s) | TAMAM | rust/crates/steward-engine:compare.rs, rust/crates/steward-engine:tickpost.rs |  |
+| `_remember_dry` (907, 23s) | TAMAM | rust/crates/steward-engine:compare.rs, rust/crates/steward-engine:tickpost.rs |  |
+| `_brain_dry` (932, 11s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`brain_dry` (kapı `gate` içinde)) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_gate` (950, 13s) | TAMAM | rust/crates/providers:real/ledger.rs, rust/crates/proxy:gate.rs, rust/crates/proxy:routes.rs |  |
+| `_service_session` (965, 6s) | TAMAM | rust/crates/steward-engine:gate.rs (`World::services`, `gate::target`) | hedef kapısının servis adı kolu; `directive_in::gate` aynı kapıyı kullanır (dilim 44 paritesi `c_brain_service_session`) |
+| `_log_remote_denied` (979, 11s) | TAMAM | rust/crates/steward-engine:gate.rs |  |
+| `_remote_denied` (992, 25s) | TAMAM | rust/crates/steward-engine:gate.rs, rust/crates/steward-engine:realfx.rs |  |
+| `_target` (1019, 43s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:gate.rs, rust/crates/steward-engine:realfx.rs |  |
+| `notify_phone` (1066, 28s) | TAMAM | rust/crates/periodic:exec.rs, rust/crates/periodic:notify.rs, rust/crates/steward-core:hosthealth.rs |  |
+| `_ask_prefix` (1096, 3s) | TAMAM | rust/crates/steward-engine:apply.rs |  |
+| `_notify` (1101, 10s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:ntfy.rs |  |
+| `public_base` (1113, 9s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_project_cwd` (1126, 16s) | TAMAM | rust/crates/ep-steward:projdir.rs, rust/crates/steward-engine:ideaexport.rs |  |
+| `_project_cli` (1144, 9s) | TAMAM | rust/crates/ep-steward:projdir.rs, rust/crates/steward-core:launch.rs, rust/crates/steward-core:watchdecide.rs |  |
+| `_read_head` (1155, 6s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_git_short` (1163, 9s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_safe_project_file` (1174, 9s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_remote_running_listing` (1190, 17s) | TAMAM | `cardjob::remote_running_listing` (`RemoteIo::status_fresh` + çekirdek `select_rows`) | dilim 43; gerçek host vekili/olgu yoklaması `RemoteIo` bağı: B3 |
+| `remote_health` (1209, 18s) | TAMAM | rust/crates/hosts:health.rs |  |
+| `_remote_folder_of` (1229, 8s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_ref` (1239, 37s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_cwd` (1278, 3s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `_remote_file_head` (1283, 13s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_last_exchange` (1298, 11s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_read_context` (1311, 27s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_files_gate` (1340, 6s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_raw_card` (1353, 23s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `context_tokens_for` (1380, 27s) | TAMAM | rust/crates/ep-status:enrich.rs, rust/crates/providers:live.rs, rust/crates/steward-engine:facts.rs |  |
+| `_shell_only_stale` (1409, 9s) | TAMAM | (ad eşleşmesi) | karşılığı var |
+| `subagent_active_for` (1420, 33s) | TAMAM | rust/crates/steward-engine:facts.rs |  |
+| `owner_dialog_for` (1455, 15s) | TAMAM | rust/crates/steward-engine:facts.rs |  |
+| `_session_waiting` (1472, 5s) | TAMAM | rust/crates/steward-engine:realfx/directive.rs, rust/crates/steward-engine:realfx/sessact.rs |  |
+| `waiting_row_fields` (1479, 7s) | TAMAM | rust/crates/ep-status:enrich.rs |  |
+| `_waiting_error` (1488, 4s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`waiting_error`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_waiting_refusal` (1494, 9s) | TAMAM | rust/crates/steward-engine:realfx/sessact.rs, rust/crates/steward-engine:tourrun.rs |  |
+| `_remote_waiting` (1505, 5s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `_undo_refused_handover` (1512, 15s) | TAMAM | rust/crates/steward-engine:realfx/sessact.rs |  |
+| `_ucli_idle_info` (1529, 29s) | TAMAM | rust/crates/steward-engine:facts.rs |  |
+| `_collect_views` (1560, 66s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:live.rs, rust/crates/steward-engine:views.rs |  |
+| `_wait_ready` (1630, 24s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_transient_host_error` (1663, 3s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_dialog_refusal` (1668, 8s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:localsess.rs |  |
+| `_send` (1678, 26s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:realfx.rs |  |
+| `_send_fail_result` (1706, 9s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:sendfx.rs |  |
+| `_dialog_notify_cfg` (1723, 5s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_wait_prompt_ready` (1734, 18s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_recover_dialog` (1754, 38s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:sendfx.rs |  |
+| `_note_send_result` (1794, 15s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:sendfx.rs |  |
+| `ucli_shorten_text` (1821, 8s) | TAMAM | rust/crates/steward-core:sendflow.rs |  |
+| `_ucli_stuck_update` (1831, 16s) | TAMAM | rust/crates/steward-core:sendflow.rs |  |
+| `_ucli_box_text` (1852, 18s) | TAMAM | rust/crates/steward-core:sendflow.rs |  |
+| `_ucli_box_recheck` (1872, 26s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:sendfx.rs |  |
+| `_scan_scope` (1904, 12s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_scan_invalidate` (1918, 4s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_scan` (1924, 7s) | TAMAM | rust/crates/ep-steward:posthook.rs, rust/crates/ep-steward:resolver.rs, rust/crates/ep-ucli:compare.rs |  |
+| `_running` (1933, 5s) | TAMAM | rust/crates/ep-agents:lib.rs, rust/crates/ep-agents:lifecycle.rs, rust/crates/ep-agents:real_env.rs |  |
+| `_live_sessions` (1940, 18s) | TAMAM | rust/crates/ep-steward:resolver.rs, rust/crates/steward-engine:realfx/directive.rs |  |
+| `_resolved_local_name` (1960, 6s) | TAMAM | rust/crates/ep-steward:post.rs, rust/crates/ep-steward:resolver.rs, rust/crates/steward-engine:realfx/sessact.rs |  |
+| `_project_for_session` (1972, 31s) | TAMAM | rust/crates/ep-steward:post/transfer.rs, rust/crates/ep-steward:resolver.rs, rust/crates/steward-engine:gate.rs |  |
+| `_remote_rows` (2005, 12s) | TAMAM | rust/crates/hosts:health.rs, rust/crates/steward-engine:remotesess.rs |  |
+| `_remote_running_row` (2019, 12s) | TAMAM | rust/crates/hosts:health.rs |  |
+| `_remote_named_rows` (2033, 3s) | TAMAM | rust/crates/hosts:health.rs, rust/crates/steward-engine:remotesess.rs |  |
+| `_remote_key` (2038, 4s) | TAMAM | rust/crates/steward-engine:remotesess.rs |  |
+| `_remote_project_rows` (2047, 8s) | TAMAM | rust/crates/steward-engine:remotesess.rs |  |
+| `_remote_session` (2057, 54s) | TAMAM | rust/crates/steward-engine:remotesess.rs |  |
+| `_remote_wait_ready` (2116, 20s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_ensure_running_remote` (2138, 51s) | RED | `realfx::UNBOUND` (apply.rs/sessact.rs) | uzak devir/durdur/yeniden açma Rust'ta BİLİNÇLİ RED: Python yapar (tek-motor bayrağı); uzak kol ayrı iş: G6 |
+| `_remote_oversized_resume` (2191, 14s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `remote_resume_warning` (2207, 8s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `resume_context_tokens` (2217, 13s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_oversized_resume` (2232, 8s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_closed_in_models` (2242, 7s) | TAMAM | (ad eşleşmesi) | karşılığı var |
+| `_last_launch` (2251, 17s) | TAMAM | rust/crates/steward-core:launch.rs |  |
+| `_main_default_model` (2270, 15s) | TAMAM | rust/crates/steward-engine:audit.rs |  |
+| `_remote_cli` (2287, 6s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `_main_model_effort` (2295, 14s) | TAMAM | rust/crates/steward-engine:realfx/directive.rs, rust/crates/steward-engine:realfx/sessact.rs |  |
+| `_launch_kwargs` (2311, 25s) | TAMAM | rust/crates/steward-core:launch.rs |  |
+| `_model_endpoint_mismatch` (2338, 17s) | TAMAM | rust/crates/steward-core:launch.rs |  |
+| `_api_blocked` (2357, 20s) | TAMAM | rust/crates/steward-core:launch.rs |  |
+| `_start_backoff_remaining` (2383, 7s) | TAMAM | rust/crates/steward-core:launch.rs |  |
+| `_start_backoff_note` (2392, 6s) | TAMAM | rust/crates/steward-core:launch.rs |  |
+| `_ensure_running` (2400, 68s) | TAMAM | rust/crates/steward-engine:realfx/directive.rs, rust/crates/steward-engine:realfx/sessact.rs |  |
+| `_resume_ho_done` (2470, 19s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_resume_lacks_ho` (2491, 20s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_start_appeared` (2516, 14s) | PORT | `DirectivePorts::ensure_running` (realfx/directive.rs) | açılış/hazır bekleme/--resume bağlam kararları SPAWN tarafı (rs/prov `SpawnRuntime`, C5b/C5c); engine yalnız portu çağırır: B2 |
+| `_proc_born` (2532, 6s) | TAMAM | rust/crates/steward-engine:realfx/directive.rs |  |
+| `_remote_born` (2540, 13s) | PORT | `RemoteIo` (remotesess.rs) + remote.rs | kararlar taşındı (parite); gerçek host vekili/olgu yoklaması (`/api/session/facts`) copsd bağı: C8 bağlama listesi B3 |
+| `_same_life` (2555, 6s) | TAMAM | rust/crates/steward-engine:realfx/directive.rs |  |
+| `_wake_kind` (2566, 7s) | TAMAM | rust/crates/steward-engine:wake.rs |  |
+| `_wake_sha` (2575, 2s) | TAMAM | rust/crates/steward-engine:wake.rs |  |
+| `_wake_gate` (2579, 27s) | TAMAM | rust/crates/steward-engine:wake.rs |  |
+| `_wake_record` (2608, 20s) | TAMAM | rust/crates/steward-engine:wake.rs |  |
+| `_live_ho_done` (2634, 20s) | TAMAM | rust/crates/steward-engine:realfx/directive.rs |  |
+| `_stop_exact_and_wait` (2659, 15s) | TAMAM | rust/crates/steward-engine:realfx/directive.rs |  |
+| `_give_directive` (2676, 8s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:realfx.rs, rust/crates/steward-engine:realfx/directive.rs |  |
+| `_give_directive_impl` (2686, 153s) | KISMİ | realfx/directive.rs | yerel kol TAMAM (dilim 29/39: verify + qa dahil); uzak kol RED (G6) |
+| `_mark_after_send` (2847, 16s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:realfx.rs |  |
+| `_already_sent` (2865, 7s) | TAMAM | rust/crates/steward-engine:apply.rs |  |
+| `oneshot_cwd` (2880, 3s) | TAMAM | `cardjob::oneshot_cwd` | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `summarize_card` (2885, 25s) | TAMAM | `cardjob::summarize_card` (`CardModel` portu) | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `_cwd_resolver` (2912, 18s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-core:todoscan.rs, rust/crates/steward-core:watchdecide.rs |  |
+| `refresh_card` (2932, 32s) | TAMAM | `cardjob::refresh_card` (yerel + uzak kol) | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `_running_names_for` (2966, 23s) | TAMAM | `cardjob::running_names_for` | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `_name_host_in` (2991, 3s) | TAMAM | `gate::locate` (`cardjob::running_names_for` kullanır) | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `_running_project_names` (2996, 4s) | TAMAM | `cardjob::running_project_names` | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `refresh_due_cards` (3002, 51s) | TAMAM | `cardjob::refresh_due_cards` (`DueOpts`) | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `_refresh_remote_cards` (3055, 22s) | TAMAM | `cardjob::refresh_remote_cards` (`remote_checked` haritası çağıranda) | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `_run_cards_job` (3079, 18s) | TAMAM | `cardjob::run_cards_job` + `CardLock` (iş SENKRON; arka plan iş parçacığı çağıranda) | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `card_tick` (3099, 5s) | TAMAM | `cardjob::card_tick` | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `cards_round` (3106, 18s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
+| `brain_spec` (3128, 4s) | KISMİ | tourrun.rs (`brain_restart`, TourPorts) | tur/brain yeniden açma portları var; beyin çalışma alanı + MCP doğrulama + ucli seçenekleri + kapanış notu YOK: G8 |
+| `ensure_workspace` (3134, 22s) | KISMİ | tourrun.rs (`brain_restart`, TourPorts) | tur/brain yeniden açma portları var; beyin çalışma alanı + MCP doğrulama + ucli seçenekleri + kapanış notu YOK: G8 |
+| `_verify_brain_mcp` (3158, 12s) | KISMİ | tourrun.rs (`brain_restart`, TourPorts) | tur/brain yeniden açma portları var; beyin çalışma alanı + MCP doğrulama + ucli seçenekleri + kapanış notu YOK: G8 |
+| `_brain_ucli_opts` (3172, 28s) | KISMİ | tourrun.rs (`brain_restart`, TourPorts) | tur/brain yeniden açma portları var; beyin çalışma alanı + MCP doğrulama + ucli seçenekleri + kapanış notu YOK: G8 |
+| `brain_start` (3202, 62s) | TAMAM | rust/crates/steward-engine:realfx.rs, rust/crates/steward-engine:realfx/sessact.rs, rust/crates/steward-engine:tourrun.rs |  |
+| `brain_stop` (3266, 8s) | TAMAM | rust/crates/steward-core:watchdecide.rs |  |
+| `_brain_close_note` (3276, 16s) | KISMİ | tourrun.rs (`brain_restart`, TourPorts) | tur/brain yeniden açma portları var; beyin çalışma alanı + MCP doğrulama + ucli seçenekleri + kapanış notu YOK: G8 |
+| `_enrich_item` (3294, 43s) | TAMAM | rust/crates/steward-engine:tourrun.rs |  |
+| `_attach_backlog` (3342, 14s) | TAMAM | rust/crates/steward-engine:tourrun.rs |  |
+| `brain_restart_for_stuck_input` (3361, 11s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:realfx.rs, rust/crates/steward-engine:tourrun.rs |  |
+| `_brain_last_text` (3374, 7s) | KISMİ | tourrun.rs (`brain_restart`, TourPorts) | tur/brain yeniden açma portları var; beyin çalışma alanı + MCP doğrulama + ucli seçenekleri + kapanış notu YOK: G8 |
+| `_brain_notools_recover` (3383, 31s) | TAMAM | rust/crates/steward-engine:tourrun.rs |  |
+| `run_tour` (3416, 62s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:realfx.rs, rust/crates/steward-engine:tourrun.rs |  |
+| `_write_summary` (3485, 15s) | TAMAM | rust/crates/steward-engine:ticktail.rs |  |
+| `maybe_daily_summary` (3502, 19s) | TAMAM | rust/crates/steward-engine:tickloop.rs, rust/crates/steward-engine:ticktail.rs |  |
+| `maybe_pending_digest` (3523, 19s) | TAMAM | rust/crates/steward-engine:tickloop.rs, rust/crates/steward-engine:ticktail.rs |  |
+| `maybe_dry_ask` (3544, 30s) | TAMAM | rust/crates/steward-engine:tickloop.rs, rust/crates/steward-engine:ticktail.rs |  |
+| `http_summary` (3576, 10s) | YOK | core `report::summary_text` + `ticktail.rs` (günlük özet yazımı) | kart işiyle ilgisi YOK (G2 etiketi hatalıydı, dilim 43'te düzeltildi): `GET /api/steward/summary` ucu (yalnız `summary_text` + `daily_path` görünümü; mantık Rust'ta hazır) G7'de |
+| `_remote_nudge` (3594, 21s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:remotesess.rs |  |
+| `_local_handover` (3617, 11s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`local_handover`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_remote_handover` (3630, 15s) | RED | `realfx::UNBOUND` (apply.rs/sessact.rs) | uzak devir/durdur/yeniden açma Rust'ta BİLİNÇLİ RED: Python yapar (tek-motor bayrağı); uzak kol ayrı iş: G6 |
+| `_remote_stop` (3647, 54s) | TAMAM | rust/crates/hosts:health.rs |  |
+| `_remote_wait_closed` (3703, 12s) | DALDA | main; rs/auth; rs/prov | başka rs/* dalında |
+| `_remote_stop_and_wait` (3717, 25s) | RED | `realfx::UNBOUND` (apply.rs/sessact.rs) | uzak devir/durdur/yeniden açma Rust'ta BİLİNÇLİ RED: Python yapar (tek-motor bayrağı); uzak kol ayrı iş: G6 |
+| `_remote_respawn` (3744, 35s) | RED | `realfx::UNBOUND` (apply.rs/sessact.rs) | uzak devir/durdur/yeniden açma Rust'ta BİLİNÇLİ RED: Python yapar (tek-motor bayrağı); uzak kol ayrı iş: G6 |
+| `_defer_destructive` (3781, 22s) | TAMAM | rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickpost.rs |  |
+| `_requeue_waiting` (3805, 21s) | TAMAM | rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickpost.rs |  |
+| `_respawn_local` (3831, 20s) | TAMAM | rust/crates/steward-engine:realfx/sessact.rs |  |
+| `_note_respawn` (3853, 34s) | TAMAM | rust/crates/steward-engine:realfx/sessact.rs |  |
+| `_apply` (3889, 362s) | TAMAM | rust/crates/periodic:chat_backup_run.rs, rust/crates/steward-core:compose.rs, rust/crates/steward-engine:apply.rs |  |
+| `_register_outcomes` (4253, 12s) | TAMAM | rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickpost.rs |  |
+| `_check_outcomes` (4267, 25s) | TAMAM | rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickloop.rs |  |
+| `_deliver_job` (4294, 26s) | TAMAM | core: jobs.rs/lessons.rs/advance.rs; engine: apply.rs | teslim kararı + uygulama (`give_directive` ile) |
+| `_answer_extra` (4325, 10s) | TAMAM | rust/crates/steward-engine:apply.rs |  |
+| `_deliver_lesson` (4337, 38s) | TAMAM | core: jobs.rs/lessons.rs/advance.rs; engine: apply.rs | teslim kararı + uygulama (`give_directive` ile) |
+| `_deliver_findings` (4377, 20s) | TAMAM | core: jobs.rs/lessons.rs/advance.rs; engine: apply.rs | teslim kararı + uygulama (`give_directive` ile) |
+| `_doc_path` (4399, 18s) | TAMAM | rust/crates/steward-core:todoscan.rs, rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_todo_owned_by_other` (4422, 18s) | TAMAM | rust/crates/steward-core:todoscan.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_todo_line_tagged` (4445, 8s) | TAMAM | rust/crates/steward-core:todoscan.rs |  |
+| `_scan_todo` (4455, 42s) | TAMAM | rust/crates/steward-core:todoscan.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_oldest_open_of` (4499, 24s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:todoscan.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_doc_text_of` (4525, 15s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_fresh_note_project` (4542, 10s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:shadow.rs |  |
+| `_open_work_of` (4554, 7s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-engine:shadow.rs |  |
+| `_open_work_gated_of` (4563, 16s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:todoscan.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_no_work_reopen` (4581, 24s) | TAMAM | rust/crates/steward-engine:storewrite.rs |  |
+| `_no_work_directive_reopen` (4607, 24s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`no_work_directive_reopen`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_consume_fresh_start` (4633, 18s) | TAMAM | rust/crates/steward-engine:storewrite.rs |  |
+| `_has_question_of` (4653, 8s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:tickctx.rs |  |
+| `_close_ctx` (4663, 50s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:nowork.rs, rust/crates/steward-core:tickctx.rs |  |
+| `_todo_sha_of` (4715, 20s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_owner_todo_of` (4737, 6s) | TAMAM | rust/crates/steward-core:compose.rs |  |
+| `_pid_alive` (4745, 14s) | TAMAM | rust/crates/steward-engine:todofs.rs |  |
+| `_gate_ahead` (4761, 7s) | TAMAM | rust/crates/steward-engine:todofs.rs |  |
+| `_claim_check_of` (4770, 22s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:todoscan.rs, rust/crates/steward-engine:shadow.rs |  |
+| `_ready_check_of` (4794, 45s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:shadow.rs |  |
+| `_open_tbd_of` (4841, 16s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-engine:todofs.rs |  |
+| `_sync_tbd_questions` (4859, 8s) | TAMAM | rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:tickloop.rs, rust/crates/steward-engine:tickprep.rs |  |
+| `_advance_candidates` (4869, 31s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:closectx.rs |  |
+| `_lessons` (4902, 8s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:closectx.rs |  |
+| `_note_conflicts` (4912, 12s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `_notify_approvals` (4937, 14s) | TAMAM | rust/crates/steward-engine:jobpoll.rs |  |
+| `_kick_delivery` (4958, 21s) | TAMAM | rust/crates/steward-engine:bin/stewardd.rs, rust/crates/steward-engine:jobpoll.rs, rust/crates/steward-engine:tickloop.rs |  |
+| `_poll_job` (4981, 4s) | KISMİ | tickloop.rs (`live_tick`), cops-stewardd (döngü), jobpoll.rs (`jobs_tick`), tickctx.rs | tick turu + iş yoklama TAMAM; ayrı hızlı iş iş parçacığı (`jobs_fast_step`, zamanlı tick'ten bağımsız) ve `_kick_delivery` bağı copsd/stewardd tarafında: B1 |
+| `jobs_tick` (4987, 29s) | TAMAM | rust/crates/steward-engine:jobpoll.rs, rust/crates/steward-engine:tickloop.rs |  |
+| `_audit_fable_rule` (5021, 13s) | TAMAM | rust/crates/steward-engine:audit.rs |  |
+| `_upper_main_same` (5042, 9s) | TAMAM | rust/crates/steward-engine:audit.rs |  |
+| `_audit_upper_main` (5053, 35s) | TAMAM | rust/crates/steward-engine:audit.rs, rust/crates/steward-engine:tickpost.rs |  |
+| `_journal_id` (5093, 3s) | TAMAM | rust/crates/steward-core:compose.rs |  |
+| `_journal_entries` (5098, 5s) | TAMAM | rust/crates/steward-core:compose.rs |  |
+| `_journal_done` (5105, 14s) | TAMAM | rust/crates/steward-engine:storewrite.rs, rust/crates/steward-engine:tickpost.rs |  |
+| `_replay_journal` (5121, 19s) | TAMAM | rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:tickloop.rs, rust/crates/steward-engine:tickprep.rs |  |
+| `tick_once` (5142, 8s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:jobpoll.rs, rust/crates/steward-engine:tickloop.rs |  |
+| `_tick_once_inner` (5152, 208s) | TAMAM | rust/crates/steward-core:compose.rs, rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:storewrite.rs |  |
+| `passive_scan` (5362, 9s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
+| `_passive_scan_inner` (5373, 31s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `passive_scan` (plan_markers + `ports.apply` + `remember` + `passive_scan` olayı); tick_round bağı B6 |
+| `shutdown_start` (5408, 31s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
+| `_shell_command` (5447, 6s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `shell_command` |
+| `bg_shells` (5455, 21s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `bg_shells` + `ProcTree` (gerçek `ProcFsTree` = `cops-procscan::ProcFs`, yalnız kendi uid'i) |
+| `bg_shell_running` (5478, 5s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40 |
+| `long_bg_shells` (5485, 13s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40 |
+| `_shutdown_blockers` (5500, 26s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `shutdown_blockers` (açık varaka işi + yerel bg kabuk) |
+| `shutdown_tick` (5528, 7s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
+| `_shutdown_tick_inner` (5537, 52s) | TAMAM | rust/crates/steward-engine:tickside.rs | dilim 40: `shutdown_tick` (iptal dalı, plan_shutdown, eylemler, `left_paused`, AÇIK kalan ntfy); tick_round bağı B6 |
+| `http_shutdown` (5591, 10s) | KISMİ | tickside.rs (durum kolu verisi: state `shutdown`) | `POST /shutdown` ucu ve `shutdown_start` kolu YOK: G7 |
+| `quota_config` (5614, 3s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
+| `quota_read_usage` (5619, 24s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
+| `quota_blocking` (5645, 4s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:shadow.rs, rust/crates/steward-engine:worldx.rs |  |
+| `quota_scoped` (5655, 5s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:quotaguard.rs, rust/crates/steward-engine:shadow.rs |  |
+| `quota_held_projects` (5662, 12s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:worldx.rs |  |
+| `quota_blocks_target` (5676, 10s) | TAMAM | rust/crates/steward-core:watchdecide.rs |  |
+| `_quota_save` (5688, 12s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:quotaguard.rs |  |
+| `_quota_restore` (5702, 19s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
+| `_quota_skip_waiting` (5723, 4s) | TAMAM | rust/crates/steward-engine:tickside.rs, quotaguard.rs | dilim 40: `quota_skip_waiting` (aynı olay `quotaguard.rs` sert durdurmada da yazılır) |
+| `_quota_stop` (5729, 53s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
+| `_quota_reopen_check` (5787, 36s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:quotaguard.rs |  |
+| `_quota_idle_alarm` (5825, 26s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
+| `_quota_poll` (5853, 27s) | TAMAM | rust/crates/steward-engine:quotaguard.rs |  |
+| `set_usage_collector` (5885, 3s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `usage_tick` (5890, 13s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
+| `quota_tick` (5905, 17s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:quotaguard.rs |  |
+| `_ucli_brains` (5927, 11s) | TAMAM | rust/crates/steward-core:watchdecide.rs |  |
+| `ucli_cost_watch` (5940, 46s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-core:watchdecide.rs |  |
+| `disk_top_dirs` (5993, 16s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `_disk_notify` (6011, 7s) | TAMAM | rust/crates/steward-core:hosthealth.rs |  |
+| `disk_watch` (6020, 17s) | TAMAM | rust/crates/steward-core:hosthealth.rs, rust/crates/steward-core:tickctx.rs |  |
+| `_mark_reviewer_tick` (6039, 15s) | KISMİ | tickloop.rs (`live_tick`), cops-stewardd (döngü), jobpoll.rs (`jobs_tick`), tickctx.rs | tick turu + iş yoklama TAMAM; ayrı hızlı iş iş parçacığı (`jobs_fast_step`, zamanlı tick'ten bağımsız) ve `_kick_delivery` bağı copsd/stewardd tarafında: B1 |
+| `tick_round` (6056, 4s) | TAMAM | rust/crates/steward-core:tickctx.rs, rust/crates/steward-engine:bin/stewardd.rs |  |
+| `_tick_round_inner` (6062, 67s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
+| `_loop` (6131, 12s) | KISMİ | tickloop.rs (`live_tick`), cops-stewardd (döngü), jobpoll.rs (`jobs_tick`), tickctx.rs | tick turu + iş yoklama TAMAM; ayrı hızlı iş iş parçacığı (`jobs_fast_step`, zamanlı tick'ten bağımsız) ve `_kick_delivery` bağı copsd/stewardd tarafında: B1 |
+| `jobs_fast_step` (6148, 17s) | KISMİ | tickloop.rs (`live_tick`), cops-stewardd (döngü), jobpoll.rs (`jobs_tick`), tickctx.rs | tick turu + iş yoklama TAMAM; ayrı hızlı iş iş parçacığı (`jobs_fast_step`, zamanlı tick'ten bağımsız) ve `_kick_delivery` bağı copsd/stewardd tarafında: B1 |
+| `_jobs_loop` (6167, 7s) | KISMİ | tickloop.rs (`live_tick`), cops-stewardd (döngü), jobpoll.rs (`jobs_tick`), tickctx.rs | tick turu + iş yoklama TAMAM; ayrı hızlı iş iş parçacığı (`jobs_fast_step`, zamanlı tick'ten bağımsız) ve `_kick_delivery` bağı copsd/stewardd tarafında: B1 |
+| `start_loop` (6176, 7s) | KISMİ | tickloop.rs (`live_tick`), cops-stewardd (döngü), jobpoll.rs (`jobs_tick`), tickctx.rs | tick turu + iş yoklama TAMAM; ayrı hızlı iş iş parçacığı (`jobs_fast_step`, zamanlı tick'ten bağımsız) ve `_kick_delivery` bağı copsd/stewardd tarafında: B1 |
+| `_docs_stamp` (6190, 12s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `summary` (6204, 40s) | TAMAM | rust/crates/cli:steward_cmd.rs, rust/crates/cli:steward_cmd_e.rs, rust/crates/ep-status:handover_msg.json |  |
+| `stewards_summary` (6246, 24s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `http_list` (6272, 2s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `invalidate_summary` (6276, 9s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_project_dict` (6287, 9s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `http_state` (6298, 62s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `http_projects` (6362, 3s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `http_questions` (6367, 7s) | TAMAM | rust/crates/ep-steward:lists.rs |  |
+| `http_ideas` (6376, 5s) | TAMAM | rust/crates/ep-steward:lists.rs |  |
+| `_idea_project` (6388, 10s) | TAMAM | rust/crates/steward-engine:ideaexport.rs |  |
+| `_idea_appended` (6400, 13s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `_append_idea_item` (6415, 13s) | TAMAM | rust/crates/steward-engine:ideaexport.rs |  |
+| `_remote_read_full` (6430, 10s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_append_idea` (6442, 32s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `http_idea_export` (6476, 63s) | KISMİ | core ask.rs/gates; ideaexport.rs | çekirdek kararlar + `idea_export` mantığı (dilim 37; uç yok) var; `/answer`, `/ask`, `/q/<id>` sayfası, beyin cevap kapısı (`ask_gate` uygulaması), iş RED geri bildirimi YOK: G4 |
+| `http_log` (6541, 2s) | TAMAM | rust/crates/ep-steward:log.rs |  |
+| `_read_denied` (6548, 8s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `http_context` (6558, 44s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `http_file` (6604, 25s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `_in_roster` (6631, 3s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_in_remote_roster` (6636, 8s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_project_running_anywhere` (6646, 16s) | YOK | - | `http_register` ön denetimi (proje bir yerde çalışıyor mu): G7 |
+| `http_project_upsert` (6664, 93s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `_prefix_warning` (6759, 10s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_project_remove` (6771, 9s) | TAMAM | rust/crates/ep-steward:post.rs |  |
+| `_register_remote` (6782, 33s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `_resource_blocked` (6823, 14s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_register` (6839, 96s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `_auto_detail` (6937, 7s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:realfx.rs |  |
+| `http_ask` (6946, 20s) | TAMAM | rust/crates/steward-engine:qa_in.rs | http_ask: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_known_sids` (6968, 3s) | TAMAM | rust/crates/steward-engine:qa_in.rs | `known_sids(&Reader)`: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_find_question_any` (6973, 20s) | TAMAM | rust/crates/steward-engine:qa_in.rs | find_question_any: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `http_question_page` (6995, 39s) | TAMAM | rust/crates/steward-engine:qa_in.rs | question_page: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_job_red_seen` (7040, 9s) | TAMAM | rust/crates/steward-engine:qa_in.rs | JobRedSeen::seen: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_registered_job_kinds` (7056, 27s) | TAMAM | rust/crates/steward-engine:jobport.rs |  |
+| `_job_fast_path` (7085, 38s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:jobport.rs |  |
+| `_job_marker_gate` (7125, 23s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:jobport.rs |  |
+| `_preserve_undelivered_answer` (7150, 45s) | TAMAM | rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:realfx.rs |  |
+| `_persist_retryable` (7202, 5s) | TAMAM | rust/crates/steward-engine:persist.rs | dilim 41: `persist_retryable` (Python kehanetli parite, 70 durum); tick/döngü bağı B7 |
+| `_persist_queue` (7209, 13s) | TAMAM | rust/crates/steward-engine:persist.rs | dilim 41: `persist_queue` (Python kehanetli parite, 70 durum); tick/döngü bağı B7 |
+| `_persist_failed_notify` (7224, 9s) | TAMAM | rust/crates/steward-engine:persist.rs | dilim 41: `persist_failed_notify` (Python kehanetli parite, 70 durum); tick/döngü bağı B7 |
+| `_persist_retry_step` (7235, 6s) | TAMAM | rust/crates/steward-engine:persist.rs | dilim 41: `persist_retry_step` (Python kehanetli parite, 70 durum); tick/döngü bağı B7 |
+| `_persist_retry_step_inner` (7243, 29s) | TAMAM | rust/crates/steward-engine:persist.rs | dilim 41: `persist_retry_step` (Python kehanetli parite, 70 durum); tick/döngü bağı B7 |
+| `_persist_owner_answer` (7274, 61s) | TAMAM | rust/crates/steward-engine:persist.rs | dilim 41: `persist_owner_answer` (Python kehanetli parite, 70 durum); tick/döngü bağı B7 |
+| `_remote_before` (7340, 12s) | TAMAM | rust/crates/steward-engine:tododoc.rs |  |
+| `_remote_edit_doc` (7354, 23s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:tododoc.rs |  |
+| `_job_kinds_list` (7379, 13s) | PORT | rust/crates/steward-engine:qa_in.rs (`QaPorts::job_kinds`) | katalog okuması `http_jobs(kinds=True)` (varaka) çağıranda; `job_red_feedback` portu kullanır, hata = boş liste: B8 |
+| `_job_red_feedback` (7394, 14s) | TAMAM | rust/crates/steward-engine:qa_in.rs | job_red_feedback: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_record_brain_denied` (7413, 11s) | TAMAM | rust/crates/steward-engine:qa_in.rs | record_brain_denied: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_claim_ask_gate` (7426, 12s) | TAMAM | rust/crates/steward-engine:qa_in.rs | claim_ask_gate: dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_brain_ask_answer` (7440, 56s) | TAMAM | rust/crates/steward-engine:qa_in.rs | brain_ask_answer (+ `passes` = steward_ask.passes): dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `_persist_if_due` (7498, 9s) | TAMAM | rust/crates/steward-engine:persist.rs | dilim 41: `persist_if_due` (Python kehanetli parite, 70 durum); tick/döngü bağı B7 |
+| `http_answer` (7509, 47s) | TAMAM | rust/crates/steward-engine:qa_in.rs; persist.rs (`persist_only` kolu, dilim 41) | `http_answer` (sahip + beyin + ASK kapısı + RED akışı): dilim 42: Python kehanetli parite (149 durum, oracle = main); HTTP rotası/bağ B8 |
+| `http_idea` (7558, 17s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `http_note` (7577, 11s) | TAMAM | rust/crates/ep-steward:post.rs |  |
+| `_directive_trace` (7590, 8s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`directive_trace`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_brain_directive_defer` (7600, 51s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`brain_directive_defer`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_upper_model_gate` (7653, 31s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`upper_model_gate`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `http_panic` (7686, 12s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `_brain_directive_blocks` (7700, 32s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`brain_directive_blocks`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_extension_park_note` (7734, 24s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`extension_park_note`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_deliveries_load` (7773, 17s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`deliveries_load` (içerde; `DirState`)) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_deliveries_save` (7792, 7s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`deliveries_save` (içerde)) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_delivery_set` (7801, 9s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`delivery_set`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `http_directive_status` (7812, 11s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`http_directive_status`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_pane_norm` (7825, 2s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:delivery.rs |  |
+| `_send_verified` (7829, 41s) | TAMAM | rust/crates/steward-core:sendflow.rs, rust/crates/steward-engine:apply.rs, rust/crates/steward-engine:delivery.rs |  |
+| `_queue_directive` (7872, 36s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`queue_directive` + arka plan gövdesi `run_queued`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_directive_is_nudge` (7913, 4s) | TAMAM | rust/crates/steward-core:watchdecide.rs |  |
+| `_todo_record_directive` (7919, 36s) | TAMAM | rust/crates/steward-core:watchdecide.rs, rust/crates/steward-engine:tododoc.rs |  |
+| `_todo_directive_state` (7957, 15s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`todo_directive_state`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `http_directive` (7979, 63s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`http_directive` (+ `_DID_DONE`)) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_register_brain_outcome` (8044, 7s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`register_brain_outcome` (içerde)) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `_dialog_still_open` (8053, 7s) | PORT | rust/crates/steward-engine:directive_in.rs (`DirPorts::dialog_still_open`) | pane'i yeniden okuyup `trust_dialog.classify` ile doğrular, kapandıysa `_DIALOG_STUCK` kaydını siler: tmux/pane dış dünya, çağıranda: B10 |
+| `_restart_dialog_refusal` (8062, 21s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`restart_dialog_refusal` (içerde)) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `http_restart` (8085, 44s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`http_restart`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `http_stop` (8131, 53s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`http_stop`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `human_stop_with_ho` (8186, 17s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`human_stop_with_ho`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `http_handover` (8205, 22s) | TAMAM | rust/crates/steward-engine:directive_in.rs (`http_handover`) | dilim 44: `directive_in.rs` (Python kehanetli parite `parity/directive_in_golden.py` + `tests/directive_in_parity.rs`, 217 durum, oracle = main); bağ (HTTP rotası, port'lar): B10 |
+| `http_skip` (8229, 16s) | TAMAM | rust/crates/ep-steward:post.rs |  |
+| `_normalize_review_slots` (8274, 13s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `_normalize_model_list` (8289, 5s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_config` (8296, 66s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_quota` (8364, 10s) | TAMAM | rust/crates/ep-steward:quota.rs |  |
+| `http_quota_set` (8379, 32s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `loop_guard_list` (8413, 15s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_loop_reset` (8430, 20s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `http_enable` (8452, 10s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_up` (8464, 15s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_brain` (8481, 5s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_cards` (8488, 6s) | TAMAM | `cardjob::http_cards` | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `http_card` (8496, 7s) | TAMAM | rust/crates/ep-steward:lists.rs |  |
+| `http_cards_refresh` (8505, 17s) | TAMAM | `cardjob::http_cards_refresh` (iş senkron; yanıt kabulü söyler) | dilim 43: `cardjob.rs` (Python kehanetli parite `parity/cardjob_golden.py` + `tests/cardjob_parity.rs`); bağ (tick/döngü, model `OneShot`, host vekili): B9 |
+| `_owns_project` (8531, 3s) | TAMAM | rust/crates/steward-engine:bin/stewardd.rs |  |
+| `http_job_submit` (8536, 45s) | TAMAM | rust/crates/steward-engine:jobport.rs, rust/crates/steward-engine:varaka_http.rs |  |
+| `_refresh_jobs_bounded` (8588, 25s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `http_jobs` (8615, 31s) | KISMİ | ep-steward lists.rs/post.rs; core world.rs | `/list`, `/state` (rs/* dalında), sahiplik kararları var; `/projects`, `/jobs`, `/file`, `/context`, `/summary` GET uçları YOK: G7 |
+| `UnknownSteward` (8648, 2s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_ctx_for` (8652, 15s) | TAMAM | rust/crates/ep-steward:post.rs, rust/crates/ep-steward:store.rs |  |
+| `_unknown_steward` (8669, 2s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `_digest_dir` (8678, 3s) | KD | - | test/panel yardımcısı, süreç belleği ya da HTTP önbelleği; Rust ucu kendi önbelleğini taşır |
+| `http_digests` (8683, 34s) | TAMAM | rust/crates/ep-steward:digests.rs |  |
+| `http_digest_file` (8719, 19s) | TAMAM | rust/crates/ep-steward:digests.rs |  |
+| `http_get` (8744, 71s) | TAMAM | rust/crates/ep-steward:lib.rs, rust/crates/providers:model_sources.rs, rust/crates/providers:real/http.rs |  |
+| `_human_only` (8817, 2s) | DALDA | main; rs/auth; rs/prov | başka rs/* dalında |
+| `http_identity_create` (8821, 21s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_identity_remove` (8844, 29s) | KISMİ | core identity.rs, ep-steward `/quota` GET | `GET /quota` var; POST `/quota`, kimlik/proje kaydı (`register`, `project`, `identity/*`), `config`, `enable`, `up`, `brain` ayar uçları ve `_register_remote` YOK: G7 |
+| `http_identity_transfer` (8875, 20s) | TAMAM | rust/crates/ep-steward:post/transfer.rs |  |
+| `http_services` (8897, 15s) | YOK | - | GET `/services` işleyicisi Rust'ta YOK (yalnız engine_route yönlendirmesi): G7 |
+| `http_service_add` (8914, 12s) | TAMAM | rust/crates/ep-steward:post.rs |  |
+| `http_service_rm` (8928, 15s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `http_job_ack` (8945, 11s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `_reviewer_cfg` (8958, 5s) | TAMAM | rust/crates/ep-steward:post.rs, rust/crates/ep-steward:review.rs |  |
+| `http_review_state` (8965, 3s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_file` (8970, 3s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_live` (8975, 3s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_runs` (8980, 11s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_chat` (8993, 3s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_io` (8998, 3s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_findings` (9003, 3s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_lessons` (9008, 13s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_lesson` (9023, 17s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `http_review_pool` (9042, 11s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_where` (9055, 5s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_run` (9062, 11s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_cancel` (9075, 9s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `_owner_project_views` (9086, 20s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `_review_verdict_reader` (9108, 6s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_verify` (9116, 51s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `auto_review_verify` (9173, 24s) | TAMAM | rust/crates/steward-core:tickctx.rs |  |
+| `http_review_finding` (9199, 8s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `http_review_models` (9209, 8s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_exclude` (9219, 17s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `http_review_bulk` (9238, 13s) | TAMAM | ep-steward post.rs | POST işleyici UYGULANDI (parite) ama copsd'e `front_steward_post_local` etkinleştirme dosyasıyla bağlı (varsayılan KAPALI, çok kullanıcıda Python): B4 |
+| `http_review_export` (9253, 16s) | KISMİ | ep-steward post.rs/lib.rs; rs/prov D8 `http::Http` (dal) | review: GET findings/models/file/io + POST pool/where/export var (ep-steward); `exclude`, `lessons`, `state/runs/live/chat`, `run/cancel/verify` ep-steward'da YOK (run/cancel/verify/live/chat/runs/state rs/prov dalında D8): G7 |
+| `RemoteReviewDriver` (9271, 202s) | DALDA | main; rs/auth; rs/prov | başka rs/* dalında |
+| `http_post` (9526, 16s) | TAMAM | rust/crates/ep-steward:post.rs, rust/crates/proxy:engine_route.rs |  |
+
 ## READY FOR HANDOVER: Devir 14 Ara 2026 (rsstew -> yeni rsstew; dal rs/stew `6e3dd773`)
 
 - **Bu turda (cops: "6 ilkel + LiveSources, sonra kalan boşluklar"):** dilim 3a-3g BİTTİ, hepsi iki remote'ta: `355abe47` (TODO geri
@@ -29,6 +501,7 @@ tabloda satır satır). `web_steward.py` bu izde yok. İşlev haritası (saf / G
   (ara commitlerden `5581a3aa` ve `4d78bf0b` kırık test içerir, sonrakiler düzeltti).
 - **Kalan (boşluk listesi):** yalnız `close_ctx_live` + `proc_memory` = Python SÜREÇ BELLEĞİ, gölgeden görünmez (KALICI sınır, C8c
   kendi belleğini taşır). Alt notlar: remote `session_facts` zenginleştirmesi yok (`subagent_unknown`), `hosts[]` `last_ok_at` yok.
+- **C8c (14 Ara, TBD#488 ONAYLI; kod bitti, canlıya alma/birim/anahtar YOK):** (1) Python K1 kapısı `5dd2ca88` (`feat`, `Python-exception: TBD#488`): `py/claudeops/steward_engine.py` `engine_of`/`python_gate`; `tick_once`, `passive_scan`, `shutdown_tick`, `_persist_retry_step`, `jobs_fast_step` kimlik adımı ve `http_post` bayrak `rust` iken hiçbir şey yapmaz, `python` iken `.engine.lock` `LOCK_SH|NB` tutar (alamazsa atlar); test `py/tests/test_steward_engine_gate.py`. (2) Rust `cops-steward-engine::engine`: bayrak okuma/yazma (`set_flag` yalnız `engine` anahtarını yazar), `EngineLock` (LOCK_EX), `precheck` (reviewer/shutdown/persist_retry/act_journal/ask_gate), `Owner::sync` (saat dışarıdan: bayrak rust -> kilit al, alınamazsa 600 sn sonra bayrağı python'a geri yaz; bayrak python -> bırak; olaylar `steward_engine_mem` `events`), `cli`. (3) `steward_engine_mem` = `steward_engine.db` göç 2 (ayrı db, Python'a dokunmaz; anahtarlar `events`, `first_tick_observe`, `last_tick`). (4) `cops steward engine [status | <kimlik> [rust|python]]` (`cops-cli`, Python'a devir YOK). (5) `cops-stewardd --own-engine` kilidi tutar (tick hâlâ gölge; ilk tick `observe` bayrağı `first_tick_observe` olarak yazılır, uygulayıcılar C8d okur). (6) `cops-proxy::engine_route` saf yönlendirme kararı (gövde `steward` > sorgu > default; makine geneli ve `review/*` hep Python; `/q/<id>` sahibine göre) + `front_steward_engine` anahtar adı: `cops-stewardd`nin HTTP yüzü olmadığı için canlı forwarder'a BAĞLANMADI (C8d/C8e). Kabul testleri `rust/crates/cops-steward-engine/tests/engine.rs` (gerçek Python kapısı alt süreçte, yalıtılmış `CLAUDEOPS_DIR`, sahte saat): her yönde devir, kilit varken Python girmez, Rust ölünce Python devralmaz, Python süren işte Rust alamaz + zaman aşımı geri dönüşü, ikili `--own-engine`. Bilinen: `engine_takeover` olayı kimliğin `log.jsonl`ine DEĞİL `steward_engine_mem`e yazılır (Python günlüğüne yazım C8d).
 - **Dilim 4 golden BİTTİ (14 Ara):** `tests/golden.rs` (disk belgeleri + durum satırları + olgular -> `shadow_tick`, 3 yapılandırma x 3 tick, eylemler birebir). Beklenen çıktı `fixtures/golden_e2e.json` (`parity/golden_e2e.py`, `python3 -I`): `steward_golden_tick.json` doğrudan KULLANILAMAZ, çünkü Python testi sahte `_view` görünümleriyle `ncs20261019` gibi tarihli oturumları proje oturumu saymaz; gerçek `_collect_views` blueprint türetir (golden_e2e.py bunu uygular). Python koduna dokunulmadı.
 - **Sıradaki:** dilim 4 golden. UYARI: `steward_golden_tick.json` yalnız ÇIKTI taşır, girdiler Python yardımcılarında
   (`py/tests/test_steward_multi.py` `_golden_*`); çekirdek `compose_golden` zaten fikstürü kapatıyor. Uçtan uca (disk belgeleri ->
@@ -804,7 +1277,7 @@ Durumlar: KARŞILANIYOR, KISMEN (açık kalan parça yazılı), GEÇERSİZ (bu i
 | 5 | Dürtme eyleyebilecek aktöre; "bildirildi" kalıcı | KISMEN | Kayıtlar dönen `state`te (`tbd_asked`, `todo_paused_asked`, `blocked_tours`; soru `notified_at`): `tick::plan_tick_vectors`, `store::mark_notified_vectors`. "Eyleyebilir mi" diye ayrı kural yok (Python'da da çekirdekte yok); bildirim T10 |
 | 6 | Döngü kesici ve üstel geri çekilme | KISMEN | `recovery::loop_guard_vectors`, `recovery::loop_paused_vectors`, API hatası gecikmeleri `recovery::plan_api_recovery_vectors`. Başlatma geri çekilmesi `web_steward`da (tablo AÇIK) |
 | 7 | İşaret taraması kod bloğu/alıntı/yer tutucu saymaz; corpus | KARŞILANIYOR | `markers::scan_markers_corpus`, `markers::scan_markers_vectors`, `markers::is_confirm_line_vectors`, `markers::needs_ho_rfh_marker_in`, `gates::job_marker_verdict_vectors` |
-| 8 | Teslim doğrulanır; sebep kodlu hata | GEÇERSİZ (teslim bu crate'te yok); T10'da AÇIK | Eylemin etki doğrulaması çekirdekte: `recovery::check_outcomes_vectors`. Pane teslimi `web_steward` (tablo AÇIK: `test_directive_delivery`, `test_steward_answer_dialog_blocked`) |
+| 8 | Teslim doğrulanır; sebep kodlu hata | GEÇERSİZ (teslim bu crate'te yok); `cops-steward-engine`de TAMAM (`delivery.rs` `send_verified`, `sendfx.rs`, `realfx/directive.rs` `verify`; 15 Ara) | Eylemin etki doğrulaması çekirdekte: `recovery::check_outcomes_vectors`. Pane teslimi `web_steward` (tablo AÇIK: `test_directive_delivery`, `test_steward_answer_dialog_blocked`) |
 | 9 | Yıkıcı hedef kilit içinde, tam adla; belirsizse hiçbir şey | KISMEN | Eylem tam oturum adı taşır; sahibin elle açtığı oturuma eylem yok: `world::world_session_class`, `world::update_owned_vectors`, `tick::plan_tick_vectors`. Kilit içinde yeniden çözme T10. Yıkıcı olmayan teslimde `pick_delivery_view` birden çok adaydan en kısa adı seçer (Python aynen) |
 | 10 | Alt ajan/meşgul/diyalogda direktif, devir, restart ertelenir | KISMEN | `lessons::active_subagent_defers_the_threshold_handover`, `lessons::busy_or_subagent_session_gets_no_answer_delivery`, `closing::handover_defer_decision_vectors`, `gates::directive_defer_reason_vectors`. Eksik (aynen): `directive_defer_reason` alt ajana bakmaz; kayıtsız projenin cevap iletimi `subagent_active`e bakmaz; süre/oran aşılınca devir zorlanır. Diyalog tespiti ve restart T4/T10 |
 | 11 | Eşikler tek kaynak; paused/done'da otomatik devir/açma yok | KISMEN | `closing::context_threshold_vectors`, `lessons::halted_project_gets_no_automatic_handover`, `tick::plan_tick_vectors` (`ho_halted`). Kota eşikleri (`steward_quota`) taşınmadı |

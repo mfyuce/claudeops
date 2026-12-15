@@ -525,6 +525,10 @@ impl Host for RealHost<'_> {
         self.note(event, &[]);
     }
 
+    fn diag(&self, event: &str, fields: Vec<(&'static str, Value)>) {
+        self.note(event, &fields);
+    }
+
     fn forget_roster_rows(&self, name: &str) {
         match &self.hooks.forget_roster_rows {
             Some(f) => f(name),

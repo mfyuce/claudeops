@@ -6,7 +6,8 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
 /// Göçler: SONA eklenir, eskisi değişmez (`user_version` = uygulanan sayı).
-const MIGRATIONS: &[&str] = &["CREATE TABLE shadow_tick (
+const MIGRATIONS: &[&str] = &[
+    "CREATE TABLE shadow_tick (
         id INTEGER PRIMARY KEY,
         sid TEXT NOT NULL,
         at REAL NOT NULL,
@@ -19,7 +20,16 @@ const MIGRATIONS: &[&str] = &["CREATE TABLE shadow_tick (
         gaps TEXT NOT NULL DEFAULT '[]',
         error TEXT NOT NULL DEFAULT ''
     );
-    CREATE INDEX shadow_tick_sid_at ON shadow_tick (sid, at);"];
+    CREATE INDEX shadow_tick_sid_at ON shadow_tick (sid, at);",
+    // C8c: motorun kalıcı belleği (Python'da süreç belleği olanlar; TBD#488). Tasarım 2.3/2.4: ayrı db dosyası, Python'a dokunmaz.
+    "CREATE TABLE steward_engine_mem (
+        sid TEXT NOT NULL,
+        key TEXT NOT NULL,
+        json TEXT NOT NULL,
+        updated_at REAL NOT NULL,
+        PRIMARY KEY (sid, key)
+    );",
+];
 
 /// Bir gölge tick'in kaydı. JSON alanlar metin olarak saklanır.
 #[derive(Debug, Clone, Default, PartialEq)]
@@ -35,6 +45,8 @@ pub struct ShadowRow {
     pub logs: String,
     pub gaps: String,
     pub error: String,
+    /// Canlı tick'in uygulama sonrası adımları için plan (DB'ye yazılmaz; yalnız ön-adım kancası verildiyse dolu).
+    pub post: Option<Box<crate::tickpost::PostPlan>>,
 }
 
 pub struct ShadowDb {
@@ -73,6 +85,38 @@ impl ShadowDb {
             tx.commit().map_err(|e| e.to_string())?;
         }
         Ok(ShadowDb { conn })
+    }
+
+    /// `steward_engine_mem` yazımı (kimlik, anahtar) -> JSON; var olanı değiştirir.
+    pub fn mem_put(
+        &self,
+        sid: &str,
+        key: &str,
+        v: &serde_json::Value,
+        at: f64,
+    ) -> Result<(), String> {
+        self.conn
+            .execute(
+                "INSERT INTO steward_engine_mem (sid, key, json, updated_at) VALUES (?1, ?2, ?3, ?4)
+                 ON CONFLICT (sid, key) DO UPDATE SET json = excluded.json, updated_at = excluded.updated_at",
+                params![sid, key, v.to_string(), at],
+            )
+            .map(|_| ())
+            .map_err(|e| e.to_string())
+    }
+
+    pub fn mem_get(&self, sid: &str, key: &str) -> Result<Option<serde_json::Value>, String> {
+        let text: Option<String> = match self.conn.query_row(
+            "SELECT json FROM steward_engine_mem WHERE sid = ?1 AND key = ?2",
+            params![sid, key],
+            |r| r.get(0),
+        ) {
+            Ok(t) => Some(t),
+            Err(rusqlite::Error::QueryReturnedNoRows) => None,
+            Err(e) => return Err(e.to_string()),
+        };
+        text.map(|t| serde_json::from_str(&t).map_err(|e| e.to_string()))
+            .transpose()
     }
 
     pub fn insert(&self, r: &ShadowRow) -> Result<i64, String> {
@@ -120,6 +164,7 @@ impl ShadowDb {
                     logs: r.get(7)?,
                     gaps: r.get(8)?,
                     error: r.get(9)?,
+                    post: None,
                 })
             })
             .map_err(|e| e.to_string())?;

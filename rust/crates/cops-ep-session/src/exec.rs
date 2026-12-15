@@ -61,6 +61,9 @@ pub trait Host {
     /// Adopt kaydı: yalnız açılış BAŞARILI olunca (planlayıcı kaydı önden yazıyor; bağda bölünür).
     fn commit_record(&self, name: &str);
     fn log(&self, event: &str);
+    /// Alanlı tanılama olayı (Python `diag_log(olay, **alanlar)`: `start_begin/end`, `stop_begin/end`). Varsayılan no-op:
+    /// yalnız gerçek uygulayıcı günlüğe yazar (parite sahteleri etkilenmez).
+    fn diag(&self, _event: &str, _fields: Vec<(&'static str, serde_json::Value)>) {}
     /// roster.tsv + models.tsv'ye adopt'un eklediği iki satırı geri al (`Undo::Roster`).
     fn forget_roster_rows(&self, name: &str);
     /// `time.sleep` (adopt öldürme sonrası 6 sn); sahte saatte günlüğe düşer.
@@ -104,6 +107,16 @@ fn spawn_args(plan: &Plan) -> Option<&[(String, String)]> {
 fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String, Json> {
     let name = pair(a, "name");
     let cli = pair(a, "cli");
+    // Python `_start`: kilitten ÖNCE iz bırakır (çökme anında "start_begin var, start_end yok" kanıtı).
+    h.diag(
+        "start_begin",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            ("fresh", serde_json::Value::Bool(pair(a, "fresh") == "True")),
+            ("cli", serde_json::Value::from(cli)),
+            ("model", serde_json::Value::from(pair(a, "model"))),
+        ],
+    );
     if let Err(m) = h.lock(LOCK_SECS) {
         return Err(fail(&m));
     }
@@ -130,6 +143,15 @@ fn run_spawn(h: &dyn Host, lang: &str, a: &[(String, String)]) -> Result<String,
     };
     let opened = h.wait_open(name);
     h.unlock();
+    h.diag(
+        "start_end",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            ("kind", serde_json::Value::from(kind.as_str())),
+            ("opened", serde_json::Value::Bool(opened == Opened::Yes)),
+            ("trust", serde_json::Value::from(trust.as_str())),
+        ],
+    );
     let e = |k: &str, extra: &[(&str, &str)]| {
         let mut args = vec![("name", name), ("kind", kind.as_str())];
         args.extend_from_slice(extra);
@@ -212,6 +234,22 @@ fn kill_word(r: KillResult) -> &'static str {
 
 /// `_stop` kilitli kısmı: kilit içi yeniden çözüm, yalnız yeniden çözülen pid'ler `kill`, kilit sonrası `parent_closed`.
 pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool) -> Applied {
+    // Python `_stop`: `stop_begin` kilitten önce, planlanan (kilit öncesi çözülen) pid'lerle.
+    let pids: Vec<serde_json::Value> = plan
+        .calls
+        .iter()
+        .filter_map(|c| match c {
+            Call::Kill { pid, .. } => Some(serde_json::Value::from(*pid)),
+            _ => None,
+        })
+        .collect();
+    h.diag(
+        "stop_begin",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            ("pids", serde_json::Value::Array(pids)),
+        ],
+    );
     if let Err(m) = h.lock(LOCK_SECS) {
         return Applied { reply: fail(&m) };
     }
@@ -241,6 +279,21 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
         .map(|p| Json::from(kill_word(h.kill(p.pid, &p.name))))
         .collect();
     h.unlock();
+    h.diag(
+        "stop_end",
+        vec![
+            ("name", serde_json::Value::from(name)),
+            (
+                "results",
+                serde_json::Value::Array(
+                    results
+                        .iter()
+                        .map(|r| serde_json::Value::from(r.as_str().unwrap_or("")))
+                        .collect(),
+                ),
+            ),
+        ],
+    );
     for p in &procs {
         h.parent_closed(&p.name);
     }
@@ -252,10 +305,19 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
     }
 }
 
-/// new-chat (Python `_new_chat`): `lock` -> `spawn` -> `wait_stable` (güven diyaloğu, erken ölüm izleme, kota `release` YOK) -> `unlock`.
-/// Kilit alınamadı ya da spawn reddedildi/patladı: instance kaydı geri alınır (`forget_instance`); açılmadı (`wait_stable` false):
-/// `newchat_start_failed`, kayıt KALIR (Geçmiş sekmesinden "Devam ettir").
-pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Applied {
+/// new-chat ile `/api/diag/ask` ortak "kilitli yeniden aç" gövdesinin başarısızlık politikası (Python iki işlevde farklı `except` kolları).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Reopen {
+    /// `_new_chat`: kilit alınamadı / spawn reddedildi / spawn patladı = instance kaydı geri alınır.
+    NewChat,
+    /// `_diag_ask`: yalnız spawn reddi (`ValueError`) kaydı geri alır; kilit zaman aşımında kayıt KALIR, yakalanmayan istisna
+    /// (`OSError`...) Python'da 500'dür (Rust yanıt gövdesi `ok:false`, kayıt kalır).
+    Diag,
+}
+
+/// `lock` -> `spawn` -> `wait_stable` (güven diyaloğu, erken ölüm izleme, kota `release` YOK) -> `unlock`; açılmadıysa `newchat_start_failed`
+/// ve instance kaydı KALIR (Geçmiş sekmesinden "Devam ettir").
+fn reopen(h: &dyn Host, lang: &str, plan: &Plan, policy: Reopen) -> Applied {
     let Some(a) = spawn_args(plan) else {
         return Applied {
             reply: plan.reply.clone(),
@@ -263,17 +325,26 @@ pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Appl
     };
     let name = pair(a, "name");
     if let Err(m) = h.lock(LOCK_SECS) {
-        h.forget_instance(name);
+        if policy == Reopen::NewChat {
+            h.forget_instance(name);
+        }
         return Applied { reply: fail(&m) };
     }
     let kind = match h.spawn(a) {
         Ok(k) => k,
         Err(e) => {
             h.unlock();
-            h.forget_instance(name);
             let reply = match e {
-                SpawnErr::Refused(j) => j,
-                SpawnErr::Other(m) => fail(&m),
+                SpawnErr::Refused(j) => {
+                    h.forget_instance(name);
+                    j
+                }
+                SpawnErr::Other(m) => {
+                    if policy == Reopen::NewChat {
+                        h.forget_instance(name);
+                    }
+                    fail(&m)
+                }
             };
             return Applied { reply };
         }
@@ -292,6 +363,30 @@ pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Appl
     Applied {
         reply: kind_reply_named(&plan.reply, &kind),
     }
+}
+
+/// new-chat (Python `_new_chat`): bkz. [`reopen`]; kilit alınamadı ya da spawn reddedildi/patladı: instance kaydı geri alınır
+/// (`forget_instance`).
+pub fn apply_reopen(h: &dyn Host, lang: &str, plan: &Plan, _adopt: bool) -> Applied {
+    reopen(h, lang, plan, Reopen::NewChat)
+}
+
+/// `/api/diag/ask` (Python `_diag_ask`): [`reopen`] + başarıda `diag_log("ask", name=, cli=)`. Kilit zaman aşımında kayıt KALIR
+/// (Python `except TimeoutError` kaydı silmez); spawn reddinde (`ValueError`) kayıt silinir.
+pub fn apply_diag_ask(h: &dyn Host, lang: &str, plan: &Plan) -> Applied {
+    let applied = reopen(h, lang, plan, Reopen::Diag);
+    if applied.reply.get("ok").is_some_and(Json::truthy) {
+        if let Some(a) = spawn_args(plan) {
+            h.diag(
+                "ask",
+                vec![
+                    ("name", serde_json::Value::from(pair(a, "name"))),
+                    ("cli", serde_json::Value::from(pair(a, "cli"))),
+                ],
+            );
+        }
+    }
+    applied
 }
 
 /// `plan.reply` aynen, yalnız `kind` spawn'dan.

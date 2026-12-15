@@ -1,0 +1,744 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "labels.json": ""
+ },
+ "cases": [
+  {
+   "name": "mode_off_tick_clears",
+   "now": 1700000000.0,
+   "usage": {
+    "week_pct": 50.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "off"
+   },
+   "tick": true,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "",
+   "logs": "",
+   "level": 0,
+   "ok_polls": 0,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "manual_ok",
+   "now": 1700000010.0,
+   "usage": {
+    "week_pct": 50.0,
+    "fable_pct": null,
+    "session_pct": 5.0,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 50.0,\n    \"fable_pct\": null,\n    \"session_pct\": 5.0,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 1,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "usage_unreadable_noop",
+   "now": 1700000020.0,
+   "usage": null,
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 50.0,\n    \"fable_pct\": null,\n    \"session_pct\": 5.0,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 1,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "shutdown_closes_enabled_not_reviewer_not_scoped",
+   "now": 1700000030.0,
+   "usage": {
+    "week_pct": 94.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {
+    "default": [
+     {
+      "name": "pa",
+      "running": true,
+      "cwd": "",
+      "cli": "claude",
+      "blueprint": null,
+      "busy": null,
+      "history_size": null,
+      "needs_ho": null,
+      "context_tokens": null,
+      "model": "",
+      "tmux": false,
+      "last_assistant": "",
+      "last_activity": 0.0,
+      "started_at": 0.0,
+      "stuck": false,
+      "subagent_active": false,
+      "host": "local",
+      "subagent_unknown": false,
+      "live_model": "",
+      "live_effort": "",
+      "idle_since": 0.0,
+      "cache_ttl": "",
+      "shell_only_stale": false,
+      "question_open": false,
+      "owner_input_at": 0.0,
+      "waiting_for": "",
+      "waiting_since": 0.0
+     }
+    ],
+    "b": [
+     {
+      "name": "pb",
+      "running": true,
+      "cwd": "",
+      "cli": "claude",
+      "blueprint": null,
+      "busy": null,
+      "history_size": null,
+      "needs_ho": null,
+      "context_tokens": null,
+      "model": "",
+      "tmux": false,
+      "last_assistant": "",
+      "last_activity": 0.0,
+      "started_at": 0.0,
+      "stuck": false,
+      "subagent_active": false,
+      "host": "local",
+      "subagent_unknown": false,
+      "live_model": "",
+      "live_effort": "",
+      "idle_since": 0.0,
+      "cache_ttl": "",
+      "shell_only_stale": false,
+      "question_open": false,
+      "owner_input_at": 0.0,
+      "waiting_for": "",
+      "waiting_since": 0.0
+     }
+    ]
+   },
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [
+    [
+     "shutdown_start",
+     "default"
+    ],
+    [
+     "shutdown_start",
+     "b"
+    ],
+    [
+     "notify",
+     "Kota bekçisi: devirli kapatma başladı (kullanılan %94 >= kapatma limiti %93 (devirle kapat)). Açmak için: py/cops steward up"
+    ]
+   ],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 94.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"shutdown\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700000030.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n",
+   "level": 1,
+   "ok_polls": 0,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700000030.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "same_level_no_repeat",
+   "now": 1700000040.0,
+   "usage": {
+    "week_pct": 94.5,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 94.5,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"shutdown\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %94.5 >= kapatma limiti %93 (devirle kapat)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700000030.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n",
+   "level": 1,
+   "ok_polls": 0,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700000030.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "hard_stop_with_waiting_skip",
+   "now": 1700000050.0,
+   "usage": {
+    "week_pct": 97.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {
+    "default": [
+     {
+      "name": "pa",
+      "running": true,
+      "cwd": "",
+      "cli": "claude",
+      "blueprint": null,
+      "busy": null,
+      "history_size": null,
+      "needs_ho": null,
+      "context_tokens": null,
+      "model": "",
+      "tmux": false,
+      "last_assistant": "",
+      "last_activity": 0.0,
+      "started_at": 0.0,
+      "stuck": false,
+      "subagent_active": false,
+      "host": "local",
+      "subagent_unknown": false,
+      "live_model": "",
+      "live_effort": "",
+      "idle_since": 0.0,
+      "cache_ttl": "",
+      "shell_only_stale": false,
+      "question_open": false,
+      "owner_input_at": 0.0,
+      "waiting_for": "",
+      "waiting_since": 0.0
+     },
+     {
+      "name": "pa2",
+      "running": true,
+      "cwd": "",
+      "cli": "claude",
+      "blueprint": null,
+      "busy": null,
+      "history_size": null,
+      "needs_ho": null,
+      "context_tokens": null,
+      "model": "",
+      "tmux": false,
+      "last_assistant": "",
+      "last_activity": 0.0,
+      "started_at": 0.0,
+      "stuck": false,
+      "subagent_active": false,
+      "host": "local",
+      "subagent_unknown": false,
+      "live_model": "",
+      "live_effort": "",
+      "idle_since": 0.0,
+      "cache_ttl": "",
+      "shell_only_stale": false,
+      "question_open": false,
+      "owner_input_at": 0.0,
+      "waiting_for": "permission",
+      "waiting_since": 0.0
+     },
+     {
+      "name": "zz",
+      "running": true,
+      "cwd": "",
+      "cli": "claude",
+      "blueprint": null,
+      "busy": null,
+      "history_size": null,
+      "needs_ho": null,
+      "context_tokens": null,
+      "model": "",
+      "tmux": false,
+      "last_assistant": "",
+      "last_activity": 0.0,
+      "started_at": 0.0,
+      "stuck": false,
+      "subagent_active": false,
+      "host": "local",
+      "subagent_unknown": false,
+      "live_model": "",
+      "live_effort": "",
+      "idle_since": 0.0,
+      "cache_ttl": "",
+      "shell_only_stale": false,
+      "question_open": false,
+      "owner_input_at": 0.0,
+      "waiting_for": "",
+      "waiting_since": 0.0
+     }
+    ],
+    "b": [
+     {
+      "name": "pb",
+      "running": true,
+      "cwd": "",
+      "cli": "claude",
+      "blueprint": null,
+      "busy": null,
+      "history_size": null,
+      "needs_ho": null,
+      "context_tokens": null,
+      "model": "",
+      "tmux": false,
+      "last_assistant": "",
+      "last_activity": 0.0,
+      "started_at": 0.0,
+      "stuck": false,
+      "subagent_active": false,
+      "host": "ulak_31",
+      "subagent_unknown": false,
+      "live_model": "",
+      "live_effort": "",
+      "idle_since": 0.0,
+      "cache_ttl": "",
+      "shell_only_stale": false,
+      "question_open": false,
+      "owner_input_at": 0.0,
+      "waiting_for": "plan",
+      "waiting_since": 0.0
+     }
+    ]
+   },
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [
+    [
+     "shutdown_start",
+     "default"
+    ],
+    [
+     "stop",
+     "default",
+     "pa",
+     "quota-hard"
+    ],
+    [
+     "shutdown_start",
+     "b"
+    ],
+    [
+     "notify",
+     "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+    ]
+   ],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700000030.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n",
+   "level": 2,
+   "ok_polls": 0,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700000030.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "back_to_ok_first_poll_not_ready",
+   "now": 1700000060.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700000030.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 1,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700000030.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "ok_second_poll_gap_short_not_ready",
+   "now": 1700000070.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700000030.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n",
+   "level": 0,
+   "ok_polls": 2,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700000030.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "ok_polls_after_30min_reopen_cold",
+   "now": 1700001930.0,
+   "usage": {
+    "week_pct": 40.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": {
+    "default": false,
+    "b": false
+   },
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [
+    [
+     "save_settings",
+     {
+      "steward": {
+       "enabled": "on"
+      }
+     }
+    ],
+    [
+     "save_settings",
+     {
+      "stewards": {
+       "b": {
+        "enabled": "on"
+       }
+      }
+     }
+    ],
+    [
+     "notify",
+     "Kota bekçisi: 2 kimlik 31 dk sonra yeniden açıldı (soğuk açılış, önbellek yeniden yazılır). Kapanış/açılış döngüsü olabilir: eşik/budget_pct'e bak."
+    ],
+    [
+     "notify",
+     "Kota bekçisi: kullanım düştü (%40.0), kapatılan değnekçiler yeniden açıldı: default, b"
+    ]
+   ],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 40.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n",
+   "level": 0,
+   "ok_polls": 3,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  },
+  {
+   "name": "idle_alarm_fires",
+   "now": 1700005000.0,
+   "usage": {
+    "week_pct": 30.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    0,
+    2
+   ],
+   "calls": [
+    [
+     "notify",
+     "Boşta kapasite: haftalık kullanım %30.0, açık TODO'lu 2 aktif proje var ama 4 değnekçi açık, 0 oturum çalışıyor. Açmak için: py/cops steward up"
+    ]
+   ],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 30.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n",
+   "level": 0,
+   "ok_polls": 4,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 1700005000.0,
+   "files": {}
+  },
+  {
+   "name": "idle_alarm_within_6h_silent",
+   "now": 1700005100.0,
+   "usage": {
+    "week_pct": 30.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    0,
+    2
+   ],
+   "calls": [],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 30.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n",
+   "level": 0,
+   "ok_polls": 5,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 1700005000.0,
+   "files": {}
+  },
+  {
+   "name": "idle_alarm_after_6h",
+   "now": 1700027000.0,
+   "usage": {
+    "week_pct": 30.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": false,
+   "restart": false,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    0,
+    2
+   ],
+   "calls": [
+    [
+     "notify",
+     "Boşta kapasite: haftalık kullanım %30.0, açık TODO'lu 2 aktif proje var ama 4 değnekçi açık, 0 oturum çalışıyor. Açmak için: py/cops steward up"
+    ]
+   ],
+   "quota": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 30.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"ok\",\n    \"cap\": null,\n    \"reason\": \"\"\n  },\n  \"stopped\": false,\n  \"closed\": [],\n  \"closed_at\": 0.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n",
+   "level": 0,
+   "ok_polls": 6,
+   "closed": [],
+   "closed_at": 0.0,
+   "idle_alarm_at": 1700027000.0,
+   "files": {}
+  },
+  {
+   "name": "restart_restore_keeps_level_no_repeat_stop",
+   "now": 1700030000.0,
+   "usage": {
+    "week_pct": 94.0,
+    "fable_pct": null,
+    "session_pct": null,
+    "reset_ts": null
+   },
+   "cfg": {
+    "mode": "manual",
+    "manual_limit": 90,
+    "shutdown_limit": 93,
+    "final_limit": 96,
+    "poll_minutes": 1
+   },
+   "tick": true,
+   "restart": true,
+   "en": null,
+   "views": {},
+   "idle": [
+    4,
+    1,
+    0
+   ],
+   "calls": [
+    [
+     "shutdown_start",
+     "default"
+    ],
+    [
+     "shutdown_start",
+     "b"
+    ],
+    [
+     "notify",
+     "Kota bekçisi: devirli kapatma başladı (kullanılan %94 >= kapatma limiti %93 (devirle kapat)). Açmak için: py/cops steward up"
+    ]
+   ],
+   "quota": "{\n  \"at\": 1700030000.0,\n  \"usage\": {\n    \"week_pct\": 94.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": null\n  },\n  \"decision\": {\n    \"action\": \"shutdown\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"default\",\n    \"b\"\n  ],\n  \"closed_at\": 1700030000.0\n}",
+   "logs": "{\"ts\": \"2023-11-14T22:13:30\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 50.0, \"cap\": null, \"reason\": \"\", \"session_pct\": 5.0, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:13:50\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_stop_skipped_waiting\", \"name\": \"pa2\", \"reason\": \"permission\"}\n{\"ts\": \"2023-11-14T22:14:10\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n{\"ts\": \"2023-11-14T22:14:20\", \"event\": \"quota_decision\", \"action\": \"ok\", \"used\": 40.0, \"cap\": null, \"reason\": \"\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"default\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T22:45:30\", \"event\": \"quota_reopen\", \"sid\": \"b\", \"used\": 40.0, \"gap_min\": 31, \"cold\": true}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T05:43:20\", \"event\": \"idle_capacity_alarm\", \"used\": 30.0, \"open_projects\": 2, \"stewards\": 4, \"running\": 0}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_decision\", \"action\": \"shutdown\", \"used\": 94.0, \"cap\": null, \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": null}\n{\"ts\": \"2023-11-15T06:33:20\", \"event\": \"quota_stop\", \"reason\": \"kullanılan %94 >= kapatma limiti %93 (devirle kapat)\"}\n",
+   "level": 1,
+   "ok_polls": 0,
+   "closed": [
+    "default",
+    "b"
+   ],
+   "closed_at": 1700030000.0,
+   "idle_alarm_at": 0.0,
+   "files": {}
+  }
+ ]
+}

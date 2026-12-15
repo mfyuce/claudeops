@@ -1,7 +1,9 @@
 //! `cops-stewardd`: değnekçi motoru, GÖLGE kip (C8b). Kimliklerin belgelerini SALT OKUR, `compose_tick`i koşar, sonucu
 //! yalnız kendi `steward_engine.db`sine yazar. Servis birimi YOK (canlıya alma copsdev kuyruğunda).
 //!
-//! Kullanım: `cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--once | --interval SN]`
+//! Kullanım: `cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine] [--once | --interval SN]`
+//! `--own-engine` (C8c): bayrağı `rust` olan kimliklerin `.engine.lock` kilidini TUTAR (süreç ölünce çekirdek bırakır); Python kapısı
+//! (`py/claudeops/steward_engine.py`) bayrak `rust` iken o kimlikte hiçbir şey yapmaz. Tick yine gölgedir (uygulayıcılar C8d).
 //! - `--state-dir` ZORUNLU (bu dilimde canlı dizin varsayılmaz).
 //! - `--status-file`: `/api/status` yükü (`{"sessions": [...]}`), her tick'te yeniden okunur; süreç olguları okunmaz
 //!   (satırda `local_facts` boşluğu). Canlı kaynak dilim 3.
@@ -10,10 +12,14 @@
 //! Karşılaştırma (C8b kabulü): `cops-stewardd compare --state-dir DIR [--db PATH] [--sid ID]... [--hours N] [--pay SN]`:
 //! kimlik başına bir JSON rapor satırı (`compare.rs`). Python günlüğü (`log.jsonl.1` + `log.jsonl`) yalnız OKUNUR.
 use cops_steward_engine::compare;
+use cops_steward_engine::engine::{self, Owner};
+use cops_steward_engine::httpface;
 use cops_steward_engine::live::LiveFacts;
 use cops_steward_engine::reader::{Doc, Reader};
-use cops_steward_engine::shadow::{shadow_tick_with, Sources};
+use cops_steward_engine::realfx::RealEffects;
+use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
+use cops_steward_engine::tickloop::live_tick;
 use cops_steward_engine::views::LocalFacts;
 use indexmap::IndexMap;
 use serde_json::Value;
@@ -48,6 +54,11 @@ impl Sources for FileStatus {
     fn facts_wired(&self) -> bool {
         self.live.is_some()
     }
+    fn idle_confirmed(&self, name: &str, now: f64) -> bool {
+        self.live
+            .as_ref()
+            .is_some_and(|l| l.idle_confirmed(name, now))
+    }
     fn host_status(&mut self) -> Option<Vec<Doc>> {
         let text = std::fs::read_to_string(&self.path).ok()?;
         let v: Value = serde_json::from_str(&text).ok()?;
@@ -64,11 +75,26 @@ struct Args {
     db: Option<PathBuf>,
     interval: Option<u64>,
     live_facts: bool,
+    /// C8c: bayrağı `rust` olan kimliklerin `.engine.lock` kilidini tut (devir; tick yine gölge)
+    own_engine: bool,
+    /// C8d: kilidi tutulan, kip `act` kimlikte eylemleri GERÇEKTEN uygula (`--own-engine` ister; varsayılan KAPALI = gölge)
+    apply: bool,
+    /// C8d: salt okuma HTTP yüzü (yalnız loopback, `--secret-file` ister)
+    listen: Option<String>,
+    secret_file: Option<PathBuf>,
 }
 
 fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
-    let (mut state_dir, mut status_file, mut db, mut interval, mut once, mut live_facts) =
-        (None, None, None, None, false, false);
+    let (
+        mut state_dir,
+        mut status_file,
+        mut db,
+        mut interval,
+        mut once,
+        mut live_facts,
+        mut own_engine,
+    ) = (None, None, None, None, false, false, false);
+    let (mut apply, mut listen, mut secret_file) = (false, None, None);
     let mut sids = Vec::new();
     while let Some(a) = it.next() {
         let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
@@ -85,9 +111,19 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             }
             "--once" => once = true,
             "--live-facts" => live_facts = true,
+            "--own-engine" => own_engine = true,
+            "--apply" => apply = true,
+            "--listen" => listen = Some(val()?),
+            "--secret-file" => secret_file = Some(PathBuf::from(val()?)),
             "-h" | "--help" => return Err(String::new()),
             other => return Err(format!("unknown argument: {other}")),
         }
+    }
+    if apply && !own_engine {
+        return Err("--apply needs --own-engine".into());
+    }
+    if listen.is_some() != secret_file.is_some() {
+        return Err("--listen and --secret-file go together".into());
     }
     if once && interval.is_some() {
         return Err("--once and --interval are exclusive".into());
@@ -102,7 +138,157 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         db,
         interval,
         live_facts,
+        own_engine,
+        apply,
+        listen,
+        secret_file,
     })
+}
+
+fn rand_hex(k: usize) -> String {
+    use std::io::Read;
+    let mut b = vec![0u8; k];
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut b))
+        .is_err()
+    {
+        let t = now().to_bits().to_le_bytes();
+        for (i, x) in b.iter_mut().enumerate() {
+            *x = t[i % 8] ^ (i as u8);
+        }
+    }
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+/// `--apply`: kimlik için gerçek uygulayıcı (tmux/başlatma/uzak yöntemleri `realfx::UNBOUND`: güvenli tarafa düşer).
+fn effects_for(
+    reader: &Reader,
+    state_dir: &std::path::Path,
+    sid: &str,
+    live: bool,
+    status_file: &std::path::Path,
+) -> Option<RealEffects> {
+    let settings = reader.settings().ok()?;
+    let cfg = reader.config(&settings, sid).ok()?;
+    let projects = reader.projects(sid).ok()?;
+    let cwds: std::collections::HashMap<String, String> = reader
+        .instance_index()
+        .into_iter()
+        .map(|(n, v)| (n, v.0))
+        .collect();
+    // py `_owns_project`: kayıtlı VE çakışmasız (sahiplik indeksi) proje.
+    let owned: std::collections::HashSet<String> = reader
+        .ownership_index(&settings)
+        .map(|i| {
+            i.owners
+                .into_iter()
+                .filter(|(n, o)| o == sid && projects.contains_key(n))
+                .map(|(n, _)| n)
+                .collect()
+        })
+        .unwrap_or_default();
+    let cwds2 = cwds.clone();
+    // `--live-facts` açıksa yerel oturum/tmux OKUMA bağı (dilim 24): gönderim/başlatma hâlâ bağlı değil
+    let local = live.then(|| make_live(state_dir)).flatten();
+    let fx = Some(
+        RealEffects::new(
+            state_dir,
+            sid,
+            &cfg.ntfy_topic,
+            projects,
+            Box::new(now),
+            Box::new(rand_hex),
+        )
+        .with_lang(&cfg.lang)
+        .with_act(cfg.mode == "act")
+        .with_varaka(Box::new(
+            cops_steward_engine::varaka_http::HttpVaraka::new(state_dir).with_submit(
+                cops_steward_engine::varaka_http::SubmitCtx {
+                    sid: sid.to_string(),
+                    store: cops_steward_engine::storewrite::StoreWriter::new(state_dir, sid),
+                    project_cwd: Box::new(move |n| {
+                        owned
+                            .contains(n)
+                            .then(|| cwds2.get(n).cloned().unwrap_or_default())
+                    }),
+                    clock: Box::new(now),
+                    host: "local".into(),
+                },
+            ),
+        ))
+        .with_cwd_resolver(Box::new(move |n| cwds.get(n).cloned().unwrap_or_default())),
+    );
+    let fx = match (fx, local) {
+        (Some(f), Some(l)) => Some(f.with_local(Box::new(l))),
+        (f, _) => f,
+    };
+    // kimlik/uzak kapılar (dilim 26): host tazeliği durum dosyasının `hosts[]`ından (poller/geri çekilme bilgisi yok: yaklaşık)
+    let gate = gate_for(reader, &settings, &cfg, sid, status_file);
+    match (fx, gate) {
+        (Some(f), Some(g)) => Some(f.with_gate(g)),
+        (f, _) => f,
+    }
+}
+
+/// `RealEffects` kimlik/uzak kapı bağı: dünya + host tazeliği (`hosts[]` `ok`).
+fn gate_for(
+    reader: &Reader,
+    settings: &cops_state::settings::Settings,
+    cfg: &cops_steward_core::types::Config,
+    sid: &str,
+    status_file: &std::path::Path,
+) -> Option<cops_steward_engine::gate::GateOwned> {
+    let index = reader.ownership_index(settings).ok()?;
+    let state = reader.state(sid).ok()?;
+    let world = reader.world(sid, cfg, &index, &state, None);
+    let hosts: Vec<serde_json::Map<String, Value>> = std::fs::read_to_string(status_file)
+        .ok()
+        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
+        .and_then(|v| v.get("hosts").cloned())
+        .and_then(|h| h.as_array().cloned())
+        .map(|a| {
+            a.into_iter()
+                .filter_map(|r| r.as_object().cloned())
+                .collect()
+        })
+        .unwrap_or_default();
+    let known: std::collections::BTreeSet<String> = hosts
+        .iter()
+        .filter_map(|h| h.get("name").and_then(Value::as_str).map(str::to_string))
+        .collect();
+    let fresh: std::collections::HashSet<String> =
+        cops_steward_engine::remote::fresh_hosts(&hosts, &known)
+            .into_iter()
+            .collect();
+    let blueprints = cops_state::instances::Instances::new(&cops_state::StateDocs::new(
+        cops_state::StateDir::at(reader.state_root()),
+    ))
+    .load()
+    .into_iter()
+    .filter_map(|(n, j)| Some((n, j.get("blueprint")?.as_str()?.to_string())))
+    .collect();
+    Some(cops_steward_engine::gate::GateOwned {
+        sid: sid.to_string(),
+        cfg: cfg.clone(),
+        role: cfg.role.clone(),
+        world,
+        known_hosts: known.into_iter().collect(),
+        fresh_auto: fresh.clone(),
+        fresh_human: fresh,
+        blueprints,
+    })
+}
+
+/// `--live-facts` kaynağı: `LiveFacts` (HOME yoksa `None`).
+fn make_live(state_dir: &std::path::Path) -> Option<LiveFacts> {
+    let home = cops_state::paths::home_env().filter(|h| !h.is_empty())?;
+    let cfg = cops_procscan::Config::for_dirs(std::path::Path::new(&home), state_dir);
+    Some(LiveFacts::new(
+        cfg,
+        &home.to_string_lossy(),
+        &state_dir.to_string_lossy(),
+        cops_tmux::Tmux::cops(),
+    ))
 }
 
 fn now() -> f64 {
@@ -113,7 +299,13 @@ fn now() -> f64 {
 }
 
 /// Bir tur: kimlikler SIRAYLA (Python `tick_round` gibi). Her satırın özeti stdout'a bir JSON satırı.
-fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> bool {
+fn round(
+    args: &Args,
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut FileStatus,
+    owner: &mut Option<Owner>,
+) -> bool {
     let sids = if args.sids.is_empty() {
         match reader.settings() {
             Ok(s) => reader.sids(&s),
@@ -126,6 +318,11 @@ fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> b
         args.sids.clone()
     };
     let mut ok = true;
+    if let Some(o) = owner.as_mut() {
+        for e in o.sync(reader, db, &sids, now()) {
+            println!("{e}");
+        }
+    }
     // py: `starts_left = max(0, base.max_starts_total)`; her kimlikten sonra o kimliğin BAŞLATTIĞI kadar düşer (gölgede: uygulanacak
     // `start` eylemi sayısı).
     let mut left = reader
@@ -134,7 +331,81 @@ fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> b
         .ok()
         .map(|c| c.max_starts_total.max(0));
     for sid in sids {
-        let row = shadow_tick_with(reader, src, &sid, now(), left);
+        let mut fx = if args.apply {
+            effects_for(
+                reader,
+                &args.state_dir,
+                &sid,
+                args.live_facts,
+                &args.status_file,
+            )
+        } else {
+            None
+        };
+        let (row, rep) = match owner.as_ref() {
+            Some(o) => live_tick(
+                reader,
+                db,
+                src,
+                o,
+                &sid,
+                now(),
+                left,
+                args.apply,
+                fx.as_mut()
+                    .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+            ),
+            None => {
+                let row =
+                    cops_steward_engine::shadow::shadow_tick_with(reader, src, &sid, now(), left);
+                let rep = cops_steward_engine::tickloop::TickReport {
+                    sid: sid.clone(),
+                    state: "shadow".into(),
+                    forced_observe: false,
+                    results: vec![],
+                    kick: false,
+                };
+                (row, rep)
+            }
+        };
+        if rep.state != "shadow" {
+            println!(
+                "{}",
+                serde_json::json!({"sid": rep.sid, "tick": rep.state, "forced_observe": rep.forced_observe, "results": rep.results})
+            );
+        }
+        if rep.kick {
+            // py `_kick_delivery`: iletilecek iş var, zamanlı tick'i beklemeden TEK ara tick (yinelemeli kick yok)
+            if let Some(o) = owner.as_ref() {
+                let mut fx2 = if args.apply {
+                    effects_for(
+                        reader,
+                        &args.state_dir,
+                        &sid,
+                        args.live_facts,
+                        &args.status_file,
+                    )
+                } else {
+                    None
+                };
+                let (_r2, rep2) = live_tick(
+                    reader,
+                    db,
+                    src,
+                    o,
+                    &sid,
+                    now(),
+                    left,
+                    args.apply,
+                    fx2.as_mut()
+                        .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+                );
+                println!(
+                    "{}",
+                    serde_json::json!({"sid": rep2.sid, "tick": rep2.state, "trigger": "jobs", "results": rep2.results})
+                );
+            }
+        }
         if let Some(l) = left.as_mut() {
             let started = serde_json::from_str::<Vec<Value>>(&row.actions)
                 .map(|v| {
@@ -155,6 +426,13 @@ fn round(args: &Args, reader: &Reader, db: &ShadowDb, src: &mut FileStatus) -> b
             "{}",
             serde_json::json!({"sid": row.sid, "mode": row.mode, "skipped": row.skipped, "actions": n_actions,
                                "dry": n_dry, "error": row.error})
+        );
+        let _ = db.mem_put(
+            &sid,
+            "last_tick",
+            &serde_json::json!({"at": row.at, "mode": row.mode, "actions": n_actions, "dry": n_dry,
+                                "error": row.error, "engine": engine::flag_of(&args.state_dir, &sid).name()}),
+            row.at,
         );
         if let Err(e) = db.insert(&row) {
             eprintln!("cops-stewardd: shadow db: {e}");
@@ -265,7 +543,7 @@ fn main() -> ExitCode {
             if !e.is_empty() {
                 eprintln!("cops-stewardd: {e}");
             }
-            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] (--once | --interval SECONDS)");
+            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply]] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
             return ExitCode::from(2);
         }
     };
@@ -300,16 +578,38 @@ fn main() -> ExitCode {
         path: args.status_file.clone(),
         live,
     };
+    if let (Some(addr), Some(sf)) = (args.listen.as_deref(), args.secret_file.as_ref()) {
+        let secret = std::fs::read_to_string(sf)
+            .unwrap_or_default()
+            .trim()
+            .to_string();
+        let l = match httpface::bind(addr) {
+            Ok(l) => l,
+            Err(e) => {
+                eprintln!("cops-stewardd: {e}");
+                return ExitCode::FAILURE;
+            }
+        };
+        let ctx = httpface::Ctx {
+            state_dir: args.state_dir.clone(),
+            db_path: db_path.clone(),
+            secret,
+        };
+        std::thread::spawn(move || httpface::serve(l, ctx));
+    }
+    let mut owner = args
+        .own_engine
+        .then(|| Owner::new(engine::HANDOVER_TIMEOUT_SECS));
     match args.interval {
         None => {
-            if round(&args, &reader, &db, &mut src) {
+            if round(&args, &reader, &db, &mut src, &mut owner) {
                 ExitCode::SUCCESS
             } else {
                 ExitCode::FAILURE
             }
         }
         Some(secs) => loop {
-            round(&args, &reader, &db, &mut src);
+            round(&args, &reader, &db, &mut src, &mut owner);
             std::thread::sleep(Duration::from_secs(secs));
         },
     }

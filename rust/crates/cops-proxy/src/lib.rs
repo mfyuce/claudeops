@@ -6,6 +6,7 @@
 //! `GET /api/front/stats` ([`stats`]) uç başına yerel/aktarım sayar.
 
 mod base_href;
+pub mod engine_route;
 pub mod force;
 pub mod front;
 pub mod gate;

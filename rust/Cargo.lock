@@ -248,8 +248,10 @@ dependencies = [
  "cops-review-core",
  "cops-state",
  "cops-steward-core",
+ "cops-steward-engine",
  "cops-tmux",
  "libc",
+ "regex",
  "rusqlite",
  "serde_json",
  "tempfile",
@@ -291,6 +293,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-diag"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "cops-auth",
+ "cops-ep-state",
+ "cops-proxy",
+ "cops-state",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-files"
 version = "0.1.0"
 dependencies = [
@@ -320,6 +335,7 @@ dependencies = [
  "cops-state",
  "http-body-util",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 
@@ -336,9 +352,11 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "cops-turns",
  "libc",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -366,11 +384,13 @@ name = "cops-ep-session"
 version = "0.1.0"
 dependencies = [
  "cops-ep-registry",
+ "cops-ep-status",
  "cops-ep-term",
  "cops-procscan",
  "cops-providers",
  "cops-state",
  "cops-tmux",
+ "cops-turns",
  "libc",
  "serde_json",
  "tempfile",
@@ -385,6 +405,19 @@ dependencies = [
  "cops-ep-status",
  "cops-proxy",
  "cops-state",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "cops-ep-snapshot"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-proxy",
+ "cops-state",
+ "serde_json",
  "tempfile",
  "tokio",
 ]
@@ -430,6 +463,7 @@ dependencies = [
 name = "cops-ep-steward"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "cops-auth",
  "cops-ep-state",
  "cops-procscan",
@@ -471,6 +505,7 @@ dependencies = [
  "cops-auth",
  "cops-ep-agents",
  "cops-ep-state",
+ "cops-procscan",
  "cops-providers",
  "cops-review-core",
  "cops-state",
@@ -491,9 +526,12 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "cops-turns",
  "fancy-regex",
  "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]
@@ -685,6 +723,22 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-review-run"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "cops-periodic",
+ "cops-providers",
+ "cops-review-core",
+ "cops-state",
+ "libc",
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-state"
 version = "0.1.0"
 dependencies = [
@@ -714,6 +768,7 @@ name = "cops-steward-engine"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "cops-ep-registry",
  "cops-ep-steward",
  "cops-procscan",
  "cops-providers",
@@ -722,7 +777,10 @@ dependencies = [
  "cops-tmux",
  "indexmap",
  "libc",
+ "rcgen",
  "rusqlite",
+ "rustls",
+ "rustls-native-certs",
  "serde",
  "serde_json",
  "sha2",

@@ -56,6 +56,13 @@ impl ApiKey {
     }
 }
 
+impl ApiKey {
+    /// Yalnız çocuğun ortamına yazmak için.
+    pub(crate) fn expose(&self) -> &str {
+        &self.0
+    }
+}
+
 impl std::fmt::Debug for ApiKey {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.write_str("<redacted>")

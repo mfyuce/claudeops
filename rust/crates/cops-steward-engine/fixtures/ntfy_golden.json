@@ -1,0 +1,107 @@
+[
+ {
+  "name": "default no file",
+  "sid": "default",
+  "cfg_topic": "",
+  "file": null,
+  "text": "merhaba",
+  "click": "",
+  "ret": false,
+  "posted": null
+ },
+ {
+  "name": "default file",
+  "sid": "default",
+  "cfg_topic": "",
+  "file": "ortak-topic\n",
+  "text": "merhaba",
+  "click": "",
+  "ret": true,
+  "posted": {
+   "url": "https://ntfy.sh/ortak-topic",
+   "title": "claudeops degnekci",
+   "click": null,
+   "body": "merhaba"
+  }
+ },
+ {
+  "name": "default file click",
+  "sid": "default",
+  "cfg_topic": "",
+  "file": " ortak \n",
+  "text": "soru ç?",
+  "click": "https://x.example/q/1?k=abc",
+  "ret": true,
+  "posted": {
+   "url": "https://ntfy.sh/ortak",
+   "title": "claudeops degnekci",
+   "click": null,
+   "body": "soru ç?"
+  }
+ },
+ {
+  "name": "default ignores cfg topic title",
+  "sid": "default",
+  "cfg_topic": "kendi",
+  "file": "ortak",
+  "text": "t",
+  "click": "",
+  "ret": true,
+  "posted": {
+   "url": "https://ntfy.sh/ortak",
+   "title": "claudeops degnekci",
+   "click": null,
+   "body": "t"
+  }
+ },
+ {
+  "name": "iso own topic",
+  "sid": "iso",
+  "cfg_topic": " ozel ",
+  "file": "ortak",
+  "text": "ü\nsatır2",
+  "click": "",
+  "ret": true,
+  "posted": {
+   "url": "https://ntfy.sh/ozel",
+   "title": "claudeops degnekci:iso",
+   "click": null,
+   "body": "ü\nsatır2"
+  }
+ },
+ {
+  "name": "iso falls back to file",
+  "sid": "iso",
+  "cfg_topic": "",
+  "file": "ortak",
+  "text": "t",
+  "click": "https://x/y",
+  "ret": true,
+  "posted": {
+   "url": "https://ntfy.sh/ortak",
+   "title": "claudeops degnekci:iso",
+   "click": "https://x/y",
+   "body": "t"
+  }
+ },
+ {
+  "name": "iso no topic at all",
+  "sid": "iso",
+  "cfg_topic": "",
+  "file": null,
+  "text": "t",
+  "click": "",
+  "ret": false,
+  "posted": null
+ },
+ {
+  "name": "empty file",
+  "sid": "default",
+  "cfg_topic": "",
+  "file": "  \n",
+  "text": "t",
+  "click": "",
+  "ret": false,
+  "posted": null
+ }
+]

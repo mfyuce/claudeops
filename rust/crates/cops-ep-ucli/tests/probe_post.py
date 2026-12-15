@@ -35,8 +35,23 @@ class FH(web._Handler):
         pass
 
 
+# `approvals` POST arka planda `ucli_resume_approval` iş parçacığı başlatır: koşucu yerine çağrı günlüğü (iş parçacığı bitince)
+import threading
+from claudeops import ucli_client
+RESUMES = []
+ucli_client.ucli_resume_approval = lambda rk, aid, **kw: RESUMES.append([rk, aid])
+
+
+# PROC-07: `/api/io/ask` canlı filo taraması yerine spec["live"] = [[cli, ad], ...]
+import types
+web.find_sessions = lambda *a, **kw: [types.SimpleNamespace(cli=c, name=n) for c, n in spec.get("live") or []]
+
+
 def snap():
-    out = {}
+    for t in threading.enumerate():
+        if t.name.startswith("ucli-resume-"):
+            t.join(10)
+    out = {"@resumes": list(RESUMES)}
     for p in spec.get("watch") or []:
         if p.endswith("/"):      # dizin: ad + izin kipi (sıralı); dizinin kendi kipi "."
             try:

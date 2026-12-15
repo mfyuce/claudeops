@@ -229,3 +229,101 @@ async fn rust_matches_python_responses_and_pane_bytes() {
     );
     assert!(!rs_file.is_empty(), "hiçbir bayt gitmedi (test boş)");
 }
+
+/// `exact:true` çözümlemesi: Python'un GERÇEK `_term_resolve(name, exact=True)` + `_find_running_for_action` (yalnız süreç taraması,
+/// kayıt ve tmux sorguları yamalı) ile Rust `term_resolve_exact_with` aynı senaryolarda aynı sonucu (hedef adı ya da hata JSON'u) verir.
+struct Scen(Vec<(&'static str, u32)>, Vec<&'static str>);
+impl Probe for Scen {
+    fn sessions(&self) -> Result<Vec<Live>, String> {
+        Ok(self
+            .0
+            .iter()
+            .map(|(n, p)| Live {
+                name: (*n).into(),
+                pid: *p,
+                cli: "claude".into(),
+            })
+            .collect())
+    }
+    fn registered(&self, name: &str) -> bool {
+        self.1.contains(&name)
+    }
+    fn tmux_backed(&self, pid: u32) -> bool {
+        pid != 99
+    }
+    fn has_session(&self, _: &str) -> bool {
+        true
+    }
+}
+
+const PY_EXACT: &str = r#"
+import types
+from claudeops.commands import web as w
+from claudeops.session import Session
+out = []
+for sess, reg, name in json.loads(sys.stdin.read()):
+    live = [Session(name=n, pid=p, cli="claude") for n, p in sess]
+    w._shared_find_sessions = lambda since, live=live: live
+    w.inst_mod.get_instance = lambda n, reg=reg: ({} if n in reg else None)
+    w.is_tmux_backed = lambda pid: pid != 99
+    w.tmux_has_session = lambda n: True
+    s, err = w._term_resolve(name, "tr", exact=True)
+    out.append(json.dumps({"name": s.name} if s else err))
+sys.stdout.write(json.dumps(out))
+"#;
+
+#[test]
+fn exact_resolution_matches_python() {
+    let env = Env::new();
+    type Sc = (Vec<(&'static str, u32)>, Vec<&'static str>, &'static str);
+    let sc: Vec<Sc> = vec![
+        (vec![("rsx20261215", 5)], vec![], "rsx20261215"),
+        (vec![("rsx20261215", 5)], vec![], "rsx"),
+        (vec![("rsx20261215", 5), ("rsx20261216", 6)], vec![], "rsx"),
+        (
+            vec![("rsx20261215", 5), ("rsx20261216", 6)],
+            vec![],
+            "rsx20261216",
+        ),
+        (vec![("rsx20261215", 5)], vec!["rsx20261215"], "rsx"),
+        (vec![("rsx", 5), ("rsx20261215", 6)], vec![], "rsx"),
+        (vec![("rsx20261215", 99)], vec![], "rsx20261215"),
+        (vec![], vec![], "rsx"),
+    ];
+    let a: Vec<Json> = sc
+        .iter()
+        .map(|(s, r, n)| {
+            Json::Array(vec![
+                Json::Array(
+                    s.iter()
+                        .map(|(a, p)| {
+                            Json::Array(vec![Json::Str((*a).into()), Json::Int(*p as i64)])
+                        })
+                        .collect(),
+                ),
+                Json::Array(r.iter().map(|x| Json::Str((*x).into())).collect()),
+                Json::Str((*n).into()),
+            ])
+        })
+        .collect();
+    let py_out = env.py(None, PY_EXACT, &pyjson::dumps(&Json::Array(a)));
+    let py: Vec<String> = match Json::parse(&py_out).unwrap() {
+        Json::Array(a) => a.iter().map(|x| x.as_str().unwrap().to_string()).collect(),
+        _ => panic!("python çıktısı dizi değil"),
+    };
+    for (i, (s, r, n)) in sc.iter().enumerate() {
+        let probe = Scen(s.clone(), r.clone());
+        let got =
+            match cops_ep_term::resolve::term_resolve_exact_with(&probe, n, false, true).unwrap() {
+                Ok(t) => format!(r#"{{"name": "{}"}}"#, t.name),
+                Err(e) => pyjson::dumps(&e),
+            };
+        assert!(
+            Json::parse(&py[i])
+                .unwrap()
+                .py_eq(&Json::parse(&got).unwrap()),
+            "#{i} {n}\n python: {}\n rust:   {got}",
+            py[i]
+        );
+    }
+}

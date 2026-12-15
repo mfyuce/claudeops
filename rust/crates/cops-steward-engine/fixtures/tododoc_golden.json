@@ -1,0 +1,971 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+ },
+ "cases": [
+  {
+   "name": "local_added",
+   "now": 1700000000.0,
+   "pname": "p1",
+   "text": "ilk is: lutfen sunu yap\nikinci satir",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": "# TODO\n- [ ] eski\n",
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "added",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "local_duplicate_same_did",
+   "now": 1700000001.0,
+   "pname": "p1",
+   "text": "ilk is: lutfen sunu yap\nikinci satir",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "duplicate",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "local_duplicate_open_same_summary",
+   "now": 1700000002.0,
+   "pname": "p1",
+   "text": "ilk is: lutfen sunu yap ikinci satir",
+   "did": "111111111111",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "duplicate",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "skip_system_reason",
+   "now": 1700000003.0,
+   "pname": "p1",
+   "text": "x y z w",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "restart abc",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "skipped:system",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "skip_empty_text",
+   "now": 1700000004.0,
+   "pname": "p1",
+   "text": "   ",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "skipped:no_local_project",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "skip_no_project",
+   "now": 1700000005.0,
+   "pname": "p1",
+   "text": "bir sey yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": false,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "skipped:no_local_project",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "skip_brain_nudge",
+   "now": 1700000006.0,
+   "pname": "p1",
+   "text": "devam: biraz daha",
+   "did": "abcdef012345",
+   "actor": "brain",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "skipped:nudge",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "skip_brain_short_no_action",
+   "now": 1700000007.0,
+   "pname": "p1",
+   "text": "tamam ok",
+   "did": "abcdef012345",
+   "actor": "brain",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "skipped:nudge",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "brain_real_action_added",
+   "now": 1700000008.0,
+   "pname": "p1",
+   "text": "dosyalari tek tek tara ve raporla lutfen",
+   "did": "222222222222",
+   "actor": "brain",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "added",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n- [ ] (2023-11-14, direktif 222222222222) dosyalari tek tek tara ve raporla lutfen\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "long_text_truncated",
+   "now": 1700000009.0,
+   "pname": "p1",
+   "text": "uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun ",
+   "did": "333333333333",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "added",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif abcdef012345) ilk is: lutfen sunu yap ikinci satir\n- [ ] (2023-11-14, direktif 222222222222) dosyalari tek tek tara ve raporla lutfen\n- [ ] (2023-11-14, direktif 333333333333) uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uzun uz...\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "no_trailing_newline",
+   "now": 1700000010.0,
+   "pname": "p1",
+   "text": "yeni is bir iki uc dort",
+   "did": "444444444444",
+   "actor": "",
+   "reason": "",
+   "todo": "# TODO\n- [ ] eski",
+   "project": true,
+   "cwd_set": true,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "added",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif 444444444444) yeni is bir iki uc dort\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "skip_no_todo_cwd",
+   "now": 1700000011.0,
+   "pname": "p1",
+   "text": "bir sey yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": false,
+   "file_before": true,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "skipped:no_todo",
+   "todo_after": "# TODO\n- [ ] eski\n- [ ] (2023-11-14, direktif 444444444444) yeni is bir iki uc dort\n",
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "skip_no_todo_file",
+   "now": 1700000012.0,
+   "pname": "p1",
+   "text": "bir sey yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "skipped:no_todo",
+   "todo_after": null,
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "remote_written",
+   "now": 1700000020.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "555555555555",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ],
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ]
+   ],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "added",
+   "todo_after": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n- [ ] (2023-11-14, direktif 555555555555) uzakta is yap lutfen simdi\n"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "remote_already_by_did",
+   "now": 1700000021.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "555555555555",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n- [ ] (2023-11-14, direktif 555555555555) uzakta is yap lutfen simdi\n"
+     },
+     200
+    ]
+   ],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "duplicate",
+   "todo_after": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "remote_denied_actions_off",
+   "now": 1700000022.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": false,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "error",
+   "todo_after": null,
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "remote_denied_stale_host",
+   "now": 1700000023.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "stale",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "error",
+   "todo_after": null,
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "remote_no_folder",
+   "now": 1700000024.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [],
+   "res": "error",
+   "todo_after": null,
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "remote_unreadable",
+   "now": 1700000025.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": false,
+      "code": "boom"
+     },
+     500
+    ],
+    [
+     {
+      "ok": false,
+      "code": "boom"
+     },
+     500
+    ]
+   ],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "error",
+   "todo_after": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "remote_creatable_missing_file",
+   "now": 1700000026.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "666666666666",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": false,
+      "code": "files_not_found"
+     },
+     404
+    ],
+    [
+     {
+      "ok": false,
+      "code": "files_not_found"
+     },
+     404
+    ],
+    [
+     {
+      "ok": false,
+      "code": "files_not_found"
+     },
+     404
+    ]
+   ],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "added",
+   "todo_after": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "- [ ] (2023-11-14, direktif 666666666666) uzakta is yap lutfen simdi\n",
+      "create": true
+     }
+    ]
+   ]
+  },
+  {
+   "name": "remote_conflict_second_read_differs",
+   "now": 1700000027.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "777777777777",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ],
+    [
+     {
+      "ok": true,
+      "text": "# TODO\nbaska degisiklik\n"
+     },
+     200
+    ]
+   ],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "error",
+   "todo_after": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ],
+   "posts_log": []
+  },
+  {
+   "name": "remote_write_fails",
+   "now": 1700000028.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "888888888888",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ],
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ]
+   ],
+   "post": {
+    "ok": false,
+    "error": "kapali"
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "error",
+   "todo_after": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261214",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n- [ ] (2023-11-14, direktif 888888888888) uzakta is yap lutfen simdi\n"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "remote_ambiguous_two_running",
+   "now": 1700000029.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "abcdef012345",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ]
+   ],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [
+    {
+     "name": "p320261214",
+     "running": true,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    },
+    {
+     "name": "p320261215",
+     "running": true,
+     "cwd": "/srv/p3b",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "closed": [],
+   "res": "error",
+   "todo_after": null,
+   "gets_log": [],
+   "posts_log": []
+  },
+  {
+   "name": "remote_closed_row_resolves_folder",
+   "now": 1700000030.0,
+   "pname": "p3",
+   "text": "uzakta is yap lutfen simdi",
+   "did": "999999999999",
+   "actor": "",
+   "reason": "",
+   "todo": null,
+   "project": true,
+   "cwd_set": true,
+   "file_before": false,
+   "status": "fresh",
+   "gets": [
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ],
+    [
+     {
+      "ok": true,
+      "text": "# TODO\n"
+     },
+     200
+    ]
+   ],
+   "post": {
+    "ok": true
+   },
+   "remote_actions": true,
+   "sessions": [],
+   "closed": [
+    {
+     "name": "p320261201",
+     "running": false,
+     "cwd": "/srv/p3",
+     "tmux": true,
+     "cli": "claude"
+    }
+   ],
+   "res": "added",
+   "todo_after": null,
+   "gets_log": [
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261201",
+      "path": "/srv/p3/TODO.md"
+     }
+    ],
+    [
+     "ulak_31",
+     "/api/files/read",
+     {
+      "name": "p320261201",
+      "path": "/srv/p3/TODO.md"
+     }
+    ]
+   ],
+   "posts_log": [
+    [
+     "ulak_31",
+     "/api/files/write",
+     {
+      "name": "p320261201",
+      "path": "/srv/p3/TODO.md",
+      "content": "# TODO\n- [ ] (2023-11-14, direktif 999999999999) uzakta is yap lutfen simdi\n"
+     }
+    ]
+   ]
+  }
+ ]
+}

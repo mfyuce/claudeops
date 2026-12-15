@@ -1,0 +1,184 @@
+//! C8d dilim 10: asgari GERÇEK tick döngüsü iskeleti. Python `tick_once`in yalnız okuma + planlama + uygulama çekirdeği: gölge tick
+//! ([`shadow_tick_with`]) -> devir sonrası ilk tick `observe` ([`take_first_tick_observe`]) -> eylemleri [`apply`] ile uygula.
+//! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken ve kip `act` ise yapılır.
+//! Python'un tick ön adımlarından `_maintain_owned`, `_sync_tbd_questions`, `_check_outcomes` dilim 12'de `tickprep`te (`_replay_journal` precheck ile
+//! kapsanır); `_maintain_manual_*` `tickprep.rs`te (dilim 12), iş yoklaması `jobpoll.rs`te; ayrı hızlı iş iş parçacığı (`jobs_fast_step`), `card_tick`/`cards_round` kütüphanesi `cardjob.rs`te (dilim 43, G2; bu döngüye BAĞLI DEĞİL); `persist_retry_step` kütüphanesi `persist.rs`te (dilim 41, G3; bu döngüye BAĞLI DEĞİL); `passive_scan`/`shutdown_tick` kütüphanesi `tickside.rs`te (dilim 40, bu döngüye BAĞLI DEĞİL); tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
+use crate::apply::{apply, ApplyCfg, Effects};
+use crate::engine::{precheck, take_first_tick_observe, Owner};
+use crate::reader::Reader;
+use crate::shadow::{shadow_tick_prep, shadow_tick_with, PreCtx, Sources};
+use crate::shadowdb::{ShadowDb, ShadowRow};
+use crate::storewrite::StoreWriter;
+use crate::tickpost::finish;
+use crate::tickprep::{rand_hex, run_pre_steps};
+use crate::ticktail::{
+    maybe_daily_summary, maybe_dry_ask, maybe_pending_digest, orphan_summary, TailCfg,
+    LOG_MAX_BYTES,
+};
+use cops_state::Json;
+use cops_steward_core::types::Action;
+use serde_json::{json, Value};
+
+/// Bir kimliğin bir turunun sonucu.
+#[derive(Debug, Clone, PartialEq)]
+pub struct TickReport {
+    pub sid: String,
+    /// `shadow` (uygulama yok) | `observe` (devir sonrası ilk tick) | `applied` | `precheck:<neden>` | `error`
+    pub state: String,
+    pub forced_observe: bool,
+    pub results: Vec<Value>,
+    /// `_kick_delivery`: iletilecek iş var, zamanlı tick beklenmeden bir ara tick koşturulmalı (çağıran yapar).
+    pub kick: bool,
+}
+
+/// Bir tur. `fx` ve `apply_on` birlikte verilmedikçe hiçbir eylem uygulanmaz (gölge).
+#[allow(clippy::too_many_arguments)]
+pub fn live_tick(
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut dyn Sources,
+    owner: &Owner,
+    sid: &str,
+    now: f64,
+    starts_left: Option<i64>,
+    apply_on: bool,
+    fx: Option<&mut dyn Effects>,
+) -> (ShadowRow, TickReport) {
+    // Ön adımlar (state/soru yazar) YALNIZ kilit tutuluyken + önkoşul geçtiyse + uygulayıcı verildiyse (Python sırası: planlamadan önce).
+    let mut fx = fx;
+    let prep_ok = apply_on && owner.holds(sid) && precheck(reader, sid).is_ok() && fx.is_some();
+    let mut row = if prep_ok {
+        let store = StoreWriter::new(reader.state_root(), sid);
+        let fxr = fx.as_mut().expect("prep_ok");
+        let mut hex = |k: usize| rand_hex(k);
+        let mut cb = |c: &PreCtx| run_pre_steps(&store, c, &mut |t| fxr.notify(t), &mut hex);
+        shadow_tick_prep(reader, src, sid, now, starts_left, Some(&mut cb))
+    } else {
+        shadow_tick_with(reader, src, sid, now, starts_left)
+    };
+    let mk = |state: &str, forced: bool, results: Vec<Value>| TickReport {
+        sid: sid.to_string(),
+        state: state.to_string(),
+        forced_observe: forced,
+        results,
+        kick: false,
+    };
+    if !owner.holds(sid) {
+        return (row, mk("shadow", false, vec![]));
+    }
+    if let Err(e) = precheck(reader, sid) {
+        return (row, mk(&format!("precheck:{e}"), false, vec![]));
+    }
+    if !row.error.is_empty() {
+        return (row, mk("error", false, vec![]));
+    }
+    if !row.skipped.is_empty() {
+        return (row, mk("shadow", false, vec![]));
+    }
+    if take_first_tick_observe(db, sid, now) {
+        reader.append_log(
+            sid,
+            "engine_first_tick_observe",
+            vec![("actions", Json::from(row.actions.len() as i64))],
+            now,
+        );
+        return (row, mk("observe", true, vec![]));
+    }
+    let (true, Some(fx), "act") = (apply_on, fx, row.mode.as_str()) else {
+        return (row, mk("shadow", false, vec![]));
+    };
+    let actions: Vec<Action> = serde_json::from_str(&row.actions).unwrap_or_default();
+    let cfg = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .map(|c| ApplyCfg {
+            sid: sid.to_string(),
+            lang: c.lang.clone(),
+            brain_name: c.brain_name.clone(),
+        });
+    let Some(cfg) = cfg else {
+        return (row, mk("error", false, vec![]));
+    };
+    let Some(plan) = row.post.take() else {
+        return (row, mk("error", false, vec![]));
+    };
+    let store = StoreWriter::new(reader.state_root(), sid);
+    let fin = finish(
+        &store,
+        &plan,
+        &actions,
+        &row.mode,
+        "engine",
+        now,
+        &mut |a| apply(a, &cfg, fx),
+    );
+    if !fin.error.is_empty() {
+        return (row, mk("error", false, vec![]));
+    }
+    // py `if cfg.enabled:` kuyruğu: günlük özet, bekleyen soru özeti (hata tick'i düşürmez)
+    if let Some(tail) = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .filter(|c| c.enabled)
+    {
+        let tc = TailCfg {
+            sid,
+            lang: &tail.lang,
+            summary_hour: tail.summary_hour,
+            wake_gate: &tail.wake_gate,
+            keepwarm: &tail.keepwarm,
+            log_max_bytes: LOG_MAX_BYTES,
+        };
+        let orphans = orphan_summary(reader.state_root());
+        let mut notify = |t: &str| fx.notify(t);
+        crate::audit::audit_fable_rule(&store, crate::audit::usage_summary(now).as_ref(), now);
+        maybe_daily_summary(&store, &tc, now, orphans.as_ref(), &mut notify);
+        let mut hex = |k: usize| crate::tickprep::rand_hex(k);
+        maybe_dry_ask(&store, &tc, now, &mut hex, &mut notify);
+        maybe_pending_digest(&store, &tc, now, &mut notify);
+    }
+    // py `jobs_tick(cfg)`: açık varaka işlerini yokla + onay bildirimi (cfg.enabled'dan bağımsız)
+    {
+        let services = crate::jobpoll::service_names(
+            &reader.state_root().join("steward").join("services.json"),
+        );
+        let projects = reader.projects(sid).unwrap_or_default();
+        let host_of = |p: &str| projects.get(p).map(|x| x.host.clone()).unwrap_or_default();
+        let mut http = crate::varaka_http::HttpVaraka::new(reader.state_root());
+        let mut bo = crate::jobpoll::process_backoff()
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        crate::jobpoll::jobs_tick(
+            &store,
+            sid,
+            &services,
+            &mut http,
+            &mut bo,
+            now,
+            false,
+            &host_of,
+            &mut |t| fx.notify(t),
+        );
+    }
+    // py `_kick_delivery` kararı (ara tick'i çağıran koşturur)
+    let kick = reader
+        .settings()
+        .and_then(|s| reader.config(&s, sid))
+        .ok()
+        .is_some_and(|c| {
+            let mut k = crate::jobpoll::process_kicks()
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            crate::jobpoll::kick_delivery(&store, sid, &c.mode, c.enabled, &mut k, now)
+        });
+    let results: Vec<Value> = fin
+        .applied
+        .iter()
+        .map(|(a, r)| json!({"kind": a.kind, "name": a.name, "result": r}))
+        .collect();
+    let mut rep = mk("applied", false, results);
+    rep.kick = kick;
+    (row, rep)
+}

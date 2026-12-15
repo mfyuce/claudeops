@@ -38,6 +38,7 @@ pub mod steward_cmd_e3;
 pub mod steward_cmd_idea;
 pub mod steward_cmd_import;
 pub mod steward_cmd_jobs;
+pub mod steward_cmd_kinds;
 pub mod steward_cmd_owned;
 pub mod steward_cmd_panelcli;
 pub mod steward_cmd_panic;
@@ -51,6 +52,7 @@ pub mod token_cmd;
 pub mod ucli_cost_cmd;
 pub mod ucli_push_cmd;
 pub mod usage_cmd;
+pub mod watch;
 
 use std::ffi::OsString;
 

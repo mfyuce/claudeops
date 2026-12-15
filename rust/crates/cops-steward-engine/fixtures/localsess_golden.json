@@ -1,0 +1,127 @@
+{
+ "cases": [
+  {
+   "name": "a",
+   "sess": {
+    "name": "a",
+    "cli": "claude",
+    "cwd": "/w",
+    "sid": null,
+    "pid": 101
+   },
+   "backed": true,
+   "pane": "────────────────────\n❯ merhaba\n────────────────────\n",
+   "reason": "",
+   "local_tmux": true,
+   "typed": true,
+   "refusal": null,
+   "log": ""
+  },
+  {
+   "name": "b",
+   "sess": {
+    "name": "b",
+    "cli": "claude",
+    "cwd": "/w",
+    "sid": null,
+    "pid": 102
+   },
+   "backed": true,
+   "pane": "────────────────────\n❯ \u001b[2mdevam\u001b[0m\n────────────────────\n",
+   "reason": "session:permission",
+   "local_tmux": true,
+   "typed": false,
+   "refusal": {
+    "ok": false,
+    "error": "question_open",
+    "code": "question_open",
+    "name": "b"
+   },
+   "log": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"b\", \"reason\": \"session:permission\"}\n"
+  },
+  {
+   "name": "c",
+   "sess": {
+    "name": "c",
+    "cli": "claude",
+    "cwd": "/w",
+    "sid": null,
+    "pid": 103
+   },
+   "backed": false,
+   "pane": "────────────────────\n❯ x\n────────────────────\n",
+   "reason": "transcript",
+   "local_tmux": false,
+   "typed": true,
+   "refusal": {
+    "ok": false,
+    "error": "question_open",
+    "code": "question_open",
+    "name": "c"
+   },
+   "log": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"b\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"c\", \"reason\": \"transcript\"}\n"
+  },
+  {
+   "name": "d",
+   "sess": {
+    "name": "d",
+    "cli": "ucli",
+    "cwd": "/w",
+    "sid": null,
+    "pid": 104
+   },
+   "backed": true,
+   "pane": "────────────────────\n❯ x\n────────────────────\n",
+   "reason": "",
+   "local_tmux": true,
+   "typed": false,
+   "refusal": null,
+   "log": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"b\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"c\", \"reason\": \"transcript\"}\n"
+  },
+  {
+   "name": "e",
+   "sess": {
+    "name": "e",
+    "cli": "claude",
+    "cwd": "/w",
+    "sid": null,
+    "pid": 105
+   },
+   "backed": true,
+   "pane": "kutu yok",
+   "reason": "",
+   "local_tmux": true,
+   "typed": false,
+   "refusal": null,
+   "log": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"b\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"c\", \"reason\": \"transcript\"}\n"
+  },
+  {
+   "name": "f",
+   "sess": null,
+   "backed": false,
+   "pane": null,
+   "reason": "",
+   "local_tmux": false,
+   "typed": false,
+   "refusal": null,
+   "log": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"b\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"c\", \"reason\": \"transcript\"}\n"
+  },
+  {
+   "name": "g",
+   "sess": {
+    "name": "g",
+    "cli": "claude",
+    "cwd": "/w",
+    "sid": null,
+    "pid": 107
+   },
+   "backed": true,
+   "pane": null,
+   "reason": "",
+   "local_tmux": true,
+   "typed": false,
+   "refusal": null,
+   "log": "{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"b\", \"reason\": \"session:permission\"}\n{\"ts\": \"2023-11-14T22:13:20\", \"event\": \"send_refused_dialog\", \"name\": \"c\", \"reason\": \"transcript\"}\n"
+  }
+ ]
+}

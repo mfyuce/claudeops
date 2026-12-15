@@ -525,6 +525,15 @@ impl StatusHook {
     }
 }
 
+impl StatusHook {
+    /// `web._prewarm_status`: sunucu açılırken `/api/status` gövdesini bir kez hesaplatıp önbellekleri (model listeleri,
+    /// `needs_ho`, bağlam) ısıtır. Sonuç atılır; hata/ret sessizce `false` (Python: `diag_log("status_prewarm_failed")`, sonuç
+    /// gözlenemez). Süren hesapla birleşir (yarışta ikinci hesap açılmaz).
+    pub async fn prewarm(&self) -> bool {
+        self.body().await.is_some()
+    }
+}
+
 impl RouteHook for StatusHook {
     fn route(&self, view: &RequestView) -> Option<usize> {
         (view.method == "GET" && view.path == STATUS_PATH && query_is_local(&view.raw_query))

@@ -30,6 +30,10 @@ pub trait Sources {
     fn host_status(&mut self) -> Option<Vec<Doc>> {
         None
     }
+    /// py `_idle_confirmed_of(now)(name)`: elle açılmış oturumu benimsemeden önceki SIKI boşta doğrulaması. Bilinmeyen = `false`.
+    fn idle_confirmed(&self, _name: &str, _now: f64) -> bool {
+        false
+    }
 }
 
 /// Gölgede henüz Python'la aynı beslenmeyen girdi. Karşılaştırma raporu farkı bu adlarla sınıflar.
@@ -89,6 +93,34 @@ pub fn shadow_tick_with(
     now: f64,
     starts_left: Option<i64>,
 ) -> ShadowRow {
+    shadow_tick_prep(reader, src, sid, now, starts_left, None)
+}
+
+/// [`shadow_tick_with`] artı planlamadan ÖNCE koşan ön-adım kancası (`tickprep`). Kanca `true` dönerse state ve dünya yeniden okunur.
+/// Yalnız canlı tick (kilit + `--apply`) kanca verir; gölgede `None`.
+pub type Prep<'a> = Option<&'a mut dyn FnMut(&PreCtx) -> bool>;
+
+/// Kancanın gördüğü tick girdileri (Python'un ön adımlarına verdiği `views, projects, world, cfg`).
+pub struct PreCtx<'a> {
+    pub cfg: &'a cops_steward_core::types::Config,
+    pub views: &'a [cops_steward_core::types::SessionView],
+    pub projects: &'a IndexMap<String, cops_steward_core::types::Project>,
+    pub world: &'a cops_steward_core::types::World,
+    pub now: f64,
+    pub cwd_of: &'a dyn Fn(&str) -> String,
+    /// [`Sources::idle_confirmed`] (`now` bağlı).
+    pub idle_confirmed: &'a dyn Fn(&str) -> bool,
+}
+
+pub fn shadow_tick_prep(
+    reader: &Reader,
+    src: &mut dyn Sources,
+    sid: &str,
+    now: f64,
+    starts_left: Option<i64>,
+    prep: Prep<'_>,
+) -> ShadowRow {
+    let live = prep.is_some();
     let mut row = ShadowRow {
         sid: sid.to_string(),
         at: now,
@@ -118,8 +150,8 @@ pub fn shadow_tick_with(
         }
         let projects = reader.projects(sid)?;
         let index = reader.ownership_index(&settings)?;
-        let state = reader.state(sid)?;
-        let base_world = reader.world(sid, &cfg, &index, &state, starts_left);
+        let mut state = reader.state(sid)?;
+        let mut base_world = reader.world(sid, &cfg, &index, &state, starts_left);
         let world = &base_world;
         let rows = src.status_rows()?;
         let host_status = src.host_status();
@@ -136,9 +168,7 @@ pub fn shadow_tick_with(
         if host_status.is_some() {
             views.extend(remote::remote_views(&rows, world, &fresh, now));
         }
-        let questions = reader.questions(sid)?;
-        let ideas = reader.ideas(sid)?;
-        let jobs = reader.jobs(sid)?;
+        let hosts_map = world.hosts.clone();
         // py: `_cwd_resolver`: uzak proje yerel klasör YOK; sonra filo satırı (`/api/status`), sonra instance kaydı.
         let inst_idx = reader.instance_index();
         let row_cwd: std::collections::HashMap<String, String> = rows
@@ -150,7 +180,7 @@ pub fn shadow_tick_with(
             })
             .collect();
         let cwd_of = |name: &str| -> String {
-            if world.hosts.get(name).is_some_and(|h| !h.is_empty()) {
+            if hosts_map.get(name).is_some_and(|h| !h.is_empty()) {
                 return String::new();
             }
             row_cwd
@@ -158,6 +188,26 @@ pub fn shadow_tick_with(
                 .cloned()
                 .unwrap_or_else(|| inst_idx.get(name).map(|x| x.0.clone()).unwrap_or_default())
         };
+        if let Some(prep) = prep {
+            let src_ref: &dyn Sources = &*src;
+            let idle = |n: &str| src_ref.idle_confirmed(n, now);
+            let dirty = prep(&PreCtx {
+                cfg: &cfg,
+                views: &views,
+                projects: &projects,
+                world,
+                now,
+                cwd_of: &cwd_of,
+                idle_confirmed: &idle,
+            });
+            if dirty {
+                state = reader.state(sid)?;
+                base_world = reader.world(sid, &cfg, &index, &state, starts_left);
+            }
+        }
+        let questions = reader.questions(sid)?;
+        let ideas = reader.ideas(sid)?;
+        let jobs = reader.jobs(sid)?;
         let mut compose_world = if host_status.is_some() {
             remote::with_availability(base_world.clone(), &cfg, &fresh)
         } else {
@@ -204,7 +254,8 @@ pub fn shadow_tick_with(
             .into_iter()
             .collect();
         let lessons = crate::extras::lessons(reader, &cfg, &reviewers);
-        let advance = crate::extras::advance_candidates(reader, &cfg, &reviewers, world, &cwd_of);
+        let advance =
+            crate::extras::advance_candidates(reader, &cfg, &reviewers, world, &cwd_of, None);
         let states = reader.all_states(&settings);
         let close = || {
             read_close_ctx(
@@ -250,6 +301,25 @@ pub fn shadow_tick_with(
         let c = out.result.map_err(|e| format!("compose: {e:?}"))?;
         row.actions = to_text(&c.actions);
         row.dry = to_text(&c.dry);
+        if live {
+            row.post = Some(Box::new(crate::tickpost::PostPlan {
+                state_before: state.clone(),
+                state_after: c.state.clone(),
+                logs: out.logs.clone(),
+                dry: c.dry.clone(),
+                views: views.clone(),
+                world: Some(world.clone()),
+                projects: projects.clone(),
+                cfg: Some(cfg.clone()),
+                main_default: settings
+                    .get("default_model")
+                    .and_then(|m| m.get("claude"))
+                    .and_then(|v| v.as_str())
+                    .filter(|m| !m.is_empty())
+                    .unwrap_or(cops_steward_core::consts_gen::GENERIC_MODEL)
+                    .to_string(),
+            }));
+        }
         row.idle_why = c.idle_why.as_ref().map(to_text);
         Ok(())
     })();

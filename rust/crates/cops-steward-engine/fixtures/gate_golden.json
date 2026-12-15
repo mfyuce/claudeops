@@ -1,0 +1,553 @@
+{
+ "seed": {
+  "state.json": "",
+  "questions.json": "",
+  "log.jsonl": "",
+  "projects.json": "{\n  \"p1\": {\n    \"name\": \"p1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p2\": {\n    \"name\": \"p2\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p3\": {\n    \"name\": \"p3\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"ulak_31\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  },\n  \"p4\": {\n    \"name\": \"p4\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1700000000.0,\n    \"updated_at\": 1700000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "services.json": "{\"varaka\": {\"url\": \"http://x\", \"match\": \"prefix\"}, \"exa\": {\"url\": \"http://y\", \"match\": \"exact\"}}"
+ },
+ "cases": [
+  {
+   "name": "human_local_ok",
+   "now": 1700000000.0,
+   "tname": "p1",
+   "actor": "",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "",
+   "log": ""
+  },
+  {
+   "name": "engine_local_project_ok",
+   "now": 1700000001.0,
+   "tname": "p1",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "",
+   "log": ""
+  },
+  {
+   "name": "engine_derived_session_ok",
+   "now": 1700000002.0,
+   "tname": "p120261214",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "",
+   "log": ""
+  },
+  {
+   "name": "engine_blueprint_instance_ok",
+   "now": 1700000003.0,
+   "tname": "weirdname",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {
+    "weirdname": {
+     "blueprint": "p4"
+    }
+   },
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "",
+   "log": ""
+  },
+  {
+   "name": "engine_unknown_name_denied",
+   "now": 1700000004.0,
+   "tname": "zzz",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: not the brain session or a registered steward project"
+   },
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n"
+  },
+  {
+   "name": "engine_brain_ok",
+   "now": 1700000005.0,
+   "tname": "degnekci",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n"
+  },
+  {
+   "name": "human_unknown_ok_on_default",
+   "now": 1700000006.0,
+   "tname": "zzz",
+   "actor": "",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n"
+  },
+  {
+   "name": "service_prefix_denied",
+   "now": 1700000007.0,
+   "tname": "varaka-x",
+   "actor": "",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: passive shared service session"
+   },
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n"
+  },
+  {
+   "name": "service_exact_denied_even_prefix_no",
+   "now": 1700000008.0,
+   "tname": "exa",
+   "actor": "",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: passive shared service session"
+   },
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n"
+  },
+  {
+   "name": "service_exact_no_prefix_match",
+   "now": 1700000009.0,
+   "tname": "exa2",
+   "actor": "",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n"
+  },
+  {
+   "name": "reviewer_sid_denied",
+   "now": 1700000010.0,
+   "tname": "p1",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "rev",
+   "remote_actions": false,
+   "role": "reviewer",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: reviewer stewards never act on sessions",
+    "code": "reviewer"
+   },
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n"
+  },
+  {
+   "name": "remote_disabled",
+   "now": 1700000020.0,
+   "tname": "p3",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [
+    "ulak_31"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: remote actions are disabled (steward.remote_actions is off)",
+    "code": "remote_disabled",
+    "host": "ulak_31"
+   },
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n"
+  },
+  {
+   "name": "remote_disabled_again_dedup",
+   "now": 1700000030.0,
+   "tname": "p3",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [
+    "ulak_31"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: remote actions are disabled (steward.remote_actions is off)",
+    "code": "remote_disabled",
+    "host": "ulak_31"
+   },
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n"
+  },
+  {
+   "name": "remote_host_down_auto",
+   "now": 1700000040.0,
+   "tname": "p3",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": true,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [
+    "ulak_31"
+   ],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: host 'ulak_31' is unreachable or stale right now",
+    "code": "host_down",
+    "host": "ulak_31"
+   },
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+  },
+  {
+   "name": "remote_ok_auto",
+   "now": 1700000050.0,
+   "tname": "p3",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": true,
+   "role": "steward",
+   "fresh": [
+    "ulak_31"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+  },
+  {
+   "name": "remote_human_fresh_ok_despite_auto_down",
+   "now": 1700000060.0,
+   "tname": "p3",
+   "actor": "",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": true,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [
+    "ulak_31"
+   ],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": null,
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+  },
+  {
+   "name": "remote_human_stale_denied",
+   "now": 1700000070.0,
+   "tname": "p3",
+   "actor": "",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": true,
+   "role": "steward",
+   "fresh": [
+    "ulak_31"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: host 'ulak_31' is unreachable or stale right now",
+    "code": "host_down",
+    "host": "ulak_31"
+   },
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n"
+  },
+  {
+   "name": "host_mismatch_local_asked_for_remote_project",
+   "now": 1700000080.0,
+   "tname": "p3",
+   "actor": "engine",
+   "kind": "directive",
+   "host": "local",
+   "sid": "default",
+   "remote_actions": true,
+   "role": "steward",
+   "fresh": [
+    "ulak_31"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: 'p3' belongs to a project on 'ulak_31', not 'local'",
+    "code": "host_mismatch",
+    "host": "ulak_31"
+   },
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n"
+  },
+  {
+   "name": "host_mismatch_remote_asked_for_local_project",
+   "now": 1700000090.0,
+   "tname": "p1",
+   "actor": "engine",
+   "kind": "directive",
+   "host": "yuhem",
+   "sid": "default",
+   "remote_actions": true,
+   "role": "steward",
+   "fresh": [
+    "yuhem"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: 'p1' belongs to a project on 'local', not 'yuhem'",
+    "code": "host_mismatch",
+    "host": "yuhem"
+   },
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n"
+  },
+  {
+   "name": "unknown_host",
+   "now": 1700000100.0,
+   "tname": "p3",
+   "actor": "engine",
+   "kind": "directive",
+   "host": "nohost",
+   "sid": "default",
+   "remote_actions": true,
+   "role": "steward",
+   "fresh": [
+    "ulak_31"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: unknown host 'nohost' (not in hosts.json)",
+    "code": "unknown_host",
+    "host": "nohost"
+   },
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n"
+  },
+  {
+   "name": "remote_denied_logged_again_after_1h",
+   "now": 1700003800.0,
+   "tname": "p3",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [
+    "ulak_31"
+   ],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: remote actions are disabled (steward.remote_actions is off)",
+    "code": "remote_disabled",
+    "host": "ulak_31"
+   },
+   "locate": "ulak_31",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n"
+  },
+  {
+   "name": "invalid_name_denied",
+   "now": 1700009000.0,
+   "tname": "bad name!",
+   "actor": "engine",
+   "kind": "directive",
+   "host": null,
+   "sid": "default",
+   "remote_actions": false,
+   "role": "steward",
+   "fresh": [],
+   "human_fresh": [],
+   "inst": {},
+   "known": [
+    "ulak_31",
+    "yuhem"
+   ],
+   "res": {
+    "ok": false,
+    "error": "target denied: not the brain session or a registered steward project"
+   },
+   "locate": "",
+   "log": "{\"ts\": \"2023-11-14T22:13:24\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"zzz\"}\n{\"ts\": \"2023-11-14T22:13:27\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"varaka-x\", \"service\": \"varaka\"}\n{\"ts\": \"2023-11-14T22:13:28\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"exa\", \"service\": \"exa\"}\n{\"ts\": \"2023-11-14T22:13:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-14T22:14:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:30\", \"event\": \"target_denied\", \"actor\": \"human\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_down\"}\n{\"ts\": \"2023-11-14T22:14:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:14:50\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p1\", \"host\": \"yuhem\", \"code\": \"host_mismatch\"}\n{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"nohost\", \"code\": \"unknown_host\"}\n{\"ts\": \"2023-11-14T23:16:40\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"p3\", \"host\": \"ulak_31\", \"code\": \"remote_disabled\"}\n{\"ts\": \"2023-11-15T00:43:20\", \"event\": \"target_denied\", \"actor\": \"engine\", \"kind\": \"directive\", \"name\": \"bad name!\"}\n"
+  }
+ ]
+}

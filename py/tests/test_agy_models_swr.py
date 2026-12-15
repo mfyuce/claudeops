@@ -1,4 +1,4 @@
-"""agy model listesi: bayat ama dolu önbellek istek iş parçacığını BEKLETMEZ (arka planda yenilenir); soğukta bloklar."""
+"""agy model listesi: çekim HER ZAMAN arka planda; soğukta boş döner (istek iş parçacığı bekletilmez), sonraki çağrı dolu gelir."""
 import os
 import sys
 import threading
@@ -16,7 +16,7 @@ class _Out:
 
 
 class AgyModelsSwr(unittest.TestCase):
-    def test_cold_blocks_then_stale_returns_old_immediately_and_refreshes_in_background(self):
+    def test_cold_is_background_then_stale_returns_old_immediately_and_refreshes_in_background(self):
         p = ap.AgyProvider()
         gate = threading.Event()
         calls = []
@@ -28,7 +28,14 @@ class AgyModelsSwr(unittest.TestCase):
                 return _Out("Fetching...\nm-new\tYeni\n")
             return _Out("Fetching...\nm-old\tEski\n")
         with mock.patch.object(ap, "_run_grouped", fake_run), mock.patch.object(ap, "resolved_binary", lambda n: n):
-            self.assertEqual(p.model_choices(), ["m-old"])          # soğuk: bloklayarak çekti
+            t0 = time.monotonic()
+            self.assertEqual(p.model_choices(), [])                 # soğuk: boş döner, arka planda çeker
+            self.assertLess(time.monotonic() - t0, 1.0)
+            for _ in range(50):
+                if p._cache_models == ["m-old"]:
+                    break
+                time.sleep(0.05)
+            self.assertEqual(p.model_choices(), ["m-old"])          # sonraki çağrı dolu
             p._cache_ts = time.monotonic() - ap._MODELS_TTL - 1      # TTL doldu
             t = time.monotonic()
             self.assertEqual(p.model_choices(), ["m-old"])          # bayat: eskiyi hemen döndürür

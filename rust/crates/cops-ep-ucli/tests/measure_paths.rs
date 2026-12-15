@@ -113,6 +113,25 @@ impl UcliEnv for Fake {
     fn audit_append(&self, _: &str) -> Result<(), Raised> {
         unimplemented!()
     }
+    fn approval_answer(
+        &self,
+        _: &str,
+        _: &str,
+        _: &str,
+        _: Option<&Py>,
+        _: &str,
+    ) -> Result<Result<(), String>, Raised> {
+        unimplemented!()
+    }
+    fn start_resume(&self, _: &str, _: &str) {
+        unimplemented!()
+    }
+    fn live_session_exists(&self, _: &str, _: &str) -> bool {
+        unimplemented!()
+    }
+    fn io_chat_once(&self, _: &cops_ep_ucli::IoAsk) -> Result<cops_providers::pyjson::Py, String> {
+        unimplemented!()
+    }
     fn local_stamp(&self) -> String {
         unimplemented!()
     }
