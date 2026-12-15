@@ -37,6 +37,7 @@ cops-periodic = { path = "../cops-periodic" }
 cops-loopback = { path = "../cops-loopback" }
 # C7 usage_refresh: güven diyaloğu mantığı (`trust::handle`)
 cops-ep-session = { path = "../cops-ep-session" }
+cops-session-svc = { path = "../cops-session-svc" }
 cops-hosts = { path = "../cops-hosts" }
 # C9: reviewer HTTP yüzünün trait kapısı (`front::ReviewFront`); gerçek uygulama `cops-review-wire`da (copsd-ent gömer).
 cops-review-run = { path = "../cops-review-run" }
