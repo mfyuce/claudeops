@@ -29,7 +29,7 @@ pub mod usage;
 
 use std::path::{Path, PathBuf};
 
-pub use discovery::{find_by_name, find_sessions, CpuMode, Scan, ScanDiag};
+pub use discovery::{find_by_name, find_sessions, find_sessions_cached, CpuMode, Scan, ScanCache, ScanDiag};
 pub use procfs::{Liveness, ProcId};
 pub use session::{duplicates, Session};
 
