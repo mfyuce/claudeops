@@ -89,7 +89,7 @@ Bilinçli fark: iş parçacığı içi panik "iç hata: <tür>"e düşmez (hata 
 **Kalan:** `window_actions` (PanelClient, ActionLock flock, `run_action`/`find_row`/`spawn_fields`/`preflight`/`check_new_name` (Session.base kuralı), önce Python'u oku),
 `Keys` (ham tty), `watch_loop`/`run`/`run_once`/`register`, gerçek `WsConnect`/`HttpGet`/`HttpPost`, `Route::Watch`.
 
-## DEVİR NOTU (rstmux, 16 Ara 2026, rs/tmux)
+## DEVİR NOTU 1 (ESKİ, yerini 2 aldı; rstmux, 16 Ara 2026, rs/tmux)
 - **Biten (iki remote'ta, anahtar/bağ YOK, Python kehanetli parite):** dilim 1 `cefc252f` (SizeFollower, `screen_locked`, `graph_status`,
   `focus_window`), 2 `2843d1a7` (saf metin/çerçeve), 3 `93953f1f` (KeyParser, girdi yardımcıları), 4 `7a983400` (Screen, Viewer), 5 (bu commit; taşıyıcı mantığı).
   Önceki: `GET /api/files/download` `22bbd072`, `snapshot/save|resume` `b0f470a0` (canlı yolu rs/prov, bu crate bağlanmaz).
@@ -103,3 +103,25 @@ Bilinçli fark: iş parçacığı içi panik "iç hata: <tür>"e düşmez (hata 
   Cargo.toml `rust/` altında (repo kökünden `cargo` çalışmaz); ilk derleme ~90 sn: `run_in_background` + `until grep DONE` döngüsü (`sleep` zincirleme engelli);
   `serde_json` ondalık ayrıştırması son basamağı kaydırır: float'ları metin olarak karşılaştır; sahte yanıt listesi tükenirse Python IndexError verir (limitleri yanıt sayısına göre ayarla);
   mutasyon eşdeğer çıkabilir (koşul zaten hep doğru): eşik/sınır senaryosu ekle; Python oracle `python3 -B`, `env_clear`, `PYTHONUSERBASE`; `rust-wave3-plan.md` §5 YALNIZ ana checkout `docs/`ta.
+
+## Dilim 9 (16 Ara): `window_actions` portu (`watch/winact.rs`)
+`PanelClient` (`PanelApi` trait'i; gerçek HTTP `HttpGet`/`HttpPost` kapılarının üstünde; gövde Python `json.dumps` baytı `py_dumps`), `ActionLock` (`flock` LOCK_EX|LOCK_NB, yol
+`lock_path` = sha1[:10] + güvenli ad, kendi SHA-1 uygulaması; `lock_base` XDG_RUNTIME_DIR/CLAUDEOPS_DIR; `ActionLockT` uygular), `check_target`, `find_row`, `spawn_fields`,
+`preflight`, `check_new_name`, `plausible_model`, `run_action` (5 eylem) ve `make_run_fn` (`ActionRunner`a bağlamak için `RunFn`). Parite `tests/watch_winact_parity.rs`
+(+ `py_watch_winact_oracle.py`): Python GERÇEK işlev/sınıflar; ~700 `run_action` vakası (eylem x durum x post yanıtı x host, tek Python sürecinde), PanelClient istek baytı/hata sınıfları,
+kilit yolları (Python ile aynı) ve süreçler arası flock (Rust tutarken Python meşgul görür). Mutasyon: SHA-1 sabiti, `find_row` tek-çalışan kuralı, hata metni testi kırdı.
+Bilinçli sınırlar: `status` beklenen şekilde değilse (`sessions` dizi değil, satır/`settings`/`hosts` öğesi sözlük değil) Python AttributeError verir (ActionRunner'da "iç hata"), burada ilgili parça boş sayılır;
+`effort_levels` yalnız dizi/dize; `plausible_model` `\w` = Rust `is_alphanumeric`+`_` (Python `isalnum`; sınır karakterlerde ufak fark olabilir).
+
+## DEVİR NOTU 2 (rstmux, 16 Ara 2026, rs/tmux; bu not DEVİR NOTU'nun yerini alır)
+- **Biten (iki remote'ta, anahtar/bağ YOK, canlı yok, hepsi Python kehanetli parite):** dilim 1-5 (`cefc252f`..`2defa4ce`), 6 `30bf7354` (ContextClient), 7 `86830c53` (InputController),
+  8 `7ff0301e` (InputSender/HistoryClient/ActionRunner), 9 (window_actions; sha bu belgenin içeren commit'i, `git log -1 -- docs/rs-cli-watch.md`).
+- **Yarım kalan: YOK.** Çalışma ağacı temiz, `~/.cargo-target/rs-tmux` silindi, süren alt ajan/arka plan işi yok.
+- **Sıradaki (bağımsızdan bağımlıya):** (1) `Keys` (ham tty/termios, `set_passthrough`; pty ile parite: Python `Keys` + Rust, `openpty` ile); (2) gerçek dış kapılar: `WsConnect` (tungstenite, `Authorization: Bearer`,
+  `open_timeout` 20 sn, `max_size` 16 MiB, ping yok), `HttpGet`/`HttpPost` (loopback; kimlik bilgisi gönderen her bağlantı `cops_proxy::upstream_guard` `Guard::connect`/`Connector` üzerinden, CLAUDE.md kuralı;
+  `cops-loopback` crate'i bakılacak), gerçek `Panel`/`Exec` zaten dilim 1'de; (3) `watch_loop`, `run`, `run_once`, `register` (argparse), `quiet_terminal`, `history_warn_at` (Python `watch.py` 1982-2200 satırları: `_quit_requested`, `_wait_with_ticks`, `watch_loop` ...);
+  (4) `Route::Watch` + anahtar/varsayılan KAPALI (route eklemek copsdev kapısı; `ActionRunner`a `make_run_fn(PanelClient)` + `ActionLock::new(lock_base(..))` bağı da orada). `window_actions.py` `Result`'ın `name` alanı yalnız `run_action` çıktısında; `ActResult` (input.rs) onsuz.
+- **Tuzaklar:** `CARGO_TARGET_DIR=~/.cargo-target/rs-tmux CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0`, bitince `rm -rf`; Cargo.toml `rust/` altında (repo kökünden `cargo` çalışmaz);
+  Python oracle çağrısı başına süreç açmak yavaş (~0,2 sn): vakaları TEK süreçte toplu çalıştır (`cases` listesi); iş parçacıklı parite testinde bekleme için `wait_calls`/`wait_idle` kancaları kullan, `sleep` ile tahmin etme, 3 ardışık koşuyla kararlılığı doğrula;
+  `serde_json` ondalık/tamsayı ayrımı (`45` vs `45.0`) JSON karşılaştırmasını bozar: sahte kapıda tamsayı sabitleri `as i64` yaz; clippy workspace'te `unwrap`/`expect` YASAK (regex yerine elle denetim); mutasyon eşdeğer çıkabilir: sınır değeri senaryosu ekle;
+  CLAUDE.md/TODO.md worktree'de ana checkout symlink'i: gerçek yoldan düzenle, `-prv`ye yalnız açık yolla add.
