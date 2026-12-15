@@ -14,6 +14,7 @@ pub mod exportio;
 pub mod fileview;
 pub mod getplus;
 pub mod getports;
+pub mod lessons;
 pub mod lists;
 pub mod log;
 pub mod logwrite;
