@@ -8,7 +8,7 @@
 //! Python'dan bilinçli farklar: (1) `_scan_invalidate` no-op (Rust taraması önbelleksiz, her `running` taze); (2) `PROVIDERS` üyeliği = `Cli::parse`
 //! tanıdığı adlar (bilinmeyen ad `claude`a düşer); (3) `spawn_locked`ın `TimeoutError`ı yalnız guard kilidinden gelir (`spawn_session` içi zaman aşımı
 //! yok). Anahtar KAPALI: bu yapıyı kuran canlı çağıran yok (copsd `SetPorts::brain_control`/`CtlPorts::brain_start` bağı).
-use crate::brainlife::{BrainPorts, Provider, SpawnErr, SpawnReq};
+use crate::brainlife::{self, BrainCfg, BrainPorts, Provider, SpawnErr, SpawnReq};
 use crate::brainws;
 use crate::mcpsteward::BrainSpec;
 use crate::ntfy;
@@ -21,7 +21,9 @@ use cops_state::instances::{Instances, Launch, NewInstance};
 use cops_state::StateDocs;
 use cops_tmux::Tmux;
 use serde_json::{Map, Value};
+use std::collections::HashMap;
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 /// `web_steward.GUARD_LOCK_ACQUIRE_TIMEOUT`.
@@ -338,6 +340,90 @@ impl BrainPorts for RealBrainPorts<'_> {
     }
 }
 
+impl BrainCfg {
+    /// `steward_config(sid)` (`cops_state::steward_settings::StewardConfig`) -> `brain_start/stop`ın baktığı alanlar.
+    pub fn from_config(c: &cops_state::steward_settings::StewardConfig) -> BrainCfg {
+        BrainCfg {
+            sid: c.str_of("sid").to_string(),
+            role: c.str_of("role").to_string(),
+            enabled: c.bool_of("enabled"),
+            brain_name: c.str_of("brain_name").to_string(),
+            brain_cli: c.str_of("brain_cli").to_string(),
+            brain_model: c.str_of("brain_model").to_string(),
+            brain_effort: c.str_of("brain_effort").to_string(),
+            brain_permission: c.str_of("brain_permission").to_string(),
+        }
+    }
+}
+
+/// Kimlik başına `_ctx(sid).lock` (motor tick'i ve beyin başlat/durdur aynı kilidi paylaşır). Canlı bağda `copsd` motorun kendi kilit
+/// kayıt defterini [`BrainControl::new`]e `lock_of` olarak verir; yoksa [`BrainLocks`] kendi defterini tutar.
+#[derive(Default)]
+pub struct BrainLocks(Mutex<HashMap<String, Arc<Mutex<()>>>>);
+
+impl BrainLocks {
+    pub fn get(&self, sid: &str) -> Arc<Mutex<()>> {
+        let mut m = self.0.lock().unwrap_or_else(|e| e.into_inner());
+        m.entry(sid.to_string()).or_default().clone()
+    }
+}
+
+type LockOf = Box<dyn Fn(&str) -> Arc<Mutex<()>> + Send + Sync>;
+type CfgOf = Box<dyn Fn(&str) -> Option<BrainCfg> + Send + Sync>;
+type WithPorts = Box<dyn Fn(&str, &mut dyn FnMut(&mut dyn BrainPorts)) + Send + Sync>;
+
+/// `SetPorts::brain_control` + `CtlPorts::brain_start` gerçek gövdesi: `with _ctx(sid).lock: brain_start/brain_stop(steward_config(sid))`.
+/// Gövdeler tek satırlık devirlerdir (`fn brain_control(&self, sid, start) { self.brain.control(sid, start) }`,
+/// `fn brain_start(&self, sid) { self.brain.start(sid) }`): bu yapı bir `RealBrainPorts` kuran `with_ports` kapanışını ve kimlik ayarını verir.
+/// `None` = Python'a devret (kimlik ayarı yok / `brain_start` Python'da istisna fırlatırdı); devir ayar yazımı ya da beyin açma ÖNCESİ.
+pub struct BrainControl {
+    lock_of: LockOf,
+    cfg_of: CfgOf,
+    /// `RealBrainPorts`ı (borçlu bağımlılıklarla) kurup `f`ye verir.
+    with_ports: WithPorts,
+}
+
+impl BrainControl {
+    pub fn new(lock_of: LockOf, cfg_of: CfgOf, with_ports: WithPorts) -> BrainControl {
+        BrainControl {
+            lock_of,
+            cfg_of,
+            with_ports,
+        }
+    }
+
+    fn locked<T>(
+        &self,
+        sid: &str,
+        f: impl FnOnce(&BrainCfg, &mut dyn BrainPorts) -> Option<T>,
+    ) -> Option<T> {
+        let cfg = (self.cfg_of)(sid)?;
+        let lock = (self.lock_of)(sid);
+        let _g = lock.lock().unwrap_or_else(|e| e.into_inner());
+        let mut f = Some(f);
+        let mut out = None;
+        (self.with_ports)(sid, &mut |p| {
+            if let Some(f) = f.take() {
+                out = f(&cfg, p);
+            }
+        });
+        out
+    }
+
+    /// `http_brain` (`brainlife::brain_control`).
+    pub fn control(&self, sid: &str, start: bool) -> Option<cops_state::Json> {
+        self.locked(sid, |cfg, p| brainlife::brain_control(start, cfg, p))
+    }
+
+    /// `up`: `brain_start(steward_config(sid))` (`fresh=True`); `Err` (Python istisnası) = `None`.
+    pub fn start(&self, sid: &str) -> Option<cops_state::Json> {
+        self.locked(sid, |cfg, p| {
+            let v = brainlife::brain_start(cfg, p, true, false).ok()?;
+            cops_state::Json::parse(&cops_steward_core::pyc::json_dumps(&v)).ok()
+        })
+    }
+}
+
 /// `touch_brain_mcp` için `brain_mcp` yolu çifti (root, dosya) yardımcısı.
 pub fn mcp_paths(root: &Path) -> (PathBuf, PathBuf) {
     (
@@ -508,6 +594,157 @@ mod tests {
         assert!(start_request(&none, &spec, String::new())
             .cli_opts
             .is_none());
+    }
+
+    struct Fake {
+        running: bool,
+        log: Vec<String>,
+    }
+    impl BrainPorts for Fake {
+        fn running(&mut self, _: &str) -> bool {
+            self.running
+        }
+        fn session_waiting(&mut self, _: &str) -> String {
+            String::new()
+        }
+        fn ensure_workspace(&mut self) -> Result<(), String> {
+            Ok(())
+        }
+        fn workspace(&mut self) -> String {
+            "/ws".into()
+        }
+        fn provider(&mut self, _: &str) -> Provider {
+            Provider {
+                cli: "claude".into(),
+                default_model: "m".into(),
+                default_effort: "e".into(),
+                permission_modes: vec!["auto".into()],
+            }
+        }
+        fn ucli_opts(&mut self, m: &str, _: &str) -> (Map<String, Value>, String, String) {
+            (Map::new(), m.into(), String::new())
+        }
+        fn now(&mut self) -> f64 {
+            1.0
+        }
+        fn record_instance(&mut self, n: &str, _: &str, _: &str, _: &str, _: &str, _: &str) {
+            self.log.push(format!("record {n}"));
+        }
+        fn spawn_locked(&mut self, _: &SpawnReq) -> Result<String, SpawnErr> {
+            self.log.push("spawn".into());
+            Ok("tmux".into())
+        }
+        fn mark_started(&mut self, n: &str, _: &str, _: &str, _: &str, _: &str) {
+            self.log.push(format!("mark {n}"));
+        }
+        fn wait_ready(&mut self, _: &str, _: &str) -> bool {
+            true
+        }
+        fn scan_invalidate(&mut self) {}
+        fn log_event(&mut self, e: &str, _: Vec<(&str, Value)>) {
+            self.log.push(format!("event {e}"));
+        }
+        fn verify_mcp(&mut self, _: f64) -> bool {
+            true
+        }
+        fn notify(&mut self, _: &str) {}
+        fn close_note(&mut self) -> bool {
+            true
+        }
+        fn act_stop(&mut self, _: &str) -> Value {
+            self.log.push("stop".into());
+            serde_json::json!({"ok": true})
+        }
+        fn sleep(&mut self, _: f64) {}
+    }
+
+    fn control(
+        running: bool,
+        known: bool,
+        locks: Arc<BrainLocks>,
+    ) -> (BrainControl, Arc<Mutex<Vec<String>>>) {
+        let seen = Arc::new(Mutex::new(Vec::new()));
+        let s2 = seen.clone();
+        let l2 = locks.clone();
+        let c = BrainControl::new(
+            Box::new(move |sid| l2.get(sid)),
+            Box::new(move |sid| {
+                known.then(|| BrainCfg {
+                    sid: sid.into(),
+                    role: String::new(),
+                    enabled: true,
+                    brain_name: "degnekci".into(),
+                    brain_cli: "claude".into(),
+                    brain_model: String::new(),
+                    brain_effort: String::new(),
+                    brain_permission: String::new(),
+                })
+            }),
+            Box::new(move |_, f| {
+                let mut p = Fake {
+                    running,
+                    log: vec![],
+                };
+                f(&mut p);
+                s2.lock().unwrap().extend(p.log);
+            }),
+        );
+        (c, seen)
+    }
+
+    #[test]
+    fn brain_control_runs_start_stop_under_sid_lock() {
+        let locks = Arc::new(BrainLocks::default());
+        let (c, seen) = control(false, true, locks.clone());
+        let v = c.control("default", true).unwrap();
+        assert_eq!(v.get("started"), Some(&cops_state::Json::Bool(true)));
+        assert_eq!(
+            seen.lock().unwrap().join(","),
+            "record degnekci,spawn,mark degnekci,event brain_start"
+        );
+        let (c2, seen2) = control(true, true, locks.clone());
+        let v = c2.control("default", false).unwrap();
+        assert_eq!(v.get("ok"), Some(&cops_state::Json::Bool(true)));
+        assert!(seen2.lock().unwrap().contains(&"stop".to_string()));
+        // `up`: çalışan beyin = started:false
+        let v = c2.start("default").unwrap();
+        assert_eq!(
+            (v.get("ok").cloned(), v.get("started").cloned()),
+            (
+                Some(cops_state::Json::Bool(true)),
+                Some(cops_state::Json::Bool(false))
+            )
+        );
+        // kimlik ayarı yok: Python'a devir (hiçbir şey çalışmaz)
+        let (c3, seen3) = control(false, false, locks.clone());
+        assert!(c3.control("default", true).is_none() && c3.start("default").is_none());
+        assert!(seen3.lock().unwrap().is_empty());
+        // kilit tutuluyorken başlatma bekler
+        let g = locks.get("default");
+        let held = g.lock().unwrap();
+        let (c4, seen4) = control(false, true, locks.clone());
+        let t = std::thread::spawn(move || c4.control("default", true));
+        std::thread::sleep(Duration::from_millis(150));
+        assert!(seen4.lock().unwrap().is_empty());
+        drop(held);
+        assert!(t.join().unwrap().is_some());
+    }
+
+    #[test]
+    fn brain_cfg_from_steward_config() {
+        let st = cops_state::settings::Settings::from_text(Some(
+            r#"{"steward": {"brain_cli": "ucli", "enabled": true}}"#,
+        ));
+        let cfg = BrainCfg::from_config(&st.steward_config("default").unwrap());
+        assert_eq!(
+            (
+                cfg.sid.as_str(),
+                cfg.brain_cli.as_str(),
+                cfg.brain_name.as_str()
+            ),
+            ("default", "ucli", "degnekci")
+        );
+        assert!(cfg.enabled);
     }
 
     #[test]
