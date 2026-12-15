@@ -11,6 +11,7 @@ pub mod adopt;
 pub mod argv;
 pub mod env;
 pub mod evren_scale;
+pub mod front;
 pub mod fsx;
 pub mod gitrun;
 pub mod guards;

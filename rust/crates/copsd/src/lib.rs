@@ -25,6 +25,7 @@ pub mod index;
 pub mod periodic_hooks;
 pub mod periodic_usage;
 pub mod registry_hook;
+pub mod review;
 pub mod routes;
 pub mod session_hook;
 pub mod state;
@@ -232,6 +233,9 @@ pub struct Hooks {
     /// `Some(neden)`: eklenti MCP'si Rust'ta kurulamıyor (ör. notes Postgres'te): C5b açılış uçları (`front_session_open`)
     /// KAYDEDİLMEZ, istek Python'a gider (oturum notes araçsız açılmasın). C5c (stop) etkilenmez.
     pub session_open_block: Option<String>,
+    /// C9: reviewer koşucusunun HTTP yüzü (`cops-review-wire`; steward çekirdeğine bağlı olduğundan çekirdek `copsd` import ETMEZ).
+    /// Uçlar yalnız `front_review` etkinleştirme dosyası + tek kullanıcı kipinde kaydedilir ([`review`]). `None` = OSS davranışı.
+    pub review: Option<Arc<dyn cops_review_run::front::ReviewFront>>,
 }
 
 /// `copsd` ikilisi: kanca yok.
@@ -252,6 +256,7 @@ where
             routes: None,
             session_mcp: None,
             session_open_block: None,
+            review: None,
         }
     })
     .await
@@ -471,6 +476,7 @@ where
     rctx.multi_user = h.local_auth.is_some();
     rctx.session_mcp = h.session_mcp.clone();
     rctx.session_open_block = h.session_open_block.clone();
+    rctx.review = h.review.clone();
     rctx.status = arg("--dist").map(|d| routes::StatusWiring {
         upstream: up,
         front: status_front,

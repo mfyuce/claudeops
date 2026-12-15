@@ -583,6 +583,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-mcp-stdio"
+version = "0.1.0"
+dependencies = [
+ "cops-steward-core",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-metrics"
 version = "0.1.0"
 dependencies = [
@@ -741,6 +749,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-review-wire"
+version = "0.1.0"
+dependencies = [
+ "cops-providers",
+ "cops-review-core",
+ "cops-review-run",
+ "cops-state",
+ "cops-steward-core",
+ "cops-steward-engine",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-state"
 version = "0.1.0"
 dependencies = [
@@ -772,6 +794,7 @@ dependencies = [
  "chrono",
  "cops-ep-registry",
  "cops-ep-steward",
+ "cops-mcp-stdio",
  "cops-procscan",
  "cops-providers",
  "cops-state",
@@ -832,6 +855,7 @@ dependencies = [
  "cops-progress",
  "cops-providers",
  "cops-proxy",
+ "cops-review-run",
  "cops-state",
  "cops-tmux",
  "libc",

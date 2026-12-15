@@ -172,3 +172,31 @@ pub fn verify_brain_mcp(
         sleep(1.0);
     }
 }
+
+/// py `steward.touch_brain_mcp(sid, kind, now)`: MCP sunucusunun nabzı (`connect` = initialize, `call` = tools/call; başka kind `call_at` yazar).
+/// `connected_at`/`call_at` dosyasını (`root/brain_mcp.json`, `indent=2`) yeniden yazar; HİÇ hata fırlatmaz. `call`da bağlanma
+/// zamanı yoksa (0) aynı an yazılır. Dosya izni Python `atomic_write_json` gibi umask varsayılanı.
+pub fn touch_brain_mcp(root: &Path, file: &Path, kind: &str, now: f64) {
+    let (conn, call) = read_brain_mcp(file);
+    let (mut conn, mut call) = (conn, call);
+    if kind == "connect" {
+        conn = now;
+    } else {
+        call = now;
+    }
+    if kind == "call" && conn == 0.0 {
+        conn = now;
+    }
+    let mut m = cops_state::Map::new();
+    m.insert("connected_at".into(), Json::Float(conn));
+    m.insert("call_at".into(), Json::Float(call));
+    let body = Json::Object(m).to_indented();
+    let go = || -> io::Result<()> {
+        std::fs::create_dir_all(root)?;
+        let tmp = file.with_extension(format!("{}.tmp", std::process::id()));
+        let _ = std::fs::remove_file(&tmp);
+        std::fs::write(&tmp, body.as_bytes())?;
+        std::fs::rename(&tmp, file)
+    };
+    let _ = go();
+}

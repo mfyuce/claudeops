@@ -58,6 +58,8 @@ pub struct RouteCtx {
     /// `web._prewarm_status` karşılığı: `/api/status` kancası kaydedilince arka planda bir kez hesaplatılır (varsayılan KAPALI;
     /// çalışan tokio çalışma zamanı yoksa atlanır). copsdev bağlar: açılışta `true`.
     pub status_prewarm: bool,
+    /// C9: reviewer HTTP yüzü ([`crate::Hooks::review`]); `None` = uç kaydedilmez.
+    pub review: Option<Arc<dyn cops_review_run::front::ReviewFront>>,
 }
 
 /// Gölge yoklayıcının tembel, tek seferlik kurulumu.
@@ -215,6 +217,7 @@ impl RouteCtx {
             session_mcp: None,
             session_open_block: None,
             status_prewarm: false,
+            review: None,
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),
@@ -642,17 +645,20 @@ fn register_steward(table: &mut RouteTable, ctx: &RouteCtx) {
 /// [`cops_ep_steward::posthook::ACTIVATION_FILE`] varsa (açılışta bakılır) ve çok kullanıcı kipinde DEĞİLKEN kaydedilir. Yazım
 /// kipinde AYRI bir `StateDocs` (copsd'nin `docs`u salt okumadır, R2); yazımdan sonra `/ws` yayını `ctx.wake` ile uyandırılır.
 /// Geri dönüş: dosyayı sil + restart, ya da `front_force_proxy`ye `/api/steward/<uç>` + SIGHUP.
-fn register_steward_post(table: &mut RouteTable, ctx: &RouteCtx) {
+fn register_steward_post(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+) -> Option<Arc<dyn cops_proxy::gate::RouteHook>> {
     if !ctx
         .state_dir
         .join(cops_ep_steward::posthook::ACTIVATION_FILE)
         .is_file()
     {
-        return;
+        return None;
     }
     if ctx.multi_user {
         eprintln!("copsd: steward POST Python'da: yerel uç yetki kancası takılı");
-        return;
+        return None;
     }
     let docs = Arc::new(
         StateDocs::new(StateDir::at(&ctx.state_dir))
@@ -672,10 +678,61 @@ fn register_steward_post(table: &mut RouteTable, ctx: &RouteCtx) {
         scan,
     ));
     let paths = hook.paths();
+    // C9: reviewer HTTP yüzü açıksa `review/pool` ve `review/export` ona aittir (ep-steward kancası onun İÇİNDE önce sorulur).
+    let review_on = review_active(ctx);
     for p in paths.iter().copied() {
+        if review_on
+            && crate::review::POST_PATHS.contains(&p)
+            && [crate::review::EXPORT_PATH, cops_review_run::http::POOL].contains(&p)
+        {
+            continue;
+        }
         table.post(p, hook.clone());
     }
     eprintln!("copsd: steward POST (C4) açık: {} uç", paths.len());
+    Some(hook)
+}
+
+/// C9: reviewer HTTP yüzü kaydedilecek mi (`front_review` dosyası + tek kullanıcı + gömen ikili `Hooks::review` verdi).
+fn review_active(ctx: &RouteCtx) -> bool {
+    ctx.review.is_some()
+        && !ctx.multi_user
+        && ctx.state_dir.join(crate::review::ACTIVATION_FILE).is_file()
+}
+
+/// C9 (`crate::review`, `docs/rs-c9.md`): GET `review/state|live|chat|runs` + POST `review/run|cancel|verify|pool|export`.
+/// VARSAYILAN KAPALI. `inner` = ep-steward POST kancası (yerel `pool` kolları ve yerel export için; açık değilse `None`).
+fn register_review(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+    inner: Option<Arc<dyn cops_proxy::gate::RouteHook>>,
+) {
+    let Some(front) = ctx.review.clone().filter(|_| review_active(ctx)) else {
+        return;
+    };
+    for p in crate::review::GET_PATHS {
+        table.get(
+            p,
+            Arc::new(crate::review::ReviewGetHook::new(
+                front.clone(),
+                ctx.multi_user,
+            )),
+        );
+    }
+    let post = Arc::new(crate::review::ReviewPostHook::new(
+        front,
+        inner,
+        ctx.wake.clone(),
+        ctx.multi_user,
+    ));
+    for p in crate::review::POST_PATHS {
+        table.post(p, post.clone());
+    }
+    eprintln!(
+        "copsd: reviewer HTTP (C9) açık: {} GET + {} POST",
+        crate::review::GET_PATHS.len(),
+        crate::review::POST_PATHS.len()
+    );
 }
 
 /// B3a-1 (`cops-ep-hosts`, `docs/rs-ep-hosts.md`): uzak `host` taşıyan GET okumaları (`GET_HOST_ROUTED_PATHS`) ve
@@ -935,7 +992,8 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_desktop(table, ctx);
     register_audio(table, ctx);
     register_steward(table, ctx);
-    register_steward_post(table, ctx);
+    let steward_post = register_steward_post(table, ctx);
+    register_review(table, ctx, steward_post);
     register_index(table, ctx);
     register_settings(table, ctx);
     register_periodic(table, ctx);

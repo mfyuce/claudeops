@@ -6,6 +6,7 @@
 //! girdiler her satırın `gaps` listesinde adıyla durur (karşılaştırma raporu bunları ayrı sınıflar).
 pub mod apply;
 pub mod audit;
+pub mod brainlife;
 pub mod brainopts;
 pub mod brainws;
 pub mod callers;
@@ -25,6 +26,7 @@ pub mod jobpoll;
 pub mod jobport;
 pub mod live;
 pub mod localsess;
+pub mod mcpsteward;
 pub mod ntfy;
 pub mod persist;
 pub mod qa_in;
