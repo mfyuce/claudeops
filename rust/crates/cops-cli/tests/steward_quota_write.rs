@@ -4,6 +4,25 @@
 mod common;
 use common::{bin, py_cops, same, Sandbox};
 use std::fs;
+use std::process::Output;
+
+/// Python ve Rust ayrı anlarda koşar; `(N dk önce)` dakika sınırında 1 kayabilir (yük altında aralıklı kırmızı).
+/// Karşılaştırmadan önce yaş sayısı `N`ye çevrilir; gerisi baytı baytına aynı kalır.
+fn norm_age(o: &Output) -> Output {
+    let text = String::from_utf8_lossy(&o.stdout).into_owned();
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text.as_str();
+    while let Some(i) = rest.find(" dk önce)") {
+        let head = &rest[..i];
+        let digits = head.chars().rev().take_while(char::is_ascii_digit).count();
+        out.push_str(&head[..head.len() - digits]);
+        out.push('N');
+        out.push_str(" dk önce)");
+        rest = &rest[i + " dk önce)".len()..];
+    }
+    out.push_str(rest);
+    Output { status: o.status, stdout: out.into_bytes(), stderr: o.stderr.clone() }
+}
 
 fn seed(sb: &Sandbox, settings: Option<&str>, quota: Option<&str>) {
     let p = sb.state().join("settings.json");
@@ -34,7 +53,7 @@ fn case(settings: Option<&str>, quota: Option<&str>, args: &[&str], expect_rust:
     // Python hata verdiyse (ör. açma onayı) Rust yazmadan devreder
     let expect_rust = expect_rust && py.status.code() == Some(0);
     if expect_rust {
-        same(&py, &rs, &format!("{args:?}"));
+        same(&norm_age(&py), &norm_age(&rs), &format!("{args:?}"));
         assert_eq!(
             py_settings,
             fs::read(sb.state().join("settings.json")).ok(),
