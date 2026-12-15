@@ -11,6 +11,10 @@ cops-steward-core = { path = "../cops-steward-core" }
 cops-ep-steward = { path = "../cops-ep-steward" }
 cops-state = { path = "../cops-state" }
 cops-ep-registry = { path = "../cops-ep-registry" }
+# B3 (docs/rs-stew.md): gerçek `RemoteIo` host vekili (`HostClient`/`Federation`/`Breaker`; loopback bağlantıları `cops_proxy::upstream_guard` üzerinden
+# kurulur) ve onu eşzamanlı motora bağlayan tokio `Handle`. tokio çalışma alanı sürümü (Cargo.lock'a yeni paket girmez).
+cops-hosts = { path = "../cops-hosts" }
+tokio.workspace = true
 serde_json = { version = "1", features = ["preserve_order"] }
 indexmap = "2"
 rusqlite = { version = "0.37", features = ["bundled"] }
