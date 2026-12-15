@@ -1,0 +1,5786 @@
+{
+ "cwd": [
+  {
+   "name": "dolu",
+   "files": {
+    "settings.json": "{\"stewards\": {\"iso\": {}}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/services.json": "{\"varaka\": {}}",
+    "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
+    "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
+    "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}"
+   },
+   "dirs": [],
+   "queries": [
+    "rem",
+    "rem20261001",
+    "uzakinst",
+    "ortak",
+    "loc",
+    "fleetp",
+    "fleetempty",
+    "fleetbad",
+    "closedp",
+    "retiredp",
+    "cokluad",
+    "sadecemodel",
+    "varaka",
+    "instonly",
+    "instbadcli",
+    "instnullcwd",
+    "instzerocwd",
+    "instlistcwd",
+    "instintcwd",
+    "instintcwd2",
+    "instlistfull",
+    "instdictcwd",
+    "insttruecwd",
+    "instemptycwd",
+    "instempty",
+    "notdict",
+    "projé",
+    "проект",
+    "instrel",
+    "inslash",
+    "fleetrel",
+    "fleetdots",
+    "liveonly",
+    "bilinmeyen",
+    "",
+    "isoproj",
+    "hostspace",
+    "hostempty",
+    "degnekci",
+    "fleetp\n",
+    "中文",
+    "rem ",
+    " rem"
+   ],
+   "resolver": [
+    {
+     "v": ""
+    },
+    {
+     "v": "/r2"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": "/i/fe"
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": "/i/b"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "nonstr": 7
+    },
+    {
+     "nonstr": [
+      "/x"
+     ]
+    },
+    {
+     "nonstr": {
+      "a": 1
+     }
+    },
+    {
+     "nonstr": true
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/i/é"
+    },
+    {
+     "v": "/i/ru"
+    },
+    {
+     "v": "bagil/yol"
+    },
+    {
+     "v": "/i/slash/"
+    },
+    {
+     "v": "rel/dir"
+    },
+    {
+     "v": "/a/c/d"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": "/i/fe"
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": "/i/b"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "nonstr": 7
+    },
+    {
+     "nonstr": [
+      "/x"
+     ]
+    },
+    {
+     "nonstr": {
+      "a": 1
+     }
+    },
+    {
+     "nonstr": true
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/i/é"
+    },
+    {
+     "v": "/i/ru"
+    },
+    {
+     "v": "bagil/yol"
+    },
+    {
+     "v": "/i/slash/"
+    },
+    {
+     "v": "rel/dir"
+    },
+    {
+     "v": "/a/c/d"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ]
+  },
+  {
+   "name": "bozuk instances",
+   "files": {
+    "settings.json": "{\"stewards\": {\"iso\": {}}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/services.json": "{\"varaka\": {}}",
+    "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
+    "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
+    "instances.json": "{bozuk"
+   },
+   "dirs": [],
+   "queries": [
+    "rem",
+    "rem20261001",
+    "uzakinst",
+    "ortak",
+    "loc",
+    "fleetp",
+    "fleetempty",
+    "fleetbad",
+    "closedp",
+    "retiredp",
+    "cokluad",
+    "sadecemodel",
+    "varaka",
+    "instonly",
+    "instbadcli",
+    "instnullcwd",
+    "instzerocwd",
+    "instlistcwd",
+    "instintcwd",
+    "instintcwd2"
+   ],
+   "resolver": [
+    {
+     "v": ""
+    },
+    {
+     "v": "/r2"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ]
+  },
+  {
+   "name": "instances sekli yanlis",
+   "files": {
+    "settings.json": "{\"stewards\": {\"iso\": {}}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/services.json": "{\"varaka\": {}}",
+    "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
+    "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
+    "instances.json": "{\"version\": 1, \"instances\": [1, 2]}"
+   },
+   "dirs": [],
+   "queries": [
+    "fleetp",
+    "instonly",
+    "rem"
+   ],
+   "resolver": [
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ]
+  },
+  {
+   "name": "bos durum",
+   "files": {},
+   "dirs": [],
+   "queries": [
+    "rem",
+    "fleetp",
+    "",
+    "instonly"
+   ],
+   "resolver": [
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    }
+   ]
+  },
+  {
+   "name": "bozuk ayar",
+   "files": {
+    "settings.json": "{bozuk",
+    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/services.json": "{\"varaka\": {}}",
+    "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
+    "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
+    "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}"
+   },
+   "dirs": [],
+   "queries": [
+    "rem",
+    "rem20261001",
+    "uzakinst",
+    "ortak",
+    "loc",
+    "fleetp",
+    "fleetempty",
+    "fleetbad",
+    "closedp",
+    "retiredp",
+    "cokluad",
+    "sadecemodel",
+    "varaka",
+    "instonly",
+    "instbadcli",
+    "instnullcwd",
+    "instzerocwd",
+    "instlistcwd",
+    "instintcwd",
+    "instintcwd2"
+   ],
+   "resolver": [
+    {
+     "v": ""
+    },
+    {
+     "v": "/r2"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": "/i/fe"
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": "/i/b"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "nonstr": 7
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": "/i/fe"
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": "/i/b"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "nonstr": 7
+    }
+   ]
+  },
+  {
+   "name": "bozuk projects",
+   "files": {
+    "settings.json": "{\"stewards\": {\"iso\": {}}}",
+    "steward/projects.json": "[1, 2",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/services.json": "{\"varaka\": {}}",
+    "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
+    "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
+    "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}"
+   },
+   "dirs": [],
+   "queries": [
+    "rem",
+    "rem20261001",
+    "uzakinst",
+    "ortak",
+    "loc",
+    "fleetp",
+    "fleetempty",
+    "fleetbad",
+    "closedp",
+    "retiredp",
+    "cokluad",
+    "sadecemodel",
+    "varaka",
+    "instonly",
+    "instbadcli",
+    "instnullcwd",
+    "instzerocwd",
+    "instlistcwd",
+    "instintcwd",
+    "instintcwd2"
+   ],
+   "resolver": [
+    {
+     "v": "/r/rem"
+    },
+    {
+     "v": "/r2"
+    },
+    {
+     "v": "/u/inst"
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": "/i/fe"
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": "/i/b"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "nonstr": 5
+    },
+    {
+     "nonstr": 7
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": "/r/rem"
+    },
+    {
+     "v": "/r2"
+    },
+    {
+     "v": "/u/inst"
+    },
+    {
+     "v": "/o"
+    },
+    {
+     "v": "/l/loc"
+    },
+    {
+     "v": "/f/p"
+    },
+    {
+     "v": "/i/fe"
+    },
+    {
+     "v": "/fb"
+    },
+    {
+     "v": "/c"
+    },
+    {
+     "v": "/rt"
+    },
+    {
+     "v": "/c1"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/va"
+    },
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": "/i/b"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "nonstr": 5
+    },
+    {
+     "nonstr": 7
+    }
+   ]
+  },
+  {
+   "name": "fleet hata",
+   "files": {
+    "settings.json": "{\"stewards\": {\"iso\": {}}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/services.json": "{\"varaka\": {}}",
+    "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
+    "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}"
+   },
+   "dirs": [
+    "roster.tsv"
+   ],
+   "queries": [
+    "rem",
+    "fleetp",
+    "instonly"
+   ],
+   "resolver": [
+    null,
+    null,
+    null
+   ],
+   "project_cwd": [
+    {
+     "v": ""
+    },
+    {
+     "err": "IsADirectoryError"
+    },
+    {
+     "err": "IsADirectoryError"
+    }
+   ],
+   "resolver_err": {
+    "err": "IsADirectoryError"
+   }
+  },
+  {
+   "name": "yalniz instance",
+   "files": {
+    "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}"
+   },
+   "dirs": [],
+   "queries": [
+    "instonly",
+    "rem",
+    "fleetp",
+    "instrel"
+   ],
+   "resolver": [
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/i/fleetp"
+    },
+    {
+     "v": "bagil/yol"
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": "/i/io"
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/i/fleetp"
+    },
+    {
+     "v": "bagil/yol"
+    }
+   ]
+  },
+  {
+   "name": "reviewer kimlik",
+   "files": {
+    "settings.json": "{\"stewards\": {\"iso\": {}, \"rvw\": {\"role\": \"reviewer\"}}}",
+    "steward/projects.json": "{\"rem\": {\"host\": \"yuhem\"}, \"loc\": {\"host\": \"local\"}, \"ortak\": {\"host\": \"yuhem\"}, \"fleetp\": {}, \"instonly\": {}, \"liveonly\": {}, \"uzakinst\": {\"host\": \"ulak\"}, \"instintcwd\": {\"host\": \"yuhem\"}, \"hostspace\": {\"host\": \"  yuhem  \"}, \"hostempty\": {\"host\": \"\"}, \"instrel\": {}}",
+    "steward/stewards/iso/projects.json": "{\"ortak\": {}, \"isoproj\": {\"host\": \"ulak\"}}",
+    "steward/services.json": "{\"varaka\": {}}",
+    "roster.tsv": "name\tcwd\tmodel\tcli\nrem\t/r/rem/\tm\tagy\nloc\t/l//loc\tm\nfleetp\t/f/p\tm\tagy\nfleetempty\t\tm\tcodex\nfleetbad\t/fb\tm\tbogus\nortak\t/o\tm\nclosedp\t/c\tm\tshell\n#retiredp\t/rt\tm\tucli\nrem20261001\t/r2\tm\nvaraka\t/va\tm\ncokluad\t/c1\tm\tagy\ncokluad\t/c2\tm\tcodex\nuzakinst\t/u/inst/\tm\nfleetrel\trel/dir\tm\nfleetdots\t/a/./b/../c//d\tm\n",
+    "models.tsv": "name\tmodel\nrem\tm\nloc\tm\nfleetp\tm\nfleetempty\tm\nfleetbad\tm\nortak\tm\n#closedp\tm\n#retiredp\tm\nrem20261001\tm\nvaraka\tm\ncokluad\tm\nsadecemodel\tm\nuzakinst\tm\nfleetrel\tm\nfleetdots\tm\n",
+    "instances.json": "{\"version\": 1, \"instances\": {\"fleetp\": {\"cwd\": \"/i/fleetp\", \"cli\": \"codex\"}, \"fleetempty\": {\"cwd\": \"/i/fe\", \"cli\": \"agy\"}, \"instonly\": {\"cwd\": \"/i/io\", \"cli\": \"codex\"}, \"instbadcli\": {\"cwd\": \"/i/b\", \"cli\": \"bogus\"}, \"instnullcwd\": {\"cwd\": null, \"cli\": \"shell\"}, \"instzerocwd\": {\"cwd\": 0}, \"instlistcwd\": {\"cwd\": []}, \"instintcwd\": {\"cwd\": 5}, \"instintcwd2\": {\"cwd\": 7}, \"instlistfull\": {\"cwd\": [\"/x\"]}, \"instdictcwd\": {\"cwd\": {\"a\": 1}}, \"insttruecwd\": {\"cwd\": true}, \"instemptycwd\": {\"cwd\": \"\"}, \"instempty\": {}, \"notdict\": 5, \"proj\\u00e9\": {\"cwd\": \"/i/\\u00e9\", \"cli\": \"ucli\"}, \"\\u043f\\u0440\\u043e\\u0435\\u043a\\u0442\": {\"cwd\": \"/i/ru\"}, \"instrel\": {\"cwd\": \"bagil/yol\"}, \"inslash\": {\"cwd\": \"/i/slash/\"}, \"rem\": {\"cwd\": \"/i/rem\"}, \"ortak\": {\"cwd\": \"/i/ortak\"}, \"uzakinst\": {\"cwd\": \"/i/uzakinst\"}, \"fleetbad\": {\"cli\": \"copilot\"}, \"liveonly\": {\"cli\": \"claude\"}, \"loc\": {\"cwd\": \"/i/loc\"}}}",
+    "steward/stewards/rvw/projects.json": "{\"rem\": {\"host\": \"ulak\"}, \"rvonly\": {\"host\": \"ulak\"}}"
+   },
+   "dirs": [],
+   "queries": [
+    "rem",
+    "rvonly",
+    "fleetp"
+   ],
+   "resolver": [
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/f/p"
+    }
+   ],
+   "project_cwd": [
+    {
+     "v": ""
+    },
+    {
+     "v": ""
+    },
+    {
+     "v": "/f/p"
+    }
+   ]
+  }
+ ],
+ "mode": [
+  {
+   "name": "no settings",
+   "files": {},
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "empty",
+   "files": {
+    "settings.json": "{}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default observe",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"observe\"}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default act",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"act\"}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "act",
+     "observe": false
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default Observe upper",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"OBSERVE\"}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default padded",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"  observe  \"}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default bogus",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"bogus\"}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default null",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": null}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default int",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": 1}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default list",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": [\"observe\"]}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "default empty str",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"\"}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "steward not dict",
+   "files": {
+    "settings.json": "{\"steward\": [1]}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "iso own observe",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"act\"}, \"stewards\": {\"iso\": {\"mode\": \"observe\"}}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "act",
+     "observe": false
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "iso own act default observe",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"observe\"}, \"stewards\": {\"iso\": {\"mode\": \"act\"}}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "act",
+     "observe": false
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "iso inherits nothing",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"observe\"}, \"stewards\": {\"iso\": {}}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "iso block not dict",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"observe\"}, \"stewards\": {\"iso\": 3}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "iso bogus",
+   "files": {
+    "settings.json": "{\"stewards\": {\"iso\": {\"mode\": \"zzz\"}}}"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "panic act",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"act\"}}"
+   },
+   "panic": true,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "act",
+     "observe": false
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "panic observe",
+   "files": {
+    "settings.json": "{\"steward\": {\"mode\": \"observe\"}}"
+   },
+   "panic": true,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "broken json",
+   "files": {
+    "settings.json": "{bozuk"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "settings is list",
+   "files": {
+    "settings.json": "[1,2]"
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  },
+  {
+   "name": "settings is str",
+   "files": {
+    "settings.json": "\"x\""
+   },
+   "panic": false,
+   "sids": [
+    "default",
+    "iso",
+    "zzz",
+    "BAD sid",
+    "Iso",
+    "",
+    "all",
+    "rvw",
+    "ab",
+    "a"
+   ],
+   "res": [
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "err": "ValueError"
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "mode": "observe",
+     "observe": true
+    },
+    {
+     "err": "ValueError"
+    }
+   ]
+  }
+ ],
+ "tz": [
+  {
+   "tz": "UTC",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767139198.0,
+    1767225600.0,
+    1767398399.0,
+    1767571198.0,
+    1767657601.0,
+    1767830400.0,
+    1768003198.0,
+    1768089601.0,
+    1768262400.0,
+    1768435199.0,
+    1768607998.0,
+    1768694401.0,
+    1768867199.0,
+    1769039998.0,
+    1769126401.0,
+    1769299200.0,
+    1769471999.0,
+    1769644798.0,
+    1769731200.0,
+    1769903999.0,
+    1770076798.0,
+    1770163201.0,
+    1770336000.0,
+    1770508799.0,
+    1770595201.0,
+    1770768000.0,
+    1770940799.0,
+    1771113598.0,
+    1771200001.0,
+    1771372800.0,
+    1771545598.0,
+    1771632001.0,
+    1771804800.0,
+    1771977599.0,
+    1772150398.0,
+    1772236801.0,
+    1772409599.0,
+    1772582398.0,
+    1772668801.0,
+    1772841600.0,
+    1773014399.0,
+    1773187198.0,
+    1773273600.0,
+    1773446399.0,
+    1773619198.0,
+    1773705601.0,
+    1773878400.0,
+    1774051199.0,
+    1774137601.0,
+    1774310400.0,
+    1774483199.0,
+    1774655998.0,
+    1774742401.0,
+    1774915200.0,
+    1775087998.0,
+    1775174401.0,
+    1775347200.0,
+    1775519999.0,
+    1775692798.0,
+    1775779201.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-31",
+    "1970-01-01",
+    "2000-02-29",
+    "2024-02-29",
+    "2024-03-01",
+    "2099-12-31",
+    "2100-01-01",
+    "9999-12-31",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767139198.0,
+    1767225600.0,
+    1767398399.0,
+    1767571198.0,
+    1767657601.0,
+    1767830400.0,
+    1768003198.0,
+    1768089601.0,
+    1768262400.0,
+    1768435199.0,
+    1768607998.0,
+    1768694401.0,
+    1768867199.0,
+    1769039998.0,
+    1769126401.0,
+    1769299200.0,
+    1769471999.0,
+    1769644798.0,
+    1769731200.0,
+    1769903999.0,
+    1770076798.0,
+    1770163201.0,
+    1770336000.0,
+    1770508799.0,
+    1770595201.0,
+    1770768000.0,
+    1770940799.0,
+    1771113598.0,
+    1771200001.0,
+    1771372800.0,
+    1771545598.0,
+    1771632001.0,
+    1771804800.0,
+    1771977599.0,
+    1772150398.0,
+    1772236801.0,
+    1772409599.0,
+    1772582398.0,
+    1772668801.0,
+    1772841600.0,
+    1773014399.0,
+    1773187198.0,
+    1773273600.0,
+    1773446399.0,
+    1773619198.0,
+    1773705601.0,
+    1773878400.0,
+    1774051199.0,
+    1774137601.0,
+    1774310400.0,
+    1774483199.0,
+    1774655998.0,
+    1774742401.0,
+    1774915200.0,
+    1775087998.0,
+    1775174401.0,
+    1775347200.0,
+    1775519999.0,
+    1775692798.0,
+    1775779201.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-31",
+    "1970-01-01",
+    "2000-02-29",
+    "2024-02-29",
+    "2024-03-01",
+    "2099-12-31",
+    "2100-01-01",
+    "9999-12-31",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "Europe/Istanbul",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767128398.0,
+    1767214800.0,
+    1767387599.0,
+    1767560398.0,
+    1767646801.0,
+    1767819600.0,
+    1767992398.0,
+    1768078801.0,
+    1768251600.0,
+    1768424399.0,
+    1768597198.0,
+    1768683601.0,
+    1768856399.0,
+    1769029198.0,
+    1769115601.0,
+    1769288400.0,
+    1769461199.0,
+    1769633998.0,
+    1769720400.0,
+    1769893199.0,
+    1770065998.0,
+    1770152401.0,
+    1770325200.0,
+    1770497999.0,
+    1770584401.0,
+    1770757200.0,
+    1770929999.0,
+    1771102798.0,
+    1771189201.0,
+    1771362000.0,
+    1771534798.0,
+    1771621201.0,
+    1771794000.0,
+    1771966799.0,
+    1772139598.0,
+    1772226001.0,
+    1772398799.0,
+    1772571598.0,
+    1772658001.0,
+    1772830800.0,
+    1773003599.0,
+    1773176398.0,
+    1773262800.0,
+    1773435599.0,
+    1773608398.0,
+    1773694801.0,
+    1773867600.0,
+    1774040399.0,
+    1774126801.0,
+    1774299600.0,
+    1774472399.0,
+    1774645198.0,
+    1774731601.0,
+    1774904400.0,
+    1775077198.0,
+    1775163601.0,
+    1775336400.0,
+    1775509199.0,
+    1775681998.0,
+    1775768401.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-15",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "America/New_York",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767070798.0,
+    1767157200.0,
+    1767329999.0,
+    1767502798.0,
+    1767589201.0,
+    1767762000.0,
+    1767934798.0,
+    1768021201.0,
+    1768194000.0,
+    1768366799.0,
+    1768539598.0,
+    1768626001.0,
+    1768798799.0,
+    1768971598.0,
+    1769058001.0,
+    1769230800.0,
+    1769403599.0,
+    1769576398.0,
+    1769662800.0,
+    1769835599.0,
+    1770008398.0,
+    1770094801.0,
+    1770267600.0,
+    1770440399.0,
+    1770526801.0,
+    1770699600.0,
+    1770872399.0,
+    1771045198.0,
+    1771131601.0,
+    1771304400.0,
+    1771477198.0,
+    1771563601.0,
+    1771736400.0,
+    1771909199.0,
+    1772081998.0,
+    1772168401.0,
+    1772341199.0,
+    1772513998.0,
+    1772600401.0,
+    1772773200.0,
+    1772945999.0,
+    1773028798.0,
+    1773115200.0,
+    1773287999.0,
+    1773460798.0,
+    1773547201.0,
+    1773720000.0,
+    1773892799.0,
+    1773979201.0,
+    1774152000.0,
+    1774324799.0,
+    1774497598.0,
+    1774584001.0,
+    1774756800.0,
+    1774929598.0,
+    1775016001.0,
+    1775188800.0,
+    1775361599.0,
+    1775534398.0,
+    1775620801.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-28",
+    "2024-02-29",
+    "2024-02-29",
+    "2099-12-31",
+    "2099-12-31",
+    "9999-12-31",
+    "9999-12-31",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "2999-12-31",
+    "1899-12-31",
+    "2025-12-29",
+    "2025-12-31",
+    "2026-01-01",
+    "2026-01-03",
+    "2026-01-05",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-10",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-15",
+    "2026-01-17",
+    "2026-01-18",
+    "2026-01-20",
+    "2026-01-22",
+    "2026-01-24",
+    "2026-01-25",
+    "2026-01-27",
+    "2026-01-29",
+    "2026-01-30",
+    "2026-02-01",
+    "2026-02-03",
+    "2026-02-05",
+    "2026-02-06",
+    "2026-02-08",
+    "2026-02-10",
+    "2026-02-11",
+    "2026-02-13",
+    "2026-02-15",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-20",
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-25",
+    "2026-02-27",
+    "2026-02-28",
+    "2026-03-02",
+    "2026-03-04",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-11",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-18",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-23",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-30",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-04",
+    "2026-04-06",
+    "2026-04-08"
+   ]
+  },
+  {
+   "tz": "Europe/Berlin",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767135598.0,
+    1767222000.0,
+    1767394799.0,
+    1767567598.0,
+    1767654001.0,
+    1767826800.0,
+    1767999598.0,
+    1768086001.0,
+    1768258800.0,
+    1768431599.0,
+    1768604398.0,
+    1768690801.0,
+    1768863599.0,
+    1769036398.0,
+    1769122801.0,
+    1769295600.0,
+    1769468399.0,
+    1769641198.0,
+    1769727600.0,
+    1769900399.0,
+    1770073198.0,
+    1770159601.0,
+    1770332400.0,
+    1770505199.0,
+    1770591601.0,
+    1770764400.0,
+    1770937199.0,
+    1771109998.0,
+    1771196401.0,
+    1771369200.0,
+    1771541998.0,
+    1771628401.0,
+    1771801200.0,
+    1771973999.0,
+    1772146798.0,
+    1772233201.0,
+    1772405999.0,
+    1772578798.0,
+    1772665201.0,
+    1772838000.0,
+    1773010799.0,
+    1773183598.0,
+    1773270000.0,
+    1773442799.0,
+    1773615598.0,
+    1773702001.0,
+    1773874800.0,
+    1774047599.0,
+    1774134001.0,
+    1774306800.0,
+    1774479599.0,
+    1774652398.0,
+    1774738801.0,
+    1774821600.0,
+    1774994398.0,
+    1775080801.0,
+    1775253600.0,
+    1775426399.0,
+    1775599198.0,
+    1775685601.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-14",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-30",
+    "2026-03-31",
+    "2026-04-02",
+    "2026-04-04",
+    "2026-04-05",
+    "2026-04-07",
+    "2026-04-09"
+   ]
+  },
+  {
+   "tz": "Asia/Kolkata",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767119398.0,
+    1767205800.0,
+    1767378599.0,
+    1767551398.0,
+    1767637801.0,
+    1767810600.0,
+    1767983398.0,
+    1768069801.0,
+    1768242600.0,
+    1768415399.0,
+    1768588198.0,
+    1768674601.0,
+    1768847399.0,
+    1769020198.0,
+    1769106601.0,
+    1769279400.0,
+    1769452199.0,
+    1769624998.0,
+    1769711400.0,
+    1769884199.0,
+    1770056998.0,
+    1770143401.0,
+    1770316200.0,
+    1770488999.0,
+    1770575401.0,
+    1770748200.0,
+    1770920999.0,
+    1771093798.0,
+    1771180201.0,
+    1771353000.0,
+    1771525798.0,
+    1771612201.0,
+    1771785000.0,
+    1771957799.0,
+    1772130598.0,
+    1772217001.0,
+    1772389799.0,
+    1772562598.0,
+    1772649001.0,
+    1772821800.0,
+    1772994599.0,
+    1773167398.0,
+    1773253800.0,
+    1773426599.0,
+    1773599398.0,
+    1773685801.0,
+    1773858600.0,
+    1774031399.0,
+    1774117801.0,
+    1774290600.0,
+    1774463399.0,
+    1774636198.0,
+    1774722601.0,
+    1774895400.0,
+    1775068198.0,
+    1775154601.0,
+    1775327400.0,
+    1775500199.0,
+    1775672998.0,
+    1775759401.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-15",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "Pacific/Kiritimati",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767088798.0,
+    1767175200.0,
+    1767347999.0,
+    1767520798.0,
+    1767607201.0,
+    1767780000.0,
+    1767952798.0,
+    1768039201.0,
+    1768212000.0,
+    1768384799.0,
+    1768557598.0,
+    1768644001.0,
+    1768816799.0,
+    1768989598.0,
+    1769076001.0,
+    1769248800.0,
+    1769421599.0,
+    1769594398.0,
+    1769680800.0,
+    1769853599.0,
+    1770026398.0,
+    1770112801.0,
+    1770285600.0,
+    1770458399.0,
+    1770544801.0,
+    1770717600.0,
+    1770890399.0,
+    1771063198.0,
+    1771149601.0,
+    1771322400.0,
+    1771495198.0,
+    1771581601.0,
+    1771754400.0,
+    1771927199.0,
+    1772099998.0,
+    1772186401.0,
+    1772359199.0,
+    1772531998.0,
+    1772618401.0,
+    1772791200.0,
+    1772963999.0,
+    1773136798.0,
+    1773223200.0,
+    1773395999.0,
+    1773568798.0,
+    1773655201.0,
+    1773828000.0,
+    1774000799.0,
+    1774087201.0,
+    1774260000.0,
+    1774432799.0,
+    1774605598.0,
+    1774692001.0,
+    1774864800.0,
+    1775037598.0,
+    1775124001.0,
+    1775296800.0,
+    1775469599.0,
+    1775642398.0,
+    1775728801.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-15",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1899-12-31",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "Etc/GMT+12",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767095998.0,
+    1767182400.0,
+    1767355199.0,
+    1767527998.0,
+    1767614401.0,
+    1767787200.0,
+    1767959998.0,
+    1768046401.0,
+    1768219200.0,
+    1768391999.0,
+    1768564798.0,
+    1768651201.0,
+    1768823999.0,
+    1768996798.0,
+    1769083201.0,
+    1769256000.0,
+    1769428799.0,
+    1769601598.0,
+    1769688000.0,
+    1769860799.0,
+    1770033598.0,
+    1770120001.0,
+    1770292800.0,
+    1770465599.0,
+    1770552001.0,
+    1770724800.0,
+    1770897599.0,
+    1771070398.0,
+    1771156801.0,
+    1771329600.0,
+    1771502398.0,
+    1771588801.0,
+    1771761600.0,
+    1771934399.0,
+    1772107198.0,
+    1772193601.0,
+    1772366399.0,
+    1772539198.0,
+    1772625601.0,
+    1772798400.0,
+    1772971199.0,
+    1773143998.0,
+    1773230400.0,
+    1773403199.0,
+    1773575998.0,
+    1773662401.0,
+    1773835200.0,
+    1774007999.0,
+    1774094401.0,
+    1774267200.0,
+    1774439999.0,
+    1774612798.0,
+    1774699201.0,
+    1774872000.0,
+    1775044798.0,
+    1775131201.0,
+    1775304000.0,
+    1775476799.0,
+    1775649598.0,
+    1775736001.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-28",
+    "2024-02-29",
+    "2024-02-29",
+    "2099-12-31",
+    "2099-12-31",
+    "9999-12-31",
+    "9999-12-31",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "2999-12-31",
+    "1899-12-31",
+    "2025-12-29",
+    "2025-12-31",
+    "2026-01-01",
+    "2026-01-03",
+    "2026-01-05",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-10",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-15",
+    "2026-01-17",
+    "2026-01-18",
+    "2026-01-20",
+    "2026-01-22",
+    "2026-01-24",
+    "2026-01-25",
+    "2026-01-27",
+    "2026-01-29",
+    "2026-01-30",
+    "2026-02-01",
+    "2026-02-03",
+    "2026-02-05",
+    "2026-02-06",
+    "2026-02-08",
+    "2026-02-10",
+    "2026-02-11",
+    "2026-02-13",
+    "2026-02-15",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-20",
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-25",
+    "2026-02-27",
+    "2026-02-28",
+    "2026-03-02",
+    "2026-03-04",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-09",
+    "2026-03-11",
+    "2026-03-12",
+    "2026-03-14",
+    "2026-03-16",
+    "2026-03-18",
+    "2026-03-19",
+    "2026-03-21",
+    "2026-03-23",
+    "2026-03-24",
+    "2026-03-26",
+    "2026-03-28",
+    "2026-03-30",
+    "2026-03-31",
+    "2026-04-02",
+    "2026-04-04",
+    "2026-04-05",
+    "2026-04-07",
+    "2026-04-09"
+   ]
+  },
+  {
+   "tz": "Pacific/Auckland",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767092398.0,
+    1767178800.0,
+    1767351599.0,
+    1767524398.0,
+    1767610801.0,
+    1767783600.0,
+    1767956398.0,
+    1768042801.0,
+    1768215600.0,
+    1768388399.0,
+    1768561198.0,
+    1768647601.0,
+    1768820399.0,
+    1768993198.0,
+    1769079601.0,
+    1769252400.0,
+    1769425199.0,
+    1769597998.0,
+    1769684400.0,
+    1769857199.0,
+    1770029998.0,
+    1770116401.0,
+    1770289200.0,
+    1770461999.0,
+    1770548401.0,
+    1770721200.0,
+    1770893999.0,
+    1771066798.0,
+    1771153201.0,
+    1771326000.0,
+    1771498798.0,
+    1771585201.0,
+    1771758000.0,
+    1771930799.0,
+    1772103598.0,
+    1772190001.0,
+    1772362799.0,
+    1772535598.0,
+    1772622001.0,
+    1772794800.0,
+    1772967599.0,
+    1773140398.0,
+    1773226800.0,
+    1773399599.0,
+    1773572398.0,
+    1773658801.0,
+    1773831600.0,
+    1774004399.0,
+    1774090801.0,
+    1774263600.0,
+    1774436399.0,
+    1774609198.0,
+    1774695601.0,
+    1774868400.0,
+    1775041198.0,
+    1775127601.0,
+    1775300400.0,
+    1775390399.0,
+    1775563198.0,
+    1775649601.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-15",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-05",
+    "2026-04-07",
+    "2026-04-09"
+   ]
+  },
+  {
+   "tz": "Australia/Lord_Howe",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767099598.0,
+    1767186000.0,
+    1767358799.0,
+    1767531598.0,
+    1767618001.0,
+    1767790800.0,
+    1767963598.0,
+    1768050001.0,
+    1768222800.0,
+    1768395599.0,
+    1768568398.0,
+    1768654801.0,
+    1768827599.0,
+    1769000398.0,
+    1769086801.0,
+    1769259600.0,
+    1769432399.0,
+    1769605198.0,
+    1769691600.0,
+    1769864399.0,
+    1770037198.0,
+    1770123601.0,
+    1770296400.0,
+    1770469199.0,
+    1770555601.0,
+    1770728400.0,
+    1770901199.0,
+    1771073998.0,
+    1771160401.0,
+    1771333200.0,
+    1771505998.0,
+    1771592401.0,
+    1771765200.0,
+    1771937999.0,
+    1772110798.0,
+    1772197201.0,
+    1772369999.0,
+    1772542798.0,
+    1772629201.0,
+    1772802000.0,
+    1772974799.0,
+    1773147598.0,
+    1773234000.0,
+    1773406799.0,
+    1773579598.0,
+    1773666001.0,
+    1773838800.0,
+    1774011599.0,
+    1774098001.0,
+    1774270800.0,
+    1774443599.0,
+    1774616398.0,
+    1774702801.0,
+    1774875600.0,
+    1775048398.0,
+    1775134801.0,
+    1775307600.0,
+    1775395799.0,
+    1775568598.0,
+    1775655001.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-15",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-05",
+    "2026-04-07",
+    "2026-04-09"
+   ]
+  },
+  {
+   "tz": "Asia/Kathmandu",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767118498.0,
+    1767204900.0,
+    1767377699.0,
+    1767550498.0,
+    1767636901.0,
+    1767809700.0,
+    1767982498.0,
+    1768068901.0,
+    1768241700.0,
+    1768414499.0,
+    1768587298.0,
+    1768673701.0,
+    1768846499.0,
+    1769019298.0,
+    1769105701.0,
+    1769278500.0,
+    1769451299.0,
+    1769624098.0,
+    1769710500.0,
+    1769883299.0,
+    1770056098.0,
+    1770142501.0,
+    1770315300.0,
+    1770488099.0,
+    1770574501.0,
+    1770747300.0,
+    1770920099.0,
+    1771092898.0,
+    1771179301.0,
+    1771352100.0,
+    1771524898.0,
+    1771611301.0,
+    1771784100.0,
+    1771956899.0,
+    1772129698.0,
+    1772216101.0,
+    1772388899.0,
+    1772561698.0,
+    1772648101.0,
+    1772820900.0,
+    1772993699.0,
+    1773166498.0,
+    1773252900.0,
+    1773425699.0,
+    1773598498.0,
+    1773684901.0,
+    1773857700.0,
+    1774030499.0,
+    1774116901.0,
+    1774289700.0,
+    1774462499.0,
+    1774635298.0,
+    1774721701.0,
+    1774894500.0,
+    1775067298.0,
+    1775153701.0,
+    1775326500.0,
+    1775499299.0,
+    1775672098.0,
+    1775758501.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-15",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "America/St_Johns",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767065398.0,
+    1767151800.0,
+    1767324599.0,
+    1767497398.0,
+    1767583801.0,
+    1767756600.0,
+    1767929398.0,
+    1768015801.0,
+    1768188600.0,
+    1768361399.0,
+    1768534198.0,
+    1768620601.0,
+    1768793399.0,
+    1768966198.0,
+    1769052601.0,
+    1769225400.0,
+    1769398199.0,
+    1769570998.0,
+    1769657400.0,
+    1769830199.0,
+    1770002998.0,
+    1770089401.0,
+    1770262200.0,
+    1770434999.0,
+    1770521401.0,
+    1770694200.0,
+    1770866999.0,
+    1771039798.0,
+    1771126201.0,
+    1771299000.0,
+    1771471798.0,
+    1771558201.0,
+    1771731000.0,
+    1771903799.0,
+    1772076598.0,
+    1772163001.0,
+    1772335799.0,
+    1772508598.0,
+    1772595001.0,
+    1772767800.0,
+    1772940599.0,
+    1773023398.0,
+    1773109800.0,
+    1773282599.0,
+    1773455398.0,
+    1773541801.0,
+    1773714600.0,
+    1773887399.0,
+    1773973801.0,
+    1774146600.0,
+    1774319399.0,
+    1774492198.0,
+    1774578601.0,
+    1774751400.0,
+    1774924198.0,
+    1775010601.0,
+    1775183400.0,
+    1775356199.0,
+    1775528998.0,
+    1775615401.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-28",
+    "2024-02-29",
+    "2024-02-29",
+    "2099-12-31",
+    "2099-12-31",
+    "9999-12-31",
+    "9999-12-31",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "2999-12-31",
+    "1899-12-31",
+    "2025-12-29",
+    "2025-12-31",
+    "2026-01-01",
+    "2026-01-03",
+    "2026-01-05",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-10",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-15",
+    "2026-01-17",
+    "2026-01-18",
+    "2026-01-20",
+    "2026-01-22",
+    "2026-01-24",
+    "2026-01-25",
+    "2026-01-27",
+    "2026-01-29",
+    "2026-01-30",
+    "2026-02-01",
+    "2026-02-03",
+    "2026-02-05",
+    "2026-02-06",
+    "2026-02-08",
+    "2026-02-10",
+    "2026-02-11",
+    "2026-02-13",
+    "2026-02-15",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-20",
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-25",
+    "2026-02-27",
+    "2026-02-28",
+    "2026-03-02",
+    "2026-03-04",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-11",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-18",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-23",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-30",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-04",
+    "2026-04-06",
+    "2026-04-08"
+   ]
+  },
+  {
+   "tz": "America/Sao_Paulo",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767063598.0,
+    1767150000.0,
+    1767322799.0,
+    1767495598.0,
+    1767582001.0,
+    1767754800.0,
+    1767927598.0,
+    1768014001.0,
+    1768186800.0,
+    1768359599.0,
+    1768532398.0,
+    1768618801.0,
+    1768791599.0,
+    1768964398.0,
+    1769050801.0,
+    1769223600.0,
+    1769396399.0,
+    1769569198.0,
+    1769655600.0,
+    1769828399.0,
+    1770001198.0,
+    1770087601.0,
+    1770260400.0,
+    1770433199.0,
+    1770519601.0,
+    1770692400.0,
+    1770865199.0,
+    1771037998.0,
+    1771124401.0,
+    1771297200.0,
+    1771469998.0,
+    1771556401.0,
+    1771729200.0,
+    1771901999.0,
+    1772074798.0,
+    1772161201.0,
+    1772333999.0,
+    1772506798.0,
+    1772593201.0,
+    1772766000.0,
+    1772938799.0,
+    1773111598.0,
+    1773198000.0,
+    1773370799.0,
+    1773543598.0,
+    1773630001.0,
+    1773802800.0,
+    1773975599.0,
+    1774062001.0,
+    1774234800.0,
+    1774407599.0,
+    1774580398.0,
+    1774666801.0,
+    1774839600.0,
+    1775012398.0,
+    1775098801.0,
+    1775271600.0,
+    1775444399.0,
+    1775617198.0,
+    1775703601.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-28",
+    "2024-02-29",
+    "2024-02-29",
+    "2099-12-31",
+    "2099-12-31",
+    "9999-12-31",
+    "9999-12-31",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "2999-12-31",
+    "1899-12-31",
+    "2025-12-29",
+    "2025-12-31",
+    "2026-01-01",
+    "2026-01-03",
+    "2026-01-05",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-10",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-15",
+    "2026-01-17",
+    "2026-01-18",
+    "2026-01-20",
+    "2026-01-22",
+    "2026-01-24",
+    "2026-01-25",
+    "2026-01-27",
+    "2026-01-29",
+    "2026-01-30",
+    "2026-02-01",
+    "2026-02-03",
+    "2026-02-05",
+    "2026-02-06",
+    "2026-02-08",
+    "2026-02-10",
+    "2026-02-11",
+    "2026-02-13",
+    "2026-02-15",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-20",
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-25",
+    "2026-02-27",
+    "2026-02-28",
+    "2026-03-02",
+    "2026-03-04",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-09",
+    "2026-03-11",
+    "2026-03-12",
+    "2026-03-14",
+    "2026-03-16",
+    "2026-03-18",
+    "2026-03-19",
+    "2026-03-21",
+    "2026-03-23",
+    "2026-03-24",
+    "2026-03-26",
+    "2026-03-28",
+    "2026-03-30",
+    "2026-03-31",
+    "2026-04-02",
+    "2026-04-04",
+    "2026-04-05",
+    "2026-04-07",
+    "2026-04-09"
+   ]
+  },
+  {
+   "tz": "Africa/Casablanca",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767135598.0,
+    1767222000.0,
+    1767394799.0,
+    1767567598.0,
+    1767654001.0,
+    1767826800.0,
+    1767999598.0,
+    1768086001.0,
+    1768258800.0,
+    1768431599.0,
+    1768604398.0,
+    1768690801.0,
+    1768863599.0,
+    1769036398.0,
+    1769122801.0,
+    1769295600.0,
+    1769468399.0,
+    1769641198.0,
+    1769727600.0,
+    1769900399.0,
+    1770073198.0,
+    1770159601.0,
+    1770332400.0,
+    1770505199.0,
+    1770591601.0,
+    1770764400.0,
+    1770937199.0,
+    1771109998.0,
+    1771120801.0,
+    1771286400.0,
+    1771459198.0,
+    1771545601.0,
+    1771718400.0,
+    1771891199.0,
+    1772063998.0,
+    1772150401.0,
+    1772323199.0,
+    1772495998.0,
+    1772582401.0,
+    1772755200.0,
+    1772927999.0,
+    1773100798.0,
+    1773187200.0,
+    1773359999.0,
+    1773532798.0,
+    1773619201.0,
+    1773792000.0,
+    1773964799.0,
+    1774051201.0,
+    1774144800.0,
+    1774306799.0,
+    1774479598.0,
+    1774566001.0,
+    1774738800.0,
+    1774911598.0,
+    1774998001.0,
+    1775170800.0,
+    1775343599.0,
+    1775516398.0,
+    1775602801.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-31",
+    "1970-01-01",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2099-12-31",
+    "2100-01-01",
+    "9999-12-31",
+    "10000-01-01",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1899-12-31",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-15",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-20",
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-25",
+    "2026-02-27",
+    "2026-02-28",
+    "2026-03-02",
+    "2026-03-04",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-09",
+    "2026-03-11",
+    "2026-03-12",
+    "2026-03-14",
+    "2026-03-16",
+    "2026-03-18",
+    "2026-03-19",
+    "2026-03-21",
+    "2026-03-22",
+    "2026-03-23",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-30",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-04",
+    "2026-04-06",
+    "2026-04-08"
+   ]
+  },
+  {
+   "tz": "EST5EDT",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767070798.0,
+    1767157200.0,
+    1767329999.0,
+    1767502798.0,
+    1767589201.0,
+    1767762000.0,
+    1767934798.0,
+    1768021201.0,
+    1768194000.0,
+    1768366799.0,
+    1768539598.0,
+    1768626001.0,
+    1768798799.0,
+    1768971598.0,
+    1769058001.0,
+    1769230800.0,
+    1769403599.0,
+    1769576398.0,
+    1769662800.0,
+    1769835599.0,
+    1770008398.0,
+    1770094801.0,
+    1770267600.0,
+    1770440399.0,
+    1770526801.0,
+    1770699600.0,
+    1770872399.0,
+    1771045198.0,
+    1771131601.0,
+    1771304400.0,
+    1771477198.0,
+    1771563601.0,
+    1771736400.0,
+    1771909199.0,
+    1772081998.0,
+    1772168401.0,
+    1772341199.0,
+    1772513998.0,
+    1772600401.0,
+    1772773200.0,
+    1772945999.0,
+    1773028798.0,
+    1773115200.0,
+    1773287999.0,
+    1773460798.0,
+    1773547201.0,
+    1773720000.0,
+    1773892799.0,
+    1773979201.0,
+    1774152000.0,
+    1774324799.0,
+    1774497598.0,
+    1774584001.0,
+    1774756800.0,
+    1774929598.0,
+    1775016001.0,
+    1775188800.0,
+    1775361599.0,
+    1775534398.0,
+    1775620801.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-28",
+    "2024-02-29",
+    "2024-02-29",
+    "2099-12-31",
+    "2099-12-31",
+    "9999-12-31",
+    "9999-12-31",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "2999-12-31",
+    "1899-12-31",
+    "2025-12-29",
+    "2025-12-31",
+    "2026-01-01",
+    "2026-01-03",
+    "2026-01-05",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-10",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-15",
+    "2026-01-17",
+    "2026-01-18",
+    "2026-01-20",
+    "2026-01-22",
+    "2026-01-24",
+    "2026-01-25",
+    "2026-01-27",
+    "2026-01-29",
+    "2026-01-30",
+    "2026-02-01",
+    "2026-02-03",
+    "2026-02-05",
+    "2026-02-06",
+    "2026-02-08",
+    "2026-02-10",
+    "2026-02-11",
+    "2026-02-13",
+    "2026-02-15",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-20",
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-25",
+    "2026-02-27",
+    "2026-02-28",
+    "2026-03-02",
+    "2026-03-04",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-11",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-18",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-23",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-30",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-04",
+    "2026-04-06",
+    "2026-04-08"
+   ]
+  },
+  {
+   "tz": "UTC-3",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767128398.0,
+    1767214800.0,
+    1767387599.0,
+    1767560398.0,
+    1767646801.0,
+    1767819600.0,
+    1767992398.0,
+    1768078801.0,
+    1768251600.0,
+    1768424399.0,
+    1768597198.0,
+    1768683601.0,
+    1768856399.0,
+    1769029198.0,
+    1769115601.0,
+    1769288400.0,
+    1769461199.0,
+    1769633998.0,
+    1769720400.0,
+    1769893199.0,
+    1770065998.0,
+    1770152401.0,
+    1770325200.0,
+    1770497999.0,
+    1770584401.0,
+    1770757200.0,
+    1770929999.0,
+    1771102798.0,
+    1771189201.0,
+    1771362000.0,
+    1771534798.0,
+    1771621201.0,
+    1771794000.0,
+    1771966799.0,
+    1772139598.0,
+    1772226001.0,
+    1772398799.0,
+    1772571598.0,
+    1772658001.0,
+    1772830800.0,
+    1773003599.0,
+    1773176398.0,
+    1773262800.0,
+    1773435599.0,
+    1773608398.0,
+    1773694801.0,
+    1773867600.0,
+    1774040399.0,
+    1774126801.0,
+    1774299600.0,
+    1774472399.0,
+    1774645198.0,
+    1774731601.0,
+    1774904400.0,
+    1775077198.0,
+    1775163601.0,
+    1775336400.0,
+    1775509199.0,
+    1775681998.0,
+    1775768401.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-15",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "EST5EDT,M3.2.0,M11.1.0",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767070798.0,
+    1767157200.0,
+    1767329999.0,
+    1767502798.0,
+    1767589201.0,
+    1767762000.0,
+    1767934798.0,
+    1768021201.0,
+    1768194000.0,
+    1768366799.0,
+    1768539598.0,
+    1768626001.0,
+    1768798799.0,
+    1768971598.0,
+    1769058001.0,
+    1769230800.0,
+    1769403599.0,
+    1769576398.0,
+    1769662800.0,
+    1769835599.0,
+    1770008398.0,
+    1770094801.0,
+    1770267600.0,
+    1770440399.0,
+    1770526801.0,
+    1770699600.0,
+    1770872399.0,
+    1771045198.0,
+    1771131601.0,
+    1771304400.0,
+    1771477198.0,
+    1771563601.0,
+    1771736400.0,
+    1771909199.0,
+    1772081998.0,
+    1772168401.0,
+    1772341199.0,
+    1772513998.0,
+    1772600401.0,
+    1772773200.0,
+    1772945999.0,
+    1773028798.0,
+    1773115200.0,
+    1773287999.0,
+    1773460798.0,
+    1773547201.0,
+    1773720000.0,
+    1773892799.0,
+    1773979201.0,
+    1774152000.0,
+    1774324799.0,
+    1774497598.0,
+    1774584001.0,
+    1774756800.0,
+    1774929598.0,
+    1775016001.0,
+    1775188800.0,
+    1775361599.0,
+    1775534398.0,
+    1775620801.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-28",
+    "2024-02-29",
+    "2024-02-29",
+    "2099-12-31",
+    "2099-12-31",
+    "9999-12-31",
+    "9999-12-31",
+    "0-12-31",
+    "-1-12-31",
+    "-2-12-31",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "2999-12-31",
+    "1899-12-31",
+    "2025-12-29",
+    "2025-12-31",
+    "2026-01-01",
+    "2026-01-03",
+    "2026-01-05",
+    "2026-01-07",
+    "2026-01-08",
+    "2026-01-10",
+    "2026-01-12",
+    "2026-01-13",
+    "2026-01-15",
+    "2026-01-17",
+    "2026-01-18",
+    "2026-01-20",
+    "2026-01-22",
+    "2026-01-24",
+    "2026-01-25",
+    "2026-01-27",
+    "2026-01-29",
+    "2026-01-30",
+    "2026-02-01",
+    "2026-02-03",
+    "2026-02-05",
+    "2026-02-06",
+    "2026-02-08",
+    "2026-02-10",
+    "2026-02-11",
+    "2026-02-13",
+    "2026-02-15",
+    "2026-02-17",
+    "2026-02-18",
+    "2026-02-20",
+    "2026-02-22",
+    "2026-02-23",
+    "2026-02-25",
+    "2026-02-27",
+    "2026-02-28",
+    "2026-03-02",
+    "2026-03-04",
+    "2026-03-06",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-11",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-18",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-23",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-30",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-04",
+    "2026-04-06",
+    "2026-04-08"
+   ]
+  },
+  {
+   "tz": "<+0330>-3:30",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767126598.0,
+    1767213000.0,
+    1767385799.0,
+    1767558598.0,
+    1767645001.0,
+    1767817800.0,
+    1767990598.0,
+    1768077001.0,
+    1768249800.0,
+    1768422599.0,
+    1768595398.0,
+    1768681801.0,
+    1768854599.0,
+    1769027398.0,
+    1769113801.0,
+    1769286600.0,
+    1769459399.0,
+    1769632198.0,
+    1769718600.0,
+    1769891399.0,
+    1770064198.0,
+    1770150601.0,
+    1770323400.0,
+    1770496199.0,
+    1770582601.0,
+    1770755400.0,
+    1770928199.0,
+    1771100998.0,
+    1771187401.0,
+    1771360200.0,
+    1771532998.0,
+    1771619401.0,
+    1771792200.0,
+    1771964999.0,
+    1772137798.0,
+    1772224201.0,
+    1772396999.0,
+    1772569798.0,
+    1772656201.0,
+    1772829000.0,
+    1773001799.0,
+    1773174598.0,
+    1773261000.0,
+    1773433799.0,
+    1773606598.0,
+    1773693001.0,
+    1773865800.0,
+    1774038599.0,
+    1774125001.0,
+    1774297800.0,
+    1774470599.0,
+    1774643398.0,
+    1774729801.0,
+    1774902600.0,
+    1775075398.0,
+    1775161801.0,
+    1775334600.0,
+    1775507399.0,
+    1775680198.0,
+    1775766601.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-15",
+    "1970-01-01",
+    "1970-01-01",
+    "1969-12-31",
+    "1970-01-02",
+    "2000-02-29",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "Pacific/Apia",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767092398.0,
+    1767178800.0,
+    1767351599.0,
+    1767524398.0,
+    1767610801.0,
+    1767783600.0,
+    1767956398.0,
+    1768042801.0,
+    1768215600.0,
+    1768388399.0,
+    1768561198.0,
+    1768647601.0,
+    1768820399.0,
+    1768993198.0,
+    1769079601.0,
+    1769252400.0,
+    1769425199.0,
+    1769597998.0,
+    1769684400.0,
+    1769857199.0,
+    1770029998.0,
+    1770116401.0,
+    1770289200.0,
+    1770461999.0,
+    1770548401.0,
+    1770721200.0,
+    1770893999.0,
+    1771066798.0,
+    1771153201.0,
+    1771326000.0,
+    1771498798.0,
+    1771585201.0,
+    1771758000.0,
+    1771930799.0,
+    1772103598.0,
+    1772190001.0,
+    1772362799.0,
+    1772535598.0,
+    1772622001.0,
+    1772794800.0,
+    1772967599.0,
+    1773140398.0,
+    1773226800.0,
+    1773399599.0,
+    1773572398.0,
+    1773658801.0,
+    1773831600.0,
+    1774004399.0,
+    1774090801.0,
+    1774263600.0,
+    1774436399.0,
+    1774609198.0,
+    1774695601.0,
+    1774868400.0,
+    1775041198.0,
+    1775127601.0,
+    1775300400.0,
+    1775473199.0,
+    1775645998.0,
+    1775732401.0
+   ],
+   "res": [
+    "1969-12-31",
+    "2023-11-15",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-30",
+    "1970-01-01",
+    "2000-02-28",
+    "2024-03-01",
+    "2024-03-01",
+    "2100-01-01",
+    "2100-01-01",
+    "10000-01-01",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1899-12-31",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  },
+  {
+   "tz": "Nowhere/Invalid",
+   "nows": [
+    0,
+    1700000000.0,
+    -1,
+    -0.5,
+    -86400.0,
+    86399.9,
+    951782400,
+    1709251199,
+    1709251200,
+    4102444799,
+    4102444800,
+    253402300799,
+    253402300800,
+    -62135596800,
+    -62167219200,
+    -62198755200,
+    1e+18,
+    "nan",
+    "inf",
+    "-inf",
+    1e+300,
+    32503680000,
+    -2208988800,
+    1767139198.0,
+    1767225600.0,
+    1767398399.0,
+    1767571198.0,
+    1767657601.0,
+    1767830400.0,
+    1768003198.0,
+    1768089601.0,
+    1768262400.0,
+    1768435199.0,
+    1768607998.0,
+    1768694401.0,
+    1768867199.0,
+    1769039998.0,
+    1769126401.0,
+    1769299200.0,
+    1769471999.0,
+    1769644798.0,
+    1769731200.0,
+    1769903999.0,
+    1770076798.0,
+    1770163201.0,
+    1770336000.0,
+    1770508799.0,
+    1770595201.0,
+    1770768000.0,
+    1770940799.0,
+    1771113598.0,
+    1771200001.0,
+    1771372800.0,
+    1771545598.0,
+    1771632001.0,
+    1771804800.0,
+    1771977599.0,
+    1772150398.0,
+    1772236801.0,
+    1772409599.0,
+    1772582398.0,
+    1772668801.0,
+    1772841600.0,
+    1773014399.0,
+    1773187198.0,
+    1773273600.0,
+    1773446399.0,
+    1773619198.0,
+    1773705601.0,
+    1773878400.0,
+    1774051199.0,
+    1774137601.0,
+    1774310400.0,
+    1774483199.0,
+    1774655998.0,
+    1774742401.0,
+    1774915200.0,
+    1775087998.0,
+    1775174401.0,
+    1775347200.0,
+    1775519999.0,
+    1775692798.0,
+    1775779201.0
+   ],
+   "res": [
+    "1970-01-01",
+    "2023-11-14",
+    "1969-12-31",
+    "1969-12-31",
+    "1969-12-31",
+    "1970-01-01",
+    "2000-02-29",
+    "2024-02-29",
+    "2024-03-01",
+    "2099-12-31",
+    "2100-01-01",
+    "9999-12-31",
+    "10000-01-01",
+    "1-01-01",
+    "0-01-01",
+    "-1-01-01",
+    null,
+    null,
+    null,
+    null,
+    null,
+    "3000-01-01",
+    "1900-01-01",
+    "2025-12-30",
+    "2026-01-01",
+    "2026-01-02",
+    "2026-01-04",
+    "2026-01-06",
+    "2026-01-08",
+    "2026-01-09",
+    "2026-01-11",
+    "2026-01-13",
+    "2026-01-14",
+    "2026-01-16",
+    "2026-01-18",
+    "2026-01-19",
+    "2026-01-21",
+    "2026-01-23",
+    "2026-01-25",
+    "2026-01-26",
+    "2026-01-28",
+    "2026-01-30",
+    "2026-01-31",
+    "2026-02-02",
+    "2026-02-04",
+    "2026-02-06",
+    "2026-02-07",
+    "2026-02-09",
+    "2026-02-11",
+    "2026-02-12",
+    "2026-02-14",
+    "2026-02-16",
+    "2026-02-18",
+    "2026-02-19",
+    "2026-02-21",
+    "2026-02-23",
+    "2026-02-24",
+    "2026-02-26",
+    "2026-02-28",
+    "2026-03-01",
+    "2026-03-03",
+    "2026-03-05",
+    "2026-03-07",
+    "2026-03-08",
+    "2026-03-10",
+    "2026-03-12",
+    "2026-03-13",
+    "2026-03-15",
+    "2026-03-17",
+    "2026-03-19",
+    "2026-03-20",
+    "2026-03-22",
+    "2026-03-24",
+    "2026-03-25",
+    "2026-03-27",
+    "2026-03-29",
+    "2026-03-31",
+    "2026-04-01",
+    "2026-04-03",
+    "2026-04-05",
+    "2026-04-06",
+    "2026-04-08",
+    "2026-04-10"
+   ]
+  }
+ ],
+ "qa": [
+  {
+   "name": "none_0",
+   "clock": 1700000000.0,
+   "now": "none",
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 2023-11-14 22:13 [answer] cli: metin\n"
+  },
+  {
+   "name": "none_1",
+   "clock": 1700000039.9,
+   "now": "none",
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 2023-11-14 22:13 [answer] cli: metin\n"
+  },
+  {
+   "name": "none_2",
+   "clock": 1700000040.0,
+   "now": "none",
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 2023-11-14 22:14 [answer] cli: metin\n"
+  },
+  {
+   "name": "none_3",
+   "clock": 86399.0,
+   "now": "none",
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 1970-01-01 23:59 [answer] cli: metin\n"
+  },
+  {
+   "name": "none_4",
+   "clock": 1700003599.5,
+   "now": "none",
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 2023-11-14 23:13 [answer] cli: metin\n"
+  },
+  {
+   "name": "none_with_ref",
+   "clock": 1700000000.0,
+   "now": "none",
+   "text": "metin",
+   "ref": "q1",
+   "res": true,
+   "after": "# QA\n- 2023-11-14 22:13 [answer] cli (q1): metin\n"
+  },
+  {
+   "name": "zero_not_none",
+   "clock": 1700000000.0,
+   "now": 0.0,
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 1970-01-01 00:00 [answer] cli: metin\n"
+  },
+  {
+   "name": "explicit_wins",
+   "clock": 1700000000.0,
+   "now": 1000000000.0,
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 2001-09-09 01:46 [answer] cli: metin\n"
+  },
+  {
+   "name": "explicit_frac",
+   "clock": 5.0,
+   "now": 1700000000.75,
+   "text": "metin",
+   "ref": "",
+   "res": true,
+   "after": "# QA\n- 2023-11-14 22:13 [answer] cli: metin\n"
+  }
+ ]
+}
