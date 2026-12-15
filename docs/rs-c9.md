@@ -484,3 +484,9 @@ D7 D2+D4+D6'yı çağırır, D8 D4+D5+D7'nin durumunu gösterir, D9 en son (dı�
 2. Süreçler arası kilit: rota düzeyi + D5 açık koşu bekçisi; ek `flock` YOK.
 3. Oturum kipinde doğrulama C8'e dek Python'a (`None`).
 4. Crate adı `cops-review-run`.
+
+## Bağlama adaptörleri, dilim 1 (15 Ara 2026, rs-prov): `cops-review-wire`
+
+Yeni crate `rust/crates/cops-review-wire` (sahip kararı: adaptörler `copsd`den ayrı crate'te; `copsd` steward çekirdeğine bağlanamaz, docs/rs-b0 R1). Bağlama listesi 7 TAMAM: `StewardOwnership` (`RemoteOwnership`: `index` = `Reader::ownership_index` [hata = boş indeks], `project` = `Reader::projects(sid)`, `lang` = `steward_config.lang`, yoksa `tr`) ve `StewardQuestions` (`RemoteQuestions`: `load` = `Reader::questions`, `add` = `StoreWriter::add_question_ex` [source `reviewer-where`, seçenekler], `mark_asked` = `upsert_project_fields(review_where=ask)`, `notify` = `with_notifier` bildiricisi; yoksa sessiz). Dual/db kipine `StateDocs` uyar. Test: `tests/adapters.rs` (3, geçici durum dizini). `copsd`e BAĞLI DEĞİL.
+
+**Kalan (rs-prov'un, sıradaki dilimler):** `TickHost` (14 yöntem: `project_cwd` instances, `available_models`/`claude_catalog`, `quota_blocking`, `usage_provider`, `remote_*` = `RemoteOps` delege), `ReviewSettings` (`resolved_binary`, `ucli_endpoint`, `agy_models`/`agy_effort`, `byok_ucli`, `build_prompt` = `LensRegistry`, `copilot_reset`, `quota`, `is_remote`/`remote_driver` = `RemoteOps`), `HttpHost` (kimlik başına `Reviewer`: `ReviewStore` + `Tick` + `RunnerOps` + `RealReviewEnv`), `RealRemoteReviewIo` (cops-hosts vekil), `review/export` rotası, `copsd` rota kancası (`routes.rs`, etkinleştirme dosyası `front_review*`). Bunların her biri ayrı gerçek veri kaynağı ister (settings.json, ucli yapılandırması, kota/kullanım belgeleri, poller önbelleği); `routes.rs`/`session_hook.rs`e HENÜZ dokunulmadı.
