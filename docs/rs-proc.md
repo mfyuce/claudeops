@@ -481,3 +481,6 @@ Kaynak `docs/rs-stew.md` G8 + B12 (`SetPorts::brain_control`). Başka rs/* dalı
 - **G8d (yaşam döngüsü):** `brain_start` (reviewer/enabled kapıları, `_mcp_retry` bir kez, `spawn_session`/`record_instance`/`guard_lock`/`_wait_ready`/`_notify` portları), `brain_stop` (`_brain_close_note` + `_act("stop")` yalnız `kill.py` yolu portu), `brain_restart_for_stuck_input`; `SetPorts::brain_control` gerçek bağı buraya.
 
 Sıra: G8a, G8b, G8c, G8d. Her dilim ayrı commit, tam crate testi + clippy, mutasyon kontrolü.
+
+### G8a TAMAM (rs/proc, anahtar KAPALI, bağ yok)
+`cops-steward-engine/src/brainws.rs`: `ensure_workspace` (+ `decisions_section`), `brain_close_note`, `read_brain_mcp`, `verify_brain_mcp` (saat/uyku/okuma enjekte). Parite: `parity/brainws_golden.py` -> `fixtures/brainws_golden.json` (35 + 8 + 9 + 29 senaryo) + `tests/brainws_parity.rs`; 3 mutasyon (`>=`, sıralama, 8000 kırpma) testi kırdı. Bilinçli farklar modül başlığında (UTF-8 olmayan `CLAUDE.md` = `Err`; `i64` dışı tam sayı `brain_mcp.json` sıfırlanır). Sıradaki: G8b.
