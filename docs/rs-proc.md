@@ -470,3 +470,17 @@ Python: `find_job(load_jobs, ID, --service)`; yoksa `hata: iş bulunamadı: ID[ 
 
 - `steward review usage [--project P] [--top N]` ve `review window [SAAT]` Rust'ta (`steward_cmd_review.rs`, yerel; panele istek YOK). usage: `cops_review_core::report::{usage_summary,duration_summary}` + `ReviewStore::load_history` (salt okur), çıktı Python f-dizeleriyle birebir (karakter sayan dolgu, `int(seconds)` kırpma, `--top 0` = 20). window: okuma `steward_config(sid).review_window_hours`, yazma `steward_cmd_config::run` (1-8760 ASCII rakam; ASCII dışı rakam, `--top` işaretli/yazılı/`=` biçimi, fazla konumsal Python'a).
 - Parite: `tests/steward_review.rs` `review_usage_parity`, `review_usage_delegated`, `review_window_parity` (iki yalıtık Sandbox, settings.json eşitliği). Mutasyonla (saniye yuvarlama) testin kırıldığı elle doğrulandı. Anahtar yok, canlı yok.
+
+## G8 devri: dilim planı (rsstew dilim 47'den rsproc'a, 15 Ara)
+
+Kaynak `docs/rs-stew.md` G8 + B12 (`SetPorts::brain_control`). Başka rs/* dalında G8 kodu YOK (tüm `origin/rs/*` tarandı: yalnız `tourrun.rs` `brain_restart` portları ve eski belgeler anıyor). Anahtar KAPALI, tick/rotaya bağ yok, hepsi Python kehanetli parite. Yer: yeni `cops-steward-engine/src/brain*.rs` (G8a-G8d), MCP sunucusu için ayrı modül (G8c).
+
+- **G8a (dosya işleri, saf + sahte saat):** `ensure_workspace` (beyin `CLAUDE.md`: `persona_text` seçimi, `has_remote`, `build_workspace_claude_md` hazır `prompts.rs`, `steward_ask.decisions_section` Rust'ta YOK: portlanır; aynı içerikte yeniden yazmaz), `_brain_close_note` (`NOTLAR.md` ekleme, asla fırlatmaz), `read_brain_mcp` + `_verify_brain_mcp` (`brain_mcp_check` kapalı = true, `brain_mcp_wait_seconds` bekleme; saat/uyku enjekte).
+- **G8b (port arkasında):** `_brain_last_text` (`_collect_views` karşılığı `views.rs`), `_brain_ucli_opts` (`validate_cli_opts`, `ucli_services`, `instructions_check` portları; `brain_instructions_too_big` günlüğü).
+- **G8c (MCP):** `brain_spec`/`default_spec` + `commands/mcp_steward.py` (318 satır, ~20 araç, hepsi panel API vekili, stdio JSON-RPC): araç şemaları + her aracın panele giden istek baytı Python ile eşit; sahte panel.
+- **G8d (yaşam döngüsü):** `brain_start` (reviewer/enabled kapıları, `_mcp_retry` bir kez, `spawn_session`/`record_instance`/`guard_lock`/`_wait_ready`/`_notify` portları), `brain_stop` (`_brain_close_note` + `_act("stop")` yalnız `kill.py` yolu portu), `brain_restart_for_stuck_input`; `SetPorts::brain_control` gerçek bağı buraya.
+
+Sıra: G8a, G8b, G8c, G8d. Her dilim ayrı commit, tam crate testi + clippy, mutasyon kontrolü.
+
+### G8a TAMAM (rs/proc, anahtar KAPALI, bağ yok)
+`cops-steward-engine/src/brainws.rs`: `ensure_workspace` (+ `decisions_section`), `brain_close_note`, `read_brain_mcp`, `verify_brain_mcp` (saat/uyku/okuma enjekte). Parite: `parity/brainws_golden.py` -> `fixtures/brainws_golden.json` (35 + 8 + 9 + 29 senaryo) + `tests/brainws_parity.rs`; 3 mutasyon (`>=`, sıralama, 8000 kırpma) testi kırdı. Bilinçli farklar modül başlığında (UTF-8 olmayan `CLAUDE.md` = `Err`; `i64` dışı tam sayı `brain_mcp.json` sıfırlanır). Sıradaki: G8b.
