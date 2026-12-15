@@ -465,3 +465,8 @@ Python: `find_job(load_jobs, ID, --service)`; yoksa `hata: iş bulunamadı: ID[ 
 
 ## Devir notu 15 Ara (rsproc) — `steward review` okuyan alt komutlar
 `steward_cmd_review.rs` `read()`: `review [--port N]` (alt komutsuz = status), `status`, `history`, `lenses` (GET `/api/steward/review/state`), `models` (GET `.../models`), `findings [--project P] [--state S]` (GET `.../findings?project&state[&steward]`, boş değerler Python gibi sorgudan düşer, `urlencode`). `panel_api::call` (yinelenmesi zararsız): beklenmeyen alan türü (Python'un `f"{x:<N}"`/`join` ile çökeceği yer) `Err` = Python'a devir, yani Python aynı çökmeyi/çıktıyı kendisi üretir. `_run_dur` ve `round()` banker yuvarlaması (`round_ties_even`). `usage` ve `window` yerel/ayar işi, Python'da. `tests/steward_review.rs` `review_read_parity`: 15 yanıt x 10 biçim, Python oracle ile stdout+kod+TEK GET (yol+sorgu) eşit. `review` bitti sayılır: Python'da yalnız `usage`, `window`.
+
+## Devir notu 15 Ara (review usage|window)
+
+- `steward review usage [--project P] [--top N]` ve `review window [SAAT]` Rust'ta (`steward_cmd_review.rs`, yerel; panele istek YOK). usage: `cops_review_core::report::{usage_summary,duration_summary}` + `ReviewStore::load_history` (salt okur), çıktı Python f-dizeleriyle birebir (karakter sayan dolgu, `int(seconds)` kırpma, `--top 0` = 20). window: okuma `steward_config(sid).review_window_hours`, yazma `steward_cmd_config::run` (1-8760 ASCII rakam; ASCII dışı rakam, `--top` işaretli/yazılı/`=` biçimi, fazla konumsal Python'a).
+- Parite: `tests/steward_review.rs` `review_usage_parity`, `review_usage_delegated`, `review_window_parity` (iki yalıtık Sandbox, settings.json eşitliği). Mutasyonla (saniye yuvarlama) testin kırıldığı elle doğrulandı. Anahtar yok, canlı yok.
