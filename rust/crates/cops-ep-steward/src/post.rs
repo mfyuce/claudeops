@@ -31,6 +31,28 @@ pub const D_PLUS_PATHS: [&str; 8] = [
     "/api/steward/identity/transfer",
 ];
 
+/// G7 dilim 46: AYAR/KAYIT uçları ([`handle_set`]): belge/ayar yazar ama dış dünyaya ([`crate::setports::SetPorts`]) da bakar.
+pub const SET_PATHS: [&str; 8] = [
+    "/api/steward/register",
+    "/api/steward/project",
+    "/api/steward/identity/create",
+    "/api/steward/identity/remove",
+    "/api/steward/config",
+    "/api/steward/quota",
+    "/api/steward/enable",
+    "/api/steward/brain",
+];
+
+/// G7 dilim 47: DENETİM uçları ([`handle_ctl`]): belge/ayar yazar, motor/beyin/varaka tarafı [`crate::ctlports::CtlPorts`] arkasında.
+pub const CTL_PATHS: [&str; 6] = [
+    "/api/steward/shutdown",
+    "/api/steward/tick",
+    "/api/steward/tour",
+    "/api/steward/up",
+    "/api/steward/job/submit",
+    "/api/steward/review/exclude",
+];
+
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
 #[derive(Debug, Clone)]
 pub struct Clock {
@@ -42,7 +64,10 @@ pub struct Clock {
     pub id_suffix: String,
 }
 
+mod control;
 mod export;
+mod project;
+mod setting;
 mod transfer;
 
 use crate::lists::{records, IDEA};
@@ -146,6 +171,91 @@ pub fn handle_plus_scan(
     }
 }
 
+/// `http_post` önsözü: kimlik çözümü + K1 (`engine: rust` kimlik Python'a) + bağlam. `None` = Python'a.
+fn cx_for<'a>(
+    docs: &'a StateDocs,
+    raw_query: &str,
+    body: &Json,
+    clock: &'a Clock,
+) -> Option<Cx<'a>> {
+    let empty = Map::new();
+    let data = body.as_object().unwrap_or(&empty);
+    let sid = resolve_sid(docs, data, raw_query)?;
+    // K1: bu kimliği Rust motoru işliyorsa Python `engine_rust` yanıtı verir
+    let settings = store::settings(docs)?;
+    let blk = if sid == "default" {
+        settings.get("steward")
+    } else {
+        settings.get("stewards").and_then(|m| m.get(&sid))
+    };
+    if blk.and_then(|b| b.get("engine")).and_then(Json::as_str) == Some("rust") {
+        return None;
+    }
+    Some(Cx {
+        docs,
+        clock,
+        root: store::root(docs, &sid),
+        sid,
+        scan: None,
+    })
+}
+
+/// G7 dilim 46: ayar/kayıt uçları. `ports` dış dünya kapıları (süreç/uzak host/roster/git/etiket). `None` = Python'a (hiçbir şey
+/// yazılmadan; yan etkili kapılar yalnız Python'un da çağıracağı noktada çağrılır).
+pub fn handle_set(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::setports::SetPorts,
+) -> Option<Json> {
+    if !SET_PATHS.contains(&path) {
+        return None;
+    }
+    let cx = cx_for(docs, raw_query, body, clock)?;
+    let empty = Map::new();
+    let data = body.as_object().unwrap_or(&empty);
+    match path {
+        "/api/steward/register" => cx.register(data, ports),
+        "/api/steward/project" => cx.project_upsert(data, ports),
+        "/api/steward/identity/create" => cx.identity_create(data),
+        "/api/steward/identity/remove" => cx.identity_remove(data, ports),
+        "/api/steward/config" => cx.config(data),
+        "/api/steward/quota" => cx.quota_set(data),
+        "/api/steward/enable" => cx.enable(data),
+        "/api/steward/brain" => cx.brain_op(data, ports),
+        _ => None,
+    }
+}
+
+/// G7 dilim 47: denetim uçları (`shutdown`, `tick`, `tour`, `up`, `job/submit`, `review/exclude`). `ports` motor/beyin/varaka
+/// kapıları ([`crate::ctlports::CtlPorts`]). `None` = Python'a (mümkün olduğunca hiçbir şey yazılmadan).
+pub fn handle_ctl(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::ctlports::CtlPorts,
+) -> Option<Json> {
+    if !CTL_PATHS.contains(&path) {
+        return None;
+    }
+    let cx = cx_for(docs, raw_query, body, clock)?;
+    let empty = Map::new();
+    let data = body.as_object().unwrap_or(&empty);
+    match path {
+        "/api/steward/shutdown" => cx.shutdown(data),
+        "/api/steward/tick" => ports.tick_manual(&cx.sid),
+        "/api/steward/tour" => ports.tour_forced(&cx.sid),
+        "/api/steward/up" => cx.up(data, ports),
+        "/api/steward/job/submit" => cx.job_submit(data, ports),
+        "/api/steward/review/exclude" => cx.review_exclude(data),
+        _ => None,
+    }
+}
+
 /// `_ctx_for(data if data.get("steward") not in (None, "") else qs).sid`. Bilinmeyen/geçersiz kimlik `None`.
 fn resolve_sid(docs: &StateDocs, data: &Map, raw_query: &str) -> Option<String> {
     match data.get("steward") {
@@ -188,6 +298,39 @@ fn rows_json(rows: Vec<Map>) -> Json {
 /// Python'un farklı okuyacağı/yazacağı sayı içeren belge.
 fn unsafe_doc(v: &Option<Json>) -> bool {
     v.as_ref().is_some_and(store::unsafe_number)
+}
+
+/// CLI (`steward service add`): `steward_jobs.add_service` ile aynı karar ve yazım (panel ucunun günlük olayı YOK).
+/// `Some(yanıt)`: `ok`/`error`/`warning`; `None` = Python'a (hiçbir belge yazılmadı).
+pub fn cli_service_add(docs: &StateDocs, clock: &Clock, data: &Map) -> Option<Json> {
+    let cx = Cx {
+        docs,
+        clock,
+        sid: "default".into(),
+        root: store::root(docs, "default"),
+        scan: None,
+    };
+    cx.service_add_inner(data, false)
+}
+
+/// CLI (`steward transfer`): `steward.transfer_project` (kilitler, taşıma, iki günlük olayı). Canlı oturum denetimi
+/// ÇAĞIRANIN işi. `ids` = `steward_ids()`, `reviewers` = reviewer kimlikleri. `None` = Python'a (yazım yok ya da geri alındı).
+pub fn cli_transfer_project(
+    docs: &StateDocs,
+    clock: &Clock,
+    name: &str,
+    to: &str,
+    ids: &[String],
+    reviewers: &std::collections::BTreeSet<String>,
+) -> Option<Json> {
+    let cx = Cx {
+        docs,
+        clock,
+        sid: "default".into(),
+        root: store::root(docs, "default"),
+        scan: None,
+    };
+    cx.transfer_project(name, to, ids, reviewers)
 }
 
 struct Cx<'a> {
@@ -765,6 +908,11 @@ impl Cx<'_> {
     /// Emin olunamayan her durum `None` (yazım yok): kalıp dışı URL (`urlsplit` eşi yalnız düz http(s) için), göreli/özel
     /// token yolu, kilit zaman aşımı, bozuk/eşlenmemiş belge.
     fn service_add(&self, data: &Map) -> Option<Json> {
+        self.service_add_inner(data, true)
+    }
+
+    /// `log`: `http_service_add` `service_add` olayını yazar; CLI (`steward service add`) yazmaz.
+    fn service_add_inner(&self, data: &Map, log: bool) -> Option<Json> {
         if let Some(d) = brain(data, "register a service") {
             return Some(d);
         }
@@ -919,12 +1067,14 @@ impl Cx<'_> {
             svcs.insert(name.clone(), Json::Object(rec));
             self.save(&svc_path, &Json::Object(svcs))?;
         }
-        let default_root = store::root(self.docs, "default");
-        self.log(
-            &default_root,
-            "service_add",
-            vec![("name", s(&raw_name)), ("source", s("ui"))],
-        );
+        if log {
+            let default_root = store::root(self.docs, "default");
+            self.log(
+                &default_root,
+                "service_add",
+                vec![("name", s(&raw_name)), ("source", s("ui"))],
+            );
+        }
         let warning = match std::fs::metadata(&tf) {
             Ok(m) => {
                 use std::os::unix::fs::PermissionsExt;
@@ -1618,7 +1768,7 @@ pub fn discover_ids(steward_dir: &Path) -> Vec<String> {
 }
 
 /// `os.path.expanduser`: `~`/`~/..` için `HOME`; `HOME` yoksa ya da `~kullanıcı` ise `None` (Python parola veritabanına bakar).
-fn expanduser(path: &str) -> Option<String> {
+pub(crate) fn expanduser(path: &str) -> Option<String> {
     expanduser_with(path, std::env::var("HOME").ok())
 }
 

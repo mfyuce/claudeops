@@ -391,6 +391,7 @@ dependencies = [
  "cops-providers",
  "cops-state",
  "cops-tmux",
+ "cops-turns",
  "libc",
  "serde_json",
  "tempfile",
@@ -463,6 +464,7 @@ dependencies = [
 name = "cops-ep-steward"
 version = "0.1.0"
 dependencies = [
+ "chrono",
  "cops-auth",
  "cops-ep-state",
  "cops-procscan",
@@ -473,6 +475,7 @@ dependencies = [
  "libc",
  "regex",
  "rusqlite",
+ "serde_json",
  "tempfile",
  "tokio",
 ]

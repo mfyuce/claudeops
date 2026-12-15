@@ -6,10 +6,16 @@
 //! girdiler her satırın `gaps` listesinde adıyla durur (karşılaştırma raporu bunları ayrı sınıflar).
 pub mod apply;
 pub mod audit;
+pub mod brainlife;
+pub mod brainopts;
+pub mod brainws;
+pub mod callers;
+pub mod cardjob;
 pub mod closectx;
 pub mod compare;
 pub mod convert;
 pub mod delivery;
+pub mod directive_in;
 pub mod engine;
 pub mod extras;
 pub mod facts;
@@ -20,9 +26,15 @@ pub mod jobpoll;
 pub mod jobport;
 pub mod live;
 pub mod localsess;
+pub mod mcpsteward;
 pub mod ntfy;
+pub mod persist;
+pub mod qa_in;
 pub mod question_detail;
-pub mod qalog;
+/// `qa_log` ortak crate'te (`cops-ep-steward::qalog`: rsproc `steward answer` da kullanır); eski yol korunur.
+pub mod qalog {
+    pub use cops_ep_steward::qalog::*;
+}
 pub mod quotaguard;
 pub mod reader;
 pub mod remotesess;
@@ -37,6 +49,7 @@ pub mod tourrun;
 pub mod tickpost;
 pub mod ticktail;
 pub mod tickprep;
+pub mod tickside;
 pub mod todofs;
 pub mod tododoc;
 pub mod varaka_http;

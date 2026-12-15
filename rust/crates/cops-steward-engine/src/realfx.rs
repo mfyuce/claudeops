@@ -31,6 +31,8 @@ pub struct RealEffects {
     ntfy_topic: String,
     projects: IndexMap<String, Project>,
     clock: Box<dyn FnMut() -> f64>,
+    /// `time.sleep` (teslim doğrulaması); testte sahte.
+    sleeper: Box<dyn FnMut(f64)>,
     hex: Box<dyn FnMut(usize) -> String>,
     /// `Some` = bildirim bu işlevle (test); `None` = ntfy ([`ntfy::plan`] + [`ntfy::send`]).
     notifier: Option<Notifier>,
@@ -93,6 +95,7 @@ impl RealEffects {
             ntfy_topic: ntfy_topic.to_string(),
             projects,
             clock,
+            sleeper: Box::new(|s| std::thread::sleep(std::time::Duration::from_secs_f64(s))),
             hex,
             notifier: None,
             fails: HashMap::new(),
@@ -119,6 +122,12 @@ impl RealEffects {
     /// Yerel oturum eylemleri bağı.
     pub fn with_sess(mut self, o: Box<dyn SessOps>) -> RealEffects {
         self.sess = Some(o);
+        self
+    }
+
+    /// Bekleme kancası (`_send_verified` yoklama aralığı); varsayılan gerçek uyku.
+    pub fn with_sleeper(mut self, s: Box<dyn FnMut(f64)>) -> RealEffects {
+        self.sleeper = s;
         self
     }
 

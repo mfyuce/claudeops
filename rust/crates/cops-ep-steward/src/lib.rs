@@ -7,19 +7,32 @@
 //!
 //! Kimlik: `RouteTable::get` (vekil). Çok kullanıcıda (`multi_user`) hiçbir istek üstlenilmez; uzak `host` ve imzalı kimlik
 //! iletimi (`X-Cops-Fwd*`) taşıyan istek de Python'a.
+pub mod ctlhook;
+pub mod ctlports;
 pub mod digests;
 pub mod exportio;
+pub mod fileview;
+pub mod getplus;
+pub mod getports;
+pub mod lessons;
 pub mod lists;
 pub mod log;
 pub mod logwrite;
 pub mod post;
 pub mod posthook;
+pub mod qalog;
 pub mod projdir;
+pub mod projview;
 pub mod quota;
+pub mod reghelp;
 pub mod resolver;
 pub mod review;
 pub mod reviewfiles;
+pub mod sethook;
+pub mod setports;
+pub mod setwrite;
 pub mod store;
+pub mod svcjobs;
 
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};

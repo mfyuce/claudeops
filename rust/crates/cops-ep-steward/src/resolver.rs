@@ -77,6 +77,8 @@ struct World {
     services: Vec<(String, bool)>, // (ad, kapsam `exact` mı)
     hosts: HashMap<String, String>,
     owned: HashMap<String, String>,
+    /// `index["brains"]` anahtarları (TÜM kimliklerin beyin adları; `brains` alanı kimlik için süzülmüş görünümdür).
+    all_brains: BTreeSet<String>,
 }
 
 #[derive(PartialEq)]
@@ -230,21 +232,7 @@ fn build_world(docs: &StateDocs, sid: &str) -> Option<World> {
         by_sid.insert(s.clone(), names);
         hosts_by.insert(s.clone(), hosts);
     }
-    let svc_raw = match load(docs, &steward_dir.join("services.json"))? {
-        Some(Json::Object(m)) => m,
-        _ => Map::new(),
-    };
-    let services: Vec<(String, bool)> = svc_raw
-        .iter()
-        .filter(|(n, _)| valid_name(n))
-        .map(|(n, r)| {
-            let exact = r
-                .as_object()
-                .and_then(|m| m.get("match"))
-                .is_some_and(|v| v.as_str() == Some("exact"));
-            (n.clone(), exact)
-        })
-        .collect();
+    let services = load_services(docs, &steward_dir)?;
     let mut seen: IndexMap<&str, Vec<&str>> = IndexMap::new();
     for (s, names) in &by_sid {
         for n in names {
@@ -285,6 +273,7 @@ fn build_world(docs: &StateDocs, sid: &str) -> Option<World> {
         .collect();
     // world_for: bu kimliğin beyni (`_world`: `steward_config(sid).brain_name`)
     let cfg = settings.steward_config(sid).ok()?;
+    let all_brains: BTreeSet<String> = brain_map.keys().cloned().collect();
     let mut brains: HashMap<String, String> =
         brain_map.into_iter().filter(|(_, s)| s != sid).collect();
     let own_brain = cfg.str_of("brain_name");
@@ -318,7 +307,94 @@ fn build_world(docs: &StateDocs, sid: &str) -> Option<World> {
         services,
         hosts,
         owned,
+        all_brains,
     })
+}
+
+/// `services.json` -> (ad, kapsam `exact` mı), dosya sırasıyla (`valid_name` süzgeci). `None` = Python'a.
+fn load_services(docs: &StateDocs, steward_dir: &Path) -> Option<Vec<(String, bool)>> {
+    let svc_raw = match load(docs, &steward_dir.join("services.json"))? {
+        Some(Json::Object(m)) => m,
+        _ => Map::new(),
+    };
+    Some(
+        svc_raw
+            .iter()
+            .filter(|(n, _)| valid_name(n))
+            .map(|(n, r)| {
+                let exact = r
+                    .as_object()
+                    .and_then(|m| m.get("match"))
+                    .is_some_and(|v| v.as_str() == Some("exact"));
+                (n.clone(), exact)
+            })
+            .collect(),
+    )
+}
+
+/// Rezerve ad / önek denetimi için sahiplik indeksi görünümü (`web_steward._ownership_index()` ya da `steward.ownership_index()`).
+pub(crate) struct Index {
+    /// `index["owners"]` (çakışmasız projeler -> kimlik).
+    pub owners: IndexMap<String, String>,
+    /// `index["brains"]` anahtarları.
+    pub brains: BTreeSet<String>,
+    /// `index["services"]`: (ad, kapsam `exact` mı), dosya sırasıyla.
+    pub services: Vec<(String, bool)>,
+}
+
+/// `web_steward._ownership_index()`: ayardaki kimlikler + `steward_config(s).brain_name` ile. `None` = Python'a.
+pub(crate) fn web_index(docs: &StateDocs) -> Option<Index> {
+    let w = build_world(docs, "default")?;
+    Some(Index {
+        owners: w.owners,
+        brains: w.all_brains,
+        services: w.services,
+    })
+}
+
+/// `steward.ownership_index()` (argümansız: yalnız DİSKTEKİ kimlikler, beyin adları `brain_name_for`). `owners` boştur (yalnız
+/// `reserved_reason` için). Python her kimliğin `projects.json`unu okur (bozuksa kanıt yedeği yazar): burada bozuk ya da
+/// okunamayan belge `None` (= Python'a).
+pub(crate) fn core_index(docs: &StateDocs) -> Option<Index> {
+    let steward_dir = docs.dir().join("steward");
+    let settings = store::settings(docs)?;
+    let reviewers = reviewer_ids(&settings);
+    let ids = discover_ids(&steward_dir);
+    for s in &ids {
+        if reviewers.contains(s) {
+            continue;
+        }
+        let path = if s == "default" {
+            steward_dir.join("projects.json")
+        } else {
+            steward_dir.join("stewards").join(s).join("projects.json")
+        };
+        project_meta(docs, &path)?;
+    }
+    Some(Index {
+        owners: IndexMap::new(),
+        brains: ids.iter().map(|s| brain_name_for(s)).collect(),
+        services: load_services(docs, &steward_dir)?,
+    })
+}
+
+impl Index {
+    /// `steward.reserved_reason(name, index)`: neden ya da `""`.
+    pub(crate) fn reserved_reason(&self, name: &str) -> String {
+        let mut brains: BTreeSet<&str> = self.brains.iter().map(String::as_str).collect();
+        brains.insert(BRAIN_PREFIX);
+        for b in brains {
+            if name == b || b.starts_with(name) || name.starts_with(b) {
+                return format!("brain name {b}");
+            }
+        }
+        for (s, exact) in &self.services {
+            if name == s || (!exact && name.starts_with(s.as_str())) {
+                return format!("service {s}");
+            }
+        }
+        String::new()
+    }
 }
 
 /// `Session.base`: `^([a-z]+)\d*(?:_\d+)*$` ile eşleşirse harf öneki, değilse ad.
@@ -349,7 +425,7 @@ fn session_base(name: &str) -> &str {
     }
 }
 
-struct Ctx {
+pub(crate) struct Ctx {
     world: World,
     projects: Vec<String>,
     instances: Map,
@@ -379,7 +455,7 @@ impl Ctx {
     }
 
     /// `_project_for_session(name, projects, world)`: `Some(Some(proje))`, `Some(None)`, `None` = Python'a.
-    fn project_for_session(&self, name: &str) -> Option<Option<String>> {
+    pub(crate) fn project_for_session(&self, name: &str) -> Option<Option<String>> {
         let (kind, key) = self.world.resolve(name);
         if kind == Kind::Project && self.world.hosts.get(&key).is_some_and(|h| !h.is_empty()) {
             let known = self.projects.contains(&key);
@@ -412,19 +488,8 @@ impl Ctx {
     }
 }
 
-/// `_resolved_local_name(name, sid)`; `live` = `_scan()` oturum adları (sırayla). `None` = Python'a.
-pub fn resolved_local_name(
-    docs: &StateDocs,
-    sid: &str,
-    name: &str,
-    live: &[String],
-) -> Option<String> {
-    if live.iter().any(|n| n == name) {
-        return Some(name.to_string()); // `_running`: tam ad
-    }
-    if name.contains('\n') || live.iter().any(|n| n.contains('\n')) {
-        return None;
-    }
+/// `sid`in çözümleme bağlamı (`projects.json` adları + dünya + instance kayıtları); `None` = Python'a.
+pub(crate) fn build_ctx(docs: &StateDocs, sid: &str) -> Option<Ctx> {
     let sid_root = store::root(docs, sid);
     let projects: Vec<String> = match load(docs, &sid_root.join("projects.json"))? {
         Some(Json::Object(m)) => m
@@ -442,11 +507,27 @@ pub fn resolved_local_name(
         },
         _ => Map::new(),
     };
-    let cx = Ctx {
+    Some(Ctx {
         world,
         projects,
         instances,
-    };
+    })
+}
+
+/// `_resolved_local_name(name, sid)`; `live` = `_scan()` oturum adları (sırayla). `None` = Python'a.
+pub fn resolved_local_name(
+    docs: &StateDocs,
+    sid: &str,
+    name: &str,
+    live: &[String],
+) -> Option<String> {
+    if live.iter().any(|n| n == name) {
+        return Some(name.to_string()); // `_running`: tam ad
+    }
+    if name.contains('\n') || live.iter().any(|n| n.contains('\n')) {
+        return None;
+    }
+    let cx = build_ctx(docs, sid)?;
     let p = cx.project_for_session(name)?;
     let mut hits: Vec<&String> = Vec::new();
     for x in live {
@@ -503,4 +584,66 @@ pub(crate) fn name_host(docs: &StateDocs, name: &str) -> Option<String> {
         (Kind::Project, key) => w.hosts.get(&key).cloned().unwrap_or_default(),
         _ => String::new(),
     })
+}
+
+/// GET görünümlerinin (`projview`) kullandığı dünya soruları; hepsi `web_steward`in aynı adlı işlevleri.
+impl Ctx {
+    /// `world.host_of(project)`.
+    pub(crate) fn host_of(&self, project: &str) -> String {
+        self.world.hosts.get(project).cloned().unwrap_or_default()
+    }
+
+    /// `_name_host_in(name, projects, world)` = `_locate(...)[0]`: `world.host_of(key) or (p.host if p else "")`.
+    /// `project_hosts`: bu kimliğin projeleri -> normalize `host` (`load_projects`).
+    pub(crate) fn name_host_in(
+        &self,
+        name: &str,
+        project_hosts: &IndexMap<String, String>,
+    ) -> String {
+        match self.world.resolve(name) {
+            (Kind::Project, key) => {
+                let h = self.host_of(&key);
+                if !h.is_empty() {
+                    h
+                } else {
+                    project_hosts.get(&key).cloned().unwrap_or_default()
+                }
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// `_running_names_for(live, projects, world, remote)`; `live` = `(oturum adı)` sırayla. `None` = Python'a.
+    pub(crate) fn running_names(
+        &self,
+        live: &[String],
+        project_hosts: &IndexMap<String, String>,
+        remote: &[String],
+    ) -> Option<std::collections::HashSet<String>> {
+        let kept: Vec<&String> = if self.world.hosts.is_empty() {
+            live.iter().collect()
+        } else {
+            live.iter()
+                .filter(|n| self.name_host_in(n, project_hosts).is_empty())
+                .collect()
+        };
+        let mut out: HashSet<String> = kept.iter().map(|n| n.to_string()).collect();
+        for n in &kept {
+            let base = session_base(n);
+            let known = self.world.owners.contains_key(base) || self.world.conflicts.contains(base);
+            if !known || !FOREIGN.contains(&self.world.session_class(n, None)) {
+                out.insert(base.to_string());
+            }
+            if let Some(p) = self.project_for_session(n)? {
+                out.insert(p);
+            }
+        }
+        for n in remote {
+            out.insert(n.clone());
+            if let Some(p) = self.project_for_session(n)? {
+                out.insert(p);
+            }
+        }
+        Some(out)
+    }
 }

@@ -24,7 +24,7 @@ pub struct Ctx {
     pub secret: String,
 }
 
-fn ct_eq(a: &str, b: &str) -> bool {
+pub(crate) fn ct_eq(a: &str, b: &str) -> bool {
     let (a, b) = (a.as_bytes(), b.as_bytes());
     let mut d = (a.len() ^ b.len()) as u8;
     for i in 0..a.len().max(b.len()) {

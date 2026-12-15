@@ -15,6 +15,7 @@ cops-ep-state = { path = "../cops-ep-state" }
 # yalnız `redact` ve model sağlığı (saf işlevler); depo yükleyicisi KULLANILMAZ (bozukta yedek yazar)
 cops-review-core = { path = "../cops-review-core" }
 libc = "0.2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] } # qalog (yerel saat damgası)
 regex = "1"
 indexmap = "2"
 tokio.workspace = true
@@ -22,3 +23,4 @@ tokio.workspace = true
 [dev-dependencies]
 rusqlite = { version = "0.37", features = ["bundled"] }
 tempfile = "3"
+serde_json = "1"

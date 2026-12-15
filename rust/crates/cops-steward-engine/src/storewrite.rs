@@ -941,6 +941,15 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// state'i kilit altında düzenle; `f` `false` dönerse hiçbir şey yazılmaz (py `_persist_queue`: kayıt yokken silme dosyaya
+    /// dokunmaz). Dönen: yazıldı mı.
+    pub fn edit_state_if<F: FnOnce(&mut Map<String, Value>) -> bool>(
+        &self,
+        f: F,
+    ) -> Result<bool, String> {
+        self.with_state(f)
+    }
+
     /// py `_consume_fresh_start`: `no_work_reopen` bayrağı (bir SONRAKİ yerel başlatma `--new`); tüketilir. Dönen: bayrak vardı mı.
     pub fn consume_fresh_start(&self, project: &str) -> Result<bool, String> {
         let _l = self.lock()?;
@@ -965,6 +974,19 @@ impl StoreWriter {
     /// Kimlik kökünde adlı JSON belgeyi yaz (0600; `StateDocs` yolu: db/dual aynası).
     pub fn save_root_json(&self, file: &str, v: &Value) -> Result<(), String> {
         self.save(file, v)
+    }
+
+    /// `steward.save_card(name, card)`: `<default kök>/cards/<ad>.json` (kartlar kimlikler arasında ORTAK), 0600. Python gibi KİLİTSİZ
+    /// (tek yazar: kart işi, `CardLock` ile tek koşu).
+    pub fn save_card(&self, name: &str, card: &Map<String, Value>) -> Result<(), String> {
+        let path = self.reader.card_path(name);
+        let j = Json::parse(&Value::Object(card.clone()).to_string())
+            .map_err(|e| format!("json: {e:?}"))?;
+        let docname = self.docs.name_for(&path);
+        self.docs
+            .write(&docname, &path, &j, Some(0o600))
+            .map(|_| ())
+            .map_err(|e| format!("write card {name}: {e:?}"))
     }
 
     /// Kimlik adı.

@@ -3,6 +3,9 @@
 #[path = "../../../cops-ep-state/tests/common/mod.rs"]
 mod base;
 pub use base::{py_db, Env};
+pub mod ctl;
+pub mod plus;
+pub mod set;
 use cops_ep_state::pyjson;
 use cops_ep_steward::Endpoint;
 use cops_state::{Backend, Json};

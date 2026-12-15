@@ -152,6 +152,48 @@ impl Reader {
         self.id_list(sid, "ideas.json")
     }
 
+    /// `steward.card_path(name)`: `<default kök>/cards/<ad>.json` (kartlar kimlikler arasında ORTAKTIR).
+    pub fn card_path(&self, name: &str) -> PathBuf {
+        self.root("default")
+            .join("cards")
+            .join(format!("{name}.json"))
+    }
+
+    /// `load_card`: belge yok ya da nesne değilse `None`. Okunamayan/bozuk belge `Err` (Python bozuğu `None` sayar ve kanıt yedeği yazar;
+    /// çağıran Python gibi `.ok().flatten()` yapabilir).
+    pub fn card(&self, name: &str) -> R<Option<Doc>> {
+        Ok(match self.doc(&self.card_path(name))? {
+            Some(Value::Object(m)) => Some(m),
+            _ => None,
+        })
+    }
+
+    /// `load_cards`: dizin adına göre sıralı, `valid_name` ve nesne olan kartlar (okunamayan kart atlanır).
+    pub fn cards(&self) -> IndexMap<String, Doc> {
+        let mut out = IndexMap::new();
+        let dir = self.root("default").join("cards");
+        let Ok(rd) = std::fs::read_dir(&dir) else {
+            return out;
+        };
+        let mut names: Vec<String> = rd
+            .filter_map(|e| e.ok())
+            .filter_map(|e| e.file_name().into_string().ok())
+            .collect();
+        names.sort();
+        for fname in names {
+            let Some(stem) = fname.strip_suffix(".json") else {
+                continue;
+            };
+            if !valid_name(stem) {
+                continue;
+            }
+            if let Ok(Some(c)) = self.card(stem) {
+                out.insert(stem.to_string(), c);
+            }
+        }
+        out
+    }
+
     /// `steward_jobs.load_jobs`: listedeki nesneler.
     pub fn jobs(&self, sid: &str) -> R<Vec<Doc>> {
         Ok(match self.doc(&self.root(sid).join("jobs.json"))? {

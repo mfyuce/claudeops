@@ -562,3 +562,6 @@ başlatılınca (davranış değişmez, yalnız bellek).
   provasi: izole sahte uzak host ile `extra_urls` terfisi, `hosts.json` 0600 ve tek yazar doğrulaması (`ls -l`, `.lock`).
 - Alarm: VmHWM > 100 MB ya da RssAnon artışı > 6 MB ya da CPU > %0,2 ise anahtarı kapat (`rm front_poller_owner` + restart).
 - Not: ölçümde `pgrep -f` kullanma (kendini eşler); pid `systemctl --user show claudeops-front -p MainPID`.
+
+## 16 Ara: `status-prewarm` (rs/prov)
+`web._prewarm_status` karşılığı: `StatusHook::prewarm()` (`/api/status` gövdesini bir kez hesaplar, sonuç atılır, hata `false`) ve `RouteCtx::status_prewarm` (varsayılan KAPALI; açıksa kayıtta arka planda bir kez, tokio yoksa atlanır). Test: `copsd/tests/status_route.rs::prewarm_computes_once_only_when_enabled`. Bağlama = copsdev: açılışta `status_prewarm = true`. Dikkat: hesap Python iç dilimini çağırır; Python henüz kalkmadıysa ilk ısıtma düşer ve ilk gerçek istek hesaplar.

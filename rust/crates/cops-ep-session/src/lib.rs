@@ -102,6 +102,8 @@ impl Plan {
 
 mod diag;
 mod exec;
+pub mod handover_apply;
+pub mod ho_stop;
 pub mod kill;
 mod ops;
 pub mod real_env;

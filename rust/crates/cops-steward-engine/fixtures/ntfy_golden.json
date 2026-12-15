@@ -35,7 +35,7 @@
   "posted": {
    "url": "https://ntfy.sh/ortak",
    "title": "claudeops degnekci",
-   "click": "https://x.example/q/1?k=abc",
+   "click": null,
    "body": "soru ç?"
   }
  },
