@@ -543,6 +543,9 @@ pub fn run_sid(
                 &token_file.to_string_lossy(),
             );
         }
+        StewardArgs::Jobs(steward_jobs::JobsArgs::Ack { id, service }) => {
+            return steward_jobs::run_ack(claudeops_dir, sid, id, service)
+        }
         StewardArgs::Jobs(j) => return steward_jobs::run(j, docs_ref, sid, now),
         StewardArgs::Brain => {
             return other(steward_e::brain_status(&settings, sid, brain_running).map(|t| (t, 0)))
