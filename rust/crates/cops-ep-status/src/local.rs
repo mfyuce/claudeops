@@ -275,25 +275,30 @@ fn session_rows(
 }
 
 /// `_find_gnome_terminal_server` (yalnız kendi süreçlerimiz, pid sırasıyla).
-fn gnome_terminal(src: &LocalSources<'_>, now: f64) -> Json {
-    let procs = ProcFs::new(&src.procs.proc_root, src.procs.uid);
+///
+/// `found`: tarama aynı geçişte baktıysa sonucu ([`Scan::gnome_terminal`]); `None` ise burada ayrıca taranır.
+fn gnome_terminal(src: &LocalSources<'_>, found: Option<Option<u32>>, now: f64) -> Json {
     let probe = Probe::new(src.procs);
-    procs
-        .own_processes()
-        .iter()
-        .find(|p| {
-            p.cmdline()
-                .iter()
-                .any(|a| a.contains("gnome-terminal-server"))
-        })
-        .and_then(|p| {
-            let up = (now - probe.started_at(p.pid())?).round_ties_even() as i64;
-            Some(object([
-                ("pid", Json::Int(i64::from(p.pid()))),
-                ("uptime_seconds", Json::Int(up)),
-            ]))
-        })
-        .unwrap_or_default()
+    let pid = match found {
+        Some(pid) => pid,
+        None => ProcFs::new(&src.procs.proc_root, src.procs.uid)
+            .own_processes()
+            .iter()
+            .find(|p| {
+                p.cmdline()
+                    .iter()
+                    .any(|a| a.contains(cops_procscan::discovery::GNOME_TERMINAL_SERVER))
+            })
+            .map(|p| p.pid()),
+    };
+    pid.and_then(|pid| {
+        let up = (now - probe.started_at(pid)?).round_ties_even() as i64;
+        Some(object([
+            ("pid", Json::Int(i64::from(pid))),
+            ("uptime_seconds", Json::Int(up)),
+        ]))
+    })
+    .unwrap_or_default()
 }
 
 /// `str.splitlines()` ayırıcıları (boş parçalar çağıranda elenir).
@@ -492,6 +497,7 @@ fn dist_status(dist: &Path) -> Result<Json, StatusError> {
 fn diag(
     src: &LocalSources<'_>,
     live: &[Session],
+    gnome: Option<Option<u32>>,
     state: &mut LocalState,
     now: f64,
 ) -> Result<Json, StatusError> {
@@ -520,7 +526,7 @@ fn diag(
     let recent = recent_fallbacks(src.diag_log, now)?;
     Ok(object([
         ("orphans", Json::Array(orphans)),
-        ("gt", gnome_terminal(src, now)),
+        ("gt", gnome_terminal(src, gnome, now)),
         ("windowless", Json::Array(windowless)),
         ("recent_fallback_count", Json::Int(recent)),
         (
@@ -571,7 +577,7 @@ pub fn local_slice(
             Json::Array(session_rows(src, live, state, now, mono)?),
         ),
         ("layout_missing_deps", Json::Array(missing)),
-        ("diag", diag(src, live, state, now)?),
+        ("diag", diag(src, live, scan.gnome_terminal, state, now)?),
     ];
     Ok(fields
         .into_iter()

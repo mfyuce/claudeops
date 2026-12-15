@@ -11,6 +11,9 @@ use serde_json::Value;
 use std::collections::{BTreeMap, HashMap};
 use std::time::{Duration, Instant};
 
+/// `_find_gnome_terminal_server` aranan parça.
+pub const GNOME_TERMINAL_SERVER: &str = "gnome-terminal-server";
+
 /// Python ile aynı örnekleme aralığı.
 pub const CPU_SAMPLE: Duration = Duration::from_millis(300);
 
@@ -28,6 +31,10 @@ pub struct Scan {
     pub mirrors: BTreeMap<String, Vec<u32>>,
     /// Yeni öğrenilen agy (ad, sohbet) eşlemeleri; kalıcılaştırmak çağıranın işi.
     pub agy_learned: Vec<(String, String)>,
+    /// `gnome-terminal-server` süreci (komut satırı bağımsız değişkenlerinden biri bu adı içeren, pid sırasıyla İLK
+    /// kendi süreç). `None` = bu tarama bakmadı (çağıran kendisi tarar); `Some(None)` = baktı, yok. Aynı geçişte bulunur:
+    /// durum yükü başına ikinci tam `/proc` taraması gerekmez.
+    pub gnome_terminal: Option<Option<u32>>,
     /// Python gibi yutulan okuma hataları (sonuç aynı kalır, burada sayılır).
     pub diag: ScanDiag,
 }
@@ -308,16 +315,22 @@ pub fn find_sessions(cfg: &Config, cpu: CpuMode<'_>) -> Scan {
         }
     };
     let mut raw = Vec::new();
+    let mut gnome = None;
     for p in procs {
         let cmd = p.try_cmdline().unwrap_or_else(|_| {
             scan.diag.cmdline_unreadable += 1;
             Vec::new()
         });
+        if gnome.is_none() && cmd.iter().any(|a| a.contains(GNOME_TERMINAL_SERVER)) {
+            gnome = Some(p.pid());
+        }
         note_mirror(&mut scan.mirrors, p.pid(), &cmd);
         if let Some(cli) = Cli::detect(&cmd) {
             raw.push((p, cmd, cli));
         }
     }
+
+    scan.gnome_terminal = Some(gnome);
 
     let measured: HashMap<u32, f64> = {
         let mut wait: Box<dyn FnMut() -> Duration + '_> = match cpu {

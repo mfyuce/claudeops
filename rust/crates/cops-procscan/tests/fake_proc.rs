@@ -1041,3 +1041,16 @@ fn ucli_flags_lost_process_is_none_and_not_cached() {
     let fl = probe.ucli_flags(&s).unwrap();
     assert_eq!((fl.write, fl.ask), (false, true));
 }
+
+#[test]
+fn scan_finds_gnome_terminal_in_same_pass_first_own_pid() {
+    let f = Fake::new();
+    // kendi değil: yok sayılır; kendi iki süreçten pid sırasıyla ilki seçilir; hiçbiri yoksa Some(None)
+    f.add(P { pid: 50, uid: OTHER, cmd: "/usr/libexec/gnome-terminal-server", ..P::default() });
+    let none = find_sessions(&f.cfg, CpuMode::Skip);
+    assert_eq!(none.gnome_terminal, Some(None));
+    f.add(P { pid: 300, cmd: "/usr/libexec/gnome-terminal-server --app-id x", ..P::default() });
+    f.add(P { pid: 200, cmd: "bash -c gnome-terminal-server-wrapper", ..P::default() });
+    let hit = find_sessions(&f.cfg, CpuMode::Skip);
+    assert_eq!(hit.gnome_terminal, Some(Some(200)));
+}
