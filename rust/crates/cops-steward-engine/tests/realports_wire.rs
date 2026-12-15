@@ -1,0 +1,199 @@
+//! B2 bağı kancaları: `realports_wire` karar kuralları (Python `_live_sessions`/`_resume_*`/`_oversized_resume`/`_launch_kwargs`/
+//! `_main_model_effort` okumasıyla elle türetilmiş durumlar; motor durumu sahte `WireData`).
+use cops_steward_core::types::{Config, Project};
+use cops_steward_engine::localsess::LocalSess;
+use cops_steward_engine::realports_wire::*;
+use serde_json::{json, Map, Value};
+use std::path::PathBuf;
+use std::sync::{Arc, Mutex};
+
+struct D {
+    dir: PathBuf,
+    cli: String,
+    last: Option<Map<String, Value>>,
+    cfg: Config,
+    now: f64,
+    logs: Mutex<Vec<String>>,
+    jsonl: Option<PathBuf>,
+}
+
+fn base() -> D {
+    D {
+        dir: PathBuf::new(),
+        cli: "claude".into(),
+        last: None,
+        cfg: Config::default(),
+        now: 1.0e10,
+        logs: Mutex::default(),
+        jsonl: None,
+    }
+}
+
+impl WireData for D {
+    fn project_of(&self, n: &str) -> Option<String> {
+        ["alfa", "beta"].iter().find(|p| n.starts_with(**p)).map(|p| p.to_string())
+    }
+    fn blueprint_of(&self, n: &str) -> Option<String> {
+        (n == "adhoc20261031_1").then(|| "adhoc".to_string())
+    }
+    fn cwd_of(&self, n: &str) -> String {
+        if n.starts_with("alfa") { self.dir.to_string_lossy().into() } else { String::new() }
+    }
+    fn project_cli(&self, _: &str) -> String {
+        self.cli.clone()
+    }
+    fn last_launch(&self, _: &str) -> Option<Map<String, Value>> {
+        self.last.clone()
+    }
+    fn resume_id(&self, _: &str, _: &str) -> Option<String> {
+        Some("rid".into())
+    }
+    fn jsonl_path(&self, _: &str, _: Option<&str>) -> Option<PathBuf> {
+        self.jsonl.clone()
+    }
+    fn project(&self, n: &str) -> Option<Project> {
+        Some(Project { name: n.into(), ..Project::default() })
+    }
+    fn config(&self) -> Config {
+        self.cfg.clone()
+    }
+    fn default_model(&self) -> String {
+        "claude-sonnet-5-5".into()
+    }
+    fn log(&self, k: &str, _: Value) {
+        self.logs.lock().unwrap().push(k.into());
+    }
+    fn now(&self) -> f64 {
+        self.now
+    }
+}
+
+fn write(dir: &std::path::Path, rows: &[Value]) -> PathBuf {
+    let p = dir.join("c.jsonl");
+    let body: String = rows.iter().map(|r| r.to_string() + "\n").collect();
+    std::fs::write(&p, body).unwrap();
+    p
+}
+
+fn user(t: &str) -> Value {
+    json!({"type":"user","message":{"role":"user","content":t}})
+}
+fn asst(t: &str, tokens: i64) -> Value {
+    json!({"type":"assistant","message":{"role":"assistant","content":[{"type":"text","text":t}],
+      "usage":{"input_tokens":tokens,"cache_read_input_tokens":0,"cache_creation_input_tokens":0,"output_tokens":1}}})
+}
+
+#[test]
+fn same_project_registered_and_adhoc() {
+    let d = base();
+    assert!(same_project(&d, "alfa", "alfa20261215"));
+    assert!(!same_project(&d, "alfa", "beta1"));
+    // kayıtsız: blueprint ya da taban ad
+    assert!(same_project(&d, "adhoc", "adhoc20261031_1"));
+    assert!(same_project(&d, "zeta", "zeta20261031_2"));
+    assert!(!same_project(&d, "zeta", "other20261031"));
+}
+
+#[test]
+fn resume_policy_branches() {
+    let t = tempfile::tempdir().unwrap();
+    let mut d = base();
+    d.dir = t.path().to_path_buf();
+    // devirsiz kapanmış gerçek iş konuşması -> ho_on_open, taze DEĞİL
+    d.jsonl = Some(write(t.path(), &[user("is"), asst("yaptim", 10)]));
+    let p = resume_policy(&d, "alfa", false);
+    assert_eq!((p.fresh, p.ho_on_open, p.big_context), (false, true, 0));
+    assert_eq!(d.logs.lock().unwrap().clone(), ["ho_on_open"]);
+    // fresh istenmişse hiçbir denetim yok
+    let p = resume_policy(&d, "alfa", true);
+    assert_eq!((p.fresh, p.ho_on_open, p.big_context), (true, false, 0));
+    // ho_on_open ayarı act değilse devir istenmez
+    d.cfg.ho_on_open = "off".into();
+    let p = resume_policy(&d, "alfa", false);
+    assert!(!p.ho_on_open);
+    d.cfg.ho_on_open = "act".into();
+    // RFH ile bitmiş + 5 dk'dan eski -> taze
+    d.jsonl = Some(write(t.path(), &[user("is"), asst("READY FOR HANDOVER", 10)]));
+    let p = resume_policy(&d, "alfa", false);
+    assert_eq!((p.fresh, p.ho_on_open, p.big_context), (true, false, 0));
+    // RFH ama yazımı yeni (şimdi = dosya zamanı) -> devir bitti sayılmaz, taze değil
+    d.now = std::fs::metadata(d.jsonl.as_ref().unwrap()).unwrap().modified().unwrap()
+        .duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64() + 10.0;
+    let p = resume_policy(&d, "alfa", false);
+    assert!(!p.fresh);
+    d.now = 1.0e10;
+    // bitmiş devir + aşırı bağlam: önce RFH dalı (taze), token yazılmaz
+    // aşırı bağlam: konuşma devirli DEĞİL ama has_real_user_turn yok -> yalnız boyut dalı
+    d.jsonl = Some(write(t.path(), &[json!({"type":"summary"}), asst("x", 900_000)]));
+    d.cfg.resume_max_context_tokens = 300_000;
+    let p = resume_policy(&d, "alfa", false);
+    assert_eq!((p.fresh, p.ho_on_open, p.big_context), (true, false, 900_000));
+    d.cfg.resume_max_context_tokens = 0;
+    assert_eq!(resume_policy(&d, "alfa", false), Default::default());
+    // claude dışı proje: hiçbir okuma
+    d.cli = "agy".into();
+    d.cfg.resume_max_context_tokens = 1;
+    assert_eq!(resume_policy(&d, "alfa", false), Default::default());
+}
+
+#[test]
+fn start_body_carries_registered_launch() {
+    let mut d = base();
+    let b = start_body(&d, "alfa", "m", "e", true);
+    assert_eq!(b, json!({"name":"alfa","model":"m","effort":"e","fresh":true,"lang":"tr"}));
+    d.last = serde_json::from_value(json!({"cli":"ucli","cli_opts":{"service":"evren"},"permission_mode":"allow-edit","model":"x","effort":"hi"})).unwrap();
+    let b = start_body(&d, "alfa", "m", "e", false);
+    assert_eq!(b["cli"], "ucli");
+    assert_eq!(b["cli_opts"], json!({"service":"evren"}));
+    assert_eq!(b["permission_mode"], "allow-edit");
+    assert_eq!(b["model"], "x");
+    assert_eq!(b["effort"], "hi");
+    // agy kaydı roster'ı geçemez
+    d.last = serde_json::from_value(json!({"cli":"agy"})).unwrap();
+    assert_eq!(start_body(&d, "alfa", "m", "e", false).get("cli"), None);
+}
+
+#[test]
+fn main_model_effort_fills_claude_defaults() {
+    let mut d = base();
+    d.cfg.planned_model = String::new();
+    d.cfg.planned_effort = String::new();
+    assert_eq!(main_model_effort(&d, "alfa", "alfa1"), ("claude-sonnet-5-5".into(), "medium".into()));
+    d.cli = "codex".into();
+    assert_eq!(main_model_effort(&d, "alfa", "alfa1"), (String::new(), String::new()));
+}
+
+#[test]
+fn jsonl_of_only_claude() {
+    let t = tempfile::tempdir().unwrap();
+    let mut d = base();
+    d.jsonl = Some(t.path().join("x.jsonl"));
+    let s = |cli: &str| LocalSess { name: "alfa".into(), cli: cli.into(), cwd: "/w".into(), sid: None, pid: 1 };
+    assert!(jsonl_of(&d, &s("claude")).is_some());
+    assert!(jsonl_of(&d, &s("codex")).is_none());
+}
+
+#[test]
+fn act_handover_hook_invalidates_after_each_call_even_on_error() {
+    let n = Arc::new(Mutex::new(0));
+    let n2 = n.clone();
+    let mut h = act_handover_hook(
+        Box::new(|name, _| json!({"ok": name == "a", "error": "x"})),
+        Box::new(move || *n2.lock().unwrap() += 1),
+    );
+    assert_eq!(h("a", "")["ok"], true);
+    assert_eq!(h("b", "")["ok"], false);
+    assert_eq!(*n.lock().unwrap(), 2);
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn act_handover_hook_runs_inside_a_multi_thread_runtime() {
+    let n = Arc::new(Mutex::new(0));
+    let n2 = n.clone();
+    let mut h = act_handover_hook(
+        Box::new(|_, _| json!({"ok": true})),
+        Box::new(move || *n2.lock().unwrap() += 1),
+    );
+    assert_eq!(h("a", "")["ok"], true);
+    assert_eq!(*n.lock().unwrap(), 1);
+}
