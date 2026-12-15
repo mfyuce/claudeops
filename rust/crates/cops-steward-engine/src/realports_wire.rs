@@ -57,14 +57,14 @@ fn mtime(path: &std::path::Path) -> Option<f64> {
         .map(|d| d.as_secs_f64())
 }
 
-/// Kapalı claude oturumunun `--resume` edilecek konuşma dosyası: yalnız claude (`project_cli` claude + kayıtlı cli claude/yok).
-fn resume_jsonl(d: &dyn WireData, name: &str) -> Option<PathBuf> {
+/// Kapalı claude oturumunun `--resume` edilecek konuşma dosyası: yalnız claude (`project_cli` claude). `check_launch`: kayıtlı başlatma
+/// cli'si de claude/yok olmalı (`_resume_lacks_ho`/`_resume_ho_done` uygular; `resume_context_tokens` UYGULAMAZ, Python kehanetinde bulundu).
+fn resume_jsonl(d: &dyn WireData, name: &str, check_launch: bool) -> Option<PathBuf> {
     let cwd = d.cwd_of(name);
     if cwd.is_empty() || d.project_cli(name) != "claude" {
         return None;
     }
-    let lk = launch_doc(d, name);
-    if !matches!(lk.get("cli").and_then(Value::as_str), None | Some("claude")) {
+    if check_launch && !matches!(launch_doc(d, name).get("cli").and_then(Value::as_str), None | Some("claude")) {
         return None;
     }
     let rid = d.resume_id(&cwd, name)?;
@@ -89,14 +89,14 @@ pub fn resume_lacks_ho(d: &dyn WireData, name: &str) -> Option<PathBuf> {
     if mode != "act" {
         return None;
     }
-    let path = resume_jsonl(d, name)?;
+    let path = resume_jsonl(d, name, true)?;
     let real = cops_procscan::needs_ho::has_real_user_turn(&path).value;
     (real && !cops_procscan::needs_ho::handover_done(&path).value).then_some(path)
 }
 
 /// py `_resume_ho_done`: RFH ile bitmiş (ve son 5 dk yazılmamış) kapalı konuşma.
 pub fn resume_ho_done(d: &dyn WireData, name: &str) -> bool {
-    let Some(path) = resume_jsonl(d, name) else { return false };
+    let Some(path) = resume_jsonl(d, name, true) else { return false };
     if mtime(&path).is_none_or(|m| d.now() - m < RESUME_IDLE_SECONDS) {
         return false;
     }
@@ -110,7 +110,7 @@ pub fn oversized_resume(d: &dyn WireData, name: &str) -> u64 {
     if limit <= 0 {
         return 0;
     }
-    let Some(path) = resume_jsonl(d, name) else { return 0 };
+    let Some(path) = resume_jsonl(d, name, false) else { return 0 };
     match context_tokens(&path) {
         Some(t) if t > limit => t as u64,
         _ => 0,
