@@ -127,7 +127,7 @@ pub trait HoStopIo {
     /// `_handover(name, lang=, exact=)` (sonuç sözlüğü).
     fn handover(&self, name: &str, lang: &str, exact: bool) -> R<Json>;
     /// `provider.snapshot_for_live_sid(cwd) is not None`.
-    fn snapshot_for_live_sid(&self, cwd: &str) -> R<bool>;
+    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<bool>;
     /// `provider.busy_status_pattern()`.
     fn busy_pattern(&self, cli: &str) -> R<Option<String>>;
     /// `provider.discover_live_sid(cwd, live_snapshot)`.
@@ -414,7 +414,7 @@ pub fn stop_with_handover(
         )));
     }
     let live = if s.sid.is_none() {
-        io.snapshot_for_live_sid(&s.cwd)?
+        io.snapshot_for_live_sid(&s.cwd, &s.cli)?
     } else {
         false
     };

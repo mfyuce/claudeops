@@ -79,7 +79,7 @@ impl LocalFacts for Facts {
         self.0.l(format!("last|{}|{s:?}", p.cwd));
         Ok(None)
     }
-    fn snapshot_for_live_sid(&self, c: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, c: &str, _cli: &str) -> R<bool> {
         self.0.l(format!("snap|{c}"));
         Ok(true)
     }
@@ -638,7 +638,7 @@ fn local_facts_and_runtime_delegate() {
     let r = rig(vec![]);
     assert!(r.io.has_conversation("claude").unwrap());
     assert!(r.io.is_tmux_backed(7).unwrap());
-    assert!(r.io.snapshot_for_live_sid("/c").unwrap());
+    assert!(r.io.snapshot_for_live_sid("/c", "claude").unwrap());
     assert_eq!(r.io.busy_pattern("claude").unwrap(), None);
     r.io.bind_principal(Some("u"));
     r.io.emit_event("/api/stop", "local", "a", Some("u"));

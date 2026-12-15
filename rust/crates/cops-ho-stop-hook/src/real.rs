@@ -63,9 +63,6 @@ pub struct RealLocalFacts {
     docs: StateDocs,
     tmux: cops_tmux::Tmux,
     pane: TmuxPane,
-    /// `find_running` sonucundaki hedeflerin cwd -> cli eşlemesi: `HoStopIo::snapshot_for_live_sid(cwd)` cli taşımaz (Python
-    /// `provider` değişkeni çağıranda); bu çağrı yalnız hedefin `sid`i yokken ve hemen `find_running`den sonra gelir.
-    cwd_cli: Mutex<HashMap<String, String>>,
 }
 
 impl RealLocalFacts {
@@ -75,7 +72,6 @@ impl RealLocalFacts {
             docs: StateDocs::new(cops_state::StateDir::at(state_dir)),
             pane: TmuxPane::new(tmux.clone()),
             tmux,
-            cwd_cli: Mutex::new(HashMap::new()),
         }
     }
 }
@@ -101,12 +97,6 @@ impl LocalFacts for RealLocalFacts {
             Found::Ambiguous(v) => (Kind::Ambiguous, v.iter().map(to_proc).collect()),
             Found::None => (Kind::None, vec![]),
         };
-        if let Ok(mut m) = self.cwd_cli.lock() {
-            m.clear();
-            for p in &procs {
-                m.insert(p.cwd.clone(), p.cli.clone());
-            }
-        }
         Ok((kind, procs))
     }
     fn has_conversation(&self, cli: &str) -> R<bool> {
@@ -125,9 +115,8 @@ impl LocalFacts for RealLocalFacts {
             })
         }))
     }
-    fn snapshot_for_live_sid(&self, cwd: &str) -> R<bool> {
-        let cli = self.cwd_cli.lock().ok().and_then(|m| m.get(cwd).cloned()).unwrap_or_default();
-        Ok(self.live.with_live(wall(), |l| l.snapshot_for_live_sid(Cli::parse(&cli)).is_some()))
+    fn snapshot_for_live_sid(&self, _cwd: &str, cli: &str) -> R<bool> {
+        Ok(self.live.with_live(wall(), |l| l.snapshot_for_live_sid(Cli::parse(cli)).is_some()))
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         Ok(Cli::parse(cli).busy_status_pattern().map(str::to_string))

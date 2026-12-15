@@ -67,9 +67,9 @@ fn local_facts_see_a_real_isolated_session() {
     assert!(f.is_tmux_backed(procs[0].pid).unwrap());
     assert!(f.has_conversation("claude").unwrap());
     assert!(f.busy_pattern("claude").unwrap().is_some());
-    // transkript yok: son alışveriş boş ama okunabilir (Some), cwd cli'si `snapshot_for_live_sid`e taşınır (claude = None)
+    // transkript yok: son alışveriş boş ama okunabilir (Some), cli `snapshot_for_live_sid`e doğrudan verilir (claude = None)
     assert!(f.last_exchange(&procs[0], procs[0].sid.as_deref()).unwrap().is_some());
-    assert!(!f.snapshot_for_live_sid(&procs[0].cwd).unwrap());
+    assert!(!f.snapshot_for_live_sid(&procs[0].cwd, &procs[0].cli).unwrap());
     // yok adı: Kind::None
     assert_eq!(f.find_running("hofactsyok").unwrap().0, Kind::None);
     // boş ekran/yanıt: meşgul değil

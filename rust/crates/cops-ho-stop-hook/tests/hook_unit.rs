@@ -45,7 +45,7 @@ impl HoStopIo for Quick {
     fn handover(&self, _n: &str, _l: &str, _e: bool) -> R<Json> {
         unreachable!()
     }
-    fn snapshot_for_live_sid(&self, _c: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, _c: &str, _cli: &str) -> R<bool> {
         unreachable!()
     }
     fn busy_pattern(&self, _c: &str) -> R<Option<String>> {

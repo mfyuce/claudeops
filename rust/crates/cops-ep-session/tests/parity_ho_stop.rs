@@ -213,7 +213,7 @@ impl HoStopIo for Fake {
         self.l(format!("handover|{name}|{lang}|exact={}", pyb(exact)));
         Ok(jv(&val(&self.nxt("handover", &self.spec["handover"]))?))
     }
-    fn snapshot_for_live_sid(&self, cwd: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, cwd: &str, _cli: &str) -> R<bool> {
         self.l(format!("snapshot_for_live_sid|{cwd}"));
         Ok(self.spec["live_snapshot"].as_bool().unwrap())
     }
