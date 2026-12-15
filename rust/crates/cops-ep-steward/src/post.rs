@@ -68,6 +68,7 @@ mod control;
 mod export;
 mod project;
 mod setting;
+pub use export::{export_findings_local, AutoRules};
 mod transfer;
 
 use crate::lists::{records, IDEA};
