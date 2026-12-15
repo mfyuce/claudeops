@@ -788,11 +788,14 @@ version = "0.1.0"
 dependencies = [
  "cops-ep-registry",
  "cops-ep-session",
+ "cops-ep-status",
+ "cops-procscan",
  "cops-providers",
  "cops-state",
  "cops-tmux",
  "libc",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

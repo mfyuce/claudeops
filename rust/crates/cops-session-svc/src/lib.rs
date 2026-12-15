@@ -207,6 +207,16 @@ impl Spawner for RtSpawner<'_> {
     }
 }
 
+/// `HANDOVER_MSG_DEFAULT` / `_EN` (`cops-ep-status` sabiti; parite testi Python sabitlerine karşı denetler).
+fn handover_message(lang: &str) -> String {
+    let both = cops_ep_status::handover_msg().to_compact();
+    let v: serde_json::Value = serde_json::from_str(&both).unwrap_or_default();
+    v.get(if lang == "en" { "en" } else { "tr" })
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or_default()
+        .to_string()
+}
+
 /// İşleyici sonucu: `None` = Python'a bırak (HİÇBİR yan etki yapılmadı).
 pub type Outcome = Option<(u16, Json)>;
 
@@ -262,6 +272,7 @@ impl SessionSvc {
         let launcher = self.rt.launcher(tmux);
         let display = launcher.detect_display();
         let scan_cfg = scan_config(paths);
+        let scan_for_jsonl = scan_cfg.clone();
         let host = RealHost::new(
             self.tmux.clone(),
             scan_cfg.clone(),
@@ -306,8 +317,19 @@ impl SessionSvc {
                 .first()
                 .map_or_else(String::new, |m| (*m).to_string())
         };
-        // Yalnız handover/compact planlayıcılarının alanları: bu uçlar BAĞLANMADI, değerleri hiç okunmaz.
-        let no_bool = |_: &str| false;
+        // Devir/sıkıştırma planlayıcılarının alanları (B2/B15: `/api/stop` ho kolu `apply_handover`ı bu bağlamla çağırır): gerçek
+        // karşılıklar. `open_dialog` BİLEREK boş: Python `_stop`/`_start` diyaloğa bakmaz, devirde diyalog denetimi
+        // `realports_handover::HandoverEnv` (kendi `Ctx`i) ve motorun `waiting_refusal` kapısındadır.
+        let tmux_for_pid = self.tmux.clone();
+        let tmux_backed = move |pid: u32| tmux_for_pid.is_tmux_backed(pid);
+        let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
+        let compact_command =
+            |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
+        let has_jsonl = |cwd: &str, sid: &str| {
+            cops_procscan::transcript::jsonl_path_for(&scan_for_jsonl, cwd, Some(sid)).is_some()
+        };
+        let prepare_input = |cli: &str, t: &str| Cli::parse(cli).prepare_input(t).into_owned();
+        let handover_message = |lang: &str| handover_message(lang);
         let running = host.scan();
         let today = local_today();
         let ctx = Ctx {
@@ -319,14 +341,14 @@ impl SessionSvc {
             default_effort: &default_effort,
             resolved_model: &resolved_model,
             today: &today,
-            tmux_backed: &|_| false,
-            has_conversation: &no_bool,
+            tmux_backed: &tmux_backed,
+            has_conversation: &has_conversation,
             open_dialog: &|_| String::new(),
-            compact_command: &|_| None,
-            has_jsonl: &|_, _| false,
+            compact_command: &compact_command,
+            has_jsonl: &has_jsonl,
             first_permission_mode: &first_mode,
-            prepare_input: &|_, t| t.to_string(),
-            handover_message: &|_| String::new(),
+            prepare_input: &prepare_input,
+            handover_message: &handover_message,
         };
         f(&ctx, &host);
     }
