@@ -6,6 +6,7 @@
 //!   `settings.json`a YAZAR (gerçek claude'un "saved as your default" davranışının taklidi), devir mesajının son satırında
 //!   (`Yanıt dili`) `READY FOR HANDOVER` ile yanıt verir (ya da vermez);
 //! - hiçbir süreç öldürülmez: `Drop` yalnız KENDİ soketini `kill-server` eder.
+//!
 //! SINIR (bilerek sahte): gerçek claude TUI'si ("Switch model?" diyaloğu, önbellek sıcaklığı, gerçek transkript); `act_handover`
 //! yalnız mesajı yazar, READY'yi BEKLEMEZ (bekleme `ho_stop`ta).
 use cops_steward_engine::realports_handover::{act_handover_fn, HandoverEnv};
