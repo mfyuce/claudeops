@@ -719,9 +719,8 @@ fn brain_start_stop_and_forms_delegate() {
     );
     let before = snapshot(&sb.state());
     for args in [
-        &["steward", "brain", "start"][..],
-        &["steward", "brain", "stop"],
-        &["steward", "brain", "--port", "1"],
+        // `brain start|stop` 76caf5de'den beri Rust'ta (panel istemcisi, tests/steward_panelcli.rs); burada yalniz devir bicimleri
+        &["steward", "brain", "--port", "1"][..],
         &["steward", "brain", "status", "--port", "1"],
         &["steward", "brain", "st"],
         &["steward", "brain", "x"],
