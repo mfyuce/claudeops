@@ -36,7 +36,7 @@ const HARD_CLOSE_RE: &str = r"KAPANDI|Kapandı|ÇÖZÜLDÜ|Çözüldü|\bYAPILDI
 /// Başlığın kendisi "bu soru değil" diyor.
 const NOT_QUESTION_RE: &str = r"(?i)soru değil|karar kaydı|karar gerektirmez|bilgi,? sahibe";
 /// G8j: başlıkta "karar verildi" sözü (maddeyi kapatır). Olumsuzu ([`DECISION_NEG_RE`]: "karar verilmedi/bekliyor/verilecek") kapatmaz.
-const DECISION_HEAD_RE: &str = r"KARAR VERİLDİ|[Kk]arar verildi|\[KARAR\b|KARARLAŞTIRILDI|[Kk]ararlaştırıldı|KARARLAŞTI\b|[Kk]ararlaştı\b";
+const DECISION_HEAD_RE: &str = r"KARAR VERİLDİ|[Kk]arar verildi|\[KARAR\b|KARARLAŞTIRILDI|[Kk]ararlaştırıldı|KARARLAŞTI\b|[Kk]ararlaştı\b|\[İPTAL|\[IPTAL|İPTAL EDİLDİ";
 const DECISION_NEG_RE: &str = r"KARAR VERİLMEDİ|[Kk]arar verilmedi|[Kk]arar verilmemiş|KARAR VERİLMEMİŞ|KARAR BEKL|[Kk]arar bekl|KARAR VERİLECEK|[Kk]arar verilecek|KARAR YOK|[Kk]arar yok";
 /// Başlıkta "kısmen" (yarım kalmış): en çok Weak.
 const PARTIAL_HEAD_RE: &str = r"KISMEN|[Kk]ısmen";
@@ -463,6 +463,17 @@ mod tests {
         let p = parse(t);
         assert_eq!(p.iter().find(|i| i.title.contains("Fikir X")).unwrap().ask, Some(Ask::Weak));
         assert_eq!(p.iter().find(|i| i.title.contains("Fikir Y")).unwrap().ask, Some(Ask::Strong));
+    }
+
+    #[test]
+    fn cancelled_head_closes_but_cancel_question_does_not() {
+        let t = "## TBD#4 — [İPTAL 21 Kas: Ankara gitti] Ankara GPU yolu\nÖneri: a\n\
+                 ## TBD#5 — Eski kayıt İPTAL EDİLDİ\nÖneri: a\n\
+                 ## TBD#6 — Bu iş iptal edilsin mi?\nSeçenek (a) evet (b) hayır. Öneri: a\n";
+        let p = parse(t);
+        let by = |id: &str| p.iter().find(|i| i.id == id).unwrap();
+        assert!(by("TBD#4").closed && by("TBD#5").closed, "{:?}", p);
+        assert!(!by("TBD#6").closed && by("TBD#6").ask == Some(Ask::Strong), "{:?}", by("TBD#6"));
     }
 
     #[test]
