@@ -223,3 +223,63 @@ impl HoRuntime for RealHoRuntime {
         (self.notify)();
     }
 }
+
+/// Gerçek [`SessionBinder`]: `SessionSvc::with_ctx` (TAZE tarama + `Ctx` + `RealHost`) + `RealHandoverIo` (tmux paneli, canlı okuma,
+/// `claude_defaults` tutamacı). Kilidi DIŞARIDA tutmaz: `Host::lock` yalnız `apply_stop` içinde alınır (B15 tuzak c).
+pub struct RealSessionBinder {
+    svc: Arc<cops_session_svc::SessionSvc>,
+    live: LiveFacts,
+    pane: TmuxPane,
+}
+
+impl RealSessionBinder {
+    pub fn new(svc: Arc<cops_session_svc::SessionSvc>, cfg: cops_procscan::Config, home: &str, state_dir: &str) -> Self {
+        let tmux = svc.tmux.clone();
+        RealSessionBinder { live: LiveFacts::new(cfg, home, state_dir, tmux.clone()), pane: TmuxPane::new(tmux), svc }
+    }
+}
+
+impl crate::compose::SessionBinder for RealSessionBinder {
+    fn with_session(&self, lang: &str, f: &mut dyn FnMut(&crate::compose::SessionWorld<'_>)) {
+        let sessions = cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip).sessions;
+        let io = cops_steward_engine::realports_handover::RealHandoverIo::new(&self.live, &self.pane, sessions);
+        self.svc.with_ctx(lang, &mut |ctx, host| {
+            f(&crate::compose::SessionWorld { ctx, host, handover: &io });
+        });
+    }
+}
+
+/// Gerçek [`EngineBinder`]: `default` kimliği için ÇAĞRI BAŞINA taze `DirCtx` (`with_engine_ctx`) + gerçek `DirPorts`. Portların
+/// bağımlı olduğu motor durumu (`WireData` kancaları, uzak G/Ç, host listesi, blueprint'ler) fabrikalardan gelir (copsd-ent).
+pub struct RealEngineBinder {
+    pub dir: std::path::PathBuf,
+    pub sid: String,
+    pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
+    /// `(RealDirectivePorts, RealSessOps)` (`realports_wire::sess_ports`): her çağrıda taze kancalarla.
+    pub sess_ports: Box<
+        dyn Fn() -> (cops_steward_engine::realports_sess::RealDirectivePorts, cops_steward_engine::realports_sess::RealSessOps)
+            + Send
+            + Sync,
+    >,
+    pub remote_io: Box<dyn Fn() -> Box<dyn RemoteIo + Send> + Send + Sync>,
+    /// `hosts.json` kayıtlı host adları.
+    pub known_hosts: Box<dyn Fn() -> std::collections::HashSet<String> + Send + Sync>,
+    /// `instances.json` blueprint'leri (oturum adı -> blueprint).
+    pub blueprints: Box<dyn Fn() -> HashMap<String, String> + Send + Sync>,
+}
+
+impl crate::compose::EngineBinder for RealEngineBinder {
+    fn with_engine(&self, f: &mut dyn FnMut(&cops_steward_engine::directive_in::DirCtx<'_>, &mut dyn cops_steward_engine::directive_in::DirPorts)) {
+        let (dirp, sess) = (self.sess_ports)();
+        let remote = (self.remote_io)();
+        cops_steward_engine::realports_dir::with_engine_ctx(
+            &self.dir,
+            &self.sid,
+            (self.clock)(),
+            (self.known_hosts)(),
+            (self.blueprints)(),
+            move |projects, world| cops_steward_engine::realports_dir::RealDirPorts::new(sess, dirp, projects, world, remote),
+            f,
+        );
+    }
+}

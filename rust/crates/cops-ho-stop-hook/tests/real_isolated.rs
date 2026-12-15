@@ -24,19 +24,18 @@ impl Drop for Sb {
     }
 }
 
-#[test]
-fn local_facts_see_a_real_isolated_session() {
+fn open_session(name: &str) -> (Sb, cops_procscan::Config, cops_tmux::Tmux) {
     let dir = tempfile::tempdir().unwrap();
     for d in ["home/.claude", "state", "tmux", "ws"] {
         std::fs::create_dir_all(dir.path().join(d)).unwrap();
     }
-    let socket = format!("hofacts{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
+    let socket = format!("hoiso{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
     let sb = Sb { dir, socket };
     let p = |r: &str| sb.dir.path().join(r);
-    std::fs::write(p("ws/run.sh"), "#!/bin/bash\nexec -a claude python3 -c 'import time; time.sleep(120)' --remote-control hofactsa --model claude-opus-5-5\n").unwrap();
+    std::fs::write(p("ws/run.sh"), format!("#!/bin/bash\nexec -a claude python3 -c 'import time; time.sleep(120)' --remote-control {name} --model claude-opus-5-5\n")).unwrap();
     let st = sb
         .tmux_cmd()
-        .args(["new-session", "-d", "-s", "hofactsa", "-x", "200", "-y", "50", "-c"])
+        .args(["new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c"])
         .arg(p("ws"))
         .arg(format!("/bin/bash {}", p("ws/run.sh").display()))
         .status()
@@ -44,6 +43,13 @@ fn local_facts_see_a_real_isolated_session() {
     assert!(st.success());
     let cfg = cops_procscan::Config::for_dirs(&p("home"), &p("state"));
     let tmux = cops_tmux::Tmux::with_socket(sb.socket.clone()).tmpdir(p("tmux"));
+    (sb, cfg, tmux)
+}
+
+#[test]
+fn local_facts_see_a_real_isolated_session() {
+    let (sb, cfg, tmux) = open_session("hofactsa");
+    let p = |r: &str| sb.dir.path().join(r);
     let f = RealLocalFacts::new(cfg, p("home").to_str().unwrap(), p("state").to_str().unwrap(), tmux);
     let until = Instant::now() + Duration::from_secs(20);
     let (kind, procs) = loop {
@@ -94,4 +100,49 @@ fn real_runtime_writes_diag_and_notifies() {
     let t = std::fs::read_to_string(&log).unwrap_or_default();
     assert!(t.contains("ho_stop_test") && t.contains("\"name\""), "{t}");
     assert!(rt.wall() > 1.0e9 && rt.monotonic() >= 0.0);
+}
+
+#[test]
+fn session_binder_gives_a_fresh_scan_and_real_ctx() {
+    use cops_ho_stop_hook::compose::SessionBinder;
+    use cops_ho_stop_hook::real::RealSessionBinder;
+    use cops_providers::real::docs::StateDocStore;
+    use cops_providers::real::runtime::{RuntimeParts, SpawnRuntime};
+    use cops_state::{StateDir, StateDocs};
+    use std::sync::{Arc, Mutex};
+    let (sb, cfg, tmux) = open_session("hobinda");
+    let p = |r: &str| sb.dir.path().join(r);
+    let docs = Arc::new(StateDocs::new(StateDir::at(p("state"))));
+    let paths = cops_providers::Paths {
+        claudeops_dir: p("state").to_string_lossy().into(),
+        home: p("home").to_string_lossy().into(),
+        repo_dir: sb.dir.path().to_string_lossy().into(),
+    };
+    let parts = RuntimeParts::new(paths, cops_providers::real::Env::process(), "python3", Arc::new(StateDocStore::new(docs.clone())));
+    let svc = Arc::new(cops_session_svc::SessionSvc {
+        rt: SpawnRuntime::build(parts),
+        docs,
+        tmux,
+        state_dir: p("state"),
+        new_chat: Mutex::new(()),
+        session_mcp: None,
+    });
+    let binder = RealSessionBinder::new(svc, cfg, p("home").to_str().unwrap(), p("state").to_str().unwrap());
+    let until = Instant::now() + Duration::from_secs(20);
+    loop {
+        let mut names = vec![];
+        let mut calls = 0;
+        binder.with_session("en", &mut |w| {
+            calls += 1;
+            names = w.ctx.running.iter().map(|r| r.name.clone()).collect();
+            assert_eq!(w.ctx.lang, "en");
+            assert!((w.ctx.has_conversation)("claude"));
+        });
+        assert_eq!(calls, 1, "f tam bir kez çağrılmalı");
+        if names.iter().any(|n| n == "hobinda") {
+            break;
+        }
+        assert!(Instant::now() < until, "oturum taramada görünmedi: {names:?}");
+        std::thread::sleep(Duration::from_millis(300));
+    }
 }

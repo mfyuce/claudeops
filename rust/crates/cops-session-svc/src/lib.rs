@@ -273,6 +273,7 @@ impl SessionSvc {
         let display = launcher.detect_display();
         let scan_cfg = scan_config(paths);
         let scan_for_jsonl = scan_cfg.clone();
+        let scan_for_dialog = scan_cfg.clone();
         let host = RealHost::new(
             self.tmux.clone(),
             scan_cfg.clone(),
@@ -318,13 +319,21 @@ impl SessionSvc {
                 .map_or_else(String::new, |m| (*m).to_string())
         };
         // Devir/sıkıştırma planlayıcılarının alanları (B2/B15: `/api/stop` ho kolu `apply_handover`ı bu bağlamla çağırır): gerçek
-        // karşılıklar. `open_dialog` BİLEREK boş: Python `_stop`/`_start` diyaloğa bakmaz, devirde diyalog denetimi
-        // `realports_handover::HandoverEnv` (kendi `Ctx`i) ve motorun `waiting_refusal` kapısındadır.
+        // karşılıklar. `open_dialog` yalnız devir planlayıcısında okunur (`handover_target`: `question_open` reddi); `_stop`/`_start` bakmaz.
         let tmux_for_pid = self.tmux.clone();
         let tmux_backed = move |pid: u32| tmux_for_pid.is_tmux_backed(pid);
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
         let compact_command =
             |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
+        let open_dialog = |p: &cops_ep_session::Proc| {
+            cops_procscan::owner_dialog::open_dialog_reason(
+                &scan_for_dialog,
+                &p.cli,
+                &p.cwd,
+                Some(p.sid.as_str()).filter(|s| !s.is_empty()),
+                p.pid,
+            )
+        };
         let has_jsonl = |cwd: &str, sid: &str| {
             cops_procscan::transcript::jsonl_path_for(&scan_for_jsonl, cwd, Some(sid)).is_some()
         };
@@ -343,7 +352,7 @@ impl SessionSvc {
             today: &today,
             tmux_backed: &tmux_backed,
             has_conversation: &has_conversation,
-            open_dialog: &|_| String::new(),
+            open_dialog: &open_dialog,
             compact_command: &compact_command,
             has_jsonl: &has_jsonl,
             first_permission_mode: &first_mode,

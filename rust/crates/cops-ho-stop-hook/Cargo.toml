@@ -15,6 +15,7 @@ cops-state = { path = "../cops-state" }
 cops-auth = { path = "../cops-auth" } # `parse_qs`, `py_strip` (çekirdekte tek kopya)
 cops-ep-orch = { path = "../cops-ep-orch" } # `remote_exchange`, `remote_busy_now`, `wait_for_reply_remote` (uzak bekleme tek kopya)
 cops-providers = { path = "../cops-providers" } # `Cli::busy_status_pattern`
+cops-session-svc = { path = "../cops-session-svc" }
 cops-procscan = { path = "../cops-procscan" } # gerçek `find_sessions`
 cops-tmux = { path = "../cops-tmux" }
 cops-ep-term = { path = "../cops-ep-term" } # `find_for_action_with` (kaynak: Probe)

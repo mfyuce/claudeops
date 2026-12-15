@@ -549,6 +549,7 @@ dependencies = [
  "cops-hosts",
  "cops-procscan",
  "cops-providers",
+ "cops-session-svc",
  "cops-state",
  "cops-steward-core",
  "cops-steward-engine",
