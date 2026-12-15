@@ -544,12 +544,19 @@ dependencies = [
  "cops-auth",
  "cops-ep-orch",
  "cops-ep-session",
+ "cops-ep-term",
+ "cops-ep-v1",
+ "cops-hosts",
+ "cops-procscan",
  "cops-providers",
+ "cops-session-svc",
  "cops-state",
  "cops-steward-core",
  "cops-steward-engine",
+ "cops-tmux",
  "serde_json",
  "tempfile",
+ "tokio",
 ]
 
 [[package]]
@@ -788,11 +795,14 @@ version = "0.1.0"
 dependencies = [
  "cops-ep-registry",
  "cops-ep-session",
+ "cops-ep-status",
+ "cops-procscan",
  "cops-providers",
  "cops-state",
  "cops-tmux",
  "libc",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]

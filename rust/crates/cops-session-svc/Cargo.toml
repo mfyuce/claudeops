@@ -10,7 +10,12 @@ license.workspace = true
 cops-ep-session = { path = "../cops-ep-session" }
 cops-ep-registry = { path = "../cops-ep-registry" }
 cops-providers = { path = "../cops-providers" }
+cops-procscan = { path = "../cops-procscan" }  # `transcript::jsonl_path_for` (ctx.has_jsonl)
+cops-ep-status = { path = "../cops-ep-status" } # devir mesajı sabiti (tek kopya)
 cops-state = { path = "../cops-state" }
 cops-tmux = { path = "../cops-tmux" }
 libc = "0.2"
 serde_json = { version = "1", features = ["float_roundtrip"] }
+
+[dev-dependencies]
+tempfile = "3"

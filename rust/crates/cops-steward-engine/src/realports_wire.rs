@@ -260,3 +260,83 @@ pub fn wire_sess(
 ) -> crate::realfx::RealEffects {
     effects.with_directive(Box::new(ports.0)).with_sess(Box::new(ports.1))
 }
+
+/// [`Extra`]nın durum dosyalarına bağlı gerçek parçaları (kart/etiket/`ho_pending`); kalan ikisi (devir, beyin) dışarıdan gelir.
+pub struct RealExtraParts {
+    /// claudeops durum dizini (`CLAUDEOPS_DIR`); kartlar/etiketler/kimlik kökü buradan.
+    pub dir: PathBuf,
+    /// Kimlik (`default`): `ho_pending` bu kimliğin `state.json`ına yazılır.
+    pub sid: String,
+    /// py `time.time()`.
+    pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
+    /// `act_handover_hook(act_handover_fn(..), invalidate)`.
+    pub act_handover: crate::realports_handover::HandoverHook,
+    /// `brain_start(cfg, fresh=True)` (bkz. [`brain_start_fresh_via`]).
+    pub brain_start_fresh: Box<dyn FnMut() -> Value + Send>,
+    pub sleeper: Box<dyn FnMut(f64) + Send>,
+}
+
+/// py `steward.mark_card_stale(name)`: kart yoksa ya da zaten `stale` ise no-op.
+pub fn mark_card_stale(dir: &std::path::Path, name: &str) -> bool {
+    let w = crate::storewrite::StoreWriter::new(dir, "default");
+    let Some(mut card) = crate::reader::Reader::new(dir).card(name).ok().flatten() else {
+        return false;
+    };
+    if card.get("stale").is_some_and(cops_steward_core::pyc::truthy) {
+        return false;
+    }
+    card.insert("stale".into(), Value::Bool(true));
+    w.save_card(name, &card).is_ok()
+}
+
+/// py `"periodic" in labels.labels_of(project)` (`labels.json` `assign`; okunamayan/bozuk = yok).
+pub fn has_label(dir: &std::path::Path, project: &str, label: &str) -> bool {
+    let Ok(text) = std::fs::read_to_string(dir.join("labels.json")) else {
+        return false;
+    };
+    serde_json::from_str::<Value>(&text)
+        .ok()
+        .and_then(|d| d.get("assign")?.get(project)?.as_array().cloned())
+        .is_some_and(|a| a.iter().any(|x| x.as_str() == Some(label)))
+}
+
+/// py `state["ho_pending"][real] = time.time()` (`steward_lock` altında).
+pub fn note_ho_pending(dir: &std::path::Path, sid: &str, real: &str, now: f64) -> bool {
+    crate::storewrite::StoreWriter::new(dir, sid)
+        .edit_state(|st| {
+            let slot = st.entry("ho_pending").or_insert_with(|| json!({}));
+            if !slot.is_object() {
+                *slot = json!({});
+            }
+            slot[real] = json!(now);
+        })
+        .is_ok()
+}
+
+/// `brain_start(cfg, fresh=True)` kancası: `BrainControl::start(sid)`; açılamadı = hata belgesi (Python her zaman sözlük döner).
+pub fn brain_start_fresh_via(
+    ctl: Arc<crate::realports_brain::BrainControl>,
+    sid: String,
+) -> Box<dyn FnMut() -> Value + Send> {
+    Box::new(move || match ctl.start(&sid) {
+        Some(j) => serde_json::from_str(&j.to_compact()).unwrap_or(Value::Null),
+        None => json!({"ok": false, "error": "brain_start unavailable"}),
+    })
+}
+
+/// Gerçek [`Extra`]: kart/etiket/`ho_pending` durum dosyalarından, devir ve beyin kapanışları parçalardan.
+pub fn real_extra(p: RealExtraParts) -> Extra {
+    let (d1, d2, d3, sid, clock) = (p.dir.clone(), p.dir.clone(), p.dir, p.sid, p.clock);
+    Extra {
+        act_handover: p.act_handover,
+        mark_card_stale: Box::new(move |n| {
+            mark_card_stale(&d1, n);
+        }),
+        has_periodic_label: Box::new(move |n| has_label(&d2, n, "periodic")),
+        brain_start_fresh: p.brain_start_fresh,
+        note_ho_pending: Box::new(move |real| {
+            note_ho_pending(&d3, &sid, real, clock());
+        }),
+        sleeper: p.sleeper,
+    }
+}

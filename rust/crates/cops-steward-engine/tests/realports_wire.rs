@@ -236,3 +236,41 @@ fn sess_ports_share_one_runner_and_build_separate_hooks() {
     assert_eq!(r.0.lock().unwrap().len(), 1);
     assert!(r.0.lock().unwrap()[0].starts_with("true:"));
 }
+
+#[test]
+fn real_extra_reads_and_writes_state_files() {
+    use cops_steward_engine::realports_wire::{has_label, mark_card_stale, note_ho_pending, real_extra, RealExtraParts};
+    let t = tempfile::tempdir().unwrap();
+    let dir = t.path();
+    std::fs::create_dir_all(dir.join("steward/cards")).unwrap();
+    std::fs::write(dir.join("steward/state.json"), r#"{"ho_pending":{"old":1.0}}"#).unwrap();
+    std::fs::write(dir.join("steward/cards/alfa.json"), r#"{"summary":"s","stale":false}"#).unwrap();
+    std::fs::write(dir.join("labels.json"), r#"{"version":1,"defs":{},"assign":{"alfa":["periodic","x"],"beta":["x"]}}"#).unwrap();
+    assert!(has_label(dir, "alfa", "periodic"));
+    assert!(!has_label(dir, "beta", "periodic"));
+    assert!(!has_label(dir, "yok", "periodic"));
+    // kart: bayat işaretlenir, ikinci çağrı ve kartsız ad no-op (Python `mark_card_stale` dönüşü)
+    assert!(mark_card_stale(dir, "alfa"));
+    assert!(!mark_card_stale(dir, "alfa"));
+    assert!(!mark_card_stale(dir, "yok"));
+    let card: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("steward/cards/alfa.json")).unwrap()).unwrap();
+    assert_eq!(card["stale"], true);
+    assert_eq!(card["summary"], "s");
+    // ho_pending: var olan anahtarlar korunur
+    assert!(note_ho_pending(dir, "default", "alfa20261215", 42.0));
+    let st: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("steward/state.json")).unwrap()).unwrap();
+    assert_eq!(st["ho_pending"], json!({"old": 1.0, "alfa20261215": 42.0}));
+    // real_extra aynı parçaları kancalara bağlar
+    let mut x = real_extra(RealExtraParts {
+        dir: dir.to_path_buf(),
+        sid: "default".into(),
+        clock: Arc::new(|| 99.0),
+        act_handover: Box::new(|_, _| json!({"ok": true})),
+        brain_start_fresh: Box::new(|| json!({"ok": true})),
+        sleeper: Box::new(|_| {}),
+    });
+    assert!((x.has_periodic_label)("alfa"));
+    (x.note_ho_pending)("zeta1");
+    let st: Value = serde_json::from_str(&std::fs::read_to_string(dir.join("steward/state.json")).unwrap()).unwrap();
+    assert_eq!(st["ho_pending"]["zeta1"], 99.0);
+}
