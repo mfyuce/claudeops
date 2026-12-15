@@ -114,6 +114,7 @@ fn rust_parse_agrees_with_python_argparse() {
             Route::SelfCmd
             | Route::List(_)
             | Route::Simple(_)
+            | Route::McpSteward(_)
             | Route::ChatMirror(_)
             | Route::Watch(_) => {
                 unreachable!()
