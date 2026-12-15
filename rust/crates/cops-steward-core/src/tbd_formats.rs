@@ -16,6 +16,10 @@
 //!   4. dosyanın başka yerinde bu maddeyi anıp kapatan satır (`CEVAP #7`, `Q21 KAPANDI`) -> kapalı;
 //!   5. aynı kimlik birden çok yerde geçiyorsa (soru + cevap kaydı) herhangi biri kapalıysa kapalı.
 //!
+//! G8h: iki yeni biçim: tablo satırı (`| 8 | konu | .. |`, kimlik `|8` ya da `|~<özet>`; başlık/ayırıcı satırı hariç, tek satır) ve kimliksiz
+//! `Soru: ..` bloğu (kimlik `~soru-<özet>`). Kimlikli başlık maddesinin İÇİNDE sayılmazlar (seçenek tablosu/gövdedeki `Soru:` üst maddenindir);
+//! `Item::shape` ile ayırt edilir. Eski biçimlerin sonucu DEĞİŞMEZ (kuru koşuda eski açık-soru kümesi birebir aynı).
+//!
 //! Açık maddenin SORU olması için bir işaret aranır ([`Ask`]): `Öneri/Seçenek` (güçlü), `?` (zayıf), ya da açık bölüm altında olmak
 //! (bölüm). Hiçbiri yoksa madde açık ama soru DEĞİL (`Item::ask == None`, [`open_questions`] almaz).
 #![allow(clippy::expect_used)] // sabit desenler: birim testleri derlemeyi sınar
@@ -46,6 +50,12 @@ static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(#{1,4})\s+(\S.
 static LIST_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[-*]\s+)?(?:\[[ xX]\]\s+)?").expect("prefix"));
 /// Numarasız kalın soru maddesi: `- **Kota 95 mi 80 mi?** ...`.
 static BOLD_Q: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\*\*([^*]{6,200}\?)[^*]{0,40}\*\*").expect("boldq"));
+/// Kimliksiz `Soru:` bloğu: `Soru: ..`, `- **Soru:** ..`, `**Soru:** ..` (G8h).
+static SORU_BLOCK: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\*{0,2}Soru\*{0,2}\s*[:—]\s*(?:\*{1,2}\s*)?(\S.*)$").expect("soru"));
+/// Tablo ayırıcı satırı `|---|:--:|`.
+static TABLE_SEP: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\|\s*:?-{2,}").expect("tsep"));
+/// Tablo satırının ilk hücresi: düz numara / `Q3` / `TBD#4` / `#4` (G8h).
+static ROW_ID: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:\*\*)?(?:TBD[ -]?#?|#|Q)?(\d{1,6}[a-z]?)(?:\*\*)?$").expect("rowid"));
 /// Kimlik belirteci (başlık metni ya da liste satırı, `**` soyulmuş): (ref, kalan).
 static ID_TBD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:TBD[ -]?#?|#)(\d{1,9}[a-z]?)\b").expect("tbd"));
 static ID_Q: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Q(\d{1,9}[a-z]?)\b").expect("q"));
@@ -65,6 +75,17 @@ pub enum Ask {
     Section,
 }
 
+/// Maddenin biçimi: eski (kimlikli başlık/liste) ile G8h'nin yeni biçimleri. Tüketici yeni biçimleri ayrı süzebilir.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Shape {
+    /// Kimlikli başlık/liste/paragraf (G8g).
+    Id,
+    /// Tablo satırı `| 2 | ... |` (G8h); soru türü en çok `Weak`.
+    TableRow,
+    /// Kimliksiz `Soru:` bloğu (G8h); soru türü en çok `Weak`.
+    SoruBlock,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
     /// Kimlik ailesiyle: `Q47`, `TBD#7`, `12`, `Vs-22`.
@@ -82,6 +103,7 @@ pub struct Item {
     pub why: &'static str,
     /// `None` = açık ama soru değil (ya da kapalı).
     pub ask: Option<Ask>,
+    pub shape: Shape,
 }
 
 #[derive(Clone)]
@@ -89,6 +111,7 @@ struct Start {
     id: String,
     /// Başlık düzeyi (liste/paragraf = 0).
     level: usize,
+    shape: Shape,
 }
 
 fn strip_bold(s: &str) -> &str {
@@ -121,7 +144,7 @@ fn start_of(line: &str) -> Option<Start> {
             return None;
         }
         let text = strip_bold(&c[2]);
-        return id_of(text, true).map(|id| Start { id, level });
+        return id_of(text, true).map(|id| Start { id, level, shape: Shape::Id });
     }
     if line.starts_with([' ', '\t']) {
         return None;
@@ -143,17 +166,52 @@ fn start_of(line: &str) -> Option<Start> {
         if line.starts_with(['-', '*']) {
             if let Some(c) = BOLD_Q.captures(&rest) {
                 let slug: String = c[1].chars().filter(|ch| ch.is_alphanumeric()).take(40).collect::<String>().to_lowercase();
-                return Some(Start { id: format!("~{slug}"), level: 0 });
+                return Some(Start { id: format!("~{slug}"), level: 0, shape: Shape::Id });
             }
         }
         return None;
     };
-    Some(Start { id, level: 0 })
+    Some(Start { id, level: 0, shape: Shape::Id })
+}
+
+fn slug(t: &str) -> String {
+    t.chars().filter(|ch| ch.is_alphanumeric()).take(40).collect::<String>().to_lowercase()
+}
+
+/// G8h: tablo satırı ya da kimliksiz `Soru:` bloğu. `prev`/`next` tablo başlık satırını elemek içindir.
+fn start_new(line: &str, next: Option<&str>) -> Option<Start> {
+    if line.starts_with('|') {
+        if TABLE_SEP.is_match(line) || next.is_some_and(|n| TABLE_SEP.is_match(n)) {
+            return None; // ayırıcı ve başlık satırı
+        }
+        let cells: Vec<&str> = line.trim().trim_matches('|').split('|').map(str::trim).collect();
+        if cells.len() < 2 {
+            return None;
+        }
+        let first = cells[0];
+        let id = match ROW_ID.captures(first) {
+            Some(c) => format!("|{}", &c[1]),
+            None => format!("|~{}", slug(&cells[..2.min(cells.len())].join(" "))),
+        };
+        if id == "|~" {
+            return None;
+        }
+        return Some(Start { id, level: 0, shape: Shape::TableRow });
+    }
+    if line.starts_with([' ', '\t']) {
+        return None;
+    }
+    let rest = LIST_PREFIX.replace(line, "");
+    let c = SORU_BLOCK.captures(&rest)?;
+    let id = format!("~soru-{}", slug(&c[1]));
+    Some(Start { id, level: 0, shape: Shape::SoruBlock })
 }
 
 /// Kimlik ailesi: `Q`, `TBD`, düz numara, harf+numara (kardeş maddeyi başka aileden iç içe maddeden ayırır).
 fn family(id: &str) -> u8 {
-    if id.starts_with('Q') {
+    if id.starts_with('|') || id.starts_with("~soru-") {
+        5
+    } else if id.starts_with('Q') {
         1
     } else if id.starts_with("TBD#") {
         2
@@ -198,14 +256,19 @@ fn blocks(lines: &[&str]) -> Vec<Block> {
     let mut i = 0;
     while i < lines.len() {
         let line = lines[i];
-        if let Some(st) = start_of(line) {
+        let new_shape = if start_of(line).is_none() { start_new(line, lines.get(i + 1).copied()) } else { None };
+        // G8h biçimleri kimlikli başlık maddesinin İÇİNDE sayılmaz: tablo satırı seçenek, `Soru:` üst maddenin gövdesidir
+        let new_shape = new_shape.filter(|_| i >= enclosing_end);
+        if let Some(st) = start_of(line).or(new_shape) {
             // başlık maddesinin içindeki düz numaralı (kalın yazısız) satırlar sıradan sayımdır, madde değil
             if st.level == 0 && i < enclosing_end && id_is_num(&st.id) && !line.contains("**") {
                 i += 1;
                 continue;
             }
             let mut j = i + 1;
-            if st.level > 0 {
+            if st.shape == Shape::TableRow {
+                // tek satır
+            } else if st.level > 0 {
                 while j < lines.len() {
                     if HEADING.captures(lines[j]).is_some_and(|c| c[1].len() <= st.level) {
                         break;
@@ -222,7 +285,7 @@ fn blocks(lines: &[&str]) -> Vec<Block> {
                 // liste/paragraf: girintili satırlar; boş satırdan sonra girintisiz metin bitirir; sonraki madde/başlık bitirir
                 while j < lines.len() {
                     let l = lines[j];
-                    if HEADING.is_match(l) || start_of(l).is_some() {
+                    if HEADING.is_match(l) || start_of(l).is_some() || (st.shape == Shape::SoruBlock && start_new(l, None).is_some()) {
                         break;
                     }
                     if l.trim().is_empty() {
@@ -273,7 +336,7 @@ pub fn parse(text: &str) -> Vec<Item> {
         let body = own.join("\n").trim_end().to_string();
         let head = lines[b.first];
         let (closed, why) = judge(&lines, b, &body, head);
-        let ask = if closed { None } else { ask_of(&body, &b.section) };
+        let ask = if closed { None } else { ask_of(&body, &b.section, b.start.shape) };
         let item = Item {
             id: b.start.id.clone(),
             title: head.trim().chars().take(160).collect(),
@@ -283,6 +346,7 @@ pub fn parse(text: &str) -> Vec<Item> {
             closed,
             why,
             ask,
+            shape: b.start.shape,
         };
         match by_id.get_mut(&item.id) {
             None => {
@@ -318,6 +382,9 @@ fn judge(lines: &[&str], b: &Block, body: &str, head: &str) -> (bool, &'static s
     if CLOSED_SEC.is_match(&b.section) && !OPEN_SEC.is_match(&b.section) {
         return (true, "kapalı bölüm");
     }
+    if b.start.shape != Shape::Id {
+        return (false, "kapanış yok");
+    }
     let rx = mentions(&b.start.id);
     for (k, ln) in lines.iter().enumerate() {
         if (b.first..b.end).contains(&k) {
@@ -330,7 +397,11 @@ fn judge(lines: &[&str], b: &Block, body: &str, head: &str) -> (bool, &'static s
     (false, "kapanış yok")
 }
 
-fn ask_of(body: &str, section: &str) -> Option<Ask> {
+fn ask_of(body: &str, section: &str, shape: Shape) -> Option<Ask> {
+    // G8h: yeni biçimlerde işaret yoksa tablo satırı `?` ister, `Soru:` bloğu kendiliğinden soru sayılır (en az `Weak`)
+    if shape != Shape::Id && !ASK_STRONG.is_match(body) {
+        return (shape == Shape::SoruBlock || body.contains('?')).then_some(Ask::Weak);
+    }
     if ASK_STRONG.is_match(body) {
         Some(Ask::Strong)
     } else if body.contains('?') {
@@ -441,6 +512,27 @@ mod tests {
         let t = "## CEVAPLAR (sahip)\n## #276 Bilet? Öneri: a\n## 74. Soru mu? — YENİ\nÖneri: b\n75. **Longhorn yedek?** Öneri: c\n";
         let ids: Vec<String> = open_questions(t).into_iter().map(|i| i.id).collect();
         assert_eq!(ids, ["TBD#276", "74", "75"]);
+    }
+
+    #[test]
+    fn table_rows_and_idless_soru_blocks() {
+        let t = "| # | Konu | Not |\n|---|---|---|\n| 8 | JWT nerede saklansın? | açık |\n| 9 | Eski konu? | KAPANDI |\n| 10 | bilgi satırı | yok |\n\nSoru: Reader deploy edilsin mi?\nÖneri: evet\n\n- **Soru:** x mi yoksa y mi?\n";
+        let o = open_questions(t);
+        assert_eq!(o.len(), 3, "{o:?}");
+        assert!(o.iter().all(|i| i.shape != Shape::Id), "{o:?}");
+        assert_eq!(o[0].id, "|8");
+        assert_eq!(o[0].ask, Some(Ask::Weak)); // yalnız `?`
+        assert!(o[1].body.contains("Öneri"));
+        assert_eq!(o[1].ask, Some(Ask::Strong));
+        assert_eq!(o[2].ask, Some(Ask::Weak)); // `Soru:` işaretsiz = en az Weak
+    }
+
+    #[test]
+    fn new_shapes_do_not_steal_from_heading_items() {
+        let t = "## TBD#5 Konu\nSoru: A mı B mi?\nÖneri: A\n| 1 | seçenek a? | x |\n";
+        let p = parse(t);
+        assert_eq!(ids(&p), ["TBD#5"]);
+        assert_eq!(p[0].ask, Some(Ask::Strong));
     }
 
     #[test]
