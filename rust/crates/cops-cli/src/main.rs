@@ -417,6 +417,13 @@ fn main() {
         },
         Route::SelfCmd => exit(run_self()),
         Route::ChatMirror(remote) => exit(run_chat_mirror(remote)),
+        Route::McpSteward(m) => match Roots::from_env()
+            .ok()
+            .and_then(|r| cops_cli::mcp_steward_cmd::run(&m, &r))
+        {
+            Some(code) => exit(code),
+            None => run_delegate(&args),
+        },
         Route::Simple(c) => match run_simple(&c) {
             Some(code) => exit(code),
             None => run_delegate(&args),
