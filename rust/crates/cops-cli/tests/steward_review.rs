@@ -168,13 +168,7 @@ fn review_pre_send_and_delegated() {
     );
     let f = fake_with(r#"{"ok": true}"#);
     for args in [
-        &["review"][..],
-        &["review", "status"],
-        &["review", "history"],
-        &["review", "findings"],
-        &["review", "models"],
-        &["review", "lenses"],
-        &["review", "usage"],
+        &["review", "usage"][..],
         &["review", "window", "5"],
         &["review", "pool", "add"],
         &["review", "pool", "zz", "p"],
@@ -198,4 +192,78 @@ fn review_pre_send_and_delegated() {
         assert_eq!(o.status.code(), Some(125), "{args:?}");
         assert!(f.take().is_empty(), "{args:?}: istek gitmemeliydi");
     }
+}
+
+fn now() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64()
+}
+
+#[test]
+fn review_read_parity() {
+    let sb = Sandbox::new();
+    setup(&sb);
+    let at = now() - 3.0 * 86400.0 - 5000.0;
+    let at2 = now() - 7500.0;
+    let history = format!(
+        r#"{{"ok": true, "runs": [
+          {{"at": {at}, "status": "done", "seconds": 42.4, "pair": "evren/glm", "file": "r/a.md"}},
+          {{"at": {at2}, "status": "limit_reached", "seconds": 61, "pair": "agy/x", "file": ""}},
+          {{"at": 0, "status": "failed", "seconds": null, "pair": null}},
+          {{"status": "x", "seconds": 90.5, "pair": "p", "file": "f"}},
+          {{"at": {at2}, "status": "y", "seconds": -3, "pair": "q"}},
+          {{"at": {at2}, "status": "z", "seconds": 2.5, "pair": "r"}}]}}"#
+    );
+    let history: &'static str = Box::leak(history.into_boxed_str());
+    let replies: &[&'static str] = &[
+        history,
+        r#"{"ok": true, "runs": []}"#,
+        r#"{"ok": true}"#,
+        r#"{"ok": false, "error": "yok ş"}"#,
+        r#"{"ok": true, "lenses": ["dry", "ş-x", "uzun-mercek-adi-cok"], "extension": {"lenses": ["ş-x"], "status": "ok", "detail": "v1 ş"}}"#,
+        r#"{"ok": true, "lenses": ["dry"], "extension": {"status": "yok"}}"#,
+        r#"{"ok": true, "lenses": [], "extension": null}"#,
+        r#"{"ok": true, "lenses": ["a"], "extension": {"detail": "d"}}"#,
+        r#"{"ok": true, "models": [
+            {"target": "evren/glm-4.6", "ok": 3, "runs": 4, "rate": 0.75, "candidate": false},
+            {"target": "agy/ş", "ok": 0, "runs": 5, "rate": 0.005, "candidate": true},
+            {"target": "x", "ok": 1, "runs": 8, "rate": 0.125},
+            {"target": "y", "ok": 1, "runs": 2, "rate": 1}], "excluded": ["a/b", "c/d"]}"#,
+        r#"{"ok": true, "models": [], "excluded": []}"#,
+        r#"{"ok": true, "findings": [
+            {"severity": "P1", "state": "new", "project": "kitap", "ref": "R1", "where": "a.py:3", "title": "Başlık ş"},
+            {"severity": "P2", "state": "verified", "project": "uzun-proje-adi-x", "ref": 7, "where": null, "title": "t"}]}"#,
+        r#"{"ok": true, "findings": []}"#,
+        r#"{"ok": true, "enabled": true, "targets": [1, 2, 3], "running": ["a/b", "c/d"],
+            "slots": {"evren": {"slots": 2, "running": ["x"]}, "agy": {"slots": 0}, "ş": {"slots": 3}},
+            "pool": [
+              {"project": "kitap", "source": "manual", "enabled": true, "complete": true, "pairs": {}},
+              {"project": "ş-proje", "source": "auto", "enabled": false, "pairs": {"a": {"status": "done"}, "b": {"status": "x"}, "c": 5}},
+              {"project": "p3", "source": "m", "pairs": null}]}"#,
+        r#"{"ok": true, "enabled": false, "targets": [], "running": [], "slots": {}, "pool": []}"#,
+        r#"{"ok": true, "enabled": 0}"#,
+    ];
+    for reply in replies {
+        let f = fake_with(reply);
+        for (pre, post) in [
+            (&[][..], &[][..]),
+            (&[], &["status"][..]),
+            (&[], &["history"]),
+            (&[], &["lenses"]),
+            (&[], &["models"]),
+            (&[], &["findings"]),
+            (&[], &["findings", "--project", "ş p", "--state", "new"]),
+            (&[], &["findings", "--state", "verified"]),
+            (&["-s", "iso"], &["status"]),
+            (&["-s", "iso"], &["findings", "--project", "k"]),
+        ] {
+            check(&sb, &f, pre, post, 1, &format!("{pre:?} {post:?} {reply}"));
+        }
+    }
+    // HTTP hatası: okuyucu hata metnini Python gibi basar
+    let f = Fake::new();
+    f.set(|_, _| http(500, b"patladi"));
+    check(&sb, &f, &[], &["status"], 1, "http 500");
 }
