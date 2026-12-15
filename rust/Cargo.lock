@@ -741,6 +741,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-review-wire"
+version = "0.1.0"
+dependencies = [
+ "cops-providers",
+ "cops-review-core",
+ "cops-review-run",
+ "cops-state",
+ "cops-steward-core",
+ "cops-steward-engine",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-state"
 version = "0.1.0"
 dependencies = [
@@ -834,6 +848,7 @@ dependencies = [
  "cops-progress",
  "cops-providers",
  "cops-proxy",
+ "cops-review-run",
  "cops-state",
  "cops-tmux",
  "libc",
