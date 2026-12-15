@@ -97,6 +97,27 @@ impl WireCore {
         f(&p)
     }
 
+    /// `Live` (transkript okuyucu): ayar + yollar + gerçek yoklayıcı + şimdiki zaman (yerel dilim).
+    pub(crate) fn with_live<R>(&self, f: impl FnOnce(&cops_providers::Live<'_>) -> R) -> R {
+        let settings = self.settings();
+        let probe = self.rt.probe();
+        let live = cops_providers::Live {
+            settings: &settings,
+            paths: self.rt.paths(),
+            probe: &probe,
+            clock: cops_providers::bg_work::Clock {
+                now: crate::tickhost::wall_now(),
+                zone: cops_providers::bg_work::Zone::Local,
+            },
+        };
+        f(&live)
+    }
+
+    /// `HOME` (`Paths.home`).
+    pub fn home(&self) -> &str {
+        &self.rt.paths().home
+    }
+
     /// `AgyProvider().model_choices()`: TTL'li, çekim arka planda (soğukta boş); hata = boş.
     pub fn agy_models(&self) -> Vec<String> {
         let empty = ModelCatalog::default();

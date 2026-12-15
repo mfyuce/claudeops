@@ -43,6 +43,7 @@ pub struct Clock {
 }
 
 mod export;
+pub use export::{export_findings_local, AutoRules};
 mod transfer;
 
 use crate::lists::{records, IDEA};

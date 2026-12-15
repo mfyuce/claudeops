@@ -211,6 +211,40 @@ fn claude_last_role(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Py> {
     }
 }
 
+/// Tavan: bu kadar baytı aşan sondan-okuma bırakılır (`None` = bilinmiyor; kapalı yön).
+const TAIL_MAX_BYTES: u64 = 256 * 1024 * 1024;
+
+/// claude'un SON asistan yanıtının metni, dosya SONUNDAN ([`claude_last_role`] penceresi: baştan ayrıştırma yok). `claude_last` ile aynı
+/// seçim (yan zincir olmayan en yeni `assistant` satırı). Pencerede yoksa dört katına çıkar; dosya hiç asistan satırı içermiyorsa "".
+fn claude_last_answer_tail(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<String> {
+    let mut window = TAIL_BYTES;
+    loop {
+        let data = tail(window)?;
+        let whole = (data.len() as u64) < window;
+        let rows: &[u8] = if whole {
+            &data
+        } else {
+            data.iter()
+                .position(|b| matches!(b, b'\n' | b'\r'))
+                .map_or(&[], |i| &data[i + 1..])
+        };
+        if let Some(r) = raw_lines(rows)
+            .rev()
+            .filter_map(object_line)
+            .find(|r| kind(r) == Some("assistant") && !flag(r, "isSidechain"))
+        {
+            return Some(claude_text(claude_content(&r)));
+        }
+        if whole {
+            return Some(String::new());
+        }
+        if window >= TAIL_MAX_BYTES {
+            return None;
+        }
+        window = window.saturating_mul(4);
+    }
+}
+
 fn claude_history(data: &[u8]) -> Vec<ChatTurn> {
     let mut out = Vec::new();
     for row in raw_lines(data).filter_map(object_line) {
@@ -506,6 +540,16 @@ impl Live<'_> {
         }
     }
 
+    /// Son asistan yanıtı metni (`last_exchange().assistant`), claude'da transkript SONDAN okunur (dev dosyada baştan ayrıştırma yok);
+    /// diğer CLI'larda `last_exchange`. None = desteklenmiyor/okunamıyor.
+    pub fn last_assistant_text(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<String> {
+        if cli == Cli::Claude {
+            let path = self.jsonl_path_for(cwd, sid)?;
+            return claude_last_answer_tail(|n| self.probe.read_tail(&path, n));
+        }
+        self.last_exchange(cli, cwd, sid).map(|e| e.assistant.py_str())
+    }
+
     /// Kronolojik olarak son satırın rolü (takılma tespiti); None = bilinmiyor. claude/codex'te son satır okunamıyorsa,
     /// ucli'de yarım yazılmışsa da bilinmiyor: öncekine bakıp oturum yeniden açılmaz.
     pub fn last_message_role(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<Py> {
@@ -785,6 +829,31 @@ mod tests {
 #[cfg(test)]
 mod tail_tests {
     use super::*;
+
+    #[test]
+    fn last_answer_from_tail_matches_claude_last_and_grows_window() {
+        let a = r#"{"type":"assistant","message":{"content":"ilk"}}"#;
+        let side = r#"{"type":"assistant","isSidechain":true,"message":{"content":"yan"}}"#;
+        let u = r#"{"type":"user","message":{"content":"x"}}"#;
+        let pad = format!(r#"{{"type":"user","message":{{"content":"{}"}}}}"#, "z".repeat(300_000));
+        let file = format!("{a}\n{pad}\n{side}\n{u}\n");
+        let asked = std::cell::RefCell::new(Vec::new());
+        let got = claude_last_answer_tail(|n| {
+            asked.borrow_mut().push(n);
+            let b = file.as_bytes();
+            let n = usize::try_from(n).unwrap_or(usize::MAX).min(b.len());
+            Some(b[b.len() - n..].to_vec())
+        });
+        // yan zincir ve kullanıcı satırları atlanır; ilk pencerede (256 KiB) asistan yok -> pencere büyür
+        assert_eq!(got.as_deref(), Some("ilk"));
+        assert!(asked.borrow().len() >= 2, "{:?}", asked.borrow());
+        assert_eq!(claude_last(file.as_bytes()).assistant.py_str(), "ilk");
+        // hiç asistan yok -> ""
+        assert_eq!(claude_last_answer_tail(|_| Some(u.as_bytes().to_vec())).as_deref(), Some(""));
+        // okunamayan -> None
+        assert_eq!(claude_last_answer_tail(|_| None), None);
+    }
+
     use std::cell::RefCell;
 
     const USER: &str = r#"{"type":"user","message":{"content":"yap"}}"#;

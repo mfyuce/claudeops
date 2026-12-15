@@ -467,6 +467,7 @@ dependencies = [
  "cops-procscan",
  "cops-proxy",
  "cops-review-core",
+ "cops-review-run",
  "cops-state",
  "indexmap",
  "libc",
@@ -741,7 +742,9 @@ dependencies = [
 name = "cops-review-wire"
 version = "0.1.0"
 dependencies = [
+ "cops-ep-steward",
  "cops-hosts",
+ "cops-procscan",
  "cops-providers",
  "cops-review-core",
  "cops-review-run",

@@ -11,6 +11,8 @@ use crate::{StewardOwnership, StewardQuestions, WireCore, WireSettings, WireTick
 use cops_review_core::store::{ReviewPaths, ReviewStore};
 use cops_review_core::targets::ReviewConfig;
 use cops_review_run::slots::SlotTable;
+use crate::verdict::WireVerdictReader;
+use cops_ep_steward::post::{export_findings_local, AutoRules};
 use cops_steward_engine::ntfy;
 use cops_review_run::env::{RealPaths, RealReviewEnv, ReviewSettings};
 use cops_review_run::front::{ExportOutcome, ReviewFront};
@@ -118,6 +120,10 @@ struct WireSideHost {
     sender: NtfySender,
     verdicts: Option<Arc<dyn VerdictReader>>,
     local_export: Option<LocalExport>,
+    /// Gerçek yerel dışa aktarım için (kanca yoksa): durum belgeleri (dual/db uyumlu), reviewer kimliği, süreç taraması.
+    docs: Arc<StateDocs>,
+    sid: String,
+    scan: cops_procscan::Config,
 }
 
 /// Yerel dışa aktarım kancası (`web_review.export_findings`, `by="auto"` dahil): `(proje, dosya, now, by, durumlar)`.
@@ -159,7 +165,9 @@ impl SideHost for WireSideHost {
         Ok(r.ownership_index(&s)?.hosts.into_keys().collect())
     }
 
-    /// Yerel `export_findings`: kanca kurulmamışsa `Err` (tick her seferinde günlüğe yazar, dışa aktarmaz; elle `review/export` çalışır).
+    /// Yerel `export_findings(cfg, project, fname, now, by=, states=)`: kanca kuruluysa o; yoksa `cops-ep-steward` dışa aktarımı
+    /// (`by="auto"` kuralları `side::export_sensitive`/`body_sensitive`). Python'a bırakılması gereken her belirsizlik (proje klasörü
+    /// çözülemedi, maskeleme Python ile kanıtlanamadı) `Err` olur: tick `review_auto_export_failed` yazar, hiçbir şey yazılmaz.
     fn export_local(
         &self,
         project: &str,
@@ -168,10 +176,29 @@ impl SideHost for WireSideHost {
         by: &str,
         states: &[&str],
     ) -> Result<Json, String> {
-        match &self.local_export {
-            Some(f) => f(project, fname, now, by, states),
-            None => Err("local export not wired in cops-review-wire (use review/export)".into()),
+        if let Some(f) = &self.local_export {
+            return f(project, fname, now, by, states);
         }
+        let mut clock =
+            cops_ep_steward::posthook::clock_now().ok_or("clock unavailable".to_string())?;
+        clock.now = now;
+        clock.stamp = cops_state::pytime::local_isoformat_seconds(now).ok_or("bad time".to_string())?;
+        let rules = AutoRules {
+            export_sensitive: &|m: &cops_state::json::Map| side::export_sensitive(m),
+            body_sensitive: &|m: &cops_state::json::Map| side::body_sensitive(m),
+        };
+        export_findings_local(
+            &self.docs,
+            &clock,
+            &self.sid,
+            Some(&self.scan),
+            project,
+            fname,
+            states,
+            by,
+            Some(&rules),
+        )
+        .ok_or_else(|| "export deferred (project folder unresolved or redaction not provable)".to_string())
     }
 
     fn mask_chat(&self, text: &str) -> Option<String> {
@@ -327,8 +354,17 @@ impl WireHttpHost {
                 dir: dir.clone(),
                 exec: RealExec::from_process_env(),
                 sender: self.sender.clone(),
-                verdicts: self.verdicts.clone(),
+                verdicts: self
+                    .verdicts
+                    .clone()
+                    .or_else(|| Some(Arc::new(WireVerdictReader::new(self.core.clone())))),
                 local_export: self.local_export.clone(),
+                docs: self.docs.clone(),
+                sid: sid.to_string(),
+                scan: cops_procscan::Config::for_dirs(
+                    std::path::Path::new(&self.paths.home),
+                    &dir,
+                ),
             }),
         ));
         let mut th = WireTickHost::new(self.core.clone(), ops.clone(), sid);
@@ -648,6 +684,7 @@ fn _assert_sync() {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use cops_state::{Backend, StateDir};
     use std::sync::Mutex;
 
     fn side(dir: &std::path::Path, sent: Arc<Mutex<Vec<ntfy::Post>>>, ok: bool) -> WireSideHost {
@@ -660,6 +697,9 @@ mod tests {
             }),
             verdicts: None,
             local_export: None,
+            docs: Arc::new(StateDocs::isolated(StateDir::at(dir), Some(Backend::Files), "")),
+            sid: "rev".into(),
+            scan: cops_procscan::Config::for_dirs(dir, dir),
         }
     }
 
@@ -693,7 +733,9 @@ mod tests {
         let d = tempfile::tempdir().unwrap();
         let mut h = side(d.path(), Arc::default(), true);
         assert!(h.verdict_reader().is_none());
-        assert!(h.export_local("p", "TODO.md", 1.0, "auto", &["approved"]).is_err());
+        // gerçek yol (kanca yok): bilinmeyen proje klasörü = Python gibi `ok:false`, diske yazmaz
+        let r = h.export_local("p", "TODO.md", 1.0, "auto", &["approved"]).unwrap();
+        assert_eq!(r.get("ok").and_then(Json::as_bool), Some(false), "{r:?}");
         h.local_export = Some(Arc::new(|p, f, _n, by, st| {
             Ok(Json::parse(&format!(r#"{{"p":"{p}","f":"{f}","by":"{by}","n":{}}}"#, st.len())).unwrap())
         }));
@@ -707,5 +749,77 @@ mod tests {
         }
         h.verdicts = Some(Arc::new(V));
         assert_eq!(h.verdict_reader().unwrap().read("p"), Some(("p20261215".into(), "STEWARD-REVIEW-VERDICT".into())));
+    }
+
+    fn git(dir: &std::path::Path, args: &[&str]) {
+        let o = std::process::Command::new("git")
+            .arg("-C").arg(dir)
+            .args(["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", "-c", "init.defaultBranch=main"])
+            .args(args)
+            .env_clear()
+            .env("PATH", std::env::var_os("PATH").unwrap_or_default())
+            .env("HOME", dir)
+            .env("GIT_CONFIG_NOSYSTEM", "1")
+            .env("GIT_COMMITTER_DATE", "2023-01-01T00:00:00Z")
+            .env("GIT_AUTHOR_DATE", "2023-01-01T00:00:00Z")
+            .output().unwrap();
+        assert!(o.status.success(), "{}", String::from_utf8_lossy(&o.stderr));
+    }
+
+    /// GERÇEK yerel dışa aktarım (kanca yok), YALNIZ geçici dizinde: otomatik yazımda gizli DEĞER atlanır, gövdede gizli desen
+    /// gövdeyi çıkarır, `exported_by=auto`; ikinci çağrı çift yazmaz.
+    #[test]
+    fn real_auto_export_in_temp_dir_skips_secrets_and_strips_body() {
+        let d = tempfile::tempdir().unwrap();
+        let root = d.path();
+        let proj = root.join("proj/loc");
+        std::fs::create_dir_all(&proj).unwrap();
+        std::fs::write(proj.join("a.py"), "def alpha():\n    pass\n").unwrap();
+        git(&proj, &["init", "-q"]);
+        git(&proj, &["add", "-A"]);
+        git(&proj, &["commit", "-q", "-m", "x"]);
+        let w = |rel: &str, body: &str| {
+            let p = root.join(rel);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(p, body).unwrap();
+        };
+        w("settings.json", r#"{"stewards": {"rev": {"role": "reviewer"}}}"#);
+        w("steward/projects.json", "{}");
+        w(
+            "instances.json",
+            &format!(r#"{{"version":1,"instances":{{"loc":{{"cwd":"{}"}}}}}}"#, proj.display()),
+        );
+        let rf = root.join("steward/stewards/rev/reviews/loc/ucli/m1/20261201_000000.md");
+        w("steward/stewards/rev/reviews/loc/ucli/m1/20261201_000000.md", "# rapor\n");
+        let row = |title: &str, body: &str| {
+            format!(
+                r#"{{"project":"loc","state":"approved","severity":"high","where":"a.py:1","title":"{title}","body":"{body}","review_file":"{}"}}"#,
+                rf.display()
+            )
+        };
+        w(
+            "steward/stewards/rev/findings.json",
+            &format!(
+                r#"{{"F1":{},"F2":{},"F3":{}}}"#,
+                row("`alpha` temiz", "token password: hunter2hunter2xyz burada"),
+                row("`alpha` config password=hunter2hunter2xyz sizdi", "b"),
+                row("`alpha` ucuncu", "duz govde")
+            ),
+        );
+        let h = side(d.path(), Arc::default(), true);
+        let r = h.export_local("loc", "TODO.md", 1_800_000_000.0, "auto", &["approved"]).unwrap();
+        assert_eq!(r.get("ok").and_then(Json::as_bool), Some(true), "{r:?}");
+        let todo = std::fs::read_to_string(proj.join("TODO.md")).unwrap();
+        assert!(todo.contains("`alpha` temiz") && todo.contains("`alpha` ucuncu"), "{todo}");
+        assert!(!todo.contains("hunter2"), "gizli deger yazildi: {todo}");
+        assert!(!todo.contains("burada"), "gizli gövde yazildi: {todo}");
+        let f: serde_json::Value =
+            serde_json::from_str(&std::fs::read_to_string(root.join("steward/stewards/rev/findings.json")).unwrap()).unwrap();
+        assert_eq!(f["F1"]["state"], "exported");
+        assert_eq!(f["F1"]["exported_by"], "auto");
+        assert_eq!(f["F2"]["state"], "approved", "gizli degerli bulgu atlanmali");
+        // ikinci çağrı: yalnız F2 kaldı ve o hâlâ atlanır
+        let r2 = h.export_local("loc", "TODO.md", 1_800_000_001.0, "auto", &["approved"]).unwrap();
+        assert_eq!(r2.get("ok").and_then(Json::as_bool), Some(false), "{r2:?}");
     }
 }

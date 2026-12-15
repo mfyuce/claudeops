@@ -143,3 +143,14 @@ fn slot_table_is_shared_across_identities() {
     // aynı kimlikte önbellekli
     assert!(Arc::ptr_eq(&a, &host.runner("rev").unwrap()));
 }
+
+/// `verdict_reader` kapalı yön: sahipsiz proje, uzak proje ve çalışan oturumu olmayan proje `None` (gerçek `/proc` taraması, yalnız okur).
+#[test]
+fn verdict_reader_defaults_to_none_without_a_unique_local_session() {
+    use cops_review_run::side::VerdictReader;
+    let (w, _h, _f) = front();
+    let r = cops_review_wire::WireVerdictReader::new(w.core.clone());
+    assert_eq!(r.read("nobody-owns-this"), None);
+    assert_eq!(r.read("rem"), None); // uzak (host ulak)
+    assert_eq!(r.read("loc"), None); // yerel ama çalışan oturumu yok
+}

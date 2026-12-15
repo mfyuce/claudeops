@@ -10,7 +10,7 @@
 //! Python eskimiş-bulgu kaydını hedef dosyalardan ÖNCE ayrı yazar; son durum aynıdır, burada bulgu durumu hedef dosyadan SONRA
 //! yazıldığı için araya giren bir hata bulguyu dosya yokken `exported` bırakamaz (yeniden denemede dosyada olan bulgu zaten
 //! `already` sayılır).
-use super::{brain, s, Cx};
+use super::{brain, s, Clock, Cx};
 use crate::digests::redaction_matches_python;
 use crate::exportio::{self, strs, WritePath};
 use crate::projdir::{live_fleet, live_scan, project_cwd, LiveCwd};
@@ -19,7 +19,7 @@ use cops_ep_state::badge::valid_name;
 use cops_review_core::export as rx;
 use cops_review_core::py;
 use cops_review_core::redact::redact_secrets;
-use cops_state::{pycompat, Json, Map};
+use cops_state::{pycompat, Json, Map, StateDocs};
 use std::cell::Cell;
 use std::collections::HashSet;
 
@@ -37,8 +37,14 @@ fn keep_verdict_state(rec: &mut Map) {
 }
 
 /// `_redacted_row(r, by="")`: metin alanlarında gizli değer maskelenir. Maskeleme Python ile bire bir kanıtlanamıyorsa `None`.
-fn redacted_row(r: &Map) -> Option<Map> {
+fn redacted_row(r: &Map, auto: Option<&AutoRules>) -> Option<Map> {
     let mut out = r.clone();
+    // `by="auto"` ve gövdede gizli desen varsa GÖVDE çıkarılır (TBD#268 c): yalnız başlık + yer yazılır
+    if let Some(a) = auto {
+        if (a.body_sensitive)(&out) {
+            out.insert("body".into(), Json::from(""));
+        }
+    }
     for k in ["title", "body", "where", "note"] {
         if let Some(Json::Str(t)) = out.get(k) {
             if t.is_empty() {
@@ -60,6 +66,44 @@ fn obj(fields: Vec<(&str, Json)>) -> Json {
         m.insert(k.to_string(), v);
     }
     Json::Object(m)
+}
+
+/// `by="auto"` kuralları (`web_review.export_sensitive` + `steward_advance.body_sensitive`). Bu crate review-run'a bağlı DEĞİL: kurallar
+/// çağıranın (cops-review-wire) verdiği işlevlerdir. `by="auto"` iken kurallar yoksa dışa aktarım YAPILMAZ (`None`, kapalı yön).
+pub struct AutoRules<'a> {
+    /// OTOMATİK dışa aktarımı engelleyen "gizli" bulgu (kayıt, `id` olmadan).
+    pub export_sensitive: &'a dyn Fn(&Map) -> bool,
+    pub body_sensitive: &'a dyn Fn(&Map) -> bool,
+}
+
+/// `web_review.export_findings(cfg, project, fname, by=, states=)` YEREL dal, reviewer kimliği `sid` ile (`only`/`note` yok: otomatik
+/// yol bunları vermez). `None` = Python'a (diskte hiçbir şey değişmedi). `by == "auto"` için `rules` ZORUNLU.
+#[allow(clippy::too_many_arguments)]
+pub fn export_findings_local(
+    docs: &StateDocs,
+    clock: &Clock,
+    sid: &str,
+    scan: Option<&cops_procscan::Config>,
+    project: &str,
+    fname: &str,
+    states: &[&str],
+    by: &str,
+    rules: Option<&AutoRules>,
+) -> Option<Json> {
+    if fname.is_empty() || fname.contains('/') || fname.contains("..") || fname.contains('\0') {
+        return Some(store::error("invalid target file"));
+    }
+    if by == "auto" && rules.is_none() {
+        return None;
+    }
+    let cx = Cx {
+        docs,
+        clock,
+        root: store::root(docs, sid),
+        sid: sid.to_string(),
+        scan,
+    };
+    cx.export_findings(project, fname, states, None, "", by, rules)
 }
 
 /// `kind` -> (dosya, durumlar, `rtodo`/`rtbd` süzgeci: `Some(karar mı)`, not).
@@ -117,10 +161,11 @@ impl Cx<'_> {
             return Some(store::error("kind must be todo, tbd, rtodo or rtbd"));
         };
         let project = pycompat::str_or_empty(data.get("project"));
-        self.export_findings(&project, fname, states, only, note)
+        self.export_findings(&project, fname, states, only, note, "", None)
     }
 
     /// `web_review.export_findings(cfg, project, fname, states=, only=, note=)` (`by=""`, yerel dal).
+    #[allow(clippy::too_many_arguments)]
     fn export_findings(
         &self,
         project: &str,
@@ -128,7 +173,10 @@ impl Cx<'_> {
         states: &[&str],
         only: Option<bool>,
         note: &str,
+        by: &str,
+        rules: Option<&AutoRules>,
     ) -> Option<Json> {
+        let auto = (by == "auto").then_some(rules).flatten();
         let project = pycompat::strip(project).to_string();
         if project.is_empty() || !valid_name(&project) {
             return Some(store::error("invalid project name"));
@@ -177,9 +225,14 @@ impl Cx<'_> {
                     continue;
                 }
             }
+            if let Some(a) = auto {
+                if (a.export_sensitive)(v) {
+                    continue; // otomatik yazımda hassas bulgu atlanır (elle `review export` yazar)
+                }
+            }
             let mut r = v.clone();
             r.insert("id".into(), Json::from(k.as_str()));
-            rows.push(redacted_row(&r)?);
+            rows.push(redacted_row(&r, auto)?);
         }
         if !note.is_empty() {
             for r in &mut rows {
@@ -359,6 +412,9 @@ impl Cx<'_> {
                 rec.insert("state".into(), s("exported"));
                 rec.insert("exported_to".into(), s(&target));
                 rec.insert("exported_at".into(), Json::Float(t));
+                if !by.is_empty() {
+                    rec.insert("exported_by".into(), s(by));
+                }
             }
             written.extend(w);
             plans.push(Plan { target, staged });
@@ -395,16 +451,16 @@ impl Cx<'_> {
                 ("unresolved", strs(&unresolved)),
             ]));
         }
-        self.log(
-            &self.root,
-            "review_export",
-            vec![
-                ("project", s(&project)),
-                ("file", s(fname)),
-                ("written", strs(&written)),
-                ("already", strs(&already)),
-            ],
-        );
+        let mut ev = vec![
+            ("project", s(&project)),
+            ("file", s(fname)),
+            ("written", strs(&written)),
+            ("already", strs(&already)),
+        ];
+        if !by.is_empty() {
+            ev.push(("by", s(by)));
+        }
+        self.log(&self.root, "review_export", ev);
         let targets: Vec<String> = plans.into_iter().map(|p| p.target).collect();
         let mut res = obj(vec![
             ("ok", Json::Bool(true)),
