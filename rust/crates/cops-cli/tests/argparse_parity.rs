@@ -111,7 +111,12 @@ fn rust_parse_agrees_with_python_argparse() {
                     "{c:?}: Python kabul etti ama Rust devretti ({why}): {py}"
                 );
             }
-            Route::SelfCmd | Route::List(_) | Route::Simple(_) | Route::ChatMirror(_) => {
+            Route::SelfCmd
+            | Route::List(_)
+            | Route::Simple(_)
+            | Route::McpSteward(_)
+            | Route::ChatMirror(_)
+            | Route::Watch(_) => {
                 unreachable!()
             }
         }

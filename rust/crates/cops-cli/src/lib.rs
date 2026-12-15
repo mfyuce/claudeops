@@ -21,6 +21,7 @@ pub mod front;
 pub mod label_cmd;
 pub mod label_write_cmd;
 pub mod list;
+pub mod mcp_steward_cmd;
 pub mod memory_backup_cmd;
 pub mod panel_api;
 pub mod periodic_cmd;
@@ -70,6 +71,10 @@ pub enum Route {
     ChatMirror(String),
     /// CLI-1 salt okur komutlar (docs/rust-cli-inventory.md); koşucu `main.rs`. Rust "devret" derse Python'a gider.
     Simple(Simple),
+    /// `watch ...` (CLI-3 `cops watch`; yalnız `front_cli_watch` dosyası varsa Rust koşar, yoksa `main.rs` Python'a devreder)
+    Watch(watch::cmd::WatchArgs),
+    /// `mcp-steward [--port N] [--steward SID]`: stdio MCP sunucusu (akışlı; `Simple` gibi tamponlanmaz)
+    McpSteward(mcp_steward_cmd::McpArgs),
     /// Python'a (neden tanı içindir)
     Delegate(&'static str),
 }
@@ -122,6 +127,10 @@ pub fn route(args: &[OsString]) -> Route {
         },
         // bash `cmd_self` yalnız $1'e bakar: fazladan argüman yok sayılır.
         Some("self") => Route::SelfCmd,
+        Some("watch") => match watch::cmd::parse_watch(&args[1..]) {
+            watch::cmd::Parsed::Watch(w) => Route::Watch(w),
+            watch::cmd::Parsed::Delegate(why) => Route::Delegate(why),
+        },
         Some("chat-mirror") => match args[1..] {
             [ref remote] if remote.to_str().is_some_and(|r| r.contains(':')) => {
                 Route::ChatMirror(remote.to_string_lossy().into_owned())
@@ -253,6 +262,16 @@ pub fn route(args: &[OsString]) -> Route {
             match strs.and_then(|v| token_cmd::parse(&v)) {
                 Some(t) => Route::Simple(Simple::Token(t)),
                 None => Route::Delegate("token: Rust'un bilmediği argüman biçimi"),
+            }
+        }
+        Some("mcp-steward") => {
+            let strs: Option<Vec<String>> = args[1..]
+                .iter()
+                .map(|a| a.to_str().map(str::to_string))
+                .collect();
+            match strs.and_then(|v| mcp_steward_cmd::parse(&v)) {
+                Some(m) => Route::McpSteward(m),
+                None => Route::Delegate("mcp-steward: Rust'un bilmediği argüman biçimi"),
             }
         }
         Some("routing") if args.len() == 2 && args[1] == "show" => {

@@ -83,8 +83,24 @@ fn all_read(sb: &Sandbox, what: &str, expect_rust: bool) {
     }
 }
 
+/// `secs` önce yaş kovasının (gün/saat/dakika) ORTASINA çekilir: Python ve Rust farklı anlarda koşar,
+/// yükte aradaki fark kova sınırında `2dk`/`3dk` sapması yaratırdı. 60 sn altı kova yok: olduğu gibi.
 fn ago_fix(secs: f64) -> String {
-    format!("{:.1}", now() - secs)
+    let unit = if secs >= 86400.0 {
+        86400.0
+    } else if secs >= 3600.0 {
+        3600.0
+    } else if secs >= 60.0 {
+        60.0
+    } else {
+        0.0
+    };
+    let mid = if unit > 0.0 {
+        (secs / unit).floor() * unit + unit / 2.0
+    } else {
+        secs
+    };
+    format!("{:.1}", now() - mid)
 }
 
 fn normal_questions() -> String {

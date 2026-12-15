@@ -465,3 +465,124 @@ fn run_in_pty_enters_draws_quits_and_restores() {
     }
     stop.store(true, std::sync::atomic::Ordering::SeqCst);
 }
+
+#[test]
+fn route_watch_dispatches_known_forms_and_delegates_the_rest() {
+    use cops_cli::{route, Route};
+    let a = |v: &[&str]| -> Vec<OsString> { v.iter().map(OsString::from).collect() };
+    match route(&a(&["watch", "ulak:s1", "--port", "28765", "--once"])) {
+        Route::Watch(w) => {
+            assert_eq!(w.target, "ulak:s1");
+            assert_eq!(w.port, 28765);
+            assert!(w.once);
+        }
+        r => panic!("beklenen Route::Watch: {r:?}"),
+    }
+    match route(&a(&["watch", "s1"])) {
+        Route::Watch(w) => assert_eq!(w.port, DEFAULT_PORT),
+        r => panic!("{r:?}"),
+    }
+    assert!(matches!(
+        route(&a(&["watch", "--yok-boyle-bayrak", "s1"])),
+        Route::Delegate(_)
+    ));
+    assert!(matches!(route(&a(&["watch"])), Route::Delegate(_)));
+}
+
+// ── Route::Watch anahtar kapısı + derlenmiş `cops-rs` ikilisi üzerinden uçtan uca (yalıtık durum dizini, sahte panel;
+//    `watch` tmux'a değil panel REST/WS'ine konuşur, bu yüzden tmux soketi gerekmez) ──
+
+/// COPS_PY olarak verilen sahte Python CLI'ı: çağrıldığını işaret dosyasına yazar.
+fn fake_py(d: &Path) -> std::path::PathBuf {
+    use std::os::unix::fs::PermissionsExt;
+    let p = d.join("fake_cops_py");
+    std::fs::write(
+        &p,
+        format!(
+            "#!/bin/sh\necho \"$@\" > {}/py_called\necho PY-DELEGATED\n",
+            d.display()
+        ),
+    )
+    .unwrap();
+    std::fs::set_permissions(&p, std::fs::Permissions::from_mode(0o755)).unwrap();
+    p
+}
+
+fn cops_rs_cmd(d: &Path, py: &Path) -> Command {
+    let mut c = Command::new(env!("CARGO_BIN_EXE_cops-rs"));
+    c.env_clear()
+        .env("PATH", "/usr/bin:/bin")
+        .env("HOME", d)
+        .env("CLAUDEOPS_DIR", d)
+        .env("COPS_PY", py)
+        .env("CLAUDEOPS_DIAG_LOG", d.join("diag.log"))
+        .env("COLUMNS", "80")
+        .env("LINES", "24");
+    c
+}
+
+#[test]
+fn watch_gate_closed_delegates_to_python_and_open_runs_rust() {
+    let stop = std::sync::Arc::new(std::sync::atomic::AtomicBool::new(false));
+    let port = panel_server(stop.clone());
+    let d = tempfile::tempdir().unwrap();
+    std::fs::write(d.path().join("web.token"), "tok\n").unwrap();
+    let py = fake_py(d.path());
+    let port_s = port.to_string();
+    let args = [
+        "watch",
+        "h:s",
+        "--once",
+        "--plain",
+        "--transport",
+        "rest",
+        "--port",
+        &port_s,
+    ];
+
+    // anahtar KAPALI (dosya yok): Python'a devir
+    let o = cops_rs_cmd(d.path(), &py).args(args).output().unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert!(
+        out.contains("PY-DELEGATED"),
+        "devredilmedi: {out:?} {:?}",
+        o.stderr
+    );
+    assert!(!out.contains("MERHABA-DUNYA"), "Rust koştu: {out:?}");
+    let called = std::fs::read_to_string(d.path().join("py_called")).unwrap();
+    assert!(called.starts_with("watch h:s --once"), "{called:?}");
+    std::fs::remove_file(d.path().join("py_called")).unwrap();
+
+    // anahtar AÇIK (dosya var): Rust koşar, Python çağrılmaz
+    std::fs::write(d.path().join("front_cli_watch"), "").unwrap();
+    let o = cops_rs_cmd(d.path(), &py).args(args).output().unwrap();
+    let out = String::from_utf8_lossy(&o.stdout);
+    assert_eq!(o.status.code(), Some(0), "{out:?} {:?}", o.stderr);
+    assert!(
+        out.contains("MERHABA-DUNYA") && out.contains("ikinci satir"),
+        "{out:?}"
+    );
+    assert!(!out.contains("PY-DELEGATED"));
+    assert!(!d.path().join("py_called").exists(), "Python çağrıldı");
+
+    // anahtar açık, tanınmayan biçim: yine Python'a
+    let o = cops_rs_cmd(d.path(), &py)
+        .args(["watch", "--yok-boyle-bayrak", "h:s"])
+        .output()
+        .unwrap();
+    assert!(String::from_utf8_lossy(&o.stdout).contains("PY-DELEGATED"));
+
+    // anahtar açık, etkileşimli: gerçek pty altında ikili çizer ve çıkar
+    let _ = std::fs::remove_file(d.path().join("py_called"));
+    let mut c = cops_rs_cmd(d.path(), &py);
+    c.args(["watch", "h:s", "--transport", "rest", "--port", &port_s]);
+    let (out, code) = run_in_pty(c, "MERHABA-DUNYA", "q");
+    assert_eq!(code, 0, "{out:?}");
+    assert!(out.starts_with("\u{1b}[?1049h"), "{out:?}");
+    assert!(
+        out.contains("MERHABA-DUNYA") && out.trim_end().ends_with("\u{1b}[?1049l"),
+        "{out:?}"
+    );
+    assert!(!d.path().join("py_called").exists());
+    stop.store(true, std::sync::atomic::Ordering::SeqCst);
+}
