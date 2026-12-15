@@ -249,6 +249,11 @@ print(json.dumps({"r": r, "calls": CALLS}))
 "#;
 
 fn command(e: &Env, backend: &str) -> Command {
+    command_with(e, backend, PY)
+}
+
+/// Python kehanet süreci (`script` = senaryo betiği; dilim 47 `ctl.rs` kendi betiğini verir).
+pub fn command_with(e: &Env, backend: &str, script: &str) -> Command {
     let py = match std::env::var_os("ORACLE_PY") {
         Some(p) => PathBuf::from(p).canonicalize().unwrap(),
         None => Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -261,7 +266,7 @@ fn command(e: &Env, backend: &str) -> Command {
     c.args([
         "-B",
         "-c",
-        &format!("import sys, json, os\nsys.path.insert(0, sys.argv[1])\n{PY}"),
+        &format!("import sys, json, os\nsys.path.insert(0, sys.argv[1])\n{script}"),
     ])
     .arg(py)
     .env_clear()
