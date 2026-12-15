@@ -91,3 +91,7 @@ Bölüm 6'daki 1-4 maddesi aynen (`rsh.py run yuhem shell_yuhem20261206`; ortak 
 
 ### yuhem izleme ara kontrol (14 Ara 17:07, ~13,5 sa, salt okuma): TEMİZ
 - `claudeops-front` + `claudeops-web` active, NRestarts 0, copsd RSS 10,7 MB (başta 10,3), 6 sa günlükte `reddedildi|panic|error|502` 0. Kalan: 15 Ara ~03:35 son kontrol; temizse C10 kapanır.
+
+### yuhem 24 sa izleme sonucu (15 Ara 13:38, ~34 sa, kontrol listesi 1-4 + Python RSS, salt okuma): TEMİZ, C10 KAPANDI
+- `claudeops-front` + `claudeops-web` active (14 Ara 03:34'ten beri kesintisiz), `NRestarts` 0; anonim 8765 = 401, token'lı 8765 ve 28765 `/api/status` = 200; copsd RSS 10,7 MB (kurulumda 10,3, büyüme yok); Python RSS 254 MB (asılma işareti yok); 24 sa `claudeops-front` günlüğünde `reddedildi|panic|error` 0 ve `502` 0; yerel `hosts[]` yuhem ok, 18 oturum.
+- Yapılmadı (dürüst not): `/ws/term` ve dosya indirme elle denenmedi (terminal girdisi/çıktısı panel kanalından çalışıyor). Rollback gerekmedi. C10 (ulak_31 + yuhem) tamam.
