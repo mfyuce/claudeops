@@ -546,10 +546,44 @@ fn hook_routes_only_local_get_and_answers() {
     assert_eq!(resp.status, 200);
     assert!(String::from_utf8_lossy(&resp.body).contains("\"varaka\""));
     // bilinmeyen kimlik Python'a
+    let (docs2, ports2) = (docs.clone(), ports.clone());
     let jobs = StewardPlusHook::new(Jobs, docs, ports, false);
     assert!(rt
         .block_on(jobs.handle_or_pass(view("GET", "/api/steward/jobs", "steward=yok", &[])))
         .is_none());
+    // dilim 48: `review/lessons` kancası (reviewer kimliği yanıtlanır, reviewer olmayan Python'un red gövdesini alır, bilinmeyen Python'a)
+    let lessons = StewardPlusHook::new(PlusEndpoint::Lessons, docs2.clone(), ports2.clone(), false);
+    assert!(lessons
+        .route(&view(
+            "GET",
+            "/api/steward/review/lessons",
+            "steward=rev",
+            &[]
+        ))
+        .is_some());
+    assert!(lessons
+        .route(&view(
+            "GET",
+            "/api/steward/review/lessons",
+            "host=yuhem",
+            &[]
+        ))
+        .is_none());
+    assert!(lessons
+        .route(&view("POST", "/api/steward/review/lessons", "", &[]))
+        .is_none());
+    let body = |q: &str| {
+        rt.block_on(lessons.handle_or_pass(view("GET", "/api/steward/review/lessons", q, &[])))
+            .map(|r| String::from_utf8_lossy(&r.body).to_string())
+    };
+    assert!(body("steward=rev").unwrap().contains("\"lessons\": []"));
+    assert!(body("")
+        .unwrap()
+        .contains("steward default is not a reviewer"));
+    assert_eq!(body("steward=yok"), None);
+    let all: Vec<&str> = PlusEndpoint::ALL.iter().map(|e| e.path()).collect();
+    assert_eq!(all.len(), 10);
+    assert!(all.contains(&"/api/steward/review/lessons"));
     for ep in PlusEndpoint::ALL {
         assert!(ep.path().starts_with("/api/steward/"));
     }

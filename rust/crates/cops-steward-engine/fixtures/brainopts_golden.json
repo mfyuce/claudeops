@@ -1,0 +1,3538 @@
+[
+ {
+  "name": "validate_error",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude"
+   },
+   "err": "ucli: anahtar yok"
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin ucli seçenekleri geçersiz: ucli: anahtar yok",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "validate_error_keeps_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m-in",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "x"
+   },
+   "err": "max_cost_usd 0-100 USD arası"
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "m-in",
+   "err": "beyin ucli seçenekleri geçersiz: max_cost_usd 0-100 USD arası",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "validate_error_unicode",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {},
+   "err": "geçersiz çğış"
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin ucli seçenekleri geçersiz: geçersiz çğış",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "model_given_no_services_call",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "my-model",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "my-model",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "model_given_evren",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "my-model",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "evren"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "evren"
+   },
+   "model": "my-model",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "claude_first_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "unknown_service_evren2",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "evren2"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: evren2 hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "other_service_first_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "kimi"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "kimi"
+   },
+   "model": "kimi-k3",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_deepx_no_models",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "deepx"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: deepx hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_nomodels_null",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "nomodels"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: nomodels hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_unknown",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "yok"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: yok hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_duplicate_first_empty",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "dup"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "dup",
+    "models": []
+   },
+   {
+    "id": "dup",
+    "models": [
+     "m1"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: dup hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_duplicate_first_full",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "dup"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "dup",
+    "models": [
+     "a",
+     "b"
+    ]
+   },
+   {
+    "id": "dup",
+    "models": []
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "dup"
+   },
+   "model": "a",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_empty_catalog",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: claude hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "evren_default_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "evren"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "evren"
+   },
+   "model": "sonnet-d",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "no_service_key_default_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "max_cost_usd": 2.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "max_cost_usd": 2.0
+   },
+   "model": "sonnet-d",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "empty_service_default_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": ""
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": ""
+   },
+   "model": "sonnet-d",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "null_service_default_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": null
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": null
+   },
+   "model": "sonnet-d",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "empty_opts_default_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {},
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "default_model_empty_string",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "evren"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "evren"
+   },
+   "model": "",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_int",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": 5
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: 5 hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_zero",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": 0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": 0
+   },
+   "model": "sonnet-d",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_true",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": true
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: True hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "service_list",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": [
+     "a",
+     1
+    ]
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: ['a', 1] hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "svc_empty_means_claude",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "svc_spaces_stay_empty",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "   ",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "svc_upper_stripped",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "  CLAUDE \n",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "svc_turkish",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "İÇİ",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "i̇çi̇"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: i̇çi̇ hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "i̇çi̇",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "svc_tab_nbsp",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": " Evren\t",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "evren"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "evren"
+   },
+   "model": "sonnet-d",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "evren",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "svc_sigma",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "ΣΑΣ",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "σας",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_zero",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": null,
+     "keys": [
+      "service"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_neg",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "-1"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": null,
+     "keys": [
+      "service"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_small",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "0.25"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "0.25",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_big",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "100.5"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "100.5",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_inf",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "inf"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "inf",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_nan",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "nan"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": null,
+     "keys": [
+      "service"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_tiny",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1e-05"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1e-05",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_int_like",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "3"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "3.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "cost_negzero",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "-0.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": null,
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": null,
+     "keys": [
+      "service"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "instr_over_true",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "default",
+      "degnekci",
+      "/ws/brain"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_over_false",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": false
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "instr_mixed_second_over",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": false
+    },
+    {},
+    {
+     "over": 1
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "default",
+      "degnekci",
+      "/ws/brain"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_all_falsy",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": 0
+    },
+    {
+     "over": null
+    },
+    {
+     "over": ""
+    },
+    {
+     "over": []
+    },
+    {}
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "instr_truthy_str",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": "x"
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "default",
+      "degnekci",
+      "/ws/brain"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_no_files_key",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "nofiles": true
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "instr_empty_files",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": []
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "instr_raises",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "raise": true
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "instr_log_raises",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ],
+   "log_raises": true
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "default",
+      "degnekci",
+      "/ws/brain"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_workspace_unicode",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/çalışma/ç",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/çalışma/ç",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "default",
+      "degnekci",
+      "/çalışma/ç"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_custom_sid_name",
+  "cfg": {
+   "sid": "iso",
+   "brain_name": "degnekci_iso",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "m",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "m",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "iso",
+      "degnekci_iso",
+      "/ws/brain"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_after_default_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "evren"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "evren"
+   },
+   "model": "sonnet-d",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": true,
+    "instr_ws": "/ws/brain",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "default",
+      "degnekci",
+      "/ws/brain"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_after_first_model",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ]
+  },
+  "want": {
+   "opts": {
+    "service": "claude",
+    "max_cost_usd": 1.0
+   },
+   "model": "claude-sonnet-5-5",
+   "err": "",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": "/ws/brain",
+    "log": [
+     [
+      "brain_instructions_too_big",
+      "default",
+      "degnekci",
+      "/ws/brain"
+     ]
+    ]
+   }
+  }
+ },
+ {
+  "name": "instr_not_reached_on_error",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {},
+   "err": "x"
+  },
+  "services": [],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ]
+  },
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin ucli seçenekleri geçersiz: x",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": false,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ },
+ {
+  "name": "instr_not_reached_no_models",
+  "cfg": {
+   "sid": "default",
+   "brain_name": "degnekci",
+   "brain_service": "claude",
+   "brain_max_cost_usd": "1.0"
+  },
+  "model": "",
+  "workspace": "/ws/brain",
+  "validate": {
+   "opts": {
+    "service": "deepx"
+   },
+   "err": ""
+  },
+  "services": [
+   {
+    "id": "evren",
+    "models": [
+     "glm-5.3",
+     "kimi-k3"
+    ]
+   },
+   {
+    "id": "claude",
+    "models": [
+     "claude-sonnet-5-5",
+     "claude-opus-5-5"
+    ]
+   },
+   {
+    "id": "deepx",
+    "models": []
+   },
+   {
+    "id": "nomodels",
+    "models": null
+   },
+   {
+    "id": "kimi",
+    "models": [
+     "kimi-k3",
+     "kimi-k2"
+    ]
+   }
+  ],
+  "default_model": "sonnet-d",
+  "instr": {
+   "files": [
+    {
+     "over": true
+    }
+   ]
+  },
+  "want": {
+   "opts": {},
+   "model": "",
+   "err": "beyin: deepx hizmetinde model yok; brain_model ayarla",
+   "calls": {
+    "raw": {
+     "service": "claude",
+     "max_cost_usd": "1.0",
+     "keys": [
+      "service",
+      "max_cost_usd"
+     ]
+    },
+    "validate_n": 1,
+    "services_called": true,
+    "default_called": false,
+    "instr_ws": null,
+    "log": []
+   }
+  }
+ }
+]
