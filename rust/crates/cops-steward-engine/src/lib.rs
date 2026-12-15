@@ -42,6 +42,7 @@ pub mod realports_misc;
 pub mod realports_quota;
 pub mod realports_tz;
 pub mod remote;
+pub mod remote_facts;
 pub mod sendfx;
 pub mod shadow;
 pub mod shadowdb;

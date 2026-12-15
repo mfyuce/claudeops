@@ -14,7 +14,7 @@
 //!   `claudeops degnekci`, ortak `ntfy_topic.txt`); testte `with_notifier` ile değiştirilir.
 use crate::callers::CwdResolver;
 use crate::ntfy;
-use crate::quotaguard::{Cand, QuotaPorts, Steward};
+use crate::quotaguard::{Cand, QuotaPorts, ShutdownOutcome, Steward};
 use crate::reader::{Doc, Reader};
 use crate::realports::{system_clock, ClockFn};
 use crate::realports_tz::ZoneRoots;
@@ -242,6 +242,73 @@ impl RealQuotaPorts {
         std::mem::take(&mut self.errors)
     }
 
+    /// `handle_ctl` `None` verdi (Rust cevaplayamadı). Python `shutdown_start(sid)`in AYNI durumda ne yapacağı (her biri gerçek
+    /// Python ile denetlendi, `parity/quota_fail_golden.py`):
+    /// * istisna (kimlik atlanır, `diag_log("steward_quota_stop_failed")`): geçersiz kimlik biçimi (`ValueError`), kimlik klasörü
+    ///   oluşturulamıyor/`.lock` açılamıyor (`OSError`), `state["shutdown"]` doğru değerli ve sözlük değil (`AttributeError`),
+    ///   ayar dosyası yazılamıyor/okunamıyor (`SettingsReadError`/`PermissionError`; Python durumu o ana dek yazmış olabilir, Rust
+    ///   HİÇBİR şey yazmaz);
+    /// * başarı (bozuk/sözlük olmayan `state.json`, bozuk `settings.json`, ayardan düşmüş kimlik): Python durumu kendisi yeniden kurup
+    ///   yazar; Rust yazamaz => [`ShutdownOutcome::Unanswered`] (akış Python gibi sürer, kapatma çağıranca tamamlanmalı).
+    fn shutdown_unanswered(&mut self, sid: &str) -> ShutdownOutcome {
+        if let Some(why) = self.python_shutdown_raises(sid) {
+            self.push_err("steward_quota_stop_failed", sid, &why);
+            return ShutdownOutcome::Raised(why);
+        }
+        let why = "Rust yanıtı yok, Python başarılı olurdu (bozuk durum/ayar dosyası ya da ayardan düşmüş kimlik): kapatma yazılmadı";
+        self.push_err("steward_quota_stop_unanswered", sid, why);
+        ShutdownOutcome::Unanswered(why.to_string())
+    }
+
+    fn python_shutdown_raises(&self, sid: &str) -> Option<String> {
+        if !cops_steward_core::identity::valid_steward_id(sid) {
+            return Some(format!("ValueError: invalid steward id: {sid:?}"));
+        }
+        // py `steward_lock`: `os.makedirs(kök)` + `os.open(kök/.lock, O_RDWR|O_CREAT)`
+        let root = self.reader.root(sid);
+        if let Err(e) = std::fs::create_dir_all(&root) {
+            return Some(format!("OSError: {}: {e}", root.display()));
+        }
+        // `.lock` yoksa Python onu oluştururdu (klasör yazılabilirse); açılışı OKUMA kipinde denenir (yeni dosya yazıcısı yok):
+        // `NotFound` dışındaki hata (ENOTDIR, izin) Python'un `os.open(O_CREAT)` hatasıdır
+        if let Err(e) = std::fs::File::open(root.join(".lock")) {
+            if e.kind() != std::io::ErrorKind::NotFound {
+                return Some(format!("OSError: {}/.lock: {e}", root.display()));
+            }
+        }
+        // py `state["shutdown"].get("done")`: doğru değerli sözlük olmayan `shutdown` = `AttributeError`
+        if let Ok(st) = self.reader.state(sid) {
+            if let Some(v) = st.get("shutdown") {
+                if cops_steward_core::pyc::truthy(v) && !v.is_object() {
+                    return Some("AttributeError: state[\"shutdown\"] sözlük değil".into());
+                }
+            }
+        }
+        // py `save_settings(...enabled=off)`: `settings.json` var ama OKUNAMIYORSA (klasör, izin) `SettingsReadError`; bozuk METİN ise yedeklenip
+        // varsayılanlardan yazılır (başarı: `Unanswered`). Durum klasörüne yazılamıyorsa `PermissionError`. (Python durumu o ana dek
+        // yazmış olabilir, Rust HİÇBİR şey yazmaz.)
+        let sp = self.state_dir.join("settings.json");
+        if let Err(e) = std::fs::read_to_string(&sp) {
+            if !matches!(
+                e.kind(),
+                std::io::ErrorKind::NotFound | std::io::ErrorKind::InvalidData
+            ) {
+                return Some(format!("SettingsReadError: {}: {e}", sp.display()));
+            }
+        }
+        {
+            use std::os::unix::fs::PermissionsExt;
+            if std::fs::metadata(&self.state_dir).is_ok_and(|m| m.permissions().mode() & 0o200 == 0)
+            {
+                return Some(format!(
+                    "PermissionError: {} yazılamıyor",
+                    self.state_dir.display()
+                ));
+            }
+        }
+        None
+    }
+
     /// py `usage_state.provider("claude")` -> `usage_from_entries`: taze, `available`, bayat değil girdi. Her hata (bozuk dosya/zaman damgası,
     /// biçim) `None` = çağıran `claude -p /usage`a düşer (py `except Exception: diag_log(...)`); hata metni kuyruğa yazılır.
     fn state_usage(&mut self, now: f64) -> Option<Usage> {
@@ -407,7 +474,7 @@ impl QuotaPorts for RealQuotaPorts {
             .collect()
     }
 
-    fn shutdown_start(&mut self, sid: &str) {
+    fn shutdown_start(&mut self, sid: &str) -> ShutdownOutcome {
         let body = Json::Object(
             [("steward".to_string(), Json::from(sid))]
                 .into_iter()
@@ -422,20 +489,18 @@ impl QuotaPorts for RealQuotaPorts {
             &clock,
             &NoCtl,
         ) {
-            None => self.push_err(
-                "steward_quota_stop_failed",
-                sid,
-                "shutdown: Rust yanıtı yok (bilinmeyen kimlik, bozuk durum/ayar ya da kilit)",
-            ),
+            None => self.shutdown_unanswered(sid),
             Some(r) if r.get("ok").and_then(Json::as_bool) == Some(false) => {
+                // py `shutdown_start` yalnız `only` ile `ok:false` döner (burada verilmez): sonuç sözlük, akış sürer
                 let why = r
                     .get("error")
                     .and_then(Json::as_str)
                     .unwrap_or("")
                     .to_string();
                 self.push_err("steward_quota_stop_failed", sid, why);
+                ShutdownOutcome::Done
             }
-            Some(_) => {}
+            Some(_) => ShutdownOutcome::Done,
         }
     }
 
@@ -444,7 +509,9 @@ impl QuotaPorts for RealQuotaPorts {
             let settings = self.reader.settings()?;
             let cfg = self.reader.config(&settings, &s.sid)?;
             let index = self.reader.ownership_index(&settings)?;
-            let state = self.reader.state(&s.sid)?;
+            // py `_owned_of(sid)`: `sw.load_state` bozuk/okunamayan durumda BOŞ döner (sert durdurma yine koşar); `?` ile atlamak
+            // `final_limit`te o kimliğin oturumlarını açık bırakırdı
+            let state = self.reader.state(&s.sid).unwrap_or_default();
             let world = self.reader.world(&s.sid, &cfg, &index, &state, Some(0));
             Ok((cfg, world))
         })();

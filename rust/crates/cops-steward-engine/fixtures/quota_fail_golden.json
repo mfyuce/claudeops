@@ -1,0 +1,1999 @@
+{
+ "usage": "{\"at\": 1764999970.0, \"source\": \"t\", \"providers\": {\"claude\": {\"available\": true, \"ok_at\": 1764999970.0, \"entries\": [{\"label\": \"Current week (all models)\", \"percent\": \"97\", \"detail\": \"Resets Dec 18, 1pm (Europe/Istanbul)\"}]}}}",
+ "settings": {
+  "steward": {
+   "enabled": "off"
+  },
+  "stewards": {
+   "beta": {
+    "enabled": "on"
+   },
+   "delta": {
+    "enabled": "on"
+   },
+   "rev": {
+    "enabled": "on",
+    "role": "reviewer"
+   }
+  },
+  "steward_quota": {
+   "mode": "manual",
+   "manual_limit": 90,
+   "shutdown_limit": 93,
+   "final_limit": 96,
+   "poll_minutes": 1
+  }
+ },
+ "seed": {
+  "settings.json.lock": "",
+  "settings.json": "{\n  \"theme\": \"system\",\n  \"handover_effort\": \"\",\n  \"handover_cache_aware\": true,\n  \"history_warn_at\": 1900,\n  \"fleet_sort\": \"name\",\n  \"spawn_desktop\": 1,\n  \"layout_reserve\": 0,\n  \"layout_grid\": 4,\n  \"default_model\": {},\n  \"provider_bin\": {},\n  \"byok\": {},\n  \"cli_managed\": {},\n  \"ucli_limits\": {},\n  \"ucli_services\": [],\n  \"ucli_endpoint\": \"\",\n  \"ucli_web\": {},\n  \"reader\": {},\n  \"uzakgoz\": {},\n  \"derbent\": {},\n  \"ucli_cost\": {},\n  \"ucli_script\": {},\n  \"ucli_agents\": \"on\",\n  \"ucli_agents_ask\": \"\",\n  \"ucli_agents_ask_edit\": \"\",\n  \"ucli_agents_max_cost_usd\": \"\",\n  \"ucli_max_session_usd\": \"\",\n  \"memory_prv_public\": {},\n  \"steward_quota\": {\n    \"mode\": \"manual\",\n    \"manual_limit\": \"90\",\n    \"shutdown_limit\": \"93\",\n    \"final_limit\": \"96\",\n    \"poll_minutes\": \"1\"\n  },\n  \"anthropic_api_block_until\": \"\",\n  \"store_backend\": \"files\",\n  \"ucli_metrics\": {},\n  \"ucli_usage_warn\": {},\n  \"remote_desktop\": {},\n  \"session_auto_activate\": \"off\",\n  \"usage_mode\": \"tek\",\n  \"host_loopback_ports\": \"18765,18766\",\n  \"spawn_nice\": \"10\",\n  \"tunnel_protocol\": \"\",\n  \"tunnel_watch\": \"on\",\n  \"default_effort\": {},\n  \"routing_guidance\": \"on\",\n  \"routing_guidance_text\": \"\",\n  \"steward\": {\n    \"enabled\": \"off\"\n  },\n  \"stewards\": {\n    \"beta\": {\n      \"enabled\": \"on\"\n    },\n    \"delta\": {\n      \"enabled\": \"on\"\n    },\n    \"rev\": {\n      \"enabled\": \"on\",\n      \"role\": \"reviewer\"\n    }\n  },\n  \"steward_persona_text\": \"\"\n}",
+  "usage_state.json": "{\"at\": 1764999970.0, \"source\": \"t\", \"providers\": {\"claude\": {\"available\": true, \"ok_at\": 1764999970.0, \"entries\": [{\"label\": \"Current week (all models)\", \"percent\": \"97\", \"detail\": \"Resets Dec 18, 1pm (Europe/Istanbul)\"}]}}}",
+  "steward/.ownership.lock": "",
+  "steward/stewards/beta/.lock": "",
+  "steward/stewards/beta/projects.json": "{\n  \"b1\": {\n    \"name\": \"b1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1765000000.0,\n    \"updated_at\": 1765000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}",
+  "steward/stewards/delta/.lock": "",
+  "steward/stewards/delta/projects.json": "{\n  \"d1\": {\n    \"name\": \"d1\",\n    \"phase\": \"planned\",\n    \"kind\": \"\",\n    \"goal\": \"\",\n    \"priority\": 3,\n    \"cadence_minutes\": 240,\n    \"notes\": \"\",\n    \"model\": \"\",\n    \"effort\": \"\",\n    \"last_visit\": 0.0,\n    \"last_directive\": \"\",\n    \"visits\": 0,\n    \"created_at\": 1765000000.0,\n    \"updated_at\": 1765000000.0,\n    \"host\": \"\",\n    \"review_where\": \"\",\n    \"local_path\": \"\",\n    \"only_task\": false\n  }\n}"
+ },
+ "now": 1765000000.0,
+ "cases": [
+  {
+   "name": "control_none",
+   "inj": {
+    "k": "none"
+   },
+   "strict": true,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "log.jsonl": "{\"ts\": \"2025-12-06T05:46:40\", \"event\": \"quota_decision\", \"action\": \"stop\", \"used\": 97.0, \"cap\": null, \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\", \"session_pct\": null, \"fable_pct\": null, \"reset_ts\": 1766052000.0}\n{\"ts\": \"2025-12-06T05:46:40\", \"event\": \"quota_hard_stop\", \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"}\n",
+     "stewards/beta/log.jsonl": "{\"ts\": \"2025-12-06T05:46:40\", \"event\": \"shutdown_start\"}\n",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/log.jsonl": "{\"ts\": \"2025-12-06T05:46:40\", \"event\": \"shutdown_start\"}\n",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "shutdown_running",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": {\"started\": 1, \"items\": {}}}"
+   },
+   "strict": true,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\"shutdown\": {\"started\": 1, \"items\": {}}}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "on"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "shutdown_done_restarts",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": {\"done\": true, \"started\": 1}}"
+   },
+   "strict": true,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "shutdown_zero_falsy",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": 0}"
+   },
+   "strict": true,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "shutdown_empty_str_falsy",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": \"\"}"
+   },
+   "strict": true,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "shutdown_null",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": null}"
+   },
+   "strict": true,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "shutdown_str_truthy_raises",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": \"x\"}"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [
+     [
+      "steward_quota_stop_failed",
+      "beta"
+     ]
+    ],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\"shutdown\": \"x\"}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "on"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "raised",
+    "exc": "AttributeError",
+    "ret_ok": false
+   }
+  },
+  {
+   "name": "shutdown_list_truthy_raises",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": [1]}"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [
+     [
+      "steward_quota_stop_failed",
+      "beta"
+     ]
+    ],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\"shutdown\": [1]}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "on"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "raised",
+    "exc": "AttributeError",
+    "ret_ok": false
+   }
+  },
+  {
+   "name": "shutdown_int_truthy_raises",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": 5}"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [
+     [
+      "steward_quota_stop_failed",
+      "beta"
+     ]
+    ],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\"shutdown\": 5}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "on"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "raised",
+    "exc": "AttributeError",
+    "ret_ok": false
+   }
+  },
+  {
+   "name": "shutdown_true_raises",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{\"shutdown\": true}"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [
+     [
+      "steward_quota_stop_failed",
+      "beta"
+     ]
+    ],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\"shutdown\": true}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "on"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "raised",
+    "exc": "AttributeError",
+    "ret_ok": false
+   }
+  },
+  {
+   "name": "state_corrupt_json",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "{bad"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "state_is_list",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "[1]"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "state_is_str",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": "\"x\""
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "state_empty_file",
+   "inj": {
+    "k": "write",
+    "sid": "beta",
+    "file": "state.json",
+    "text": ""
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "off"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "root_is_file_raises",
+   "inj": {
+    "k": "root_file",
+    "sid": "beta"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [
+     [
+      "steward_quota_stop_failed",
+      "beta"
+     ]
+    ],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "beta": {
+       "enabled": "on"
+      },
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "raised",
+    "exc": "FileExistsError",
+    "ret_ok": false
+   }
+  },
+  {
+   "name": "ghost_steward_dropped",
+   "inj": {
+    "k": "drop_steward",
+    "sid": "beta"
+   },
+   "strict": false,
+   "poll": {
+    "calls": [
+     [
+      "stop",
+      "beta",
+      "b1",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "beta",
+      "degnekci_beta",
+      "quota-hard"
+     ],
+     [
+      "stop",
+      "delta",
+      "d1",
+      "quota-hard"
+     ],
+     [
+      "notify",
+      "Kota bekçisi: HARD kapanma (kullanılan %97 >= son limit %96 (hard kapanma)). Açmak için: py/cops steward up"
+     ]
+    ],
+    "diag": [],
+    "q": {
+     "level": 2,
+     "ok_polls": 0,
+     "closed": [
+      "beta",
+      "delta"
+     ],
+     "closed_at": 1765000000.0,
+     "stopped": true
+    },
+    "files": {
+     "quota.json": "{\n  \"at\": 0.0,\n  \"usage\": {\n    \"week_pct\": 97.0,\n    \"fable_pct\": null,\n    \"session_pct\": null,\n    \"reset_ts\": 1766052000.0\n  },\n  \"decision\": {\n    \"action\": \"stop\",\n    \"cap\": null,\n    \"reason\": \"kullanılan %97 >= son limit %96 (hard kapanma)\"\n  },\n  \"stopped\": true,\n  \"closed\": [\n    \"beta\",\n    \"delta\"\n  ],\n  \"closed_at\": 1765000000.0\n}",
+     "stewards/beta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}",
+     "stewards/delta/state.json": "{\n  \"shutdown\": {\n    \"started\": 1765000000.0,\n    \"items\": {}\n  }\n}"
+    },
+    "settings": {
+     "theme": "system",
+     "handover_effort": "",
+     "handover_cache_aware": true,
+     "history_warn_at": 1900,
+     "fleet_sort": "name",
+     "spawn_desktop": 1,
+     "layout_reserve": 0,
+     "layout_grid": 4,
+     "default_model": {},
+     "provider_bin": {},
+     "byok": {},
+     "cli_managed": {},
+     "ucli_limits": {},
+     "ucli_services": [],
+     "ucli_endpoint": "",
+     "ucli_web": {},
+     "reader": {},
+     "uzakgoz": {},
+     "derbent": {},
+     "ucli_cost": {},
+     "ucli_script": {},
+     "ucli_agents": "on",
+     "ucli_agents_ask": "",
+     "ucli_agents_ask_edit": "",
+     "ucli_agents_max_cost_usd": "",
+     "ucli_max_session_usd": "",
+     "memory_prv_public": {},
+     "steward_quota": {
+      "mode": "manual",
+      "manual_limit": "90",
+      "shutdown_limit": "93",
+      "final_limit": "96",
+      "poll_minutes": "1"
+     },
+     "anthropic_api_block_until": "",
+     "store_backend": "files",
+     "ucli_metrics": {},
+     "ucli_usage_warn": {},
+     "remote_desktop": {},
+     "session_auto_activate": "off",
+     "usage_mode": "tek",
+     "host_loopback_ports": "18765,18766",
+     "spawn_nice": "10",
+     "tunnel_protocol": "",
+     "tunnel_watch": "on",
+     "default_effort": {},
+     "routing_guidance": "on",
+     "routing_guidance_text": "",
+     "steward": {
+      "enabled": "off"
+     },
+     "stewards": {
+      "delta": {
+       "enabled": "off"
+      },
+      "rev": {
+       "enabled": "on",
+       "role": "reviewer"
+      },
+      "beta": {
+       "enabled": "off"
+      }
+     },
+     "steward_persona_text": ""
+    }
+   },
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "settings_is_dir",
+   "inj": {
+    "k": "settings_dir"
+   },
+   "strict": false,
+   "direct": {
+    "cls": "raised",
+    "exc": "SettingsReadError",
+    "ret_ok": false
+   }
+  },
+  {
+   "name": "settings_corrupt",
+   "inj": {
+    "k": "settings_corrupt"
+   },
+   "strict": false,
+   "direct": {
+    "cls": "ok",
+    "exc": "",
+    "ret_ok": true
+   }
+  },
+  {
+   "name": "invalid_sid_direct",
+   "inj": {
+    "k": "invalid_sid"
+   },
+   "strict": false,
+   "direct": {
+    "cls": "raised",
+    "exc": "ValueError",
+    "ret_ok": false
+   }
+  }
+ ]
+}
