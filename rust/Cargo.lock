@@ -741,6 +741,8 @@ dependencies = [
 name = "cops-review-wire"
 version = "0.1.0"
 dependencies = [
+ "cops-providers",
+ "cops-review-core",
  "cops-review-run",
  "cops-state",
  "cops-steward-core",

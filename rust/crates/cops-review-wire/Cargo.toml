@@ -12,6 +12,9 @@ cops-review-run = { path = "../cops-review-run" }
 cops-steward-engine = { path = "../cops-steward-engine" }
 cops-steward-core = { path = "../cops-steward-core" }
 cops-state = { path = "../cops-state" }
+# C9 bağlama 2. dilim: TickHost + ReviewSettings gerçek uygulamaları (SpawnRuntime = model kaynakları, `--help` önbelleği, RealProbe)
+cops-providers = { path = "../cops-providers" }
+cops-review-core = { path = "../cops-review-core" }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
