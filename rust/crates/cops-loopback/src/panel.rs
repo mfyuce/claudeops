@@ -125,3 +125,33 @@ impl Transport for PanelTransport {
         Ok(r.body.len() as u64)
     }
 }
+
+/// Yerel panelin dinlediği adres (`copsd` dış adresi; ön sunucu kapalıyken Python aynı adreste): `PanelTransport` buraya konuşur, `host=` ile uzağa vekiller.
+pub const PANEL_ADDR: &str = "127.0.0.1:8765";
+
+/// `chat_backup` bağı: yerel döküm + rclone (`RealSys`) + panel aktarımı. Token `<durum dizini>/web.token`dan istek anında okunur; dosya yoksa
+/// `remote_pull` hata olarak raporlanır. copsd (zamanlayıcı) ve `cops-rs periodic rust-run chat_backup` (kuru koşu) AYNI bağı kullanır.
+pub fn chat_hooks(
+    state_dir: &std::path::Path,
+    home: &str,
+    repo: &str,
+) -> cops_periodic::exec::ChatHooks {
+    let mut c = cops_periodic::exec::ChatHooks::system(home, repo);
+    let token = state_dir.join("web.token");
+    let dump = cops_periodic::chat_dump::LocalDump::for_home(home)
+        .with_claudeops_dir(&state_dir.to_string_lossy())
+        .with_rclone(
+            Box::new(cops_periodic::chat_backup_run::RealSys::default()),
+            &c.hostname,
+        )
+        .with_transport(Box::new(move |host, session| {
+            let addr: std::net::SocketAddr = PANEL_ADDR.parse().expect("sabit adres");
+            Box::new(PanelTransport {
+                client: Client::new(addr, token.clone()),
+                host: host.to_string(),
+                session: session.to_string(),
+            })
+        }));
+    c.hooks = Box::new(dump);
+    c
+}
