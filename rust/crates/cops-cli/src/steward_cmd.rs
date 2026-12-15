@@ -29,6 +29,7 @@ use crate::steward_cmd_panic as steward_panic;
 use crate::steward_cmd_quota as steward_quota;
 use crate::steward_cmd_set as steward_set;
 use crate::steward_cmd_toggle as steward_toggle;
+use crate::steward_cmd_up as steward_up;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -73,6 +74,8 @@ pub enum StewardArgs {
     Panic(steward_panic::PanicArgs),
     /// `ask|stop|shutdown|tick|tour`: panele POST (YAZAR; istek gittikten sonra Python'a devir YOK).
     PanelCli(steward_panelcli::PanelCmd),
+    /// `up [--dry-run] [--no-brain]`: `on` + models.tsv `# CLOSED` geri aç + beyin başlat (YAZAR).
+    Up(steward_up::UpArgs),
     /// `idea TEXT` (YAZAR: `ideas.json`).
     Idea(String),
     /// `fix-answered-by ID... [--to X]` (YAZAR: `questions.json` `answered_by`).
@@ -172,6 +175,7 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         ["ask" | "stop" | "shutdown" | "tick" | "tour" | "skip" | "handover" | "restart"
         | "directive", ..]
         | ["brain", "start" | "stop", ..] => steward_panelcli::parse(&a).map(StewardArgs::PanelCli),
+        ["up", rest @ ..] => steward_up::parse(rest).map(StewardArgs::Up),
         ["panic", rest @ ..] => steward_panic::parse(rest).map(StewardArgs::Panic),
         ["on"] => Some(StewardArgs::Toggle(true)),
         ["off"] => Some(StewardArgs::Toggle(false)),
@@ -502,6 +506,17 @@ pub fn run_sid(
             let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
             return steward_panelcli::run(c, sid, &token_file, &token_file.to_string_lossy());
         }
+        StewardArgs::Up(u) => {
+            let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
+            return steward_up::run(
+                claudeops_dir,
+                sid,
+                u,
+                now,
+                &token_file,
+                &token_file.to_string_lossy(),
+            );
+        }
         StewardArgs::Panic(p) => return other(steward_panic::run(claudeops_dir, p, now)),
         StewardArgs::Toggle(on) => return other(steward_toggle::run(claudeops_dir, sid, *on, now)),
         StewardArgs::Drop(n) => {
@@ -578,6 +593,7 @@ fn run_a(
         | StewardArgs::Toggle(_)
         | StewardArgs::Panic(_)
         | StewardArgs::PanelCli(_)
+        | StewardArgs::Up(_)
         | StewardArgs::Idea(_)
         | StewardArgs::FixAnsweredBy(_)
         | StewardArgs::Owned(_)

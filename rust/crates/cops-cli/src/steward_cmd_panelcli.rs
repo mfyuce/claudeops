@@ -72,7 +72,7 @@ pub enum PanelCmd {
     },
 }
 
-fn port_of(v: &str) -> Option<u16> {
+pub(crate) fn port_of(v: &str) -> Option<u16> {
     (!v.is_empty() && v.len() <= 5 && v.bytes().all(|b| b.is_ascii_digit()))
         .then(|| v.parse::<u16>().ok().filter(|p| *p != 0))?
 }
@@ -80,7 +80,7 @@ fn port_of(v: &str) -> Option<u16> {
 /// Ortak ayrıştırıcı: `value_opts` değer alan seçenekler (yinelenebilir olanlar `repeat`te), `flags` bayraklar,
 /// `positional` en çok bu kadar konumsal. Dönüş: (seçenek değerleri, bayraklar, konumsallar).
 type Parsed = (Vec<(String, String)>, Vec<String>, Vec<String>);
-fn scan(
+pub(crate) fn scan(
     args: &[&str],
     value_opts: &[&str],
     repeat: &[&str],
@@ -123,7 +123,7 @@ fn scan(
     Some((vals, fl, pos))
 }
 
-fn val(vals: &[(String, String)], keys: &[&str]) -> Option<String> {
+pub(crate) fn val(vals: &[(String, String)], keys: &[&str]) -> Option<String> {
     vals.iter()
         .find(|(k, _)| keys.contains(&k.as_str()))
         .map(|(_, v)| v.clone())
@@ -323,7 +323,7 @@ fn obj(pairs: Vec<(&str, Json)>) -> Map {
     m
 }
 
-fn post(
+pub(crate) fn post(
     port: u16,
     path: &str,
     body: Map,
