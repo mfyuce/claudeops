@@ -537,6 +537,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ho-stop-hook"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-orch",
+ "cops-ep-session",
+ "cops-providers",
+ "cops-state",
+ "cops-steward-core",
+ "cops-steward-engine",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-hosts"
 version = "0.1.0"
 dependencies = [
