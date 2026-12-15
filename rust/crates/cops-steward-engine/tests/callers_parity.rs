@@ -731,6 +731,7 @@ const WRITERS: &[(&str, &str)] = &[
     ("varaka_http.rs", "soket yazımı, dosya değil"),
     ("worldx.rs", "yalnız #[cfg(test)] geçici dosyalar"),
     ("facts.rs", "yalnız #[cfg(test)] geçici dosyalar"),
+    ("brainws.rs", "rs/proc G8a: beyin ÇALIŞMA ALANI dosyaları (`CLAUDE.md`/`NOTLAR.md`; Python `ensure_workspace` ile aynı), durum belgesi değil"),
 ];
 
 fn src_files(dir: &Path, out: &mut Vec<PathBuf>) {

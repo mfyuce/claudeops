@@ -17,8 +17,8 @@ use std::fmt;
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::Duration;
 
-/// `agy models` zaman aşımı.
-pub const AGY_MODELS_TIMEOUT: Duration = Duration::from_secs(5);
+/// `agy models` zaman aşımı (14 Ara: agy 1.5.30 ~11 sn sürüyor, 5 sn listeyi hep boş bırakıyordu).
+pub const AGY_MODELS_TIMEOUT: Duration = Duration::from_secs(30);
 /// `agy models` stdout üst sınırı (Python'da sınır yok).
 pub const AGY_MODELS_MAX_BYTES: u64 = 1 << 20;
 /// ucli `GET /models` zaman aşımı.

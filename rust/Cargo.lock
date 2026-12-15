@@ -238,6 +238,7 @@ version = "0.1.0"
 dependencies = [
  "cops-auth",
  "cops-ep-registry",
+ "cops-ep-settings",
  "cops-ep-steward",
  "cops-loopback",
  "cops-periodic",
@@ -250,9 +251,11 @@ dependencies = [
  "cops-steward-engine",
  "cops-tmux",
  "libc",
+ "regex",
  "rusqlite",
  "serde_json",
  "tempfile",
+ "tungstenite",
 ]
 
 [[package]]
@@ -291,6 +294,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ep-diag"
+version = "0.1.0"
+dependencies = [
+ "bytes",
+ "cops-auth",
+ "cops-ep-state",
+ "cops-proxy",
+ "cops-state",
+ "serde_json",
+ "tokio",
+]
+
+[[package]]
 name = "cops-ep-files"
 version = "0.1.0"
 dependencies = [
@@ -320,6 +336,7 @@ dependencies = [
  "cops-state",
  "http-body-util",
  "serde_json",
+ "tempfile",
  "tokio",
 ]
 
@@ -336,9 +353,11 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "cops-turns",
  "libc",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -366,11 +385,13 @@ name = "cops-ep-session"
 version = "0.1.0"
 dependencies = [
  "cops-ep-registry",
+ "cops-ep-status",
  "cops-ep-term",
  "cops-procscan",
  "cops-providers",
  "cops-state",
  "cops-tmux",
+ "cops-turns",
  "libc",
  "serde_json",
  "tempfile",
@@ -385,6 +406,19 @@ dependencies = [
  "cops-ep-status",
  "cops-proxy",
  "cops-state",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "cops-ep-snapshot"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-state",
+ "cops-proxy",
+ "cops-state",
+ "serde_json",
  "tempfile",
  "tokio",
 ]
@@ -441,6 +475,7 @@ dependencies = [
  "libc",
  "regex",
  "rusqlite",
+ "serde_json",
  "tempfile",
  "tokio",
 ]
@@ -472,6 +507,7 @@ dependencies = [
  "cops-auth",
  "cops-ep-agents",
  "cops-ep-state",
+ "cops-procscan",
  "cops-providers",
  "cops-review-core",
  "cops-state",
@@ -492,9 +528,12 @@ dependencies = [
  "cops-procscan",
  "cops-providers",
  "cops-state",
+ "cops-tmux",
  "cops-turns",
  "fancy-regex",
  "serde_json",
+ "sha2",
+ "tempfile",
 ]
 
 [[package]]
@@ -683,6 +722,22 @@ dependencies = [
  "sha1",
  "tempfile",
  "unicode-normalization",
+]
+
+[[package]]
+name = "cops-review-run"
+version = "0.1.0"
+dependencies = [
+ "chrono",
+ "cops-periodic",
+ "cops-providers",
+ "cops-review-core",
+ "cops-state",
+ "libc",
+ "regex",
+ "rusqlite",
+ "serde_json",
+ "tempfile",
 ]
 
 [[package]]

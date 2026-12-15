@@ -7,6 +7,7 @@
 pub mod apply;
 pub mod audit;
 pub mod brainopts;
+pub mod brainws;
 pub mod callers;
 pub mod cardjob;
 pub mod closectx;

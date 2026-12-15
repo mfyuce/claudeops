@@ -14,11 +14,24 @@
 //! öğeleri dize değil, `ts` dize değil, `event` dize değil...), 1e12'den büyük zaman damgası, 64 MiB'den büyük günlük,
 //! UTF-8 olmayan paketlenmiş persona dosyası.
 
+use crate::steward_cmd_answer as steward_answer;
 use crate::steward_cmd_b as steward_b;
+use crate::steward_cmd_config as steward_config;
 use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
+use crate::steward_cmd_idea as steward_idea;
+use crate::steward_cmd_ident as steward_ident;
+use crate::steward_cmd_import as steward_import;
 use crate::steward_cmd_jobs as steward_jobs;
+use crate::steward_cmd_owned as steward_owned;
+use crate::steward_cmd_panelcli as steward_panelcli;
+use crate::steward_cmd_panic as steward_panic;
+use crate::steward_cmd_quota as steward_quota;
+use crate::steward_cmd_review as steward_review;
+use crate::steward_cmd_set as steward_set;
+use crate::steward_cmd_toggle as steward_toggle;
+use crate::steward_cmd_up as steward_up;
 use cops_ep_steward::{lists, log as steward_log, store};
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::{prompts, report};
@@ -48,11 +61,43 @@ pub enum StewardArgs {
         name: Option<String>,
     },
     QuotaStatus,
-    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L]`.
+    /// `config KEY [VALUE]` (VALUE varsa `default` kimlikte YAZAR).
+    Config {
+        key: String,
+        value: Option<String>,
+    },
+    /// `set NAME [--alan DEĞER]...` (YAZAR: mevcut projenin `projects.json` kaydı).
+    Set(Box<steward_set::SetArgs>),
+    /// `drop NAME` (YAZAR: kaydı `projects.json`dan çıkarır).
+    Drop(String),
+    /// `on` | `off` (YAZAR: `enabled`; `off --all` Python'da).
+    Toggle(bool),
+    /// `panic [on|off|status] [--reason R]` (YAZAR: `steward/PANIC`).
+    Panic(steward_panic::PanicArgs),
+    /// `ask|stop|shutdown|tick|tour`: panele POST (YAZAR; istek gittikten sonra Python'a devir YOK).
+    PanelCli(steward_panelcli::PanelCmd),
+    /// `up [--dry-run] [--no-brain]`: `on` + models.tsv `# CLOSED` geri aç + beyin başlat (YAZAR).
+    Up(steward_up::UpArgs),
+    /// `review [--port N] pool|run|cancel|verify|exclude|include|approve-all|reject-all|approve|reject|undup|export`: panele POST (YAZAR).
+    Review(steward_review::ReviewArgs),
+    /// `idea TEXT` (YAZAR: `ideas.json`).
+    Idea(String),
+    /// `fix-answered-by ID... [--to X]` (YAZAR: `questions.json` `answered_by`).
+    FixAnsweredBy(steward_answer::FixArgs),
+    /// `owned [show|set P S|clear P]` (set/clear YAZAR: `state.json` `owned`).
+    Owned(steward_owned::OwnedArgs),
+    /// `create|remove|transfer`, `service add|rm` (yerel durum yazar; kimlik seçeneğini KULLANMAZ).
+    Ident(steward_ident::IdentArgs),
+    /// `import [--phase P] [--cadence N]` (YAZAR: roster'dan toplu kayıt).
+    Import(steward_import::ImportArgs),
+    /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
+    QuotaWrite(steward_quota::QuotaWrite),
+    /// Dilim E1: `brain [status]`, `summary [--date D] [--lang L] [--save]`.
     Brain,
     Summary {
         date: Option<String>,
         lang: Option<String>,
+        save: bool,
     },
     /// Dilim E2a: `exclude-check`.
     ExcludeCheck,
@@ -126,6 +171,34 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         }),
         ["cards", rest @ ..] if rest.contains(&"--refresh") => parse_cards_refresh(rest),
         ["quota", "status"] => Some(StewardArgs::QuotaStatus),
+        ["config", k] => Some(StewardArgs::Config {
+            key: (*k).to_string(),
+            value: None,
+        }),
+        ["config", k, v] => Some(StewardArgs::Config {
+            key: (*k).to_string(),
+            value: Some((*v).to_string()),
+        }),
+        ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
+        ["ask" | "stop" | "shutdown" | "tick" | "tour" | "skip" | "handover" | "restart"
+        | "directive", ..]
+        | ["brain", "start" | "stop", ..] => steward_panelcli::parse(&a).map(StewardArgs::PanelCli),
+        ["review", rest @ ..] => steward_review::parse(rest).map(StewardArgs::Review),
+        ["up", rest @ ..] => steward_up::parse(rest).map(StewardArgs::Up),
+        ["panic", rest @ ..] => steward_panic::parse(rest).map(StewardArgs::Panic),
+        ["on"] => Some(StewardArgs::Toggle(true)),
+        ["off"] => Some(StewardArgs::Toggle(false)),
+        ["fix-answered-by", rest @ ..] => {
+            steward_answer::parse_fix(rest).map(StewardArgs::FixAnsweredBy)
+        }
+        ["idea", text] => Some(StewardArgs::Idea((*text).to_string())),
+        ["owned", rest @ ..] => steward_owned::parse(rest).map(StewardArgs::Owned),
+        ["create" | "remove" | "transfer", ..] | ["service", "add" | "rm", ..] => {
+            steward_ident::parse(&a).map(StewardArgs::Ident)
+        }
+        ["import", rest @ ..] => steward_import::parse(rest).map(StewardArgs::Import),
+        ["set", rest @ ..] => steward_set::parse(rest).map(|a| StewardArgs::Set(Box::new(a))),
+        ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
         ["brain"] | ["brain", "status"] => Some(StewardArgs::Brain),
         ["exclude-check"] => Some(StewardArgs::ExcludeCheck),
         ["status"] => Some(StewardArgs::Status {
@@ -135,9 +208,8 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             let port: u16 = v.parse().ok().filter(|p| *p != 0)?;
             Some(StewardArgs::Status { port })
         }
-        ["summary", rest @ ..] => {
-            steward_e::parse_summary(rest).map(|(date, lang)| StewardArgs::Summary { date, lang })
-        }
+        ["summary", rest @ ..] => steward_e::parse_summary(rest)
+            .map(|(date, lang, save)| StewardArgs::Summary { date, lang, save }),
         ["service" | "jobs", ..] => steward_jobs::parse(&a).map(StewardArgs::Jobs),
         ["engine", rest @ ..] if rest.len() <= 2 => Some(StewardArgs::Engine(
             rest.iter().map(|x| (*x).to_string()).collect(),
@@ -402,6 +474,11 @@ pub fn run_sid(
     if std::env::var_os("CLAUDEOPS_DB_URL").is_some_and(|v| !v.is_empty()) {
         return Err("CLAUDEOPS_DB_URL dolu");
     }
+    if let StewardArgs::Ident(i) = a {
+        // Python `resolve_sid` bu eylemlerde kimliği hiç doğrulamaz/kullanmaz
+        return steward_ident::run(claudeops_dir, i, brain_running, now)
+            .ok_or("create/remove/transfer/service: Rust'ın yazamadığı durum");
+    }
     let docs = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
     let sid = sid.unwrap_or("default");
     if sid == "default" && matches!(a, StewardArgs::ExcludeCheck) {
@@ -437,6 +514,56 @@ pub fn run_sid(
         StewardArgs::QuotaStatus => {
             return other(steward_b::quota_status(docs_ref, &settings, now).map(|t| (t, 0)))
         }
+        StewardArgs::Config { key, value } => {
+            return other(steward_config::run(
+                claudeops_dir,
+                sid,
+                key,
+                value.as_deref(),
+                now,
+            ));
+        }
+        StewardArgs::Import(a) => return other(steward_import::run(claudeops_dir, sid, a, now)),
+        StewardArgs::Owned(o) => return other(steward_owned::run(claudeops_dir, sid, o, now)),
+        StewardArgs::Idea(t) => return other(steward_idea::run(claudeops_dir, sid, t)),
+        StewardArgs::FixAnsweredBy(f) => {
+            return other(steward_answer::run_fix(claudeops_dir, sid, f))
+        }
+        StewardArgs::PanelCli(c) => {
+            let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
+            return steward_panelcli::run(c, sid, &token_file, &token_file.to_string_lossy());
+        }
+        StewardArgs::Review(r) => {
+            let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
+            return steward_review::run(
+                r,
+                sid,
+                claudeops_dir,
+                &token_file,
+                &token_file.to_string_lossy(),
+                now,
+            );
+        }
+        StewardArgs::Up(u) => {
+            let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
+            return steward_up::run(
+                claudeops_dir,
+                sid,
+                u,
+                now,
+                &token_file,
+                &token_file.to_string_lossy(),
+            );
+        }
+        StewardArgs::Panic(p) => return other(steward_panic::run(claudeops_dir, p, now)),
+        StewardArgs::Toggle(on) => return other(steward_toggle::run(claudeops_dir, sid, *on, now)),
+        StewardArgs::Drop(n) => {
+            return other(steward_set::drop_project(claudeops_dir, sid, n, now))
+        }
+        StewardArgs::Set(a) => return other(steward_set::run(claudeops_dir, sid, a, now)),
+        StewardArgs::QuotaWrite(w) => {
+            return other(steward_quota::run(claudeops_dir, w, now).map(|t| (t, 0)))
+        }
         StewardArgs::Status { port } => {
             // Python `mcp_queue.TOKEN_FILE` = `CLAUDEOPS_DIR/web.token`
             let token_file = Path::new(claudeops_dir).join("web.token");
@@ -454,11 +581,14 @@ pub fn run_sid(
                 &token_file.to_string_lossy(),
             );
         }
+        StewardArgs::Jobs(steward_jobs::JobsArgs::Ack { id, service }) => {
+            return steward_jobs::run_ack(claudeops_dir, sid, id, service)
+        }
         StewardArgs::Jobs(j) => return steward_jobs::run(j, docs_ref, sid, now),
         StewardArgs::Brain => {
             return other(steward_e::brain_status(&settings, sid, brain_running).map(|t| (t, 0)))
         }
-        StewardArgs::Summary { date, lang } => {
+        StewardArgs::Summary { date, lang, save } => {
             let today;
             let date = match date {
                 Some(d) => d.as_str(),
@@ -470,7 +600,14 @@ pub fn run_sid(
                 }
             };
             return other(
-                steward_e::summary(&docs, &settings, sid, date, lang.as_deref()).map(|t| (t, 0)),
+                steward_e::summary(&docs, &settings, sid, date, lang.as_deref()).and_then(|t| {
+                    if *save {
+                        let tail = steward_e::save_daily(&docs, sid, date, &t)?;
+                        Some((t + &tail, 0))
+                    } else {
+                        Some((t, 0))
+                    }
+                }),
             );
         }
         _ => {}
@@ -490,7 +627,21 @@ fn run_a(
         StewardArgs::List
         | StewardArgs::Projects { .. }
         | StewardArgs::Cards { .. }
-        | StewardArgs::QuotaStatus => Err("dilim B"),
+        | StewardArgs::QuotaStatus
+        | StewardArgs::QuotaWrite(_)
+        | StewardArgs::Set(_)
+        | StewardArgs::Drop(_)
+        | StewardArgs::Toggle(_)
+        | StewardArgs::Panic(_)
+        | StewardArgs::PanelCli(_)
+        | StewardArgs::Up(_)
+        | StewardArgs::Review(_)
+        | StewardArgs::Idea(_)
+        | StewardArgs::FixAnsweredBy(_)
+        | StewardArgs::Owned(_)
+        | StewardArgs::Ident(_)
+        | StewardArgs::Import(_)
+        | StewardArgs::Config { .. } => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
         StewardArgs::ExcludeCheck => Err("dilim E2a"),
         StewardArgs::Status { .. } => Err("dilim E2b"),
@@ -669,16 +820,13 @@ mod tests {
             &["status", "--por", "80"],
             &["status", "--port", "80", "x"],
             &["-s", "iso", "status"],
-            &["summary", "--save"],
+            &["summary", "--save", "--save"],
             &["summary", "--date", "2026-02-30"],
-            &["brain", "start"],
-            &["brain", "stop"],
             &["brain", "--port", "1"],
             &["brain", "st"],
             &["exclude-check", "x"],
             &["exclude-check", "--all"],
-            &["idea", "x"],
-            &["directive", "a", "b"],
+            &["directive"],
         ] {
             assert_eq!(p(a), None, "{a:?}");
         }

@@ -1,8 +1,9 @@
 //! `cops steward service [list]`, `steward jobs [list [--all] [--state S]]`, `steward jobs show ID [--service S]`
 //! (CLI-2 salt okur dilimi; Python `commands/steward.py` `cmd_service` liste kolu, `cmd_jobs` list/show kolları).
-//! YALNIZ belge okur (`steward/services.json`, `<kimlik>/jobs.json`); varaka'ya HİÇ istek atılmaz, hiçbir şey yazılmaz.
+//! `list/show` YALNIZ belge okur (`steward/services.json`, `<kimlik>/jobs.json`), varaka'ya istek atmaz; `jobs kinds` tek salt-okuma GET
+//! atar (`steward_cmd_kinds`). Hiçbir şey yazılmaz.
 //!
-//! Python'a devir (argv aynen): `jobs kinds` (token'lı dış HTTP + Python `repr` biçimleri), `jobs poll|ack` ve
+//! Python'a devir (argv aynen): `jobs poll` ve
 //! `service add|rm` (yazar), kısaltmalar, yinelenen/boş seçenek, `-` ile başlayan kimlik, `services.json`/`jobs.json`
 //! bozuk ya da `i64` dışı sayılı, alan türü Python biçimlemesinden farklı çıkabilecek kayıt (kimlik/servis/durum dize ya da
 //! tam sayı değil, `created_at` sayı değil, `~kullanıcı` token yolu, `HOME` yok).
@@ -18,8 +19,24 @@ use std::os::unix::fs::PermissionsExt;
 #[derive(Debug, Clone, PartialEq)]
 pub enum JobsArgs {
     ServiceList,
-    List { all: bool, state: Option<String> },
-    Show { id: String, service: String },
+    List {
+        all: bool,
+        state: Option<String>,
+    },
+    Show {
+        id: String,
+        service: String,
+    },
+    /// `jobs ack ID [--service S]` (YAZAR: `delivered` işareti; varaka'ya yazılmaz).
+    Ack {
+        id: String,
+        service: String,
+    },
+    /// `jobs kinds [--service S] [--kind K]`: tek `GET /api/jobs/kinds` (`steward_cmd_kinds`; loopback http, token dosyadan).
+    Kinds {
+        service: String,
+        kind: String,
+    },
 }
 
 fn value_ok(v: &str) -> bool {
@@ -56,7 +73,7 @@ pub fn parse(a: &[&str]) -> Option<JobsArgs> {
             }
             Some(JobsArgs::List { all, state })
         }
-        ["jobs", "show", rest @ ..] => {
+        ["jobs", verb @ ("show" | "ack"), rest @ ..] => {
             let (mut id, mut service) = (None::<String>, None::<String>);
             let mut r = rest;
             while let Some((o, tail)) = r.split_first() {
@@ -74,9 +91,32 @@ pub fn parse(a: &[&str]) -> Option<JobsArgs> {
                     return None;
                 }
             }
-            Some(JobsArgs::Show {
-                id: id?,
+            let (id, service) = (id?, service.unwrap_or_default());
+            Some(if *verb == "ack" {
+                JobsArgs::Ack { id, service }
+            } else {
+                JobsArgs::Show { id, service }
+            })
+        }
+        ["jobs", "kinds", rest @ ..] => {
+            let (mut service, mut kind) = (None::<String>, None::<String>);
+            let mut r = rest;
+            while let Some((o, tail)) = r.split_first() {
+                let slot = match *o {
+                    "--service" => &mut service,
+                    "--kind" => &mut kind,
+                    _ => return None,
+                };
+                let (v, tail) = tail.split_first()?;
+                if slot.is_some() || !value_ok(v) {
+                    return None;
+                }
+                *slot = Some((*v).to_string());
+                r = tail;
+            }
+            Some(JobsArgs::Kinds {
                 service: service.unwrap_or_default(),
+                kind: kind.unwrap_or_default(),
             })
         }
         _ => None,
@@ -271,6 +311,8 @@ pub fn run(
 ) -> Result<(String, i32), &'static str> {
     match a {
         JobsArgs::ServiceList => service_list(docs).map(|t| (t, 0)),
+        JobsArgs::Ack { .. } => Err("ack yazar: run_ack"),
+        JobsArgs::Kinds { service, kind } => crate::steward_cmd_kinds::run(docs, service, kind),
         JobsArgs::Show { id, service } => {
             let rows = load(docs, sid)?;
             let list: Vec<_> = rows.iter().map(|(_, m)| m.clone()).collect();
@@ -341,6 +383,105 @@ pub fn run(
     }
 }
 
+/// `jobs ack`: Python `cmd_jobs` ack kolu + `mark_delivered(..., "result")`. `Err` = Python'a (hiçbir şey yazılmadan).
+pub fn run_ack(
+    claudeops_dir: &str,
+    sid: &str,
+    id: &str,
+    service: &str,
+) -> Result<(String, i32), &'static str> {
+    use cops_state::fsutil::FileLock;
+    use cops_state::{Map, StateDir};
+    let ro = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
+    let rows = load(&ro, sid)?;
+    let list: Vec<_> = rows.iter().map(|(_, m)| m.clone()).collect();
+    let Some(found) = jobs::find_job(&list, &Value::String(id.to_string()), service) else {
+        return Ok((
+            format!(
+                "hata: iş bulunamadı: {id}{}\n",
+                if service.is_empty() {
+                    String::new()
+                } else {
+                    format!(" (servis {service})")
+                }
+            ),
+            1,
+        ));
+    };
+    let jid = found.get("id").ok_or("id yok: Python KeyError")?;
+    let jid = text_of(Some(jid)).ok_or(ERR)?;
+    let svc = str_or_none(found.get("service")).ok_or(ERR)?;
+    let terminal = matches!(found.get("state"), Some(Value::String(st)) if jobs::TERMINAL_STATES.contains(&st.as_str()));
+    if !terminal {
+        let st = or_default(found.get("state"), "?").ok_or(ERR)?;
+        return Ok((
+            format!("hata: iş {svc}#{jid} henüz açık ({st}); yalnız bitmiş/başarısız/iptal/kayıp iş iletildi sayılabilir\n"),
+            1,
+        ));
+    }
+    let found_svc = match found.get("service") {
+        None | Some(Value::Null) => String::new(),
+        Some(Value::String(x)) => x.clone(),
+        Some(_) => return Err(ERR),
+    };
+    let clock = cops_ep_steward::posthook::clock_now().ok_or("saat okunamadı")?;
+    let docs = StateDocs::new(StateDir::at(claudeops_dir));
+    let root = store::root(&docs, sid);
+    let path = root.join("jobs.json");
+    {
+        let _l =
+            FileLock::exclusive_within(&root.join(".lock"), std::time::Duration::from_secs(10))
+                .map_err(|_| "kilit alınamadı")?;
+        let cur = store::load(&docs, &path).ok_or("jobs.json okunamadı")?;
+        let mut dicts: Vec<Map> = match cur {
+            Some(j) if store::has_big_int(&j) => return Err("büyük tam sayı"),
+            Some(Json::Array(a)) => a
+                .into_iter()
+                .filter_map(|r| {
+                    if let Json::Object(m) = r {
+                        Some(m)
+                    } else {
+                        None
+                    }
+                })
+                .collect(),
+            _ => Vec::new(),
+        };
+        let mut pos = None;
+        for (i, m) in dicts.iter().enumerate() {
+            let same_id = match m.get("id") {
+                Some(Json::Str(x)) => x == &jid,
+                Some(Json::Int(n)) => n.to_string() == jid,
+                None | Some(Json::Null) => jid == "None",
+                _ => return Err(ERR),
+            };
+            let svc_ok = found_svc.is_empty()
+                || match m.get("service") {
+                    Some(Json::Str(x)) => x == &found_svc,
+                    _ => false,
+                };
+            if same_id && svc_ok {
+                pos = Some(i);
+                break;
+            }
+        }
+        if let Some(i) = pos {
+            let m = &mut dicts[i];
+            m.insert("delivered".into(), Json::Bool(true));
+            m.insert("delivered_at".into(), Json::Float(clock.now));
+            m.insert("attempts".into(), Json::Int(0));
+            let out = Json::Array(dicts.into_iter().map(Json::Object).collect());
+            let name = docs.name_for(&path);
+            docs.write(&name, &path, &out, Some(0o600))
+                .map_err(|_| "jobs.json yazılamadı")?;
+        }
+    }
+    Ok((
+        format!("✓ iş {svc}#{jid} iletildi sayıldı (yerel işaret)\n"),
+        0,
+    ))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -363,8 +504,26 @@ mod tests {
         );
         assert_eq!(p(&["jobs", "list", "--all", "--all"]), None);
         assert_eq!(p(&["jobs", "list", "--state", ""]), None);
-        assert_eq!(p(&["jobs", "kinds"]), None);
-        assert_eq!(p(&["jobs", "ack", "1"]), None);
+        assert_eq!(
+            p(&["jobs", "ack", "1", "--service", "v"]),
+            Some(JobsArgs::Ack {
+                id: "1".into(),
+                service: "v".into()
+            })
+        );
+        assert_eq!(p(&["jobs", "ack"]), None);
+        assert_eq!(p(&["jobs", "ack", "-1"]), None);
+        assert_eq!(
+            p(&["jobs", "kinds"]),
+            Some(JobsArgs::Kinds {
+                service: String::new(),
+                kind: String::new()
+            })
+        );
+        assert_eq!(p(&["jobs", "kinds", "--kind"]), None);
+        assert_eq!(p(&["jobs", "kinds", "--kind", "a", "--kind", "b"]), None);
+        assert_eq!(p(&["jobs", "kinds", "--kind="]), None);
+        assert_eq!(p(&["jobs", "kinds", "x"]), None);
         assert_eq!(
             p(&["jobs", "show", "--service", "v", "12"]),
             Some(JobsArgs::Show {

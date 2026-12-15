@@ -7,7 +7,7 @@ const TEXT_EXTS: [&str; 14] = [
 
 /// Python `mimetypes.guess_type` yaygın alt kümesi; bilinmeyen = None (`application/octet-stream`). Fark: yalnız
 /// tabloda olmayan nadir uzantılar (parite denetimi tabloyu genişletir).
-fn guess(ext: &str) -> Option<&'static str> {
+pub(crate) fn guess(ext: &str) -> Option<&'static str> {
     Some(match ext {
         "html" | "htm" => "text/html",
         "xhtml" => "application/xhtml+xml",

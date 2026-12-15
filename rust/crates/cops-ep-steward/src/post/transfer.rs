@@ -153,7 +153,7 @@ impl Cx<'_> {
 
     // ── transfer_project ───────────────────────────────────────────────────────────────────────────────────────────
 
-    fn transfer_project(
+    pub(super) fn transfer_project(
         &self,
         name: &str,
         to: &str,

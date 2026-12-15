@@ -1,0 +1,23 @@
+[package]
+name = "cops-review-run"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# C9 (docs/rs-c9.md) reviewer koşucusu. D1-D3 saf; D4 gerçek süreç (yalnız `sys.rs` unsafe: setsid + killpg). Dış dünya kancalarla gelir.
+# `cops-steward-core`a BAĞLANMAZ (docs/rs-c9.md §4).
+[dependencies]
+cops-review-core = { path = "../cops-review-core" }
+cops-providers = { path = "../cops-providers" }
+cops-state = { path = "../cops-state" }
+regex = "1"
+libc = "0.2"
+chrono = { version = "0.4", default-features = false, features = ["clock"] }
+
+[dev-dependencies]
+serde_json = { version = "1", features = ["preserve_order"] }
+tempfile = "3"
+# D6 testleri `_copy_masked`ın sohbet maskesini (`periodic.redact`) gerçek Rust karşılığıyla koşturur (üretimde bağ copsd'de)
+cops-periodic = { path = "../cops-periodic" }
+# D8 testleri dual/db kiplerinde `docs` satırlarını Python kehanetiyle karşılaştırır
+rusqlite = { version = "0.37", features = ["bundled"] }

@@ -53,6 +53,27 @@ pub struct SessionMcpEntry {
     pub tools: Option<Result<Vec<String>, String>>,
 }
 
+/// Her açılışta taze oturum-MCP girdileri üreten fabrika (eklenti durumu açılış anında okunur; `Hooks::session_mcp` sahibi
+/// [`SessionMcpEntry`] kopyalanamaz). Çekirdek yalnız çağırır; girdileri enterprise (copsd-ent) üretir.
+#[derive(Clone)]
+pub struct SessionMcpFactory(std::sync::Arc<dyn Fn() -> Vec<SessionMcpEntry> + Send + Sync>);
+
+impl SessionMcpFactory {
+    pub fn new(f: impl Fn() -> Vec<SessionMcpEntry> + Send + Sync + 'static) -> Self {
+        SessionMcpFactory(std::sync::Arc::new(f))
+    }
+    /// Açılış anındaki girdiler (kayıt sırası korunur).
+    pub fn entries(&self) -> Vec<SessionMcpEntry> {
+        (self.0)()
+    }
+}
+
+impl fmt::Debug for SessionMcpFactory {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("SessionMcpFactory(..)")
+    }
+}
+
 /// `authz.spawn_env`: kanca yoksa boş. Dönüş Python `dict` gibi tekilleştirilir (aynı ad: ilk konumda son değer).
 /// Beklenmeyen hata `authz_spawn_hook_failed` günlüğü + `SpawnRefused("hook_error")`.
 pub fn spawn_env(

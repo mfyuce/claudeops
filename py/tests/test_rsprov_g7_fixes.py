@@ -36,7 +36,13 @@ class BootTest(unittest.TestCase):
         with mock.patch.object(ap.time, "monotonic", lambda: 5.0), \
                 mock.patch.object(ap, "_run_grouped", lambda *a, **k: out), \
                 mock.patch.object(ap, "resolved_binary", lambda n: n):
-            self.assertEqual(ap.AgyProvider().model_choices(), ["m1"])
+            prov = ap.AgyProvider()
+            prov.model_choices()                # çekim arka planda (14 Ara)
+            for _ in range(100):
+                if prov._cache_models:
+                    break
+                time.sleep(0.02)
+            self.assertEqual(prov.model_choices(), ["m1"])
 
     def test_codex_reads_right_after_boot(self):
         with tempfile.TemporaryDirectory() as d:
@@ -133,7 +139,7 @@ class ServiceModelsTest(unittest.TestCase):
 
 
 class AgyColdTest(unittest.TestCase):
-    def test_second_caller_waits_for_the_cold_fetch(self):                # aday 7
+    def test_cold_call_never_blocks_and_fills_in_the_background(self):    # aday 7, 14 Ara: soğuk çağıran BEKLEMEZ
         started, release = threading.Event(), threading.Event()
 
         def slow_run(*a, **k):
@@ -141,19 +147,18 @@ class AgyColdTest(unittest.TestCase):
             release.wait(5)
             return types.SimpleNamespace(returncode=0, stdout="m1\tM1\n")
         prov = ap.AgyProvider()
-        got = {}
         with mock.patch.object(ap, "_run_grouped", slow_run), mock.patch.object(ap, "resolved_binary", lambda n: n):
-            t1 = threading.Thread(target=lambda: got.setdefault("a", prov.model_choices()))
-            t1.start()
+            t0 = time.monotonic()
+            self.assertEqual(prov.model_choices(), [])      # yavaş `agy models` çağıranı bloklamaz
             self.assertTrue(started.wait(5))
-            t2 = threading.Thread(target=lambda: got.setdefault("b", prov.model_choices()))
-            t2.start()
-            time.sleep(0.2)
-            self.assertNotIn("b", got)          # boş listeyle dönmedi, bekliyor
+            self.assertEqual(prov.model_choices(), [])      # çekim sürerken ikinci çağıran da hemen boş döner
+            self.assertLess(time.monotonic() - t0, 1.0)
             release.set()
-            t1.join(5)
-            t2.join(5)
-        self.assertEqual(got, {"a": ["m1"], "b": ["m1"]})
+            for _ in range(100):
+                if prov._cache_models:
+                    break
+                time.sleep(0.02)
+        self.assertEqual(prov.model_choices(), ["m1"])
 
     def test_failed_fetch_is_logged(self):
         def boom(*a, **k):
@@ -162,6 +167,10 @@ class AgyColdTest(unittest.TestCase):
         with mock.patch.object(ap, "_run_grouped", boom), mock.patch.object(ap, "resolved_binary", lambda n: n), \
                 mock.patch.object(ap, "diag_log", lambda ev, **kw: diags.append((ev, kw))):
             self.assertEqual(ap.AgyProvider().model_choices(), [])
+            for _ in range(100):                # çekim arka planda (14 Ara)
+                if diags:
+                    break
+                time.sleep(0.02)
         self.assertEqual(diags, [("models_fetch_failed", {"source": "agy"})])
 
     def test_non_zero_exit_keeps_the_old_list_and_is_logged(self):      # aday 8

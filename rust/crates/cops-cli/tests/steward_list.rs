@@ -52,16 +52,67 @@ fn snapshot(root: &Path) -> Vec<(String, Vec<u8>)> {
     out
 }
 
+/// `quota status` çıktısındaki `(N dk önce)` ŞİMDİKİ ZAMANA bağlıdır: Python ve Rust koşuları arasında saniyeler geçer,
+/// dakika sınırı aşılınca N 1 artar (`at` yok/0 ise N = epoch/60: sınıra düşme olasılığı koşu aralığı/60 sn, yük altında
+/// yüksek; kök neden dalgalanması 14 Ara). Bu yüzden sayı |fark| <= 1 ile eşlenir, geri kalan metin bayt eşit karşılaştırılır.
+fn same_time_tolerant(a: &std::process::Output, b: &std::process::Output, what: &str) {
+    fn split(o: &std::process::Output) -> (Option<i32>, String, Option<i64>, String) {
+        let out = String::from_utf8_lossy(&o.stdout).into_owned();
+        let err = String::from_utf8_lossy(&o.stderr).into_owned();
+        let mut n = None;
+        let mut norm = String::new();
+        let mut rest = out.as_str();
+        while let Some(i) = rest.find(" dk önce)") {
+            let head = &rest[..i];
+            let digits: String = head
+                .chars()
+                .rev()
+                .take_while(char::is_ascii_digit)
+                .collect::<Vec<_>>()
+                .into_iter()
+                .rev()
+                .collect();
+            if digits.is_empty() || !head.ends_with(digits.as_str()) {
+                norm.push_str(&rest[..i + " dk önce)".len()]);
+            } else {
+                n = digits.parse().ok();
+                norm.push_str(&head[..head.len() - digits.len()]);
+                norm.push('#');
+                norm.push_str(" dk önce)");
+            }
+            rest = &rest[i + " dk önce)".len()..];
+        }
+        norm.push_str(rest);
+        (o.status.code(), norm, n, err)
+    }
+    let (ca, ta, na, ea) = split(a);
+    let (cb, tb, nb, eb) = split(b);
+    assert_eq!((ca, &ta, &ea), (cb, &tb, &eb), "{what}");
+    match (na, nb) {
+        (Some(x), Some(y)) => assert!((x - y).abs() <= 1, "{what}: dk {x} <> {y}"),
+        (None, None) => {}
+        _ => panic!("{what}: dk önce yalnız birinde"),
+    }
+}
+
+fn same_for(args: &[&str], a: &std::process::Output, b: &std::process::Output, what: &str) {
+    if args == QUOTA {
+        same_time_tolerant(a, b, what);
+    } else {
+        same(a, b, what);
+    }
+}
+
 fn check(sb: &Sandbox, args: &[&str], expect_rust: bool, what: &str) {
     let py = sb.run(&py_cops(), args);
     let after_py = snapshot(&sb.state());
     let rs = sb.run(&bin(), args);
-    same(&py, &rs, &format!("{what}: {args:?}"));
+    same_for(args, &py, &rs, &format!("{what}: {args:?}"));
     let mut c = sb.cmd(&bin());
     c.env("COPS_PY", "/yok/cops").args(args);
     let alone = c.output().unwrap();
     if expect_rust {
-        same(&py, &alone, &format!("{what}: Python'suz {args:?}"));
+        same_for(args, &py, &alone, &format!("{what}: Python'suz {args:?}"));
     } else {
         assert_eq!(
             alone.status.code(),
@@ -510,7 +561,7 @@ fn identity_env_and_other_forms_are_delegated() {
         &["steward", "quota", "status", "x"],
         &["steward", "quota", "status", "--confirm"],
         &["steward", "quota", "check"],
-        &["steward", "quota", "mode", "off"],
+        &["steward", "quota", "mode", "zzz"],
         &["steward", "quota", "bogus"],
         &["steward", "quota", "-h"],
     ] {

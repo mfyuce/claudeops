@@ -24,6 +24,7 @@ pub mod qalog;
 pub mod projdir;
 pub mod projview;
 pub mod quota;
+pub mod reghelp;
 pub mod resolver;
 pub mod review;
 pub mod reviewfiles;

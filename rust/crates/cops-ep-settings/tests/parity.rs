@@ -117,6 +117,28 @@ fn handled() -> Vec<(Option<&'static str>, &'static str, &'static str)> {
             s,
             r#"{"byok":{"claude":{"ANTHROPIC_API_KEY":false,"OTHER_KEY":true}}}"#,
         ),
+        (Some(KEYS), s, r#"{"stewards":{"iso":{"mode":"act"}}}"#),
+        (
+            Some(r#"{"stewards":{"iso":{"mode":"act","a":"1"},"two":{"b":"2"}}}"#),
+            s,
+            r#"{"stewards":{"iso":{"c":"3","a":""}}}"#,
+        ),
+        (
+            Some(r#"{"stewards":{"iso":{"a":"1"},"two":{"b":"2"}}}"#),
+            s,
+            r#"{"stewards":{"iso":null,"yeni":{"enabled":true,"n":0,"l":["a"," ","b"]}}}"#,
+        ),
+        (
+            Some(r#"{"stewards":{"iso":{"a":"1"},"bozuk":5}}"#),
+            s,
+            r#"{"stewards":{"default":{"a":"1"},"X":{"a":1},"degnekci":{"a":1},"all":{"a":1},"ok":5}}"#,
+        ),
+        (Some(KEYS), s, r#"{"stewards":5}"#),
+        (
+            Some(KEYS),
+            s,
+            r#"{"stewards":{"iso":{"a":null,"b":false}}}"#,
+        ),
         (
             Some(KEYS),
             s,
@@ -182,7 +204,8 @@ fn passed() -> Vec<(Option<&'static str>, &'static str, &'static str)> {
         (Some(KEYS), s, r#"{"routing_guidance":"off"}"#),
         (Some(KEYS), s, r#"{"routing_guidance_text":"x"}"#),
         (Some(KEYS), s, r#"{"usage_mode":"tek"}"#),
-        (Some(KEYS), s, r#"{"stewards":{"iso":{"mode":"act"}}}"#),
+        (Some(KEYS), s, r#"{"stewards":{"iso":{"x":1.5}}}"#),
+        (Some(KEYS), s, r#"{"stewards":{"iso":{"x":{"a":1}}}}"#),
         (Some(KEYS), s, r#"{"ucli_services":[]}"#),
         (Some(KEYS), s, r#"{"theme":"mor"}"#),
         (Some(KEYS), s, r#"{"theme":["x"]}"#),

@@ -34,6 +34,7 @@ pub mod pathexec;
 pub mod probe;
 pub mod process;
 pub mod proxy;
+pub mod resume;
 pub mod routing_sync;
 pub mod runtime;
 pub mod scan;

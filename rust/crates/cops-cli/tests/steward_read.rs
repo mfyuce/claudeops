@@ -574,13 +574,13 @@ fn identity_env_and_help_are_delegated() {
     let before = snapshot(&sb.state());
     for args in [
         &["steward", "answer", "q1", "x"][..],
-        &["steward", "idea", "yeni"],
-        &["steward", "ask", "soru?"],
-        &["steward", "directive", "a", "b"],
-        &["steward", "summary", "--save"],
+        &["steward", "fix-answered-by"],
+        &["steward", "up", "--dry-run", "--dry-run"],
+        &["steward", "summary", "--save", "--save"],
         &["steward", "status"],
-        &["steward", "brain", "start"],
-        &["steward", "brain", "stop"],
+        &["steward", "brain", "start", "stop"],
+        &["steward", "directive"],
+        &["steward", "directive", "a", "--did=x"],
         &["steward"],
     ] {
         let mut c = sb.cmd(&bin());

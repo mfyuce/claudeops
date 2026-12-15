@@ -41,6 +41,17 @@ struct Fake {
 }
 
 impl Fake {
+    /// Kuyrukta bekleyen arka plan işlerini koşar (14 Ara: agy çekimi her zaman arka planda).
+    fn drain(&self) {
+        let jobs = self
+            .s
+            .lock()
+            .unwrap()
+            .queue
+            .replace(Vec::new())
+            .unwrap_or_default();
+        jobs.into_iter().for_each(|job| job());
+    }
     fn set(&self, f: impl FnOnce(&mut State)) {
         f(&mut self.s.lock().unwrap())
     }
@@ -236,6 +247,9 @@ fn agy_catalog_runs_the_resolved_binary_without_a_shell() {
     let (io, sources) = setup();
     io.set(|s| s.run = Some(b"Fetching\nm1\tM One\n".to_vec()));
     let (settings, paths) = (Settings::default(), paths());
+    let cold = sources.catalog(Cli::Agy, &settings, &paths, &Which);
+    assert!(cold.agy_models.is_empty()); // soğuk: bekletmez, arka planda çeker
+    io.drain();
     let c = sources.catalog(Cli::Agy, &settings, &paths, &Which);
     assert_eq!(c.agy_models, ["m1"]);
     let runs = io.s.lock().unwrap().runs.clone();
@@ -243,7 +257,7 @@ fn agy_catalog_runs_the_resolved_binary_without_a_shell() {
     assert_eq!(runs[0].argv, ["/opt/my tools/agy", "models"]);
     assert_eq!(
         (runs[0].timeout, runs[0].max_stdout),
-        (Duration::from_secs(5), AGY_MODELS_MAX_BYTES)
+        (Duration::from_secs(30), AGY_MODELS_MAX_BYTES)
     );
 }
 
@@ -258,7 +272,12 @@ fn agy_stale_list_is_returned_at_once_while_a_real_thread_refreshes() {
     });
     let sources = ModelSources::new(Arc::new(Threaded(fake.clone())));
     let bin = || "agy".to_string();
-    assert_eq!(sources.agy_models(bin), ["m-old"]); // soğuk: bloklayarak
+    assert!(sources.agy_models(bin).is_empty()); // soğuk: bekletmez, arka planda çeker
+    let deadline = Instant::now() + WAIT;
+    while sources.agy_models(bin) != ["m-old"] {
+        assert!(Instant::now() < deadline, "soğuk çekim gelmedi");
+        std::thread::sleep(Duration::from_millis(10));
+    }
     fake.set(|s| s.t += agy::MODELS_TTL + 1.0);
     let started = Instant::now();
     assert_eq!(sources.agy_models(bin), ["m-old"]); // bayat: hemen
@@ -277,14 +296,24 @@ fn agy_stale_list_is_returned_at_once_while_a_real_thread_refreshes() {
 #[test]
 fn a_background_job_that_cannot_start_keeps_the_old_list() {
     let (io, sources) = setup();
+    io.set(|s| s.run = Some(b"a\tA\n".to_vec()));
+    assert!(sources.agy_models(|| "agy".into()).is_empty());
+    io.drain();
+    assert_eq!(sources.agy_models(|| "agy".into()), ["a"]);
     io.set(|s| {
-        s.run = Some(b"a\tA\n".to_vec());
-        s.queue = None;
+        s.t += 301.0;
+        s.queue = None; // iş parçacığı başlatılamadı: iş düşer
     });
     assert_eq!(sources.agy_models(|| "agy".into()), ["a"]);
-    io.set(|s| s.t += 301.0);
-    assert_eq!(sources.agy_models(|| "agy".into()), ["a"]);
     assert_eq!(io.counts().0, 1);
+    // düşen iş "çekim sürüyor" bayrağını takılı bırakmaz: sonraki TTL'de yeniden denenir
+    io.set(|s| {
+        s.t += 301.0;
+        s.queue = Some(Vec::new());
+    });
+    assert_eq!(sources.agy_models(|| "agy".into()), ["a"]);
+    io.drain();
+    assert_eq!(io.counts().0, 2);
 }
 
 #[test]
@@ -312,6 +341,7 @@ fn repeated_errors_never_replace_the_last_good_list() {
         )
     };
     all(&sources);
+    io.drain();
     for _ in 0..6 {
         io.set(|s| {
             s.t += 301.0;
@@ -319,8 +349,7 @@ fn repeated_errors_never_replace_the_last_good_list() {
         });
         let (a, c, u) = all(&sources);
         // kilit işler koşmadan bırakılır (işin kendisi de `Fake`i kullanır)
-        let jobs = io.s.lock().unwrap().queue.replace(Vec::new()).unwrap();
-        jobs.into_iter().for_each(|job| job());
+        io.drain();
         assert_eq!(
             (a, c, u.choices()),
             (
@@ -544,6 +573,8 @@ fn models_are_fetched_right_after_boot() {
         s.run = Some(b"a\tA\n".to_vec());
         s.file = Some(br#"{"models": [{"slug": "c", "visibility": "list"}]}"#.to_vec());
     });
+    assert!(sources.agy_models(|| "agy".into()).is_empty());
+    io.drain();
     assert_eq!(sources.agy_models(|| "agy".into()), ["a"]);
     assert_eq!(sources.codex_models(&paths()), ["c"]);
 }
@@ -591,9 +622,9 @@ fn service_models_keep_the_good_list_and_follow_the_key() {
     assert_eq!(sources.service_models(&settings, svc, "K1"), ["m1"]);
 }
 
-/// 27 Kas (G7 aday 7): soğuk agy çekimi sürerken gelen ikinci çağıran boş liste almaz, çekimin bitmesini bekler.
+/// 14 Ara (G7 aday 7 yerine): soğuk agy çekimi sürerken hiçbir çağıran BEKLEMEZ (boş döner), çekim bitince liste dolu gelir.
 #[test]
-fn a_second_caller_waits_for_the_cold_agy_fetch() {
+fn no_caller_waits_for_the_cold_agy_fetch() {
     struct Slow(
         Arc<Fake>,
         Mutex<Option<Receiver<()>>>,
@@ -635,16 +666,19 @@ fn a_second_caller_waits_for_the_cold_agy_fetch() {
         Mutex::new(Some(started_tx)),
     ));
     let sources = Arc::new(ModelSources::new(io));
-    let s1 = Arc::clone(&sources);
-    let first = std::thread::spawn(move || s1.agy_models(|| "agy".into()));
+    let t0 = Instant::now();
+    assert!(sources.agy_models(|| "agy".into()).is_empty()); // soğuk: bekletmez
     started.recv_timeout(WAIT).unwrap();
-    let s2 = Arc::clone(&sources);
-    let second = std::thread::spawn(move || s2.agy_models(|| panic!("ikinci çağıran çekmez")));
-    std::thread::sleep(Duration::from_millis(200));
-    assert!(!second.is_finished(), "boş listeyle dönmemeli, beklemeli");
+    assert!(sources
+        .agy_models(|| panic!("ikinci çağıran çekmez"))
+        .is_empty()); // çekim sürerken de hemen boş
+    assert!(t0.elapsed() < Duration::from_secs(5));
     release.send(()).unwrap();
-    assert_eq!(first.join().unwrap(), ["m1"]);
-    assert_eq!(second.join().unwrap(), ["m1"]);
+    let deadline = Instant::now() + WAIT;
+    while sources.agy_models(|| "agy".into()) != ["m1"] {
+        assert!(Instant::now() < deadline, "çekim bitince liste gelmedi");
+        std::thread::sleep(Duration::from_millis(10));
+    }
 }
 
 /// Açılış amacıyla (`CatalogNeed::Launch`) liste Python'un istemediği iki yolda istenmez: agy'de effort'u kimliğinde
@@ -661,8 +695,10 @@ fn launch_catalog_skips_the_list_where_python_does_not_look_at_it() {
     let tiered = "gemini-3.8-flash-high";
     let skipped = sources.catalog_for(Cli::Agy, &settings, &paths, &Which, launch(tiered));
     assert_eq!(io.counts(), (0, 0, 0));
-    let full = sources.catalog(Cli::Agy, &settings, &paths, &Which);
+    sources.catalog(Cli::Agy, &settings, &paths, &Which);
+    io.drain();
     assert_eq!(io.counts(), (1, 0, 0));
+    let full = sources.catalog(Cli::Agy, &settings, &paths, &Which);
     for catalog in [&full, &skipped] {
         let p = Providers {
             settings: &settings,
@@ -677,6 +713,7 @@ fn launch_catalog_skips_the_list_where_python_does_not_look_at_it() {
         let (io, sources) = setup();
         io.set(|s| s.run = Some(b"Fetching\nm1\tM One\n".to_vec()));
         sources.catalog_for(Cli::Agy, &settings, &paths, &Which, launch(model));
+        io.drain();
         assert_eq!(io.counts(), (1, 0, 0), "{model:?}");
     }
 

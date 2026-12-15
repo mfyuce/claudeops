@@ -4386,3 +4386,9 @@ Test satırı özeti: 2246 satır; doğrudan açık (aşağıda `AÇIK`) 235; pa
 | `test_web_review_tick.TestModelsFailure.test_current_targets_swallows_errors` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_review.current_targets` model listesi istisnasını yutuyor mu (koşucu tick'i), iz T8 (`commands/web_review.py`) |
 
 <!-- MAP:END -->
+
+## G9 rsprov tarafı (15 Ara 2026, rs/prov)
+
+`cops-ep-steward/src/reghelp.rs` (saf, `cops-steward-core`a bağlanmaz): `resource_blocked`, `normalize_review_slots`, `normalize_model_list`, `prefix_warning` (`adc78224`), `note_conflicts` (`ConflictNote`: `mine` + günde bir `events`; günlük/tanı yazımı çağırana) ve `project_running_anywhere` (`RunningIo` portu: yerel oturum adları, host önbelleği, saat; `derived_of`/`host_fresh` yerel kopya). Parite: `tests/reghelp_parity.rs`, `tests/reghelp_run_parity.rs` (GERÇEK Python işlevleri; boş ad her oturumla eşleşir tuhaflığı dahil). Rota/anahtar YOK.
+
+**Çakışma (copsdev çözer):** rs/stew `863939b1` `post/project.rs` aynı yardımcıları (`register_remote`, `resource_blocked`, `prefix_warning`, `project_running_anywhere`) `register`/`project` uçları için zaten yazdı. `reghelp` kopyaları yedek/ikinci uygulamadır; birleşmede biri seçilir (öneri: `post/project.rs` kalır, `reghelp` yalnız `note_conflicts` için tutulur, çünkü rs/stew'de `_note_conflicts` YOK, tick yan işi B6). `_register_remote` rsprov'da YAZILMADI. rsprov'a kalan G9 işi yok.

@@ -108,6 +108,26 @@ impl Client {
         if content_type.is_some_and(|c| c.bytes().any(|b| b < 0x20 || b == 0x7f)) {
             return Err(Error::Protocol("geçersiz içerik türü"));
         }
+        let token = self.token()?;
+        self.request_token(&token, method, path_query, content_type, body)
+    }
+
+    /// [`Client::request_with`] ama token ÇAĞIRANDAN (token dosyası okunmaz): `cops watch` token'ı kendi okur ve hata metni üretir.
+    /// Aynı doğrulamalar: loopback, yol, başlık; hiçbir bayt dinleyici doğrulanmadan gitmez. Token yalnız görünür ASCII olabilir.
+    pub fn request_token(
+        &self,
+        token: &str,
+        method: &str,
+        path_query: &str,
+        content_type: Option<&str>,
+        body: Option<&[u8]>,
+    ) -> Result<Response, Error> {
+        if content_type.is_some_and(|c| c.bytes().any(|b| b < 0x20 || b == 0x7f)) {
+            return Err(Error::Protocol("geçersiz içerik türü"));
+        }
+        if token.is_empty() || token.bytes().any(|b| !(0x21..=0x7e).contains(&b)) {
+            return Err(Error::Token);
+        }
         let json = body;
         if !self.addr.ip().to_canonical().is_loopback() {
             return Err(Error::NotLoopback);
@@ -115,7 +135,6 @@ impl Client {
         if !path_query.starts_with('/') || path_query.bytes().any(|b| b <= 0x20 || b == 0x7f) {
             return Err(Error::Protocol("geçersiz yol"));
         }
-        let token = self.token()?;
         let deadline = Instant::now() + self.timeout;
         let mut s = TcpStream::connect_timeout(&self.addr, self.timeout)
             .map_err(|e| Error::Io(format!("bağlanılamadı: {}", e.kind())))?;

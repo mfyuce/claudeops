@@ -5,7 +5,7 @@
 //! oturum adı ve cli sabit); tmux okuması başarısız olunca çağıran kaydı düşürür ([`Resolver::forget`]). Python'daki
 //! önbellek `/ws/term` ile ORTAK, bu önbellek yalnız copsd'nin iki REST ucunun (R3: `docs/rs-ep-term.md`).
 use crate::err::{err, Key};
-use cops_state::Json;
+use cops_state::{Json, Map};
 use std::collections::HashMap;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
@@ -132,6 +132,25 @@ pub fn term_resolve_with(
         name: s.name,
         cli: s.cli,
     }))
+}
+
+/// Python `_term_resolve(name, lang, exact=True)` (uzak değnekçi A2): YALNIZ tam ad eşleşmesi; yok/belirsiz/`unique_base` hepsi
+/// `{"ok": false, "error": "no_exact_match"}` (`not_running`/`ambiguous_name` DEĞİL, kod/ileti yok). Sonrası [`term_resolve_with`] ile aynı.
+pub fn term_resolve_exact_with(
+    probe: &dyn Probe,
+    name: &str,
+    en: bool,
+    base_fallback: bool,
+) -> Result<Result<Target, Json>, String> {
+    match find_for_action_with(probe, name, base_fallback)? {
+        Found::Exact(_) => term_resolve_with(probe, name, en, base_fallback),
+        _ => {
+            let mut m = Map::new();
+            m.insert("ok".into(), Json::Bool(false));
+            m.insert("error".into(), Json::Str("no_exact_match".into()));
+            Ok(Err(Json::Object(m)))
+        }
+    }
 }
 
 /// `_term_output_resolve_cache` + `_term_resolve_for_output`.

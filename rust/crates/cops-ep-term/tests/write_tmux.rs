@@ -329,7 +329,6 @@ async fn left_to_python_cases() {
     let t = term(&s, vec!["x"]);
     for body in [
         r#"{"name": "x", "text": "a", "host": "yuhem"}"#,
-        r#"{"name": "x", "text": "a", "exact": true}"#,
         r#"{"name": "x", "text": 5}"#,
         r#"{"name": 5, "text": "a"}"#,
         r#"[1]"#,
@@ -476,4 +475,56 @@ async fn write_wakes_ws_loops() {
         .unwrap();
     assert!(is_ok(&v), "{v:?}");
     assert!(waiter.await.unwrap(), "uyandırma gelmedi");
+}
+
+/// `exact:true` (Python `_term_resolve(exact=True)`): yalnız TAM ad; taban ad (`rsx` -> `rsx20261215`), yok ve auto yolu da
+/// `{"ok": false, "error": "no_exact_match"}` ve pane'e HİÇBİR ŞEY gitmez; `exact:false`/`1` normal çözüm; `key` yolu `exact`i yok sayar.
+#[tokio::test(flavor = "multi_thread")]
+async fn exact_true_requires_full_name() {
+    let s = Server::new();
+    let f = s.path().join("e.txt");
+    sink(&s, "rsx20261215", &f);
+    let t = term(&s, vec!["rsx20261215"]);
+    for body in [
+        r#"{"name": "rsx", "text": "SIZINTI", "exact": true}"#,
+        r#"{"name": "rsx", "text": "SIZINTI", "exact": true, "auto": true}"#,
+        r#"{"name": "yok", "text": "SIZINTI", "exact": true, "lang": "en"}"#,
+    ] {
+        let (st, v) = call(&t, write::INPUT_PATH, body).await.unwrap();
+        assert_eq!(st, 200);
+        assert_eq!(
+            v,
+            cops_state::Json::parse(r#"{"ok": false, "error": "no_exact_match"}"#).unwrap(),
+            "{body}"
+        );
+    }
+    std::thread::sleep(std::time::Duration::from_millis(500));
+    assert_eq!(read(&f), "", "tam ad olmayan isteğe yazıldı");
+    // tam ad: yazılır (auto dahil)
+    for body in [
+        r#"{"name": "rsx20261215", "text": "tam-1", "exact": true}"#,
+        r#"{"name": "rsx20261215", "text": "tam-2", "exact": true, "auto": true}"#,
+        r#"{"name": "rsx", "text": "taban-3", "exact": false}"#,
+        r#"{"name": "rsx", "text": "taban-4", "exact": 1}"#,
+    ] {
+        let (_, v) = call(&t, write::INPUT_PATH, body).await.unwrap();
+        assert!(is_ok(&v), "{body}: {v:?}");
+    }
+    wait_until(
+        || {
+            ["tam-1", "tam-2", "taban-3", "taban-4"]
+                .iter()
+                .all(|x| read(&f).contains(x))
+        },
+        "tam ad ve normal yollar yazıldı",
+    );
+    // key yolu `exact`i yok sayar (Python `_term_key` `_term_resolve(name)`)
+    let (_, v) = call(
+        &t,
+        write::KEY_PATH,
+        r#"{"name": "rsx", "key": "Enter", "exact": true}"#,
+    )
+    .await
+    .unwrap();
+    assert!(is_ok(&v), "{v:?}");
 }

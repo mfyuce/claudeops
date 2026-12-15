@@ -22,7 +22,9 @@
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_session::real_host::{Hooks as HostHooks, ProcfsScan, RealHost, Spawner};
-use cops_ep_session::{Call, Ctx, Host, Plan};
+use cops_ep_session::{
+    Asked, Call, Ctx, DiagEnv, Host, Proc, ResumeEnv, Resumed, SaveEnv, Saved, SavedAt,
+};
 use cops_providers::hooks::Hooks as SpawnHooks;
 use cops_providers::real::docs::StateDocStore;
 use cops_providers::real::launch::SystemClock;
@@ -35,16 +37,24 @@ use cops_providers::spawn_exec::{
 };
 use cops_providers::{Cli, Live, Providers, Settings as ProviderSettings};
 use cops_proxy::gate::{BodyError, RouteEvent, RouteHook, RouteRequest, RouteResponse, WakeSink};
-use cops_state::instances::Instances;
-use cops_state::roster::Roster;
 use cops_state::{pycompat, Json, StateDir, StateDocs};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 /// Durum dizininde bu dosya varsa C5b uçları (start/new-chat/adopt) Rust'ta.
 pub const OPEN_ACTIVATION_FILE: &str = "front_session_open";
 /// Durum dizininde bu dosya varsa C5c `/api/stop` (`force`/`exact` kolu) Rust'ta.
 pub const CLOSE_ACTIVATION_FILE: &str = "front_session_close";
+/// Durum dizininde bu dosya varsa `POST /api/snapshot/resume` (W99) Rust'ta ([`SnapshotResumeHook`]).
+pub const RESUME_ACTIVATION_FILE: &str = "front_snapshot_resume";
+pub const RESUME_PATH: &str = "/api/snapshot/resume";
+/// Durum dizininde bu dosya varsa `POST /api/snapshot/save` (W92) Rust'ta ([`SnapshotSaveHook`]).
+pub const SAVE_ACTIVATION_FILE: &str = "front_snapshot_save";
+pub const SAVE_PATH: &str = "/api/snapshot/save";
+/// Durum dizininde bu dosya varsa `POST /api/diag/ask` (W76) Rust'ta ([`DiagAskHook`]).
+pub const DIAG_ASK_ACTIVATION_FILE: &str = "front_diag_ask";
+pub const DIAG_ASK_PATH: &str = "/api/diag/ask";
 pub const START_PATH: &str = "/api/start";
 pub const NEW_CHAT_PATH: &str = "/api/new-chat";
 pub const ADOPT_PATH: &str = "/api/adopt";
@@ -76,6 +86,12 @@ pub struct SessionHook {
     inner: Arc<Inner>,
     open: bool,
     close: bool,
+    /// W99 snapshot resume (kendi etkinleştirme dosyası; açılış ön koşulları [`open_enabled`] ile aynı).
+    resume: bool,
+    /// W92 snapshot save (kendi etkinleştirme dosyası; oturum AÇMAZ: K14 oturum MCP'si kuralı geçerli değil).
+    save: bool,
+    /// W76 diag ask (kendi etkinleştirme dosyası; oturum AÇAR: K14 kuralı geçerli).
+    diag_ask: bool,
 }
 
 struct Inner {
@@ -89,14 +105,59 @@ struct Inner {
     wake: Arc<dyn WakeSink>,
     /// `_NEW_CHAT_NAME_LOCK`: ad üretimi + kayıt.
     new_chat: Mutex<()>,
+    /// K14 oturum MCP fabrikası (enterprise `notes`); her açılışta çağrılır.
+    session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
+    /// Süreç açılış anı (`/api/diag/ask` istemindeki "web sunucu uptime"; Python `_WEB_PROC_START_MONO`).
+    started: std::time::Instant,
+}
+
+/// C5b etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (`block` = kurulamama nedeni).
+fn open_enabled(state_dir: &Path, block: Option<&str>) -> bool {
+    if !state_dir.join(OPEN_ACTIVATION_FILE).is_file() {
+        return false;
+    }
+    if let Some(why) = block {
+        eprintln!("copsd: /api/start|new-chat|adopt Python'da: oturum MCP'si (K14) Rust'ta kurulamadı: {why}");
+        return false;
+    }
+    true
+}
+
+/// W99 etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (resume oturum AÇAR: K14 kuralı aynı).
+fn resume_enabled(state_dir: &Path, block: Option<&str>) -> bool {
+    if !state_dir.join(RESUME_ACTIVATION_FILE).is_file() {
+        return false;
+    }
+    if let Some(why) = block {
+        eprintln!(
+            "copsd: /api/snapshot/resume Python'da: oturum MCP'si (K14) Rust'ta kurulamadı: {why}"
+        );
+        return false;
+    }
+    true
+}
+
+/// W76 etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (diag ask oturum AÇAR: K14 kuralı aynı).
+fn diag_ask_enabled(state_dir: &Path, block: Option<&str>) -> bool {
+    if !state_dir.join(DIAG_ASK_ACTIVATION_FILE).is_file() {
+        return false;
+    }
+    if let Some(why) = block {
+        eprintln!("copsd: /api/diag/ask Python'da: oturum MCP'si (K14) Rust'ta kurulamadı: {why}");
+        return false;
+    }
+    true
 }
 
 impl SessionHook {
     /// `None` = hiçbir uç kaydedilmemeli (iki dosya da yok ya da ön koşul eksik; neden stderr'e).
     pub fn new(ctx: &RouteCtx) -> Option<SessionHook> {
-        let open = ctx.state_dir.join(OPEN_ACTIVATION_FILE).is_file();
+        let open = open_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let close = ctx.state_dir.join(CLOSE_ACTIVATION_FILE).is_file();
-        if !open && !close {
+        let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
+        let save = ctx.state_dir.join(SAVE_ACTIVATION_FILE).is_file();
+        let diag_ask = diag_ask_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
+        if !open && !close && !resume && !save && !diag_ask {
             return None;
         }
         let refuse = |why: &str| {
@@ -135,12 +196,16 @@ impl SessionHook {
             repo_dir: repo,
         };
         // `python`: yalnız SearXNG ayrık kurulumu (ucli) kullanır; ucli açılışı Python'a bırakıldığından koşmaz.
-        let rt = SpawnRuntime::build(RuntimeParts::new(
-            paths,
-            w.env.clone(),
-            "python3",
-            Arc::new(StateDocStore::new(docs.clone())),
-        ));
+        // Tanı günlüğü: `db`/`dual` kipinde Python `diag_log` gibi DB `log` akışına da aynalanır (`files` kipinde ayna no-op).
+        let store = StateDocStore::new(docs.clone());
+        let diag = cops_providers::real::diaglog::DiagLog::from_env(&paths, &w.env);
+        let diag = {
+            let mirror = store.diag_mirror(diag.path().to_string());
+            diag.with_mirror(mirror)
+        };
+        let mut parts = RuntimeParts::new(paths, w.env.clone(), "python3", Arc::new(store));
+        parts.diag = Some(diag);
+        let rt = SpawnRuntime::build(parts);
         Some(SessionHook {
             inner: Arc::new(Inner {
                 rt,
@@ -149,9 +214,35 @@ impl SessionHook {
                 state_dir: ctx.state_dir.clone(),
                 wake: ctx.wake.clone(),
                 new_chat: Mutex::new(()),
+                session_mcp: ctx.session_mcp.clone(),
+                started: std::time::Instant::now(),
             }),
             open,
             close,
+            resume,
+            save,
+            diag_ask,
+        })
+    }
+
+    /// W76 kancası (`POST /api/diag/ask`); etkin değilse `None`. Oturum kancasının `Inner`ını paylaşır.
+    pub fn diag_ask_hook(&self) -> Option<DiagAskHook> {
+        self.diag_ask.then(|| DiagAskHook {
+            inner: self.inner.clone(),
+        })
+    }
+
+    /// W92 kancası (`POST /api/snapshot/save`); etkin değilse `None`. Oturum kancasının `Inner`ını paylaşır.
+    pub fn save_hook(&self) -> Option<SnapshotSaveHook> {
+        self.save.then(|| SnapshotSaveHook {
+            inner: self.inner.clone(),
+        })
+    }
+
+    /// W99 kancası (`POST /api/snapshot/resume`); etkin değilse `None`. Oturum kancasının `Inner`ını paylaşır.
+    pub fn resume_hook(&self) -> Option<SnapshotResumeHook> {
+        self.resume.then(|| SnapshotResumeHook {
+            inner: self.inner.clone(),
         })
     }
 
@@ -306,6 +397,7 @@ struct RtSpawner<'a> {
     settings: &'a ProviderSettings,
     probe: &'a RealProbe,
     launcher: Launcher,
+    session_mcp: Option<&'a cops_providers::hooks::SessionMcpFactory>,
 }
 
 impl Spawner for RtSpawner<'_> {
@@ -330,9 +422,11 @@ impl Spawner for RtSpawner<'_> {
         };
         let agy = self.rt.agy_sids();
         let scan = ProcScan::new(scan_config(paths), &agy, &self.rt.diag);
-        // OSS: kanca yok (çok kullanıcı kipinde bu uç kaydedilmez); K14 oturum MCP'si bağlı DEĞİL (modül belgesi).
+        // OSS: spawn kancası yok (çok kullanıcı kipinde bu uç kaydedilmez). K14 oturum MCP'si: enterprise fabrikası (copsd-ent),
+        // eklenti yoksa boş (Python `attach_mcp_to_sessions` hiç çağrılmamış gibi).
         let hooks = SpawnHooks {
             repo_dir: paths.repo_dir.clone(),
+            session_mcp: self.session_mcp.map(|f| f.entries()).unwrap_or_default(),
             ..SpawnHooks::default()
         };
         let deps = SpawnDeps {
@@ -344,13 +438,6 @@ impl Spawner for RtSpawner<'_> {
         };
         spawn_session(&deps, &self.launcher, req)
     }
-}
-
-fn spawn_cli(plan: &Plan) -> Option<&str> {
-    plan.calls.iter().find_map(|c| match c {
-        Call::Spawn(a) => a.iter().find(|(k, _)| k == "cli").map(|(_, v)| v.as_str()),
-        _ => None,
-    })
 }
 
 /// İşleyici sonucu: `None` = Python'a bırak (HİÇBİR yan etki yapılmadı).
@@ -386,6 +473,17 @@ impl Inner {
             return None; // `validate_cli_opts` Rust'ta yok
         }
 
+        let mut reply: Option<Option<Json>> = None;
+        self.with_ctx(lang, &mut |ctx, host| {
+            reply = Some(self.dispatch(kind, body, lang, ctx, host));
+        });
+        reply.flatten().map(|r| (200, r))
+    }
+
+    /// Gerçek yan etkiler (`RealHost`) ve planlayıcı bağlamı ([`Ctx`]) TAZE taramayla kurulur, `f` çağrılır. Her çağrıda yeniden
+    /// kurulur (Python `_start`/`_stop` de her çağrıda taze `find_sessions`/`_fleet_status` yapar); `/api/snapshot/resume` her
+    /// oturum için bir kez çağırır.
+    fn with_ctx(&self, lang: &str, f: &mut dyn FnMut(&Ctx, &RealHost)) {
         let settings = self.settings();
         let probe = self.rt.probe();
         let paths = self.rt.paths();
@@ -405,6 +503,7 @@ impl Inner {
                 settings: &settings,
                 probe: &probe,
                 launcher,
+                session_mcp: self.session_mcp.as_ref(),
             }),
             Box::new(ProcfsScan(scan_cfg)),
             Box::new(SystemClock),
@@ -462,7 +561,18 @@ impl Inner {
             prepare_input: &|_, t| t.to_string(),
             handover_message: &|_| String::new(),
         };
+        f(&ctx, &host);
+    }
 
+    /// Uç gövdesi: `None` = Python'a bırak (yan etki yapılmadı).
+    fn dispatch(
+        &self,
+        kind: Kind,
+        body: &Json,
+        lang: &str,
+        ctx: &Ctx,
+        host: &RealHost,
+    ) -> Option<Json> {
         let reply = match kind {
             Kind::Start => {
                 // Python dispatch `hidden` iletmez (her zaman False); diğerleri `str(...)`.
@@ -478,22 +588,7 @@ impl Inner {
                         ("lang", "lang"),
                     ],
                 );
-                let plan = cops_ep_session::plan_start(&ctx, &b);
-                if spawn_cli(&plan) == Some("ucli") {
-                    return None;
-                }
-                if plan.calls.is_empty() {
-                    plan.reply
-                } else {
-                    let name = stripped(body, "name");
-                    let in_roster = Roster::new(&self.docs)
-                        .fleet_status()
-                        .map(|f| f.contains_key(&name))
-                        .unwrap_or(false);
-                    let rec_is_instance =
-                        !in_roster && Instances::new(&self.docs).get(&name).is_some();
-                    cops_ep_session::apply_start(&host, lang, &plan, rec_is_instance).reply
-                }
+                cops_ep_session::start_session(ctx, host, lang, &b)?
             }
             Kind::NewChat => {
                 let mut b = pick(
@@ -511,15 +606,15 @@ impl Inner {
                 }
                 let plan = {
                     let _g = self.new_chat.lock().unwrap_or_else(|e| e.into_inner());
-                    if cops_ep_session::new_chat_cli(&ctx, &b).as_deref() == Some("ucli") {
+                    if cops_ep_session::new_chat_cli(ctx, &b).as_deref() == Some("ucli") {
                         return None;
                     }
-                    cops_ep_session::plan_new_chat(&ctx, &b)
+                    cops_ep_session::plan_new_chat(ctx, &b)
                 };
                 if plan.calls.is_empty() {
                     plan.reply
                 } else {
-                    cops_ep_session::apply_reopen(&host, lang, &plan, false).reply
+                    cops_ep_session::apply_reopen(host, lang, &plan, false).reply
                 }
             }
             Kind::Adopt => {
@@ -537,14 +632,14 @@ impl Inner {
                 if let Json::Object(m) = &mut b {
                     m.insert("old_name".into(), Json::from(old.clone()));
                 }
-                if cops_ep_session::adopt_cli(&ctx, &b).as_deref() == Some("ucli") {
+                if cops_ep_session::adopt_cli(ctx, &b).as_deref() == Some("ucli") {
                     return None;
                 }
-                let plan = cops_ep_session::plan_adopt(&ctx, &b);
+                let plan = cops_ep_session::plan_adopt(ctx, &b);
                 if plan.calls.is_empty() {
                     plan.reply
                 } else {
-                    cops_ep_session::apply_adopt(&host, lang, &plan, &old).reply
+                    cops_ep_session::apply_adopt(host, lang, &plan, &old).reply
                 }
             }
             Kind::Stop => {
@@ -555,7 +650,7 @@ impl Inner {
                     m.insert("name".into(), Json::from(name.clone()));
                     m.insert("exact".into(), Json::Bool(exact));
                 }
-                let plan = cops_ep_session::plan_stop(&ctx, &b);
+                let plan = cops_ep_session::plan_stop(ctx, &b);
                 let related = std::iter::once(name.as_str())
                     .chain(plan.calls.iter().filter_map(|c| match c {
                         Call::Kill { name, .. } => Some(name.as_str()),
@@ -568,12 +663,40 @@ impl Inner {
                 if plan.calls.is_empty() {
                     plan.reply
                 } else {
-                    cops_ep_session::apply_stop(&host, lang, &plan, &name, exact).reply
+                    cops_ep_session::apply_stop(host, lang, &plan, &name, exact).reply
                 }
             }
         };
-        Some((200, reply))
+        Some(reply)
     }
+}
+
+/// Python `do_POST` gövde ayrıştırması: `Err(Some(yanıt))` = 400 (Python'un verdiği gövde), `Err(None)` = Python'a bırak.
+fn parse_json_body<B: AsRef<[u8]>>(
+    body: Result<B, BodyError>,
+) -> Result<Json, Option<RouteResponse>> {
+    let bytes = match body {
+        Ok(b) => b,
+        Err(BodyError::TooLarge) => {
+            return Err(Some(fail(
+                400,
+                "geçersiz/aşırı büyük istek gövdesi / invalid or oversized request body",
+            )))
+        }
+        Err(_) => return Err(None),
+    };
+    let text = std::str::from_utf8(bytes.as_ref()).ok();
+    let text = text.map(|t| if t.trim().is_empty() { "{}" } else { t });
+    let Some(parsed) = text.and_then(|t| Json::parse(t).ok()) else {
+        return Err(Some(fail(400, "geçersiz JSON / invalid JSON")));
+    };
+    if !matches!(parsed, Json::Object(_)) {
+        return Err(Some(fail(
+            400,
+            "JSON gövde bir nesne olmalı / JSON body must be an object",
+        )));
+    }
+    Ok(parsed)
 }
 
 impl RouteHook for SessionHook {
@@ -594,26 +717,10 @@ impl RouteHook for SessionHook {
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async move {
             let kind = Kind::of(&req.view.path)?;
-            let bytes =
-                match req.body {
-                    Ok(b) => b,
-                    Err(BodyError::TooLarge) => return Some(fail(
-                        400,
-                        "geçersiz/aşırı büyük istek gövdesi / invalid or oversized request body",
-                    )),
-                    Err(_) => return None,
-                };
-            let text = std::str::from_utf8(&bytes).ok();
-            let text = text.map(|t| if t.trim().is_empty() { "{}" } else { t });
-            let Some(parsed) = text.and_then(|t| Json::parse(t).ok()) else {
-                return Some(fail(400, "geçersiz JSON / invalid JSON"));
+            let parsed = match parse_json_body(req.body) {
+                Ok(p) => p,
+                Err(r) => return r,
             };
-            if !matches!(parsed, Json::Object(_)) {
-                return Some(fail(
-                    400,
-                    "JSON gövde bir nesne olmalı / JSON body must be an object",
-                ));
-            }
             // Python sırası: `ho:true` dalı host yönlendirmesinden ÖNCE; ikisi de Python'da.
             if kind == Kind::Stop && is_true(&parsed, "ho") {
                 return None;
@@ -646,9 +753,352 @@ impl RouteHook for SessionHook {
     }
 }
 
+/// Gerçek [`ResumeEnv`]: her adım `Inner::with_ctx` ile TAZE taramayla kurulur.
+struct RealResume<'a> {
+    inner: &'a Inner,
+    lang: &'a str,
+}
+
+impl ResumeEnv for RealResume<'_> {
+    fn docs(&self) -> &StateDocs {
+        &self.inner.docs
+    }
+    fn lang(&self) -> &str {
+        self.lang
+    }
+    fn scan(&self) -> Vec<Proc> {
+        let mut out = Vec::new();
+        self.inner
+            .with_ctx(self.lang, &mut |ctx, _| out = ctx.running.to_vec());
+        out
+    }
+    fn default_model(&self, cli: &str) -> String {
+        let mut out = String::new();
+        self.inner
+            .with_ctx(self.lang, &mut |ctx, _| out = (ctx.default_model)(cli));
+        out
+    }
+    fn with_start(&self, f: &mut dyn FnMut(&Ctx, &dyn Host)) {
+        self.inner
+            .with_ctx(self.lang, &mut |ctx, host| f(ctx, host));
+    }
+}
+
+/// `POST /api/snapshot/resume` (W99, `docs/rs-ep-session.md` §13). Ayrı kanca: bir istek N oturum açar (her biri 25-35 sn), vekilin
+/// varsayılan 60 sn rota süre sınırı bunu 503 ile keserdi (iş sürerdi, istemci yeniden denerdi); Python'da süre sınırı yok.
+pub struct SnapshotResumeHook {
+    inner: Arc<Inner>,
+}
+
+/// Rota süre sınırı (snapshot en çok 50 kayıt, oturum başına en kötü ~95 sn).
+const RESUME_TIMEOUT: Duration = Duration::from_secs(2 * 3600);
+
+fn now_secs() -> f64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
+}
+
+/// `None` = Python'a bırak (hiçbir yan etki yapılmadı).
+fn resume_run(inner: &Inner, body: &Json) -> Option<(u16, Json)> {
+    {
+        let lang = if body.get("lang").and_then(Json::as_str) == Some("en") {
+            "en"
+        } else {
+            "tr"
+        };
+        let saved_at = match cops_ep_session::parse_saved_at(body) {
+            SavedAt::Absent => None,
+            SavedAt::At(t) => Some(t),
+            SavedAt::Invalid => {
+                let mut m = cops_state::Map::new();
+                m.insert("ok".into(), Json::Bool(false));
+                m.insert("error".into(), Json::from("saved_at must be a number"));
+                return Some((400, Json::Object(m)));
+            }
+            SavedAt::Unsupported => return None,
+        };
+        let hidden = body.get("hidden").is_some_and(Json::truthy);
+        let all = cops_ep_status::snapshot_entries(&inner.docs, now_secs()).ok()?;
+        let env = RealResume { inner, lang };
+        match cops_ep_session::snapshot_resume(&env, &all, saved_at, hidden) {
+            Resumed::Reply(j) => Some((200, j)),
+            Resumed::Defer(why) => {
+                eprintln!("copsd: /api/snapshot/resume Python'da: {why}");
+                None
+            }
+        }
+    }
+}
+
+impl RouteHook for SnapshotResumeHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && view.path == RESUME_PATH).then_some(MAX_JSON_BODY_BYTES)
+    }
+
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal") })
+    }
+
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            let parsed = match parse_json_body(req.body) {
+                Ok(p) => p,
+                Err(r) => return r,
+            };
+            // `snapshot/*` Python'da host-routed DEĞİL: gövdedeki `host` yok sayılır (`web_hosts.HOST_ROUTED_PATHS`).
+            let inner = self.inner.clone();
+            let (status, body) = tokio::task::spawn_blocking(move || resume_run(&inner, &parsed))
+                .await
+                .ok()??;
+            if body.get("ok").is_some_and(Json::truthy) {
+                self.inner.wake.wake();
+            }
+            Some(json_reply(status, &body))
+        })
+    }
+
+    fn timeout(&self) -> Duration {
+        RESUME_TIMEOUT
+    }
+
+    // `/api/snapshot/resume` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
+}
+
+/// Gerçek [`SaveEnv`] (W92): tarama `cops_procscan::find_sessions(Skip)`, aynalar `running_mirrors`, transkript `Live` (süreç başına
+/// tek `RealProbe`), geçmiş yükleyici `cops_ep_status::snapshot_entries` (= `snapshot._load_all`). X araçları (`xwininfo`/`wmctrl`)
+/// KULLANILMAZ: Python da aynalara süreç taramasıyla (`mirrors.running_mirrors`) bakar.
+struct RealSave<'a> {
+    inner: &'a Inner,
+}
+
+impl RealSave<'_> {
+    fn scan_config(&self) -> cops_procscan::Config {
+        scan_config(self.inner.rt.paths())
+    }
+}
+
+impl SaveEnv for RealSave<'_> {
+    fn docs(&self) -> &StateDocs {
+        &self.inner.docs
+    }
+    fn now(&self) -> f64 {
+        now_secs()
+    }
+    fn scan(&self) -> Option<Vec<cops_procscan::Session>> {
+        let scan = cops_procscan::find_sessions(&self.scan_config(), cops_procscan::CpuMode::Skip);
+        // Python `find_sessions` süreç tablosu okunamazsa istisna atar; yeni öğrenilen agy eşlemesini `agy_sids`e Python yazar.
+        if scan.diag.proc_root_error.is_some() || !scan.agy_learned.is_empty() {
+            return None;
+        }
+        Some(scan.sessions)
+    }
+    fn transcript_model_effort(&self, cwd: &str, sid: &str) -> (Option<String>, Option<String>) {
+        let settings = self.inner.settings();
+        let probe = self.inner.rt.probe();
+        let live = Live {
+            settings: &settings,
+            paths: self.inner.rt.paths(),
+            probe: &probe,
+            clock: self.inner.rt.clock(),
+        };
+        cops_ep_session::transcript_model_effort(&live, cwd, sid)
+    }
+    fn mirrors(&self) -> Vec<String> {
+        cops_procscan::mirrors::running_mirrors(&self.scan_config())
+            .into_keys()
+            .collect()
+    }
+    fn load_all(&self, now: f64) -> Option<Vec<Json>> {
+        cops_ep_status::snapshot_entries(&self.inner.docs, now).ok()
+    }
+}
+
+/// `POST /api/snapshot/save` (W92, `docs/rs-ep-session.md` §14). `None` = Python'a bırak.
+fn save_run(inner: &Inner) -> Option<(u16, Json)> {
+    match cops_ep_session::snapshot_save(&RealSave { inner }) {
+        Saved::Reply(j) => Some((200, j)),
+        Saved::Defer(why) => {
+            eprintln!("copsd: /api/snapshot/save Python'da: {why}");
+            None
+        }
+    }
+}
+
+pub struct SnapshotSaveHook {
+    inner: Arc<Inner>,
+}
+
+impl RouteHook for SnapshotSaveHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && view.path == SAVE_PATH).then_some(MAX_JSON_BODY_BYTES)
+    }
+
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal") })
+    }
+
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            // gövde içeriği kullanılmaz ama Python dispatch'i gibi önce ayrıştırılır (geçersiz JSON/nesne değil = 400)
+            if let Err(r) = parse_json_body(req.body) {
+                return r;
+            }
+            // `snapshot/*` Python'da host-routed DEĞİL: gövdedeki `host` yok sayılır (`web_hosts.HOST_ROUTED_PATHS`).
+            let inner = self.inner.clone();
+            let (status, body) = tokio::task::spawn_blocking(move || save_run(&inner))
+                .await
+                .ok()??;
+            if body.get("ok").is_some_and(Json::truthy) {
+                self.inner.wake.wake();
+            }
+            Some(json_reply(status, &body))
+        })
+    }
+
+    // `/api/snapshot/save` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
+}
+
+/// Gerçek [`DiagEnv`] (W76): Python `_diag_status`ın `/api/diag/ask` isteminde kullanılan DÖRT alanı + `diag_log_tail(10)`.
+/// Fark (bilinçli): `web_pid`/`uptime` Python süreci değil bu süreç (copsd, panelin dış kapısı) için; başka hiçbir alan etkilenmez.
+struct RealDiag<'a> {
+    inner: &'a Inner,
+}
+
+impl RealDiag<'_> {
+    fn scan_config(&self) -> cops_procscan::Config {
+        scan_config(self.inner.rt.paths())
+    }
+}
+
+impl DiagEnv for RealDiag<'_> {
+    fn repo_dir(&self) -> String {
+        self.inner.rt.paths().repo_dir.clone()
+    }
+    fn web_pid(&self) -> i64 {
+        i64::from(std::process::id())
+    }
+    fn web_uptime_seconds(&self) -> i64 {
+        self.inner.started.elapsed().as_secs_f64().round_ties_even() as i64
+    }
+    /// `_find_gnome_terminal_server` (yalnız kendi süreçlerimiz, pid sırasıyla) + `round(now - create_time)`.
+    fn gnome_terminal(&self) -> Option<(i64, i64)> {
+        let cfg = self.scan_config();
+        let procs = cops_procscan::procfs::ProcFs::new(&cfg.proc_root, cfg.uid);
+        let probe = cops_procscan::status::Probe::new(&cfg);
+        let gt = procs.own_processes().into_iter().find(|p| {
+            p.cmdline()
+                .iter()
+                .any(|a| a.contains("gnome-terminal-server"))
+        })?;
+        let up = (now_secs() - probe.started_at(gt.pid())?).round_ties_even() as i64;
+        Some((i64::from(gt.pid()), up))
+    }
+    /// tmux-backed ama hiçbir terminal istemcisi bağlı olmayan oturumlar; sayısı bilinmeyen (`Err`) "penceresiz" sayılmaz;
+    /// tarama düşerse (Python `windowless=None`) boş (istemde satır yok).
+    fn windowless(&self) -> Vec<String> {
+        let cfg = self.scan_config();
+        let scan = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip);
+        if scan.diag.proc_root_error.is_some() {
+            return Vec::new();
+        }
+        let probe = cops_procscan::status::Probe::new(&cfg);
+        scan.sessions
+            .iter()
+            .filter(|s| probe.is_tmux_backed(s.pid))
+            .filter(|s| matches!(self.inner.tmux.client_count(&s.name), Ok(0)))
+            .map(|s| s.name.clone())
+            .collect()
+    }
+    fn diag_tail(&self, n: usize) -> Vec<String> {
+        cops_ep_state::diag::diag_log_tail(Path::new(self.inner.rt.diag.path()), n)
+    }
+}
+
+/// `None` = Python'a bırak (hiçbir yan etki yapılmadı).
+fn diag_ask_run(inner: &Inner, body: &Json) -> Option<(u16, Json)> {
+    let lang = if body.get("lang").and_then(Json::as_str) == Some("en") {
+        "en"
+    } else {
+        "tr"
+    };
+    let mut out: Option<Json> = None;
+    inner.with_ctx(lang, &mut |ctx, host| {
+        let plan = {
+            // ad üretimi + instance kaydı tek adım (Python `_diag_ask` kilitsizdir; burada new-chat ile aynı kilit)
+            let _g = inner.new_chat.lock().unwrap_or_else(|e| e.into_inner());
+            cops_ep_session::plan_diag_ask(ctx, &RealDiag { inner }, body)
+        };
+        out = match plan {
+            Asked::Plan(p) => Some(cops_ep_session::apply_diag_ask(host, lang, &p).reply),
+            Asked::Defer(why) => {
+                eprintln!("copsd: /api/diag/ask Python'da: {why}");
+                None
+            }
+        };
+    });
+    out.map(|r| (200, r))
+}
+
+/// `POST /api/diag/ask` (W76, `docs/rs-ep-session.md` §15). Açılış 25-35 sn `spawn_blocking`te bekler (Python'da da aynı).
+pub struct DiagAskHook {
+    inner: Arc<Inner>,
+}
+
+impl RouteHook for DiagAskHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && view.path == DIAG_ASK_PATH).then_some(MAX_JSON_BODY_BYTES)
+    }
+
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal") })
+    }
+
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            let parsed = match parse_json_body(req.body) {
+                Ok(p) => p,
+                Err(r) => return r,
+            };
+            // `/api/diag/ask` Python'da host-routed DEĞİL (`web_hosts.HOST_ROUTED_PATHS` dışı): gövdedeki `host` yok sayılır.
+            let inner = self.inner.clone();
+            let (status, body) = tokio::task::spawn_blocking(move || diag_ask_run(&inner, &parsed))
+                .await
+                .ok()??;
+            if body.get("ok").is_some_and(Json::truthy) {
+                self.inner.wake.wake();
+            }
+            Some(json_reply(status, &body))
+        })
+    }
+
+    // `/api/diag/ask` K5 olay yolu DEĞİL (`authz.EVENT_PATHS`): `event_for` varsayılanı (olay yok).
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn open_needs_file_and_no_mcp_block() {
+        let d = tempfile::tempdir().unwrap();
+        assert!(!open_enabled(d.path(), None));
+        std::fs::write(d.path().join(OPEN_ACTIVATION_FILE), "").unwrap();
+        assert!(open_enabled(d.path(), None));
+        assert!(!open_enabled(d.path(), Some("notes postgres")));
+    }
 
     #[test]
     fn agent_relation_fails_closed() {

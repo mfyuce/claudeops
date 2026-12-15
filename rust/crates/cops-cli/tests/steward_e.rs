@@ -404,7 +404,6 @@ fn summary_delegated_inputs() {
     let sb = Sandbox::new();
     rich(&sb);
     // Python'un yazan/hata kolları ve bilinmeyen argümanlar
-    sum(&sb, &["--save", "--date", D], false, "--save yazar");
     sum(
         &sb,
         &["--date", "2026-13-40"],
@@ -720,9 +719,8 @@ fn brain_start_stop_and_forms_delegate() {
     );
     let before = snapshot(&sb.state());
     for args in [
-        &["steward", "brain", "start"][..],
-        &["steward", "brain", "stop"],
-        &["steward", "brain", "--port", "1"],
+        // `brain start|stop` 76caf5de'den beri Rust'ta (panel istemcisi, tests/steward_panelcli.rs); burada yalniz devir bicimleri
+        &["steward", "brain", "--port", "1"][..],
         &["steward", "brain", "status", "--port", "1"],
         &["steward", "brain", "st"],
         &["steward", "brain", "x"],
@@ -988,4 +986,76 @@ fn brain_fake_proc_doubt_delegates() {
     w.settings(r#"{"steward":{"brain_name":"ozelbeyin"}}"#);
     fs::remove_dir_all(w.path("proc")).unwrap();
     assert!(w.rust(&StewardArgs::Brain).is_none());
+}
+
+// ---------------------------------------------------------------- summary --save (yazar)
+
+fn daily_files(sb: &Sandbox) -> Vec<(String, Vec<u8>)> {
+    snapshot(&sb.state())
+        .into_iter()
+        .filter(|(n, _)| n.contains("daily/"))
+        .collect()
+}
+
+/// Python'u koştur, yazılan günlük dosyayı al ve sil; Rust'u koştur: stdout/çıkış kodu/dosya baytı/izin eşit.
+fn save_check(sb: &Sandbox, args: &[&str], what: &str) {
+    let py = sb.run(&py_cops(), args);
+    let py_files = daily_files(sb);
+    let _ = fs::remove_dir_all(sdir(sb).join("daily"));
+    let _ = fs::remove_dir_all(sdir(sb).join("stewards"));
+    let mut c = sb.cmd(&bin());
+    c.env("COPS_PY", "/yok/cops").args(args);
+    let rs = c.output().unwrap();
+    same(&py, &rs, &format!("{what}: {args:?}"));
+    assert_eq!(py_files, daily_files(sb), "{what}: dosya {args:?}");
+    assert!(!py_files.is_empty(), "{what}: dosya yazılmadı {args:?}");
+    let _ = fs::remove_dir_all(sdir(sb).join("daily"));
+    let _ = fs::remove_dir_all(sdir(sb).join("stewards"));
+}
+
+#[test]
+fn summary_save_parity() {
+    let sb = Sandbox::new();
+    rich(&sb);
+    for extra in [
+        &["--date", D, "--save"][..],
+        &["--save", "--date", D, "--lang", "en"],
+        &["--lang", "tr", "--save", "--date", "2026-12-09"],
+        &["--save", "--date", "2020-01-01"],
+    ] {
+        let mut a = vec!["steward", "summary"];
+        a.extend_from_slice(extra);
+        save_check(&sb, &a, "save");
+    }
+    // üstüne yazma: var olan dosya 0640 ise izin korunur
+    let f = sdir(&sb).join("daily").join(format!("{D}.md"));
+    fs::create_dir_all(f.parent().unwrap()).unwrap();
+    fs::write(&f, "eski").unwrap();
+    let py = sb.run(&py_cops(), ["steward", "summary", "--date", D, "--save"]);
+    let want = fs::read(&f).unwrap();
+    fs::write(&f, "eski").unwrap();
+    let mut c = sb.cmd(&bin());
+    c.env("COPS_PY", "/yok/cops")
+        .args(["steward", "summary", "--date", D, "--save"]);
+    let rs = c.output().unwrap();
+    same(&py, &rs, "üstüne yazma");
+    assert_eq!(want, fs::read(&f).unwrap());
+    // -s iso
+    settings(&sb, r#"{"steward_ids":["iso"]}"#);
+    let args = ["steward", "-s", "iso", "summary", "--date", D, "--save"];
+    let py = sb.run(&py_cops(), args);
+    let rs = sb.run(&bin(), args);
+    same(&py, &rs, "-s iso --save");
+}
+
+#[test]
+fn summary_save_unwritable_delegates() {
+    let sb = Sandbox::new();
+    rich(&sb);
+    // daily düz dosya: yazım düşer; Rust devreder (COPS_PY yok -> 125), Python kendi hatasını verir
+    fs::write(sdir(&sb).join("daily"), "x").unwrap();
+    let mut c = sb.cmd(&bin());
+    c.env("COPS_PY", "/yok/cops")
+        .args(["steward", "summary", "--date", D, "--save"]);
+    assert_eq!(c.output().unwrap().status.code(), Some(125));
 }

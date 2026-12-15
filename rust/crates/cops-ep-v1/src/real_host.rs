@@ -89,11 +89,27 @@ impl Drop for NameGuard {
     }
 }
 
+/// Süreçler arası yarım: `<dir>/<sha256(ad) hex>.lock` üzerinde `flock` (0600, `O_NOFOLLOW`, kendi uid'imize ait dosya).
+/// Python `/v1` turu bu kilidi ALMAZ (TBD#529 (a)); iki Rust süreci (copsd + ikinci örnek) aynı pane'e birlikte yazmaz.
+/// Alınamazsa (zaman aşımı, bağlantı, sahip uyuşmazlığı) yalnız süreç içi kilitle sürülür (açık yönde kalır: kilit
+/// dizini yazılamaz diye `/v1` kapanmasın); `None` döner.
+pub fn cross_process_lock(dir: &str, name: &str) -> Option<cops_providers::real::lock::FileLock> {
+    use sha2::{Digest, Sha256};
+    let digest = Sha256::digest(name.as_bytes());
+    let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
+    let path = format!("{dir}/{hex}");
+    // tur 180 sn sürebilir: bekleyen ikinci istek bir tam turu bekleyebilmeli
+    let wait = std::time::Duration::from_secs(u64::from(TIMEOUT_SECS) + 30);
+    cops_providers::real::lock::FileLock::acquire(&path, "/", wait).ok()
+}
+
 pub struct RealV1Host<'a, P: Pane> {
     pub env: &'a dyn V1Env,
     pub pane: &'a P,
     pub live: &'a Live<'a>,
     pub locks: &'a NameLocks,
+    /// Süreçler arası kilit dizini (`<CLAUDEOPS_DIR>/v1_locks`); `None` = yalnız süreç içi kilit.
+    pub lock_dir: Option<&'a str>,
     /// `secrets.token_hex(12)` ve `time.time()` çağıranda (gerçek rastgelelik/saat).
     pub new_id: &'a dyn Fn() -> String,
     pub now: &'a dyn Fn() -> i64,
@@ -211,7 +227,10 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
     }
 
     fn lock(&self, name: &str) -> Box<dyn std::any::Any> {
-        Box::new(self.locks.acquire(name))
+        // önce süreç içi (aynı süreçteki iş parçacıkları flock'ta boşuna beklemesin), sonra dosya kilidi
+        let local = self.locks.acquire(name);
+        let file = self.lock_dir.and_then(|d| cross_process_lock(d, name));
+        Box::new((local, file))
     }
 
     fn new_id(&self) -> String {
@@ -229,6 +248,34 @@ mod tests {
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::thread;
     use std::time::Duration;
+
+    #[test]
+    fn cross_process_lock_serialises_same_name_only() {
+        let dir = std::env::temp_dir().join(format!("v1lock-{}", std::process::id()));
+        let d = dir.to_str().unwrap().to_string();
+        // iki AYRI `NameLocks` = iki süreç; yalnız dosya kilidi onları dışlar
+        let a = NameLocks::default();
+        let g = (a.acquire("s"), cross_process_lock(&d, "s"));
+        assert!(g.1.is_some());
+        let other = cross_process_lock(&d, "t"); // farklı ad beklemez
+        assert!(other.is_some());
+        let n = Arc::new(AtomicU32::new(0));
+        let (n2, d2) = (Arc::clone(&n), d.clone());
+        let t = thread::spawn(move || {
+            let b = NameLocks::default();
+            let _g = (b.acquire("s"), cross_process_lock(&d2, "s"));
+            n2.store(1, Ordering::SeqCst);
+        });
+        thread::sleep(Duration::from_millis(300));
+        assert_eq!(n.load(Ordering::SeqCst), 0, "ikinci süreç beklemeli");
+        drop(g);
+        t.join().unwrap();
+        assert_eq!(n.load(Ordering::SeqCst), 1);
+        use std::os::unix::fs::PermissionsExt;
+        let f = std::fs::read_dir(&dir).unwrap().next().unwrap().unwrap();
+        assert_eq!(f.metadata().unwrap().permissions().mode() & 0o777, 0o600);
+        let _ = std::fs::remove_dir_all(&dir);
+    }
 
     #[test]
     fn same_name_serialises_other_names_do_not() {

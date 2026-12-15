@@ -51,6 +51,13 @@ pub struct RouteCtx {
     pub wake: Arc<cops_proxy::gate::Wake>,
     /// B3b-1: süreç başına TEK gölge yoklayıcı (hem `/api/poller-shadow` hem D2a-4 uzak satırları kullanır).
     pub shadow: Arc<ShadowCell>,
+    /// K14 oturum MCP fabrikası ([`crate::Hooks::session_mcp`]); `None` = yok.
+    pub session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
+    /// [`crate::Hooks::session_open_block`].
+    pub session_open_block: Option<String>,
+    /// `web._prewarm_status` karşılığı: `/api/status` kancası kaydedilince arka planda bir kez hesaplatılır (varsayılan KAPALI;
+    /// çalışan tokio çalışma zamanı yoksa atlanır). copsdev bağlar: açılışta `true`.
+    pub status_prewarm: bool,
 }
 
 /// Gölge yoklayıcının tembel, tek seferlik kurulumu.
@@ -205,6 +212,9 @@ impl RouteCtx {
             status: None,
             wake: Arc::default(),
             shadow: Arc::default(),
+            session_mcp: None,
+            session_open_block: None,
+            status_prewarm: false,
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),
@@ -535,6 +545,16 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
         // `get`: kimliği vekil denetler (yetkisiz 401, diğer yerel uçlar gibi); `may_pass` yalnız bu kayıt türünde işler
         Ok(h) => {
             let h = Arc::new(h);
+            if ctx.status_prewarm {
+                if let Ok(rt) = tokio::runtime::Handle::try_current() {
+                    let p = h.clone();
+                    rt.spawn(async move {
+                        if !p.prewarm().await {
+                            eprintln!("copsd: status_prewarm_failed");
+                        }
+                    });
+                }
+            }
             table.get(cops_ep_status::STATUS_PATH, h.clone());
             register_status_ws(table, ctx, h);
         }
@@ -729,7 +749,27 @@ fn register_session(table: &mut RouteTable, ctx: &RouteCtx) {
     for p in &paths {
         table.post(p, h.clone());
     }
-    eprintln!("copsd: {} (C5b/C5c) Rust'ta", paths.join("|"));
+    if !paths.is_empty() {
+        eprintln!("copsd: {} (C5b/C5c) Rust'ta", paths.join("|"));
+    }
+    // W99: `POST /api/snapshot/resume` (ayrı etkinleştirme dosyası, ayrı kanca: uzun rota süre sınırı)
+    if let Some(r) = h.resume_hook() {
+        table.post(crate::session_hook::RESUME_PATH, Arc::new(r));
+        eprintln!("copsd: {} (W99) Rust'ta", crate::session_hook::RESUME_PATH);
+    }
+    // W76: `POST /api/diag/ask` (ayrı etkinleştirme dosyası `front_diag_ask`)
+    if let Some(r) = h.diag_ask_hook() {
+        table.post(crate::session_hook::DIAG_ASK_PATH, Arc::new(r));
+        eprintln!(
+            "copsd: {} (W76) Rust'ta",
+            crate::session_hook::DIAG_ASK_PATH
+        );
+    }
+    // W92: `POST /api/snapshot/save` (ayrı etkinleştirme dosyası `front_snapshot_save`; oturum açmaz)
+    if let Some(r) = h.save_hook() {
+        table.post(crate::session_hook::SAVE_PATH, Arc::new(r));
+        eprintln!("copsd: {} (W92) Rust'ta", crate::session_hook::SAVE_PATH);
+    }
 }
 
 /// B3b-1: gölge yoklayıcının görünüm ucu (`docs/rs-ep-status.md` §13). Yazmaz, Python poller sürer.
@@ -743,6 +783,74 @@ fn register_poller_shadow(table: &mut RouteTable, ctx: &RouteCtx) {
         "copsd: poller gölgesi (B3b-1) açık: {}",
         cops_ep_hosts::shadow::SHADOW_PATH
     );
+}
+
+/// B3b-2 okuyucuları: `GET /api/hosts` Rust'ta (`cops_ep_hosts::probe_view`). YALNIZ poller yazıcı kipindeyken VE
+/// `front_hosts_list` varsa (açılışta bakılır; varsayılan KAPALI). Geri dönüş `front_force_proxy` + SIGHUP ya da dosyayı sil + restart.
+fn register_hosts_list(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::probe_view::enabled(&ctx.state_dir) {
+        return;
+    }
+    let Some(shadow) = owner_shadow(ctx) else {
+        eprintln!(
+            "copsd: /api/hosts Rust'ta DEĞİL: poller yazıcı kipi (front_poller_owner) kapalı"
+        );
+        return;
+    };
+    table.get(
+        cops_ep_hosts::probe_view::PATH,
+        Arc::new(cops_ep_hosts::probe_view::HostsListHook::new(
+            shadow,
+            ctx.state_dir.clone(),
+            Arc::new(|| None),
+        )),
+    );
+    eprintln!("copsd: GET /api/hosts (B3b-2 okuyucu) Rust'ta");
+}
+
+/// W91: `POST /api/hosts/test` Rust'ta (`cops_ep_hosts::hosts_test`). Koşullar `register_hosts_list` ile aynı (yazıcı kipi) +
+/// `front_hosts_test` dosyası (açılışta; varsayılan KAPALI). Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_hosts_test(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::hosts_test::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/hosts/test Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let Some(shadow) = owner_shadow(ctx) else {
+        eprintln!(
+            "copsd: POST /api/hosts/test Python'da: poller yazıcı kipi (front_poller_owner) kapalı"
+        );
+        return;
+    };
+    table.post(
+        cops_ep_hosts::hosts_test::PATH,
+        Arc::new(cops_ep_hosts::hosts_test::HostsTestHook::new(
+            shadow,
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/hosts/test (W91) Rust'ta");
+}
+
+/// W93: `POST /api/snapshot/list` Rust'ta (`cops_ep_status::snaplist`, salt okuma). `front_snapshot_list` dosyası varsa (açılışta;
+/// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_snapshot_list(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_status::snaplist::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/snapshot/list Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    table.post(
+        cops_ep_status::snaplist::PATH,
+        Arc::new(cops_ep_status::snaplist::SnapshotListHook::new(
+            ctx.state.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/snapshot/list (W93) Rust'ta");
 }
 
 /// C6a (`cops-ep-settings`, `docs/rs-ep-settings.md`): `POST /api/settings` ve `POST /api/settings/byok`. YALNIZ durum
@@ -839,6 +947,9 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     );
     register_hosts(table, ctx);
     register_poller_shadow(table, ctx);
+    register_hosts_list(table, ctx);
+    register_hosts_test(table, ctx);
+    register_snapshot_list(table, ctx);
     register_registry(table, ctx);
     register_session(table, ctx);
 }
