@@ -43,6 +43,16 @@ pub const SET_PATHS: [&str; 8] = [
     "/api/steward/brain",
 ];
 
+/// G7 dilim 47: DENETİM uçları ([`handle_ctl`]): belge/ayar yazar, motor/beyin/varaka tarafı [`crate::ctlports::CtlPorts`] arkasında.
+pub const CTL_PATHS: [&str; 6] = [
+    "/api/steward/shutdown",
+    "/api/steward/tick",
+    "/api/steward/tour",
+    "/api/steward/up",
+    "/api/steward/job/submit",
+    "/api/steward/review/exclude",
+];
+
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
 #[derive(Debug, Clone)]
 pub struct Clock {
@@ -54,6 +64,7 @@ pub struct Clock {
     pub id_suffix: String,
 }
 
+mod control;
 mod export;
 mod project;
 mod setting;
@@ -160,19 +171,13 @@ pub fn handle_plus_scan(
     }
 }
 
-/// G7 dilim 46: ayar/kayıt uçları. `ports` dış dünya kapıları (süreç/uzak host/roster/git/etiket). `None` = Python'a (hiçbir şey
-/// yazılmadan; yan etkili kapılar yalnız Python'un da çağıracağı noktada çağrılır).
-pub fn handle_set(
-    docs: &StateDocs,
-    path: &str,
+/// `http_post` önsözü: kimlik çözümü + K1 (`engine: rust` kimlik Python'a) + bağlam. `None` = Python'a.
+fn cx_for<'a>(
+    docs: &'a StateDocs,
     raw_query: &str,
     body: &Json,
-    clock: &Clock,
-    ports: &dyn crate::setports::SetPorts,
-) -> Option<Json> {
-    if !SET_PATHS.contains(&path) {
-        return None;
-    }
+    clock: &'a Clock,
+) -> Option<Cx<'a>> {
     let empty = Map::new();
     let data = body.as_object().unwrap_or(&empty);
     let sid = resolve_sid(docs, data, raw_query)?;
@@ -186,13 +191,31 @@ pub fn handle_set(
     if blk.and_then(|b| b.get("engine")).and_then(Json::as_str) == Some("rust") {
         return None;
     }
-    let cx = Cx {
+    Some(Cx {
         docs,
         clock,
         root: store::root(docs, &sid),
         sid,
         scan: None,
-    };
+    })
+}
+
+/// G7 dilim 46: ayar/kayıt uçları. `ports` dış dünya kapıları (süreç/uzak host/roster/git/etiket). `None` = Python'a (hiçbir şey
+/// yazılmadan; yan etkili kapılar yalnız Python'un da çağıracağı noktada çağrılır).
+pub fn handle_set(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::setports::SetPorts,
+) -> Option<Json> {
+    if !SET_PATHS.contains(&path) {
+        return None;
+    }
+    let cx = cx_for(docs, raw_query, body, clock)?;
+    let empty = Map::new();
+    let data = body.as_object().unwrap_or(&empty);
     match path {
         "/api/steward/register" => cx.register(data, ports),
         "/api/steward/project" => cx.project_upsert(data, ports),
@@ -202,6 +225,33 @@ pub fn handle_set(
         "/api/steward/quota" => cx.quota_set(data),
         "/api/steward/enable" => cx.enable(data),
         "/api/steward/brain" => cx.brain_op(data, ports),
+        _ => None,
+    }
+}
+
+/// G7 dilim 47: denetim uçları (`shutdown`, `tick`, `tour`, `up`, `job/submit`, `review/exclude`). `ports` motor/beyin/varaka
+/// kapıları ([`crate::ctlports::CtlPorts`]). `None` = Python'a (mümkün olduğunca hiçbir şey yazılmadan).
+pub fn handle_ctl(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::ctlports::CtlPorts,
+) -> Option<Json> {
+    if !CTL_PATHS.contains(&path) {
+        return None;
+    }
+    let cx = cx_for(docs, raw_query, body, clock)?;
+    let empty = Map::new();
+    let data = body.as_object().unwrap_or(&empty);
+    match path {
+        "/api/steward/shutdown" => cx.shutdown(data),
+        "/api/steward/tick" => ports.tick_manual(&cx.sid),
+        "/api/steward/tour" => ports.tour_forced(&cx.sid),
+        "/api/steward/up" => cx.up(data, ports),
+        "/api/steward/job/submit" => cx.job_submit(data, ports),
+        "/api/steward/review/exclude" => cx.review_exclude(data),
         _ => None,
     }
 }
