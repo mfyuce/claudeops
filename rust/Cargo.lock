@@ -806,6 +806,8 @@ version = "0.1.0"
 dependencies = [
  "chrono",
  "cops-ep-registry",
+ "cops-ep-session",
+ "cops-ep-status",
  "cops-ep-steward",
  "cops-hosts",
  "cops-mcp-stdio",

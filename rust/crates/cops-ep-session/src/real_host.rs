@@ -92,6 +92,58 @@ impl Hooks {
     }
 }
 
+/// Günlük kancası: `(olay, alanlar)`.
+pub type NoteSink<'a> = dyn Fn(&str, &[(&str, Value)]) + 'a;
+
+/// `tmux_submit_pending(name, text, tries, wait)` TEK kopya (`RealHost::submit_pending` ve steward-engine devir portu): gönderimden sonra metin
+/// giriş kutusunda KALDIYSA Enter'ı yeniden bas. Yalnız kutudaki yazılı metin KENDİ metnimizse (ilk satırın ilk 24 karakteri ya da
+/// `[Pasted text`) tuş gider; kutu yoksa, okunamazsa ya da başkasının metniyse HİÇBİR ŞEY gönderilmez. `false` = denemelerden sonra
+/// hâlâ gönderilmemiş. `sleep`/`note` çağıranın saati ve günlüğü.
+pub fn submit_pending_with(
+    tmux: &Tmux,
+    name: &str,
+    text: &str,
+    tries: u32,
+    wait: f64,
+    sleep: &dyn Fn(f64),
+    note: &NoteSink<'_>,
+) -> bool {
+    let head: String = text
+        .lines()
+        .map(str::trim)
+        .find(|l| !l.is_empty())
+        .map(|l| l.chars().take(24).collect())
+        .unwrap_or_default();
+    for attempt in 0..=tries {
+        sleep(wait);
+        let typed = tmux
+            .snapshot(name)
+            .ok()
+            .and_then(|s| cops_tmux::input_box(&s.text))
+            .map(|b| b.typed);
+        let ours = match &typed {
+            Some(t) => t.contains("[Pasted text") || (!head.is_empty() && t.contains(&head)),
+            None => false,
+        };
+        if !ours {
+            return true;
+        }
+        if attempt < tries {
+            if let Err(e) = tmux.send_special_key(name, "Enter", MaskGuard::RefuseMasked) {
+                note(
+                    "submit_pending_failed",
+                    &[
+                        ("name", Value::from(name)),
+                        ("error", Value::from(format!("{e:?}"))),
+                    ],
+                );
+            }
+        }
+    }
+    false
+}
+
+
 pub struct RealHost<'a> {
     guard_path: Option<PathBuf>,
     lock: Mutex<Option<GuardLock>>,
@@ -164,43 +216,15 @@ impl<'a> RealHost<'a> {
     /// Yalnız kutudaki yazılı metin KENDİ metnimizse (ilk satırın ilk 24 karakteri ya da `[Pasted text`) tuş gider; kutu yoksa,
     /// okunamazsa ya da başkasının metniyse HİÇBİR ŞEY gönderilmez. `false` = denemelerden sonra hâlâ gönderilmemiş.
     pub fn submit_pending(&self, name: &str, text: &str, tries: u32, wait: f64) -> bool {
-        let head: String = text
-            .lines()
-            .map(str::trim)
-            .find(|l| !l.is_empty())
-            .map(|l| l.chars().take(24).collect())
-            .unwrap_or_default();
-        for attempt in 0..=tries {
-            self.clock.sleep(wait);
-            let typed = self
-                .tmux
-                .snapshot(name)
-                .ok()
-                .and_then(|s| cops_tmux::input_box(&s.text))
-                .map(|b| b.typed);
-            let ours = match &typed {
-                Some(t) => t.contains("[Pasted text") || (!head.is_empty() && t.contains(&head)),
-                None => false,
-            };
-            if !ours {
-                return true;
-            }
-            if attempt < tries {
-                if let Err(e) = self
-                    .tmux
-                    .send_special_key(name, "Enter", MaskGuard::RefuseMasked)
-                {
-                    self.note(
-                        "submit_pending_failed",
-                        &[
-                            ("name", Value::from(name)),
-                            ("error", Value::from(format!("{e:?}"))),
-                        ],
-                    );
-                }
-            }
-        }
-        false
+        submit_pending_with(
+            &self.tmux,
+            name,
+            text,
+            tries,
+            wait,
+            &|secs| self.clock.sleep(secs),
+            &|event, fields| self.note(event, fields),
+        )
     }
 
     pub fn with_send_settle(mut self, d: Duration) -> Self {
