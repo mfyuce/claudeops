@@ -609,6 +609,16 @@ fn install_schema(con: &Connection) -> Result<(), StoreError> {
 /// `ucli_cost._connect_shares`: depoya bağlanır (yoksa `create` ile 0600 kurulur, aksi None). Bağlantı (sembolik bağ),
 /// başkasına ait ya da normal olmayan dosya, bilinmeyen şema sürümü hata.
 fn connect_shares(path: &Path, create: bool) -> Result<Option<Connection>, StoreError> {
+    connect_shares_wait(path, create, RESERVE_BUSY)
+}
+
+/// [`connect_shares`] kilit bekleme süresi parametreli (üretim hep [`RESERVE_BUSY`]; test yük altında fsync duraklamasını
+/// kilit hatasından ayırmak için uzun verir).
+fn connect_shares_wait(
+    path: &Path,
+    create: bool,
+    wait: Duration,
+) -> Result<Option<Connection>, StoreError> {
     if create {
         if let Some(dir) = path.parent() {
             fs::DirBuilder::new()
@@ -644,8 +654,8 @@ fn connect_shares(path: &Path, create: bool) -> Result<Option<Connection>, Store
         OpenFlags::SQLITE_OPEN_READ_WRITE | OpenFlags::SQLITE_OPEN_NO_MUTEX,
     )
     .map_err(at("açılış"))?;
-    con.busy_timeout(RESERVE_BUSY).map_err(at("busy_timeout"))?;
-    let mode: String = retry_locked(RESERVE_BUSY, || {
+    con.busy_timeout(wait).map_err(at("busy_timeout"))?;
+    let mode: String = retry_locked(wait, || {
         con.query_row("PRAGMA journal_mode=WAL", [], |r| r.get(0))
     })
     .map_err(at("WAL geçişi"))?;
@@ -1067,7 +1077,8 @@ mod tests {
     }
 
     /// Yeni depoyu aynı anda ilk kez açan defterler (gerçek SQLite, iş parçacığı başına ayrı bağlantı) kilit yüzünden
-    /// reddedilmez.
+    /// reddedilmez. Bekleme 60 sn: yüklü diskte tek açanın `fsync`i 5 sn'yi aşıp (gözlem: 15/16 "WAL geçişi: database is
+    /// locked (5.02s)", kilit kilitlenmesi DEĞİL) testi aralıklı düşürüyordu; burada sınanan şey kilit yarışıdır, gecikme değil.
     #[test]
     fn many_first_openers_of_a_new_store_all_get_in() {
         for _ in 0..20 {
@@ -1078,7 +1089,9 @@ mod tests {
                 for _ in 0..16 {
                     s.spawn(|| {
                         let t = std::time::Instant::now();
-                        if let Err(StoreError(why)) = connect_shares(&path, true) {
+                        if let Err(StoreError(why)) =
+                            connect_shares_wait(&path, true, Duration::from_secs(60))
+                        {
                             failed
                                 .lock()
                                 .unwrap()

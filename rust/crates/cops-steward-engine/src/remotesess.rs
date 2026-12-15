@@ -15,6 +15,15 @@ pub const REMOTE_INPUT_TIMEOUT_SECONDS: f64 = 60.0;
 /// py `steward.API_NUDGE_TEXT`.
 pub const API_NUDGE_TEXT: &str = "devam";
 
+/// [`RemoteIo::get_many`] isteği.
+#[derive(Debug, Clone)]
+pub struct GetReq {
+    pub host: String,
+    pub path: String,
+    pub params: Value,
+    pub timeout: f64,
+}
+
 /// Uzak host G/Ç portu.
 pub trait RemoteIo {
     /// `_remote_rows(host, rt)`: host taze değilse `None`.
@@ -38,6 +47,18 @@ pub trait RemoteIo {
         _timeout: f64,
     ) -> (Value, u16) {
         (Value::Null, 0)
+    }
+    /// Birden çok `GET`i en çok `max_par` eşzamanlı çalıştırır; sonuç girdi sırasında `(gövde, durum, geçen_saniye)`. Varsayılan SIRALI
+    /// (sahte portlar ve paralel desteklemeyen gerçekler); gerçek uygulama `RealRemoteIo` üst sınırlı iş parçacığı kullanır.
+    fn get_many(&mut self, reqs: &[GetReq], max_par: usize) -> Vec<(Value, u16, f64)> {
+        let _ = max_par;
+        reqs.iter()
+            .map(|r| {
+                let t = std::time::Instant::now();
+                let (v, c) = self.get_raw(&r.host, &r.path, &r.params, r.timeout);
+                (v, c, t.elapsed().as_secs_f64())
+            })
+            .collect()
     }
     /// `rt.blocked(host)`: bu tick'te host'a ilk taşıma hatasından sonra kalan eylemler DENENMEZ.
     fn blocked(&mut self, _host: &str) -> bool {

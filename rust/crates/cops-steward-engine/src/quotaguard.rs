@@ -36,6 +36,22 @@ pub struct Cand {
     pub host: String,
 }
 
+/// `shutdown_start(sid)`'in `_quota_stop` açısından sonucu (py: dönen sözlük ya da istisna).
+///
+/// Python `_quota_stop` her kimliği `try/except Exception` içinde işler: `shutdown_start` istisna verirse `diag_log("steward_quota_stop_failed")`
+/// yazılır ve O KİMLİK İÇİN kalan adımlar (geri açma listesine yazma, `closed_at`, sert durdurma) ATLANIR; döngü sonraki kimlikle sürer,
+/// sondaki `quota_stop`/`quota_hard_stop` günlüğü + telefon bildirimi yine gider.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ShutdownOutcome {
+    /// Python bir sözlük döndürürdü (`started`/`already`): akış sürer.
+    Done,
+    /// Python istisna verirdi (bilinmeyen/geçersiz kimlik, kilit, bozuk `shutdown` kaydı, ayar yazılamıyor): kimlik ATLANIR.
+    Raised(String),
+    /// Rust cevaplayamadı AMA Python başarılı olurdu (bozuk durum/ayar dosyası, ayardan düşmüş kimlik): kapatma YAZILMADI, akış
+    /// Python'daki gibi sürer (geri açma listesi + sert durdurma); çağıran Python'a devredip kapatmayı tamamlamalıdır.
+    Unanswered(String),
+}
+
 pub trait QuotaPorts {
     /// `quota_read_usage()`: `None` = okunamadı (karar değişmez).
     fn read_usage(&mut self, now: f64) -> Option<Usage>;
@@ -44,7 +60,7 @@ pub trait QuotaPorts {
     /// `steward_ids()` + `steward_config(sid)` (okunamayan kimlik atlanır).
     fn stewards(&mut self) -> Vec<Steward>;
     /// `shutdown_start(sid)`.
-    fn shutdown_start(&mut self, sid: &str);
+    fn shutdown_start(&mut self, sid: &str) -> ShutdownOutcome;
     /// Sert kapatma adayları: scoped ise yalnız sayaçlı claude + kendi oturumları (beyin hariç), değilse kendi oturumları + beyin.
     fn hard_candidates(&mut self, s: &Steward) -> Vec<Cand>;
     /// `_apply(Action("stop", name, "quota-hard"))`.
@@ -143,7 +159,7 @@ impl QuotaGuard {
     }
 
     /// py `_quota_stop(reason, hard)`.
-    fn stop(
+    pub fn stop(
         &mut self,
         state_dir: &Path,
         ports: &mut dyn QuotaPorts,
@@ -168,7 +184,9 @@ impl QuotaGuard {
                 );
                 continue;
             }
-            ports.shutdown_start(&s.sid);
+            if let ShutdownOutcome::Raised(_) = ports.shutdown_start(&s.sid) {
+                continue; // py: `except Exception: diag_log(...)`: bu kimliğin kalanı atlanır
+            }
             if !self.closed.contains(&s.sid) {
                 self.closed.push(s.sid.clone());
             }

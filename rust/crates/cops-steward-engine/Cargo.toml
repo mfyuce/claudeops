@@ -8,6 +8,10 @@ license.workspace = true
 # (`cops-steward-core` serde_json `preserve_order` ister, docs/rs-b0.md R1). Yazdığı TEK yer kendi `steward_engine.db`si.
 [dependencies]
 cops-steward-core = { path = "../cops-steward-core" }
+cops-mcp-stdio = { path = "../cops-mcp-stdio" }
+cops-session-svc = { path = "../cops-session-svc" }
+cops-ep-session = { path = "../cops-ep-session" }
+cops-ep-status = { path = "../cops-ep-status" }
 cops-ep-steward = { path = "../cops-ep-steward" }
 cops-state = { path = "../cops-state" }
 cops-ep-registry = { path = "../cops-ep-registry" }

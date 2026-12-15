@@ -30,6 +30,17 @@ pub trait Sources {
     fn host_status(&mut self) -> Option<Vec<Doc>> {
         None
     }
+    /// py `_remote_views` zenginleştirmeli tam görünüm (`session_facts` + `term/chat`; G/Ç taşıyan kaynak verir). `None` = zenginleştirme
+    /// yok: uzak görünümler `remote::remote_views` ile (olgusuz) kurulur.
+    fn remote_enriched(
+        &mut self,
+        _rows: &[Doc],
+        _world: &cops_steward_core::types::World,
+        _fresh: &std::collections::BTreeSet<String>,
+        _now: f64,
+    ) -> Option<Vec<cops_steward_core::types::SessionView>> {
+        None
+    }
     /// py `_idle_confirmed_of(now)(name)`: elle açılmış oturumu benimsemeden önceki SIKI boşta doğrulaması. Bilinmeyen = `false`.
     fn idle_confirmed(&self, _name: &str, _now: f64) -> bool {
         false
@@ -166,28 +177,18 @@ pub fn shadow_tick_prep(
         let wanted: std::collections::BTreeSet<String> = world.hosts.values().cloned().collect();
         let fresh = remote::fresh_hosts(host_status.as_deref().unwrap_or(&[]), &wanted);
         if host_status.is_some() {
-            views.extend(remote::remote_views(&rows, world, &fresh, now));
-        }
-        let hosts_map = world.hosts.clone();
-        // py: `_cwd_resolver`: uzak proje yerel klasör YOK; sonra filo satırı (`/api/status`), sonra instance kaydı.
-        let inst_idx = reader.instance_index();
-        let row_cwd: std::collections::HashMap<String, String> = rows
-            .iter()
-            .filter_map(|r| {
-                let n = r.get("name")?.as_str()?;
-                let c = r.get("cwd")?.as_str().filter(|c| !c.is_empty())?;
-                Some((n.to_string(), c.to_string()))
-            })
-            .collect();
-        let cwd_of = |name: &str| -> String {
-            if hosts_map.get(name).is_some_and(|h| !h.is_empty()) {
-                return String::new();
+            match src.remote_enriched(&rows, world, &fresh, now) {
+                Some(v) => views.extend(v),
+                None => views.extend(remote::remote_views(&rows, world, &fresh, now)),
             }
-            row_cwd
-                .get(name)
-                .cloned()
-                .unwrap_or_else(|| inst_idx.get(name).map(|x| x.0.clone()).unwrap_or_default())
-        };
+        }
+        // py: `_cwd_resolver()`: uzak proje yerel klasör YOK; sonra filo (`roster.tsv`+`models.tsv`), sonra instance kaydı.
+        // Filo anlık görüntüsü tick başına BİR kez (`callers::CwdResolver`, Python gerçek işleviyle parite). `/api/status`
+        // satırındaki `cwd` ARTIK kullanılmaz: Python çözücüsü onu da bilmez.
+        let inst_idx = reader.instance_index();
+        let resolver = crate::callers::CwdResolver::snapshot(reader.state_root())
+            .map_err(|e| format!("cwd_resolver: {e}"))?;
+        let cwd_of = resolver.as_fn();
         if let Some(prep) = prep {
             let src_ref: &dyn Sources = &*src;
             let idle = |n: &str| src_ref.idle_confirmed(n, now);
@@ -333,4 +334,37 @@ pub fn shadow_tick_prep(
     }
     row.gaps = to_text(&gaps.iter().map(|g| g.name()).collect::<Vec<_>>());
     row
+}
+
+/// Bir [`Sources`] kaynağına uzak zenginleştirme ekler (`session_facts` + `term/chat`, üst sınırlı paralel okuma); diğer yöntemler olduğu gibi.
+pub struct WithEnricher<S: Sources> {
+    pub inner: S,
+    pub enricher: crate::remote_facts::RemoteEnricher,
+}
+
+impl<S: Sources> Sources for WithEnricher<S> {
+    fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
+        self.inner.status_rows()
+    }
+    fn local_facts(&mut self, rows: &[Doc]) -> IndexMap<String, LocalFacts> {
+        self.inner.local_facts(rows)
+    }
+    fn facts_wired(&self) -> bool {
+        self.inner.facts_wired()
+    }
+    fn host_status(&mut self) -> Option<Vec<Doc>> {
+        self.inner.host_status()
+    }
+    fn remote_enriched(
+        &mut self,
+        rows: &[Doc],
+        world: &cops_steward_core::types::World,
+        fresh: &std::collections::BTreeSet<String>,
+        now: f64,
+    ) -> Option<Vec<cops_steward_core::types::SessionView>> {
+        Some(self.enricher.views(rows, world, fresh, now))
+    }
+    fn idle_confirmed(&self, name: &str, now: f64) -> bool {
+        self.inner.idle_confirmed(name, now)
+    }
 }

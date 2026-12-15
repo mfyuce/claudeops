@@ -470,6 +470,7 @@ dependencies = [
  "cops-procscan",
  "cops-proxy",
  "cops-review-core",
+ "cops-review-run",
  "cops-state",
  "indexmap",
  "libc",
@@ -537,6 +538,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-ho-stop-hook"
+version = "0.1.0"
+dependencies = [
+ "cops-auth",
+ "cops-ep-orch",
+ "cops-ep-session",
+ "cops-providers",
+ "cops-state",
+ "cops-steward-core",
+ "cops-steward-engine",
+ "serde_json",
+ "tempfile",
+]
+
+[[package]]
 name = "cops-hosts"
 version = "0.1.0"
 dependencies = [
@@ -580,6 +596,14 @@ dependencies = [
  "regex",
  "serde_json",
  "tempfile",
+]
+
+[[package]]
+name = "cops-mcp-stdio"
+version = "0.1.0"
+dependencies = [
+ "cops-steward-core",
+ "serde_json",
 ]
 
 [[package]]
@@ -741,6 +765,37 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-review-wire"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-steward",
+ "cops-hosts",
+ "cops-procscan",
+ "cops-providers",
+ "cops-review-core",
+ "cops-review-run",
+ "cops-state",
+ "cops-steward-core",
+ "cops-steward-engine",
+ "serde_json",
+ "tempfile",
+ "tokio",
+]
+
+[[package]]
+name = "cops-session-svc"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-registry",
+ "cops-ep-session",
+ "cops-providers",
+ "cops-state",
+ "cops-tmux",
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-state"
 version = "0.1.0"
 dependencies = [
@@ -772,10 +827,13 @@ dependencies = [
  "chrono",
  "cops-ep-registry",
  "cops-ep-session",
+ "cops-ep-status",
  "cops-ep-steward",
  "cops-hosts",
+ "cops-mcp-stdio",
  "cops-procscan",
  "cops-providers",
+ "cops-session-svc",
  "cops-state",
  "cops-steward-core",
  "cops-tmux",
@@ -835,6 +893,8 @@ dependencies = [
  "cops-progress",
  "cops-providers",
  "cops-proxy",
+ "cops-review-run",
+ "cops-session-svc",
  "cops-state",
  "cops-tmux",
  "libc",

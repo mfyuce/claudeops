@@ -400,6 +400,23 @@ fn run_self() -> i32 {
     }
 }
 
+/// Etkinleştirme dosyası (`<claudeops_dir>/front_cli_watch`); yoksa `cops watch` Python'dadır (anahtar KAPALI varsayılan).
+const WATCH_ACTIVATION: &str = "front_cli_watch";
+
+/// `cops watch`: anahtar kapalıysa `None` (Python'a devir). `--port` DIŞ porttur (copsd, 8765): Python'da
+/// `server_address[1]` ön sunucu varken iç portu (28765) verirdi; Rust varsayılanı her zaman dış port.
+fn run_watch(wa: &cops_cli::watch::cmd::WatchArgs) -> Option<i32> {
+    let roots = Roots::from_env().ok()?;
+    roots.check_absolute().ok()?;
+    if !std::path::Path::new(&roots.claudeops_dir)
+        .join(WATCH_ACTIVATION)
+        .is_file()
+    {
+        return None;
+    }
+    Some(cops_cli::watch::cmd::run(wa, &roots.claudeops_dir))
+}
+
 fn main() {
     // P2-2: güvenilmeyen PATH girdileri atılır (Python `__main__` eşi; devredilen Python ve çocuklar temiz PATH devralır)
     cops_state::paths::secure_path_environ();
@@ -416,6 +433,10 @@ fn main() {
             None => run_delegate(&args),
         },
         Route::SelfCmd => exit(run_self()),
+        Route::Watch(wa) => match run_watch(&wa) {
+            Some(code) => exit(code),
+            None => run_delegate(&args),
+        },
         Route::ChatMirror(remote) => exit(run_chat_mirror(remote)),
         Route::McpSteward(m) => match Roots::from_env()
             .ok()

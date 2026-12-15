@@ -9,7 +9,9 @@
 mod common;
 use common::*;
 use cops_ep_state::pyjson;
-use cops_ep_steward::post::{handle_plus_scan, Clock, D_PLUS_PATHS};
+use cops_ep_steward::post::{
+    export_findings_local, handle_plus_scan, AutoRules, Clock, D_PLUS_PATHS,
+};
 use cops_procscan::Config;
 use cops_state::{Backend, Json, Map, StateDocs};
 use std::collections::BTreeMap;
@@ -24,6 +26,11 @@ const REPORT_MTIME: u64 = 1_700_000_000;
 const OLD_COMMIT: &str = "2023-01-01T00:00:00Z";
 const NEW_COMMIT: &str = "2023-12-01T00:00:00Z";
 
+/// ep-steward `Map` = review-run `Map` (cops_state::Json IndexMap): aynı tür.
+fn to_rr(m: &Map) -> Map {
+    m.clone()
+}
+
 fn clock() -> Clock {
     Clock {
         now: 1_800_000_000.0,
@@ -35,7 +42,7 @@ fn clock() -> Clock {
 const PY: &str = "import time
 from urllib.parse import parse_qs
 from claudeops import steward as sw
-from claudeops.commands import web_steward as ws, web
+from claudeops.commands import web_steward as ws, web, web_review as wr
 time.time = lambda: 1800000000.0
 _real = time.strftime
 time.strftime = lambda fmt, t=None: _real(fmt, time.gmtime(1800000000))
@@ -45,6 +52,11 @@ if not os.environ.get('EXPORT_LIVE'):
     ws.find_sessions = lambda measure_cpu=True, **kw: []
 for r in json.loads(sys.stdin.read()):
     try:
+        if '__by' in r['body']:     # `by=` ile DOĞRUDAN `web_review.export_findings` (otomatik dışa aktarım yolu)
+            b = dict(r['body'])
+            cfg = ws.steward_config(parse_qs(r['query'])['steward'][0])
+            print(json.dumps({'resp': wr.export_findings(cfg, b['project'], b['file'], by=b['__by'], states=tuple(b['states']))}))
+            continue
         print(json.dumps({'resp': ws.http_post(r['path'], r['body'], parse_qs(r['query']))}))
     except BaseException as e:
         print(json.dumps({'exc': type(e).__name__}))";
@@ -283,6 +295,55 @@ fn scenarios() -> Vec<Sc> {
     let proj = r#"{"project": "proj"}"#;
     let mut v: Vec<Sc> = Vec::new();
 
+    // ── by="auto" (otomatik dışa aktarım; `web_review.export_findings(by="auto")`) ──
+    let auto = |states: &str, file: &str| {
+        format!(r#"{{"project": "proj", "__by": "auto", "states": ["{states}"], "file": "{file}"}}"#)
+    };
+    v.push(same("auto: temiz bulgular yazılır, exported_by", vec![req(&auto("approved", "TODO.md"))], |e| {
+        simple_world(
+            e,
+            &[row("r1", e, "approved", "`alpha` eksik", "a.py:1"), row("r2", e, "approved", "ikinci", "README:1")],
+            &[],
+        )
+    }));
+    v.push(same("auto: gerçek gizli değer atlanır, diğeri yazılır", vec![req(&auto("approved", "TODO.md"))], |e| {
+        simple_world(
+            e,
+            &[
+                row("r1", e, "approved", "config password=hunter2hunter2xyz sızıyor", "a.py:1"),
+                row("r2", e, "approved", "`alpha` temiz", "a.py:1"),
+            ],
+            &[],
+        )
+    }));
+    v.push(same("auto: tüm bulgular gizli -> yazılacak yok", vec![req(&auto("approved", "TODO.md"))], |e| {
+        simple_world(
+            e,
+            &[row("r1", e, "approved", "api_key=sk-abcdef0123456789abcdef0123 var", "a.py:1")],
+            &[],
+        )
+    }));
+    v.push(same("auto: gövdede gizli desen -> gövde çıkar", vec![req(&auto("approved", "TODO.md"))], |e| {
+        let rf = report(e, "proj");
+        let rows = [(
+            "r1",
+            f("proj", "approved", "high", "a.py:1", "`alpha` temiz başlık", "token password: hunter2hunter2xyz burada", &rf),
+        )];
+        simple_world(e, &rows, &[])
+    }));
+    v.push(same("auto: yalnız sözcük (değer yok) maskeleme no-op, yazılır", vec![req(&auto("approved", "TODO.md"))], |e| {
+        simple_world(
+            e,
+            &[row("r1", e, "approved", "`alpha` parola sıfırlama akışı eksik", "a.py:1")],
+            &[],
+        )
+    }));
+    v.push(same("auto: unclear -> TOBEDECIDED.md", vec![req(&auto("unclear", "TOBEDECIDED.md"))], |e| {
+        simple_world(e, &[row("r1", e, "unclear", "`alpha` belirsiz", "a.py:1")], &[])
+    }));
+    v.push(same("auto: ikinci çağrı already (çift yazma yok)", vec![req(&auto("approved", "TODO.md")), req(&auto("approved", "TODO.md"))], |e| {
+        simple_world(e, &[row("r1", e, "approved", "`alpha` eksik", "a.py:1")], &[])
+    }));
     v.push(same("bulgu yok", vec![req(proj)], |e| {
         simple_world(e, &[], &[])
     }));
@@ -1085,6 +1146,34 @@ fn rust(e: &Env, b: Backend, sc: &Sc) -> Vec<Option<String>> {
         .iter()
         .map(|r| {
             let body = Json::parse(&r.body).unwrap();
+            if let Some(by) = body.get("__by").and_then(Json::as_str) {
+                let states: Vec<String> = body.get("states")
+                    .unwrap()
+                    .as_array()
+                    .unwrap()
+                    .iter()
+                    .map(|v| v.as_str().unwrap().to_string())
+                    .collect();
+                let st: Vec<&str> = states.iter().map(String::as_str).collect();
+                let rules = AutoRules {
+                    export_sensitive: &|m: &Map| {
+                        cops_review_run::side::export_sensitive(&to_rr(m))
+                    },
+                    body_sensitive: &|m: &Map| cops_review_run::side::body_sensitive(&to_rr(m)),
+                };
+                return export_findings_local(
+                    &docs,
+                    &clock(),
+                    "rev",
+                    scan,
+                    body.get("project").unwrap().as_str().unwrap(),
+                    body.get("file").unwrap().as_str().unwrap(),
+                    &st,
+                    by,
+                    Some(&rules),
+                )
+                .map(|v| pyjson::dumps(&v));
+            }
             handle_plus_scan(&docs, EXPORT, r.query, &body, &clock(), &resolve, scan)
                 .map(|v| pyjson::dumps(&v))
         })
