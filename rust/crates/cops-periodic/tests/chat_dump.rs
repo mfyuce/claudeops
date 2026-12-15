@@ -15,7 +15,21 @@ extern "C" {
     fn tzset();
 }
 
+static START: std::sync::OnceLock<i64> = std::sync::OnceLock::new();
+
+fn now_secs() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs() as i64
+}
+
+fn start_secs() -> i64 {
+    *START.get_or_init(now_secs)
+}
+
 fn set_tz() {
+    start_secs();
     // SAFETY: testlerin hepsi aynı değeri yazar.
     unsafe {
         std::env::set_var("TZ", "Europe/Istanbul");
@@ -334,7 +348,19 @@ fn assert_same(p: &World, r: &World, a: &Run, b: &Run, ctx: &str) {
             String::from_utf8_lossy(b2),
             "{ctx}: içerik {k}"
         );
-        assert_eq!(mt, m2, "{ctx}: mtime {k}");
+        if k.rsplit('/').nth(1) == Some(cops_periodic::chat_dump::UNKNOWN) {
+            // Günü bilinmeyen dosyanın mtime'ı yazım anıdır (Python ve Rust ayrı zamanda koşar, saniye sınırı
+            // yarışır): eşitlik beklenmez; iki taraf da bu test sürecinin başlangıcı ile şimdi arasında olmalı.
+            let (lo, hi) = (start_secs(), now_secs());
+            for (w, m) in [("py", mt), ("rs", m2)] {
+                assert!(
+                    (lo..=hi).contains(m),
+                    "{ctx}: mtime {k} ({w}) {m} not in {lo}..={hi}"
+                );
+            }
+        } else {
+            assert_eq!(mt, m2, "{ctx}: mtime {k}");
+        }
     }
     for w in [p, r] {
         let mut names: Vec<String> = std::fs::read_dir(w.root.path())
