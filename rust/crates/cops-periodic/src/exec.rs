@@ -478,6 +478,30 @@ pub fn exec_chat_backup(
     Ok(res)
 }
 
+/// `chat_backup` KURU koşu (Dilim 17 madde 3): `apply` SABİT `false`, bu yoldan uygulama erişilemez. Devir/READY gerekmez (iş Rust'a devredilmemiştir),
+/// hiçbir şey yazılmaz: durum girdisi, manifest, depo, aynalar değişmez (`exec_chat_backup` `apply=false`ta `st`yi yalnız bellekte tutar). Yalnız
+/// `Unsupported` sayacı (`State::note_unsupported`, Dilim 16 (a)) ve Python ile aynı plan iletisi.
+pub fn chat_backup_dry(
+    dir: &StateDir,
+    state: &State,
+    h: &ChatHooks,
+) -> Result<JobResult, ExecError> {
+    let owners = state.owners().map_err(|e| ExecError::Io(e.to_string()))?;
+    let cfg = job_cfg(dir, &owners, CHAT_BACKUP)?;
+    let mut st = state
+        .get(CHAT_BACKUP)
+        .map_err(|e| ExecError::Io(e.to_string()))?
+        .unwrap_or_default();
+    let r = exec_chat_backup(dir, h, &cfg, &mut st, false);
+    if let Err(ExecError::Unsupported(j)) = &r {
+        let n = state
+            .note_unsupported(j, cops_state::now(), &r.as_ref().unwrap_err().to_string())
+            .map_err(|e| ExecError::Io(e.to_string()))?;
+        return Err(ExecError::Unsupported(format!("{j} (tekrar {n})")));
+    }
+    r
+}
+
 fn manifest_unreadable(p: &std::path::Path) -> JobResult {
     JobResult {
         ok: false,

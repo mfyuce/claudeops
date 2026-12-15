@@ -1,0 +1,461 @@
+//! Her biçimi tanıyan TOBEDECIDED.md okuyucusu (sahip kararı q20261207_192252_990b, TODO "Rust TBD okuyucu").
+//!
+//! `tbd.rs` (Python `tbd_questions.py` birebir portu, parite bağlı) yalnız üç açık kalıbı tanır; gerçek proje dosyalarında yüzlerce
+//! soru bu üçünün dışında kalıyordu. Bu modül ONDAN BAĞIMSIZDIR (parite değişmez) ve SAFTIR: metin girer, madde listesi çıkar;
+//! dosya okuma, soru deposu, kilit, canlı bağ çağıranındır. Anahtar/canlı yok.
+//!
+//! Madde başlangıçları (satır başı, girinti yok):
+//!   başlık (`##`..`####`): `## TBD#7 ..`, `## #46 ..`, `### 31) ..`, `## 0. ..`, `## Q12 ..`, `## Vs-22 ..`, `## T8. ..`, `### TBD 44 ..`
+//!   liste/paragraf: `- Q47. ..`, `- **12. (YENİ)** ..`, `22. **..**`, `**TBD#10 ..`, `- **K1 (R07):** ..`, `**K01. ..`, `- TBD#1 ..`
+//! Kimlik ailesi: `Q47`, `TBD#7` (`#7` ve `TBD 7` aynı aile), düz numara `12`, harf+numara (`Vs-22`, `K01`, `T8`).
+//!
+//! Durum (kapalı/açık), sırayla:
+//!   1. başlıkta açık işareti (`(açık)`, `AÇIK`, `SAHİBE AÇIK`, `bekliyor`) VE gövdede KESİN kapanış yok -> açık;
+//!   2. gövdede kapanış işareti ([`CLOSED_RE`]: Python kümesi + `ÇÖZÜLDÜ`, `YAPILDI`, `UYGULANDI`, `CEVAP #N`, `[ESKI/KAPANDI]`) -> kapalı;
+//!   3. kapalı bölümün (`## KAPANDI`, `## Sahip kararları`, `## Tarihçe`..) altında -> kapalı;
+//!   4. dosyanın başka yerinde bu maddeyi anıp kapatan satır (`CEVAP #7`, `Q21 KAPANDI`) -> kapalı;
+//!   5. aynı kimlik birden çok yerde geçiyorsa (soru + cevap kaydı) herhangi biri kapalıysa kapalı.
+//!
+//! Açık maddenin SORU olması için bir işaret aranır ([`Ask`]): `Öneri/Seçenek` (güçlü), `?` (zayıf), ya da açık bölüm altında olmak
+//! (bölüm). Hiçbiri yoksa madde açık ama soru DEĞİL (`Item::ask == None`, [`open_questions`] almaz).
+#![allow(clippy::expect_used)] // sabit desenler: birim testleri derlemeyi sınar
+use regex::Regex;
+use std::collections::HashMap;
+use std::sync::LazyLock;
+
+/// Kapalı madde işaretleri (Python `_CLOSED_RE` kümesinin üst kümesi).
+pub const CLOSED_RE: &str = r"~~|✅|[Ss]oru yok|SORU YOK|CEVAPLAN|[Cc]evaplandı|\bCevap(?: \(|:)|KAPANDI|Kapandı|\bKARAR\b|DECIDED|\b[Aa]nswered\b|ANSWERED|CLOSED|Sahip cevabı|ONAYLI|[Oo]naylı|ONAYLANDI|[Oo]naylandı|YAZIM BEKL|[Aa]pproved|ÇÖZÜLDÜ|Çözüldü|\bYAPILDI\b|\bUYGULANDI\b|\bCEVAP\s*#?[A-Z]{0,3}\d|\[ESK[Iİ]|[Cc]evabı\b|✓|\bDONE\b|\bACCEPTED\b|[Aa]ccepted by|\b[Rr]esolved\b|RESOLVED|\b[Dd]ecided\b";
+/// Başlıktaki açık işareti.
+const OPEN_MARK_RE: &str = r"\(YENİ\)|\(Yeni\)|\(yeni\)|bekliyor|sahibe sorulacak|\((?:AÇIK|Açık|açık)\)|\bAÇIK\b";
+/// Başlıktaki işaret KESİN kapanış mı (açık işaretine rağmen kapatır).
+const HARD_CLOSE_RE: &str = r"KAPANDI|Kapandı|ÇÖZÜLDÜ|Çözüldü|\bYAPILDI\b|\bUYGULANDI\b|\bCEVAP\s*#?[A-Z]{0,3}\d|~~|✅|\[ESK[Iİ]";
+/// Başlığın kendisi "bu soru değil" diyor.
+const NOT_QUESTION_RE: &str = r"(?i)soru değil|karar kaydı|karar gerektirmez|bilgi,? sahibe";
+const CLOSED_SECTION_RE: &str = r"(?i)kapan|çözül|arşiv|tarihçe|yapıldı|uygulandı|\bdone\b|closed|answered|cevaplanan|karar özeti|cevaplar";
+const OPEN_SECTION_RE: &str = r"(?i)\bopen\b|bekleyen|sahibe sorulacak|\b(?:AÇIK|Açık|açık)\b";
+const ASK_STRONG_RE: &str = r"Öneri|Recommend|Seçenek|\bOptions?\b|\(a\)";
+
+static NOT_Q: LazyLock<Regex> = LazyLock::new(|| Regex::new(NOT_QUESTION_RE).expect("notq"));
+static CLOSED: LazyLock<Regex> = LazyLock::new(|| Regex::new(CLOSED_RE).expect("closed"));
+static OPEN_MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(OPEN_MARK_RE).expect("open mark"));
+static HARD: LazyLock<Regex> = LazyLock::new(|| Regex::new(HARD_CLOSE_RE).expect("hard"));
+static CLOSED_SEC: LazyLock<Regex> = LazyLock::new(|| Regex::new(CLOSED_SECTION_RE).expect("closed sec"));
+static OPEN_SEC: LazyLock<Regex> = LazyLock::new(|| Regex::new(OPEN_SECTION_RE).expect("open sec"));
+static ASK_STRONG: LazyLock<Regex> = LazyLock::new(|| Regex::new(ASK_STRONG_RE).expect("ask"));
+static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(#{1,4})\s+(\S.*)$").expect("heading"));
+static LIST_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[-*]\s+)?(?:\[[ xX]\]\s+)?").expect("prefix"));
+/// Numarasız kalın soru maddesi: `- **Kota 95 mi 80 mi?** ...`.
+static BOLD_Q: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^\*\*([^*]{6,200}\?)[^*]{0,40}\*\*").expect("boldq"));
+/// Kimlik belirteci (başlık metni ya da liste satırı, `**` soyulmuş): (ref, kalan).
+static ID_TBD: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:TBD[ -]?#?|#)(\d{1,9}[a-z]?)\b").expect("tbd"));
+static ID_Q: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^Q(\d{1,9}[a-z]?)\b").expect("q"));
+static ID_NUM: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(\d{1,9}[a-z]?)[.)](?:\s|\*)").expect("num"));
+/// Düz liste maddesi `- C6: ..`, `- Vs-28 (2026-10-30, ..)` (kalın yazı olmadan).
+static ID_GEN_LIST: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Z][A-Za-z]{0,2}-?\d{1,6})(?::\s|\s\()").expect("genlist"));
+static ID_GEN: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^([A-Z][A-Za-z]{0,2}-?\d{1,6})(?:[.:)\s]|$)").expect("gen"));
+
+/// Soru işareti türü.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Ask {
+    /// `Öneri`/`Seçenek`/`Options` var.
+    Strong,
+    /// Yalnız `?` var.
+    Weak,
+    /// İşaret yok ama açık bölümün (`## AÇIK`) altında.
+    Section,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Item {
+    /// Kimlik ailesiyle: `Q47`, `TBD#7`, `12`, `Vs-22`.
+    pub id: String,
+    /// İlk satır (kırpılmış).
+    pub title: String,
+    /// Maddenin ilk satır numarası (1 tabanlı).
+    pub line: usize,
+    /// Son satır (1 tabanlı, dahil).
+    pub end: usize,
+    /// Gövde (kapanış sınırına kadar, birleşmiş kayıtlar değil: ilk kayıt).
+    pub body: String,
+    pub closed: bool,
+    /// Kapanış/açılış gerekçesi (denetim ve doğrulama için).
+    pub why: &'static str,
+    /// `None` = açık ama soru değil (ya da kapalı).
+    pub ask: Option<Ask>,
+}
+
+#[derive(Clone)]
+struct Start {
+    id: String,
+    /// Başlık düzeyi (liste/paragraf = 0).
+    level: usize,
+}
+
+fn strip_bold(s: &str) -> &str {
+    s.trim_start_matches("**").trim_start()
+}
+
+fn id_of(s: &str, bold: bool) -> Option<String> {
+    if let Some(c) = ID_TBD.captures(s) {
+        return Some(format!("TBD#{}", &c[1]));
+    }
+    if let Some(c) = ID_Q.captures(s) {
+        return Some(format!("Q{}", &c[1]));
+    }
+    if let Some(c) = ID_NUM.captures(s) {
+        return Some(c[1].trim_start_matches('0').to_string()).map(|n| if n.is_empty() { "0".into() } else { n });
+    }
+    // harf+numara: yalnız kalın yazıda (`- **K1 (R07):**`) ya da başlıkta; düz maddede yanlış pozitif çok.
+    if bold {
+        if let Some(c) = ID_GEN.captures(s) {
+            return Some(c[1].to_string());
+        }
+    }
+    None
+}
+
+fn start_of(line: &str) -> Option<Start> {
+    if let Some(c) = HEADING.captures(line) {
+        let level = c[1].len();
+        if level < 2 {
+            return None;
+        }
+        let text = strip_bold(&c[2]);
+        return id_of(text, true).map(|id| Start { id, level });
+    }
+    if line.starts_with([' ', '\t']) {
+        return None;
+    }
+    let rest = LIST_PREFIX.replace(line, "");
+    let bold = rest.starts_with("**");
+    let text = strip_bold(&rest);
+    // düz `22. metin` yalnız satırda kalın yazı varsa madde (Python kuralı); `- Q47.`/`- TBD#1` her halükârda
+    let listed = line.starts_with(['-', '*']);
+    let id = id_of(text, bold).or_else(|| {
+        if listed && !bold {
+            ID_GEN_LIST.captures(text).map(|c| c[1].to_string())
+        } else {
+            None
+        }
+    });
+    let Some(id) = id else {
+        // kimliksiz kalın soru: `- **...?**` (yalnız liste maddesi; düz paragraf kalın cümleleri madde değil)
+        if line.starts_with(['-', '*']) {
+            if let Some(c) = BOLD_Q.captures(&rest) {
+                let slug: String = c[1].chars().filter(|ch| ch.is_alphanumeric()).take(40).collect::<String>().to_lowercase();
+                return Some(Start { id: format!("~{slug}"), level: 0 });
+            }
+        }
+        return None;
+    };
+    Some(Start { id, level: 0 })
+}
+
+/// Kimlik ailesi: `Q`, `TBD`, düz numara, harf+numara (kardeş maddeyi başka aileden iç içe maddeden ayırır).
+fn family(id: &str) -> u8 {
+    if id.starts_with('Q') {
+        1
+    } else if id.starts_with("TBD#") {
+        2
+    } else if id.starts_with(|c: char| c.is_ascii_digit()) {
+        3
+    } else {
+        4
+    }
+}
+
+fn id_is_num(id: &str) -> bool {
+    family(id) == 3
+}
+
+fn mentions(id: &str) -> Regex {
+    let num: String = id.chars().filter(char::is_ascii_digit).collect();
+    let pat = if id.starts_with('Q') {
+        format!(r"\bQ{num}\b")
+    } else if id.starts_with("TBD#") {
+        format!(r"(?:TBD ?)?#{num}\b")
+    } else if id.chars().all(|c| c.is_ascii_digit()) {
+        format!(r"(?i)\b(?:madde|item) {num}\b|CEVAP\s*#?{num}\b")
+    } else {
+        format!(r"\b{}\b", regex::escape(id))
+    };
+    Regex::new(&pat).expect("mentions")
+}
+
+struct Block {
+    start: Start,
+    first: usize,
+    end: usize,
+    /// Kapsayan bölümün başlığı (boş = yok); başlık maddesi için yalnız KENDİNDEN DÜŞÜK düzeyli bölüm sayılır.
+    section: String,
+}
+
+fn blocks(lines: &[&str]) -> Vec<Block> {
+    let mut out: Vec<Block> = Vec::new();
+    let mut section = String::new();
+    let mut section_level = 0usize;
+    let mut enclosing_end = 0usize;
+    let mut i = 0;
+    while i < lines.len() {
+        let line = lines[i];
+        if let Some(st) = start_of(line) {
+            // başlık maddesinin içindeki düz numaralı (kalın yazısız) satırlar sıradan sayımdır, madde değil
+            if st.level == 0 && i < enclosing_end && id_is_num(&st.id) && !line.contains("**") {
+                i += 1;
+                continue;
+            }
+            let mut j = i + 1;
+            if st.level > 0 {
+                while j < lines.len() {
+                    if HEADING.captures(lines[j]).is_some_and(|c| c[1].len() <= st.level) {
+                        break;
+                    }
+                    // aynı aileden, girintisiz liste/paragraf kardeşi (`## 74. ..` sonrası `75. **..**`): bloğu bitirir
+                    if let Some(sib) = start_of(lines[j]).filter(|x| x.level == 0) {
+                        if family(&sib.id) == family(&st.id) && sib.id != st.id {
+                            break;
+                        }
+                    }
+                    j += 1;
+                }
+            } else {
+                // liste/paragraf: girintili satırlar; boş satırdan sonra girintisiz metin bitirir; sonraki madde/başlık bitirir
+                while j < lines.len() {
+                    let l = lines[j];
+                    if HEADING.is_match(l) || start_of(l).is_some() {
+                        break;
+                    }
+                    if l.trim().is_empty() {
+                        let next = lines[j + 1..].iter().find(|x| !x.trim().is_empty());
+                        if next.is_none_or(|n| !n.starts_with([' ', '\t'])) {
+                            break;
+                        }
+                    }
+                    j += 1;
+                }
+            }
+            // düz dosyada kardeş `##` başlıkları birbirinin bölümü DEĞİLDİR: başlık maddesi yalnız kendinden üst düzeyli bölüm altında sayılır
+            let inherit = st.level == 0 || st.level > section_level;
+            let was = section.clone();
+            if st.level > 0 && st.level <= section_level {
+                // aynı ya da üst düzeyli madde başlığı önceki bölümü bitirir (düz dosyada ardışık kardeşler)
+                section.clear();
+                section_level = 0;
+            }
+            out.push(Block { start: st.clone(), first: i, end: j, section: if inherit { was } else { String::new() } });
+            // iç içe maddeler de ayrı madde olarak taranır; üst maddenin kapanışı yalnız KENDİ satırlarına bakar (`parse`)
+            if st.level > 0 {
+                enclosing_end = j;
+            }
+            i += 1;
+            continue;
+        }
+        if let Some(c) = HEADING.captures(line) {
+            // dosya başlığı (`# TOBEDECIDED: x (sahip kararları)`) bölüm bağlamı değildir
+            section = if c[1].len() >= 2 { c[2].to_string() } else { String::new() };
+            section_level = c[1].len();
+        }
+        i += 1;
+    }
+    out
+}
+
+/// Metindeki TÜM maddeler (açık ve kapalı), ilk görülme sırasıyla; aynı kimlik tek madde (kapalı kayıt varsa kapalı).
+pub fn parse(text: &str) -> Vec<Item> {
+    let lines: Vec<&str> = text.split('\n').collect();
+    let blks = blocks(&lines);
+    let mut order: Vec<String> = Vec::new();
+    let mut by_id: HashMap<String, Item> = HashMap::new();
+    for b in &blks {
+        // üst maddenin gövdesi: içindeki ayrı maddelerin satırları hariç
+        let nested: Vec<(usize, usize)> = blks.iter().filter(|c| c.first > b.first && c.first < b.end).map(|c| (c.first, c.end.min(b.end))).collect();
+        let own: Vec<&str> = (b.first..b.end).filter(|k| !nested.iter().any(|(a, z)| (*a..*z).contains(k))).map(|k| lines[k]).collect();
+        let body = own.join("\n").trim_end().to_string();
+        let head = lines[b.first];
+        let (closed, why) = judge(&lines, b, &body, head);
+        let ask = if closed { None } else { ask_of(&body, &b.section) };
+        let item = Item {
+            id: b.start.id.clone(),
+            title: head.trim().chars().take(160).collect(),
+            line: b.first + 1,
+            end: b.end,
+            body,
+            closed,
+            why,
+            ask,
+        };
+        match by_id.get_mut(&item.id) {
+            None => {
+                order.push(item.id.clone());
+                by_id.insert(item.id.clone(), item);
+            }
+            Some(prev) => {
+                if item.closed && !prev.closed {
+                    prev.closed = true;
+                    prev.why = "başka kayıt kapalı";
+                    prev.ask = None;
+                }
+            }
+        }
+    }
+    order.into_iter().filter_map(|k| by_id.remove(&k)).collect()
+}
+
+fn judge(lines: &[&str], b: &Block, body: &str, head: &str) -> (bool, &'static str) {
+    if NOT_Q.is_match(head) {
+        return (true, "başlık: soru değil");
+    }
+    if head.trim_start().starts_with(['-', '*']) && (head.contains("[x]") || head.contains("[X]")) {
+        return (true, "kutu işaretli");
+    }
+    let head_open = OPEN_MARK.is_match(head);
+    if head_open && !HARD.is_match(body) {
+        return (false, "başlıkta açık işareti");
+    }
+    if CLOSED.is_match(body) {
+        return (true, "kapanış işareti");
+    }
+    if CLOSED_SEC.is_match(&b.section) && !OPEN_SEC.is_match(&b.section) {
+        return (true, "kapalı bölüm");
+    }
+    let rx = mentions(&b.start.id);
+    for (k, ln) in lines.iter().enumerate() {
+        if (b.first..b.end).contains(&k) {
+            continue;
+        }
+        if rx.is_match(ln) && CLOSED.is_match(ln) {
+            return (true, "başka satır kapatıyor");
+        }
+    }
+    (false, "kapanış yok")
+}
+
+fn ask_of(body: &str, section: &str) -> Option<Ask> {
+    if ASK_STRONG.is_match(body) {
+        Some(Ask::Strong)
+    } else if body.contains('?') {
+        Some(Ask::Weak)
+    } else if OPEN_SEC.is_match(section) {
+        Some(Ask::Section)
+    } else {
+        None
+    }
+}
+
+/// Açık VE soru olan maddeler (sahibe gidecek aday liste).
+pub fn open_questions(text: &str) -> Vec<Item> {
+    parse(text).into_iter().filter(|i| !i.closed && i.ask.is_some()).collect()
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn ids(items: &[Item]) -> Vec<&str> {
+        items.iter().map(|i| i.id.as_str()).collect()
+    }
+
+    #[test]
+    fn kultur_q_items() {
+        let t = "- Q47. Hangi tarih? Öneri: A.\n  devam satırı\n- Q48. Kapandı: B. Öneri yok\n- Q49. Not mu? Öneri: C.\n";
+        let o = open_questions(t);
+        assert_eq!(ids(&o), ["Q47", "Q49"]);
+        assert_eq!(o[0].ask, Some(Ask::Strong));
+        assert!(o[0].body.contains("devam"));
+    }
+
+    #[test]
+    fn wifi5g_open_section_bold_numbered() {
+        let t = "## AÇIK (2026-12-15: 4, 22)\n- **4. Zenodo Publish ve DOI** (sahip yapar)\n- **14. KAPANDI (2026-12-15): İkinci kodlayıcı.** dosya\n- **22. Editöre ön soru (sahip 15 Ara: A).** Taslak\n  - alt satır\n## Durum\nmetin\n";
+        let p = parse(t);
+        assert_eq!(ids(&p), ["4", "14", "22"]);
+        assert!(!p[0].closed && p[0].ask == Some(Ask::Section));
+        assert!(p[1].closed);
+        // `22` başlığındaki "sahip 15 Ara: A" kapanış işareti değil; açık bölüm
+        assert!(!p[2].closed, "{:?}", p[2]);
+    }
+
+    #[test]
+    fn edgeppr_heading_with_open_mark_and_decided() {
+        let t = "## TBD#7 Rakip ürünler (KARAR 14 Ara: ölç)\nÖneri: A\n## TBD#9 frp ad araya girmesi (açık)\nSeçenek: a, b. Öneri: a\n## TBD#10 Soru\nNe yapalım? Öneri: x\n";
+        let p = parse(t);
+        assert_eq!(ids(&p), ["TBD#7", "TBD#9", "TBD#10"]);
+        assert!(p[0].closed && !p[1].closed && !p[2].closed);
+        assert_eq!(open_questions(t).len(), 2);
+    }
+
+    #[test]
+    fn faiz_hash_and_buweb_numbered_and_triple_hash() {
+        let t = "## #6 Konu\nÖneri: X\n\n## #7 Konu\nÖneri: Y\nCevap: tamam\n## Madde listesi\n22. **Late final** ne olsun? Öneri: a\n### 31) Gerçek yazar incelemesi\nSeçenek A/B. Öneri: A\n### 32) Başka\nKAPANDI\n";
+        let o = open_questions(t);
+        assert_eq!(ids(&o), ["TBD#6", "22", "31"]);
+    }
+
+    #[test]
+    fn closed_section_and_cross_reference() {
+        let t = "## KAPANDI (2026-10-20)\n- Q1. Eski? Öneri: a\n## AÇIK\n- Q2. Yeni? Öneri: b\n- Q3. Başka? Öneri: c\n- CEVAP Q3: evet\n";
+        let o = open_questions(t);
+        assert_eq!(ids(&o), ["Q2"]);
+    }
+
+    #[test]
+    fn duplicate_id_merges_closed() {
+        let t = "## #7 Soru\nÖneri: a\n## #7 kısmi cevap (2026-10-20)\nCevap: b\n";
+        assert!(open_questions(t).is_empty());
+        assert_eq!(parse(t).len(), 1);
+    }
+
+    #[test]
+    fn bold_generic_ids_and_paragraph_items() {
+        let t = "- **K1 (R07):** Ölüm tarihi? Seçenek a/b\n**TBD#10 (2026-11-07):** karar bekliyor? Öneri: A\n- B13 ~328: not\n";
+        let p = parse(t);
+        assert_eq!(ids(&p), ["K1", "TBD#10"]);
+    }
+
+    #[test]
+    fn new_shapes_checkbox_suffix_plain_numbered_idless_and_list_ids() {
+        let t = "- [ ] **TBD-13 Koşullu evet?** (a) x; (b) y\n### 207b) Konu\nÖneri: a\n## Liste\n17. h2 yavaş okuyucu? Öneri: evet\n- **Kota 95 mi 80 mi?** Öneri: 80.\n- C6: Teslim testi verilir mi? Öneri: R2\n";
+        let o = open_questions(t);
+        let v: Vec<&str> = o.iter().map(|i| i.id.as_str()).collect();
+        assert_eq!(v[0], "TBD#13");
+        assert!(v.contains(&"TBD#207b") || v.contains(&"207b"), "{v:?}");
+        assert!(v.contains(&"17") && v.contains(&"C6"), "{v:?}");
+        assert!(v.iter().any(|x| x.starts_with("~kota")), "{v:?}");
+    }
+
+    #[test]
+    fn answer_record_closes_and_loose_open_word_does_not_open() {
+        let t = "**T-2 Taslak kararları:** (a) arXiv mi? Öneri: a\n**T-2 cevabı (sahip):** evet\n1. **Yayın izni.** kod açık (GPL) mı? Seçenekler: a, b KARAR: yok\n";
+        let p = parse(t);
+        assert!(p[0].closed, "{:?}", p[0]);
+    }
+
+    #[test]
+    fn checked_box_done_and_accepted_are_closed() {
+        let t = "- [x] **TBD-10 Artefaktlar?** Options: (A) x. Öneri: A\n## TBD-17 — makale çıkar mı? ✓ IMPL DONE\nÖneri: a\n## 49. Spec [ACCEPTED by the owner]\nÖneri: b\n";
+        assert!(open_questions(t).is_empty(), "{:?}", parse(t));
+    }
+
+    #[test]
+    fn sibling_headings_do_not_inherit_section_and_numbered_sibling_ends_heading_block() {
+        let t = "## CEVAPLAR (sahip)\n## #276 Bilet? Öneri: a\n## 74. Soru mu? — YENİ\nÖneri: b\n75. **Longhorn yedek?** Öneri: c\n";
+        let ids: Vec<String> = open_questions(t).into_iter().map(|i| i.id).collect();
+        assert_eq!(ids, ["TBD#276", "74", "75"]);
+    }
+
+    #[test]
+    fn no_signal_is_not_a_question() {
+        let t = "## 3. Başlık\nsadece bilgi\n";
+        let p = parse(t);
+        assert_eq!(ids(&p), ["3"]);
+        assert!(open_questions(t).is_empty());
+    }
+
+    #[test]
+    fn nested_list_inside_heading_item_is_separate_and_parent_ignores_child_closure() {
+        let t = "## TBD#1 Konu? Öneri: x\n- Q9. alt? Öneri: a KAPANDI\n- Q10. alt2? Öneri: b\n1. sıradan sayım\n";
+        let p = parse(t);
+        assert_eq!(ids(&p), ["TBD#1", "Q9", "Q10"]);
+        assert!(!p[0].closed && p[1].closed && !p[2].closed, "{p:?}");
+    }
+}

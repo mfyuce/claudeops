@@ -8,7 +8,7 @@ use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 use std::sync::Mutex;
 
-const MIGRATIONS: [&str; 2] = [
+const MIGRATIONS: [&str; 3] = [
     "
 CREATE TABLE job_state(
   name TEXT PRIMARY KEY,
@@ -18,6 +18,8 @@ CREATE TABLE meta(k TEXT PRIMARY KEY, v TEXT NOT NULL);
 ",
     // C7 dilim 4: iş başına devir kaydı. Satır VAR = iş Rust'ın (Python o işi koşmaz); `enabled_json` Rust'ın kendi `enabled` değeri.
     "CREATE TABLE owner(job TEXT PRIMARY KEY, enabled_json TEXT NOT NULL, since REAL NOT NULL);",
+    // Dilim 16 (a): `Unsupported` tekrar sayacı (iş başına; yürütücü hiçbir şey yazmadığı için sayaç başka yerde tutulamaz).
+    "CREATE TABLE unsupported(job TEXT PRIMARY KEY, n INTEGER NOT NULL, first_at REAL NOT NULL, last_at REAL NOT NULL, last_msg TEXT NOT NULL);",
 ];
 
 #[derive(Debug)]
@@ -33,6 +35,8 @@ impl From<rusqlite::Error> for StateError {
         StateError(e.to_string())
     }
 }
+/// `(iş, sayı, ilk, son, son ileti)`.
+pub type UnsupportedRow = (String, i64, f64, f64, String);
 type R<T> = Result<T, StateError>;
 
 pub struct State {
@@ -150,6 +154,25 @@ impl State {
     }
 
     /// Yalnız bu işin girdisini yazar (diğerlerine dokunmaz; Python `_save_job_state` ile aynı sözleşme).
+    /// `Unsupported` sayacını bir artırır (iş başına tek satır); yeni değer döner.
+    pub fn note_unsupported(&self, job: &str, now: f64, msg: &str) -> R<i64> {
+        let c = self.conn.lock().map_err(|_| StateError("kilit".into()))?;
+        c.execute(
+            "INSERT INTO unsupported(job,n,first_at,last_at,last_msg) VALUES(?1,1,?2,?2,?3) \
+             ON CONFLICT(job) DO UPDATE SET n=n+1,last_at=?2,last_msg=?3",
+            params![job, now, msg],
+        )?;
+        Ok(c.query_row("SELECT n FROM unsupported WHERE job=?1", params![job], |r| r.get(0))?)
+    }
+
+    /// `(iş, sayı, ilk, son, son ileti)`, ada göre.
+    pub fn unsupported_counts(&self) -> R<Vec<UnsupportedRow>> {
+        let c = self.conn.lock().map_err(|_| StateError("kilit".into()))?;
+        let mut q = c.prepare("SELECT job,n,first_at,last_at,last_msg FROM unsupported ORDER BY job")?;
+        let rows = q.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?, r.get(3)?, r.get(4)?)))?;
+        Ok(rows.collect::<Result<Vec<_>, _>>()?)
+    }
+
     pub fn put(&self, name: &str, entry: &Map) -> R<()> {
         self.c().execute(
             "INSERT INTO job_state(name, entry_json, updated) VALUES(?1, ?2, ?3)
