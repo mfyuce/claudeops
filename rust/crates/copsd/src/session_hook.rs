@@ -68,7 +68,7 @@ pub struct SessionHook {
 
 struct Inner {
     /// Ortak oturum çekirdeği (`cops-session-svc`): spawn çalışma zamanı, durum belgeleri, tmux, ad kilidi, K14 MCP fabrikası.
-    svc: SessionSvc,
+    svc: Arc<SessionSvc>,
     wake: Arc<dyn WakeSink>,
     /// Süreç açılış anı (`/api/diag/ask` istemindeki "web sunucu uptime"; Python `_WEB_PROC_START_MONO`).
     started: std::time::Instant,
@@ -119,6 +119,57 @@ fn diag_ask_enabled(state_dir: &Path, block: Option<&str>) -> bool {
     true
 }
 
+/// Süreç başına tek [`SessionSvc`] ([`RouteCtx::shared_session_svc`]; `session_hook` ve `ho_stop` paylaşır). `Err` = kurulamama nedeni.
+pub(crate) fn build_session_svc(ctx: &RouteCtx) -> Result<SessionSvc, &'static str> {
+    let (Some(w), Some(home)) = (
+        &ctx.status,
+        ctx.env.home.as_deref().filter(|h| !h.is_empty()),
+    ) else {
+        return Err("--dist ya da HOME yok");
+    };
+    let Some(repo) = w
+        .dist
+        .ends_with("py/webui/dist")
+        .then(|| w.dist.ancestors().nth(3))
+        .flatten()
+        .and_then(|r| std::path::absolute(r).ok())
+        .and_then(|r| r.to_str().map(String::from))
+    else {
+        return Err("--dist `py/webui/dist` değil");
+    };
+    let Some(state) = ctx.state_dir.to_str() else {
+        return Err("durum dizini UTF-8 değil");
+    };
+    let explicit = ctx.db != StateDir::at(&ctx.state_dir).db();
+    let d = StateDocs::new(StateDir::at(&ctx.state_dir))
+        .with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    let docs = Arc::new(if explicit { d.with_db_path(&ctx.db) } else { d });
+    let paths = cops_providers::Paths {
+        claudeops_dir: state.to_string(),
+        home: home.to_string(),
+        repo_dir: repo,
+    };
+    // `python`: yalnız SearXNG ayrık kurulumu (ucli) kullanır; ucli açılışı Python'a bırakıldığından koşmaz.
+    // Tanı günlüğü: `db`/`dual` kipinde Python `diag_log` gibi DB `log` akışına da aynalanır (`files` kipinde ayna no-op).
+    let store = StateDocStore::new(docs.clone());
+    let diag = cops_providers::real::diaglog::DiagLog::from_env(&paths, &w.env);
+    let diag = {
+        let mirror = store.diag_mirror(diag.path().to_string());
+        diag.with_mirror(mirror)
+    };
+    let mut parts = RuntimeParts::new(paths, w.env.clone(), "python3", Arc::new(store));
+    parts.diag = Some(diag);
+    let rt = SpawnRuntime::build(parts);
+    Ok(SessionSvc {
+        rt,
+        docs,
+        tmux: ctx.tmux.clone(),
+        state_dir: ctx.state_dir.clone(),
+        new_chat: Mutex::new(()),
+        session_mcp: ctx.session_mcp.clone(),
+    })
+}
+
 impl SessionHook {
     /// `None` = hiçbir uç kaydedilmemeli (iki dosya da yok ya da ön koşul eksik; neden stderr'e).
     pub fn new(ctx: &RouteCtx) -> Option<SessionHook> {
@@ -137,55 +188,13 @@ impl SessionHook {
         if ctx.multi_user {
             return refuse("yerel uç yetki kancası takılı");
         }
-        let (Some(w), Some(home)) = (
-            &ctx.status,
-            ctx.env.home.as_deref().filter(|h| !h.is_empty()),
-        ) else {
-            return refuse("--dist ya da HOME yok");
+        let svc = match ctx.shared_session_svc() {
+            Ok(svc) => svc,
+            Err(why) => return refuse(why),
         };
-        let Some(repo) = w
-            .dist
-            .ends_with("py/webui/dist")
-            .then(|| w.dist.ancestors().nth(3))
-            .flatten()
-            .and_then(|r| std::path::absolute(r).ok())
-            .and_then(|r| r.to_str().map(String::from))
-        else {
-            return refuse("--dist `py/webui/dist` değil");
-        };
-        let Some(state) = ctx.state_dir.to_str() else {
-            return refuse("durum dizini UTF-8 değil");
-        };
-        let explicit = ctx.db != StateDir::at(&ctx.state_dir).db();
-        let d = StateDocs::new(StateDir::at(&ctx.state_dir))
-            .with_logger(|m| eprintln!("copsd: statedocs {m}"));
-        let docs = Arc::new(if explicit { d.with_db_path(&ctx.db) } else { d });
-        let paths = cops_providers::Paths {
-            claudeops_dir: state.to_string(),
-            home: home.to_string(),
-            repo_dir: repo,
-        };
-        // `python`: yalnız SearXNG ayrık kurulumu (ucli) kullanır; ucli açılışı Python'a bırakıldığından koşmaz.
-        // Tanı günlüğü: `db`/`dual` kipinde Python `diag_log` gibi DB `log` akışına da aynalanır (`files` kipinde ayna no-op).
-        let store = StateDocStore::new(docs.clone());
-        let diag = cops_providers::real::diaglog::DiagLog::from_env(&paths, &w.env);
-        let diag = {
-            let mirror = store.diag_mirror(diag.path().to_string());
-            diag.with_mirror(mirror)
-        };
-        let mut parts = RuntimeParts::new(paths, w.env.clone(), "python3", Arc::new(store));
-        parts.diag = Some(diag);
-        let rt = SpawnRuntime::build(parts);
         Some(SessionHook {
             inner: Arc::new(Inner {
-                svc: SessionSvc {
-                    rt,
-                    docs,
-                    tmux: ctx.tmux.clone(),
-                    state_dir: ctx.state_dir.clone(),
-                    new_chat: Mutex::new(()),
-                    session_mcp: ctx.session_mcp.clone(),
-                },
+                svc,
                 wake: ctx.wake.clone(),
                 started: std::time::Instant::now(),
             }),

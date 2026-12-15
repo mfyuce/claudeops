@@ -610,3 +610,29 @@ fn route_claims_only_post_stop() {
     let h = HoStopPostHook::new(Arc::new(Fake::default()), None, true);
     assert!(h.route(&view()).is_none());
 }
+
+/// Fabrika: `session_hook` ile AYNI `SessionSvc` örneği (tek örnek) ve çalışan `/ws` uyandırması verilir.
+#[tokio::test]
+async fn factory_gets_the_shared_session_svc_and_the_ws_wake() {
+    let mut o = opt(true, false);
+    o.session_close = true;
+    let mut w = world(o).await;
+    let seen: Arc<Mutex<Option<copsd::ho_stop::HoStopEnv>>> = Arc::default();
+    let (s2, fake) = (seen.clone(), w.fake.clone());
+    w.ctx.ho_stop_factory = Some(copsd::ho_stop::HoStopFactory(Arc::new(move |env| {
+        *s2.lock().unwrap() = Some(env);
+        Some(fake.clone() as Arc<dyn HoStopFront>)
+    })));
+    assert!(copsd::ho_stop::active(&w.ctx).is_some());
+    let env = seen.lock().unwrap().take().expect("fabrika çağrıldı");
+    assert!(Arc::ptr_eq(&env.svc, &w.ctx.shared_session_svc().unwrap()), "tek SessionSvc örneği");
+    env.wake.wake();
+    tokio::time::timeout(Duration::from_secs(2), w.ctx.wake.notified())
+        .await
+        .expect("uyandırma ctx.wake'e ulaştı");
+    // hazır front verilmişse fabrika çağrılmaz
+    w.ctx.ho_stop = Some(w.fake.clone());
+    *seen.lock().unwrap() = None;
+    assert!(copsd::ho_stop::active(&w.ctx).is_some());
+    assert!(seen.lock().unwrap().is_none());
+}
