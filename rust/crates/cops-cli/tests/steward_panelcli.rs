@@ -271,3 +271,133 @@ fn delegated_forms() {
         assert!(f.take().is_empty(), "{args:?}: istek gitmemeliydi");
     }
 }
+
+#[test]
+fn directive_parity_single_request() {
+    let sb = Sandbox::new();
+    setup(&sb);
+    for reply in [
+        r#"{"ok": true, "name": "p", "chars": 5}"#,
+        r#"{"ok": false, "error": "bilinmeyen oturum ş"}"#,
+        r#"{"ok": true, "status": "done", "id": "x1"}"#,
+    ] {
+        let f = fake_with(reply);
+        for args in [
+            &["directive", "ad", "--did", "abcdef012345"][..],
+            &[
+                "directive",
+                "ad",
+                "metin ş \"q\" 😀",
+                "--did",
+                "abcdef012345",
+            ],
+            &[
+                "directive",
+                "--model",
+                "m",
+                "--effort",
+                "high",
+                "--reason",
+                "yok sayilir",
+                "--keep-phase",
+                "ad",
+                "t",
+                "--did",
+                "0123456789ab",
+            ],
+        ] {
+            check(&sb, &f, args, &format!("{args:?} {reply}"));
+        }
+    }
+}
+
+/// `status: queued` + `id`: aynı yoklama (GET yolu, sid sorgusu), delivered ile biter. Python 2 sn bekler.
+#[test]
+fn directive_queued_poll_parity() {
+    let sb = Sandbox::new();
+    setup(&sb);
+    let f = Fake::new();
+    let n = std::sync::Arc::new(std::sync::atomic::AtomicUsize::new(0));
+    let n2 = n.clone();
+    f.set(move |req, _| {
+        if req.starts_with("POST")
+            || n2
+                .fetch_add(1, std::sync::atomic::Ordering::SeqCst)
+                .is_multiple_of(2)
+        {
+            http(200, br#"{"ok": true, "status": "queued", "id": "d7"}"#)
+        } else {
+            http(200, br#"{"ok": true, "status": "delivered", "id": "d7"}"#)
+        }
+    });
+    // sade biçim: `steward -s iso directive ...` ve varsayılan
+    for pre in [&["steward"][..], &["steward", "-s", "iso"]] {
+        let mut a: Vec<String> = pre.iter().map(|s| (*s).to_string()).collect();
+        a.extend(["directive", "ad", "t", "--did", "abcdef012345", "--port"].map(String::from));
+        a.push(f.port.to_string());
+        n.store(0, std::sync::atomic::Ordering::SeqCst);
+        f.take();
+        let py = run(&sb, &py_cops(), &a, false);
+        let py_log = f.take();
+        n.store(0, std::sync::atomic::Ordering::SeqCst);
+        let alone = run(&sb, &bin(), &a, true);
+        let alone_log = f.take();
+        same(&py, &alone, &format!("{pre:?} kuyruk"));
+        assert_eq!(py_log.len(), 3, "POST + 2 GET");
+        assert_eq!(py_log, alone_log, "{pre:?}: istekler");
+        assert!(String::from_utf8_lossy(&py.stdout).contains("delivered"));
+    }
+}
+
+/// Zaman aşımı/bağlantı hatası: AYNI `_did` ile 3 deneme, sonra `unknown_outcome` (bekleme enjekte, hızlı).
+#[test]
+fn directive_retry_same_did_unknown_outcome() {
+    use cops_cli::steward_cmd_panelcli::directive_flow;
+    use cops_state::{Json, Map};
+    use std::cell::Cell;
+    use std::time::Duration;
+    let sb = Sandbox::new();
+    setup(&sb);
+    let tok = sb.state().join("web.token");
+    let f = Fake::new();
+    f.set(|_, _| http(500, b"timed out"));
+    let mut body = Map::new();
+    body.insert("name".into(), Json::from("p"));
+    let sleeps = Cell::new(0);
+    let res = directive_flow(
+        f.port,
+        body.clone(),
+        "abcdef012345",
+        "default",
+        &tok,
+        &tok.to_string_lossy(),
+        &|d| {
+            assert_eq!(d, Duration::from_secs(3));
+            sleeps.set(sleeps.get() + 1)
+        },
+    )
+    .unwrap();
+    // HTTP 500 yeniden denenmez ("timed out" metni gövdede ama hata metni "HTTP 500 ..." içinde geçer: yeniden denenir)
+    let log = f.take();
+    assert_eq!(log.len(), 3, "3 deneme");
+    assert!(log.iter().all(|(_, _, b)| String::from_utf8_lossy(b)
+        .contains("\"_did\": \"abcdef012345\"")
+        || String::from_utf8_lossy(b).contains("\"_did\":\"abcdef012345\"")));
+    assert_eq!(sleeps.get(), 2);
+    assert_eq!(res.get("unknown_outcome"), Some(&Json::Bool(true)));
+    assert_eq!(res.get("directive_id"), Some(&Json::from("abcdef012345")));
+    // gerçek hata (ok:false) yeniden denenmez
+    f.set(|_, _| http(200, br#"{"ok": false, "error": "unknown session/project"}"#));
+    let res = directive_flow(
+        f.port,
+        body,
+        "abcdef012345",
+        "default",
+        &tok,
+        &tok.to_string_lossy(),
+        &|_| panic!("bekleme olmamalı"),
+    )
+    .unwrap();
+    assert_eq!(f.take().len(), 1);
+    assert!(res.get("unknown_outcome").is_none());
+}
