@@ -60,6 +60,8 @@ pub struct RouteCtx {
     pub status_prewarm: bool,
     /// C9: reviewer HTTP yüzü ([`crate::Hooks::review`]); `None` = uç kaydedilmez.
     pub review: Option<Arc<dyn cops_review_run::front::ReviewFront>>,
+    /// B15: `/api/stop` `ho:true` + `/api/stop/status` ([`crate::Hooks::ho_stop`]); `None` = uç kaydedilmez.
+    pub ho_stop: Option<Arc<dyn crate::ho_stop::HoStopFront>>,
 }
 
 /// Gölge yoklayıcının tembel, tek seferlik kurulumu.
@@ -218,6 +220,7 @@ impl RouteCtx {
             session_open_block: None,
             status_prewarm: false,
             review: None,
+            ho_stop: None,
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),
@@ -797,13 +800,23 @@ fn register_registry(table: &mut RouteTable, ctx: &RouteCtx) {
 /// C5b/C5c (`session_hook`): `POST /api/start|new-chat|adopt` ([`crate::session_hook::OPEN_ACTIVATION_FILE`]) ve `POST /api/stop`
 /// `force`/`exact` kolu ([`crate::session_hook::CLOSE_ACTIVATION_FILE`]). Dosyalar açılışta okunur; varsayılan KAPALI. Geri dönüş
 /// `front_force_proxy` + SIGHUP. Canlıya alma ön koşulları `docs/rs-ep-session.md` §11.
-fn register_session(table: &mut RouteTable, ctx: &RouteCtx) {
-    let Some(h) = crate::session_hook::SessionHook::new(ctx) else {
-        return;
-    };
+///
+/// B15: `defer_stop` (`front_ho_stop_local` açık) iken `POST /api/stop` BURADA kaydedilmez (tabloda aynı yol iki kez kaydedilemez):
+/// oturum kancası dönüş değeriyle verilir, [`register_ho_stop`] onu `ho` kancasının İÇİNE alır (`ho_stop` modül belgesi).
+fn register_session(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+    defer_stop: bool,
+) -> Option<Arc<dyn cops_proxy::gate::RouteHook>> {
+    let h = crate::session_hook::SessionHook::new(ctx)?;
     let paths = h.paths();
     let h = Arc::new(h);
+    let mut deferred: Option<Arc<dyn cops_proxy::gate::RouteHook>> = None;
     for p in &paths {
+        if defer_stop && *p == crate::session_hook::STOP_PATH {
+            deferred = Some(h.clone());
+            continue;
+        }
         table.post(p, h.clone());
     }
     if !paths.is_empty() {
@@ -827,6 +840,36 @@ fn register_session(table: &mut RouteTable, ctx: &RouteCtx) {
         table.post(crate::session_hook::SAVE_PATH, Arc::new(r));
         eprintln!("copsd: {} (W92) Rust'ta", crate::session_hook::SAVE_PATH);
     }
+    deferred
+}
+
+/// B15 (`crate::ho_stop`, `docs/rs-stew.md`): `POST /api/stop` `ho:true` + `GET /api/stop/status`. `front` = [`crate::ho_stop::active`]
+/// (`front_ho_stop_local` dosyası + tek kullanıcı + gömen ikili `Hooks::ho_stop`). `session_stop` = [`register_session`]in bu yol için
+/// ertelediği oturum kancası (`front_session_close` açıksa): `/api/stop` TEK kayıttır, `ho` olmayan istekler ona devredilir.
+fn register_ho_stop(
+    table: &mut RouteTable,
+    ctx: &RouteCtx,
+    front: Option<Arc<dyn crate::ho_stop::HoStopFront>>,
+    session_stop: Option<Arc<dyn cops_proxy::gate::RouteHook>>,
+) {
+    let Some(front) = front else { return };
+    table.post(
+        crate::ho_stop::STOP_PATH,
+        Arc::new(crate::ho_stop::HoStopPostHook::new(
+            front.clone(),
+            session_stop,
+            ctx.multi_user,
+        )),
+    );
+    table.get(
+        crate::ho_stop::STATUS_PATH,
+        Arc::new(crate::ho_stop::HoStopGetHook::new(front, ctx.multi_user)),
+    );
+    eprintln!(
+        "copsd: {} ho:true + {} (B15) Rust'ta",
+        crate::ho_stop::STOP_PATH,
+        crate::ho_stop::STATUS_PATH
+    );
 }
 
 /// B3b-1: gölge yoklayıcının görünüm ucu (`docs/rs-ep-status.md` §13). Yazmaz, Python poller sürer.
@@ -1009,5 +1052,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_hosts_test(table, ctx);
     register_snapshot_list(table, ctx);
     register_registry(table, ctx);
-    register_session(table, ctx);
+    let ho_front = crate::ho_stop::active(ctx);
+    let stop_session = register_session(table, ctx, ho_front.is_some());
+    register_ho_stop(table, ctx, ho_front, stop_session);
 }
