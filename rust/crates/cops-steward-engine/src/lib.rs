@@ -6,6 +6,7 @@
 //! girdiler her satırın `gaps` listesinde adıyla durur (karşılaştırma raporu bunları ayrı sınıflar).
 pub mod apply;
 pub mod audit;
+pub mod brainlife;
 pub mod brainopts;
 pub mod brainws;
 pub mod callers;
