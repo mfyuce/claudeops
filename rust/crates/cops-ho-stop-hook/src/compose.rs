@@ -67,7 +67,7 @@ pub trait LocalFacts: Send + Sync {
     /// `provider.last_exchange(cwd, sid)`; `None` = okunamadı.
     fn last_exchange(&self, p: &HoProc, sid: Option<&str>) -> R<Option<Json>>;
     /// `provider.snapshot_for_live_sid(cwd) is not None`.
-    fn snapshot_for_live_sid(&self, cwd: &str) -> R<bool>;
+    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<bool>;
     /// `provider.busy_status_pattern()`.
     fn busy_pattern(&self, cli: &str) -> R<Option<String>>;
     /// `provider.discover_live_sid(cwd, live_snapshot)`.
@@ -234,8 +234,8 @@ impl HoStopIo for ComposedHoStopIo {
         });
         out.unwrap_or_else(|| Err(no_run("handover")))
     }
-    fn snapshot_for_live_sid(&self, cwd: &str) -> R<bool> {
-        self.facts.snapshot_for_live_sid(cwd)
+    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<bool> {
+        self.facts.snapshot_for_live_sid(cwd, cli)
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         self.facts.busy_pattern(cli)

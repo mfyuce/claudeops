@@ -42,6 +42,23 @@ pub trait HoStopFront: Send + Sync + std::fmt::Debug {
     fn get_status(&self, query: &str) -> (u16, Json);
 }
 
+/// Fabrikaya verilen süreç içi nesneler: `session_hook` ile PAYLAŞILAN oturum çekirdeği (tek `SessionSvc`: aynı ad kilidi,
+/// spawn çalışma zamanı, K14 fabrikası) ve `/ws` uyandırması (`web_ws.notify_status_changed`; iş durumu değişince panel hemen görür).
+pub struct HoStopEnv {
+    pub svc: Arc<cops_session_svc::SessionSvc>,
+    pub wake: Arc<dyn cops_proxy::gate::WakeSink>,
+}
+
+/// [`crate::Hooks::ho_stop_factory`]: `None` = kurulamadı (neden fabrika içinde stderr'e); açılışta bir kez çağrılır.
+#[derive(Clone)]
+pub struct HoStopFactory(pub Arc<dyn Fn(HoStopEnv) -> Option<Arc<dyn HoStopFront>> + Send + Sync>);
+
+impl std::fmt::Debug for HoStopFactory {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str("HoStopFactory")
+    }
+}
+
 /// Kayıt koşulu: dosya + tek kullanıcı + gömen ikili front verdi. Neden kapalıysa stderr'e (dosya yoksa sessiz).
 pub fn active(ctx: &RouteCtx) -> Option<Arc<dyn HoStopFront>> {
     if !ctx.state_dir.join(ACTIVATION_FILE).is_file() {
@@ -51,7 +68,23 @@ pub fn active(ctx: &RouteCtx) -> Option<Arc<dyn HoStopFront>> {
         eprintln!("copsd: /api/stop ho:true Python'da: yerel uç yetki kancası takılı");
         return None;
     }
-    let f = ctx.ho_stop.clone();
+    let mut f = ctx.ho_stop.clone();
+    if f.is_none() {
+        if let Some(fac) = &ctx.ho_stop_factory {
+            f = match ctx.shared_session_svc() {
+                Ok(svc) => (fac.0)(HoStopEnv {
+                    svc,
+                    wake: ctx.wake.clone(),
+                }),
+                Err(why) => {
+                    eprintln!(
+                        "copsd: /api/stop ho:true Python'da: oturum çekirdeği kurulamadı: {why}"
+                    );
+                    return None;
+                }
+            };
+        }
+    }
     if f.is_none() {
         eprintln!("copsd: /api/stop ho:true Python'da: gömen ikili Hooks::ho_stop vermedi");
     }

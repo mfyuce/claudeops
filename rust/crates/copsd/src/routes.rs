@@ -62,6 +62,41 @@ pub struct RouteCtx {
     pub review: Option<Arc<dyn cops_review_run::front::ReviewFront>>,
     /// B15: `/api/stop` `ho:true` + `/api/stop/status` ([`crate::Hooks::ho_stop`]); `None` = uç kaydedilmez.
     pub ho_stop: Option<Arc<dyn crate::ho_stop::HoStopFront>>,
+    /// B15: [`crate::Hooks::ho_stop_factory`] (süreç içi paylaşılan oturum çekirdeği + `/ws` uyandırması ile kurulur); `ho_stop` doluysa o kullanılır.
+    pub ho_stop_factory: Option<crate::ho_stop::HoStopFactory>,
+    /// Süreç başına TEK oturum çekirdeği (`session_hook` + `ho_stop` paylaşır): [`RouteCtx::shared_session_svc`].
+    pub session_svc: Arc<SessionSvcCell>,
+}
+
+/// Oturum çekirdeğinin tembel, tek seferlik kurulumu (`ShadowCell` kalıbı).
+#[derive(Default)]
+pub struct SessionSvcCell(
+    std::sync::OnceLock<Result<Arc<cops_session_svc::SessionSvc>, &'static str>>,
+);
+
+impl std::fmt::Debug for SessionSvcCell {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(
+            f,
+            "SessionSvcCell({})",
+            if self.0.get().is_some_and(Result::is_ok) {
+                "kurulu"
+            } else {
+                "boş"
+            }
+        )
+    }
+}
+
+impl RouteCtx {
+    /// `session_hook` ve `ho_stop` için TEK `SessionSvc` (aynı ad kilidi, aynı spawn çalışma zamanı, aynı K14 fabrikası).
+    /// `Err(neden)` = kurulamadı (`--dist`/HOME yok, biçim yanlış, durum dizini UTF-8 değil); sonuç (neden dahil) önbelleklenir.
+    pub fn shared_session_svc(&self) -> Result<Arc<cops_session_svc::SessionSvc>, &'static str> {
+        self.session_svc
+            .0
+            .get_or_init(|| crate::session_hook::build_session_svc(self).map(Arc::new))
+            .clone()
+    }
 }
 
 /// Gölge yoklayıcının tembel, tek seferlik kurulumu.
@@ -221,6 +256,8 @@ impl RouteCtx {
             status_prewarm: false,
             review: None,
             ho_stop: None,
+            ho_stop_factory: None,
+            session_svc: Arc::default(),
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
                 token_file: state_dir.join("web.token"),

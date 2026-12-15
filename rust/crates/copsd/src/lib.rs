@@ -241,6 +241,9 @@ pub struct Hooks {
     /// getirdiğinden çekirdek `copsd` import ETMEZ). Uçlar yalnız `front_ho_stop_local` dosyası + tek kullanıcı kipinde kaydedilir
     /// ([`ho_stop`]). `None` = OSS davranışı.
     pub ho_stop: Option<Arc<dyn ho_stop::HoStopFront>>,
+    /// B15: `ho_stop` yerine, süreç içi paylaşılan `SessionSvc` + `/ws` uyandırması verilerek kurulan front ([`ho_stop::HoStopEnv`]).
+    /// `ho_stop` da doluysa o önceliklidir. `None` = yok.
+    pub ho_stop_factory: Option<ho_stop::HoStopFactory>,
 }
 
 /// `copsd` ikilisi: kanca yok.
@@ -263,6 +266,7 @@ where
             session_open_block: None,
             review: None,
             ho_stop: None,
+            ho_stop_factory: None,
         }
     })
     .await
@@ -484,6 +488,7 @@ where
     rctx.session_open_block = h.session_open_block.clone();
     rctx.review = h.review.clone();
     rctx.ho_stop = h.ho_stop.clone();
+    rctx.ho_stop_factory = h.ho_stop_factory.clone();
     rctx.status = arg("--dist").map(|d| routes::StatusWiring {
         upstream: up,
         front: status_front,
