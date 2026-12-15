@@ -236,6 +236,57 @@ impl NeedsHo {
         committed_after(&git(cwd, &["log", "-1", "--format=%cI"]), py::strip(&ts))
     }
 
+    /// `repo_dirty(cwd) || repo_untracked_count(cwd) > 0 || repo_committed_since(cwd)` ile AYNI sonuç, çok daha az git
+    /// süreciyle: tek `rev-parse --git-dir --show-toplevel`, tek `status --porcelain=v2 --branch` (izlenen değişiklik,
+    /// izlenmeyen dosya, dal adı, HEAD), uzak başına tek `rev-list --left-right --count`. Önceki yol depo başına ~14 süreç
+    /// açıyordu; canlıda 43 oturumda saniyede ~20 git. Beklenmedik çıktıda eski yola düşer.
+    pub fn repo_changed(&self, cwd: &str) -> bool {
+        let ids = git(cwd, &["rev-parse", "--git-dir", "--show-toplevel"]);
+        let mut it = ids.lines();
+        let (Some(_git_dir), Some(top)) = (it.next(), it.next()) else {
+            return self.repo_changed_slow(cwd);
+        };
+        let status = git(cwd, &["status", "--porcelain=v2", "--branch"]);
+        let (mut head, mut branch) = (String::new(), String::new());
+        for l in status.lines() {
+            if let Some(v) = l.strip_prefix("# branch.oid ") {
+                head = if v == "(initial)" { String::new() } else { v.to_owned() };
+            } else if let Some(v) = l.strip_prefix("# branch.head ") {
+                branch = if v == "(detached)" { String::new() } else { v.to_owned() };
+            } else if l.starts_with(['1', '2', 'u', '?']) {
+                return true; // izlenen değişiklik ya da izlenmeyen dosya
+            }
+        }
+        if !branch.is_empty() {
+            for r in py::splitlines(&git(cwd, &["remote"])).map(py::strip).filter(|r| !r.is_empty()) {
+                let range = format!("{r}/{branch}...HEAD");
+                let counts = git(cwd, &["rev-list", "--left-right", "--count", &range]);
+                if counts.split_whitespace().filter_map(py::int).any(|n| n > 0) {
+                    return true;
+                }
+            }
+        }
+        // repo_committed_since, kök ve HEAD hazır
+        let key = Sha1::digest(top.trim().as_bytes()).iter().fold(String::new(), |mut s, b| {
+            let _ = write!(s, "{b:02x}");
+            s
+        });
+        let baseline = std::fs::read_to_string(self.state_dir.join("baselines").join(key))
+            .map(|s| py::strip(&s).to_owned())
+            .unwrap_or_default();
+        if !baseline.is_empty() {
+            return !head.is_empty() && head != baseline;
+        }
+        let Ok(ts) = std::fs::read_to_string(self.state_dir.join("last-handover.ts")) else {
+            return false;
+        };
+        committed_after(&git(cwd, &["log", "-1", "--format=%cI"]), py::strip(&ts))
+    }
+
+    fn repo_changed_slow(&self, cwd: &str) -> bool {
+        repo_dirty(cwd) || repo_untracked_count(cwd) > 0 || self.repo_committed_since(cwd)
+    }
+
     /// `true` = ho gerek. Hiç gerçek kullanıcı turu olmayan transkript git durumuna bakmadan `false`.
     pub fn needs_ho(&self, cwd: &str, jsonl: Option<&Path>) -> Checked {
         let mut skipped = 0;
@@ -246,7 +297,7 @@ impl NeedsHo {
                 return Checked { value: false, skipped };
             }
         }
-        if repo_dirty(cwd) || repo_untracked_count(cwd) > 0 || self.repo_committed_since(cwd) {
+        if self.repo_changed(cwd) {
             return Checked { value: true, skipped };
         }
         let value = match jsonl {

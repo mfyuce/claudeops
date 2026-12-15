@@ -171,6 +171,33 @@ impl Tmux {
         self.run(&args)?.text()
     }
 
+    /// Birden çok oturumun son `history` satırı (ANSI'siz), TEK tmux çağrısıyla: `capture-pane` komutları `;` ile
+    /// zincirlenir, aralarına işaret satırı konur. Oturum başına bir süreç açan [`Tmux::capture_plain`]ın karşılığı; durum
+    /// yükü her turda tüm canlı oturumlar için onu çağırıyordu. Yalnız toplu çağrıda var olan oturumlar yer alır; sorulamazsa
+    /// (tmux hatası, oturum aradan çıktı) `Err`: çağıran oturum başına yola döner. Sonuç sırası `names` ile aynıdır.
+    pub fn capture_plain_many(&self, names: &[String], history: u32) -> Result<Vec<String>, TmuxError> {
+        const MARK: &str = "@@COPS-CAPTURE@@";
+        if names.is_empty() {
+            return Ok(Vec::new());
+        }
+        let start = format!("-{history}");
+        let targets = names.iter().map(|n| exact_target(n)).collect::<Result<Vec<_>, _>>()?;
+        let mut args: Vec<&str> = Vec::new();
+        for (i, t) in targets.iter().enumerate() {
+            if i > 0 {
+                args.push(";");
+            }
+            args.extend(["display-message", "-p", MARK, ";", "capture-pane", "-t", t, "-e", "-p", "-S", &start]);
+        }
+        let out = self.run(&args)?.text()?;
+        let parts: Vec<&str> = out.split(&format!("{MARK}\n")).collect();
+        // parts[0] işaretten öncesi (boş); her ad için bir parça
+        if parts.len() != names.len() + 1 {
+            return Err(TmuxError::BadOutput);
+        }
+        Ok(parts[1..].iter().map(|p| strip_ansi(p)).collect())
+    }
+
     /// [`Tmux::capture`] + [`strip_ansi`].
     pub fn capture_plain(&self, name: &str, history: u32) -> Result<String, TmuxError> {
         Ok(strip_ansi(&self.capture(name, history)?))
@@ -250,6 +277,38 @@ impl Tmux {
             .into_iter()
             .filter(|l| !py_strip(l).is_empty())
             .count())
+    }
+
+    /// Her var olan oturumun bağlı istemci sayısı, TEK tmux çağrısıyla (`list-sessions ; list-clients`). [`Tmux::client_count`]
+    /// oturum başına bir süreç açar; durum yükü onu her canlı oturum için çağırıyordu. Haritada olmayan ad = tmux'ta öyle
+    /// oturum yok (bilinmiyor, 0 DEĞİL); `Err` = tmux sorulamadı.
+    pub fn client_counts(&self) -> Result<std::collections::HashMap<String, usize>, TmuxError> {
+        let out = self.text_utf8(&[
+            "list-sessions",
+            "-F",
+            "S\t#{session_name}",
+            ";",
+            "list-clients",
+            "-F",
+            "C\t#{client_session}",
+        ])?;
+        let mut map = std::collections::HashMap::new();
+        let mut clients: Vec<String> = Vec::new();
+        for line in py_splitlines(&out) {
+            match line.split_once('\t') {
+                Some(("S", name)) => {
+                    map.entry(name.to_string()).or_insert(0);
+                }
+                Some(("C", name)) if !name.is_empty() => clients.push(name.to_string()),
+                _ => {}
+            }
+        }
+        for c in clients {
+            if let Some(n) = map.get_mut(&c) {
+                *n += 1;
+            }
+        }
+        Ok(map)
     }
 
     /// `client` (ör. `/dev/pts/105`) hangi oturuma bağlı. `Ok(None)` = böyle bir istemci yok (ya da ad geçersiz);

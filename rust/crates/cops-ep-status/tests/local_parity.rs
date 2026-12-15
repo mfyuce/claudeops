@@ -45,6 +45,17 @@ d=$(dirname "$0")
 [ "$1" = "-L" ] && shift 2
 sub=$1
 shift
+if [ "$sub" = list-sessions ]; then
+  # Rust toplu yolu (`client_counts`): tek çağrıda tüm oturumlar ve istemcileri; Python oturum başına `list-clients -t` sorar
+  echo "list-sessions *" >>"$d/calls"
+  for f in "$d"/list-clients-*; do
+    [ -f "$f" ] || continue
+    n=${f##*/list-clients-}
+    printf 'S\t%s\n' "$n"
+    awk -v n="$n" 'NF { printf "C\t%s\n", n }' "$f"
+  done
+  exit 0
+fi
 [ "$1" = "-t" ] || exit 1
 n=${2#=}
 n=${n%:}
