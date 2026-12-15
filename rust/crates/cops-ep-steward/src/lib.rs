@@ -16,6 +16,7 @@ pub mod post;
 pub mod posthook;
 pub mod projdir;
 pub mod quota;
+pub mod reghelp;
 pub mod resolver;
 pub mod review;
 pub mod reviewfiles;
