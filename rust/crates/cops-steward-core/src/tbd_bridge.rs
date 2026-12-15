@@ -328,4 +328,17 @@ mod tests {
         let r = sync_fmt(&doc(&[("p", BOTH)]), &mut qs, 5.0, &mut minter());
         assert_eq!((r.closed, qs[0].status.as_str(), qs[1].status.as_str()), (1, "answered", "open"));
     }
+
+    #[test]
+    fn line_shift_of_derived_ids_does_not_reopen() {
+        let a = "- **Kota 95 mi 80 mi olsun?** Öneri: 95\n";
+        let mut qs = Vec::new();
+        let mut m = minter();
+        sync_fmt(&doc(&[("p", a)]), &mut qs, 1.0, &mut m);
+        assert_eq!(qs.len(), 1);
+        qs[0].status = "answered".into();
+        let shifted = format!("# başlık\n\nara\n\n{a}");
+        let r = sync_fmt(&doc(&[("p", &shifted)]), &mut qs, 2.0, &mut m);
+        assert_eq!((r.added, qs.len()), (0, 1), "satır kayınca aynı soru yeniden açılmadı");
+    }
 }
