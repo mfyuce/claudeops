@@ -249,6 +249,19 @@ pub fn run_pre_steps(
             );
         }
     }
+    // 2b) TBD biçim okuyucusu (anahtar `front_tbd_formats`, varsayılan KAPALI; kapalıyken hiçbir şey olmaz)
+    if store.tbd_fmt_enabled() {
+        if let Ok(n) = store.sync_tbd_fmt(&docs, ctx.now, hex) {
+            if n > 0 {
+                dirty = true;
+                store.log(
+                    "tbd_fmt_questions_added",
+                    vec![("count", Json::from(n as i64))],
+                    ctx.now,
+                );
+            }
+        }
+    }
     // 3) _check_outcomes
     if let Ok(done) = store.outcomes_step(ctx.views, ctx.now) {
         dirty |= !done.is_empty();

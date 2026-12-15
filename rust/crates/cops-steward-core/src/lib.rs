@@ -40,6 +40,7 @@ pub mod report;
 pub mod sendflow;
 pub mod store;
 pub mod tbd;
+pub mod tbd_bridge;
 pub mod tbd_formats;
 pub mod tick;
 pub mod tickctx;
