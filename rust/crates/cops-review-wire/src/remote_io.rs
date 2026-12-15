@@ -13,8 +13,11 @@ use cops_hosts::{Caller, Federation, GetOpts};
 use cops_review_run::remote::ops::{owner_of, RemoteOwnership};
 use cops_review_run::remote::{folder_of, host_fresh, named_rows, DeniedLog, RemoteReviewIo};
 use cops_state::json::{Json, Map};
+use cops_steward_core::identity::derived_of;
+use cops_steward_core::world::select_rows;
 use cops_steward_engine::reader::Reader;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::future::Future;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -36,6 +39,10 @@ fn to_value(j: &Json) -> Value {
 
 fn to_json(v: &Value) -> Json {
     Json::parse(&v.to_string()).unwrap_or(Json::Null)
+}
+
+fn cwd_of(r: &serde_json::Map<String, Value>) -> String {
+    r.get("cwd").and_then(Value::as_str).unwrap_or("").to_string()
 }
 
 fn secs(t: f64) -> Duration {
@@ -88,6 +95,76 @@ impl RealRemoteReviewIo {
             Json::Float(self.fed.book.last_ok_at(host)),
         );
         Some(Json::Object(m))
+    }
+}
+
+impl RealRemoteReviewIo {
+    /// `_remote_ref` dünya kolu (ad TAM eşleşmedi). Reviewer yolu `_remote_ref(host, proj)` `sid`siz çağırır: `state.owned` kolu
+    /// atlanır, dünya `default` kimliğinin görünümüdür (`_world()`). Belirsizlik = `("","")` (kapalı yön).
+    fn world_ref(&self, host: &str, name: &str, st: &HostStatus) -> (String, String) {
+        let none = (String::new(), String::new());
+        let r = Reader::new(&self.dir);
+        let Ok(settings) = r.settings() else { return none };
+        let Ok(cfg) = r.config(&settings, "default") else { return none };
+        let Ok(index) = r.ownership_index(&settings) else { return none };
+        let state = r.state("default").unwrap_or_default();
+        let world = r.world("default", &cfg, &index, &state, None);
+        let (kind, key) = world.resolve(name);
+        if kind != "project" || key.is_empty() || world.host_of(&key) != host {
+            return none;
+        }
+        let rows = |v: &[Value]| -> Vec<serde_json::Map<String, Value>> {
+            v.iter().filter_map(|r| r.as_object().cloned()).collect()
+        };
+        let sname = |r: &serde_json::Map<String, Value>| -> String {
+            r.get("name").and_then(Value::as_str).unwrap_or("").to_string()
+        };
+        let of_key = |r: &serde_json::Map<String, Value>| -> bool {
+            world.resolve(&sname(r)) == ("project", key.clone())
+        };
+        let truthy = |r: &serde_json::Map<String, Value>, k: &str| -> bool {
+            match r.get(k) {
+                Some(Value::Bool(b)) => *b,
+                Some(Value::String(s)) => !s.is_empty(),
+                Some(Value::Number(n)) => n.as_f64().is_some_and(|f| f != 0.0),
+                Some(Value::Null) | None => false,
+                Some(_) => true,
+            }
+        };
+        let (sessions, closed) = (rows(&st.sessions), rows(&st.closed));
+        let running: Vec<serde_json::Map<String, Value>> = sessions
+            .iter()
+            .filter(|r| truthy(r, "running") && of_key(r) && derived_of(&sname(r), &key))
+            .cloned()
+            .collect();
+        let tagged: Vec<serde_json::Map<String, Value>> = running
+            .iter()
+            .map(|r| {
+                let mut m = r.clone();
+                m.insert("host".into(), Value::String(host.to_string()));
+                m
+            })
+            .collect();
+        let fresh: BTreeSet<String> = std::iter::once(host.to_string()).collect();
+        let keep: BTreeSet<String> = select_rows(&tagged, &world, &fresh).iter().map(sname).collect();
+        let live: Vec<&serde_json::Map<String, Value>> =
+            running.iter().filter(|r| keep.contains(&sname(r))).collect();
+        if !live.is_empty() {
+            return match live.as_slice() {
+                [one] => (sname(one), cwd_of(one)),
+                _ => none,
+            };
+        }
+        let cands: Vec<&serde_json::Map<String, Value>> = closed
+            .iter()
+            .chain(sessions.iter().filter(|r| !truthy(r, "running")))
+            .filter(|r| truthy(r, "cwd") && of_key(r))
+            .collect();
+        let folders: BTreeSet<String> = cands.iter().map(|r| cwd_of(r)).collect();
+        match (cands.first(), folders.len()) {
+            (Some(f), 1) => (sname(f), cwd_of(f)),
+            _ => none,
+        }
     }
 }
 
@@ -148,8 +225,7 @@ impl RemoteReviewIo for RealRemoteReviewIo {
 
     /// `_remote_ref` ADI TAM eşleşen kol: taze önbellek, ağa gitmez; adı tam `name` olan ÇALIŞAN satır birden çoksa belirsiz
     /// (`("","")`), çalışan ya da klasörlü satır varsa `(name, klasör)`.
-    // TODO(copsdev): Python'un devamı (`state.owned` izlenen oturum, proje anahtarı çözümü `_remote_key`/`_remote_project_rows`,
-    // `oiso` -> `oiso20261017`) dünya çözümü gerektirir; burada yok: ad tam eşleşmezse `("","")` (kapalı yön, dışa aktarım reddedilir).
+    /// Ad tam eşleşmezse dünya kolu ([`Self::world_ref`]); `state.owned` izlenen oturum kolu reviewer yolunda yok (Python `sid`siz çağırır).
     fn remote_ref(&self, host: &str, name: &str) -> (String, String) {
         let none = (String::new(), String::new());
         let st = self.status_json(host);
@@ -176,7 +252,10 @@ impl RemoteReviewIo for RealRemoteReviewIo {
             r.get("running").is_some_and(Json::truthy) || r.get("cwd").is_some_and(Json::truthy)
         });
         if !live {
-            return none;
+            return match self.fed.book.cached(host) {
+                Some(hs) => self.world_ref(host, name, &hs),
+                None => none,
+            };
         }
         let cwd = folder_of(&exact);
         if cwd.is_empty() {

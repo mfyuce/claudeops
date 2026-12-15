@@ -153,8 +153,9 @@ fn serve(
         match (method.as_str(), path) {
             ("GET", "/api/status") => (
                 200,
-                json!({"sessions": [{"name": "rem", "running": true, "busy": false, "cwd": "/r/rem"}],
-                       "closed": [], "retired": []}),
+                json!({"sessions": [{"name": "rem", "running": true, "busy": false, "cwd": "/r/rem"},
+                                   {"name": "cpy20261215", "running": true, "busy": false, "cwd": "/r/cpy", "cli": "claude"}],
+                       "closed": [{"name": "ghost20261101", "running": false, "cwd": "/r/ghost"}], "retired": []}),
             ),
             ("GET", "/api/files/read") => {
                 let p = q.get("path").cloned().unwrap_or_default();
@@ -393,4 +394,25 @@ fn export_to_remote_goes_through_real_proxy() {
     assert_eq!(wr[0].body["host"], "local");
     assert!(!wr[0].body.to_string().contains(TOKEN));
     let _ = &r.host;
+}
+
+/// `_remote_ref` dünya kolu: proje adı (`cpy`) -> tarihli oturum (`cpy20261215`); başka host'un projesi, bilinmeyen ad, ikinci
+/// çalışan oturum belirsiz (kapalı yön).
+#[test]
+fn remote_ref_world_arm_resolves_project_to_dated_session() {
+    let r = rig(json!({}), &[]);
+    poll(&r);
+    assert_eq!(
+        r.io.remote_ref("ulak", "cpy"),
+        ("cpy20261215".to_string(), "/r/cpy".to_string())
+    );
+    // `far` yuhem'de: ulak host'unda çözülmez
+    assert_eq!(r.io.remote_ref("ulak", "far"), (String::new(), String::new()));
+    // kayıtsız ad
+    assert_eq!(r.io.remote_ref("ulak", "nobody"), (String::new(), String::new()));
+    // başka proje önekine karışmaz: `rem` tam adlı satır kazanır, `cpy` satırı `rem`e sızmaz
+    assert_eq!(
+        r.io.remote_ref("ulak", "rem"),
+        ("rem".to_string(), "/r/rem".to_string())
+    );
 }
