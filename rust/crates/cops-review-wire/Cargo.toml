@@ -15,6 +15,9 @@ cops-state = { path = "../cops-state" }
 # C9 bağlama 2. dilim: TickHost + ReviewSettings gerçek uygulamaları (SpawnRuntime = model kaynakları, `--help` önbelleği, RealProbe)
 cops-providers = { path = "../cops-providers" }
 cops-review-core = { path = "../cops-review-core" }
+# C9 bağlama 3b-2: `RealRemoteReviewIo` (cops-hosts vekili, asenkron -> senkron köprü)
+cops-hosts = { path = "../cops-hosts" }
+tokio = { workspace = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]
