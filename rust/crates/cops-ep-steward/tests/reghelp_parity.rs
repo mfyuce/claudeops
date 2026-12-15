@@ -20,6 +20,8 @@ out = {'blocked': [ws._resource_blocked(s) for s in d['paths']],
        'prefix': [ws._prefix_warning(n, sid, {'owners': dict(o)}) for n, sid, o in d['prefix']]}
 print(json.dumps(out))";
 
+type PrefixCase<'a> = (&'a str, &'a str, Vec<(&'a str, &'a str)>);
+
 #[test]
 fn parity() {
     let home = tempfile::tempdir().unwrap();
@@ -94,11 +96,11 @@ fn parity() {
         "ü",
         &"m,".repeat(41),
         &format!("{},b", "x".repeat(121)),
-        &format!("{}", "y".repeat(120)),
+        &"y".repeat(120),
         "a,\u{b}b",
         ",,",
     ];
-    let prefix: Vec<(&str, &str, Vec<(&str, &str)>)> = vec![
+    let prefix: Vec<PrefixCase> = vec![
         ("ncs", "default", vec![("ncs2", "iso"), ("zz", "default")]),
         ("ncs2", "default", vec![("ncs", "iso")]),
         ("ncs", "iso", vec![("ncs2", "iso")]),
@@ -113,7 +115,7 @@ fn parity() {
     let js =
         serde_json::json!({"paths": paths, "slots": slots, "models": models, "prefix": prefix});
     let mut c = Command::new("python3")
-        .args(["-c", &format!("{PY}")])
+        .args(["-c", PY])
         .current_dir(repo().join("py"))
         .env_clear()
         .env("HOME", &h)
