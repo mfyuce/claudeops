@@ -14,6 +14,28 @@ use std::time::{Duration, Instant};
 /// `_find_gnome_terminal_server` aranan parça.
 pub const GNOME_TERMINAL_SERVER: &str = "gnome-terminal-server";
 
+/// `comm` oturum/izleyici ADAYI mı: kabuk (`*sh`), node, python, claude, codex, agy, copilot, ucli, claudeops*. Adaylar her
+/// turda yeniden okunur (kabuk `exec claude` ile aynı pid + starttime'da aday olur; aynı `comm`la exec de olabilir).
+pub fn is_candidate_comm(comm: &[u8]) -> bool {
+    comm.ends_with(b"sh")
+        || [&b"node"[..], b"python", b"claude", b"codex", b"agy", b"copilot", b"ucli"]
+            .iter()
+            .any(|p| comm.starts_with(p))
+}
+
+/// Aday olmayan `comm`a rağmen oturum/izleyici gibi görünen komut satırı önbelleğe GİRMEZ (savunma: beklenmedik `comm`).
+fn cmd_is_session_like(cmd: &[String]) -> bool {
+    Cli::detect(cmd).is_some() || crate::mirrors::spec_from_cmdline(cmd).is_some()
+}
+
+/// Aday OLMAYAN süreçlerin cmdline sonucunu `(pid, starttime, comm)` anahtarıyla tutar (değer: `gnome-terminal-server`
+/// geçiyor mu). `comm` değişirse (exec, `prctl`) ya da süreç yenilenirse anahtar tutmaz ve cmdline yeniden okunur.
+/// Uzun ömürlü çağıran (durum yayını) paylaşır; her tarama görmediği anahtarları atar.
+#[derive(Debug, Default)]
+pub struct ScanCache(std::sync::Mutex<HashMap<CacheKey, bool>>);
+
+type CacheKey = (u32, u64, Vec<u8>);
+
 /// Python ile aynı örnekleme aralığı.
 pub const CPU_SAMPLE: Duration = Duration::from_millis(300);
 
@@ -296,6 +318,11 @@ pub fn sample_cpu(cfg: &Config, ids: &[ProcId]) -> HashMap<ProcId, f64> {
 
 /// Tüm çalışan oturumlar. Aynı adda birden çok canlı süreç varsa hepsi döner.
 pub fn find_sessions(cfg: &Config, cpu: CpuMode<'_>) -> Scan {
+    find_sessions_cached(cfg, cpu, None)
+}
+
+/// [`find_sessions`] + aday olmayan süreçler için cmdline önbelleği.
+pub fn find_sessions_cached(cfg: &Config, cpu: CpuMode<'_>, cache: Option<&ScanCache>) -> Scan {
     let proc = ProcFs::new(&cfg.proc_root, cfg.uid);
     let mut scan = Scan::default();
     let mut table = Table::default();
@@ -316,12 +343,34 @@ pub fn find_sessions(cfg: &Config, cpu: CpuMode<'_>) -> Scan {
     };
     let mut raw = Vec::new();
     let mut gnome = None;
+    let mut seen = Vec::new();
     for p in procs {
-        let cmd = p.try_cmdline().unwrap_or_else(|_| {
+        let key = cache
+            .and_then(|_| Some((p.pid(), p.id()?.start_time, p.comm().filter(|c| !is_candidate_comm(c))?.to_vec())));
+        if let (Some(c), Some(k)) = (cache, &key) {
+            let hit = c.0.lock().unwrap_or_else(|e| e.into_inner()).get(k).copied();
+            if let Some(is_gnome) = hit {
+                if gnome.is_none() && is_gnome {
+                    gnome = Some(p.pid());
+                }
+                seen.push(k.clone());
+                continue;
+            }
+        }
+        let read = p.try_cmdline();
+        let cached_ok = read.is_ok();
+        let cmd = read.unwrap_or_else(|_| {
             scan.diag.cmdline_unreadable += 1;
             Vec::new()
         });
-        if gnome.is_none() && cmd.iter().any(|a| a.contains(GNOME_TERMINAL_SERVER)) {
+        let is_gnome = cmd.iter().any(|a| a.contains(GNOME_TERMINAL_SERVER));
+        if let (Some(c), Some(k)) = (cache, key) {
+            if cached_ok && !cmd_is_session_like(&cmd) {
+                c.0.lock().unwrap_or_else(|e| e.into_inner()).insert(k.clone(), is_gnome);
+                seen.push(k);
+            }
+        }
+        if gnome.is_none() && is_gnome {
             gnome = Some(p.pid());
         }
         note_mirror(&mut scan.mirrors, p.pid(), &cmd);
@@ -331,6 +380,10 @@ pub fn find_sessions(cfg: &Config, cpu: CpuMode<'_>) -> Scan {
     }
 
     scan.gnome_terminal = Some(gnome);
+    if let Some(c) = cache {
+        let keep: std::collections::HashSet<_> = seen.into_iter().collect();
+        c.0.lock().unwrap_or_else(|e| e.into_inner()).retain(|k, _| keep.contains(k));
+    }
 
     let measured: HashMap<u32, f64> = {
         let mut wait: Box<dyn FnMut() -> Duration + '_> = match cpu {

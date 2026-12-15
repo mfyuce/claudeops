@@ -9,7 +9,7 @@ use crate::{
 };
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_state::pyjson;
-use cops_procscan::{find_sessions, CpuMode, Scan};
+use cops_procscan::{find_sessions_cached, CpuMode, Scan};
 use cops_providers::bg_work::{Clock, Zone};
 use cops_providers::cost::CostRefusal;
 use cops_providers::real::docs::StateDocStore;
@@ -109,6 +109,8 @@ struct Shared {
     usage: ModelUsage,
     local: Mutex<LocalState>,
     cpu: CpuCache,
+    /// Aday olmayan süreçlerin cmdline önbelleği (2 sn'lik yayın turlarında `/proc` okumasını azaltır).
+    scan_cache: cops_procscan::ScanCache,
     /// Son görülen ayar nesnesi: değişince `cost` önbelleği düşer.
     seen_settings: Mutex<Option<Arc<Settings>>>,
     refused: Mutex<Option<Instant>>,
@@ -391,7 +393,7 @@ impl Shared {
     async fn compute(self: Arc<Self>) -> Body {
         let me = self.clone();
         let scan = tokio::task::spawn_blocking(move || {
-            let mut scan = find_sessions(&me.cfg.procs, CpuMode::Skip);
+            let mut scan = find_sessions_cached(&me.cfg.procs, CpuMode::Skip, Some(&me.scan_cache));
             me.cpu.apply(&me.cfg.procs, &mut scan.sessions);
             scan
         })
@@ -495,6 +497,7 @@ impl StatusHook {
             cost,
             local: Mutex::default(),
             cpu: CpuCache::default(),
+            scan_cache: cops_procscan::ScanCache::default(),
             seen_settings: Mutex::default(),
             refused: Mutex::default(),
             start: Instant::now(),

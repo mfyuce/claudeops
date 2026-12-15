@@ -3,8 +3,8 @@
 use serde::Serialize;
 use std::collections::HashMap;
 use std::ffi::{CStr, CString, OsString};
-use std::fs::{self, File};
-use std::io::{self, Read};
+use std::fs;
+use std::io;
 use std::os::fd::{AsRawFd, FromRawFd, OwnedFd};
 use std::os::unix::ffi::{OsStrExt, OsStringExt};
 use std::path::{Path, PathBuf};
@@ -117,10 +117,36 @@ fn read_at(dir: &OwnedFd, name: &CStr) -> io::Result<Vec<u8>> {
         return Err(io::Error::last_os_error());
     }
     // SAFETY: `fd` az önce açıldı ve başka sahibi yok.
-    let mut f = File::from(unsafe { OwnedFd::from_raw_fd(fd) });
-    let mut buf = Vec::new();
-    f.read_to_end(&mut buf)?;
-    Ok(buf)
+    let f = unsafe { OwnedFd::from_raw_fd(fd) };
+    read_all(&f)
+}
+
+/// EOF'a dek okur: büyük tek tampon, fstat/lseek YOK. `File::read_to_end` boyutu 0 görünen `/proc` dosyalarında 32 bayttan
+/// başlayan küçük okumalara bölüp (+ `statx` + `llseek`) dosya başına ~10 sistem çağrısı harcıyordu; durum yükü taramasının
+/// ana maliyeti buydu.
+fn read_all(f: &OwnedFd) -> io::Result<Vec<u8>> {
+    let mut buf: Vec<u8> = Vec::with_capacity(8192);
+    loop {
+        if buf.capacity() - buf.len() < 4096 {
+            buf.reserve(buf.capacity());
+        }
+        let spare = buf.spare_capacity_mut();
+        // SAFETY: `spare` yazılabilir, uzunluğu doğru; çekirdek en çok o kadar bayt yazar, yalnız yazılan kadarı uzunluğa eklenir.
+        let n = unsafe { libc::read(f.as_raw_fd(), spare.as_mut_ptr().cast(), spare.len()) };
+        match usize::try_from(n) {
+            Ok(0) => return Ok(buf),
+            Ok(n) => {
+                // SAFETY: çekirdek ilk `n` baytı başlattı.
+                unsafe { buf.set_len(buf.len() + n) };
+            }
+            Err(_) => {
+                let e = io::Error::last_os_error();
+                if e.kind() != io::ErrorKind::Interrupted {
+                    return Err(e);
+                }
+            }
+        }
+    }
 }
 
 /// Dizin fd'sine göreli sembolik bağın hedefi.
@@ -185,12 +211,19 @@ impl ProcFs {
             Err(e) => return classify(e),
         };
         match real_uid(&status) {
-            Some(r) if r == self.uid => Access::Own(OwnProc {
-                pid,
-                dir,
-                uid: self.uid,
-                start_time: stat_at(&fd).ok().flatten().map(|s| s.starttime),
-            }),
+            Some(r) if r == self.uid => {
+                let raw = read_at(&fd, c"stat").ok();
+                Access::Own(OwnProc {
+                    pid,
+                    dir,
+                    uid: self.uid,
+                    start_time: raw
+                        .as_deref()
+                        .and_then(|r| parse_stat(&String::from_utf8_lossy(r)))
+                        .map(|s| s.starttime),
+                    comm: raw.as_deref().and_then(comm_of),
+                })
+            }
             Some(_) => Access::NotOwn,
             None => Access::Unreadable,
         }
@@ -265,11 +298,25 @@ pub struct OwnProc {
     uid: u32,
     /// Oluşturulduğu andaki `starttime` (okunamadıysa `None`: yalnız uid denetlenir).
     start_time: Option<u64>,
+    /// `stat`taki `comm` (exec'te değişir; aynı pid + starttime için süreç-başına önbellek anahtarı).
+    comm: Option<Vec<u8>>,
+}
+
+/// `stat` ham metninde `(` ile SON `)` arası.
+fn comm_of(raw: &[u8]) -> Option<Vec<u8>> {
+    let a = raw.iter().position(|b| *b == b'(')?;
+    let z = raw.iter().rposition(|b| *b == b')')?;
+    (z > a).then(|| raw[a + 1..z].to_vec())
 }
 
 impl OwnProc {
     pub fn pid(&self) -> u32 {
         self.pid
+    }
+
+    /// Tarama anındaki `comm` (okunamadıysa `None`).
+    pub fn comm(&self) -> Option<&[u8]> {
+        self.comm.as_deref()
     }
 
     /// Fd hâlâ bu sürece mi ait: gerçek uid bizim ve `starttime` aynı.

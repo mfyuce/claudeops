@@ -1054,3 +1054,38 @@ fn scan_finds_gnome_terminal_in_same_pass_first_own_pid() {
     let hit = find_sessions(&f.cfg, CpuMode::Skip);
     assert_eq!(hit.gnome_terminal, Some(Some(200)));
 }
+
+/// `comm` stat satırındaki `(x y))` sabit (testler `stat_line`); önbellek anahtarı için comm'u değiştiren yardımcı.
+fn set_comm(f: &Fake, pid: u32, comm: &str, cmd: &str) {
+    let d = f.root.join("proc").join(pid.to_string());
+    let s = fs::read_to_string(d.join("stat")).unwrap();
+    let (a, z) = (s.find('(').unwrap(), s.rfind(')').unwrap());
+    fs::write(d.join("stat"), format!("{}({comm}{}", &s[..a], &s[z..])).unwrap();
+    fs::write(d.join("cmdline"), cmd.replace(' ', "\0") + "\0").unwrap();
+}
+
+#[test]
+fn cmdline_cache_skips_non_candidates_but_catches_exec_to_claude() {
+    use cops_procscan::{find_sessions_cached, ScanCache};
+    let f = Fake::new();
+    f.add(P { pid: 700, cmd: "/usr/bin/menzil --serve", ..P::default() });
+    set_comm(&f, 700, "menzil", "/usr/bin/menzil --serve");
+    let cache = ScanCache::default();
+    let a = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
+    assert!(a.sessions.is_empty());
+    // önbellekte: cmdline artık okunmaz (dosyayı sil, sonuç aynı kalmalı: okunamazlık sayılmaz)
+    fs::remove_file(f.root.join("proc/700/cmdline")).unwrap();
+    let b = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
+    assert_eq!(b.diag.cmdline_unreadable, 0, "önbellek isabeti okuma yapmamalı");
+    // exec sonrası AYNI pid + starttime: comm değişir -> yeniden okunur, oturum yakalanır
+    set_comm(&f, 700, "claude", "claude --remote-control execd");
+    let c = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
+    assert_eq!(c.sessions.iter().map(|s| s.name.as_str()).collect::<Vec<_>>(), ["execd"]);
+    // aday comm her turda yeniden okunur: python -> python (aynı comm) exec'i de kaçmaz
+    f.add(P { pid: 800, cmd: "python3 other.py", ..P::default() });
+    set_comm(&f, 800, "python3", "python3 other.py");
+    let _ = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
+    set_comm(&f, 800, "python3", "claude --remote-control samecomm");
+    let d = find_sessions_cached(&f.cfg, CpuMode::Skip, Some(&cache));
+    assert!(d.sessions.iter().any(|s| s.name == "samecomm"));
+}

@@ -48,5 +48,10 @@ fn main() {
         let s = find_sessions(&cfg, CpuMode::Skip);
         (s.sessions.len(), s.gnome_terminal)
     });
+    let cache = cops_procscan::ScanCache::default();
+    measure("SONRA+önbellek: find_sessions_cached", 10, || {
+        let s = cops_procscan::find_sessions_cached(&cfg, CpuMode::Skip, Some(&cache));
+        (s.sessions.len(), s.gnome_terminal)
+    });
     measure("find_sessions(Skip)", 10, || find_sessions(&cfg, CpuMode::Skip).sessions.len());
 }
