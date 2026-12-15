@@ -30,6 +30,17 @@ pub trait Sources {
     fn host_status(&mut self) -> Option<Vec<Doc>> {
         None
     }
+    /// py `_remote_views` zenginleştirmeli tam görünüm (`session_facts` + `term/chat`; G/Ç taşıyan kaynak verir). `None` = zenginleştirme
+    /// yok: uzak görünümler `remote::remote_views` ile (olgusuz) kurulur.
+    fn remote_enriched(
+        &mut self,
+        _rows: &[Doc],
+        _world: &cops_steward_core::types::World,
+        _fresh: &std::collections::BTreeSet<String>,
+        _now: f64,
+    ) -> Option<Vec<cops_steward_core::types::SessionView>> {
+        None
+    }
     /// py `_idle_confirmed_of(now)(name)`: elle açılmış oturumu benimsemeden önceki SIKI boşta doğrulaması. Bilinmeyen = `false`.
     fn idle_confirmed(&self, _name: &str, _now: f64) -> bool {
         false
@@ -166,7 +177,10 @@ pub fn shadow_tick_prep(
         let wanted: std::collections::BTreeSet<String> = world.hosts.values().cloned().collect();
         let fresh = remote::fresh_hosts(host_status.as_deref().unwrap_or(&[]), &wanted);
         if host_status.is_some() {
-            views.extend(remote::remote_views(&rows, world, &fresh, now));
+            match src.remote_enriched(&rows, world, &fresh, now) {
+                Some(v) => views.extend(v),
+                None => views.extend(remote::remote_views(&rows, world, &fresh, now)),
+            }
         }
         // py: `_cwd_resolver()`: uzak proje yerel klasör YOK; sonra filo (`roster.tsv`+`models.tsv`), sonra instance kaydı.
         // Filo anlık görüntüsü tick başına BİR kez (`callers::CwdResolver`, Python gerçek işleviyle parite). `/api/status`
@@ -320,4 +334,37 @@ pub fn shadow_tick_prep(
     }
     row.gaps = to_text(&gaps.iter().map(|g| g.name()).collect::<Vec<_>>());
     row
+}
+
+/// Bir [`Sources`] kaynağına uzak zenginleştirme ekler (`session_facts` + `term/chat`, üst sınırlı paralel okuma); diğer yöntemler olduğu gibi.
+pub struct WithEnricher<S: Sources> {
+    pub inner: S,
+    pub enricher: crate::remote_facts::RemoteEnricher,
+}
+
+impl<S: Sources> Sources for WithEnricher<S> {
+    fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
+        self.inner.status_rows()
+    }
+    fn local_facts(&mut self, rows: &[Doc]) -> IndexMap<String, LocalFacts> {
+        self.inner.local_facts(rows)
+    }
+    fn facts_wired(&self) -> bool {
+        self.inner.facts_wired()
+    }
+    fn host_status(&mut self) -> Option<Vec<Doc>> {
+        self.inner.host_status()
+    }
+    fn remote_enriched(
+        &mut self,
+        rows: &[Doc],
+        world: &cops_steward_core::types::World,
+        fresh: &std::collections::BTreeSet<String>,
+        now: f64,
+    ) -> Option<Vec<cops_steward_core::types::SessionView>> {
+        Some(self.enricher.views(rows, world, fresh, now))
+    }
+    fn idle_confirmed(&self, name: &str, now: f64) -> bool {
+        self.inner.idle_confirmed(name, now)
+    }
 }

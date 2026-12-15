@@ -16,7 +16,7 @@
 //! `closed`, `retired`, `cli_list`, `cli_options`, `dups`, `disk_clean`, `orphan_watch`, `fwd`, `build_running`) + `last_ok_at`; Python önbelleği
 //! ham durum yükünü taşır, motorun okuduğu alanlar (`ok`, `sessions`, `closed`, `last_ok_at`) aynıdır; (4) negatif ya da sonlu olmayan zaman
 //! aşımı 1 ms'ye çekilir (Python `ValueError` fırlatırdı).
-use crate::remotesess::RemoteIo;
+use crate::remotesess::{GetReq, RemoteIo};
 use cops_hosts::federation::Federation;
 use cops_hosts::health::{host_fresh, Breaker, Change, TickState};
 use cops_hosts::proxy::GetOpts;
@@ -384,6 +384,59 @@ impl RemoteIo for RealRemoteIo {
                 .client
                 .proxy_get(&hosts, host, path, &q, opts, Caller::Unbound),
         )
+    }
+
+    /// Üst sınırlı paralel `GET` (py: host/oturum başına iş parçacığı; burada en çok `max_par`). Her iş parçacığı kendi `block_on`unu koşar
+    /// (çok iş parçacıklı çalışma zamanı); sonuç girdi sırasında.
+    fn get_many(&mut self, reqs: &[GetReq], max_par: usize) -> Vec<(Value, u16, f64)> {
+        let hosts = self.fed.source.load();
+        let one = |r: &GetReq| -> (Value, u16, f64) {
+            let t = std::time::Instant::now();
+            let pairs = query_pairs(&r.params);
+            let q: Vec<(&str, &str)> = pairs
+                .iter()
+                .map(|(k, v)| (k.as_str(), v.as_str()))
+                .collect();
+            let opts = GetOpts {
+                dedup: true,
+                timeout: Some(duration_of(r.timeout)),
+            };
+            let (v, c) = self.rt.block_on(self.fed.client.proxy_get(
+                &hosts,
+                &r.host,
+                &r.path,
+                &q,
+                opts,
+                Caller::Unbound,
+            ));
+            (v, c, t.elapsed().as_secs_f64())
+        };
+        let work = || {
+            let mut out: Vec<Option<(Value, u16, f64)>> = vec![None; reqs.len()];
+            for (ci, chunk) in reqs.chunks(max_par.clamp(1, 16)).enumerate() {
+                let base = ci * max_par.clamp(1, 16);
+                std::thread::scope(|sc| {
+                    let hs: Vec<_> = chunk.iter().map(|r| sc.spawn(|| one(r))).collect();
+                    for (i, h) in hs.into_iter().enumerate() {
+                        out[base + i] = h.join().ok();
+                    }
+                });
+            }
+            out.into_iter()
+                .map(|o| {
+                    o.unwrap_or((
+                        json!({"ok": false, "error": "unreachable: worker panicked"}),
+                        0,
+                        0.0,
+                    ))
+                })
+                .collect()
+        };
+        if Handle::try_current().is_ok() {
+            tokio::task::block_in_place(work)
+        } else {
+            work()
+        }
     }
 
     /// py `rt.blocked(host)`; tick dışında (`rt is None`) hiç engellenmez.
