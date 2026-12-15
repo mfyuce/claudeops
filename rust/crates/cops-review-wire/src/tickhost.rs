@@ -25,7 +25,7 @@ pub const USAGE_STALE_SECONDS: f64 = 600.0;
 /// Sahiplik indeksi + `instances.json` önbelleği (proje başına yeniden okuma tick'i dakikalara uzatırdı: 160 proje).
 pub const INDEX_TTL: Duration = Duration::from_secs(5);
 
-fn wall_now() -> f64 {
+pub(crate) fn wall_now() -> f64 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0.0, |d| d.as_secs_f64())

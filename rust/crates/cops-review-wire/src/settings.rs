@@ -59,6 +59,11 @@ impl WireCore {
         self
     }
 
+    /// Kayıtlı mercekler (`rv.lenses()`).
+    pub fn lenses(&self) -> &LensRegistry {
+        &self.lenses
+    }
+
     pub fn runtime(&self) -> &Arc<SpawnRuntime> {
         &self.rt
     }
