@@ -227,7 +227,7 @@ fn run_ws(spec: &Value) -> Value {
     let stopped = Cell::new(false);
     let r = t.run(
         &|| stopped.get(),
-        spec["tick"].as_f64().unwrap(),
+        &|| spec["tick"].as_f64().unwrap(),
         &mut |it| {
             items.borrow_mut().push(it.unwrap_or(Value::Null));
             if items.borrow().len() >= limit {
@@ -291,7 +291,7 @@ fn run_rest(spec: &Value) -> Value {
     let stopped = Cell::new(false);
     let r = t.run(
         &|| stopped.get(),
-        spec["tick"].as_f64().unwrap(),
+        &|| spec["tick"].as_f64().unwrap(),
         &mut |it| {
             items.borrow_mut().push(it.unwrap_or(Value::Null));
             if items.borrow().len() >= limit {
