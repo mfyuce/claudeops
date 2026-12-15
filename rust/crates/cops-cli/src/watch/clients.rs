@@ -67,14 +67,14 @@ pub fn dumps_flat(fields: &[(&str, &str)]) -> String {
 }
 
 /// Python `str(x)` (JSON'dan gelen değerler için).
-fn py_str(v: &Value) -> String {
+pub fn py_str(v: &Value) -> String {
     match v {
         Value::String(s) => s.clone(),
         other => py_repr_value(other),
     }
 }
 
-fn py_repr_value(v: &Value) -> String {
+pub fn py_repr_value(v: &Value) -> String {
     match v {
         Value::Null => "None".into(),
         Value::Bool(true) => "True".into(),
