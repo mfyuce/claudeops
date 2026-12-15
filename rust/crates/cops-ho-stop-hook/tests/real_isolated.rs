@@ -146,3 +146,20 @@ fn session_binder_gives_a_fresh_scan_and_real_ctx() {
         std::thread::sleep(Duration::from_millis(300));
     }
 }
+
+#[test]
+fn real_gate_defers_agent_related_and_fails_closed() {
+    use cops_ho_stop_hook::real::RealHoStopGate;
+    use cops_ho_stop_hook::HoStopGate;
+    let d = tempfile::tempdir().unwrap();
+    let g = RealHoStopGate { state_dir: d.path().to_path_buf() };
+    assert!(!g.defer_to_python("", "proj", false));
+    assert!(g.defer_to_python("", "proj_aj1", false)); // çocuk ajan adı
+    assert!(g.defer_to_python("local", "proj_aj1", true));
+    assert!(!g.defer_to_python("yuhem", "proj_aj1", false)); // uzak: yerel kayıt karar vermez
+    std::fs::write(d.path().join("ucli_agents.json"), r#"{"parents":{"ust":{}},"children":{}}"#).unwrap();
+    assert!(g.defer_to_python("", "ust", false)); // kayıtlı üst
+    assert!(!g.defer_to_python("", "baska", false));
+    std::fs::write(d.path().join("ucli_agents.json"), "{bozuk").unwrap();
+    assert!(g.defer_to_python("", "baska", false)); // kapalı yön: bozuk belge = Python'a bırak
+}

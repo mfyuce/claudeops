@@ -283,3 +283,105 @@ impl crate::compose::EngineBinder for RealEngineBinder {
         );
     }
 }
+
+/// Gerçek [`crate::HoStopGate`]: YEREL hedef ucli üst oturumu/çocuk ajanıysa (`cops_session_svc::agent_related`: çocuk adı, token dosyası,
+/// `ucli_agents.json`; belge okunamazsa/bozuksa `true`) Python'a düşer. Uzak host adı yerel kayıtlarla karar verilemez: ertelenmez
+/// (uzak yolda `parent_closed` yok).
+pub struct RealHoStopGate {
+    pub state_dir: std::path::PathBuf,
+}
+
+impl crate::HoStopGate for RealHoStopGate {
+    fn defer_to_python(&self, host: &str, name: &str, _exact: bool) -> bool {
+        (host.is_empty() || host == "local") && cops_session_svc::agent_related(&self.state_dir, name)
+    }
+}
+
+/// [`ho_stop_hook`] girdisi: copsd-ent'in sağladığı süreç içi nesneler. Hepsi `Arc`/kapanış; hiçbiri yeni durum açmaz.
+pub struct Wiring {
+    /// copsd `session_hook` ile AYNI süreçte paylaşılan oturum çekirdeği (tek süreç B1).
+    pub svc: Arc<cops_session_svc::SessionSvc>,
+    pub scan: cops_procscan::Config,
+    pub home: String,
+    /// claudeops durum dizini (`front_ho_stop_local`, `steward/`, `ucli_agents.json` burada).
+    pub state_dir: std::path::PathBuf,
+    /// Motor durumu okumaları (`realports_wire::WireData`; gerçek uygulaması copsd-ent).
+    pub data: Arc<dyn cops_steward_engine::realports_wire::WireData>,
+    pub fed: Arc<Federation>,
+    pub rt: Handle,
+    pub breaker: Arc<cops_hosts::health::Breaker>,
+    pub diag: cops_providers::real::diaglog::DiagLog,
+    /// `web_ws.notify_status_changed()`.
+    pub notify: Arc<dyn Fn() + Send + Sync>,
+    /// Devir sonrası motor tarama önbelleğini düşür (`_scan_invalidate`).
+    pub invalidate: Arc<dyn Fn() + Send + Sync>,
+    pub known_hosts: Arc<dyn Fn() -> std::collections::HashSet<String> + Send + Sync>,
+    pub blueprints: Arc<dyn Fn() -> HashMap<String, String> + Send + Sync>,
+}
+
+/// `POST /api/stop` `ho:true` + `GET /api/stop/status` kancası, gerçek bileşenlerle ([`ComposedHoStopIo`] + [`RealHoStopGate`]).
+/// Yan etkisiz kurulur; etkinleştirme `front_ho_stop_local` dosyası ve `copsd::Hooks::ho_stop` (copsd-ent) işidir.
+pub fn ho_stop_hook(w: Wiring) -> crate::HoStopHook {
+    use cops_steward_engine::realports_handover::{act_handover_fn, HandoverEnv};
+    use cops_steward_engine::realports_wire::{act_handover_hook, real_extra, sess_hooks, sess_ports, RealExtraParts};
+    let clock: Arc<dyn Fn() -> f64 + Send + Sync> = Arc::new(wall);
+    let tmux = w.svc.tmux.clone();
+    let state_str = w.state_dir.to_string_lossy().to_string();
+    let mk_hooks = {
+        let (data, scan, home, state, tmux, inval, clock, dir) = (
+            w.data.clone(),
+            w.scan.clone(),
+            w.home.clone(),
+            state_str.clone(),
+            tmux.clone(),
+            w.invalidate.clone(),
+            clock.clone(),
+            w.state_dir.clone(),
+        );
+        move || {
+            let env = HandoverEnv::new(scan.clone(), &home, &state, tmux.clone(), "tr");
+            let inv = inval.clone();
+            sess_hooks(
+                data.clone(),
+                real_extra(RealExtraParts {
+                    dir: dir.clone(),
+                    sid: "default".into(),
+                    clock: clock.clone(),
+                    act_handover: act_handover_hook(act_handover_fn(env), Box::new(move || inv())),
+                    // beyin açma bu yoldan ULAŞILMAZ (ho-stop yalnız devir/durdurma): kapalı yön
+                    brain_start_fresh: Box::new(|| serde_json::json!({"ok": false, "error": "brain_start ho-stop yolunda bağlı değil"})),
+                    sleeper: Box::new(|s| std::thread::sleep(std::time::Duration::from_secs_f64(s))),
+                }),
+            )
+        }
+    };
+    let runner: Arc<dyn cops_steward_engine::realports_sess::SessRunner> = w.svc.clone();
+    let (scan2, tmux2) = (w.scan.clone(), tmux.clone());
+    let (fed, rt, br) = (w.fed.clone(), w.rt.clone(), w.breaker.clone());
+    let engine = RealEngineBinder {
+        dir: w.state_dir.clone(),
+        sid: "default".into(),
+        clock: clock.clone(),
+        sess_ports: Box::new(move || sess_ports(runner.clone(), scan2.clone(), tmux2.clone(), &mk_hooks)),
+        remote_io: {
+            let (fed, rt, br) = (fed.clone(), rt.clone(), br.clone());
+            Box::new(move || Box::new(RealRemoteIo::new(fed.clone(), rt.clone(), br.clone())))
+        },
+        known_hosts: {
+            let k = w.known_hosts.clone();
+            Box::new(move || k())
+        },
+        blueprints: {
+            let b = w.blueprints.clone();
+            Box::new(move || b())
+        },
+    };
+    let io = crate::compose::ComposedHoStopIo {
+        runtime: Arc::new(RealHoRuntime::new(w.diag, w.notify)),
+        facts: Arc::new(RealLocalFacts::new(w.scan.clone(), &w.home, &state_str, tmux)),
+        session: Arc::new(RealSessionBinder::new(w.svc.clone(), w.scan, &w.home, &state_str)),
+        engine: Arc::new(engine),
+        remote: Arc::new(RealRemoteWorld::new(RealRemoteIo::new(fed.clone(), rt.clone(), br), fed, rt)),
+    };
+    crate::HoStopHook::threaded(Arc::new(io), Arc::new(RealHoStopGate { state_dir: w.state_dir }))
+}
