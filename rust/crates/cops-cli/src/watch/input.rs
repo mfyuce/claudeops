@@ -94,6 +94,10 @@ pub const ACTIONS: [Action; 5] = [
     },
 ];
 
+pub fn by_id(id: &str) -> Option<&'static Action> {
+    ACTIONS.iter().find(|a| a.id == id)
+}
+
 fn by_key(k: &str) -> Option<&'static Action> {
     ACTIONS.iter().find(|a| a.key == k)
 }

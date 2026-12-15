@@ -78,13 +78,24 @@ Parite `tests/watch_input_parity.rs` (+ `py_watch_input_oracle.py`): Python GER�
 dönüş, kip, tampon, çubuk, gövde geçersiz kılma, popup gizleme, sahte çağrı günlüğü. Mutasyon: ham kilit `>=`, küçülme süresi `>`, kip zaman aşımı `>=` testi kırdı.
 Python ince noktası: `_geometry` bool'u DIŞLAR, `_merge` `end`/`start`ta bool'u int sayar (ikisi de taklit edildi). `view.rs`e yalnız `body_override()` okuyucusu eklendi.
 
+## Dilim 8 (16 Ara): arka plan istemcileri (`watch/clients.rs`)
+`InputSender` (tek iş parçacığı, sıralı POST, `input_id` ile en çok 3 deneme yalnız TAŞIMA hatasında, `close_wait`), `HistoryClient` (en son istek kazanır,
+`history_get` saf işlevi), `ActionRunner` (tek eylem, kilit trait'i `ActionLockT`, eylem kapanışı `RunFn` ENJEKTE: `window_actions.run_action` bu dilimde YOK).
+`input.rs` trait'lerini (`Sender`/`History`/`Actions`) uygular. Dış dünya: `HttpPost` (yeni, `POST_CONTENT_TYPE`), `HttpGet` (dilim 5), gerçek loopback uygulaması YOK.
+Parite `tests/watch_clients_parity.rs` (+ `py_watch_clients_oracle.py`): Python GERÇEK sınıflar sahte urlopen/kilit/eylemle, GERÇEK iş parçacıklarıyla:
+istek baytı (Python `json.dumps` gövdesi, ensure_ascii), URL, Bearer, zaman aşımı, yeniden deneme sayısı, hata metinleri (`str()` taklidi: sayı/liste/sözlük/bool),
+sıra, en-son-kazanır, `close` zaman aşımı, kilit meşgul/diğer, eylem istisnası, ilerleme metni; 3 koşuda kararlı. Mutasyon: MAX_ATTEMPTS, en-son-kazanır, 404 kolu testi kırdı.
+Bilinçli fark: iş parçacığı içi panik "iç hata: <tür>"e düşmez (hata değer taşır: `Err(tür)`); `diag_log` yazımı yok; `InputSender` bilinmeyen tür `try_submit` Err (Python ValueError).
+**Kalan:** `window_actions` (PanelClient, ActionLock flock, `run_action`/`find_row`/`spawn_fields`/`preflight`/`check_new_name` (Session.base kuralı), önce Python'u oku),
+`Keys` (ham tty), `watch_loop`/`run`/`run_once`/`register`, gerçek `WsConnect`/`HttpGet`/`HttpPost`, `Route::Watch`.
+
 ## DEVİR NOTU (rstmux, 16 Ara 2026, rs/tmux)
 - **Biten (iki remote'ta, anahtar/bağ YOK, Python kehanetli parite):** dilim 1 `cefc252f` (SizeFollower, `screen_locked`, `graph_status`,
   `focus_window`), 2 `2843d1a7` (saf metin/çerçeve), 3 `93953f1f` (KeyParser, girdi yardımcıları), 4 `7a983400` (Screen, Viewer), 5 (bu commit; taşıyıcı mantığı).
   Önceki: `GET /api/files/download` `22bbd072`, `snapshot/save|resume` `b0f470a0` (canlı yolu rs/prov, bu crate bağlanmaz).
 - **Yarım kalan: YOK.** Çalışma ağacı temiz; derleme hedefi silindi; alt ajan/arka plan işi yok.
 - **Sıradaki (cops-rs watch kalanı, bağımsızdan bağımlıya):** (1) `Keys` (ham tty/termios, `set_passthrough`; paritesi tty ister, pty ile) ;
-  (2) `InputSender`, `HistoryClient`, `ActionRunner` (iş parçacıklı HTTP istemcileri; `window_actions` Python modülüne bağlı: `ACTIONS/BY_ID/run_action/PanelClient`, önce onu incele);
+  (2) BİTTİ (dilim 8; `window_actions` portu AYRI sıradaki iş);
   (3) BİTTİ (dilim 7);
   (4) BİTTİ (dilim 6); (5) `watch_loop`, `run`, `run_once`, argparse kaydı (`register`), `quiet_terminal`;
   (6) gerçek `WsConnect`/`HttpGet`; (7) `Route::Watch` + anahtar/varsayılan KAPALI (route eklemek copsdev kapısı).
