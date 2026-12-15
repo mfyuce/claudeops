@@ -23,7 +23,7 @@
 //!   `({ok:false,error:"<host> unreachable: ..."}, 0)` döner (taşıma hatası sayılır, Python istisna kolunun aynı sonucu).
 //! * `int(tok)` çok büyük (> i64) kayan sayılarda Python keyfi büyük tamsayı üretir, burada doyar (gerçek bağlam sayacı bu ölçekte yok).
 use crate::remote::{remote_selected, remote_view};
-use crate::remotesess::{is_transport_error, RemoteIo};
+use crate::remotesess::{is_transport_error, GetReq, RemoteIo};
 use cops_steward_core::identity::normalize_host;
 use cops_steward_core::pyc::{round_to, str_of, truthy};
 use cops_steward_core::types::{SessionView, World};
@@ -137,6 +137,19 @@ pub fn probe_facts(
         &json!({"names": names.join(",")}),
         budget,
     );
+    probe_finish(cache, host, parsed, status, now, cached, failed)
+}
+
+/// [`probe_facts`] ikinci yarı: yanıtı işler (önbellek yazımı, taşıma hatası kaydı). Paralel yol ([`probe_facts_many`]) aynı kararı verir.
+fn probe_finish(
+    cache: &mut CapsCache,
+    host: &str,
+    parsed: Value,
+    status: u16,
+    now: f64,
+    cached: Option<Caps>,
+    failed: Option<&mut BTreeSet<String>>,
+) -> (Caps, Doc) {
     if let Some(f) = failed {
         if is_transport_error(host, &parsed, status) {
             f.insert(host.to_string());
@@ -156,6 +169,43 @@ pub fn probe_facts(
         }
     }
     (cached.unwrap_or_else(Caps::unknown), Doc::new())
+}
+
+/// Birden çok host için [`probe_facts`]: istekler en çok `max_par` eşzamanlı ([`RemoteIo::get_many`]); önbellekte taze api 0 olan host'a
+/// istek atılmaz. Sonuç girdi sırasında `(caps, olgular, geçen_saniye)` (istek atılmayanda süre 0).
+pub fn probe_facts_many(
+    io: &mut dyn RemoteIo,
+    cache: &mut CapsCache,
+    targets: &[(String, Vec<String>)],
+    budget: f64,
+    now: f64,
+    max_par: usize,
+    mut failed: Option<&mut BTreeSet<String>>,
+) -> Vec<(Caps, Doc, f64)> {
+    let mut slot: Vec<Option<(Caps, Doc, f64)>> = vec![None; targets.len()];
+    let mut reqs = Vec::new();
+    let mut idx = Vec::new();
+    for (i, (host, names)) in targets.iter().enumerate() {
+        if let Some(c) = cache.cached(host, now).filter(|c| c.api == 0) {
+            slot[i] = Some((c, Doc::new(), 0.0));
+            continue;
+        }
+        reqs.push(GetReq {
+            host: host.clone(),
+            path: "/api/session/facts".into(),
+            params: json!({"names": names.join(",")}),
+            timeout: budget,
+        });
+        idx.push(i);
+    }
+    for (k, (parsed, status, took)) in io.get_many(&reqs, max_par).into_iter().enumerate() {
+        let i = idx[k];
+        let host = &targets[i].0;
+        let cached = cache.cached(host, now);
+        let (c, d) = probe_finish(cache, host, parsed, status, now, cached, failed.as_deref_mut());
+        slot[i] = Some((c, d, took));
+    }
+    slot.into_iter().map(|o| o.expect("slot")).collect()
 }
 
 /// py `host_capabilities(host, now, budget)`: önbellekten, yoksa (ya da api 0 kaydı 10 dk'dan eskiyse) ad listesiz facts yoklamasıyla.
@@ -263,7 +313,11 @@ pub fn last_assistant_one(io: &mut dyn RemoteIo, host: &str, name: &str, budget:
         &json!({"name": name, "mode": "last"}),
         budget,
     );
-    let transport = is_transport_error(host, &parsed, status);
+    chat_read(host, &parsed, status)
+}
+
+fn chat_read(host: &str, parsed: &Value, status: u16) -> ChatRead {
+    let transport = is_transport_error(host, parsed, status);
     let text = (parsed.is_object()
         && parsed.get("ok").is_some_and(truthy)
         && parsed.get("supported").is_some_and(truthy))
@@ -272,6 +326,49 @@ pub fn last_assistant_one(io: &mut dyn RemoteIo, host: &str, name: &str, budget:
         _ => String::new(),
     });
     ChatRead { transport, text }
+}
+
+/// [`remote_last_assistant`]in paralel biçimi: okumalar en çok `max_par` eşzamanlı; her okuma KENDİ süresiyle ölçülür (`took > bütçe` =
+/// deadline'da canlı iş parçacığı: sonuç atılır, host suçlanır). Karar kuralı sıralı sürümle aynı.
+pub fn remote_last_assistant_many(
+    io: &mut dyn RemoteIo,
+    targets: &[(String, String)],
+    budget: f64,
+    max_par: usize,
+    failed: &mut BTreeSet<String>,
+) -> BTreeMap<(String, String), String> {
+    let mut out = BTreeMap::new();
+    if targets.is_empty() {
+        return out;
+    }
+    let reqs: Vec<GetReq> = targets
+        .iter()
+        .map(|(h, n)| GetReq {
+            host: h.clone(),
+            path: "/api/term/chat".into(),
+            params: json!({"name": n, "mode": "last"}),
+            timeout: budget,
+        })
+        .collect();
+    let mut bad: BTreeSet<String> = BTreeSet::new();
+    let mut good: BTreeSet<String> = BTreeSet::new();
+    for ((host, name), (parsed, status, took)) in targets.iter().zip(io.get_many(&reqs, max_par)) {
+        if took > budget {
+            bad.insert(host.clone());
+            continue;
+        }
+        let r = chat_read(host, &parsed, status);
+        if r.transport {
+            bad.insert(host.clone());
+        } else {
+            good.insert(host.clone());
+        }
+        if let Some(t) = r.text {
+            out.insert((host.clone(), name.clone()), t);
+        }
+    }
+    failed.extend(bad.difference(&good).cloned());
+    out
 }
 
 /// py `_remote_last_assistant(targets, budget, failed)`: {(host, ad): son asistan metni}. Süresi dolan ya da hata veren okuma sonuçta
@@ -321,7 +418,8 @@ pub struct EnrichedViews {
 /// py `_remote_views(world, now, rt)` (zenginleştirmeli tam görünüm): `rows` = taze host satırları (her satır `host` taşır; Python
 /// `dict(r, host=h)`); `fresh` = tick anlık görüntüsündeki taze host'lar. Satır seçimi `select_rows`, görünüm `remote_view`; sonra host başına
 /// TEK facts isteği (started/subagent/bağlam/son asistan), bildirmeyen (eski) host ve olgusu gelmeyen oturum için `term/chat` yolu.
-/// Tüm okumalar TOPLAM `read_budget` (= [`REMOTE_READ_BUDGET_SECONDS`]) içinde.
+/// Tüm okumalar TOPLAM `read_budget` (= [`REMOTE_READ_BUDGET_SECONDS`]) içinde. `max_par` > 1: host/oturum okumaları en çok bu kadar
+/// eşzamanlı ([`RemoteIo::get_many`], python'daki iş parçacığı başına okumanın SINIRLI karşılığı); 0/1 = sıralı.
 #[allow(clippy::too_many_arguments)]
 pub fn remote_views_enriched(
     io: &mut dyn RemoteIo,
@@ -331,6 +429,7 @@ pub fn remote_views_enriched(
     fresh: &BTreeSet<String>,
     now: f64,
     read_budget: f64,
+    max_par: usize,
     mono: &mut dyn FnMut() -> f64,
 ) -> EnrichedViews {
     let mut read_failed: BTreeSet<String> = BTreeSet::new();
@@ -392,24 +491,54 @@ pub fn remote_views_enriched(
     let t_probe = mono();
     let probe_budget = (deadline - t_probe).max(0.5);
     let mut got: HashMap<String, Doc> = HashMap::new();
-    for h in &hosts_order {
-        let names: Vec<String> = running[h].iter().map(|&i| views[i].name.clone()).collect();
-        let start = mono();
-        let (caps, facts) = probe_facts(
+    if max_par > 1 {
+        let targets: Vec<(String, Vec<String>)> = hosts_order
+            .iter()
+            .map(|h| {
+                (
+                    h.clone(),
+                    running[h].iter().map(|&i| views[i].name.clone()).collect(),
+                )
+            })
+            .collect();
+        let res = probe_facts_many(
             io,
             cache,
-            h,
-            &names,
+            &targets,
             probe_budget,
             now,
+            max_par,
             Some(&mut read_failed),
         );
-        if mono() - start > deadline - t_probe {
-            read_failed.insert(h.clone()); // deadline'da hâlâ canlı iş parçacığı: olgular atılır
-            continue;
+        for ((h, _), (caps, facts, took)) in targets.iter().zip(res) {
+            if took > deadline - t_probe {
+                read_failed.insert(h.clone());
+                continue;
+            }
+            if caps.has("session_facts") {
+                got.insert(h.clone(), facts);
+            }
         }
-        if caps.has("session_facts") {
-            got.insert(h.clone(), facts);
+    } else {
+        for h in &hosts_order {
+            let names: Vec<String> = running[h].iter().map(|&i| views[i].name.clone()).collect();
+            let start = mono();
+            let (caps, facts) = probe_facts(
+                io,
+                cache,
+                h,
+                &names,
+                probe_budget,
+                now,
+                Some(&mut read_failed),
+            );
+            if mono() - start > deadline - t_probe {
+                read_failed.insert(h.clone()); // deadline'da hâlâ canlı iş parçacığı: olgular atılır
+                continue;
+            }
+            if caps.has("session_facts") {
+                got.insert(h.clone(), facts);
+            }
         }
     }
     let mut fallback: Vec<(String, String)> = Vec::new();
@@ -435,7 +564,11 @@ pub fn remote_views_enriched(
     }
     let left = deadline - mono();
     let texts = if !fallback.is_empty() && left > 0.0 {
-        remote_last_assistant(io, &fallback, left, &mut read_failed, mono)
+        if max_par > 1 {
+            remote_last_assistant_many(io, &fallback, left, max_par, &mut read_failed)
+        } else {
+            remote_last_assistant(io, &fallback, left, &mut read_failed, mono)
+        }
     } else {
         BTreeMap::new()
     };
@@ -447,6 +580,54 @@ pub fn remote_views_enriched(
         }
     }
     EnrichedViews { views, read_failed }
+}
+
+/// Gölge tick için zenginleştirici ([`crate::shadow::Sources::remote_enriched`] gövdesi): uzak G/Ç + yetenek önbelleği + paralellik üst sınırı.
+/// `read_failed` (devre kesiciyi besleyen py `rt.failed`) gölgede YAZILMAZ; son turun kümesi [`RemoteEnricher::last_failed`]te kalır.
+pub struct RemoteEnricher {
+    io: Box<dyn RemoteIo>,
+    cache: CapsCache,
+    max_par: usize,
+    budget: f64,
+    started: std::time::Instant,
+    pub last_failed: BTreeSet<String>,
+}
+
+impl RemoteEnricher {
+    pub fn new(io: Box<dyn RemoteIo>, max_par: usize, budget: f64) -> RemoteEnricher {
+        RemoteEnricher {
+            io,
+            cache: CapsCache::new(),
+            max_par,
+            budget,
+            started: std::time::Instant::now(),
+            last_failed: BTreeSet::new(),
+        }
+    }
+
+    pub fn views(
+        &mut self,
+        rows: &[Doc],
+        world: &World,
+        fresh: &BTreeSet<String>,
+        now: f64,
+    ) -> Vec<SessionView> {
+        let t0 = self.started;
+        let mut mono = move || t0.elapsed().as_secs_f64();
+        let r = remote_views_enriched(
+            self.io.as_mut(),
+            &mut self.cache,
+            rows,
+            world,
+            fresh,
+            now,
+            self.budget,
+            self.max_par,
+            &mut mono,
+        );
+        self.last_failed = r.read_failed;
+        r.views
+    }
 }
 
 #[cfg(test)]
@@ -512,5 +693,99 @@ mod tests {
             remote_born(&mut io, &mut c, "h", "x", 1_700_000_000.125),
             1_700_000_000.12
         );
+    }
+}
+
+#[cfg(test)]
+mod par_tests {
+    use super::*;
+    use std::cell::RefCell;
+
+    /// `get_many` çağrılarını ve tek tek `get_raw`ı sayar; yanıt host'a göre.
+    struct Par {
+        many: RefCell<Vec<usize>>,
+        single: usize,
+        slow: Option<&'static str>,
+    }
+    impl RemoteIo for Par {
+        fn rows(&mut self, _: &str) -> Option<Vec<Doc>> {
+            None
+        }
+        fn post_raw(&mut self, _: &str, _: &str, _: &Value, _: f64) -> (Value, u16) {
+            (Value::Null, 0)
+        }
+        fn get_raw(&mut self, _: &str, _: &str, _: &Value, _: f64) -> (Value, u16) {
+            self.single += 1;
+            (Value::Null, 0)
+        }
+        fn get_many(&mut self, reqs: &[GetReq], max_par: usize) -> Vec<(Value, u16, f64)> {
+            self.many.borrow_mut().push(max_par);
+            reqs.iter()
+                .map(|r| {
+                    let took = if Some(r.host.as_str()) == self.slow { 99.0 } else { 0.1 };
+                    if r.path == "/api/session/facts" {
+                        (
+                            json!({"ok": true, "api": 2, "capabilities": ["session_facts"], "sessions": {}}),
+                            200,
+                            took,
+                        )
+                    } else {
+                        (json!({"ok": true, "supported": true, "assistant": format!("hi {}", r.host)}), 200, took)
+                    }
+                })
+                .collect()
+        }
+    }
+
+    #[test]
+    fn many_probe_uses_get_many_and_skips_cached_zero() {
+        let mut io = Par { many: RefCell::new(vec![]), single: 0, slow: None };
+        let mut c = CapsCache::new();
+        c.put("old", 0, None, 100.0);
+        let t = vec![("a".to_string(), vec!["x".to_string()]), ("old".to_string(), vec![])];
+        let r = probe_facts_many(&mut io, &mut c, &t, 5.0, 100.0, 4, None);
+        assert_eq!(io.single, 0);
+        assert_eq!(*io.many.borrow(), vec![4]);
+        assert!(r[0].0.has("session_facts"));
+        assert_eq!(r[1].0.api, 0);
+        assert_eq!(r[1].2, 0.0);
+    }
+
+    #[test]
+    fn many_chat_reads_discard_slow_and_blame_only_bad_hosts() {
+        let mut io = Par { many: RefCell::new(vec![]), single: 0, slow: Some("h2") };
+        let t = vec![
+            ("h1".to_string(), "a".to_string()),
+            ("h2".to_string(), "b".to_string()),
+        ];
+        let mut failed = BTreeSet::new();
+        let out = remote_last_assistant_many(&mut io, &t, 5.0, 2, &mut failed);
+        assert_eq!(out.get(&("h1".into(), "a".into())).map(String::as_str), Some("hi h1"));
+        assert!(!out.contains_key(&("h2".into(), "b".into())));
+        assert_eq!(failed, BTreeSet::from(["h2".to_string()]));
+        assert_eq!(io.single, 0);
+    }
+
+    #[test]
+    fn enricher_reads_facts_in_parallel_and_applies_them() {
+        let mut world = World::default();
+        world.hosts.insert("proj".into(), "h1".into());
+        let row = |name: &str| {
+            let mut d = Doc::new();
+            d.insert("name".into(), json!(name));
+            d.insert("host".into(), json!("h1"));
+            d.insert("running".into(), json!(true));
+            d.insert("cli".into(), json!("claude"));
+            d
+        };
+        let rows = vec![row("proj")];
+        let fresh = BTreeSet::from(["h1".to_string()]);
+        let io = Par { many: RefCell::new(vec![]), single: 0, slow: None };
+        let mut e = RemoteEnricher::new(Box::new(io), 4, 10.0);
+        let v = e.views(&rows, &world, &fresh, 1000.0);
+        assert!(e.last_failed.is_empty());
+        for x in &v {
+            assert_eq!(x.host, "h1");
+        }
     }
 }

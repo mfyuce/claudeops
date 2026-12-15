@@ -1,0 +1,3858 @@
+{
+ "scenarios": [
+  {
+   "label": "force çelişkisi 400 (host/ad ne olursa olsun)",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true,
+      "force": true
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true,
+      "force": true,
+      "host": "yuhem"
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "force": true
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=a"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 400,
+      "body": {
+       "ok": false,
+       "error": "ho:true and force:true contradict each other (handover vs. close without handover)",
+       "code": "ho_force_conflict"
+      }
+     },
+     {
+      "status": 400,
+      "body": {
+       "ok": false,
+       "error": "ho:true and force:true contradict each other (handover vs. close without handover)",
+       "code": "ho_force_conflict"
+      }
+     },
+     {
+      "status": 400,
+      "body": {
+       "ok": false,
+       "error": "ho:true and force:true contradict each other (handover vs. close without handover)",
+       "code": "ho_force_conflict"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     }
+    ],
+    "log": [],
+    "jobs": {},
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "force dizge/sayı çelişki değil",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true,
+      "force": "true"
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "b",
+      "ho": true,
+      "force": 1
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "c",
+      "ho": true,
+      "force": false
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=a"
+    },
+    {
+     "op": "get",
+     "query": "name=b"
+    },
+    {
+     "op": "get",
+     "query": "name=c"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "a",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "b",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "c",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-a|local:a|local|a|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-b|local:b|local|b|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-c|local:c|local|c|tr|exact=False|principal=<legacy>|daemon=True"
+    ],
+    "jobs": {
+     "local:a": {
+      "state": "pending",
+      "started": 1700000000.0
+     },
+     "local:b": {
+      "state": "pending",
+      "started": 1700000000.0
+     },
+     "local:c": {
+      "state": "pending",
+      "started": 1700000000.0
+     }
+    },
+    "queued": 3,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "yerel düz kapatma (konuşma yok): human_stop yok -> _stop",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    },
+    {
+     "op": "get",
+     "query": "name=yok"
+    },
+    {
+     "op": "get",
+     "query": "name=s1&host=yuhem"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "find|s1",
+     "stop|s1|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=s1|ok=True",
+     "emit|/api/stop|local|s1|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "aynı oturuma ikinci devir gitmez (already)",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true,
+      "lang": "en"
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s2",
+      "ho": true
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    },
+    {
+     "op": "get",
+     "query": "name=s2"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local",
+       "already": true
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s2",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     null,
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-s2|local:s2|local|s2|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "find|s1",
+     "stop|s1|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=s1|ok=True",
+     "emit|/api/stop|local|s1|<legacy>",
+     "bind|None",
+     "notify",
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s2",
+     "find|s2",
+     "stop|s2|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=s2|ok=True",
+     "emit|/api/stop|local|s2|<legacy>",
+     "bind|None",
+     "notify",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "find|s1",
+     "stop|s1|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=s1|ok=True",
+     "emit|/api/stop|local|s1|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     },
+     "local:s2": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "ad yok / boş / yalnız boşluk: name required",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "ho": true
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": ""
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": "   \t"
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": 0
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": null
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": []
+     }
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": false,
+       "error": "name required"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": false,
+       "error": "name required"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": false,
+       "error": "name required"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": false,
+       "error": "name required"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": false,
+       "error": "name required"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": false,
+       "error": "name required"
+      }
+     }
+    ],
+    "log": [],
+    "jobs": {},
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "ad metin değil ama doğru: Python'a bırak",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": 5
+     },
+     "defer": true
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": [
+       "x"
+      ]
+     },
+     "defer": true
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": "s1",
+      "host": 7
+     },
+     "defer": true
+    },
+    {
+     "op": "post",
+     "body": {
+      "ho": true,
+      "name": "s1",
+      "host": true
+     },
+     "defer": true
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "defer": true
+     },
+     {
+      "defer": true
+     },
+     {
+      "defer": true
+     },
+     {
+      "defer": true
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     }
+    ],
+    "log": [],
+    "jobs": {},
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "ho true değil: Python'a bırak",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1"
+     },
+     "defer": true
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": false
+     },
+     "defer": true
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": 1
+     },
+     "defer": true
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": "true"
+     },
+     "defer": true
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "force": true
+     },
+     "defer": true
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "defer": true
+     },
+     {
+      "defer": true
+     },
+     {
+      "defer": true
+     },
+     {
+      "defer": true
+     },
+     {
+      "defer": true
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     }
+    ],
+    "log": [],
+    "jobs": {},
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "exact:true -> human_stop atlanır, _stop exact=True",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true,
+      "exact": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=True|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "find|s1",
+     "stop|s1|tr|exact=True",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=s1|ok=True",
+     "emit|/api/stop|local|s1|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "exact dizge/sayı sayılmaz",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": {
+     "ok": true,
+     "handover": true,
+     "via": "engine"
+    },
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true,
+      "exact": "true"
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s2",
+      "ho": true,
+      "exact": 1
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    },
+    {
+     "op": "get",
+     "query": "name=s2"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s2",
+       "host": "local"
+      }
+     },
+     null,
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "handover": true,
+        "via": "engine"
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "handover": true,
+        "via": "engine"
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-s2|local:s2|local|s2|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "diag|ho_stop_done|code=|handover=True|host=local|name=s1|ok=True",
+     "emit|/api/stop|local|s1|<legacy>",
+     "bind|None",
+     "notify",
+     "bind|<legacy>",
+     "human_stop|s2",
+     "diag|ho_stop_done|code=|handover=True|host=local|name=s2|ok=True",
+     "emit|/api/stop|local|s2|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "handover": true,
+       "via": "engine"
+      },
+      "finished": 1700000000.0
+     },
+     "local:s2": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "handover": true,
+       "via": "engine"
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "kayıtlı proje: human_stop_with_ho sonucu doğrudan",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": {
+     "ok": true,
+     "handover": true,
+     "note": "engine"
+    },
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "proj",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=proj"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "proj",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "handover": true,
+        "note": "engine"
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-proj|local:proj|local|proj|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|proj",
+     "diag|ho_stop_done|code=|handover=True|host=local|name=proj|ok=True",
+     "emit|/api/stop|local|proj|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:proj": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "handover": true,
+       "note": "engine"
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "human_stop istisnası -> handover_failed + suggest force",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": {
+     "raise": "RuntimeError: boom"
+    },
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "proj",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=proj"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "proj",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "error",
+       "started": 1700000000.0,
+       "result": {
+        "ok": false,
+        "error": "RuntimeError: boom",
+        "code": "handover_failed",
+        "suggest": "force"
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-proj|local:proj|local|proj|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|proj",
+     "diag|ho_stop_job_error|error=RuntimeError('boom')|host=local|name=proj",
+     "diag|ho_stop_done|code=handover_failed|handover=False|host=local|name=proj|ok=False",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:proj": {
+      "state": "error",
+      "started": 1700000000.0,
+      "result": {
+       "ok": false,
+       "error": "RuntimeError: boom",
+       "code": "handover_failed",
+       "suggest": "force"
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "host alanı: boş/boşluk = yerel, kırpılır",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true,
+      "host": ""
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s2",
+      "ho": true,
+      "host": "  "
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s3",
+      "ho": true,
+      "host": " local "
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "s4",
+      "ho": true,
+      "host": null
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    },
+    {
+     "op": "get",
+     "query": "name=s2&host=local"
+    },
+    {
+     "op": "get",
+     "query": "name=s3&host=%20local%20"
+    },
+    {
+     "op": "get",
+     "query": "name=s4&host="
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s2",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s3",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s4",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-s2|local:s2|local|s2|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-s3|local:s3|local|s3|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-s4|local:s4|local|s4|tr|exact=False|principal=<legacy>|daemon=True"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "pending",
+      "started": 1700000000.0
+     },
+     "local:s2": {
+      "state": "pending",
+      "started": 1700000000.0
+     },
+     "local:s3": {
+      "state": "pending",
+      "started": 1700000000.0
+     },
+     "local:s4": {
+      "state": "pending",
+      "started": 1700000000.0
+     }
+    },
+    "queued": 4,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "lang: yalnız en, başkası tr",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true,
+      "lang": "en"
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "b",
+      "ho": true,
+      "lang": "EN"
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "c",
+      "ho": true,
+      "lang": [
+       "en"
+      ]
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "d",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "run"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "a",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "b",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "c",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "d",
+       "host": "local"
+      }
+     },
+     null,
+     null,
+     null,
+     null
+    ],
+    "log": [
+     "thread|ho-stop-a|local:a|local|a|en|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-b|local:b|local|b|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-c|local:c|local|c|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-d|local:d|local|d|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|a",
+     "find|a",
+     "stop|a|en|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=a|ok=True",
+     "emit|/api/stop|local|a|<legacy>",
+     "bind|None",
+     "notify",
+     "bind|<legacy>",
+     "human_stop|b",
+     "find|b",
+     "stop|b|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=b|ok=True",
+     "emit|/api/stop|local|b|<legacy>",
+     "bind|None",
+     "notify",
+     "bind|<legacy>",
+     "human_stop|c",
+     "find|c",
+     "stop|c|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=c|ok=True",
+     "emit|/api/stop|local|c|<legacy>",
+     "bind|None",
+     "notify",
+     "bind|<legacy>",
+     "human_stop|d",
+     "find|d",
+     "stop|d|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=d|ok=True",
+     "emit|/api/stop|local|d|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:a": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     },
+     "local:b": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     },
+     "local:c": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     },
+     "local:d": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "host != local: HOST YÖNLENDİRMEDEN ÖNCE yerel iş başlar (uzak kol)",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "r1",
+      "ho": true,
+      "host": "yuhem"
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=r1&host=yuhem"
+    },
+    {
+     "op": "get",
+     "query": "name=r1"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=r1&host=yuhem"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "r1",
+       "host": "yuhem"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-r1|yuhem:r1|yuhem|r1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "remote_running_row|yuhem|r1",
+     "diag|ho_stop_remote_skip|host=yuhem|name=r1|reason=no_running_row",
+     "proxy|/api/stop|yuhem|{\"exact\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
+     "diag|ho_stop_done|code=|handover=False|host=yuhem|name=r1|ok=True",
+     "emit|/api/stop|yuhem|r1|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "yuhem:r1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "uzak tam devir: satır + devir + bekleme + /api/stop",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       {
+        "name": "r1",
+        "running": true,
+        "cli": "claude"
+       }
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER ok"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "r1",
+      "ho": true,
+      "host": "yuhem"
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=r1&host=yuhem"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "r1",
+       "host": "yuhem"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ],
+        "handover": true
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-r1|yuhem:r1|yuhem|r1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "remote_running_row|yuhem|r1",
+     "has_conversation|claude",
+     "fetch_exchange|yuhem|r1|claude",
+     "proxy|/api/handover|yuhem|{\"exact\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
+     "diag|ho_stop_sent|host=yuhem|name=r1",
+     "wait_remote|yuhem|r1|claude|{\"assistant\": \"a\", \"user\": \"u\"}|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|cancel=False|push=None",
+     "remote_running_row|yuhem|r1",
+     "proxy|/api/stop|yuhem|{\"exact\": true, \"force\": true, \"lang\": \"tr\", \"name\": \"r1\"}",
+     "diag|ho_stop_done|code=|handover=True|host=yuhem|name=r1|ok=True",
+     "emit|/api/stop|yuhem|r1|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "yuhem:r1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ],
+       "handover": true
+      },
+      "finished": 1700000003.0
+     }
+    },
+    "queued": 0,
+    "t": 3.0
+   }
+  },
+  {
+   "label": "uzak host taze değil: handover_unreadable",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       false,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "r1",
+      "ho": true,
+      "host": "yuhem",
+      "lang": "en"
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=r1&host=yuhem"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "r1",
+       "host": "yuhem"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "error",
+       "started": 1700000000.0,
+       "result": {
+        "ok": false,
+        "error": "The session's last reply could not be read, so the handover cannot be verified; session NOT closed. Use the \"close\" button to close without a handover.",
+        "code": "handover_unreadable",
+        "suggest": "force"
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-r1|yuhem:r1|yuhem|r1|en|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|2",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|2",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|2",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|2",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|2",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|2",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|2",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "sleep|1",
+     "remote_running_row|yuhem|r1",
+     "remote_rows|yuhem",
+     "diag|ho_stop_remote_unreadable|code=handover_unreadable|host=yuhem|name=r1|step=status",
+     "diag|ho_stop_done|code=handover_unreadable|handover=False|host=yuhem|name=r1|ok=False",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "yuhem:r1": {
+      "state": "error",
+      "started": 1700000000.0,
+      "result": {
+       "ok": false,
+       "error": "The session's last reply could not be read, so the handover cannot be verified; session NOT closed. Use the \"close\" button to close without a handover.",
+       "code": "handover_unreadable",
+       "suggest": "force"
+      },
+      "finished": 1700000015.0
+     }
+    },
+    "queued": 0,
+    "t": 15.0
+   }
+  },
+  {
+   "label": "yerel tam devir: bekleme döngüsü + _stop",
+   "spec": {
+    "find": {
+     "kind": "exact",
+     "procs": [
+      {
+       "name": "s1",
+       "pid": 4242,
+       "cli": "claude",
+       "cwd": "/w/s1",
+       "sid": "SID1"
+      }
+     ]
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [
+     [
+      6,
+      {
+       "user": "u",
+       "assistant": "ok READY FOR HANDOVER"
+      }
+     ]
+    ],
+    "busy_until": 4,
+    "pattern": "WORKING",
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ],
+        "handover": true
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "find|s1",
+     "has_conversation|claude",
+     "tmux_backed|4242",
+     "last_exchange|/w/s1|SID1",
+     "handover|s1|tr|exact=True",
+     "wait|s1|timeout=600|poll=2|stable=2|marker=READY FOR HANDOVER|live=False|cancel=None",
+     "busy_pattern|claude",
+     "wait_done|s1|'ok READY FOR HANDOVER'|t=6.000",
+     "diag|ho_stop_ready|name=s1",
+     "stop|s1|tr|exact=True",
+     "diag|ho_stop_done|code=|handover=True|host=local|name=s1|ok=True",
+     "emit|/api/stop|local|s1|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ],
+       "handover": true
+      },
+      "finished": 1700000006.0
+     }
+    },
+    "queued": 0,
+    "t": 6.0
+   }
+  },
+  {
+   "label": "yerel devir hatası: oturum KAPATILMAZ (handover_failed)",
+   "spec": {
+    "find": {
+     "kind": "exact",
+     "procs": [
+      {
+       "name": "s1",
+       "pid": 4242,
+       "cli": "claude",
+       "cwd": "/w/s1",
+       "sid": "SID1"
+      }
+     ]
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": false,
+      "error": "no pane"
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "s1",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=s1"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "s1",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "error",
+       "started": 1700000000.0,
+       "result": {
+        "ok": false,
+        "error": "Devir mesajı gönderilemedi; oturum KAPATILMADI. Devirsiz kapatmak için \"kapat\" düğmesini kullanın. (no pane)",
+        "code": "handover_failed",
+        "suggest": "force"
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-s1|local:s1|local|s1|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|s1",
+     "find|s1",
+     "has_conversation|claude",
+     "tmux_backed|4242",
+     "last_exchange|/w/s1|SID1",
+     "handover|s1|tr|exact=True",
+     "diag|ho_stop_done|code=handover_failed|handover=False|host=local|name=s1|ok=False",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:s1": {
+      "state": "error",
+      "started": 1700000000.0,
+      "result": {
+       "ok": false,
+       "error": "Devir mesajı gönderilemedi; oturum KAPATILMADI. Devirsiz kapatmak için \"kapat\" düğmesini kullanın. (no pane)",
+       "code": "handover_failed",
+       "suggest": "force"
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "3600 sn: biten iş silinir (sınırda silinmez)",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "advance",
+     "secs": 3600.0
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "b",
+      "ho": true
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=a"
+    },
+    {
+     "op": "advance",
+     "secs": 0.5
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "advance",
+     "secs": 3601.0
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "c",
+      "ho": true
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=a"
+    },
+    {
+     "op": "get",
+     "query": "name=b"
+    },
+    {
+     "op": "get",
+     "query": "name=c"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "a",
+       "host": "local"
+      }
+     },
+     null,
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "b",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     null,
+     null,
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "c",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700007201.5
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-a|local:a|local|a|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|a",
+     "find|a",
+     "stop|a|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=a|ok=True",
+     "emit|/api/stop|local|a|<legacy>",
+     "bind|None",
+     "notify",
+     "thread|ho-stop-b|local:b|local|b|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|b",
+     "find|b",
+     "stop|b|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=b|ok=True",
+     "emit|/api/stop|local|b|<legacy>",
+     "bind|None",
+     "notify",
+     "thread|ho-stop-c|local:c|local|c|tr|exact=False|principal=<legacy>|daemon=True"
+    ],
+    "jobs": {
+     "local:c": {
+      "state": "pending",
+      "started": 1700007201.5
+     }
+    },
+    "queued": 1,
+    "t": 7201.5
+   }
+  },
+  {
+   "label": "bekleyen iş 3600 sn sonra da silinmez",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true
+     }
+    },
+    {
+     "op": "advance",
+     "secs": 100000.0
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "b",
+      "ho": true
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true
+     }
+    },
+    {
+     "op": "get",
+     "query": "name=a"
+    },
+    {
+     "op": "get",
+     "query": "name=b"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "a",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "b",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "a",
+       "host": "local",
+       "already": true
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700100000.0
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-a|local:a|local|a|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-b|local:b|local|b|tr|exact=False|principal=<legacy>|daemon=True"
+    ],
+    "jobs": {
+     "local:a": {
+      "state": "pending",
+      "started": 1700000000.0
+     },
+     "local:b": {
+      "state": "pending",
+      "started": 1700100000.0
+     }
+    },
+    "queued": 2,
+    "t": 100000.0
+   }
+  },
+  {
+   "label": "durum sorgusu biçimleri",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "b",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=a&name=b"
+    },
+    {
+     "op": "get",
+     "query": "name=b&name=a"
+    },
+    {
+     "op": "get",
+     "query": "name=%20a%20"
+    },
+    {
+     "op": "get",
+     "query": "name=a&host="
+    },
+    {
+     "op": "get",
+     "query": "name=a&host=&host=yuhem"
+    },
+    {
+     "op": "get",
+     "query": "host=local&name=a"
+    },
+    {
+     "op": "get",
+     "query": "name="
+    },
+    {
+     "op": "get",
+     "query": ""
+    },
+    {
+     "op": "get",
+     "query": "name=%E4%BD%A0"
+    },
+    {
+     "op": "get",
+     "query": "name=a;host=x"
+    },
+    {
+     "op": "get",
+     "query": "NAME=a"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "a",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "b",
+       "host": "local"
+      }
+     },
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "pending",
+       "started": 1700000000.0
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "none"
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-a|local:a|local|a|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-b|local:b|local|b|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|a",
+     "find|a",
+     "stop|a|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=a|ok=True",
+     "emit|/api/stop|local|a|<legacy>",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:a": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     },
+     "local:b": {
+      "state": "pending",
+      "started": 1700000000.0
+     }
+    },
+    "queued": 1,
+    "t": 0.0
+   }
+  },
+  {
+   "label": "kimlik iş parçacığına taşınır, K5 olayı yalnız ok'ta",
+   "spec": {
+    "find": {
+     "kind": "none",
+     "procs": []
+    },
+    "has_conv": {},
+    "tmux_backed": true,
+    "baseline": {
+     "user": "u",
+     "assistant": "a"
+    },
+    "exchanges": [],
+    "busy_until": 0,
+    "pattern": null,
+    "live_snapshot": false,
+    "discover": null,
+    "handover": [
+     {
+      "ok": true
+     }
+    ],
+    "stop": [
+     {
+      "ok": true,
+      "result": [
+       "killed"
+      ]
+     },
+     {
+      "ok": false,
+      "error": "not_running"
+     }
+    ],
+    "human_stop": null,
+    "remote": {
+     "running_row": [
+      [
+       true,
+       null
+      ]
+     ],
+     "rows": [
+      null
+     ],
+     "proxy": {
+      "/api/stop": [
+       {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      ],
+      "/api/handover": [
+       {
+        "ok": true
+       }
+      ]
+     },
+     "wait": [
+      "READY FOR HANDOVER"
+     ],
+     "wait_advance": 3
+    }
+   },
+   "steps": [
+    {
+     "op": "post",
+     "body": {
+      "name": "a",
+      "ho": true
+     }
+    },
+    {
+     "op": "post",
+     "body": {
+      "name": "b",
+      "ho": true
+     }
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "run"
+    },
+    {
+     "op": "get",
+     "query": "name=a"
+    },
+    {
+     "op": "get",
+     "query": "name=b"
+    }
+   ],
+   "expect": {
+    "out": [
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "a",
+       "host": "local"
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "pending": true,
+       "name": "b",
+       "host": "local"
+      }
+     },
+     null,
+     null,
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "ok",
+       "started": 1700000000.0,
+       "result": {
+        "ok": true,
+        "result": [
+         "killed"
+        ]
+       }
+      }
+     },
+     {
+      "status": 200,
+      "body": {
+       "ok": true,
+       "state": "error",
+       "started": 1700000000.0,
+       "result": {
+        "ok": false,
+        "error": "not_running"
+       }
+      }
+     }
+    ],
+    "log": [
+     "thread|ho-stop-a|local:a|local|a|tr|exact=False|principal=<legacy>|daemon=True",
+     "thread|ho-stop-b|local:b|local|b|tr|exact=False|principal=<legacy>|daemon=True",
+     "bind|<legacy>",
+     "human_stop|a",
+     "find|a",
+     "stop|a|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=a|ok=True",
+     "emit|/api/stop|local|a|<legacy>",
+     "bind|None",
+     "notify",
+     "bind|<legacy>",
+     "human_stop|b",
+     "find|b",
+     "stop|b|tr|exact=False",
+     "diag|ho_stop_done|code=|handover=False|host=local|name=b|ok=False",
+     "bind|None",
+     "notify"
+    ],
+    "jobs": {
+     "local:a": {
+      "state": "ok",
+      "started": 1700000000.0,
+      "result": {
+       "ok": true,
+       "result": [
+        "killed"
+       ]
+      },
+      "finished": 1700000000.0
+     },
+     "local:b": {
+      "state": "error",
+      "started": 1700000000.0,
+      "result": {
+       "ok": false,
+       "error": "not_running"
+      },
+      "finished": 1700000000.0
+     }
+    },
+    "queued": 0,
+    "t": 0.0
+   }
+  }
+ ]
+}

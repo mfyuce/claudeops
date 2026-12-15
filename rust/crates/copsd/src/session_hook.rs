@@ -238,7 +238,7 @@ impl SessionHook {
     }
 }
 
-fn json_reply(status: u16, body: &Json) -> RouteResponse {
+pub(crate) fn json_reply(status: u16, body: &Json) -> RouteResponse {
     let mut r = cops_ep_state::json_response(body);
     r.status = status;
     r
@@ -252,7 +252,7 @@ fn fail(status: u16, msg: &str) -> RouteResponse {
 }
 
 /// `_host_from_body` yerel mi (registry_hook ile aynı).
-fn local_host(body: &Json) -> bool {
+pub(crate) fn local_host(body: &Json) -> bool {
     let h = match body.get("host") {
         None => return true,
         Some(v) if !v.truthy() => return true,

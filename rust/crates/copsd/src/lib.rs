@@ -21,6 +21,7 @@
 //! kimlik/yetki kancası ([`cops_proxy::gate::LocalAuth`]), [`run_with_hooks`] ile ek olarak vekillenen istek ön süzgeci
 //! ([`cops_proxy::gate::ForwardFilter`]) ve Rust'ın kendisinin cevapladığı uçlar ([`cops_proxy::gate::RouteHook`], ör. enterprise
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
+pub mod ho_stop;
 pub mod index;
 pub mod periodic_hooks;
 pub mod periodic_usage;
@@ -236,6 +237,10 @@ pub struct Hooks {
     /// C9: reviewer koşucusunun HTTP yüzü (`cops-review-wire`; steward çekirdeğine bağlı olduğundan çekirdek `copsd` import ETMEZ).
     /// Uçlar yalnız `front_review` etkinleştirme dosyası + tek kullanıcı kipinde kaydedilir ([`review`]). `None` = OSS davranışı.
     pub review: Option<Arc<dyn cops_review_run::front::ReviewFront>>,
+    /// B15: `POST /api/stop` `ho:true` ("devir + kapat" arka plan işi) + `GET /api/stop/status` (`cops-ho-stop-hook`; motor `preserve_order`
+    /// getirdiğinden çekirdek `copsd` import ETMEZ). Uçlar yalnız `front_ho_stop_local` dosyası + tek kullanıcı kipinde kaydedilir
+    /// ([`ho_stop`]). `None` = OSS davranışı.
+    pub ho_stop: Option<Arc<dyn ho_stop::HoStopFront>>,
 }
 
 /// `copsd` ikilisi: kanca yok.
@@ -257,6 +262,7 @@ where
             session_mcp: None,
             session_open_block: None,
             review: None,
+            ho_stop: None,
         }
     })
     .await
@@ -477,6 +483,7 @@ where
     rctx.session_mcp = h.session_mcp.clone();
     rctx.session_open_block = h.session_open_block.clone();
     rctx.review = h.review.clone();
+    rctx.ho_stop = h.ho_stop.clone();
     rctx.status = arg("--dist").map(|d| routes::StatusWiring {
         upstream: up,
         front: status_front,

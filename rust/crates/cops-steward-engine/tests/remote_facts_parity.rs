@@ -334,6 +334,7 @@ fn enriched_views_match_python() {
             &fresh,
             c["now"].as_f64().unwrap(),
             c["budget"].as_f64().unwrap(),
+            1, // sıralı yol = Python kehaneti ile bayt bayt parite; paralel yol `remote_facts` birim testlerinde
             &mut mono,
         );
         let got: Vec<Value> = out

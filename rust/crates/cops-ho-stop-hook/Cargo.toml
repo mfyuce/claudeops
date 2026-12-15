@@ -1,0 +1,22 @@
+[package]
+name = "cops-ho-stop-hook"
+version = "0.1.0"
+edition.workspace = true
+license.workspace = true
+
+# B15 (docs/rs-stew.md): `POST /api/stop` `ho:true` + `GET /api/stop/status` KANCA GÖVDESİ. İki taraf birbirini görmez: rsprov uygulayıcısı
+# (`cops-ep-session::ho_stop` + `handover_apply`) ve rsstew motoru (`cops-steward-engine::directive_in::human_stop_with_ho`). Bu ince
+# crate ikisini birleştirir (kalıp: `cops-review-wire`). `copsd`e BAĞLANMAZ: motor `cops-steward-core`a bağlıdır ve o serde_json
+# `preserve_order` açar (docs/rs-b0.md R1); canlı yüz copsd-ent / ayrı ikilidir. Yeni dış (crates.io) bağımlılık YOK.
+[dependencies]
+cops-ep-session = { path = "../cops-ep-session" }
+cops-steward-engine = { path = "../cops-steward-engine" }
+cops-state = { path = "../cops-state" }
+cops-auth = { path = "../cops-auth" } # `parse_qs`, `py_strip` (çekirdekte tek kopya)
+cops-ep-orch = { path = "../cops-ep-orch" } # `remote_exchange`, `remote_busy_now`, `wait_for_reply_remote` (uzak bekleme tek kopya)
+cops-providers = { path = "../cops-providers" } # `Cli::busy_status_pattern`
+serde_json = { version = "1", features = ["preserve_order"] }
+
+[dev-dependencies]
+cops-steward-core = { path = "../cops-steward-core" }
+tempfile = "3"
