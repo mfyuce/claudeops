@@ -21,6 +21,7 @@ use crate::steward_cmd_e as steward_e;
 use crate::steward_cmd_e2 as steward_e2;
 use crate::steward_cmd_e3 as steward_e3;
 use crate::steward_cmd_idea as steward_idea;
+use crate::steward_cmd_ident as steward_ident;
 use crate::steward_cmd_import as steward_import;
 use crate::steward_cmd_jobs as steward_jobs;
 use crate::steward_cmd_owned as steward_owned;
@@ -85,6 +86,8 @@ pub enum StewardArgs {
     FixAnsweredBy(steward_answer::FixArgs),
     /// `owned [show|set P S|clear P]` (set/clear YAZAR: `state.json` `owned`).
     Owned(steward_owned::OwnedArgs),
+    /// `create|remove|transfer`, `service add|rm` (yerel durum yazar; kimlik seçeneğini KULLANMAZ).
+    Ident(steward_ident::IdentArgs),
     /// `import [--phase P] [--cadence N]` (YAZAR: roster'dan toplu kayıt).
     Import(steward_import::ImportArgs),
     /// `quota mode|limit|shutdown|final|poll|budget|day ...` (YAZAR: `steward_quota` ayarı).
@@ -190,6 +193,9 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
         }
         ["idea", text] => Some(StewardArgs::Idea((*text).to_string())),
         ["owned", rest @ ..] => steward_owned::parse(rest).map(StewardArgs::Owned),
+        ["create" | "remove" | "transfer", ..] | ["service", "add" | "rm", ..] => {
+            steward_ident::parse(&a).map(StewardArgs::Ident)
+        }
         ["import", rest @ ..] => steward_import::parse(rest).map(StewardArgs::Import),
         ["set", rest @ ..] => steward_set::parse(rest).map(|a| StewardArgs::Set(Box::new(a))),
         ["quota", rest @ ..] => steward_quota::parse(rest).map(StewardArgs::QuotaWrite),
@@ -468,6 +474,11 @@ pub fn run_sid(
     if std::env::var_os("CLAUDEOPS_DB_URL").is_some_and(|v| !v.is_empty()) {
         return Err("CLAUDEOPS_DB_URL dolu");
     }
+    if let StewardArgs::Ident(i) = a {
+        // Python `resolve_sid` bu eylemlerde kimliği hiç doğrulamaz/kullanmaz
+        return steward_ident::run(claudeops_dir, i, brain_running, now)
+            .ok_or("create/remove/transfer/service: Rust'ın yazamadığı durum");
+    }
     let docs = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
     let sid = sid.unwrap_or("default");
     if sid == "default" && matches!(a, StewardArgs::ExcludeCheck) {
@@ -628,6 +639,7 @@ fn run_a(
         | StewardArgs::Idea(_)
         | StewardArgs::FixAnsweredBy(_)
         | StewardArgs::Owned(_)
+        | StewardArgs::Ident(_)
         | StewardArgs::Import(_)
         | StewardArgs::Config { .. } => Err("dilim B"),
         StewardArgs::Brain | StewardArgs::Summary { .. } => Err("dilim E1"),
