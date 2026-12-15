@@ -79,6 +79,8 @@ pub struct Io<'a, 'c, W: Write> {
     pub poll: Option<&'a mut dyn FnMut() -> String>,
     pub controller: Option<&'a mut InputController<'c>>,
     pub stop: &'a Stop,
+    /// Bağlam rozetini besleyen iş parçacığının sonucu (Python'da iş parçacığı `viewer.context_text`i doğrudan yazar).
+    pub shared_context: Option<Arc<std::sync::Mutex<String>>>,
     tick: Rc<Cell<f64>>,
 }
 
@@ -97,6 +99,7 @@ impl<'a, 'c, W: Write> Io<'a, 'c, W> {
             poll,
             controller,
             stop,
+            shared_context: None,
             tick: Rc::new(Cell::new(t)),
         }
     }
@@ -127,6 +130,9 @@ impl<'a, 'c, W: Write> Io<'a, 'c, W> {
 
     /// `viewer.render()`; girdi çubuğu (Python `viewer.overlay = controller.bar`) çizimden hemen önce hesaplanır.
     pub fn render(&mut self) {
+        if let Some(c) = &self.shared_context {
+            self.viewer.context_text = c.lock().unwrap_or_else(|e| e.into_inner()).clone();
+        }
         if let Some(c) = self.controller.as_mut() {
             let cols = self.viewer.screen.size().0;
             self.viewer.overlay_text = c.bar(&*self.viewer, cols);
