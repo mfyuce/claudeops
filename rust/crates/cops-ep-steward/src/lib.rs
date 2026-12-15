@@ -24,6 +24,9 @@ pub mod quota;
 pub mod resolver;
 pub mod review;
 pub mod reviewfiles;
+pub mod sethook;
+pub mod setports;
+pub mod setwrite;
 pub mod store;
 pub mod svcjobs;
 

@@ -70,7 +70,7 @@ impl StewardPostHook {
 
 /// `Clock` şimdi: `time.time()`, `time.strftime("%Y-%m-%dT%H:%M:%S")` (yerel saat), `_new_id` soneki
 /// `%Y%m%d_%H%M%S_` + `secrets.token_hex(2)`. Saat/rastgelelik okunamazsa `None`.
-fn clock_now() -> Option<Clock> {
+pub(crate) fn clock_now() -> Option<Clock> {
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .ok()?
