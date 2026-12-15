@@ -36,6 +36,8 @@ cops-steward-core = { path = "../cops-steward-core" }
 # C8c: `steward engine` (motor bayrağı + kilit denetimi); yalnız `engine` modülü kullanılır
 cops-steward-engine = { path = "../cops-steward-engine" }
 libc = "0.2"
+# `cops watch` gerçek WS bağlayıcısı (eşzamansız değil): el sıkışma + okuma, Guard ile doğrulanmış loopback soketi üstünde
+tungstenite = { version = "0.29", default-features = false, features = ["handshake"] }
 regex = "1"
 serde_json = { version = "1", features = ["preserve_order"] }
 

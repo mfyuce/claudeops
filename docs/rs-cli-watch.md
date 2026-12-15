@@ -125,3 +125,14 @@ Bilinçli sınırlar: `status` beklenen şekilde değilse (`sessions` dizi deği
   Python oracle çağrısı başına süreç açmak yavaş (~0,2 sn): vakaları TEK süreçte toplu çalıştır (`cases` listesi); iş parçacıklı parite testinde bekleme için `wait_calls`/`wait_idle` kancaları kullan, `sleep` ile tahmin etme, 3 ardışık koşuyla kararlılığı doğrula;
   `serde_json` ondalık/tamsayı ayrımı (`45` vs `45.0`) JSON karşılaştırmasını bozar: sahte kapıda tamsayı sabitleri `as i64` yaz; clippy workspace'te `unwrap`/`expect` YASAK (regex yerine elle denetim); mutasyon eşdeğer çıkabilir: sınır değeri senaryosu ekle;
   CLAUDE.md/TODO.md worktree'de ana checkout symlink'i: gerçek yoldan düzenle, `-prv`ye yalnız açık yolla add.
+
+## Dilim 10: `Keys` (ham tty) `rs/tmux`
+- `watch/tty.rs`: `Keys::enter(fd)` (cbreak: ECHO/ICANON kapalı, VMIN=1/VTIME=0, TCSAFLUSH; TTY değilse etkisiz), `set_passthrough(bool)` (ICRNL/INLCR/IGNCR/IXON/IXOFF + ISIG/IEXTEN kapalı, TCSADRAIN), `poll()` (poll+read 64, artımlı UTF-8, geçersiz bayt düşer, yarım karakter bekler), `Drop` = özgün nitelikleri geri koyar.
+- Parite: `tests/watch_tty_parity.rs` + `py_watch_tty_oracle.py` (GERÇEK `watch.Keys`, gerçek pty; iflag/lflag/VMIN/VTIME, geri yükleme tam eşitliği, UTF-8 bölünmesi, geçersiz bayt). Mutasyon (passthrough'ta ISIG'i açık bırakmak) iki testi kırdı. Bağ YOK (copsdev).
+- **Sıradaki:** (2) gerçek dış kapılar `WsConnect`/`HttpGet`/`HttpPost` (`cops_proxy::upstream_guard`), (3) `watch_loop`/`run`/`run_once`/`register`/`quiet_terminal`, (4) `Route::Watch` + anahtar KAPALI = copsdev kapısı.
+
+## Dilim 11: gerçek dış kapılar `HttpGet`/`HttpPost`/`WsConnect` `rs/tmux`
+- `watch/net.rs`: `LoopbackHttp` (GET/POST; `cops_loopback::Client::request_token` = token çağıranın, dosya okunmaz; ek, mevcut `request`/`request_with` davranışı aynı), `TungsteniteConnect` (`tungstenite` 0.29 eşzamanlı, `open_timeout` 20 sn, `max_size` 16 MiB, ping yok, kapanışta 1 sn). Her bağlantıda `Guard::check` ve doğrulanmadan hiçbir bayt (token dahil) gitmez; yalnız 127.0.0.1.
+- Hata metinleri Python'a eşlenir: reddedilen bağlantı `[Errno 111] Connection refused`, zaman aşımı `timed out`, WS `InvalidStatus`/`ConnectionClosedOK`. Eşlenmeyen diğer ağ hatalarında metin Python'dan FARKLI olabilir (yalnız `OSError` ayrıntısı).
+- Parite: `tests/watch_net_parity.rs` + `py_watch_net_oracle.py` (GERÇEK `urllib` + `websockets`, canlı sahte panel; GET 200/401/403/500/JSON-dışı/dizi/reddedilen, POST 200/401/500/reddedilen, WS msgs/401/500/reddedilen; sunucunun gördüğü istek başlıkları ve gövdesi eşit). Mutasyon: HTTP ve WS Guard'ı kaldırmak `*_guard_refuses_*` testlerini kırdı (WS testi sonradan eklendi, ilk mutasyon yakalanmamıştı). Bağ YOK (copsdev).
+- **Sıradaki:** (3) `watch_loop`/`run`/`run_once`/`register`/`quiet_terminal`; (4) `Route::Watch` + anahtar KAPALI + `make_run_fn`/`ActionLock` bağı = copsdev kapısı.
