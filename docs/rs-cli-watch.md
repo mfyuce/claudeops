@@ -63,6 +63,12 @@ arka arkaya tick/uyku); `connect` çağrı argümanları dahil. Mutasyon: `WS_SI
 GERÇEK `WsConnect` (tungstenite, `Authorization: Bearer`, `open_timeout` 20 sn, `max_size` 16 MiB, ping yok) ve gerçek `HttpGet`
 (`cops_loopback`/`upstream_guard` üzerinden; loopback'e kimlik bilgisi gönderen her bağlantı `Guard::connect` ister) YAZILMADI.
 
+## Dilim 6 (16 Ara): `context_text_from_facts` + `ContextClient` (`watch/context.rs`)
+`context_text_from_facts` (Python `round` yarım çifte = `round_ties_even`; bool/ondalık/negatif/eksik alanlar), `ContextClient::{new,fetch_once,run}`
+(`HttpGet`/token/saat kapıları; hata yutulur, boş sonuç son iyi değeri siler YALNIZ oturum `running:false` ya da son iyi okumadan `>600` sn sonra).
+Parite `tests/watch_context_parity.rs` (+ `py_watch_context_oracle.py`): Python GERÇEK işlev/sınıf; ~350 facts vektörü + 6 istemci senaryosu (URL/Bearer/zaman aşımı günlüğü dahil).
+Mutasyon: bayat eşiği `>`→`>=` testi kırdı. Sınır: belirteç tamsayıları i64/u64 aralığında. Gerçek `HttpGet` hâlâ yok (dilim 6'daki WS/REST ile ortak, madde 6).
+
 ## DEVİR NOTU (rstmux, 16 Ara 2026, rs/tmux)
 - **Biten (iki remote'ta, anahtar/bağ YOK, Python kehanetli parite):** dilim 1 `cefc252f` (SizeFollower, `screen_locked`, `graph_status`,
   `focus_window`), 2 `2843d1a7` (saf metin/çerçeve), 3 `93953f1f` (KeyParser, girdi yardımcıları), 4 `7a983400` (Screen, Viewer), 5 (bu commit; taşıyıcı mantığı).
@@ -71,7 +77,7 @@ GERÇEK `WsConnect` (tungstenite, `Authorization: Bearer`, `open_timeout` 20 sn,
 - **Sıradaki (cops-rs watch kalanı, bağımsızdan bağımlıya):** (1) `Keys` (ham tty/termios, `set_passthrough`; paritesi tty ister, pty ile) ;
   (2) `InputSender`, `HistoryClient`, `ActionRunner` (iş parçacıklı HTTP istemcileri; `window_actions` Python modülüne bağlı: `ACTIONS/BY_ID/run_action/PanelClient`, önce onu incele);
   (3) `InputController` (kip makinesi, ~500 satır: normal/yazı/kısa tuş/ham/geçmiş/eylem; saf mantık, Viewer + sahte gönderici ile parite);
-  (4) `ContextClient`, `context_text_from_facts`; (5) `watch_loop`, `run`, `run_once`, argparse kaydı (`register`), `quiet_terminal`;
+  (4) BİTTİ (dilim 6); (5) `watch_loop`, `run`, `run_once`, argparse kaydı (`register`), `quiet_terminal`;
   (6) gerçek `WsConnect`/`HttpGet`; (7) `Route::Watch` + anahtar/varsayılan KAPALI (route eklemek copsdev kapısı).
 - **Tuzaklar:** `CARGO_TARGET_DIR=~/.cargo-target/rs-tmux CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0`, bitince `rm -rf`;
   Cargo.toml `rust/` altında (repo kökünden `cargo` çalışmaz); ilk derleme ~90 sn: `run_in_background` + `until grep DONE` döngüsü (`sleep` zincirleme engelli);

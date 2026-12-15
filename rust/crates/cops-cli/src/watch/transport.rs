@@ -68,7 +68,7 @@ fn quote_plus(s: &str) -> String {
     o
 }
 
-fn urlencode(pairs: &[(&str, &str)]) -> String {
+pub(super) fn urlencode(pairs: &[(&str, &str)]) -> String {
     pairs
         .iter()
         .map(|(k, v)| format!("{}={}", quote_plus(k), quote_plus(v)))
