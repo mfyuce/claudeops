@@ -40,6 +40,7 @@ pub mod reader;
 pub mod remotesess;
 pub mod realfx;
 pub mod realports;
+pub mod realports_brain;
 pub mod realports_misc;
 pub mod realports_quota;
 pub mod realports_tz;
