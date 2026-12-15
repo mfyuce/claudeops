@@ -35,16 +35,27 @@ const OPEN_MARK_RE: &str = r"\(YENİ\)|\(Yeni\)|\(yeni\)|bekliyor|sahibe sorulac
 const HARD_CLOSE_RE: &str = r"KAPANDI|Kapandı|ÇÖZÜLDÜ|Çözüldü|\bYAPILDI\b|\bUYGULANDI\b|\bCEVAP\s*#?[A-Z]{0,3}\d|~~|✅|\[ESK[Iİ]";
 /// Başlığın kendisi "bu soru değil" diyor.
 const NOT_QUESTION_RE: &str = r"(?i)soru değil|karar kaydı|karar gerektirmez|bilgi,? sahibe";
+/// G8j: başlıkta "karar verildi" sözü (maddeyi kapatır). Olumsuzu ([`DECISION_NEG_RE`]: "karar verilmedi/bekliyor/verilecek") kapatmaz.
+const DECISION_HEAD_RE: &str = r"KARAR VERİLDİ|[Kk]arar verildi|\[KARAR\b|KARARLAŞTIRILDI|[Kk]ararlaştırıldı|KARARLAŞTI\b|[Kk]ararlaştı\b|\[İPTAL|\[IPTAL|İPTAL EDİLDİ";
+const DECISION_NEG_RE: &str = r"KARAR VERİLMEDİ|[Kk]arar verilmedi|[Kk]arar verilmemiş|KARAR VERİLMEMİŞ|KARAR BEKL|[Kk]arar bekl|KARAR VERİLECEK|[Kk]arar verilecek|KARAR YOK|[Kk]arar yok";
+/// Başlıkta "kısmen" (yarım kalmış): en çok Weak.
+const PARTIAL_HEAD_RE: &str = r"KISMEN|[Kk]ısmen";
 const CLOSED_SECTION_RE: &str = r"(?i)kapan|çözül|arşiv|tarihçe|yapıldı|uygulandı|\bdone\b|closed|answered|cevaplanan|karar özeti|cevaplar";
 const OPEN_SECTION_RE: &str = r"(?i)\bopen\b|bekleyen|sahibe sorulacak|\b(?:AÇIK|Açık|açık)\b";
+/// G8j: tablo satırında yalnız `(a)` yetmez (ölçümde yanlış pozitif); `Öneri/Seçenek/Options` gerekir.
+const ASK_STRONG_ROW_RE: &str = r"Öneri|Recommend|Seçenek|\bOptions?\b";
 const ASK_STRONG_RE: &str = r"Öneri|Recommend|Seçenek|\bOptions?\b|\(a\)";
 
+static DECISION_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(DECISION_HEAD_RE).expect("dech"));
+static DECISION_NEG: LazyLock<Regex> = LazyLock::new(|| Regex::new(DECISION_NEG_RE).expect("decn"));
+static PARTIAL_HEAD: LazyLock<Regex> = LazyLock::new(|| Regex::new(PARTIAL_HEAD_RE).expect("part"));
 static NOT_Q: LazyLock<Regex> = LazyLock::new(|| Regex::new(NOT_QUESTION_RE).expect("notq"));
 static CLOSED: LazyLock<Regex> = LazyLock::new(|| Regex::new(CLOSED_RE).expect("closed"));
 static OPEN_MARK: LazyLock<Regex> = LazyLock::new(|| Regex::new(OPEN_MARK_RE).expect("open mark"));
 static HARD: LazyLock<Regex> = LazyLock::new(|| Regex::new(HARD_CLOSE_RE).expect("hard"));
 static CLOSED_SEC: LazyLock<Regex> = LazyLock::new(|| Regex::new(CLOSED_SECTION_RE).expect("closed sec"));
 static OPEN_SEC: LazyLock<Regex> = LazyLock::new(|| Regex::new(OPEN_SECTION_RE).expect("open sec"));
+static ASK_STRONG_ROW: LazyLock<Regex> = LazyLock::new(|| Regex::new(ASK_STRONG_ROW_RE).expect("askrow"));
 static ASK_STRONG: LazyLock<Regex> = LazyLock::new(|| Regex::new(ASK_STRONG_RE).expect("ask"));
 static HEADING: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(#{1,4})\s+(\S.*)$").expect("heading"));
 static LIST_PREFIX: LazyLock<Regex> = LazyLock::new(|| Regex::new(r"^(?:[-*]\s+)?(?:\[[ xX]\]\s+)?").expect("prefix"));
@@ -336,7 +347,10 @@ pub fn parse(text: &str) -> Vec<Item> {
         let body = own.join("\n").trim_end().to_string();
         let head = lines[b.first];
         let (closed, why) = judge(&lines, b, &body, head);
-        let ask = if closed { None } else { ask_of(&body, &b.section, b.start.shape) };
+        let mut ask = if closed { None } else { ask_of(&body, &b.section, b.start.shape) };
+        if ask == Some(Ask::Strong) && PARTIAL_HEAD.is_match(head) {
+            ask = Some(Ask::Weak); // G8j: "KISMEN" yarım kalmış madde, güçlü soru değil
+        }
         let item = Item {
             id: b.start.id.clone(),
             title: head.trim().chars().take(160).collect(),
@@ -372,11 +386,15 @@ fn judge(lines: &[&str], b: &Block, body: &str, head: &str) -> (bool, &'static s
     if head.trim_start().starts_with(['-', '*']) && (head.contains("[x]") || head.contains("[X]")) {
         return (true, "kutu işaretli");
     }
+    if DECISION_HEAD.is_match(head) && !DECISION_NEG.is_match(head) {
+        return (true, "başlıkta karar verildi");
+    }
     let head_open = OPEN_MARK.is_match(head);
     if head_open && !HARD.is_match(body) {
         return (false, "başlıkta açık işareti");
     }
-    if CLOSED.is_match(body) {
+    // G8j: "KARAR BEKLİYOR/karar verilmedi" kapanış sözü DEĞİL (`\bKARAR\b` onları kapatıyordu)
+    if CLOSED.is_match(&DECISION_NEG.replace_all(body, " ")) {
         return (true, "kapanış işareti");
     }
     if CLOSED_SEC.is_match(&b.section) && !OPEN_SEC.is_match(&b.section) {
@@ -402,6 +420,9 @@ fn ask_of(body: &str, section: &str, shape: Shape) -> Option<Ask> {
     if shape != Shape::Id && !ASK_STRONG.is_match(body) {
         return (shape == Shape::SoruBlock || body.contains('?')).then_some(Ask::Weak);
     }
+    if shape == Shape::TableRow && ASK_STRONG.is_match(body) && !ASK_STRONG_ROW.is_match(body) {
+        return Some(Ask::Weak);
+    }
     if ASK_STRONG.is_match(body) {
         Some(Ask::Strong)
     } else if body.contains('?') {
@@ -421,6 +442,60 @@ pub fn open_questions(text: &str) -> Vec<Item> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn decision_in_head_closes_but_negated_decision_does_not() {
+        let t = "5. **[KARAR VERİLDİ 2026-11-25 (a); uygulama bekliyor]** yuhem-pull ne olsun? Öneri: a\n\
+                 6. **[KARAR VERİLMEDİ, bekliyor]** kota ne olsun? Öneri: a\n\
+                 7. **KARAR BEKLİYOR: log süresi?** Öneri: 30 gün\n";
+        let p = parse(t);
+        let by = |id: &str| p.iter().find(|i| i.id == id).unwrap();
+        assert!(by("5").closed && by("5").why == "başlıkta karar verildi", "{:?}", by("5"));
+        assert!(!by("6").closed && by("6").ask == Some(Ask::Strong), "{:?}", by("6"));
+        assert!(!by("7").closed, "{:?}", by("7"));
+    }
+
+    #[test]
+    fn karar_lasti_closes_and_table_row_needs_real_option_word() {
+        let t = "## 8. Müşteri ISO'su — KARARLAŞTI 2026-10-12: art arda\n(a) iki tetik mi (b) döngü mü? Öneri: a\n";
+        assert!(parse(t)[0].closed, "{:?}", parse(t)[0]);
+        let t = "| Konu | Durum |\n|---|---|\n| Fikir X | (a) şunu yap; (b) bunu |\n| Fikir Y | (a) şu; (b) bu. Öneri: (a) |\n";
+        let p = parse(t);
+        assert_eq!(p.iter().find(|i| i.title.contains("Fikir X")).unwrap().ask, Some(Ask::Weak));
+        assert_eq!(p.iter().find(|i| i.title.contains("Fikir Y")).unwrap().ask, Some(Ask::Strong));
+    }
+
+    #[test]
+    fn cancelled_head_closes_but_cancel_question_does_not() {
+        let t = "## TBD#4 — [İPTAL 21 Kas: Ankara gitti] Ankara GPU yolu\nÖneri: a\n\
+                 ## TBD#5 — Eski kayıt İPTAL EDİLDİ\nÖneri: a\n\
+                 ## TBD#6 — Bu iş iptal edilsin mi?\nSeçenek (a) evet (b) hayır. Öneri: a\n";
+        let p = parse(t);
+        let by = |id: &str| p.iter().find(|i| i.id == id).unwrap();
+        assert!(by("TBD#4").closed && by("TBD#5").closed, "{:?}", p);
+        assert!(!by("TBD#6").closed && by("TBD#6").ask == Some(Ask::Strong), "{:?}", by("TBD#6"));
+    }
+
+    #[test]
+    fn partial_head_is_weak_not_strong() {
+        let t = "### 5) Güvenlik izinleri — ⚠️ KISMEN (chmod yapıldı)\nÖneri: kalanı da yap\n### 6) Başka\nÖneri: a\n";
+        let p = parse(t);
+        assert_eq!(p[0].ask, Some(Ask::Weak), "{:?}", p[0]);
+        assert_eq!(p[1].ask, Some(Ask::Strong));
+        assert!(open_questions(t).iter().any(|i| i.id == "5"), "Weak yine açık madde, yalnız Strong değil");
+    }
+
+    #[test]
+    fn derived_ids_survive_line_shifts_but_follow_text() {
+        let a = "- **Kota 95 mi 80 mi olsun?** Öneri: 95\n\nSoru: Disk eşiği kaç olsun? Öneri: 90\n\n| 3 | Log süresi | açık? |\n";
+        let shifted = format!("# yeni başlık\n\nara satır\n\n{a}");
+        let ids = |t: &str| parse(t).into_iter().map(|i| i.id).collect::<Vec<_>>();
+        assert_eq!(ids(a), ids(&shifted), "satır kayması kimliği değiştirmez");
+        assert!(ids(a).iter().any(|i| i.starts_with('~')));
+        // metin değişirse (ilk 40 harf) kimlik değişir: eski soru kapanır, yenisi açılır, yine de yinelenen açık soru olmaz
+        let edited = a.replace("Kota 95 mi 80 mi olsun?", "Tavan 95 mi 80 mi olsun?");
+        assert_ne!(ids(a), ids(&edited));
+    }
 
     fn ids(items: &[Item]) -> Vec<&str> {
         items.iter().map(|i| i.id.as_str()).collect()

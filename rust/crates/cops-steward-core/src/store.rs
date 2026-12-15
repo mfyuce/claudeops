@@ -25,7 +25,7 @@ pub struct Minted {
 
 /// Açık dosya sorusu: birleştirme, sınır, özet ve devir notu bunu görmez.
 pub(crate) fn is_open_tbd_file(q: &Question) -> bool {
-    q.status == "open" && q.source.starts_with(TBD_FILE_SOURCE)
+    q.status == "open" && (q.source.starts_with(TBD_FILE_SOURCE) || q.source.starts_with(crate::tbd_bridge::FMT_SOURCE))
 }
 
 /// `add_question_ex`in ne yaptığı.

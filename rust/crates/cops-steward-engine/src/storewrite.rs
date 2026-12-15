@@ -34,6 +34,7 @@ pub struct StoreWriter {
     docs: StateDocs,
     sid: String,
     root: PathBuf,
+    dir: PathBuf,
 }
 
 fn io<T>(r: Option<T>, what: &str) -> Result<T, String> {
@@ -49,6 +50,7 @@ impl StoreWriter {
             docs: StateDocs::new(cops_state::StateDir::at(dir)),
             sid: sid.to_string(),
             root,
+            dir: dir.to_path_buf(),
         }
     }
 
@@ -629,6 +631,45 @@ impl StoreWriter {
         if res.changed {
             self.save_questions(&qs)?;
         }
+        Ok(res.added)
+    }
+
+    /// TBD biçim okuyucusu anahtarı (`<durum dizini>/front_tbd_formats` var mı). Varsayılan KAPALI.
+    pub fn tbd_fmt_enabled(&self) -> bool {
+        self.dir.join("front_tbd_formats").is_file()
+    }
+
+    /// `tbd_bridge::sync_fmt`: yalnız `Strong` açık maddeler `tbd-fmt:` sorusu olur; `Weak/Section/strong-backlog` ayrı listeye
+    /// (`tbd_fmt_list.json`) yazılır, soru DEĞİL. Anahtar kapalıysa hiçbir şey yapmaz. Dönen: açılan soru sayısı.
+    pub fn sync_tbd_fmt(&self, docs: &[(String, String)], now: f64, hex: Hex) -> Result<usize, String> {
+        if docs.is_empty() || !self.tbd_fmt_enabled() {
+            return Ok(0);
+        }
+        let _l = self.lock()?;
+        let mut qs = self.reader.questions(&self.sid)?;
+        let mut mint = || Minted {
+            id: Self::new_id("q", now, &mut *hex),
+            key: self.unique_key(&mut *hex),
+        };
+        let res = cops_steward_core::tbd_bridge::sync_fmt(docs, &mut qs, now, &mut mint);
+        if res.changed {
+            self.save_questions(&qs)?;
+        }
+        // ayrı liste: eşitlenen projelerin kayıtları yenisiyle değişir, öteki projelerinki kalır
+        let path = self.root.join("tbd_fmt_list.json");
+        let mut list: Vec<Value> = std::fs::read_to_string(&path)
+            .ok()
+            .and_then(|t| serde_json::from_str(&t).ok())
+            .unwrap_or_default();
+        let synced: std::collections::BTreeSet<&str> = docs.iter().map(|d| d.0.as_str()).collect();
+        list.retain(|e| !e.get("project").and_then(Value::as_str).is_some_and(|p| synced.contains(p)));
+        for w in &res.weak {
+            list.push(serde_json::json!({
+                "project": w.project, "id": w.id, "kind": w.kind, "shape": w.shape,
+                "title": w.title, "line": w.line,
+            }));
+        }
+        self.save("tbd_fmt_list.json", &Value::Array(list))?;
         Ok(res.added)
     }
 

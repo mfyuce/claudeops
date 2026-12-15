@@ -207,7 +207,7 @@ pub fn is_tbd_file(q: &Question) -> bool {
 ///
 /// py: tbd_questions.engine_view
 pub fn engine_view(questions: &[Question]) -> Vec<&Question> {
-    questions.iter().filter(|q| !(q.status == "open" && is_tbd_file(q))).collect()
+    questions.iter().filter(|q| !(q.status == "open" && (is_tbd_file(q) || q.source.starts_with(crate::tbd_bridge::FMT_SOURCE)))).collect()
 }
 
 /// `sync_apply` sonucu: açılan soru sayısı (Python'un dönüşü) ve deponun kaydedilmesi gerekip gerekmediği.
