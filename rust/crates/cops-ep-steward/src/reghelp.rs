@@ -1,8 +1,9 @@
 //! G9 (docs/rs-stew.md) kayıt/proje yönetimi yardımcılarının SAF kısmı (`commands/web_steward.py`):
 //! `_resource_blocked`, `_normalize_review_slots`, `_normalize_model_list`, `_prefix_warning`.
 //! Yazım/dış dünya yok; çağıran (G7 `register`/`config`) bağlar. Python'un farklı davranabileceği girdide `None` (= Python'a).
-//! KALAN G9 (port gerektirir): `_note_conflicts` (günlük + tanı olayı + `ctx`), `_project_running_anywhere` (süreç taraması +
-//! uzak önbellek), `_register_remote` (uzak roster, sahiplik, `upsert_project`).
+//! `note_conflicts` (`_note_conflicts`, günlük/tanı yazımı çağırana bırakılır) ve `project_running_anywhere`
+//! (`_project_running_anywhere`, süreç taraması + uzak önbellek `RunningIo` portu arkasında) da burada.
+//! KALAN G9: `_register_remote` (uzak roster, sahiplik, `upsert_project`): rs/stew G7b `register` ile birlikte.
 
 use regex::Regex;
 use std::path::{Component, Path, PathBuf};
@@ -215,6 +216,128 @@ pub fn prefix_warning(name: &str, sid: &str, owners: &[(String, String)]) -> Str
         "name shares a prefix with project(s) of other stewards: {}; sessions resolve to the longest matching project name across all stewards",
         hits.join(", ")
     )
+}
+
+// ── sahiplik çakışması notu ──────────────────────────────────────────────────────────────────────────────────────────
+
+/// `_note_conflicts` sonucu: `mine` = `ctx.conflicts` (sıralı), `events` = bugün yazılacak `ownership_conflict` olayları
+/// (`sw.log_event` + `diag_log("steward_ownership_conflict")` çağırana ait).
+#[derive(Debug, PartialEq, Eq, Default)]
+pub struct ConflictNote {
+    pub mine: Vec<String>,
+    pub events: Vec<ConflictEvent>,
+}
+
+#[derive(Debug, PartialEq, Eq)]
+pub struct ConflictEvent {
+    pub name: String,
+    pub stewards: Vec<String>,
+}
+
+/// py: `_note_conflicts(ctx, index, own_names, now)`. `conflicts` = `index["conflicts"]` (ad -> kimlikler), `day` = çağıranın
+/// yerel saatle `%Y-%m-%d` hesabı, `logged` = `ctx.conflict_logged` (günde bir olay için güncellenir).
+pub fn note_conflicts(
+    conflicts: &[(String, Vec<String>)],
+    own_names: &std::collections::BTreeSet<String>,
+    day: &str,
+    logged: &mut std::collections::BTreeMap<String, String>,
+) -> ConflictNote {
+    let find = |n: &str| conflicts.iter().rev().find(|(k, _)| k == n).map(|(_, v)| v);
+    let mine: Vec<String> = own_names
+        .iter()
+        .filter(|n| find(n).is_some())
+        .cloned()
+        .collect();
+    let mut events = Vec::new();
+    for n in &mine {
+        if logged.get(n).map(String::as_str) != Some(day) {
+            logged.insert(n.clone(), day.to_string());
+            events.push(ConflictEvent {
+                name: n.clone(),
+                stewards: find(n).cloned().unwrap_or_default(),
+            });
+        }
+    }
+    ConflictNote { mine, events }
+}
+
+// ── projenin herhangi bir yerde çalışıp çalışmadığı ──────────────────────────────────────────────────────────────────
+
+/// Uzak host poller önbelleği kaydı (`_remote.status(h)`): `ok`/`last_ok_at` tazelik, `rows` = `sessions` satırları.
+#[derive(Debug, Clone, Default)]
+pub struct HostSnapshot {
+    pub ok: bool,
+    pub last_ok_at: f64,
+    pub rows: Vec<(String, bool)>, // (oturum adı, running)
+}
+
+/// Dış dünya: yerel süreç taraması (`find_sessions(measure_cpu=False)` adları), host önbelleği, saat.
+pub trait RunningIo {
+    fn local_session_names(&self) -> Vec<String>;
+    fn host_status(&self, host: &str) -> Option<HostSnapshot>;
+    fn now(&self) -> f64;
+}
+
+const REMOTE_STALE_SECONDS: f64 = 60.0;
+
+fn derived_tail() -> &'static Regex {
+    static R: OnceLock<Regex> = OnceLock::new();
+    R.get_or_init(|| {
+        Regex::new(r"\A(?:20\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))?(?:_\d+)?\z")
+            .expect("regex")
+    })
+}
+
+/// py: `steward.derived_of`.
+pub fn derived_of(name: &str, key: &str) -> bool {
+    !key.is_empty()
+        && name
+            .strip_prefix(key)
+            .is_some_and(|t| derived_tail().is_match(t))
+}
+
+/// `sw._project_key(session, {name: None}) == name`: eşleşme yoksa anahtar "" olur, bu yüzden boş `name` HER oturumla eşleşir
+/// (Python tuhaflığı; gerçek çağıranlar `valid_name` süzer).
+fn session_of(session: &str, name: &str) -> bool {
+    name.is_empty() || derived_of(session, name)
+}
+
+/// py: `_host_fresh`.
+pub fn host_fresh(st: Option<&HostSnapshot>, now: f64) -> bool {
+    st.is_some_and(|s| s.ok && s.last_ok_at != 0.0 && now - s.last_ok_at <= REMOTE_STALE_SECONDS)
+}
+
+/// py: `_project_running_anywhere(name, hosts)`: `Some(true)` çalışıyor, `Some(false)` hiçbir yerde değil, `None` bir host
+/// bilinmiyor (kapalı/bayat). Boş host adları atlanır, hostlar sıralı ve tekil gezilir.
+pub fn project_running_anywhere(io: &dyn RunningIo, name: &str, hosts: &[String]) -> Option<bool> {
+    if io.local_session_names().iter().any(|n| session_of(n, name)) {
+        return Some(true);
+    }
+    let mut hs: Vec<&str> = hosts
+        .iter()
+        .map(String::as_str)
+        .filter(|h| !h.is_empty())
+        .collect();
+    hs.sort_unstable();
+    hs.dedup();
+    let mut unknown = false;
+    for h in hs {
+        let st = io.host_status(h);
+        if st
+            .as_ref()
+            .is_some_and(|s| s.rows.iter().any(|(n, run)| *run && session_of(n, name)))
+        {
+            return Some(true);
+        }
+        if !host_fresh(st.as_ref(), io.now()) {
+            unknown = true;
+        }
+    }
+    if unknown {
+        None
+    } else {
+        Some(false)
+    }
 }
 
 #[cfg(test)]
