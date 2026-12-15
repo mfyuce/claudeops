@@ -4,7 +4,8 @@
 //! merge_status`, poller önbelleği). Farklar (karşılaştırma raporunda `remote_facts` olarak sınıflanır): (1) `hosts[]` `last_ok_at`
 //! TAŞIMAZ, taze = `ok` (Python: `ok` VE son başarılı poll <= 60 sn; stale-while-error bayat satırı burada taze görünür),
 //! (2) geri çekilme (`_HOST_HEALTH`) Python süreç belleğidir, görülemez, (3) host `session_facts` zenginleştirmesi (son asistan,
-//! başlangıç, alt ajan) YAPILMAZ: `subagent_unknown` kalır, `last_assistant` boş.
+//! başlangıç, alt ajan) bu dosyada YAPILMAZ (`subagent_unknown` kalır, `last_assistant` boş); G/Ç'li saf-karar dilimi
+//! `remote_facts.rs` (`remote_views_enriched`). Gölge tick (`shadow.rs`) henüz onu çağırmaz (rota/tick bağı yok).
 use cops_steward_core::identity::{derived_of, normalize_host};
 use cops_steward_core::pyc::truthy;
 use cops_steward_core::types::{Config, SessionView, World};
@@ -117,13 +118,8 @@ pub fn remote_view(r: &Doc, host: &str, now: f64, world: &World) -> SessionView 
     v
 }
 
-/// py: `_remote_views`: taze host'ların satırları `select_rows` ile seçilip görünüme çevrilir.
-pub fn remote_views(
-    rows: &[Doc],
-    world: &World,
-    fresh: &BTreeSet<String>,
-    now: f64,
-) -> Vec<SessionView> {
+/// py `_remote_views`in satır seçimi: taze host'ların satırları (`host` normalleştirilir) `select_rows` ile seçilir.
+pub fn remote_selected(rows: &[Doc], world: &World, fresh: &BTreeSet<String>) -> Vec<Doc> {
     let remote: Vec<Doc> = rows
         .iter()
         .filter_map(|r| {
@@ -136,6 +132,17 @@ pub fn remote_views(
         })
         .collect();
     select_rows(&remote, world, fresh)
+}
+
+/// py: `_remote_views` (zenginleştirmesiz): taze host'ların satırları `select_rows` ile seçilip görünüme çevrilir.
+/// Zenginleştirme (`session_facts`: son asistan/başlangıç/alt ajan) için bkz. `remote_facts::remote_views_enriched`.
+pub fn remote_views(
+    rows: &[Doc],
+    world: &World,
+    fresh: &BTreeSet<String>,
+    now: f64,
+) -> Vec<SessionView> {
+    remote_selected(rows, world, fresh)
         .iter()
         .map(|r| {
             remote_view(

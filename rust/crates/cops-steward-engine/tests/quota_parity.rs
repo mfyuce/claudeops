@@ -1,7 +1,7 @@
 //! C8d dilim 31: `quotaguard::QuotaGuard` (poll/stop/reopen/idle alarm/restore/tick) Python kota bekçisiyle aynı çağrı sırası, `quota.json`,
 //! günlük ve bellek durumunu üretir (`parity/quota_golden.py`; kullanım okuma/kapatma/durdurma/ayar yazma/bildirim sahte kapı).
 use cops_steward_core::quota::Usage;
-use cops_steward_engine::quotaguard::{Cand, QuotaGuard, QuotaPorts, Steward};
+use cops_steward_engine::quotaguard::{Cand, QuotaGuard, QuotaPorts, ShutdownOutcome, Steward};
 use serde_json::{json, Map, Value};
 use std::collections::HashMap;
 
@@ -33,8 +33,9 @@ impl QuotaPorts for Fake {
             })
             .collect()
     }
-    fn shutdown_start(&mut self, sid: &str) {
+    fn shutdown_start(&mut self, sid: &str) -> ShutdownOutcome {
         self.calls.push(json!(["shutdown_start", sid]));
+        ShutdownOutcome::Done
     }
     fn hard_candidates(&mut self, s: &Steward) -> Vec<Cand> {
         let brain = if s.sid == "default" {
