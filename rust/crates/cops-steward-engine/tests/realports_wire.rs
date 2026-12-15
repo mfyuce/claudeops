@@ -197,3 +197,42 @@ async fn act_handover_hook_runs_inside_a_multi_thread_runtime() {
     assert_eq!(h("a", "")["ok"], true);
     assert_eq!(*n.lock().unwrap(), 1);
 }
+
+#[test]
+fn sess_ports_share_one_runner_and_build_separate_hooks() {
+    use cops_session_svc::Kind;
+    use cops_state::Json;
+    use cops_steward_engine::realfx::SessOps;
+    use cops_steward_engine::realports_sess::SessRunner;
+    struct R(Mutex<Vec<String>>);
+    impl SessRunner for R {
+        fn run(&self, k: Kind, b: &Json) -> Option<(u16, Json)> {
+            self.0.lock().unwrap().push(format!("{:?}:{}", k == Kind::Stop, b.to_compact()));
+            Some((200, Json::parse(r#"{"ok":true}"#).unwrap()))
+        }
+    }
+    let r = Arc::new(R(Mutex::default()));
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = cops_procscan::Config::for_dirs(dir.path(), dir.path());
+    let built = Arc::new(Mutex::new(0));
+    let b2 = built.clone();
+    let d: Arc<dyn WireData> = Arc::new(base());
+    let (_dp, mut ops) = sess_ports(r.clone(), cfg, cops_tmux::Tmux::with_socket("cops-test-none"), || {
+        *b2.lock().unwrap() += 1;
+        sess_hooks(
+            d.clone(),
+            Extra {
+                act_handover: Box::new(|_, _| json!({"ok": true})),
+                mark_card_stale: Box::new(|_| {}),
+                has_periodic_label: Box::new(|_| false),
+                brain_start_fresh: Box::new(|| json!({"ok": true})),
+                note_ho_pending: Box::new(|_| {}),
+                sleeper: Box::new(|_| {}),
+            },
+        )
+    });
+    assert_eq!(*built.lock().unwrap(), 2);
+    assert_eq!(ops.act_stop("alfa", true)["ok"], true);
+    assert_eq!(r.0.lock().unwrap().len(), 1);
+    assert!(r.0.lock().unwrap()[0].starts_with("true:"));
+}

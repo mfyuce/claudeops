@@ -236,3 +236,27 @@ pub fn act_handover_hook(
         out
     })
 }
+
+/// Yerel oturum portlarının çifti ([`RealDirectivePorts`] + [`RealSessOps`]): ikisi de AYNI çalıştırıcıyı (`SessionSvc`, copsd
+/// `session_hook` ile aynı süreçte paylaşılan `Arc`) kullanır; kancalar her port için ayrı kurulur (`mk_hooks` iki kez çağrılır,
+/// kancalar `FnMut` olduğundan paylaşılmaz).
+pub fn sess_ports(
+    runner: Arc<dyn crate::realports_sess::SessRunner>,
+    scan: cops_procscan::Config,
+    tmux: cops_tmux::Tmux,
+    mut mk_hooks: impl FnMut() -> SessHooks,
+) -> (crate::realports_sess::RealDirectivePorts, crate::realports_sess::RealSessOps) {
+    use crate::realports_sess::{real_scan, RealDirectivePorts, RealSessOps};
+    (
+        RealDirectivePorts::with_runner(runner.clone(), real_scan(scan.clone()), scan.clone(), tmux.clone(), mk_hooks()),
+        RealSessOps::with_runner(runner, real_scan(scan.clone()), scan, tmux, mk_hooks()),
+    )
+}
+
+/// `RealEffects::with_directive` + `with_sess` tek adımda (B2 bağı).
+pub fn wire_sess(
+    effects: crate::realfx::RealEffects,
+    ports: (crate::realports_sess::RealDirectivePorts, crate::realports_sess::RealSessOps),
+) -> crate::realfx::RealEffects {
+    effects.with_directive(Box::new(ports.0)).with_sess(Box::new(ports.1))
+}
