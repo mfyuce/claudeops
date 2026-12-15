@@ -330,18 +330,32 @@ fn real_binary_snapshot_resume_headless_shell() {
     let list = root.join("front_force_proxy");
     std::fs::write(&list, "/api/snapshot/resume\n").unwrap();
     hup();
-    until("force_proxy uygulanmadı", 20, || {
-        post_t(port, "/api/snapshot/resume", true, "{}", 30).0 == 502
-    });
+    // Yoklama yan etkisiz: geçersiz `saved_at` Rust'ta anında 400, Python'a verilince (kapalı upstream) 502. Gerçek bir
+    // devam isteği yoklama olarak KULLANILMAZ: SIGHUP işleyicisi henüz çalışmadıysa oturum açar ve yüklü makinede tek
+    // istek tüm süre sınırını yerdi (gözlem: 104 sn, "force_proxy uygulanmadı").
+    let probe = || {
+        post_t(
+            port,
+            "/api/snapshot/resume",
+            true,
+            r#"{"saved_at":"abc"}"#,
+            30,
+        )
+        .0
+    };
+    until("force_proxy uygulanmadı", 30, || probe() == 502);
     assert!(
         sb.sessions().is_empty(),
         "force_proxy iken oturum açılmamalı"
     );
     std::fs::remove_file(&list).unwrap();
     hup();
-    until("force_proxy geri alınmadı", 20, || {
-        post_t(port, "/api/snapshot/resume", true, "{}", 120).0 == 200
-    });
+    until("force_proxy geri alınmadı", 30, || probe() == 400);
+    let (st, head, b) = post(port, "/api/snapshot/resume", "{}");
+    assert!(
+        st == 200 && !head.contains("x-cops-served: python"),
+        "{st} {head} {b}"
+    );
     assert!(!sb.sessions().is_empty());
 
     // Pencere kanıtı: nöbetçi wmctrl/xdotool HİÇ çağrılmadı
