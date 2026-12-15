@@ -27,15 +27,15 @@ pub enum JobsArgs {
         id: String,
         service: String,
     },
-    /// `jobs kinds [--service S] [--kind K]`: tek `GET /api/jobs/kinds` (`steward_cmd_kinds`; loopback http, token dosyadan).
-    Kinds {
-        service: String,
-        kind: String,
-    },
     /// `jobs ack ID [--service S]` (YAZAR: `delivered` işareti; varaka'ya yazılmaz).
     Ack {
         id: String,
         service: String,
+    },
+    /// `jobs kinds [--service S] [--kind K]`: tek `GET /api/jobs/kinds` (`steward_cmd_kinds`; loopback http, token dosyadan).
+    Kinds {
+        service: String,
+        kind: String,
     },
 }
 
@@ -311,8 +311,8 @@ pub fn run(
 ) -> Result<(String, i32), &'static str> {
     match a {
         JobsArgs::ServiceList => service_list(docs).map(|t| (t, 0)),
-        JobsArgs::Kinds { service, kind } => crate::steward_cmd_kinds::run(docs, service, kind),
         JobsArgs::Ack { .. } => Err("ack yazar: run_ack"),
+        JobsArgs::Kinds { service, kind } => crate::steward_cmd_kinds::run(docs, service, kind),
         JobsArgs::Show { id, service } => {
             let rows = load(docs, sid)?;
             let list: Vec<_> = rows.iter().map(|(_, m)| m.clone()).collect();
@@ -505,6 +505,15 @@ mod tests {
         assert_eq!(p(&["jobs", "list", "--all", "--all"]), None);
         assert_eq!(p(&["jobs", "list", "--state", ""]), None);
         assert_eq!(
+            p(&["jobs", "ack", "1", "--service", "v"]),
+            Some(JobsArgs::Ack {
+                id: "1".into(),
+                service: "v".into()
+            })
+        );
+        assert_eq!(p(&["jobs", "ack"]), None);
+        assert_eq!(p(&["jobs", "ack", "-1"]), None);
+        assert_eq!(
             p(&["jobs", "kinds"]),
             Some(JobsArgs::Kinds {
                 service: String::new(),
@@ -515,15 +524,6 @@ mod tests {
         assert_eq!(p(&["jobs", "kinds", "--kind", "a", "--kind", "b"]), None);
         assert_eq!(p(&["jobs", "kinds", "--kind="]), None);
         assert_eq!(p(&["jobs", "kinds", "x"]), None);
-        assert_eq!(
-            p(&["jobs", "ack", "1", "--service", "v"]),
-            Some(JobsArgs::Ack {
-                id: "1".into(),
-                service: "v".into()
-            })
-        );
-        assert_eq!(p(&["jobs", "ack"]), None);
-        assert_eq!(p(&["jobs", "ack", "-1"]), None);
         assert_eq!(
             p(&["jobs", "show", "--service", "v", "12"]),
             Some(JobsArgs::Show {
