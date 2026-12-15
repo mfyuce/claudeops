@@ -9,6 +9,7 @@ license.workspace = true
 [dependencies]
 cops-steward-core = { path = "../cops-steward-core" }
 cops-mcp-stdio = { path = "../cops-mcp-stdio" }
+cops-session-svc = { path = "../cops-session-svc" }
 cops-ep-steward = { path = "../cops-ep-steward" }
 cops-state = { path = "../cops-state" }
 cops-ep-registry = { path = "../cops-ep-registry" }

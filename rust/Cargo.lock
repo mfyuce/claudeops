@@ -811,6 +811,7 @@ dependencies = [
  "cops-mcp-stdio",
  "cops-procscan",
  "cops-providers",
+ "cops-session-svc",
  "cops-state",
  "cops-steward-core",
  "cops-tmux",
