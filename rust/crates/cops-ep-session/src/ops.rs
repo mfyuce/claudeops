@@ -1,6 +1,6 @@
 //! C5b/C5c ikinci kısım: handover/compact (canlı oturuma mesaj), new-chat (yeni türev ad + açılış) ve adopt (devral: öldür + başka adla aç).
 //! Saf karar; tmux gönderimi, bekleme ve ucli/`cli_opts` doğrulaması uygulayıcıda. `cli_opts` kapsam DIŞI (gövdede varsa yok sayılır).
-use crate::{candidates, err, field, io_err, obj, pyb, resolve, targets, Call, Ctx, Plan};
+use crate::{candidates, err, field, io_err, obj, pyb, resolve, targets, Call, Ctx, Plan, Proc};
 use cops_ep_term::resolve::Found;
 use cops_state::instances::{
     auto_name, derived_name, infer_blueprint, Instances, Launch, NewInstance,
@@ -12,87 +12,142 @@ fn name_re(n: &str) -> bool {
     cops_state::roster::valid_project_name(n)
 }
 
-/// `POST /api/handover` (`_handover`; model/effort düşürme `apply_handover_downgrades`, gönderim doğrulaması ve
-/// `dismiss_stray_dialog` uygulayıcıda). `exact`: uzak değnekçi, yalnız tam ad.
-pub fn plan_handover(c: &Ctx, body: &Json, extra: &str) -> Plan {
+/// `_handover`ın planlama öncesi kısmı: hedef çözümü, kapılar, mesaj ve açık diyalog denetimi. `Ok((hedef, mesaj))` ya da hazır
+/// yanıtlı `Plan`. `refused(ad, neden)`: açık diyalog nedeniyle ret (Python `diag_log("handover_refused_dialog")` yeri; planlayıcı
+/// günlük yazmaz, uygulayıcı bu kancaya bağlar).
+#[allow(clippy::result_large_err)] // Err = hazır yanıtlı planlayıcı çıktısı (tek seferlik, sıcak yol değil)
+pub(crate) fn handover_target(
+    c: &Ctx,
+    body: &Json,
+    extra: &str,
+    refused: &mut dyn FnMut(&str, &str),
+) -> Result<(Proc, String), Plan> {
     let name = field(body, "name");
     let found = resolve(c, &name);
     if crate::flag(body, "exact") && !matches!(found, Found::Exact(_)) {
-        return Plan::stop(obj(vec![
+        return Err(Plan::stop(obj(vec![
             ("ok", Json::Bool(false)),
             ("error", Json::from("no_exact_match")),
-        ]));
+        ])));
     }
     let procs = match &found {
-        Found::None => return Plan::stop(err(c, "not_running", &[("name", &name)])),
+        Found::None => return Err(Plan::stop(err(c, "not_running", &[("name", &name)]))),
         Found::Ambiguous(p) => {
-            return Plan::stop(err(
+            return Err(Plan::stop(err(
                 c,
                 "ambiguous_name",
                 &[("name", &name), ("candidates", &candidates(p))],
-            ))
+            )))
         }
         f => targets(f),
     };
     let first = match c.running.iter().find(|p| p.pid == procs[0].pid) {
         Some(p) => p,
-        None => return Plan::stop(err(c, "not_running", &[("name", &name)])),
+        None => return Err(Plan::stop(err(c, "not_running", &[("name", &name)]))),
     };
     let name = first.name.clone();
     if !(c.tmux_backed)(first.pid) {
-        return Plan::stop(err(c, "not_tmux_backed", &[("name", &name)]));
+        return Err(Plan::stop(err(c, "not_tmux_backed", &[("name", &name)])));
     }
     if !(c.has_conversation)(&first.cli) {
-        return Plan::stop(err(c, "no_conversation", &[("name", &name)]));
+        return Err(Plan::stop(err(c, "no_conversation", &[("name", &name)])));
     }
     let mut message = (c.handover_message)(c.lang);
     if !extra.is_empty() {
         message = format!("{message}\n\n{extra}");
     }
-    if !(c.open_dialog)(first).is_empty() {
-        return Plan::stop(err(c, "question_open", &[("name", &name)]));
+    let reason = (c.open_dialog)(first);
+    if !reason.is_empty() {
+        refused(&name, &reason);
+        return Err(Plan::stop(err(c, "question_open", &[("name", &name)])));
     }
-    let text = (c.prepare_input)(&first.cli, &message);
-    Plan::done(super::ok(), vec![Call::SendKeys { name, text }])
+    Ok((first.clone(), message))
 }
 
-/// `POST /api/compact` (`_compact`; `/compact` tamamlanma beklemesi (transkriptte `isCompactSummary`) uygulayıcıda).
-pub fn plan_compact(c: &Ctx, body: &Json) -> Plan {
+/// `POST /api/handover` (`_handover`; model/effort düşürme `apply_handover_downgrades`, gönderim doğrulaması ve
+/// `dismiss_stray_dialog` uygulayıcıda: `handover_apply::apply_handover`). `exact`: uzak değnekçi, yalnız tam ad.
+pub fn plan_handover(c: &Ctx, body: &Json, extra: &str) -> Plan {
+    match handover_target(c, body, extra, &mut |_, _| {}) {
+        Err(plan) => plan,
+        Ok((first, message)) => {
+            let text = (c.prepare_input)(&first.cli, &message);
+            Plan::done(
+                super::ok(),
+                vec![Call::SendKeys {
+                    name: first.name,
+                    text,
+                }],
+            )
+        }
+    }
+}
+
+/// `_compact`ın planlama öncesi kısmı (jsonl denetimi HARİÇ): hedef çözümü, fleet bilgisi, `/compact` desteği.
+pub(crate) struct CompactTarget {
+    pub proc: Proc,
+    pub name: String,
+    pub cli: String,
+    pub cwd: String,
+    pub command: String,
+}
+
+#[allow(clippy::result_large_err)]
+pub(crate) fn compact_target(c: &Ctx, body: &Json) -> Result<CompactTarget, Plan> {
     let name = field(body, "name");
     let found = resolve(c, &name);
     let procs = match &found {
-        Found::None => return Plan::stop(err(c, "not_running", &[("name", &name)])),
+        Found::None => return Err(Plan::stop(err(c, "not_running", &[("name", &name)]))),
         Found::Ambiguous(p) => {
-            return Plan::stop(err(
+            return Err(Plan::stop(err(
                 c,
                 "ambiguous_name",
                 &[("name", &name), ("candidates", &candidates(p))],
-            ))
+            )))
         }
         f => targets(f),
     };
     let Some(first) = c.running.iter().find(|p| p.pid == procs[0].pid) else {
-        return Plan::stop(err(c, "not_running", &[("name", &name)]));
+        return Err(Plan::stop(err(c, "not_running", &[("name", &name)])));
     };
     let name = first.name.clone();
     let fleet = match Roster::new(c.docs).fleet_status() {
         Ok(f) => f,
-        Err(e) => return io_err(e),
+        Err(e) => return Err(io_err(e)),
     };
     let info = fleet.get(&name);
     let cli = info.map_or(first.cli.clone(), |i| i.cli.clone());
     let Some(command) = (c.compact_command)(&cli) else {
-        return Plan::stop(err(c, "compact_unsupported_cli", &[("name", &name)]));
+        return Err(Plan::stop(err(
+            c,
+            "compact_unsupported_cli",
+            &[("name", &name)],
+        )));
     };
     let cwd = info.map_or(first.cwd.clone(), |i| i.cwd.clone());
-    if !(c.has_jsonl)(&cwd, &first.sid) {
-        return Plan::stop(err(c, "compact_no_jsonl", &[("name", &name)]));
+    Ok(CompactTarget {
+        proc: first.clone(),
+        name,
+        cli,
+        cwd,
+        command,
+    })
+}
+
+/// `POST /api/compact` (`_compact`; `/compact` tamamlanma beklemesi (transkriptte `isCompactSummary`) uygulayıcıda:
+/// `handover_apply::apply_compact`).
+pub fn plan_compact(c: &Ctx, body: &Json) -> Plan {
+    let t = match compact_target(c, body) {
+        Ok(t) => t,
+        Err(plan) => return plan,
+    };
+    if !(c.has_jsonl)(&t.cwd, &t.proc.sid) {
+        return Plan::stop(err(c, "compact_no_jsonl", &[("name", &t.name)]));
     }
     Plan::done(
         super::ok(),
         vec![Call::SendKeys {
-            name,
-            text: command,
+            name: t.name,
+            text: t.command,
         }],
     )
 }
