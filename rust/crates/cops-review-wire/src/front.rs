@@ -10,6 +10,8 @@
 use crate::{StewardOwnership, StewardQuestions, WireCore, WireSettings, WireTickHost};
 use cops_review_core::store::{ReviewPaths, ReviewStore};
 use cops_review_core::targets::ReviewConfig;
+use cops_review_run::slots::SlotTable;
+use cops_steward_engine::ntfy;
 use cops_review_run::env::{RealPaths, RealReviewEnv, ReviewSettings};
 use cops_review_run::front::{ExportOutcome, ReviewFront};
 use cops_review_run::gitrun::{Exec, RealExec};
@@ -113,23 +115,42 @@ pub fn http_cfg(sid: &str, c: &Config) -> HttpCfg {
 struct WireSideHost {
     dir: std::path::PathBuf,
     exec: RealExec,
+    sender: NtfySender,
+    verdicts: Option<Arc<dyn VerdictReader>>,
+    local_export: Option<LocalExport>,
 }
+
+/// Yerel dışa aktarım kancası (`web_review.export_findings`, `by="auto"` dahil): `(proje, dosya, now, by, durumlar)`.
+/// Varsayılan YOK: `by="auto"` kuralları (`export_sensitive`, `_redacted_row(by)`) ep-steward'da (`by=""`) yok, geri alınamaz yazım.
+pub type LocalExport =
+    Arc<dyn Fn(&str, &str, f64, &str, &[&str]) -> Result<Json, String> + Send + Sync>;
+
+/// Canlı filo klasörü kancası (`_project_cwd` ilk basamağı: `fleet_status`/`find_sessions`); boş dönüş = kayıt (`instances.json`) kullanılır.
+pub type LiveCwdFn = Arc<dyn Fn(&str) -> String + Send + Sync>;
+
+/// ntfy gönderici: `true` = istek süreci başlatıldı. Varsayılan `cops_steward_engine::ntfy::send` (curl); testler sahte verir.
+pub type NtfySender = Arc<dyn Fn(&ntfy::Post) -> bool + Send + Sync>;
 
 impl SideHost for WireSideHost {
     fn log_event(&self, root: &str, event: &str, fields: Vec<(String, Json)>) {
         crate::log_event_at(&self.dir, root, event, fields);
     }
 
-    // TODO(copsdev): `web_steward.notify_phone` (ntfy) bu crate'te yok: reviewer'ın otomatik bildirimi şimdilik gönderilmez
-    // (`Ok(false)` = gönderilmedi; çağıranlar bunu zaten tolere eder). Canlıdan önce engine ntfy kancasına bağla.
-    fn notify_phone(&self, _text: &str, _title: Option<&str>) -> Result<bool, String> {
-        Ok(false)
+    /// `web_steward.notify_phone(text, title=...)`: ortak `ntfy_topic.txt`; topic yoksa/geçersizse `Ok(false)` (Python `False`).
+    fn notify_phone(&self, text: &str, title: Option<&str>) -> Result<bool, String> {
+        let Some(mut post) = ntfy::plan(&self.dir, "default", "", text, "") else {
+            return Ok(false);
+        };
+        if let Some(t) = title.filter(|t| !t.is_empty()) {
+            post.title = t.to_string();
+        }
+        Ok((self.sender)(&post))
     }
 
-    // TODO(copsdev): oturum kipinde doğrulama (`review_verify_mode=session`) hâlâ Python/C8'de; okuyucu yok = `process_verdicts`
-    // hiçbir şey yapmaz (Python `set_verdict_reader` kurulmamışken aynı).
+    /// `set_verdict_reader` okuyucusu (oturum kipi doğrulaması, C8: canlı oturum görünümü + son asistan metni gerekir); kurulmamışsa
+    /// `None` = `process_verdicts` hiçbir şey yapmaz (Python `set_verdict_reader` kurulmamışken aynı).
     fn verdict_reader(&self) -> Option<&dyn VerdictReader> {
-        None
+        self.verdicts.as_deref()
     }
 
     fn remote_projects(&self) -> Result<HashSet<String>, String> {
@@ -138,17 +159,19 @@ impl SideHost for WireSideHost {
         Ok(r.ownership_index(&s)?.hosts.into_keys().collect())
     }
 
-    // TODO(copsdev): yerel `export_findings` `cops-ep-steward`ta (wire ona bağımlı değil). `review_auto_export` açıkken tick her
-    // seferinde bu hatayı günlüğe yazar ve dışa aktarmaz; elle `review/export` (ep-steward yerel kolu) çalışır.
+    /// Yerel `export_findings`: kanca kurulmamışsa `Err` (tick her seferinde günlüğe yazar, dışa aktarmaz; elle `review/export` çalışır).
     fn export_local(
         &self,
-        _project: &str,
-        _fname: &str,
-        _now: f64,
-        _by: &str,
-        _states: &[&str],
+        project: &str,
+        fname: &str,
+        now: f64,
+        by: &str,
+        states: &[&str],
     ) -> Result<Json, String> {
-        Err("local export not wired in cops-review-wire (use review/export)".into())
+        match &self.local_export {
+            Some(f) => f(project, fname, now, by, states),
+            None => Err("local export not wired in cops-review-wire (use review/export)".into()),
+        }
     }
 
     fn mask_chat(&self, text: &str) -> Option<String> {
@@ -179,6 +202,12 @@ pub struct WireHttpHost {
     io: Arc<dyn RemoteReviewIo>,
     paths: RealPaths,
     notifier: Option<SharedNotifier>,
+    /// Süreç geneli tek yuva tablosu (Python `_ACTIVE`): her kimliğin `Runner`ı AYNI tabloyu paylaşır.
+    slots: Arc<SlotTable>,
+    sender: NtfySender,
+    verdicts: Option<Arc<dyn VerdictReader>>,
+    local_export: Option<LocalExport>,
+    live_cwd: Option<LiveCwdFn>,
     ext: Json,
     parts: Mutex<HashMap<String, Arc<Parts>>>,
 }
@@ -198,12 +227,41 @@ impl WireHttpHost {
             io,
             paths,
             notifier: None,
+            slots: Arc::new(SlotTable::new()),
+            sender: Arc::new(ntfy::send),
+            verdicts: None,
+            local_export: None,
+            live_cwd: None,
             ext: Json::Null,
             parts: Mutex::new(HashMap::new()),
         }
     }
 
     /// Uzak host seçim sorusunun bildirimi (ntfy vb.).
+    /// ntfy göndericisini değiştirir (testler gerçek bildirim ATMAZ).
+    pub fn with_ntfy_sender(mut self, s: NtfySender) -> WireHttpHost {
+        self.sender = s;
+        self
+    }
+
+    /// Oturum kipi doğrulama okuyucusu (`_review_verdict_reader`: sahibin TEK çalışan oturumunun son asistan metni).
+    pub fn with_verdict_reader(mut self, r: Arc<dyn VerdictReader>) -> WireHttpHost {
+        self.verdicts = Some(r);
+        self
+    }
+
+    /// Canlı filo klasörü kancası ([`LiveCwdFn`]) `WireTickHost::with_live_cwd`e iletilir.
+    pub fn with_live_cwd(mut self, f: LiveCwdFn) -> WireHttpHost {
+        self.live_cwd = Some(f);
+        self
+    }
+
+    /// Yerel dışa aktarım kancası ([`LocalExport`]).
+    pub fn with_local_export(mut self, f: LocalExport) -> WireHttpHost {
+        self.local_export = Some(f);
+        self
+    }
+
     pub fn with_notifier(mut self, n: SharedNotifier) -> WireHttpHost {
         self.notifier = Some(n);
         self
@@ -247,7 +305,7 @@ impl WireHttpHost {
             settings.clone() as Arc<dyn ReviewSettings>,
             self.paths.clone(),
         );
-        let runner = Runner::new(Arc::new(env), store.clone(), sid);
+        let runner = Runner::with_slots(Arc::new(env), store.clone(), sid, self.slots.clone());
         let mut q = StewardQuestions::new(&dir);
         if let Some(n) = self.notifier.clone() {
             q = q.with_notifier(Box::new(move |s, qq| n(s, qq)));
@@ -268,10 +326,16 @@ impl WireHttpHost {
             Arc::new(WireSideHost {
                 dir: dir.clone(),
                 exec: RealExec::from_process_env(),
+                sender: self.sender.clone(),
+                verdicts: self.verdicts.clone(),
+                local_export: self.local_export.clone(),
             }),
         ));
-        let host: Arc<dyn TickHost> =
-            Arc::new(WireTickHost::new(self.core.clone(), ops.clone(), sid));
+        let mut th = WireTickHost::new(self.core.clone(), ops.clone(), sid);
+        if let Some(f) = self.live_cwd.clone() {
+            th = th.with_live_cwd(Box::new(move |n| f(n)));
+        }
+        let host: Arc<dyn TickHost> = Arc::new(th);
         let tick = Arc::new(Tick::new(
             store.clone(),
             host,
@@ -291,6 +355,11 @@ impl WireHttpHost {
     /// reviewer tick'inin kendisi (gömen ikili zamanlayıcıya bağlar; HTTP yüzüyle AYNI nesne).
     pub fn tick(&self, sid: &str) -> Option<Arc<Tick>> {
         self.parts(sid).map(|p| p.tick.clone())
+    }
+
+    /// Kimliğin `Runner`ı (yuva tablosu tüm kimliklerde ortak, bkz. [`Runner::with_slots`]).
+    pub fn runner(&self, sid: &str) -> Option<Arc<Runner>> {
+        self.parts(sid).map(|p| p.runner.clone())
     }
 
     /// Kimliğin `RemoteOps`u (uzak kol işletim yüzü; arka plan iş parçacıkları `take_handles`).
@@ -574,4 +643,69 @@ fn _assert_sync() {
     fn s<T: Send + Sync>() {}
     s::<WireHttpHost>();
     s::<WireFront>();
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::sync::Mutex;
+
+    fn side(dir: &std::path::Path, sent: Arc<Mutex<Vec<ntfy::Post>>>, ok: bool) -> WireSideHost {
+        WireSideHost {
+            dir: dir.to_path_buf(),
+            exec: RealExec::from_process_env(),
+            sender: Arc::new(move |p| {
+                sent.lock().unwrap().push(p.clone());
+                ok
+            }),
+            verdicts: None,
+            local_export: None,
+        }
+    }
+
+    #[test]
+    fn notify_phone_uses_shared_topic_and_title_never_sends_without_topic() {
+        let d = tempfile::tempdir().unwrap();
+        let sent: Arc<Mutex<Vec<ntfy::Post>>> = Arc::default();
+        let h = side(d.path(), sent.clone(), true);
+        // topic yok: gönderilmez, Python `False`
+        assert_eq!(h.notify_phone("x", Some("T")), Ok(false));
+        assert!(sent.lock().unwrap().is_empty());
+        // geçersiz topic (boşluk/denetim): gönderilmez
+        std::fs::write(d.path().join("ntfy_topic.txt"), "bad topic\n").unwrap();
+        assert_eq!(h.notify_phone("x", None), Ok(false));
+        assert!(sent.lock().unwrap().is_empty());
+        std::fs::write(d.path().join("ntfy_topic.txt"), "tp-1\n").unwrap();
+        assert_eq!(h.notify_phone("gövde", Some("claudeops reviewer")), Ok(true));
+        assert_eq!(h.notify_phone("b2", None), Ok(true));
+        let s = sent.lock().unwrap();
+        assert_eq!(s[0].url, "https://ntfy.sh/tp-1");
+        assert_eq!((s[0].title.as_str(), s[0].body.as_str()), ("claudeops reviewer", "gövde"));
+        assert_eq!(s[1].title, "claudeops degnekci");
+        drop(s);
+        // gönderici başarısız: Ok(false)
+        let h2 = side(d.path(), Arc::default(), false);
+        assert_eq!(h2.notify_phone("x", None), Ok(false));
+    }
+
+    #[test]
+    fn local_export_and_verdict_hooks_default_off_and_forward_when_set() {
+        let d = tempfile::tempdir().unwrap();
+        let mut h = side(d.path(), Arc::default(), true);
+        assert!(h.verdict_reader().is_none());
+        assert!(h.export_local("p", "TODO.md", 1.0, "auto", &["approved"]).is_err());
+        h.local_export = Some(Arc::new(|p, f, _n, by, st| {
+            Ok(Json::parse(&format!(r#"{{"p":"{p}","f":"{f}","by":"{by}","n":{}}}"#, st.len())).unwrap())
+        }));
+        let r = h.export_local("p", "TODO.md", 1.0, "auto", &["approved"]).unwrap();
+        assert_eq!(r.to_compact().replace(": ", ":").replace(", ", ","), r#"{"p":"p","f":"TODO.md","by":"auto","n":1}"#);
+        struct V;
+        impl VerdictReader for V {
+            fn read(&self, project: &str) -> Option<(String, String)> {
+                Some((format!("{project}20261215"), "STEWARD-REVIEW-VERDICT".into()))
+            }
+        }
+        h.verdicts = Some(Arc::new(V));
+        assert_eq!(h.verdict_reader().unwrap().read("p"), Some(("p20261215".into(), "STEWARD-REVIEW-VERDICT".into())));
+    }
 }

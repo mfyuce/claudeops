@@ -210,7 +210,7 @@ pub struct Runner {
     pub(crate) env: Arc<dyn ReviewEnv>,
     pub(crate) store: Arc<ReviewStore>,
     pub(crate) sid: String,
-    slots: SlotTable,
+    slots: Arc<SlotTable>,
     scale: EvrenScale,
     jobs: Mutex<HashMap<String, Arc<Job>>>,
     /// `_REVIEW_LOCK`: tek iş kipinde süreç geneli koşu kilidi.
@@ -267,11 +267,22 @@ fn root_str(store: &ReviewStore) -> String {
 
 impl Runner {
     pub fn new(env: Arc<dyn ReviewEnv>, store: Arc<ReviewStore>, sid: &str) -> Arc<Runner> {
+        Runner::with_slots(env, store, sid, Arc::new(SlotTable::new()))
+    }
+
+    /// Python `_ACTIVE` süreç geneli (kimlikler arası) tek tablodur: birden çok reviewer kimliği AYNI `slots` ile kurulursa
+    /// yuva sayımı, proje çakışması ve `claude=0` kuralı kimlikler arası tutarlı kalır.
+    pub fn with_slots(
+        env: Arc<dyn ReviewEnv>,
+        store: Arc<ReviewStore>,
+        sid: &str,
+        slots: Arc<SlotTable>,
+    ) -> Arc<Runner> {
         Arc::new(Runner {
             env,
             store,
             sid: sid.to_string(),
-            slots: SlotTable::new(),
+            slots,
             scale: EvrenScale::new(),
             jobs: Mutex::new(HashMap::new()),
             review_lock: AtomicBool::new(false),

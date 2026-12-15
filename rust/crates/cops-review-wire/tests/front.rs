@@ -132,3 +132,14 @@ fn pool_and_owner_delegates() {
     assert_eq!(host.project_host("rem"), "ulak");
     assert_eq!(host.project_host("loc"), "");
 }
+
+/// Python `_ACTIVE` süreç geneli: iki reviewer kimliğinin `Runner`ı AYNI yuva tablosunu paylaşır; canlı/yerel durumda tek tablo.
+#[test]
+fn slot_table_is_shared_across_identities() {
+    let (_w, host, _f) = front();
+    let (a, b) = (host.runner("rev").unwrap(), host.runner("revb").unwrap());
+    assert!(!Arc::ptr_eq(&a, &b));
+    assert!(std::ptr::eq(a.slots(), b.slots()));
+    // aynı kimlikte önbellekli
+    assert!(Arc::ptr_eq(&a, &host.runner("rev").unwrap()));
+}
