@@ -1,0 +1,97 @@
+//! `RealLocalFacts` GERÇEK tmux + GERÇEK süreç taramasıyla, yalıtılmış ortamda (kalıp: cops-steward-engine `handover_isolated_e2e.rs`):
+//! özel tmux soketi, geçici HOME/durum, oturumda koşan `claude` SAHTE bir Python betiği. Canlıya dokunulmaz; yalnız KENDİ soketi kapatılır.
+use cops_ep_session::ho_stop::Kind;
+use cops_ho_stop_hook::compose::LocalFacts;
+use cops_ho_stop_hook::real::RealLocalFacts;
+use std::process::Command;
+use std::time::{Duration, Instant};
+
+struct Sb {
+    dir: tempfile::TempDir,
+    socket: String,
+}
+
+impl Sb {
+    fn tmux_cmd(&self) -> Command {
+        let mut c = Command::new("tmux");
+        c.args(["-L", &self.socket]).env("TMUX_TMPDIR", self.dir.path().join("tmux")).env_remove("TMUX");
+        c
+    }
+}
+impl Drop for Sb {
+    fn drop(&mut self) {
+        let _ = self.tmux_cmd().arg("kill-server").output();
+    }
+}
+
+#[test]
+fn local_facts_see_a_real_isolated_session() {
+    let dir = tempfile::tempdir().unwrap();
+    for d in ["home/.claude", "state", "tmux", "ws"] {
+        std::fs::create_dir_all(dir.path().join(d)).unwrap();
+    }
+    let socket = format!("hofacts{}-{}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().subsec_nanos());
+    let sb = Sb { dir, socket };
+    let p = |r: &str| sb.dir.path().join(r);
+    std::fs::write(p("ws/run.sh"), "#!/bin/bash\nexec -a claude python3 -c 'import time; time.sleep(120)' --remote-control hofactsa --model claude-opus-5-5\n").unwrap();
+    let st = sb
+        .tmux_cmd()
+        .args(["new-session", "-d", "-s", "hofactsa", "-x", "200", "-y", "50", "-c"])
+        .arg(p("ws"))
+        .arg(format!("/bin/bash {}", p("ws/run.sh").display()))
+        .status()
+        .unwrap();
+    assert!(st.success());
+    let cfg = cops_procscan::Config::for_dirs(&p("home"), &p("state"));
+    let tmux = cops_tmux::Tmux::with_socket(sb.socket.clone()).tmpdir(p("tmux"));
+    let f = RealLocalFacts::new(cfg, p("home").to_str().unwrap(), p("state").to_str().unwrap(), tmux);
+    let until = Instant::now() + Duration::from_secs(20);
+    let (kind, procs) = loop {
+        let r = f.find_running("hofactsa").unwrap();
+        if r.0 != Kind::None || Instant::now() > until {
+            break r;
+        }
+        std::thread::sleep(Duration::from_millis(300));
+    };
+    assert_eq!(kind, Kind::Exact, "{procs:?}");
+    assert_eq!(procs.len(), 1);
+    assert_eq!(procs[0].name, "hofactsa");
+    assert_eq!(procs[0].cli, "claude");
+    assert!(!procs[0].cwd.is_empty());
+    assert!(f.is_tmux_backed(procs[0].pid).unwrap());
+    assert!(f.has_conversation("claude").unwrap());
+    assert!(f.busy_pattern("claude").unwrap().is_some());
+    // transkript yok: son alışveriş boş ama okunabilir (Some), cwd cli'si `snapshot_for_live_sid`e taşınır (claude = None)
+    assert!(f.last_exchange(&procs[0], procs[0].sid.as_deref()).unwrap().is_some());
+    assert!(!f.snapshot_for_live_sid(&procs[0].cwd).unwrap());
+    // yok adı: Kind::None
+    assert_eq!(f.find_running("hofactsyok").unwrap().0, Kind::None);
+    // boş ekran/yanıt: meşgul değil
+    assert!(!f.busy_now("hofactsa", "esc to interrupt").unwrap());
+}
+
+#[test]
+fn real_runtime_writes_diag_and_notifies() {
+    use cops_ho_stop_hook::compose::HoRuntime;
+    use cops_ho_stop_hook::real::RealHoRuntime;
+    use std::sync::atomic::{AtomicUsize, Ordering};
+    use std::sync::Arc;
+    let d = tempfile::tempdir().unwrap();
+    let log = d.path().join("diag.log");
+    let n = Arc::new(AtomicUsize::new(0));
+    let n2 = n.clone();
+    let rt = RealHoRuntime::new(
+        cops_providers::real::diaglog::DiagLog::new(log.to_string_lossy().to_string()),
+        Arc::new(move || {
+            n2.fetch_add(1, Ordering::SeqCst);
+        }),
+    );
+    rt.diag("ho_stop_test", vec![("name", "x".into())]);
+    rt.notify_status_changed();
+    rt.bind_principal(Some("p"));
+    rt.emit_event("/api/stop", "", "x", None);
+    assert_eq!(n.load(Ordering::SeqCst), 1);
+    let t = std::fs::read_to_string(&log).unwrap_or_default();
+    assert!(t.contains("ho_stop_test") && t.contains("\"name\""), "{t}");
+    assert!(rt.wall() > 1.0e9 && rt.monotonic() >= 0.0);
+}

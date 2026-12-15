@@ -15,6 +15,12 @@ cops-state = { path = "../cops-state" }
 cops-auth = { path = "../cops-auth" } # `parse_qs`, `py_strip` (çekirdekte tek kopya)
 cops-ep-orch = { path = "../cops-ep-orch" } # `remote_exchange`, `remote_busy_now`, `wait_for_reply_remote` (uzak bekleme tek kopya)
 cops-providers = { path = "../cops-providers" } # `Cli::busy_status_pattern`
+cops-procscan = { path = "../cops-procscan" } # gerçek `find_sessions`
+cops-tmux = { path = "../cops-tmux" }
+cops-ep-term = { path = "../cops-ep-term" } # `find_for_action_with` (kaynak: Probe)
+cops-ep-v1 = { path = "../cops-ep-v1" } # `BusyMatcher` (turns.is_busy_now tek kopya)
+cops-hosts = { path = "../cops-hosts" } # RemoteWorld gerçek gövdesi (Federation vekili)
+tokio = { workspace = true }
 serde_json = { version = "1", features = ["preserve_order"] }
 
 [dev-dependencies]

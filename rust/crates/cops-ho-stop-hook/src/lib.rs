@@ -10,6 +10,7 @@
 //! Kural (CLAUDE.md "Route'lar" + rs/* kalıbı): Rust yalnız BAŞARI yolunu cevaplar; ön koşul yan etkiden ÖNCE denetlenir, sağlanmazsa `None`
 //! döner ve çağıran isteği Python'a bırakır. Yan etki = iş tablosuna kayıt + arka plan iş parçacığı (`HoStopJobs::begin`).
 pub mod compose;
+pub mod real;
 
 use cops_ep_session::ho_stop::{HoSpawn, HoStopIo, HoStopJob, HoStopJobs, HoStopReq};
 use cops_state::{pycompat, Json, Map};
