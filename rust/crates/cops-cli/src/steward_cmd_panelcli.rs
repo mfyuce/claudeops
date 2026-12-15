@@ -272,7 +272,7 @@ pub fn parse(args: &[&str]) -> Option<PanelCmd> {
 }
 
 /// Python `str(x)` (düzyazıya girerken): dize ham, `None`, sayılar; kalanı JSON.
-fn py_str(j: Option<&Json>) -> String {
+pub(crate) fn py_str(j: Option<&Json>) -> String {
     match j {
         None | Some(Json::Null) => "None".into(),
         Some(Json::Str(s)) => s.clone(),
