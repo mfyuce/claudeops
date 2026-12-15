@@ -171,9 +171,8 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             value: Some((*v).to_string()),
         }),
         ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
-        ["ask" | "stop" | "shutdown" | "tick" | "tour", ..] => {
-            steward_panelcli::parse(&a).map(StewardArgs::PanelCli)
-        }
+        ["ask" | "stop" | "shutdown" | "tick" | "tour" | "skip" | "handover" | "restart", ..]
+        | ["brain", "start" | "stop", ..] => steward_panelcli::parse(&a).map(StewardArgs::PanelCli),
         ["panic", rest @ ..] => steward_panic::parse(rest).map(StewardArgs::Panic),
         ["on"] => Some(StewardArgs::Toggle(true)),
         ["off"] => Some(StewardArgs::Toggle(false)),
@@ -775,8 +774,6 @@ mod tests {
             &["-s", "iso", "status"],
             &["summary", "--save", "--save"],
             &["summary", "--date", "2026-02-30"],
-            &["brain", "start"],
-            &["brain", "stop"],
             &["brain", "--port", "1"],
             &["brain", "st"],
             &["exclude-check", "x"],

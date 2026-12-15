@@ -182,6 +182,35 @@ fn shutdown_tick_tour_parity() {
 }
 
 #[test]
+fn skip_handover_restart_brain_parity() {
+    let sb = Sandbox::new();
+    setup(&sb);
+    for reply in [
+        r#"{"ok": true, "skipped": "a"}"#,
+        r#"{"ok": false, "error": "tam ad gerekli ş"}"#,
+    ] {
+        let f = fake_with(reply);
+        for args in [
+            &["skip", "ad"][..],
+            &["skip", "ad", "--reason", "neden ş"],
+            &["handover", "ad"],
+            &["handover", "--reason", "r", "ad"],
+            &["restart", "ad"],
+            &["restart", "ad", "yeni direktif ş"],
+            &[
+                "restart", "ad", "--model", "m", "--effort", "high", "--reason", "r", "--force",
+            ],
+            &["restart", "--force", "ad", "metin"],
+            &["brain", "start"],
+            &["brain", "stop"],
+            &["-s", "iso", "skip", "ad"],
+        ] {
+            check(&sb, &f, args, &format!("{args:?} {reply}"));
+        }
+    }
+}
+
+#[test]
 fn pre_send_failures_match_python() {
     let sb = Sandbox::new();
     setup(&sb);
@@ -227,6 +256,10 @@ fn delegated_forms() {
         &["shutdown", "extra"],
         &["tick", "--port", "0"],
         &["tour", "x"],
+        &["skip"],
+        &["restart", "a", "b", "--force", "c"],
+        &["restart", "a", "--model=x"],
+        &["brain", "start", "stop"],
         &["-s", "yok_boyle", "tick"],
     ] {
         let a: Vec<String> = std::iter::once("steward".to_string())
