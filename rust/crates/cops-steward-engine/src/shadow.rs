@@ -168,26 +168,13 @@ pub fn shadow_tick_prep(
         if host_status.is_some() {
             views.extend(remote::remote_views(&rows, world, &fresh, now));
         }
-        let hosts_map = world.hosts.clone();
-        // py: `_cwd_resolver`: uzak proje yerel klasör YOK; sonra filo satırı (`/api/status`), sonra instance kaydı.
+        // py: `_cwd_resolver()`: uzak proje yerel klasör YOK; sonra filo (`roster.tsv`+`models.tsv`), sonra instance kaydı.
+        // Filo anlık görüntüsü tick başına BİR kez (`callers::CwdResolver`, Python gerçek işleviyle parite). `/api/status`
+        // satırındaki `cwd` ARTIK kullanılmaz: Python çözücüsü onu da bilmez.
         let inst_idx = reader.instance_index();
-        let row_cwd: std::collections::HashMap<String, String> = rows
-            .iter()
-            .filter_map(|r| {
-                let n = r.get("name")?.as_str()?;
-                let c = r.get("cwd")?.as_str().filter(|c| !c.is_empty())?;
-                Some((n.to_string(), c.to_string()))
-            })
-            .collect();
-        let cwd_of = |name: &str| -> String {
-            if hosts_map.get(name).is_some_and(|h| !h.is_empty()) {
-                return String::new();
-            }
-            row_cwd
-                .get(name)
-                .cloned()
-                .unwrap_or_else(|| inst_idx.get(name).map(|x| x.0.clone()).unwrap_or_default())
-        };
+        let resolver = crate::callers::CwdResolver::snapshot(reader.state_root())
+            .map_err(|e| format!("cwd_resolver: {e}"))?;
+        let cwd_of = resolver.as_fn();
         if let Some(prep) = prep {
             let src_ref: &dyn Sources = &*src;
             let idle = |n: &str| src_ref.idle_confirmed(n, now);
