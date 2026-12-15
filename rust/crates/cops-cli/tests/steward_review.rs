@@ -168,8 +168,7 @@ fn review_pre_send_and_delegated() {
     );
     let f = fake_with(r#"{"ok": true}"#);
     for args in [
-        &["review", "usage"][..],
-        &["review", "window", "5"],
+        &["review", "pool", "add", "p", "x", "y"][..],
         &["review", "pool", "add"],
         &["review", "pool", "zz", "p"],
         &["review", "pool", "add", "p", "x"],
@@ -266,4 +265,175 @@ fn review_read_parity() {
     let f = Fake::new();
     f.set(|_, _| http(500, b"patladi"));
     check(&sb, &f, &[], &["status"], 1, "http 500");
+}
+
+fn put_usage(sb: &Sandbox, base: &str, rel: &str, body: &str) {
+    let p = sb.state().join(base).join("reviews").join(rel);
+    fs::create_dir_all(p.parent().unwrap()).unwrap();
+    fs::write(p, body).unwrap();
+}
+
+fn seed_local(sb: &Sandbox) {
+    setup(sb);
+    for base in ["steward", "steward/stewards/iso"] {
+        let req = |p: u32, c: u32, r: u32, t: u32, s: f64| {
+            format!(
+                r#"{{"event":"request","seconds":{s},"usage":{{"prompt_tokens":{p},"completion_tokens":{c},"reasoning_tokens":{r},"total_tokens":{t}}}}}"#
+            )
+        };
+        put_usage(
+            sb,
+            base,
+            "kitap/evren/glm-4.6/20261201_0100/20261201_0100.usage.jsonl",
+            &format!(
+                "{}\n{}\nbozuk{{\n",
+                req(1000, 200, 30, 0, 12.7),
+                req(500, 100, 0, 0, 3.2)
+            ),
+        );
+        put_usage(
+            sb,
+            base,
+            "kitap/evren/glm-4.6/20261202_0100/20261202_0100.usage.jsonl",
+            &format!("{}\n", req(70, 8, 0, 0, 1.5)),
+        );
+        put_usage(
+            sb,
+            base,
+            "uzun-proje-adi-yirmi-karakter/codex/gpt-5-uzun-model-adi-cok-uzun/x/x.usage.jsonl",
+            &format!("{}\n", req(0, 0, 0, 4242, 9.0)),
+        );
+        put_usage(
+            sb,
+            base,
+            "ş-proje/agy/gemini/y/y.usage.jsonl",
+            &format!("{}\n", req(5, 5, 5, 0, 0.4)),
+        );
+        let hist = r#"{"version": 3, "pairs": {}, "runs": [
+          {"pair": "kitap|evren/glm-4.6", "seconds": 120.9, "status": "done", "at": 1},
+          {"pair": "kitap|evren/glm-4.6", "seconds": null, "status": "done", "at": 2},
+          {"pair": "ş-proje|agy/gemini", "seconds": 33, "status": "done", "at": 3},
+          {"pair": "uzun-proje-adi-yirmi-karakter|codex/gpt-5-uzun-model-adi-cok-uzun", "seconds": 5, "at": 4},
+          {"pair": "bozuk", "seconds": 1}]}"#;
+        fs::write(sb.state().join(base).join("review_history.json"), hist).unwrap();
+    }
+}
+
+#[test]
+fn review_usage_parity() {
+    let sb = Sandbox::new();
+    seed_local(&sb);
+    for (pre, post) in [
+        (&[][..], &["usage"][..]),
+        (&[], &["usage", "--top", "1"]),
+        (&[], &["usage", "--top", "0"]),
+        (&[], &["usage", "--project", "kitap"]),
+        (&[], &["usage", "--project", "ş-proje", "--top", "2"]),
+        (&[], &["usage", "--project", "yok"]),
+        (&["-s", "iso"], &["usage"]),
+        (
+            &["-s", "iso"],
+            &["usage", "--top", "3", "--project", "kitap"],
+        ),
+    ] {
+        let mut a: Vec<String> = vec!["steward".into()];
+        a.extend(pre.iter().map(|x| (*x).to_string()));
+        a.push("review".into());
+        a.extend(post.iter().map(|x| (*x).to_string()));
+        let py = run(&sb, &py_cops(), &a, false);
+        let rs = run(&sb, &bin(), &a, false);
+        let alone = run(&sb, &bin(), &a, true);
+        let what = format!("{pre:?} {post:?}");
+        same(&py, &rs, &what);
+        same(&py, &alone, &format!("{what}: Python'suz"));
+        assert!(!py.stdout.is_empty(), "{what}");
+    }
+    // geçmiş/token yok: yalnız "token kaydı yok" satırı
+    let empty = Sandbox::new();
+    setup(&empty);
+    let a: Vec<String> = ["steward", "review", "usage"].map(String::from).to_vec();
+    same(
+        &run(&empty, &py_cops(), &a, false),
+        &run(&empty, &bin(), &a, true),
+        "boş",
+    );
+}
+
+#[test]
+fn review_usage_delegated() {
+    let sb = Sandbox::new();
+    seed_local(&sb);
+    for args in [
+        &["review", "usage", "--top", "x"][..],
+        &["review", "usage", "--top", "-3"],
+        &["review", "usage", "--top=2"],
+        &["review", "usage", "--project"],
+        &["review", "usage", "extra"],
+        &["review", "window", "1", "2"],
+        &["review", "window", "-5"],
+    ] {
+        let a: Vec<String> = std::iter::once("steward".to_string())
+            .chain(args.iter().map(|s| (*s).to_string()))
+            .collect();
+        let o = run(&sb, &bin(), &a, true);
+        assert_eq!(o.status.code(), Some(125), "{args:?}");
+    }
+}
+
+#[test]
+fn review_window_parity() {
+    // okuma
+    for sid_args in [&[][..], &["-s", "iso"]] {
+        let sb = Sandbox::new();
+        seed_local(&sb);
+        let mut a: Vec<String> = vec!["steward".into()];
+        a.extend(sid_args.iter().map(|x| (*x).to_string()));
+        a.extend(["review".into(), "window".into()]);
+        same(
+            &run(&sb, &py_cops(), &a, false),
+            &run(&sb, &bin(), &a, true),
+            "window okuma",
+        );
+    }
+    // yazma + hatalar: iki yalıtık kum havuzu, ardından settings.json baytı
+    for (pre, h) in [
+        (&[][..], "48"),
+        (&[], "1"),
+        (&[], "8760"),
+        (&[], "007"),
+        (&[], "0"),
+        (&[], "8761"),
+        (&[], "abc"),
+        (&[], "4.5"),
+        (&[], ""),
+        (&["-s", "iso"], "100"),
+        (&["-s", "iso"], "99999"),
+    ] {
+        let (spy, srs) = (Sandbox::new(), Sandbox::new());
+        seed_local(&spy);
+        seed_local(&srs);
+        let mut a: Vec<String> = vec!["steward".into()];
+        a.extend(pre.iter().map(|x| (*x).to_string()));
+        a.extend(["review".into(), "window".into(), h.into()]);
+        let py = run(&spy, &py_cops(), &a, false);
+        let rs = run(&srs, &bin(), &a, true);
+        let what = format!("{pre:?} window {h:?}");
+        same(&py, &rs, &what);
+        let read = |sb: &Sandbox| {
+            let v: serde_json::Value =
+                serde_json::from_slice(&fs::read(sb.state().join("settings.json")).unwrap())
+                    .unwrap();
+            v
+        };
+        assert_eq!(read(&spy), read(&srs), "{what}: settings.json");
+        // yazılan değeri okuyarak da doğrula
+        let mut r = vec!["steward".to_string()];
+        r.extend(pre.iter().map(|x| (*x).to_string()));
+        r.extend(["review".into(), "window".into()]);
+        same(
+            &run(&spy, &py_cops(), &r, false),
+            &run(&srs, &bin(), &r, true),
+            &format!("{what}: yeniden okuma"),
+        );
+    }
 }

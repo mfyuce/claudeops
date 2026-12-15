@@ -5,7 +5,12 @@
 //!
 //! Çıktı biçimleri Python f-dizeleriyle birebir (`str(x)`: yok = `None`). Nesne olmayan/yanlış türlü yanıt alanında Python çöker; Rust
 //! `py_str` ile basar (belgeli sapma, `steward_cmd_panelcli` ile aynı). Python'a devir: `--port` alt komuttan SONRA, `=` biçimi,
-//! kısaltma, yinelenen seçenek, `-` ile başlayan değer/konumsal, geçersiz seçenek değeri, alt komutsuz çağrı.
+//! kısaltma, yinelenen seçenek, `-` ile başlayan değer/konumsal, geçersiz seçenek değeri.
+//!
+//! YEREL alt komutlar (panele gitmez): `usage [--project P] [--top N]` (`cops_review_core::report::{usage_summary,duration_summary}`,
+//! geçmiş `ReviewStore::load_history` salt okur) ve `window [SAAT]` (okuma: `steward_config(sid).review_window_hours`; yazma
+//! `steward_cmd_config::run` ile `review_window_hours`). Okunamayan/bozuk belge, ASCII dışı rakam ve Rust'ın yazamadığı yazma
+//! Python'a devredilir.
 
 use crate::panel_api;
 use crate::steward_cmd_panelcli as pc;
@@ -56,6 +61,15 @@ pub enum Review {
         project: String,
         state: String,
     },
+    /// Yerel: dosya taraması (`--top` zaten `max(1, int(top or 20))` uygulanmış).
+    Usage {
+        project: String,
+        top: usize,
+    },
+    /// Yerel: `None` = geçerli değeri göster.
+    Window {
+        hours: Option<String>,
+    },
 }
 
 #[derive(Debug, Clone, PartialEq)]
@@ -84,6 +98,32 @@ pub fn parse(args: &[&str]) -> Option<ReviewArgs> {
                 "history" => Review::History,
                 "lenses" => Review::Lenses,
                 _ => Review::Models,
+            }
+        }
+        "usage" => {
+            let (v, _, _) = pc::scan(rest, &["--project", "--top"], &[], &[], 0)?;
+            let top = match pc::val(&v, &["--top"]) {
+                None => 20,
+                Some(t) => {
+                    // argparse `type=int`: yalnız ASCII rakam (işaret/boşluk/alt çizgi/Unicode rakam Python'a)
+                    if t.is_empty() || t.len() > 9 || !t.bytes().all(|b| b.is_ascii_digit()) {
+                        return None;
+                    }
+                    match t.parse::<usize>().ok()? {
+                        0 => 20, // `int(top or 20)`
+                        n => n,
+                    }
+                }
+            };
+            Review::Usage {
+                project: pc::val(&v, &["--project"]).unwrap_or_default(),
+                top,
+            }
+        }
+        "window" => {
+            let (_, _, pos) = pc::scan(rest, &[], &[], &[], 1)?;
+            Review::Window {
+                hours: pos.into_iter().next(),
             }
         }
         "findings" => {
@@ -218,10 +258,16 @@ fn len_of(res: &Json, k: &str) -> usize {
 pub fn run(
     a: &ReviewArgs,
     sid: &str,
+    claudeops_dir: &str,
     token_file: &Path,
     token_display: &str,
     now: f64,
 ) -> Result<(String, i32), &'static str> {
+    match &a.cmd {
+        Review::Usage { project, top } => return usage(claudeops_dir, sid, project, *top),
+        Review::Window { hours } => return window(claudeops_dir, sid, hours.as_deref(), now),
+        _ => {}
+    }
     if matches!(
         a.cmd,
         Review::Status
@@ -253,8 +299,10 @@ pub fn run(
         | Review::History
         | Review::Lenses
         | Review::Models
-        | Review::Findings { .. } => {
-            unreachable!("okuyanlar read()de")
+        | Review::Findings { .. }
+        | Review::Usage { .. }
+        | Review::Window { .. } => {
+            unreachable!("okuyanlar read()de, yerel olanlar run() başında")
         }
         Review::Pool { verb, project } => {
             let res = call(
@@ -451,6 +499,139 @@ fn run_dur(v: Option<&Json>) -> Result<String, &'static str> {
     } else {
         format!("{}dk", d / 60)
     })
+}
+
+/// Python `f"{s[:n]:<w}"` (karakter sayar).
+fn lpad(s: &str, w: usize) -> String {
+    let t: String = s.chars().take(w - 1).collect();
+    format!("{t:<w$}")
+}
+
+fn rpad(s: &str, w: usize) -> String {
+    format!("{s:>w$}")
+}
+
+/// `review usage`: yerel dosya taraması; servise gitmez.
+fn usage(
+    claudeops_dir: &str,
+    sid: &str,
+    project: &str,
+    top: usize,
+) -> Result<(String, i32), &'static str> {
+    use cops_review_core::report::{duration_summary, usage_summary};
+    use cops_review_core::{ReviewPaths, ReviewStore};
+    use cops_state::{StateDir, StateDocs};
+    let paths = ReviewPaths::for_sid(Path::new(claudeops_dir), sid).map_err(|_| "kimlik yolu")?;
+    let reviews = paths.reviews.to_string_lossy().into_owned();
+    let docs = StateDocs::new(StateDir::at(claudeops_dir)).into_read_only();
+    let store = ReviewStore::new(std::sync::Arc::new(docs), paths);
+    let rows = usage_summary(&reviews, project).map_err(|_| "usage_summary hatası")?;
+    let hist = store.load_history().map_err(|_| "geçmiş okunamadı")?;
+    let drows = duration_summary(&Json::Object(hist), project);
+    let mut out = String::new();
+    if !drows.is_empty() {
+        out.push_str(
+            "SÜRE (tüm sağlayıcılar; son koşular, süresi kayıtlı olmayanlar 'bilinmiyor')\n",
+        );
+        out.push_str(&format!(
+            "{}{}{}{}{}\n",
+            lpad("PROJE", 18),
+            lpad("HEDEF", 34),
+            rpad("KOŞU", 5),
+            rpad("SÜRE sn", 9),
+            rpad("bilinmiyor", 12)
+        ));
+        for r in drows.iter().take(top) {
+            out.push_str(&format!(
+                "{}{}{}{}{}\n",
+                lpad(&r.project, 18),
+                lpad(&r.target, 34),
+                rpad(&r.runs.to_string(), 5),
+                rpad(&(r.seconds as i64).to_string(), 9),
+                rpad(&r.unknown.to_string(), 12)
+            ));
+        }
+        out.push('\n');
+    }
+    if rows.is_empty() {
+        out.push_str("token kaydı yok (yalnız ucli koşuları --usage-log ile yazar: <ts>.usage.jsonl; agy/copilot token: bilinmiyor; codex yalnız TOPLAM)\n");
+        return Ok((out, 0));
+    }
+    out.push_str(&format!(
+        "{}{}{}{}{}{}{}{}{}\n",
+        lpad("PROJE", 18),
+        lpad("HEDEF", 34),
+        rpad("KOŞU", 5),
+        rpad("İSTEK", 7),
+        rpad("İSTEM tk", 11),
+        rpad("CEVAP tk", 10),
+        rpad("AKIL tk", 9),
+        rpad("TOPLAM tk", 11),
+        rpad("SÜRE sn", 9)
+    ));
+    for r in rows.iter().take(top) {
+        let total = if r.total_tokens != 0 {
+            r.total_tokens.to_string()
+        } else {
+            "-".to_string()
+        };
+        out.push_str(&format!(
+            "{}{}{}{}{}{}{}{}{}\n",
+            lpad(&r.project, 18),
+            lpad(&r.target, 34),
+            rpad(&r.runs.to_string(), 5),
+            rpad(&r.requests.to_string(), 7),
+            rpad(&r.prompt_tokens.to_string(), 11),
+            rpad(&r.completion_tokens.to_string(), 10),
+            rpad(&r.reasoning_tokens.to_string(), 9),
+            rpad(&total, 11),
+            rpad(&(r.seconds as i64).to_string(), 9)
+        ));
+    }
+    let runs: i64 = rows.iter().map(|r| r.runs).sum();
+    let pt: i64 = rows.iter().map(|r| r.prompt_tokens).sum();
+    let ct: i64 = rows.iter().map(|r| r.completion_tokens).sum();
+    out.push_str(&format!(
+        "toplam: {runs} koşu, {pt} istem token, {ct} cevap token\n"
+    ));
+    Ok((out, 0))
+}
+
+/// `review window [SAAT]`.
+fn window(
+    claudeops_dir: &str,
+    sid: &str,
+    hours: Option<&str>,
+    now: f64,
+) -> Result<(String, i32), &'static str> {
+    let Some(h) = hours else {
+        let docs =
+            cops_state::StateDocs::new(cops_state::StateDir::at(claudeops_dir)).into_read_only();
+        let settings = cops_ep_steward::store::settings(&docs).ok_or("settings okunamadı")?;
+        let cfg = settings.steward_config(sid).map_err(|_| "kimlik yok")?;
+        let Some(Json::Int(h)) = cfg.get("review_window_hours") else {
+            return Err("review_window_hours tam sayı değil");
+        };
+        return Ok((
+            format!(
+                "review penceresi: {h} saat ({:.1} gün); HEAD değişirse beklenmez\n",
+                *h as f64 / 24.0
+            ),
+            0,
+        ));
+    };
+    if !h.is_ascii() {
+        return Err("ASCII dışı rakam: str.isdigit() Unicode");
+    }
+    let ok = !h.is_empty()
+        && h.bytes().all(|b| b.is_ascii_digit())
+        && h.trim_start_matches('0').len() <= 4
+        && h.parse::<u32>().is_ok_and(|n| (1..=8760).contains(&n));
+    if !ok {
+        return Ok(("hata: saat 1-8760 arası bir tamsayı olmalı\n".into(), 1));
+    }
+    crate::steward_cmd_config::run(claudeops_dir, sid, "review_window_hours", Some(h), now)
+        .ok_or("config yazımı Rust'ta yapılamadı")
 }
 
 fn read(

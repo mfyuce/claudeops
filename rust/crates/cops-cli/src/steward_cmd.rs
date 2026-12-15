@@ -512,7 +512,14 @@ pub fn run_sid(
         }
         StewardArgs::Review(r) => {
             let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
-            return steward_review::run(r, sid, &token_file, &token_file.to_string_lossy(), now);
+            return steward_review::run(
+                r,
+                sid,
+                claudeops_dir,
+                &token_file,
+                &token_file.to_string_lossy(),
+                now,
+            );
         }
         StewardArgs::Up(u) => {
             let token_file = PathBuf::from(crate::pyenv::join(claudeops_dir, "web.token"));
