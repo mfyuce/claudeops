@@ -465,3 +465,26 @@ fn run_in_pty_enters_draws_quits_and_restores() {
     }
     stop.store(true, std::sync::atomic::Ordering::SeqCst);
 }
+
+#[test]
+fn route_watch_dispatches_known_forms_and_delegates_the_rest() {
+    use cops_cli::{route, Route};
+    let a = |v: &[&str]| -> Vec<OsString> { v.iter().map(OsString::from).collect() };
+    match route(&a(&["watch", "ulak:s1", "--port", "28765", "--once"])) {
+        Route::Watch(w) => {
+            assert_eq!(w.target, "ulak:s1");
+            assert_eq!(w.port, 28765);
+            assert!(w.once);
+        }
+        r => panic!("beklenen Route::Watch: {r:?}"),
+    }
+    match route(&a(&["watch", "s1"])) {
+        Route::Watch(w) => assert_eq!(w.port, DEFAULT_PORT),
+        r => panic!("{r:?}"),
+    }
+    assert!(matches!(
+        route(&a(&["watch", "--yok-boyle-bayrak", "s1"])),
+        Route::Delegate(_)
+    ));
+    assert!(matches!(route(&a(&["watch"])), Route::Delegate(_)));
+}

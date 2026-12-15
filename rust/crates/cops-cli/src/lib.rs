@@ -70,6 +70,8 @@ pub enum Route {
     ChatMirror(String),
     /// CLI-1 salt okur komutlar (docs/rust-cli-inventory.md); koşucu `main.rs`. Rust "devret" derse Python'a gider.
     Simple(Simple),
+    /// `watch ...` (CLI-3 `cops watch`; yalnız `front_cli_watch` dosyası varsa Rust koşar, yoksa `main.rs` Python'a devreder)
+    Watch(watch::cmd::WatchArgs),
     /// Python'a (neden tanı içindir)
     Delegate(&'static str),
 }
@@ -122,6 +124,10 @@ pub fn route(args: &[OsString]) -> Route {
         },
         // bash `cmd_self` yalnız $1'e bakar: fazladan argüman yok sayılır.
         Some("self") => Route::SelfCmd,
+        Some("watch") => match watch::cmd::parse_watch(&args[1..]) {
+            watch::cmd::Parsed::Watch(w) => Route::Watch(w),
+            watch::cmd::Parsed::Delegate(why) => Route::Delegate(why),
+        },
         Some("chat-mirror") => match args[1..] {
             [ref remote] if remote.to_str().is_some_and(|r| r.contains(':')) => {
                 Route::ChatMirror(remote.to_string_lossy().into_owned())
