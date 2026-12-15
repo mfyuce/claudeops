@@ -349,7 +349,7 @@ fn session_base(name: &str) -> &str {
     }
 }
 
-struct Ctx {
+pub(crate) struct Ctx {
     world: World,
     projects: Vec<String>,
     instances: Map,
@@ -379,7 +379,7 @@ impl Ctx {
     }
 
     /// `_project_for_session(name, projects, world)`: `Some(Some(proje))`, `Some(None)`, `None` = Python'a.
-    fn project_for_session(&self, name: &str) -> Option<Option<String>> {
+    pub(crate) fn project_for_session(&self, name: &str) -> Option<Option<String>> {
         let (kind, key) = self.world.resolve(name);
         if kind == Kind::Project && self.world.hosts.get(&key).is_some_and(|h| !h.is_empty()) {
             let known = self.projects.contains(&key);
@@ -412,19 +412,8 @@ impl Ctx {
     }
 }
 
-/// `_resolved_local_name(name, sid)`; `live` = `_scan()` oturum adları (sırayla). `None` = Python'a.
-pub fn resolved_local_name(
-    docs: &StateDocs,
-    sid: &str,
-    name: &str,
-    live: &[String],
-) -> Option<String> {
-    if live.iter().any(|n| n == name) {
-        return Some(name.to_string()); // `_running`: tam ad
-    }
-    if name.contains('\n') || live.iter().any(|n| n.contains('\n')) {
-        return None;
-    }
+/// `sid`in çözümleme bağlamı (`projects.json` adları + dünya + instance kayıtları); `None` = Python'a.
+pub(crate) fn build_ctx(docs: &StateDocs, sid: &str) -> Option<Ctx> {
     let sid_root = store::root(docs, sid);
     let projects: Vec<String> = match load(docs, &sid_root.join("projects.json"))? {
         Some(Json::Object(m)) => m
@@ -442,11 +431,27 @@ pub fn resolved_local_name(
         },
         _ => Map::new(),
     };
-    let cx = Ctx {
+    Some(Ctx {
         world,
         projects,
         instances,
-    };
+    })
+}
+
+/// `_resolved_local_name(name, sid)`; `live` = `_scan()` oturum adları (sırayla). `None` = Python'a.
+pub fn resolved_local_name(
+    docs: &StateDocs,
+    sid: &str,
+    name: &str,
+    live: &[String],
+) -> Option<String> {
+    if live.iter().any(|n| n == name) {
+        return Some(name.to_string()); // `_running`: tam ad
+    }
+    if name.contains('\n') || live.iter().any(|n| n.contains('\n')) {
+        return None;
+    }
+    let cx = build_ctx(docs, sid)?;
     let p = cx.project_for_session(name)?;
     let mut hits: Vec<&String> = Vec::new();
     for x in live {
@@ -503,4 +508,66 @@ pub(crate) fn name_host(docs: &StateDocs, name: &str) -> Option<String> {
         (Kind::Project, key) => w.hosts.get(&key).cloned().unwrap_or_default(),
         _ => String::new(),
     })
+}
+
+/// GET görünümlerinin (`projview`) kullandığı dünya soruları; hepsi `web_steward`in aynı adlı işlevleri.
+impl Ctx {
+    /// `world.host_of(project)`.
+    pub(crate) fn host_of(&self, project: &str) -> String {
+        self.world.hosts.get(project).cloned().unwrap_or_default()
+    }
+
+    /// `_name_host_in(name, projects, world)` = `_locate(...)[0]`: `world.host_of(key) or (p.host if p else "")`.
+    /// `project_hosts`: bu kimliğin projeleri -> normalize `host` (`load_projects`).
+    pub(crate) fn name_host_in(
+        &self,
+        name: &str,
+        project_hosts: &IndexMap<String, String>,
+    ) -> String {
+        match self.world.resolve(name) {
+            (Kind::Project, key) => {
+                let h = self.host_of(&key);
+                if !h.is_empty() {
+                    h
+                } else {
+                    project_hosts.get(&key).cloned().unwrap_or_default()
+                }
+            }
+            _ => String::new(),
+        }
+    }
+
+    /// `_running_names_for(live, projects, world, remote)`; `live` = `(oturum adı)` sırayla. `None` = Python'a.
+    pub(crate) fn running_names(
+        &self,
+        live: &[String],
+        project_hosts: &IndexMap<String, String>,
+        remote: &[String],
+    ) -> Option<std::collections::HashSet<String>> {
+        let kept: Vec<&String> = if self.world.hosts.is_empty() {
+            live.iter().collect()
+        } else {
+            live.iter()
+                .filter(|n| self.name_host_in(n, project_hosts).is_empty())
+                .collect()
+        };
+        let mut out: HashSet<String> = kept.iter().map(|n| n.to_string()).collect();
+        for n in &kept {
+            let base = session_base(n);
+            let known = self.world.owners.contains_key(base) || self.world.conflicts.contains(base);
+            if !known || !FOREIGN.contains(&self.world.session_class(n, None)) {
+                out.insert(base.to_string());
+            }
+            if let Some(p) = self.project_for_session(n)? {
+                out.insert(p);
+            }
+        }
+        for n in remote {
+            out.insert(n.clone());
+            if let Some(p) = self.project_for_session(n)? {
+                out.insert(p);
+            }
+        }
+        Some(out)
+    }
 }

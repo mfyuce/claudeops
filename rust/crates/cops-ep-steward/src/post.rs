@@ -1618,7 +1618,7 @@ pub fn discover_ids(steward_dir: &Path) -> Vec<String> {
 }
 
 /// `os.path.expanduser`: `~`/`~/..` için `HOME`; `HOME` yoksa ya da `~kullanıcı` ise `None` (Python parola veritabanına bakar).
-fn expanduser(path: &str) -> Option<String> {
+pub(crate) fn expanduser(path: &str) -> Option<String> {
     expanduser_with(path, std::env::var("HOME").ok())
 }
 
@@ -1641,7 +1641,7 @@ fn expanduser_with(path: &str, home: Option<String>) -> Option<String> {
 
 /// `load_projects` + `dataclasses.asdict(Project)`: bilinmeyen alanlar düşer, eksikler varsayılan olur, `phase`/`host`/`only_task`
 /// düzelir; anahtar sırası veri sınıfınınki. `None` = Python'un farklı yazabileceği tür (dize olmayan faz/host gibi).
-fn normalize_project(name: &str, rec: &Map) -> Option<Map> {
+pub(crate) fn normalize_project(name: &str, rec: &Map) -> Option<Map> {
     const PHASES: [&str; 5] = ["idea", "planning", "planned", "paused", "done"];
     let mut out = Map::new();
     let get = |k: &str, d: Json| rec.get(k).cloned().unwrap_or(d);
