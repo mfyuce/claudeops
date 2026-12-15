@@ -191,6 +191,10 @@ impl<'a, W: Write> Viewer<'a, W> {
         }
     }
 
+    pub fn body_override(&self) -> Option<&[String]> {
+        self.body_override.as_deref()
+    }
+
     pub fn set_body_override(&mut self, lines: Option<&[String]>) {
         if lines.map(<[String]>::to_vec) != self.body_override {
             self.body_override = lines.map(<[String]>::to_vec);
