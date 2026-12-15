@@ -265,7 +265,7 @@ fn rust_ws(port: u16, want: usize) -> Value {
     let t = WsTransport::new(port, "", "s", &conn, &tok, &clock);
     let mut items: Vec<Value> = vec![];
     let stop = std::cell::Cell::new(false);
-    let res = t.run(&|| stop.get(), 0.2, &mut |f| {
+    let res = t.run(&|| stop.get(), &|| 0.2, &mut |f| {
         items.push(f.unwrap_or(Value::Null));
         if items.len() >= want {
             stop.set(true);

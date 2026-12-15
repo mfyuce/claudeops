@@ -21,7 +21,7 @@ pub struct TransportError {
 }
 
 impl TransportError {
-    fn new(detail: impl Into<String>, auth: bool) -> Self {
+    pub fn new(detail: impl Into<String>, auth: bool) -> Self {
         Self {
             detail: detail.into(),
             auth,
@@ -184,7 +184,7 @@ impl<'a> WsTransport<'a> {
     pub fn run(
         &self,
         stop: &dyn Fn() -> bool,
-        tick: f64,
+        tick: &dyn Fn() -> f64,
         on_item: &mut dyn FnMut(Option<Value>),
     ) -> Result<(), TransportError> {
         let tok = (self.token)()?;
@@ -195,7 +195,7 @@ impl<'a> WsTransport<'a> {
         let mut last_rx = (self.clock)();
         let res = (|| {
             while !stop() {
-                match conn.recv(tick) {
+                match conn.recv(tick()) {
                     Recv::Timeout => {
                         if (self.clock)() - last_rx > WS_SILENCE_SECONDS {
                             return Err(TransportError::new(
@@ -283,7 +283,7 @@ impl<'a> RestTransport<'a> {
     pub fn run(
         &self,
         stop: &dyn Fn() -> bool,
-        tick: f64,
+        tick: &dyn Fn() -> f64,
         on_item: &mut dyn FnMut(Option<Value>),
     ) -> Result<(), TransportError> {
         while !stop() {
@@ -296,7 +296,7 @@ impl<'a> RestTransport<'a> {
             };
             on_item(Some(frame));
             while !stop() && (self.clock)() - started < interval {
-                (self.sleep)(tick);
+                (self.sleep)(tick());
                 on_item(None);
             }
         }

@@ -153,6 +153,8 @@ pub struct Viewer<'a, W: Write> {
     resized_for: Option<(i64, i64)>,
     pub follow: Option<Follow>,
     pub overlay: Option<Overlay>,
+    /// Çağıranın o çizim için hesapladığı çubuk (denetleyici `bar` görüntüleyiciyi ödünç aldığından kapanış olamaz).
+    pub overlay_text: Option<(String, String)>,
     body_override: Option<Vec<String>>,
 }
 
@@ -187,6 +189,7 @@ impl<'a, W: Write> Viewer<'a, W> {
             resized_for: None,
             follow: None,
             overlay: None,
+            overlay_text: None,
             body_override: None,
         }
     }
@@ -385,6 +388,10 @@ impl<'a, W: Write> Viewer<'a, W> {
                 text = t;
                 style = s;
             }
+        }
+        if let Some((t, s)) = self.overlay_text.clone() {
+            text = t;
+            style = s;
         }
         let key = (text.clone(), style.clone(), cols, rows);
         if self.status_key.as_ref() != Some(&key) {
