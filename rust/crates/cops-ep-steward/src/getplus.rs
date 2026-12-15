@@ -1,8 +1,8 @@
-//! G7 dilim 45: dış dünya kapılı (`GetPorts`) `GET /api/steward/*` uçları ve `StewardHook` desenindeki rota kancası
+//! G7 dilim 45 (+48 `review/lessons`): dış dünya kapılı (`GetPorts`) `GET /api/steward/*` uçları ve `StewardHook` desenindeki rota kancası
 //! (`StewardPlusHook`). KAYITLI DEĞİL: copsd'ye bağlama rs-stew.md B11 (gerçek `GetPorts` + anahtar). `Endpoint` (salt dosya
 //! uçları) ve bu küme AYNI yol kümesine bakmaz; çakışma yoktur.
 use crate::getports::GetPorts;
-use crate::{fileview, projview, svcjobs};
+use crate::{fileview, lessons, projview, svcjobs};
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
 use cops_state::{Json, StateDocs};
@@ -21,10 +21,12 @@ pub enum PlusEndpoint {
     File,
     Context,
     Cards,
+    /// `review/lessons` (dilim 48).
+    Lessons,
 }
 
 impl PlusEndpoint {
-    pub const ALL: [PlusEndpoint; 9] = [
+    pub const ALL: [PlusEndpoint; 10] = [
         PlusEndpoint::State,
         PlusEndpoint::List,
         PlusEndpoint::Projects,
@@ -34,6 +36,7 @@ impl PlusEndpoint {
         PlusEndpoint::File,
         PlusEndpoint::Context,
         PlusEndpoint::Cards,
+        PlusEndpoint::Lessons,
     ];
 
     pub fn path(self) -> &'static str {
@@ -47,6 +50,7 @@ impl PlusEndpoint {
             PlusEndpoint::File => "/api/steward/file",
             PlusEndpoint::Context => "/api/steward/context",
             PlusEndpoint::Cards => "/api/steward/cards",
+            PlusEndpoint::Lessons => "/api/steward/review/lessons",
         }
     }
 
@@ -62,6 +66,7 @@ impl PlusEndpoint {
             PlusEndpoint::File => fileview::file(docs, ports, raw_query),
             PlusEndpoint::Context => fileview::context(docs, ports, raw_query),
             PlusEndpoint::Cards => projview::cards(docs, ports, raw_query),
+            PlusEndpoint::Lessons => lessons::review_lessons(docs, ports, raw_query),
         }
     }
 }

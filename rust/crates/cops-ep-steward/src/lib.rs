@@ -7,11 +7,14 @@
 //!
 //! Kimlik: `RouteTable::get` (vekil). Çok kullanıcıda (`multi_user`) hiçbir istek üstlenilmez; uzak `host` ve imzalı kimlik
 //! iletimi (`X-Cops-Fwd*`) taşıyan istek de Python'a.
+pub mod ctlhook;
+pub mod ctlports;
 pub mod digests;
 pub mod exportio;
 pub mod fileview;
 pub mod getplus;
 pub mod getports;
+pub mod lessons;
 pub mod lists;
 pub mod log;
 pub mod logwrite;

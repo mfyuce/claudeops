@@ -14,7 +14,7 @@ const JOBS_LIST_MAX: usize = 100;
 const DEFAULT_SERVICE: &str = "varaka";
 
 /// `sj.load_services()`: ad -> kayıt, ADA GÖRE sıralı (Python yalnız `sorted(...)` ile kullanır).
-fn load_services(docs: &StateDocs) -> Option<IndexMap<String, Map>> {
+pub(crate) fn load_services(docs: &StateDocs) -> Option<IndexMap<String, Map>> {
     let raw = store::load(docs, &docs.dir().join("steward").join("services.json"))?;
     if raw.as_ref().is_some_and(unsafe_number) {
         return None;
@@ -91,7 +91,7 @@ fn token_file_warning(path: &str) -> String {
 }
 
 /// `sj.default_service()`.
-fn default_service(svcs: &IndexMap<String, Map>) -> String {
+pub(crate) fn default_service(svcs: &IndexMap<String, Map>) -> String {
     if svcs.contains_key(DEFAULT_SERVICE) {
         DEFAULT_SERVICE.to_string()
     } else if svcs.len() == 1 {

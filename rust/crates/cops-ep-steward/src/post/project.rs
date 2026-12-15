@@ -226,7 +226,7 @@ impl Cx<'_> {
     }
 
     /// `load_projects(sid)` + `asdict`: geçerli adlı nesne kayıtları, dosya sırasıyla, `Project`e göre normalleşmiş.
-    fn projects_norm(&self) -> Option<Map> {
+    pub(super) fn projects_norm(&self) -> Option<Map> {
         let mut out = Map::new();
         if let Some(Json::Object(cur)) = self.load(&self.file("projects.json"))? {
             for (n, rec) in &cur {
