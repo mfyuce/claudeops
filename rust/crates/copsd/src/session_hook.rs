@@ -21,24 +21,20 @@
 //! açılmamalı); new-chat ad kilidi süreç içi (Python `_NEW_CHAT_NAME_LOCK` gibi; iki süreç aynı gün aynı öneki üretirse yarış).
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
-use cops_ep_session::real_host::{Hooks as HostHooks, ProcfsScan, RealHost, Spawner};
 use cops_ep_session::{
-    Asked, Call, Ctx, DiagEnv, Host, Proc, ResumeEnv, Resumed, SaveEnv, Saved, SavedAt,
+    Asked, Ctx, DiagEnv, Host, Proc, ResumeEnv, Resumed, SaveEnv, Saved, SavedAt,
 };
-use cops_providers::hooks::Hooks as SpawnHooks;
 use cops_providers::real::docs::StateDocStore;
-use cops_providers::real::launch::SystemClock;
-use cops_providers::real::probe::RealProbe;
 use cops_providers::real::runtime::{RuntimeParts, SpawnRuntime};
-use cops_providers::real::scan::{scan_config, ProcScan};
-use cops_providers::real::tmux::CopsTmux;
-use cops_providers::spawn_exec::{
-    spawn_session, Launcher, SpawnDeps, SpawnFailure, StartRequest, Started,
-};
-use cops_providers::{Cli, Live, Providers, Settings as ProviderSettings};
+use cops_providers::real::scan::scan_config;
+use cops_providers::Live;
 use cops_proxy::gate::{BodyError, RouteEvent, RouteHook, RouteRequest, RouteResponse, WakeSink};
+#[cfg(test)]
+use cops_session_svc::{agent_related, has_cli_opts, local_today, stripped};
+use cops_session_svc::{is_true, Kind, SessionSvc};
+pub use cops_session_svc::{ADOPT_PATH, NEW_CHAT_PATH, START_PATH, STOP_PATH};
 use cops_state::{pycompat, Json, StateDir, StateDocs};
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
@@ -55,32 +51,8 @@ pub const SAVE_PATH: &str = "/api/snapshot/save";
 /// Durum dizininde bu dosya varsa `POST /api/diag/ask` (W76) Rust'ta ([`DiagAskHook`]).
 pub const DIAG_ASK_ACTIVATION_FILE: &str = "front_diag_ask";
 pub const DIAG_ASK_PATH: &str = "/api/diag/ask";
-pub const START_PATH: &str = "/api/start";
-pub const NEW_CHAT_PATH: &str = "/api/new-chat";
-pub const ADOPT_PATH: &str = "/api/adopt";
-pub const STOP_PATH: &str = "/api/stop";
 /// web.py `MAX_JSON_BODY_BYTES`.
 pub const MAX_JSON_BODY_BYTES: usize = 2 * 1024 * 1024;
-
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Kind {
-    Start,
-    NewChat,
-    Adopt,
-    Stop,
-}
-
-impl Kind {
-    fn of(path: &str) -> Option<Kind> {
-        Some(match path {
-            START_PATH => Kind::Start,
-            NEW_CHAT_PATH => Kind::NewChat,
-            ADOPT_PATH => Kind::Adopt,
-            STOP_PATH => Kind::Stop,
-            _ => return None,
-        })
-    }
-}
 
 pub struct SessionHook {
     inner: Arc<Inner>,
@@ -95,20 +67,18 @@ pub struct SessionHook {
 }
 
 struct Inner {
-    /// Süreç başına TEK spawn çalışma zamanı (maliyet defteri, model önbellekleri, tanı günlüğü).
-    rt: SpawnRuntime,
-    /// YAZILABİLİR durum belgeleri (`RouteCtx::state` salt okumadır).
-    docs: Arc<StateDocs>,
-    /// Oturumların açıldığı tmux soketi (canlı `-L cops`; `--tmux-socket` yalnız yalıtılmış deneme).
-    tmux: cops_tmux::Tmux,
-    state_dir: PathBuf,
+    /// Ortak oturum çekirdeği (`cops-session-svc`): spawn çalışma zamanı, durum belgeleri, tmux, ad kilidi, K14 MCP fabrikası.
+    svc: SessionSvc,
     wake: Arc<dyn WakeSink>,
-    /// `_NEW_CHAT_NAME_LOCK`: ad üretimi + kayıt.
-    new_chat: Mutex<()>,
-    /// K14 oturum MCP fabrikası (enterprise `notes`); her açılışta çağrılır.
-    session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
     /// Süreç açılış anı (`/api/diag/ask` istemindeki "web sunucu uptime"; Python `_WEB_PROC_START_MONO`).
     started: std::time::Instant,
+}
+
+impl std::ops::Deref for Inner {
+    type Target = SessionSvc;
+    fn deref(&self) -> &SessionSvc {
+        &self.svc
+    }
 }
 
 /// C5b etkin mi: etkinleştirme dosyası var VE eklenti MCP'si Rust'ta kurulabiliyor (`block` = kurulamama nedeni).
@@ -208,13 +178,15 @@ impl SessionHook {
         let rt = SpawnRuntime::build(parts);
         Some(SessionHook {
             inner: Arc::new(Inner {
-                rt,
-                docs,
-                tmux: ctx.tmux.clone(),
-                state_dir: ctx.state_dir.clone(),
+                svc: SessionSvc {
+                    rt,
+                    docs,
+                    tmux: ctx.tmux.clone(),
+                    state_dir: ctx.state_dir.clone(),
+                    new_chat: Mutex::new(()),
+                    session_mcp: ctx.session_mcp.clone(),
+                },
                 wake: ctx.wake.clone(),
-                new_chat: Mutex::new(()),
-                session_mcp: ctx.session_mcp.clone(),
                 started: std::time::Instant::now(),
             }),
             open,
@@ -289,386 +261,6 @@ fn local_host(body: &Json) -> bool {
     };
     let h = pycompat::strip(&h);
     h.is_empty() || h == "local"
-}
-
-/// `data.get(k) is True`.
-fn is_true(body: &Json, k: &str) -> bool {
-    matches!(body.get(k), Some(Json::Bool(true)))
-}
-
-/// `str(data.get(k, "")).strip()`.
-fn stripped(body: &Json, k: &str) -> String {
-    let v = match body.get(k) {
-        None => String::new(),
-        Some(Json::Str(s)) => s.clone(),
-        Some(v) => pycompat::repr(v), // Python `str()` = `repr()` dizgi dışı JSON değerlerinde
-    };
-    pycompat::strip(&v).to_string()
-}
-
-/// `cli_opts if isinstance(cli_opts, dict) else None` ve `if cli_opts:`: dolu nesne mi.
-fn has_cli_opts(body: &Json) -> bool {
-    matches!(body.get("cli_opts"), Some(Json::Object(m)) if !m.is_empty())
-}
-
-/// Gövdenin yalnız `keys` alanları (Python dispatch'in ilettiği), `rename` ile yeniden adlandırılmış.
-fn pick(body: &Json, keys: &[(&str, &str)]) -> Json {
-    let mut m = cops_state::Map::new();
-    for (from, to) in keys {
-        if let Some(v) = body.get(from) {
-            m.insert((*to).to_string(), v.clone());
-        }
-    }
-    Json::Object(m)
-}
-
-fn err(lang: &str, key: &str, args: &[(&str, &str)]) -> Json {
-    cops_ep_registry::err::err(lang, key, args).unwrap_or_else(|e| {
-        let mut m = cops_state::Map::new();
-        m.insert("ok".into(), Json::Bool(false));
-        m.insert("error".into(), Json::from(format!("{e:?}")));
-        Json::Object(m)
-    })
-}
-
-/// ucli alt ajan ilişkisi (Python `web_agents.parent_closed` iş yapar mı): çocuk adı (`<üst>_aj<n>`), token dosyası,
-/// `ucli_agents.json`da üst kaydı ya da bu üste ait çocuk. Belge okunamazsa/bozuksa `true` (kapalı yön: Python'a bırak).
-pub fn agent_related(state_dir: &Path, name: &str) -> bool {
-    if let Some((parent, n)) = name.rsplit_once("_aj") {
-        let digits = !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()) && !n.starts_with('0');
-        if !parent.is_empty() && digits {
-            return true;
-        }
-    }
-    if !name.is_empty()
-        && !name.contains('/')
-        && std::fs::symlink_metadata(state_dir.join("ucli_agent_tokens").join(name)).is_ok()
-    {
-        return true;
-    }
-    let text = match std::fs::read_to_string(state_dir.join("ucli_agents.json")) {
-        Ok(t) => t,
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return false,
-        Err(_) => return true,
-    };
-    let Ok(doc) = serde_json::from_str::<serde_json::Value>(&text) else {
-        return true;
-    };
-    if doc
-        .get("parents")
-        .and_then(|p| p.as_object())
-        .is_some_and(|p| p.contains_key(name))
-    {
-        return true;
-    }
-    doc.get("children")
-        .and_then(|c| c.as_object())
-        .is_some_and(|c| {
-            c.values()
-                .any(|r| r.get("parent").and_then(|p| p.as_str()) == Some(name))
-        })
-}
-
-/// Yerel takvim günü `%Y%m%d` (`time.strftime`); okunamazsa boş (new-chat adı yine benzersizleştirilir).
-fn local_today() -> String {
-    let now = std::time::SystemTime::now()
-        .duration_since(std::time::UNIX_EPOCH)
-        .map_or(0, |d| d.as_secs());
-    let Ok(secs) = libc::time_t::try_from(now) else {
-        return String::new();
-    };
-    // SAFETY: `tm` yalnız tam sayı/işaretçi alanlıdır, sıfır geçerli başlangıç; `localtime_r` yeniden girilebilir ve iki
-    // işaretçi de bu çağrıya özel.
-    let mut tm: libc::tm = unsafe { std::mem::zeroed() };
-    if unsafe { libc::localtime_r(&secs, &mut tm) }.is_null() {
-        return String::new();
-    }
-    format!(
-        "{:04}{:02}{:02}",
-        i64::from(tm.tm_year) + 1900,
-        tm.tm_mon + 1,
-        tm.tm_mday
-    )
-}
-
-/// Gerçek [`Spawner`]: `SpawnDeps` açılış anında, istenen cli'nin kataloğuyla kurulur (Python `get_provider(cli)`).
-struct RtSpawner<'a> {
-    rt: &'a SpawnRuntime,
-    settings: &'a ProviderSettings,
-    probe: &'a RealProbe,
-    launcher: Launcher,
-    session_mcp: Option<&'a cops_providers::hooks::SessionMcpFactory>,
-}
-
-impl Spawner for RtSpawner<'_> {
-    fn spawn(&self, req: &StartRequest) -> Result<Started, SpawnFailure> {
-        let paths = self.rt.paths();
-        let cli = Cli::parse(&req.cli);
-        let catalog = self
-            .rt
-            .models
-            .catalog(cli, self.settings, paths, self.probe);
-        let providers = Providers {
-            settings: self.settings,
-            catalog: &catalog,
-            paths,
-            probe: self.probe,
-        };
-        let live = Live {
-            settings: self.settings,
-            paths,
-            probe: self.probe,
-            clock: self.rt.clock(),
-        };
-        let agy = self.rt.agy_sids();
-        let scan = ProcScan::new(scan_config(paths), &agy, &self.rt.diag);
-        // OSS: spawn kancası yok (çok kullanıcı kipinde bu uç kaydedilmez). K14 oturum MCP'si: enterprise fabrikası (copsd-ent),
-        // eklenti yoksa boş (Python `attach_mcp_to_sessions` hiç çağrılmamış gibi).
-        let hooks = SpawnHooks {
-            repo_dir: paths.repo_dir.clone(),
-            session_mcp: self.session_mcp.map(|f| f.entries()).unwrap_or_default(),
-            ..SpawnHooks::default()
-        };
-        let deps = SpawnDeps {
-            providers: &providers,
-            resume: &live,
-            scan: &scan,
-            hooks: &hooks,
-            cost: &*self.rt.ledger,
-        };
-        spawn_session(&deps, &self.launcher, req)
-    }
-}
-
-/// İşleyici sonucu: `None` = Python'a bırak (HİÇBİR yan etki yapılmadı).
-type Outcome = Option<(u16, Json)>;
-
-impl Inner {
-    fn settings(&self) -> ProviderSettings {
-        ProviderSettings::from_json(
-            &std::fs::read_to_string(self.rt.paths().settings_json()).unwrap_or_default(),
-        )
-    }
-
-    fn run(&self, kind: Kind, body: &Json) -> Outcome {
-        let lang = if body.get("lang").and_then(Json::as_str) == Some("en") {
-            "en"
-        } else {
-            "tr"
-        };
-        // Python dispatch'in ön denetimleri (gövde ayrıştıktan sonra, işleyiciden önce).
-        match kind {
-            Kind::NewChat if stripped(body, "base").is_empty() => {
-                return Some((400, err(lang, "base_required", &[])))
-            }
-            Kind::Start | Kind::Adopt | Kind::Stop if stripped(body, "name").is_empty() => {
-                return Some((400, err(lang, "name_required", &[])))
-            }
-            _ => {}
-        }
-        if kind == Kind::Stop && !is_true(body, "force") && !is_true(body, "exact") {
-            return None; // `human_stop_with_ho` (değnekçi devir kuralı) Python'da
-        }
-        if kind != Kind::Stop && has_cli_opts(body) {
-            return None; // `validate_cli_opts` Rust'ta yok
-        }
-
-        let mut reply: Option<Option<Json>> = None;
-        self.with_ctx(lang, &mut |ctx, host| {
-            reply = Some(self.dispatch(kind, body, lang, ctx, host));
-        });
-        reply.flatten().map(|r| (200, r))
-    }
-
-    /// Gerçek yan etkiler (`RealHost`) ve planlayıcı bağlamı ([`Ctx`]) TAZE taramayla kurulur, `f` çağrılır. Her çağrıda yeniden
-    /// kurulur (Python `_start`/`_stop` de her çağrıda taze `find_sessions`/`_fleet_status` yapar); `/api/snapshot/resume` her
-    /// oturum için bir kez çağırır.
-    fn with_ctx(&self, lang: &str, f: &mut dyn FnMut(&Ctx, &RealHost)) {
-        let settings = self.settings();
-        let probe = self.rt.probe();
-        let paths = self.rt.paths();
-        let tmux = Arc::new(CopsTmux::new(
-            self.tmux.clone(),
-            &paths.repo_dir,
-            self.rt.env().clone(),
-        ));
-        let launcher = self.rt.launcher(tmux);
-        let display = launcher.detect_display();
-        let scan_cfg = scan_config(paths);
-        let host = RealHost::new(
-            self.tmux.clone(),
-            scan_cfg.clone(),
-            Box::new(RtSpawner {
-                rt: &self.rt,
-                settings: &settings,
-                probe: &probe,
-                launcher,
-                session_mcp: self.session_mcp.as_ref(),
-            }),
-            Box::new(ProcfsScan(scan_cfg)),
-            Box::new(SystemClock),
-            &self.docs,
-        )
-        .with_diag(&self.rt.diag)
-        .with_hooks(HostHooks {
-            // ilişki önceden süzüldü (`agent_related`): Python `parent_closed` bu oturumda no-op'tur
-            parent_closed: Some(Box::new(|_| {})),
-            ..HostHooks::with_ledger(self.rt.ledger.clone())
-        });
-
-        let prov = |cli: &str, f: &dyn Fn(&Providers, Cli) -> String| {
-            let c = Cli::parse(cli);
-            let catalog = self.rt.models.catalog(c, &settings, paths, &probe);
-            f(
-                &Providers {
-                    settings: &settings,
-                    catalog: &catalog,
-                    paths,
-                    probe: &probe,
-                },
-                c,
-            )
-        };
-        let default_model = |cli: &str| prov(cli, &|p, c| p.default_model_for(c));
-        let default_effort = |cli: &str| prov(cli, &|p, c| p.default_effort_for(c));
-        let resolved_model =
-            |cli: &str, stored: &str| prov(cli, &|p, c| p.resolved_model_for(c, stored));
-        let first_mode = |cli: &str| {
-            Cli::parse(cli)
-                .permission_modes()
-                .first()
-                .map_or_else(String::new, |m| (*m).to_string())
-        };
-        // Yalnız handover/compact planlayıcılarının alanları: bu uçlar BAĞLANMADI, değerleri hiç okunmaz.
-        let no_bool = |_: &str| false;
-        let running = host.scan();
-        let today = local_today();
-        let ctx = Ctx {
-            docs: &self.docs,
-            lang,
-            running: &running,
-            display: &display,
-            default_model: &default_model,
-            default_effort: &default_effort,
-            resolved_model: &resolved_model,
-            today: &today,
-            tmux_backed: &|_| false,
-            has_conversation: &no_bool,
-            open_dialog: &|_| String::new(),
-            compact_command: &|_| None,
-            has_jsonl: &|_, _| false,
-            first_permission_mode: &first_mode,
-            prepare_input: &|_, t| t.to_string(),
-            handover_message: &|_| String::new(),
-        };
-        f(&ctx, &host);
-    }
-
-    /// Uç gövdesi: `None` = Python'a bırak (yan etki yapılmadı).
-    fn dispatch(
-        &self,
-        kind: Kind,
-        body: &Json,
-        lang: &str,
-        ctx: &Ctx,
-        host: &RealHost,
-    ) -> Option<Json> {
-        let reply = match kind {
-            Kind::Start => {
-                // Python dispatch `hidden` iletmez (her zaman False); diğerleri `str(...)`.
-                let b = pick(
-                    body,
-                    &[
-                        ("name", "name"),
-                        ("model", "model"),
-                        ("permission_mode", "permission_mode"),
-                        ("effort", "effort"),
-                        ("fresh", "fresh"),
-                        ("cli", "cli"),
-                        ("lang", "lang"),
-                    ],
-                );
-                cops_ep_session::start_session(ctx, host, lang, &b)?
-            }
-            Kind::NewChat => {
-                let mut b = pick(
-                    body,
-                    &[
-                        ("model", "model"),
-                        ("permission_mode", "permission_mode"),
-                        ("effort", "effort"),
-                        ("cli", "cli"),
-                        ("lang", "lang"),
-                    ],
-                );
-                if let Json::Object(m) = &mut b {
-                    m.insert("name".into(), Json::from(stripped(body, "base")));
-                }
-                let plan = {
-                    let _g = self.new_chat.lock().unwrap_or_else(|e| e.into_inner());
-                    if cops_ep_session::new_chat_cli(ctx, &b).as_deref() == Some("ucli") {
-                        return None;
-                    }
-                    cops_ep_session::plan_new_chat(ctx, &b)
-                };
-                if plan.calls.is_empty() {
-                    plan.reply
-                } else {
-                    cops_ep_session::apply_reopen(host, lang, &plan, false).reply
-                }
-            }
-            Kind::Adopt => {
-                let old = stripped(body, "name");
-                let mut b = pick(
-                    body,
-                    &[
-                        ("new_name", "new_name"),
-                        ("model", "model"),
-                        ("permission_mode", "permission_mode"),
-                        ("effort", "effort"),
-                        ("lang", "lang"),
-                    ],
-                );
-                if let Json::Object(m) = &mut b {
-                    m.insert("old_name".into(), Json::from(old.clone()));
-                }
-                if cops_ep_session::adopt_cli(ctx, &b).as_deref() == Some("ucli") {
-                    return None;
-                }
-                let plan = cops_ep_session::plan_adopt(ctx, &b);
-                if plan.calls.is_empty() {
-                    plan.reply
-                } else {
-                    cops_ep_session::apply_adopt(host, lang, &plan, &old).reply
-                }
-            }
-            Kind::Stop => {
-                let name = stripped(body, "name");
-                let exact = is_true(body, "exact");
-                let mut b = pick(body, &[("lang", "lang")]);
-                if let Json::Object(m) = &mut b {
-                    m.insert("name".into(), Json::from(name.clone()));
-                    m.insert("exact".into(), Json::Bool(exact));
-                }
-                let plan = cops_ep_session::plan_stop(ctx, &b);
-                let related = std::iter::once(name.as_str())
-                    .chain(plan.calls.iter().filter_map(|c| match c {
-                        Call::Kill { name, .. } => Some(name.as_str()),
-                        _ => None,
-                    }))
-                    .any(|n| agent_related(&self.state_dir, n));
-                if related {
-                    return None;
-                }
-                if plan.calls.is_empty() {
-                    plan.reply
-                } else {
-                    cops_ep_session::apply_stop(host, lang, &plan, &name, exact).reply
-                }
-            }
-        };
-        Some(reply)
-    }
 }
 
 /// Python `do_POST` gövde ayrıştırması: `Err(Some(yanıt))` = 400 (Python'un verdiği gövde), `Err(None)` = Python'a bırak.

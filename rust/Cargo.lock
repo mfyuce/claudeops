@@ -763,6 +763,19 @@ dependencies = [
 ]
 
 [[package]]
+name = "cops-session-svc"
+version = "0.1.0"
+dependencies = [
+ "cops-ep-registry",
+ "cops-ep-session",
+ "cops-providers",
+ "cops-state",
+ "cops-tmux",
+ "libc",
+ "serde_json",
+]
+
+[[package]]
 name = "cops-state"
 version = "0.1.0"
 dependencies = [
@@ -858,6 +871,7 @@ dependencies = [
  "cops-providers",
  "cops-proxy",
  "cops-review-run",
+ "cops-session-svc",
  "cops-state",
  "cops-tmux",
  "libc",
