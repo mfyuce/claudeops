@@ -125,3 +125,8 @@ Bilinçli sınırlar: `status` beklenen şekilde değilse (`sessions` dizi deği
   Python oracle çağrısı başına süreç açmak yavaş (~0,2 sn): vakaları TEK süreçte toplu çalıştır (`cases` listesi); iş parçacıklı parite testinde bekleme için `wait_calls`/`wait_idle` kancaları kullan, `sleep` ile tahmin etme, 3 ardışık koşuyla kararlılığı doğrula;
   `serde_json` ondalık/tamsayı ayrımı (`45` vs `45.0`) JSON karşılaştırmasını bozar: sahte kapıda tamsayı sabitleri `as i64` yaz; clippy workspace'te `unwrap`/`expect` YASAK (regex yerine elle denetim); mutasyon eşdeğer çıkabilir: sınır değeri senaryosu ekle;
   CLAUDE.md/TODO.md worktree'de ana checkout symlink'i: gerçek yoldan düzenle, `-prv`ye yalnız açık yolla add.
+
+## Dilim 10: `Keys` (ham tty) `rs/tmux`
+- `watch/tty.rs`: `Keys::enter(fd)` (cbreak: ECHO/ICANON kapalı, VMIN=1/VTIME=0, TCSAFLUSH; TTY değilse etkisiz), `set_passthrough(bool)` (ICRNL/INLCR/IGNCR/IXON/IXOFF + ISIG/IEXTEN kapalı, TCSADRAIN), `poll()` (poll+read 64, artımlı UTF-8, geçersiz bayt düşer, yarım karakter bekler), `Drop` = özgün nitelikleri geri koyar.
+- Parite: `tests/watch_tty_parity.rs` + `py_watch_tty_oracle.py` (GERÇEK `watch.Keys`, gerçek pty; iflag/lflag/VMIN/VTIME, geri yükleme tam eşitliği, UTF-8 bölünmesi, geçersiz bayt). Mutasyon (passthrough'ta ISIG'i açık bırakmak) iki testi kırdı. Bağ YOK (copsdev).
+- **Sıradaki:** (2) gerçek dış kapılar `WsConnect`/`HttpGet`/`HttpPost` (`cops_proxy::upstream_guard`), (3) `watch_loop`/`run`/`run_once`/`register`/`quiet_terminal`, (4) `Route::Watch` + anahtar KAPALI = copsdev kapısı.
