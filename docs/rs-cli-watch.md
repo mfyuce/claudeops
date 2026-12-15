@@ -69,6 +69,15 @@ GERÇEK `WsConnect` (tungstenite, `Authorization: Bearer`, `open_timeout` 20 sn,
 Parite `tests/watch_context_parity.rs` (+ `py_watch_context_oracle.py`): Python GERÇEK işlev/sınıf; ~350 facts vektörü + 6 istemci senaryosu (URL/Bearer/zaman aşımı günlüğü dahil).
 Mutasyon: bayat eşiği `>`→`>=` testi kırdı. Sınır: belirteç tamsayıları i64/u64 aralığında. Gerçek `HttpGet` hâlâ yok (dilim 6'daki WS/REST ile ortak, madde 6).
 
+## Dilim 7 (16 Ara): `InputController` kip makinesi (`watch/input.rs`)
+Sekiz kip (normal/yazı/kısa tuş/ham onay/ham/geçmiş/eylem/onay), geçmiş önbelleği + numaralama hizalama (`sync_ref`/`merge`/`history_tick`), durum çubuğu
+(`bar`), ham geçiş kilidi/geri sayım, eylem tablosu `ACTIONS`. Dış dünya trait'leri: `Sender`, `History`, `Actions`, `Keys` (gerçek HTTP/tty/`window_actions`
+YAZILMADI); görüntüleyici her çağrıda parametre (`handle(&mut Viewer, chunk)`, `bar(&Viewer, cols)`); `host/session` denetleyicide (Rust `Viewer`inde yok).
+Parite `tests/watch_input_parity.rs` (+ `py_watch_input_oracle.py`): Python GERÇEK `InputController` sahte gönderici/geçmiş/eylem/tty ile; ~20 senaryo
+(yazı satırı, kısa tuş, ham geçiş 8000 karakter parçalama, eylem menüsü/onay/meşgul, geçmiş girişi/çıkışı/büyüme/küçülme/hata/bool-ondalık alanlar), HER adımda
+dönüş, kip, tampon, çubuk, gövde geçersiz kılma, popup gizleme, sahte çağrı günlüğü. Mutasyon: ham kilit `>=`, küçülme süresi `>`, kip zaman aşımı `>=` testi kırdı.
+Python ince noktası: `_geometry` bool'u DIŞLAR, `_merge` `end`/`start`ta bool'u int sayar (ikisi de taklit edildi). `view.rs`e yalnız `body_override()` okuyucusu eklendi.
+
 ## DEVİR NOTU (rstmux, 16 Ara 2026, rs/tmux)
 - **Biten (iki remote'ta, anahtar/bağ YOK, Python kehanetli parite):** dilim 1 `cefc252f` (SizeFollower, `screen_locked`, `graph_status`,
   `focus_window`), 2 `2843d1a7` (saf metin/çerçeve), 3 `93953f1f` (KeyParser, girdi yardımcıları), 4 `7a983400` (Screen, Viewer), 5 (bu commit; taşıyıcı mantığı).
@@ -76,7 +85,7 @@ Mutasyon: bayat eşiği `>`→`>=` testi kırdı. Sınır: belirteç tamsayılar
 - **Yarım kalan: YOK.** Çalışma ağacı temiz; derleme hedefi silindi; alt ajan/arka plan işi yok.
 - **Sıradaki (cops-rs watch kalanı, bağımsızdan bağımlıya):** (1) `Keys` (ham tty/termios, `set_passthrough`; paritesi tty ister, pty ile) ;
   (2) `InputSender`, `HistoryClient`, `ActionRunner` (iş parçacıklı HTTP istemcileri; `window_actions` Python modülüne bağlı: `ACTIONS/BY_ID/run_action/PanelClient`, önce onu incele);
-  (3) `InputController` (kip makinesi, ~500 satır: normal/yazı/kısa tuş/ham/geçmiş/eylem; saf mantık, Viewer + sahte gönderici ile parite);
+  (3) BİTTİ (dilim 7);
   (4) BİTTİ (dilim 6); (5) `watch_loop`, `run`, `run_once`, argparse kaydı (`register`), `quiet_terminal`;
   (6) gerçek `WsConnect`/`HttpGet`; (7) `Route::Watch` + anahtar/varsayılan KAPALI (route eklemek copsdev kapısı).
 - **Tuzaklar:** `CARGO_TARGET_DIR=~/.cargo-target/rs-tmux CARGO_BUILD_JOBS=4 CARGO_INCREMENTAL=0 CARGO_PROFILE_DEV_DEBUG=0`, bitince `rm -rf`;
