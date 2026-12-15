@@ -31,6 +31,18 @@ pub const D_PLUS_PATHS: [&str; 8] = [
     "/api/steward/identity/transfer",
 ];
 
+/// G7 dilim 46: AYAR/KAYIT uçları ([`handle_set`]): belge/ayar yazar ama dış dünyaya ([`crate::setports::SetPorts`]) da bakar.
+pub const SET_PATHS: [&str; 8] = [
+    "/api/steward/register",
+    "/api/steward/project",
+    "/api/steward/identity/create",
+    "/api/steward/identity/remove",
+    "/api/steward/config",
+    "/api/steward/quota",
+    "/api/steward/enable",
+    "/api/steward/brain",
+];
+
 /// Belirlenimli saat/kimlik kaynağı: Python tarafında `time.time`, `time.strftime`, `steward._new_id` aynı değerlere sabitlenir.
 #[derive(Debug, Clone)]
 pub struct Clock {
@@ -43,6 +55,8 @@ pub struct Clock {
 }
 
 mod export;
+mod project;
+mod setting;
 mod transfer;
 
 use crate::lists::{records, IDEA};
@@ -142,6 +156,52 @@ pub fn handle_plus_scan(
         "/api/steward/note" => cx.note(data),
         "/api/steward/project/remove" => cx.project_remove(data),
         "/api/steward/identity/transfer" => cx.identity_transfer(data),
+        _ => None,
+    }
+}
+
+/// G7 dilim 46: ayar/kayıt uçları. `ports` dış dünya kapıları (süreç/uzak host/roster/git/etiket). `None` = Python'a (hiçbir şey
+/// yazılmadan; yan etkili kapılar yalnız Python'un da çağıracağı noktada çağrılır).
+pub fn handle_set(
+    docs: &StateDocs,
+    path: &str,
+    raw_query: &str,
+    body: &Json,
+    clock: &Clock,
+    ports: &dyn crate::setports::SetPorts,
+) -> Option<Json> {
+    if !SET_PATHS.contains(&path) {
+        return None;
+    }
+    let empty = Map::new();
+    let data = body.as_object().unwrap_or(&empty);
+    let sid = resolve_sid(docs, data, raw_query)?;
+    // K1: bu kimliği Rust motoru işliyorsa Python `engine_rust` yanıtı verir
+    let settings = store::settings(docs)?;
+    let blk = if sid == "default" {
+        settings.get("steward")
+    } else {
+        settings.get("stewards").and_then(|m| m.get(&sid))
+    };
+    if blk.and_then(|b| b.get("engine")).and_then(Json::as_str) == Some("rust") {
+        return None;
+    }
+    let cx = Cx {
+        docs,
+        clock,
+        root: store::root(docs, &sid),
+        sid,
+        scan: None,
+    };
+    match path {
+        "/api/steward/register" => cx.register(data, ports),
+        "/api/steward/project" => cx.project_upsert(data, ports),
+        "/api/steward/identity/create" => cx.identity_create(data),
+        "/api/steward/identity/remove" => cx.identity_remove(data, ports),
+        "/api/steward/config" => cx.config(data),
+        "/api/steward/quota" => cx.quota_set(data),
+        "/api/steward/enable" => cx.enable(data),
+        "/api/steward/brain" => cx.brain_op(data, ports),
         _ => None,
     }
 }

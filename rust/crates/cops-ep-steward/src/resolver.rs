@@ -77,6 +77,8 @@ struct World {
     services: Vec<(String, bool)>, // (ad, kapsam `exact` mı)
     hosts: HashMap<String, String>,
     owned: HashMap<String, String>,
+    /// `index["brains"]` anahtarları (TÜM kimliklerin beyin adları; `brains` alanı kimlik için süzülmüş görünümdür).
+    all_brains: BTreeSet<String>,
 }
 
 #[derive(PartialEq)]
@@ -230,21 +232,7 @@ fn build_world(docs: &StateDocs, sid: &str) -> Option<World> {
         by_sid.insert(s.clone(), names);
         hosts_by.insert(s.clone(), hosts);
     }
-    let svc_raw = match load(docs, &steward_dir.join("services.json"))? {
-        Some(Json::Object(m)) => m,
-        _ => Map::new(),
-    };
-    let services: Vec<(String, bool)> = svc_raw
-        .iter()
-        .filter(|(n, _)| valid_name(n))
-        .map(|(n, r)| {
-            let exact = r
-                .as_object()
-                .and_then(|m| m.get("match"))
-                .is_some_and(|v| v.as_str() == Some("exact"));
-            (n.clone(), exact)
-        })
-        .collect();
+    let services = load_services(docs, &steward_dir)?;
     let mut seen: IndexMap<&str, Vec<&str>> = IndexMap::new();
     for (s, names) in &by_sid {
         for n in names {
@@ -285,6 +273,7 @@ fn build_world(docs: &StateDocs, sid: &str) -> Option<World> {
         .collect();
     // world_for: bu kimliğin beyni (`_world`: `steward_config(sid).brain_name`)
     let cfg = settings.steward_config(sid).ok()?;
+    let all_brains: BTreeSet<String> = brain_map.keys().cloned().collect();
     let mut brains: HashMap<String, String> =
         brain_map.into_iter().filter(|(_, s)| s != sid).collect();
     let own_brain = cfg.str_of("brain_name");
@@ -318,7 +307,94 @@ fn build_world(docs: &StateDocs, sid: &str) -> Option<World> {
         services,
         hosts,
         owned,
+        all_brains,
     })
+}
+
+/// `services.json` -> (ad, kapsam `exact` mı), dosya sırasıyla (`valid_name` süzgeci). `None` = Python'a.
+fn load_services(docs: &StateDocs, steward_dir: &Path) -> Option<Vec<(String, bool)>> {
+    let svc_raw = match load(docs, &steward_dir.join("services.json"))? {
+        Some(Json::Object(m)) => m,
+        _ => Map::new(),
+    };
+    Some(
+        svc_raw
+            .iter()
+            .filter(|(n, _)| valid_name(n))
+            .map(|(n, r)| {
+                let exact = r
+                    .as_object()
+                    .and_then(|m| m.get("match"))
+                    .is_some_and(|v| v.as_str() == Some("exact"));
+                (n.clone(), exact)
+            })
+            .collect(),
+    )
+}
+
+/// Rezerve ad / önek denetimi için sahiplik indeksi görünümü (`web_steward._ownership_index()` ya da `steward.ownership_index()`).
+pub(crate) struct Index {
+    /// `index["owners"]` (çakışmasız projeler -> kimlik).
+    pub owners: IndexMap<String, String>,
+    /// `index["brains"]` anahtarları.
+    pub brains: BTreeSet<String>,
+    /// `index["services"]`: (ad, kapsam `exact` mı), dosya sırasıyla.
+    pub services: Vec<(String, bool)>,
+}
+
+/// `web_steward._ownership_index()`: ayardaki kimlikler + `steward_config(s).brain_name` ile. `None` = Python'a.
+pub(crate) fn web_index(docs: &StateDocs) -> Option<Index> {
+    let w = build_world(docs, "default")?;
+    Some(Index {
+        owners: w.owners,
+        brains: w.all_brains,
+        services: w.services,
+    })
+}
+
+/// `steward.ownership_index()` (argümansız: yalnız DİSKTEKİ kimlikler, beyin adları `brain_name_for`). `owners` boştur (yalnız
+/// `reserved_reason` için). Python her kimliğin `projects.json`unu okur (bozuksa kanıt yedeği yazar): burada bozuk ya da
+/// okunamayan belge `None` (= Python'a).
+pub(crate) fn core_index(docs: &StateDocs) -> Option<Index> {
+    let steward_dir = docs.dir().join("steward");
+    let settings = store::settings(docs)?;
+    let reviewers = reviewer_ids(&settings);
+    let ids = discover_ids(&steward_dir);
+    for s in &ids {
+        if reviewers.contains(s) {
+            continue;
+        }
+        let path = if s == "default" {
+            steward_dir.join("projects.json")
+        } else {
+            steward_dir.join("stewards").join(s).join("projects.json")
+        };
+        project_meta(docs, &path)?;
+    }
+    Some(Index {
+        owners: IndexMap::new(),
+        brains: ids.iter().map(|s| brain_name_for(s)).collect(),
+        services: load_services(docs, &steward_dir)?,
+    })
+}
+
+impl Index {
+    /// `steward.reserved_reason(name, index)`: neden ya da `""`.
+    pub(crate) fn reserved_reason(&self, name: &str) -> String {
+        let mut brains: BTreeSet<&str> = self.brains.iter().map(String::as_str).collect();
+        brains.insert(BRAIN_PREFIX);
+        for b in brains {
+            if name == b || b.starts_with(name) || name.starts_with(b) {
+                return format!("brain name {b}");
+            }
+        }
+        for (s, exact) in &self.services {
+            if name == s || (!exact && name.starts_with(s.as_str())) {
+                return format!("service {s}");
+            }
+        }
+        String::new()
+    }
 }
 
 /// `Session.base`: `^([a-z]+)\d*(?:_\d+)*$` ile eşleşirse harf öneki, değilse ad.
