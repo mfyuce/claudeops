@@ -720,6 +720,7 @@ const WRITERS: &[(&str, &str)] = &[
     ("engine.rs", "ayar bayrağı `engine` (`docs.write(\"settings\")`, FileLock::acquire) + `.engine.lock` süreç kilidi (LOCK_EX tutulur)"),
     ("ticktail.rs", "`daily/<tarih>.md` özeti + `log.jsonl` katlama/devir (Python `atomic_write_text`/`rotate_log` ile aynı, kilitsiz)"),
     ("question_detail.rs", "`question_detail_cache.json` ÖNBELLEĞİ (durum belgesi değil; Python da doğrudan yazar)"),
+    ("brainws.rs", "beyin ÇALIŞMA ALANI dosyaları (`CLAUDE.md` yeniden üretimi, `NOTLAR.md` kapanış notu eki; Python `ensure_workspace`/`_brain_close_note` ile aynı, durum belgesi değil)"),
     ("tourrun.rs", "tur istemi dosyası (`<dir>/...` tek yön, durum belgesi değil)"),
     ("shadowdb.rs", "motorun KENDİ gölge db'si (`steward_engine.db`)"),
     ("tododoc.rs", "PROJE belgesi (`TODO.md`/`TOBEDECIDED.md`) ekleme"),
