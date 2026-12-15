@@ -54,6 +54,17 @@ pub enum PanelCmd {
         force: bool,
         port: u16,
     },
+    /// `directive NAME [TEXT]`: aynı `_did` ile yeniden deneyen yazan uç + kuyruk sonucu yoklaması.
+    /// `--reason` kabul edilir ama Python gibi YOK SAYILIR (gövdede `reason` hep `cli`).
+    Directive {
+        name: String,
+        text: String,
+        model: String,
+        effort: String,
+        did: String,
+        keep_phase: bool,
+        port: u16,
+    },
     /// `brain start|stop`.
     Brain {
         action: String,
@@ -210,6 +221,28 @@ pub fn parse(args: &[&str]) -> Option<PanelCmd> {
                 },
             })
         }
+        "directive" => {
+            let (v, f, pos) = scan(
+                rest,
+                &["--model", "--effort", "--reason", "--did", "--port"],
+                &[],
+                &["--keep-phase"],
+                2,
+            )?;
+            let mut it = pos.into_iter();
+            Some(PanelCmd::Directive {
+                name: it.next()?,
+                text: it.next().unwrap_or_default(),
+                model: val(&v, &["--model"]).unwrap_or_default(),
+                effort: val(&v, &["--effort"]).unwrap_or_default(),
+                did: val(&v, &["--did"]).unwrap_or_default(),
+                keep_phase: !f.is_empty(),
+                port: match val(&v, &["--port"]) {
+                    Some(p) => port_of(&p)?,
+                    None => DEFAULT_PORT,
+                },
+            })
+        }
         "brain" => {
             let (v, _, pos) = scan(rest, &["--port"], &[], &[], 1)?;
             let action = pos.into_iter().next()?;
@@ -293,10 +326,30 @@ fn obj(pairs: Vec<(&str, Json)>) -> Map {
 fn post(
     port: u16,
     path: &str,
+    body: Map,
+    sid: &str,
+    token_file: &Path,
+    token_display: &str,
+) -> Result<Json, &'static str> {
+    post_t(
+        port,
+        path,
+        body,
+        sid,
+        token_file,
+        token_display,
+        Duration::from_secs(15),
+    )
+}
+
+fn post_t(
+    port: u16,
+    path: &str,
     mut body: Map,
     sid: &str,
     token_file: &Path,
     token_display: &str,
+    timeout: Duration,
 ) -> Result<Json, &'static str> {
     if sid != "default" {
         body.insert("steward".into(), Json::Str(sid.to_string()));
@@ -310,7 +363,7 @@ fn post(
             "POST",
             path,
             Some(&b),
-            Duration::from_secs(15),
+            timeout,
         )? {
             Api::Reply(j @ Json::Object(_)) => j,
             Api::Reply(_) => {
@@ -549,6 +602,42 @@ pub fn run(
             )?;
             Ok((format!("{}\n", res.to_indented()), i32::from(!ok_of(&res))))
         }
+        PanelCmd::Directive {
+            name,
+            text,
+            model,
+            effort,
+            did,
+            keep_phase,
+            port,
+        } => {
+            let did = if did.is_empty() {
+                new_did()
+            } else {
+                did.clone()
+            };
+            let mut pairs = vec![
+                ("name", Json::Str(name.clone())),
+                ("text", Json::Str(text.clone())),
+                ("model", Json::Str(model.clone())),
+                ("effort", Json::Str(effort.clone())),
+                ("reason", Json::from("cli")),
+                ("queue", Json::Bool(true)),
+            ];
+            if *keep_phase {
+                pairs.push(("keep_phase", Json::Bool(true)));
+            }
+            let res = directive_flow(
+                *port,
+                obj(pairs),
+                &did,
+                sid,
+                token_file,
+                token_display,
+                &|d| std::thread::sleep(d),
+            )?;
+            Ok((format!("{}\n", res.to_indented()), i32::from(!ok_of(&res))))
+        }
         PanelCmd::Brain { action, port } => {
             let res = post(
                 *port,
@@ -570,6 +659,140 @@ pub fn run(
             Ok((format!("{}\n", res.to_indented()), i32::from(!ok_of(&res))))
         }
     }
+}
+
+const DIRECTIVE_TIMEOUT: Duration = Duration::from_secs(60);
+const DIRECTIVE_ATTEMPTS: usize = 3;
+const RETRYABLE: [&str; 3] = [
+    "timed out",
+    "bad response from claudeops panel",
+    "cannot reach claudeops panel",
+];
+
+/// Python `uuid.uuid4().hex[:12]`: 12 onaltılık hane (`/dev/urandom`; okunamazsa zaman+pid).
+fn new_did() -> String {
+    use std::io::Read;
+    let mut b = [0u8; 6];
+    let ok = std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut b))
+        .is_ok();
+    if !ok {
+        let n = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .map_or(0, |d| d.as_nanos()) as u64
+            ^ (u64::from(std::process::id()) << 32);
+        b.copy_from_slice(&n.to_le_bytes()[..6]);
+    }
+    b.iter().map(|x| format!("{x:02x}")).collect()
+}
+
+fn sflag(sid: &str) -> String {
+    if sid == "default" {
+        String::new()
+    } else {
+        format!(" -s {sid}")
+    }
+}
+
+/// `steward directive` akışı (Python `_api_idempotent` + kuyruk yoklaması). `sleep` enjekte edilir (testte bekleme yok).
+/// `Err` yalnız İLK istek hiç gitmediyse (Python'a devir); sonraki ön-gönderim sorunları yeniden denenebilir hata sayılır
+/// (devir yeni `_did` üretir = yinelenen direktif olurdu).
+pub fn directive_flow(
+    port: u16,
+    body: Map,
+    did: &str,
+    sid: &str,
+    token_file: &Path,
+    token_display: &str,
+    sleep: &dyn Fn(Duration),
+) -> Result<Json, &'static str> {
+    let mut body = body;
+    body.insert("_did".into(), Json::Str(did.to_string()));
+    let mut res = Json::Null;
+    for i in 0..DIRECTIVE_ATTEMPTS {
+        res = match post_t(
+            port,
+            "/api/steward/directive",
+            body.clone(),
+            sid,
+            token_file,
+            token_display,
+            DIRECTIVE_TIMEOUT,
+        ) {
+            Ok(r) => r,
+            Err(e) if i == 0 => return Err(e),
+            Err(e) => panel_api::err_doc(format!("cannot reach claudeops panel: {e}")),
+        };
+        let err = res
+            .get("error")
+            .filter(|v| v.truthy())
+            .map(|v| py_str(Some(v)))
+            .unwrap_or_default();
+        if ok_of(&res) || !RETRYABLE.iter().any(|m| err.contains(m)) {
+            return poll_queued(res, port, sid, token_file, token_display, sleep);
+        }
+        if i + 1 < DIRECTIVE_ATTEMPTS {
+            sleep(Duration::from_secs(3));
+        }
+    }
+    if let Json::Object(m) = &mut res {
+        m.insert("unknown_outcome".into(), Json::Bool(true));
+        m.insert("directive_id".into(), Json::Str(did.to_string()));
+        m.insert("hint".into(), Json::Str(format!(
+            "sonuç bilinmiyor ({DIRECTIVE_ATTEMPTS} deneme): direktif iletilmiş olabilir. Kontrol: TODO.md'de 'direktif {did})' satırı / py/cops steward{} log; aynı komutu AYNI id ile yinelemek güvenli: --did {did}",
+            sflag(sid)
+        )));
+    }
+    Ok(res)
+}
+
+/// `status == "queued"` ve `id` doluysa en çok 60 kez 2 sn arayla durumu yokla (`delivered|failed` ya da `ok` yoksa biter).
+fn poll_queued(
+    res: Json,
+    port: u16,
+    sid: &str,
+    token_file: &Path,
+    token_display: &str,
+    sleep: &dyn Fn(Duration),
+) -> Result<Json, &'static str> {
+    let queued = matches!(res.get("status"), Some(Json::Str(s)) if s == "queued");
+    let Some(id) = res.get("id").filter(|v| queued && v.truthy()) else {
+        return Ok(res);
+    };
+    let path = format!(
+        "/api/steward/directive/status?id={}{}",
+        py_str(Some(id)),
+        if sid == "default" {
+            String::new()
+        } else {
+            format!("&steward={sid}")
+        }
+    );
+    for _ in 0..60 {
+        sleep(Duration::from_secs(2));
+        let st = match panel_api::call(
+            port,
+            token_file,
+            token_display,
+            "GET",
+            &path,
+            None,
+            Duration::from_secs(15),
+        ) {
+            Ok(Api::Reply(j @ Json::Object(_))) => j,
+            Ok(Api::Reply(_)) => {
+                panel_api::err_doc("bad response from claudeops panel: nesne değil".into())
+            }
+            Ok(Api::Err(e)) => panel_api::err_doc(e),
+            Err(e) => panel_api::err_doc(format!("cannot reach claudeops panel: {e}")),
+        };
+        let done =
+            matches!(st.get("status"), Some(Json::Str(s)) if s == "delivered" || s == "failed");
+        if done || !ok_of(&st) {
+            return Ok(st);
+        }
+    }
+    Ok(res)
 }
 
 /// `i.get("stage")` repr'i (`i` nesne değilse Python çöker: `None` gibi göster).
@@ -604,6 +827,22 @@ mod tests {
             parse(&["shutdown", "--status"]),
             Some(PanelCmd::Shutdown { status: true, .. })
         ));
+        assert!(matches!(
+            parse(&["directive", "n", "t", "--did", "abc", "--keep-phase"]),
+            Some(PanelCmd::Directive {
+                keep_phase: true,
+                ..
+            })
+        ));
+        for bad in [
+            &["directive"][..],
+            &["directive", "a", "b", "c"],
+            &["directive", "a", "--did=x"],
+            &["directive", "a", "--keep-phase", "--keep-phase"],
+        ] {
+            assert_eq!(parse(bad), None, "{bad:?}");
+        }
+        assert_eq!(new_did().len(), 12);
         assert_eq!(
             parse(&["tick", "--port", "9000"]),
             Some(PanelCmd::Tick { port: 9000 })

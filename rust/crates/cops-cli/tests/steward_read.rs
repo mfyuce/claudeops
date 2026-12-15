@@ -576,11 +576,11 @@ fn identity_env_and_help_are_delegated() {
         &["steward", "answer", "q1", "x"][..],
         &["steward", "fix-answered-by"],
         &["steward", "up", "--dry-run"],
-        &["steward", "directive", "a", "b"],
         &["steward", "summary", "--save", "--save"],
         &["steward", "status"],
-        &["steward", "brain", "start"],
-        &["steward", "brain", "stop"],
+        &["steward", "brain", "start", "stop"],
+        &["steward", "directive"],
+        &["steward", "directive", "a", "--did=x"],
         &["steward"],
     ] {
         let mut c = sb.cmd(&bin());

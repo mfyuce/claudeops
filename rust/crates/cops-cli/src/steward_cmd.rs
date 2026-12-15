@@ -171,7 +171,8 @@ pub fn parse(args: &[String]) -> Option<StewardArgs> {
             value: Some((*v).to_string()),
         }),
         ["drop", n] if steward_b::valid_name(n) => Some(StewardArgs::Drop((*n).to_string())),
-        ["ask" | "stop" | "shutdown" | "tick" | "tour" | "skip" | "handover" | "restart", ..]
+        ["ask" | "stop" | "shutdown" | "tick" | "tour" | "skip" | "handover" | "restart"
+        | "directive", ..]
         | ["brain", "start" | "stop", ..] => steward_panelcli::parse(&a).map(StewardArgs::PanelCli),
         ["panic", rest @ ..] => steward_panic::parse(rest).map(StewardArgs::Panic),
         ["on"] => Some(StewardArgs::Toggle(true)),
@@ -778,7 +779,7 @@ mod tests {
             &["brain", "st"],
             &["exclude-check", "x"],
             &["exclude-check", "--all"],
-            &["directive", "a", "b"],
+            &["directive"],
         ] {
             assert_eq!(p(a), None, "{a:?}");
         }
