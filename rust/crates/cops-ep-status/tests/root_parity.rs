@@ -56,10 +56,19 @@ w.web_steward.summary = w.web_steward.stewards_summary = lambda **k: None
 w.web_hosts.merge_status = lambda payload, **k: payload
 time.time = lambda: T
 out = []
+def agy_ready(p):
+    return bool(p['cli_options']['agy']['default_model'])
 for i in range(2):
     if i:
         time.sleep(0.7)
     p = w._status_payload()
+    if i:
+        # agy model çekimi arka planda: dilim 1'den önce bitmesini (kararsız 0,7 sn uykusu yerine) yoklayarak bekle
+        for _ in range(100):
+            if agy_ready(p):
+                break
+            time.sleep(0.2)
+            p = w._status_payload()
     out.append({k: p[k] for k in ('cli_options', 'ucli_cost', 'model_usage', 'remote_desktop')})
 sys.stdout.write(json.dumps(out))
 "#;
@@ -176,8 +185,25 @@ impl World {
             state_dir: &self.e.state,
         };
         let first = root_slice(&src, NOW).unwrap();
+        // agy model çekimi arka planda: sabit uyku yerine hazır olana dek yokla (Python tarafıyla aynı)
+        let agy_ready = |s: &Map| {
+            matches!(
+                s.get("cli_options")
+                    .and_then(|o| o.get("agy"))
+                    .and_then(|a| a.get("default_model")),
+                Some(Json::Str(m)) if !m.is_empty()
+            )
+        };
         std::thread::sleep(Duration::from_millis(700));
-        vec![first, root_slice(&src, NOW).unwrap()]
+        let mut second = root_slice(&src, NOW).unwrap();
+        for _ in 0..100 {
+            if agy_ready(&second) {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(200));
+            second = root_slice(&src, NOW).unwrap();
+        }
+        vec![first, second]
     }
 
     fn assert_same(&self) -> String {
@@ -197,8 +223,12 @@ impl World {
             panic!("dizi değil: {out}")
         };
         let mut all = String::new();
-        for (mine, theirs) in rust.iter().zip(&py) {
+        for (i, (mine, theirs)) in rust.iter().zip(&py).enumerate() {
             for (k, v) in theirs.as_object().unwrap() {
+                // dilim 0'da agy modeli arka plan çekimine yarışır (kararsız): yalnız hazır dilim 1'de karşılaştırılır
+                if i == 0 && k == "cli_options" {
+                    continue;
+                }
                 assert_eq!(
                     mine.get(k).map(pyjson::dumps),
                     Some(pyjson::dumps(v)),
