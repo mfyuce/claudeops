@@ -66,6 +66,8 @@ pub struct SessHooks {
     pub mark_card_stale: Box<dyn FnMut(&str) + Send>,
     /// `"periodic" in labels.labels_of(project)`.
     pub has_periodic_label: Box<dyn FnMut(&str) -> bool + Send>,
+    /// `state["ho_pending"][real] = time.time()` (açılışta devir sonrası motor `respawn`ı tetikler; `sw.steward_lock` altında).
+    pub note_ho_pending: Box<dyn FnMut(&str) + Send>,
     /// `brain_start(cfg, fresh=True)`.
     pub brain_start_fresh: Box<dyn FnMut() -> Value + Send>,
     /// `time.sleep` (test: sahte).
@@ -294,7 +296,17 @@ impl Core {
         out.insert("cli".into(), Value::String(cli));
         out.insert("name".into(), Value::String(name));
         if policy.ho_on_open {
-            out.insert("ho_on_open".into(), Value::Bool(true));
+            // py: açılışta devir al (`_local_handover`), başarılıysa `ho_pending[gerçek ad]`; yanıttaki bayrak devrin başarısı
+            let real = {
+                let live = self.live_sessions(target);
+                if live.len() == 1 { live[0].name.clone() } else { target.to_string() }
+            };
+            let h = (self.hooks.act_handover)(&real, "");
+            let ok = h.get("ok").is_some_and(cops_steward_core::pyc::truthy);
+            if ok {
+                (self.hooks.note_ho_pending)(&real);
+            }
+            out.insert("ho_on_open".into(), Value::Bool(ok));
         }
         if policy.big_context > 0 {
             out.insert("big_context_tokens".into(), Value::from(policy.big_context));

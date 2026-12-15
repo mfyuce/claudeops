@@ -46,6 +46,7 @@ pub mod realports_misc;
 pub mod realports_qhost;
 pub mod realports_quota;
 pub mod realports_sess;
+pub mod realports_wire;
 pub mod realports_tz;
 pub mod remote;
 pub mod remote_facts;

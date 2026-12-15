@@ -54,6 +54,7 @@ fn hooks(sleeps: Arc<Mutex<Vec<f64>>>) -> SessHooks {
         }),
         start_body: Box::new(|n, m, e, f| json!({"name": n, "model": m, "effort": e, "fresh": f})),
         act_handover: Box::new(|n, x| json!({"ok": true, "handover": [n, x]})),
+        note_ho_pending: Box::new(|_| {}),
         mark_card_stale: Box::new(|_| {}),
         has_periodic_label: Box::new(|p| p == "per"),
         brain_start_fresh: Box::new(|| json!({"ok": true, "started": true})),
@@ -257,4 +258,53 @@ fn live_ho_done_is_false_for_non_claude_missing_or_fresh_files() {
         !p.live_ho_done(&sess("a", "claude", 1)),
         "dosya taze (<5 dk)"
     );
+}
+
+#[test]
+fn ho_on_open_takes_handover_after_start_and_notes_pending() {
+    let fake = Arc::new(Fake::default());
+    *fake.start_reply.lock().unwrap() = Some((
+        200,
+        json!({"ok": true, "name": "alfa20261215", "cli": "claude"}),
+    ));
+    let noted: Arc<Mutex<Vec<String>>> = Arc::default();
+    let handed: Arc<Mutex<Vec<(String, String)>>> = Arc::default();
+    let scan = Arc::new(Mutex::new(vec![sess("alfa20261215", "claude", 9)]));
+    let dir = tempfile::tempdir().unwrap();
+    let cfg = cops_procscan::Config::for_dirs(dir.path(), dir.path());
+    // devrin başarısı yanıttaki bayrağı ve ho_pending notunu belirler
+    for ok in [true, false] {
+        noted.lock().unwrap().clear();
+        let (n2, h2) = (noted.clone(), handed.clone());
+        let mut h = hooks(Arc::default());
+        h.resume_policy = Box::new(|_, f| ResumePolicy { fresh: f, ho_on_open: true, big_context: 0 });
+        h.act_handover = Box::new(move |n, x| {
+            h2.lock().unwrap().push((n.into(), x.into()));
+            json!({"ok": ok})
+        });
+        h.note_ho_pending = Box::new(move |n| n2.lock().unwrap().push(n.into()));
+        let sc = scan.clone();
+        // kasıtlı: başlatma öncesi tarama boş, sonrası tek oturum (başlatma tarafından açılmış sayılır)
+        let first = Arc::new(Mutex::new(2));
+        let scan_fn = move || -> Vec<LocalSess> {
+            let mut f = first.lock().unwrap();
+            if *f > 0 {
+                *f -= 1;
+                vec![]
+            } else {
+                sc.lock().unwrap().clone()
+            }
+        };
+        let mut d = RealDirectivePorts::with_runner(
+            fake.clone(),
+            Box::new(scan_fn),
+            cfg.clone(),
+            cops_tmux::Tmux::with_socket("cops-test-none"),
+            h,
+        );
+        let r = d.ensure_running("alfa", "m", "e", false);
+        assert_eq!(r["ho_on_open"], ok);
+        assert_eq!(handed.lock().unwrap().last().unwrap().0, "alfa20261215");
+        assert_eq!(noted.lock().unwrap().len(), usize::from(ok));
+    }
 }
