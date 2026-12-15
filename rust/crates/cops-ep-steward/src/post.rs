@@ -190,6 +190,39 @@ fn unsafe_doc(v: &Option<Json>) -> bool {
     v.as_ref().is_some_and(store::unsafe_number)
 }
 
+/// CLI (`steward service add`): `steward_jobs.add_service` ile aynı karar ve yazım (panel ucunun günlük olayı YOK).
+/// `Some(yanıt)`: `ok`/`error`/`warning`; `None` = Python'a (hiçbir belge yazılmadı).
+pub fn cli_service_add(docs: &StateDocs, clock: &Clock, data: &Map) -> Option<Json> {
+    let cx = Cx {
+        docs,
+        clock,
+        sid: "default".into(),
+        root: store::root(docs, "default"),
+        scan: None,
+    };
+    cx.service_add_inner(data, false)
+}
+
+/// CLI (`steward transfer`): `steward.transfer_project` (kilitler, taşıma, iki günlük olayı). Canlı oturum denetimi
+/// ÇAĞIRANIN işi. `ids` = `steward_ids()`, `reviewers` = reviewer kimlikleri. `None` = Python'a (yazım yok ya da geri alındı).
+pub fn cli_transfer_project(
+    docs: &StateDocs,
+    clock: &Clock,
+    name: &str,
+    to: &str,
+    ids: &[String],
+    reviewers: &std::collections::BTreeSet<String>,
+) -> Option<Json> {
+    let cx = Cx {
+        docs,
+        clock,
+        sid: "default".into(),
+        root: store::root(docs, "default"),
+        scan: None,
+    };
+    cx.transfer_project(name, to, ids, reviewers)
+}
+
 struct Cx<'a> {
     docs: &'a StateDocs,
     clock: &'a Clock,
@@ -765,6 +798,11 @@ impl Cx<'_> {
     /// Emin olunamayan her durum `None` (yazım yok): kalıp dışı URL (`urlsplit` eşi yalnız düz http(s) için), göreli/özel
     /// token yolu, kilit zaman aşımı, bozuk/eşlenmemiş belge.
     fn service_add(&self, data: &Map) -> Option<Json> {
+        self.service_add_inner(data, true)
+    }
+
+    /// `log`: `http_service_add` `service_add` olayını yazar; CLI (`steward service add`) yazmaz.
+    fn service_add_inner(&self, data: &Map, log: bool) -> Option<Json> {
         if let Some(d) = brain(data, "register a service") {
             return Some(d);
         }
@@ -919,12 +957,14 @@ impl Cx<'_> {
             svcs.insert(name.clone(), Json::Object(rec));
             self.save(&svc_path, &Json::Object(svcs))?;
         }
-        let default_root = store::root(self.docs, "default");
-        self.log(
-            &default_root,
-            "service_add",
-            vec![("name", s(&raw_name)), ("source", s("ui"))],
-        );
+        if log {
+            let default_root = store::root(self.docs, "default");
+            self.log(
+                &default_root,
+                "service_add",
+                vec![("name", s(&raw_name)), ("source", s("ui"))],
+            );
+        }
         let warning = match std::fs::metadata(&tf) {
             Ok(m) => {
                 use std::os::unix::fs::PermissionsExt;

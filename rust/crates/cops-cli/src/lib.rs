@@ -36,6 +36,7 @@ pub mod steward_cmd_e;
 pub mod steward_cmd_e2;
 pub mod steward_cmd_e3;
 pub mod steward_cmd_idea;
+pub mod steward_cmd_ident;
 pub mod steward_cmd_import;
 pub mod steward_cmd_jobs;
 pub mod steward_cmd_kinds;

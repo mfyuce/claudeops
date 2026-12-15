@@ -215,7 +215,7 @@ fn delegated_forms() {
         &["steward", "jobs", "list", "--al"],
         &["steward", "jobs", "list", "--all", "--all"],
         &["steward", "jobs", "show"],
-        &["steward", "service", "rm", "yok"],
+        &["steward", "service", "rm"],
         &["steward", "-s", "yok", "jobs"],
     ] {
         check(&sb, a, false, "devir");
