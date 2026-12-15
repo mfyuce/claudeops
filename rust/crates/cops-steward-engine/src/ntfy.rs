@@ -114,4 +114,18 @@ mod tests {
         assert!(c.contains("header = \"Click: https://x/y\"\n"));
         assert!(c.contains("data-raw = \"l1\\nl2\\\\\"\n"));
     }
+
+    /// py: test_steward_cli.TestNtfy.test_notify_phone_never_sends_a_question_link_as_click
+    #[test]
+    fn question_link_never_becomes_click_other_links_do() {
+        let d = tempfile::tempdir().unwrap();
+        std::fs::write(d.path().join("ntfy_topic.txt"), "ortak\n").unwrap();
+        let q = plan(d.path(), "default", "", "x", "https://tun.example.com/q/abc?k=gizli").unwrap();
+        assert_eq!(q.click, None);
+        assert_eq!((q.title.as_str(), q.url.as_str()), ("claudeops degnekci", "https://ntfy.sh/ortak"));
+        let o = plan(d.path(), "default", "", "y", "https://example.com/baska").unwrap();
+        assert_eq!(o.click.as_deref(), Some("https://example.com/baska"));
+        let none = plan(d.path(), "default", "", "z", "").unwrap();
+        assert_eq!(none.click, None);
+    }
 }
