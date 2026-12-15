@@ -11,6 +11,7 @@ pub mod closectx;
 pub mod compare;
 pub mod convert;
 pub mod delivery;
+pub mod directive_in;
 pub mod engine;
 pub mod extras;
 pub mod facts;
