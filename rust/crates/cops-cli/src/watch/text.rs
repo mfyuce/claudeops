@@ -80,7 +80,7 @@ pub fn parse_target(spec: &str) -> Result<(String, String), String> {
     Ok((host, name))
 }
 
-fn truthy(v: &Value) -> bool {
+pub fn truthy(v: &Value) -> bool {
     match v {
         Value::Null => false,
         Value::Bool(b) => *b,

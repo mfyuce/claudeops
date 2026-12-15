@@ -44,3 +44,12 @@ Kalan: `KeyParser/Keys`, `Screen/Viewer`, taşıyıcılar (WS/REST), `InputContr
 (+ `py_watch_keys_oracle.py`): Python GERÇEK işlevleri; 12 ayrıştırıcı senaryosu (çok okumaya yayılan yapıştırma, bayat yapıştırma,
 1 MiB aşımı, ESC tek başına) + yardımcı örnekleri. Mutasyon (bayat süre eşiği) testi kırdı.
 Kalan: `Keys` (ham terminal/tty), `Screen/Viewer`, WS/REST taşıyıcıları, `InputController`, `ContextClient`, `watch_loop`, `run/run_once`.
+
+## Dilim 4 (16 Ara): `Screen` + `Viewer` (`watch/view.rs`)
+`Screen<W: Write>` (alternatif ekran/imleç/sarma/bracketed paste dizileri, başlık temizliği, yazma hatası = `dead`, boyut enjekte;
+gerçek boyut `real_size`: TIOCGWINSZ, sonra COLUMNS/LINES, 80x24) ve `Viewer` (durum, kare anahtarı, popup gecikmesi/gizleme,
+çubuk parçaları, `history_warn_at` amberi, gövde geçersiz kılma, `overlay`/`follow` geri çağrıları, yalnız değişeni çizme).
+Parite `tests/watch_view_parity.rs` (+ `py_watch_view_oracle.py`): Python GERÇEK `Screen`/`Viewer` sahte yazıcı/saat/boyutla;
+3 sahne (canlı akış+yeniden boyut, sorun/popup yaşam döngüsü, override/overlay/bozuk kare alanları), her adımın çıktısı bayt bayt.
+Mutasyon: popup eşiği `>=`→`>` (sınır 3.0 sn senaryosu eklendikten sonra) testi kırdı. `real_size` paritesiz (tty gerektirir).
+Kalan: `Keys` (ham tty/termios), WS/REST taşıyıcıları, `InputController`, `ContextClient`, `watch_loop`, `run/run_once`.
