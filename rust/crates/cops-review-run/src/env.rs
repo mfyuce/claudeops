@@ -1,9 +1,10 @@
 //! D4: dış dünya. `ReviewSettings` = ayardan türeyen kancalar (ikili çözümü, bayrak desteği, uç nokta, istem kurucu...;
 //! copsd bağı copsdev'de), `ReviewEnv` = koşucunun tek kapısı (süreç, saat, anahtar, dosya yolları). `RealReviewEnv` gerçek
 //! uygulayıcıdır: `/bin/sh -c _DETACH_SH` + `setsid`, `/proc/<pid>/stat`, YALNIZ kendi grubumuza `killpg`. Git bu dilimde YOK
-//! (`project_head` hep `None`). Hepsi `Send + Sync`: koşu iş parçacığına verilir (docs/rs-c9.md §4 Sync dersi).
+//! (`project_head` = git `rev-parse HEAD`, [`Exec`] kapısından). Hepsi `Send + Sync`: koşu iş parçacığına verilir (docs/rs-c9.md §4 Sync dersi).
 use crate::argv::AgyEffort;
 use crate::evren_scale::QuotaFetch;
+use crate::gitrun::{Exec, RealExec};
 use crate::remote::RemoteReviewDriver;
 use crate::secret::{EnvPairs, Secret};
 use cops_state::json::Json;
@@ -174,7 +175,7 @@ pub trait ReviewEnv: Send + Sync {
     fn read_rc(&self, rc_path: &str) -> Option<i64>;
     /// `os.killpg(pid, sig)`: YALNIZ kendi başlattığımız grup; `pid <= 1` no-op; `sig == 0` = grup var mı.
     fn killpg(&self, pid: u32, sig: i32) -> bool;
-    /// `project_head(cwd)`: git bu dilimde yok.
+    /// `project_head(cwd)`: varsayılan git yok (`None`); gerçek uygulayıcı `git rev-parse HEAD` çalıştırır.
     fn project_head(&self, _cwd: &str) -> Option<String> {
         None
     }
@@ -209,6 +210,7 @@ pub struct RealReviewEnv {
     timing: Timing,
     proc_root: String,
     verify_timeout: Duration,
+    exec: Arc<dyn Exec>,
 }
 
 impl RealReviewEnv {
@@ -220,7 +222,13 @@ impl RealReviewEnv {
             timing: Timing::default(),
             proc_root: "/proc".into(),
             verify_timeout: Duration::from_secs(900),
+            exec: Arc::new(RealExec::from_process_env()),
         }
+    }
+    /// git kapısı (varsayılan [`RealExec::from_process_env`]; testler sahte verir).
+    pub fn with_exec(mut self, exec: Arc<dyn Exec>) -> RealReviewEnv {
+        self.exec = exec;
+        self
     }
     /// Sahte `/proc` kökü (testler; `AdoptedProc` ve `proc_start` buradan okur).
     pub fn with_proc_root(mut self, root: &str) -> RealReviewEnv {
@@ -325,5 +333,61 @@ impl ReviewEnv for RealReviewEnv {
     }
     fn killpg(&self, pid: u32, sig: i32) -> bool {
         crate::sys::killpg(pid, sig)
+    }
+    /// Python `project_head(cwd) or None`: git değil/okunamadı = `None`.
+    fn project_head(&self, cwd: &str) -> Option<String> {
+        Some(crate::localcopy::project_head(&*self.exec, cwd)).filter(|h| !h.is_empty())
+    }
+}
+
+#[cfg(test)]
+mod head_tests {
+    use super::*;
+    use crate::gitrun::ExecOut;
+
+    struct Fake(ExecOut);
+    impl Exec for Fake {
+        fn exec(&self, _a: &[String], _t: Duration) -> ExecOut {
+            self.0.clone()
+        }
+    }
+    struct NoSettings;
+    struct NoQuota;
+    impl QuotaFetch for NoQuota {
+        fn fetch(&self) -> Option<crate::evren_scale::Quota> {
+            None
+        }
+    }
+    impl ReviewSettings for NoSettings {
+        fn resolved_binary(&self, _: &str) -> String { String::new() }
+        fn ucli_binary(&self) -> String { String::new() }
+        fn supports_flag(&self, _: &str, _: &str) -> bool { false }
+        fn reasoning_effort(&self, _: &str, _: &str) -> Option<String> { None }
+        fn ucli_endpoint(&self) -> String { String::new() }
+        fn agy_models(&self) -> Vec<String> { vec![] }
+        fn agy_effort(&self) -> &dyn AgyEffort { unreachable!() }
+        fn bwrap(&self) -> Option<String> { None }
+        fn byok_ucli(&self, _: &str) -> String { String::new() }
+        fn build_prompt(&self, _: &str, _: &str, _: &str, _: &str) -> Result<String, String> { Ok(String::new()) }
+        fn copilot_reset(&self, _: f64) -> Option<f64> { None }
+        fn is_remote(&self, _: &str) -> bool { false }
+        fn quota(&self) -> &dyn QuotaFetch { &NoQuota }
+        fn base_env(&self) -> Vec<(String, String)> { vec![] }
+    }
+    fn env(out: ExecOut) -> RealReviewEnv {
+        RealReviewEnv::new(Arc::new(NoSettings), RealPaths::under("/h", "/k")).with_exec(Arc::new(Fake(out)))
+    }
+    fn ok(s: &str) -> ExecOut {
+        ExecOut::Done { code: 0, stdout: s.into(), stderr: String::new() }
+    }
+    #[test]
+    fn head_is_some_only_for_valid_hash_in_real_dir() {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().to_str().unwrap();
+        assert_eq!(env(ok("abc1234\n")).project_head(p).as_deref(), Some("abc1234"));
+        assert_eq!(env(ok("not-a-hash")).project_head(p), None);
+        assert_eq!(env(ExecOut::Timeout).project_head(p), None);
+        assert_eq!(env(ok("abc1234")).project_head(""), None);
+        assert_eq!(env(ok("abc1234")).project_head("/nonexistent-dir-xyz"), None);
     }
 }

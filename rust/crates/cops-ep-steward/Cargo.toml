@@ -21,6 +21,8 @@ indexmap = "2"
 tokio.workspace = true
 
 [dev-dependencies]
+# by="auto" kural işlevleri (export_sensitive/body_sensitive) yalnız testte; üretimde cops-review-wire verir
+cops-review-run = { path = "../cops-review-run" }
 rusqlite = { version = "0.37", features = ["bundled"] }
 tempfile = "3"
 serde_json = "1"

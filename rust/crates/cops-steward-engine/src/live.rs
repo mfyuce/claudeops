@@ -84,6 +84,23 @@ impl LiveFacts {
         }
     }
 
+    /// Dışarıdan (`realports_handover`) `Live` bağlamı: aynı gerçek parçalar, tek kopya.
+    pub fn with_live<R>(&self, now: f64, f: impl FnOnce(&Live<'_>) -> R) -> R {
+        f(&self.live(now))
+    }
+
+    pub fn scan_config(&self) -> &Config {
+        &self.cfg
+    }
+
+    pub fn paths(&self) -> &Paths {
+        &self.paths
+    }
+
+    pub fn settings(&self) -> &Settings {
+        &self.settings
+    }
+
     fn live(&self, now: f64) -> Live<'_> {
         Live {
             settings: &self.settings,

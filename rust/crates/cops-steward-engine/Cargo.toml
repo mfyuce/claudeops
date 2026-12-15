@@ -10,6 +10,8 @@ license.workspace = true
 cops-steward-core = { path = "../cops-steward-core" }
 cops-mcp-stdio = { path = "../cops-mcp-stdio" }
 cops-session-svc = { path = "../cops-session-svc" }
+cops-ep-session = { path = "../cops-ep-session" }
+cops-ep-status = { path = "../cops-ep-status" }
 cops-ep-steward = { path = "../cops-ep-steward" }
 cops-state = { path = "../cops-state" }
 cops-ep-registry = { path = "../cops-ep-registry" }
@@ -33,4 +35,6 @@ rustls-native-certs = "0.8"
 
 [dev-dependencies]
 tempfile = "3"
+# brain_isolated_e2e: durdurma kill.py yolunun Rust karşılığı (`kill_session_and_parent`), yalnız test
+cops-ep-session = { path = "../cops-ep-session" }
 rcgen = { version = "0.14", default-features = false, features = ["crypto", "ring"] }

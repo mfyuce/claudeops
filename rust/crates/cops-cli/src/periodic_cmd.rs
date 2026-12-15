@@ -16,6 +16,8 @@ pub enum PeriodicArgs {
     Handover(String),
     Handback(String),
     Owners,
+    /// `unsupported`: `Unsupported` tekrar sayacı (salt okur).
+    Unsupported,
     /// `list` (ya da alt komutsuz): Rust'ta salt okur; kesin bilinmeyen her durumda Python'a ([`list`] `None`).
     List,
     RustRun {
@@ -43,6 +45,7 @@ pub fn parse(args: &[String]) -> Option<PeriodicArgs> {
         [c, j] if c == "handover" && !j.starts_with('-') => Some(PeriodicArgs::Handover(j.clone())),
         [c, j] if c == "handback" && !j.starts_with('-') => Some(PeriodicArgs::Handback(j.clone())),
         [c] if c == "owners" => Some(PeriodicArgs::Owners),
+        [c] if c == "unsupported" => Some(PeriodicArgs::Unsupported),
         [] => Some(PeriodicArgs::List),
         [c] if c == "list" => Some(PeriodicArgs::List),
         [c, j] if c == "rust-run" && !j.starts_with('-') => Some(PeriodicArgs::RustRun {
@@ -117,6 +120,28 @@ pub fn run(a: &PeriodicArgs, claudeops_dir: &str) -> (i32, String, String) {
             }
             Err(e) => (1, String::new(), format!("{e}\n")),
         },
+        PeriodicArgs::Unsupported => match st.unsupported_counts() {
+            Ok(v) if v.is_empty() => (0, "Unsupported kaydı yok\n".into(), String::new()),
+            Ok(v) => {
+                let mut s = String::new();
+                for (j, n, first, last, msg) in v {
+                    s.push_str(&format!("{j}\t{n}\tilk={first:.0}\tson={last:.0}\t{msg}\n"));
+                }
+                (0, s, String::new())
+            }
+            Err(e) => (1, String::new(), format!("{e}\n")),
+        },
+        // `chat_backup` READY DEĞİL: yalnız KURU koşu; uygulama bu yoldan erişilemez (Dilim 17 madde 3).
+        PeriodicArgs::RustRun { job, apply } if job == cops_periodic::exec::CHAT_BACKUP => {
+            if *apply {
+                return (
+                    1,
+                    String::new(),
+                    "chat_backup --apply Rust'tan erişilemez (yalnız kuru koşu; READY kararı copsdev'de)\n".into(),
+                );
+            }
+            chat_backup_dry_cmd(&dir, &st)
+        }
         PeriodicArgs::Handover(j) => {
             if !dir.join(EXEC_FILE).is_file() {
                 return (
@@ -468,6 +493,40 @@ fn report(r: Result<(), HandoverError>, ok_msg: String) -> (i32, String, String)
     }
 }
 
+/// Depo kökü: `CLAUDEOPS_REPO_DIR`, yoksa çalışma dizininden yukarı `py/webui/dist` olan ilk dizin.
+fn repo_dir() -> Option<String> {
+    if let Ok(v) = std::env::var("CLAUDEOPS_REPO_DIR") {
+        return Some(v).filter(|v| !v.is_empty());
+    }
+    let cwd = std::env::current_dir().ok()?;
+    cwd.ancestors()
+        .find(|d| d.join("py/webui/dist").is_dir())
+        .map(|d| d.to_string_lossy().into_owned())
+}
+
+/// `chat_backup` kuru koşu: gerçek bağlar (`cops_loopback::chat_hooks`), `apply=false` SABİT; sonucu yazdırır, hiçbir şey yazmaz (sayaç hariç).
+fn chat_backup_dry_cmd(dir: &StateDir, st: &State) -> (i32, String, String) {
+    let Ok(home) = std::env::var("HOME") else {
+        return (1, String::new(), "HOME yok\n".into());
+    };
+    let Some(repo) = repo_dir() else {
+        return (
+            1,
+            String::new(),
+            "depo kökü bulunamadı (CLAUDEOPS_REPO_DIR ya da depo içinden çalıştır)\n".into(),
+        );
+    };
+    let h = cops_loopback::chat_hooks(dir.root(), &home, &repo);
+    match cops_periodic::exec::chat_backup_dry(dir, st, &h) {
+        Ok(r) => (
+            i32::from(!r.ok),
+            format!("{}: {} (KURU)\n", if r.ok { "ok" } else { "HATA" }, r.msg),
+            String::new(),
+        ),
+        Err(e) => (1, String::new(), format!("{e}\n")),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -548,3 +607,4 @@ mod tests {
         assert!(e.contains("Rust'ta değil"), "{e}");
     }
 }
+
