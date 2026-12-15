@@ -575,7 +575,7 @@ fn identity_env_and_help_are_delegated() {
     for args in [
         &["steward", "answer", "q1", "x"][..],
         &["steward", "fix-answered-by"],
-        &["steward", "up", "--dry-run"],
+        &["steward", "up", "--dry-run", "--dry-run"],
         &["steward", "summary", "--save", "--save"],
         &["steward", "status"],
         &["steward", "brain", "start", "stop"],
