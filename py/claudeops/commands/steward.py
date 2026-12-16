@@ -669,6 +669,9 @@ def cmd_config(args) -> int:
         print(f"uyarı: '{field}' MAKİNE GENELİ bir anahtar: stewards.{sid} içinde yok sayılır, YAZILMADI. "
               f"Makine geneli değer için: py/cops steward config {field} {args.value}  (default bloğu)")
         return 1
+    if field == "brain_name" and not sw.brain_name_valid(str(args.value).strip()):
+        print(f"hata: brain_name geçersiz ({args.value!r}): yalnız harf, rakam ve _ (varsayılan 'degnekci'); YAZILMADI")
+        return 1
     old = getattr(steward_config(sid), field, None)
     if sid == "default":
         save_settings({"steward": {field: args.value}})

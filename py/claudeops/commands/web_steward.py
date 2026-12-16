@@ -3209,6 +3209,10 @@ def brain_start(cfg: Optional[sw.Config] = None, fresh: bool = True, _mcp_retry:
         return {"ok": False, "error": f"steward {cfg.sid} is a reviewer; it has no brain session"}
     if cfg.sid != "default" and not cfg.enabled:
         return {"ok": False, "error": f"steward {cfg.sid} is disabled; its brain is not started"}
+    bad = sw.brain_name_error(cfg)
+    if bad:
+        sw.log_event("brain_start_refused", paths=cfg.sid, name=cfg.brain_name, error=bad)
+        return {"ok": False, "error": bad}
     if _running(cfg.brain_name) is not None:
         return {"ok": True, "started": False, "name": cfg.brain_name}
     ensure_workspace(cfg)
@@ -3265,6 +3269,9 @@ def brain_start(cfg: Optional[sw.Config] = None, fresh: bool = True, _mcp_retry:
 
 def brain_stop(cfg: Optional[sw.Config] = None) -> Dict[str, Any]:
     cfg = cfg or steward_config()
+    bad = sw.brain_name_error(cfg)
+    if bad:
+        return {"ok": False, "error": bad}
     if _running(cfg.brain_name) is None:
         return {"ok": True, "stopped": False}
     note = _brain_close_note(cfg)        # model turu YOK: motor kapanış notunu NOTLAR.md'ye yazar (yeni beyin açılışta okur)
@@ -3361,6 +3368,9 @@ TOUR_FAILS_BEFORE_RESTART = 2    # art arda bu kadar tur gönderimi başarısız
 def brain_restart_for_stuck_input(cfg: sw.Config) -> Dict[str, Any]:
     """Beyin oturumunu durdurup yeniden aç (konuşma `--resume` ile sürer; giriş kutusu temizlenir). Beyin bir kutuda
     bekliyorsa dokunulmaz (`waiting_for`)."""
+    bad = sw.brain_name_error(cfg)
+    if bad:
+        return {"ok": False, "error": bad}
     refused = _waiting_refusal([_running(cfg.brain_name)], cfg.sid, "brain_restart")
     if refused is not None:
         return refused

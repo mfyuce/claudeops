@@ -117,6 +117,13 @@ pub fn brain_start(
             json!({"ok": false, "error": format!("steward {} is disabled; its brain is not started", cfg.sid)}),
         );
     }
+    if let Some(bad) = cops_state::steward_settings::brain_name_error(&cfg.sid, &cfg.brain_name) {
+        p.log_event(
+            "brain_start_refused",
+            vec![("name", json!(cfg.brain_name)), ("error", json!(bad))],
+        );
+        return Ok(json!({"ok": false, "error": bad}));
+    }
     if p.running(&cfg.brain_name) {
         return Ok(json!({"ok": true, "started": false, "name": cfg.brain_name}));
     }
@@ -227,6 +234,9 @@ pub fn brain_start(
 
 /// `brain_stop(cfg)`.
 pub fn brain_stop(cfg: &BrainCfg, p: &mut dyn BrainPorts) -> Value {
+    if let Some(bad) = cops_state::steward_settings::brain_name_error(&cfg.sid, &cfg.brain_name) {
+        return json!({"ok": false, "error": bad});
+    }
     if !p.running(&cfg.brain_name) {
         return json!({"ok": true, "stopped": false});
     }
@@ -248,6 +258,9 @@ pub fn brain_restart_for_stuck_input(
     cfg: &BrainCfg,
     p: &mut dyn BrainPorts,
 ) -> Result<Value, String> {
+    if let Some(bad) = cops_state::steward_settings::brain_name_error(&cfg.sid, &cfg.brain_name) {
+        return Ok(json!({"ok": false, "error": bad}));
+    }
     if p.running(&cfg.brain_name) {
         let waiting = p.session_waiting(&cfg.brain_name);
         if !waiting.is_empty() {

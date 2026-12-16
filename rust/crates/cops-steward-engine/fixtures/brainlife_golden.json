@@ -34,7 +34,7 @@
     "error": "steward rv is a reviewer; it has no brain session"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/rv/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/rv/workspace"
   },
   {
    "name": "reviewer_default",
@@ -70,7 +70,7 @@
     "error": "steward default is a reviewer; it has no brain session"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "disabled_other",
@@ -106,7 +106,7 @@
     "error": "steward ab is disabled; its brain is not started"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace"
   },
   {
    "name": "enabled_other",
@@ -115,7 +115,7 @@
     "sid": "ab",
     "role": "steward",
     "enabled": true,
-    "brain_name": "ab-brain",
+    "brain_name": "ab_brain",
     "brain_cli": "claude",
     "brain_model": "",
     "brain_effort": "high",
@@ -145,7 +145,7 @@
    "trace": [
     [
      "running",
-     "ab-brain",
+     "ab_brain",
      false
     ],
     [
@@ -161,11 +161,11 @@
     ],
     [
      "record_instance",
-     "ab-brain",
+     "ab_brain",
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -183,19 +183,19 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
       "mcp_server": "SPEC",
       "model": "dm-claude",
-      "name": "ab-brain",
+      "name": "ab_brain",
       "permission_mode": "auto"
      }
     ],
     [
      "mark_started",
-     "ab-brain",
+     "ab_brain",
      {
       "cli": "claude",
       "effort": "high",
@@ -205,7 +205,7 @@
     ],
     [
      "wait_ready",
-     "ab-brain",
+     "ab_brain",
      "claude"
     ],
     [
@@ -213,7 +213,7 @@
      "brain_start",
      "ab",
      {
-      "name": "ab-brain",
+      "name": "ab_brain",
       "kind": "tmux",
       "ready": true
      }
@@ -227,12 +227,12 @@
    "res": {
     "ok": true,
     "started": true,
-    "name": "ab-brain",
+    "name": "ab_brain",
     "kind": "tmux",
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace"
   },
   {
    "name": "disabled_default_ok",
@@ -288,7 +288,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -306,7 +306,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -355,7 +355,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "already_running",
@@ -401,7 +401,7 @@
     "name": "degnekci"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "ensure_oserr",
@@ -446,7 +446,7 @@
    ],
    "res": null,
    "exc": "OSError",
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:nomodel:noeffort:True",
@@ -502,7 +502,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "dm-claude",
       "origin": "steward",
@@ -520,7 +520,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": true,
@@ -569,7 +569,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:nomodel:noeffort:False",
@@ -625,7 +625,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "dm-claude",
       "origin": "steward",
@@ -643,7 +643,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": false,
@@ -692,7 +692,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:nomodel:low:True",
@@ -748,7 +748,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-claude",
       "origin": "steward",
@@ -766,7 +766,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -815,7 +815,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:nomodel:low:False",
@@ -871,7 +871,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-claude",
       "origin": "steward",
@@ -889,7 +889,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -938,7 +938,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:mx:noeffort:True",
@@ -994,7 +994,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "mx",
       "origin": "steward",
@@ -1012,7 +1012,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": true,
@@ -1061,7 +1061,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:mx:noeffort:False",
@@ -1117,7 +1117,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "mx",
       "origin": "steward",
@@ -1135,7 +1135,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": false,
@@ -1184,7 +1184,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:mx:low:True",
@@ -1240,7 +1240,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -1258,7 +1258,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -1307,7 +1307,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:claude:mx:low:False",
@@ -1363,7 +1363,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -1381,7 +1381,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -1430,7 +1430,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:nomodel:noeffort:True",
@@ -1486,7 +1486,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-codex",
       "model": "dm-codex",
       "origin": "steward",
@@ -1504,7 +1504,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-codex",
       "force_new": true,
@@ -1553,7 +1553,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:nomodel:noeffort:False",
@@ -1609,7 +1609,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-codex",
       "model": "dm-codex",
       "origin": "steward",
@@ -1627,7 +1627,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-codex",
       "force_new": false,
@@ -1676,7 +1676,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:nomodel:low:True",
@@ -1732,7 +1732,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-codex",
       "origin": "steward",
@@ -1750,7 +1750,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -1799,7 +1799,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:nomodel:low:False",
@@ -1855,7 +1855,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-codex",
       "origin": "steward",
@@ -1873,7 +1873,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -1922,7 +1922,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:mx:noeffort:True",
@@ -1978,7 +1978,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-codex",
       "model": "mx",
       "origin": "steward",
@@ -1996,7 +1996,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-codex",
       "force_new": true,
@@ -2045,7 +2045,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:mx:noeffort:False",
@@ -2101,7 +2101,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-codex",
       "model": "mx",
       "origin": "steward",
@@ -2119,7 +2119,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-codex",
       "force_new": false,
@@ -2168,7 +2168,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:mx:low:True",
@@ -2224,7 +2224,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -2242,7 +2242,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -2291,7 +2291,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:codex:mx:low:False",
@@ -2347,7 +2347,7 @@
      {
       "blueprint": null,
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -2365,7 +2365,7 @@
      "spawn",
      {
       "cli": "codex",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -2414,7 +2414,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:nomodel:noeffort:True",
@@ -2470,7 +2470,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-agy",
       "model": "dm-agy",
       "origin": "steward",
@@ -2488,7 +2488,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-agy",
       "force_new": true,
@@ -2537,7 +2537,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:nomodel:noeffort:False",
@@ -2593,7 +2593,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-agy",
       "model": "dm-agy",
       "origin": "steward",
@@ -2611,7 +2611,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-agy",
       "force_new": false,
@@ -2660,7 +2660,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:nomodel:low:True",
@@ -2716,7 +2716,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-agy",
       "origin": "steward",
@@ -2734,7 +2734,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -2783,7 +2783,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:nomodel:low:False",
@@ -2839,7 +2839,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-agy",
       "origin": "steward",
@@ -2857,7 +2857,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -2906,7 +2906,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:mx:noeffort:True",
@@ -2962,7 +2962,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-agy",
       "model": "mx",
       "origin": "steward",
@@ -2980,7 +2980,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-agy",
       "force_new": true,
@@ -3029,7 +3029,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:mx:noeffort:False",
@@ -3085,7 +3085,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-agy",
       "model": "mx",
       "origin": "steward",
@@ -3103,7 +3103,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-agy",
       "force_new": false,
@@ -3152,7 +3152,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:mx:low:True",
@@ -3208,7 +3208,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -3226,7 +3226,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -3275,7 +3275,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:agy:mx:low:False",
@@ -3331,7 +3331,7 @@
      {
       "blueprint": null,
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -3349,7 +3349,7 @@
      "spawn",
      {
       "cli": "agy",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -3398,7 +3398,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:nomodel:noeffort:True",
@@ -3454,7 +3454,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "dm-claude",
       "origin": "steward",
@@ -3472,7 +3472,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": true,
@@ -3521,7 +3521,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:nomodel:noeffort:False",
@@ -3577,7 +3577,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "dm-claude",
       "origin": "steward",
@@ -3595,7 +3595,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": false,
@@ -3644,7 +3644,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:nomodel:low:True",
@@ -3700,7 +3700,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-claude",
       "origin": "steward",
@@ -3718,7 +3718,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -3767,7 +3767,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:nomodel:low:False",
@@ -3823,7 +3823,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-claude",
       "origin": "steward",
@@ -3841,7 +3841,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -3890,7 +3890,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:mx:noeffort:True",
@@ -3946,7 +3946,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "mx",
       "origin": "steward",
@@ -3964,7 +3964,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": true,
@@ -4013,7 +4013,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:mx:noeffort:False",
@@ -4069,7 +4069,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "mx",
       "origin": "steward",
@@ -4087,7 +4087,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": false,
@@ -4136,7 +4136,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:mx:low:True",
@@ -4192,7 +4192,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -4210,7 +4210,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -4259,7 +4259,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:bogus:mx:low:False",
@@ -4315,7 +4315,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -4333,7 +4333,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -4382,7 +4382,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:nomodel:noeffort:True",
@@ -4438,7 +4438,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "dm-claude",
       "origin": "steward",
@@ -4456,7 +4456,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": true,
@@ -4505,7 +4505,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:nomodel:noeffort:False",
@@ -4561,7 +4561,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "dm-claude",
       "origin": "steward",
@@ -4579,7 +4579,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": false,
@@ -4628,7 +4628,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:nomodel:low:True",
@@ -4684,7 +4684,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-claude",
       "origin": "steward",
@@ -4702,7 +4702,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -4751,7 +4751,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:nomodel:low:False",
@@ -4807,7 +4807,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-claude",
       "origin": "steward",
@@ -4825,7 +4825,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -4874,7 +4874,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:mx:noeffort:True",
@@ -4930,7 +4930,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "mx",
       "origin": "steward",
@@ -4948,7 +4948,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": true,
@@ -4997,7 +4997,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:mx:noeffort:False",
@@ -5053,7 +5053,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-claude",
       "model": "mx",
       "origin": "steward",
@@ -5071,7 +5071,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-claude",
       "force_new": false,
@@ -5120,7 +5120,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:mx:low:True",
@@ -5176,7 +5176,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -5194,7 +5194,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -5243,7 +5243,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:empty:mx:low:False",
@@ -5299,7 +5299,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -5317,7 +5317,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -5366,7 +5366,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:nomodel:noeffort:True",
@@ -5415,7 +5415,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -5427,7 +5427,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-ucli",
       "model": "um",
       "origin": "steward",
@@ -5446,7 +5446,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-ucli",
       "force_new": true,
@@ -5495,7 +5495,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:nomodel:noeffort:False",
@@ -5544,7 +5544,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -5556,7 +5556,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-ucli",
       "model": "um",
       "origin": "steward",
@@ -5575,7 +5575,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-ucli",
       "force_new": false,
@@ -5624,7 +5624,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:nomodel:low:True",
@@ -5673,7 +5673,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -5685,7 +5685,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "um",
       "origin": "steward",
@@ -5704,7 +5704,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -5753,7 +5753,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:nomodel:low:False",
@@ -5802,7 +5802,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -5814,7 +5814,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "um",
       "origin": "steward",
@@ -5833,7 +5833,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -5882,7 +5882,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:mx:noeffort:True",
@@ -5931,7 +5931,7 @@
     [
      "ucli_opts",
      "mx",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -5943,7 +5943,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-ucli",
       "model": "um",
       "origin": "steward",
@@ -5962,7 +5962,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-ucli",
       "force_new": true,
@@ -6011,7 +6011,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:mx:noeffort:False",
@@ -6060,7 +6060,7 @@
     [
      "ucli_opts",
      "mx",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -6072,7 +6072,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-ucli",
       "model": "um",
       "origin": "steward",
@@ -6091,7 +6091,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-ucli",
       "force_new": false,
@@ -6140,7 +6140,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:mx:low:True",
@@ -6189,7 +6189,7 @@
     [
      "ucli_opts",
      "mx",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -6201,7 +6201,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "um",
       "origin": "steward",
@@ -6220,7 +6220,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -6269,7 +6269,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:ucli:mx:low:False",
@@ -6318,7 +6318,7 @@
     [
      "ucli_opts",
      "mx",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -6330,7 +6330,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "um",
       "origin": "steward",
@@ -6349,7 +6349,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -6398,7 +6398,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:nomodel:noeffort:True",
@@ -6454,7 +6454,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-shell",
       "model": "dm-shell",
       "origin": "steward",
@@ -6472,7 +6472,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-shell",
       "force_new": true,
@@ -6521,7 +6521,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:nomodel:noeffort:False",
@@ -6577,7 +6577,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-shell",
       "model": "dm-shell",
       "origin": "steward",
@@ -6595,7 +6595,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-shell",
       "force_new": false,
@@ -6644,7 +6644,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:nomodel:low:True",
@@ -6700,7 +6700,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-shell",
       "origin": "steward",
@@ -6718,7 +6718,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -6767,7 +6767,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:nomodel:low:False",
@@ -6823,7 +6823,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "dm-shell",
       "origin": "steward",
@@ -6841,7 +6841,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -6890,7 +6890,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:mx:noeffort:True",
@@ -6946,7 +6946,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-shell",
       "model": "mx",
       "origin": "steward",
@@ -6964,7 +6964,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-shell",
       "force_new": true,
@@ -7013,7 +7013,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:mx:noeffort:False",
@@ -7069,7 +7069,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "de-shell",
       "model": "mx",
       "origin": "steward",
@@ -7087,7 +7087,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "de-shell",
       "force_new": false,
@@ -7136,7 +7136,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:mx:low:True",
@@ -7192,7 +7192,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -7210,7 +7210,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": true,
@@ -7259,7 +7259,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "start:shell:mx:low:False",
@@ -7315,7 +7315,7 @@
      {
       "blueprint": null,
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "low",
       "model": "mx",
       "origin": "steward",
@@ -7333,7 +7333,7 @@
      "spawn",
      {
       "cli": "shell",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "low",
       "force_new": false,
@@ -7382,7 +7382,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:allow-edit:2",
@@ -7433,7 +7433,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -7445,7 +7445,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -7466,7 +7466,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -7515,7 +7515,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:allow-edit:2",
@@ -7571,7 +7571,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -7589,7 +7589,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -7638,7 +7638,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:allow-edit:3",
@@ -7690,7 +7690,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -7702,7 +7702,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -7723,7 +7723,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -7772,7 +7772,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:allow-edit:3",
@@ -7829,7 +7829,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -7847,7 +7847,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -7896,7 +7896,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:allow-edit:0",
@@ -7944,7 +7944,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -7956,7 +7956,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -7977,7 +7977,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8026,7 +8026,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:allow-edit:0",
@@ -8079,7 +8079,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -8097,7 +8097,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8146,7 +8146,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:read-only:2",
@@ -8197,7 +8197,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -8209,7 +8209,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -8230,7 +8230,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8279,7 +8279,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:read-only:2",
@@ -8335,7 +8335,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -8353,7 +8353,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8402,7 +8402,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:read-only:3",
@@ -8454,7 +8454,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -8466,7 +8466,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -8487,7 +8487,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8536,7 +8536,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:read-only:3",
@@ -8593,7 +8593,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -8611,7 +8611,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8660,7 +8660,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:read-only:0",
@@ -8708,7 +8708,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -8720,7 +8720,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -8741,7 +8741,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8790,7 +8790,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:read-only:0",
@@ -8843,7 +8843,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -8861,7 +8861,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -8910,7 +8910,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:zzz:2",
@@ -8961,7 +8961,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -8973,7 +8973,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -8994,7 +8994,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9043,7 +9043,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:zzz:2",
@@ -9099,7 +9099,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -9117,7 +9117,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9166,7 +9166,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:zzz:3",
@@ -9218,7 +9218,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -9230,7 +9230,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -9251,7 +9251,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9300,7 +9300,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:zzz:3",
@@ -9357,7 +9357,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -9375,7 +9375,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9424,7 +9424,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm:zzz:0",
@@ -9472,7 +9472,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -9484,7 +9484,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -9505,7 +9505,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9554,7 +9554,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude:zzz:0",
@@ -9607,7 +9607,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -9625,7 +9625,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9674,7 +9674,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm::2",
@@ -9725,7 +9725,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -9737,7 +9737,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -9758,7 +9758,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9807,7 +9807,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude::2",
@@ -9863,7 +9863,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -9881,7 +9881,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -9930,7 +9930,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm::3",
@@ -9982,7 +9982,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -9994,7 +9994,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -10015,7 +10015,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10064,7 +10064,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude::3",
@@ -10121,7 +10121,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -10139,7 +10139,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10188,7 +10188,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm::0",
@@ -10236,7 +10236,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -10248,7 +10248,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m1",
       "origin": "steward",
@@ -10269,7 +10269,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10318,7 +10318,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "perm_claude::0",
@@ -10371,7 +10371,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -10389,7 +10389,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10438,7 +10438,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "ucli_err",
@@ -10487,7 +10487,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "log",
@@ -10504,7 +10504,7 @@
     "error": "beyin ucli seçenekleri geçersiz: x"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "ucli_opts_empty",
@@ -10553,7 +10553,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -10565,7 +10565,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m2",
       "origin": "steward",
@@ -10584,7 +10584,7 @@
      {
       "cli": "ucli",
       "cli_opts": null,
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10633,7 +10633,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "ucli_opts_full",
@@ -10685,7 +10685,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -10697,7 +10697,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m3",
       "origin": "steward",
@@ -10719,7 +10719,7 @@
        "service": "claude",
        "max_cost_usd": 0.5
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10768,7 +10768,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "ucli_value_err",
@@ -10819,7 +10819,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -10831,7 +10831,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m",
       "origin": "steward",
@@ -10852,7 +10852,7 @@
       "cli_opts": {
        "service": "x"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10877,7 +10877,7 @@
     "error": "no key"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "claude_value_err",
@@ -10933,7 +10933,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -10951,7 +10951,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -10964,7 +10964,7 @@
    ],
    "res": null,
    "exc": "ValueError",
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "spawn:ok:tmux",
@@ -11020,7 +11020,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11038,7 +11038,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -11087,7 +11087,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "spawn:ok:resumed",
@@ -11143,7 +11143,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11161,7 +11161,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -11210,7 +11210,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "spawn:lock_timeout",
@@ -11266,7 +11266,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11283,7 +11283,7 @@
     "error": "guard lock busy"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "spawn:timeout",
@@ -11339,7 +11339,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11357,7 +11357,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -11373,7 +11373,7 @@
     "error": "spawn slow"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "spawn:other",
@@ -11429,7 +11429,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11447,7 +11447,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -11460,7 +11460,7 @@
    ],
    "res": null,
    "exc": "RuntimeError",
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "ready:True",
@@ -11522,7 +11522,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11540,7 +11540,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -11589,7 +11589,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "ready:False",
@@ -11651,7 +11651,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11669,7 +11669,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -11718,7 +11718,7 @@
     "ready": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "mcp_ok",
@@ -11777,7 +11777,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11795,7 +11795,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -11844,7 +11844,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "mcp_missing_waiting",
@@ -11907,7 +11907,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -11925,7 +11925,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -12004,7 +12004,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "mcp_missing_retry_ok",
@@ -12076,7 +12076,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -12094,7 +12094,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -12209,7 +12209,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -12227,7 +12227,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -12277,7 +12277,7 @@
     "mcp_retried": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "mcp_missing_retry_still",
@@ -12345,7 +12345,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -12363,7 +12363,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -12483,7 +12483,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -12501,7 +12501,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -12572,7 +12572,7 @@
     "mcp_retried": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "mcp_missing_retry_notrunning",
@@ -12635,7 +12635,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -12653,7 +12653,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -12745,7 +12745,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -12763,7 +12763,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -12834,7 +12834,7 @@
     "mcp_retried": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "mcp_missing_retry_waiting2",
@@ -12903,7 +12903,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -12921,7 +12921,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -13041,7 +13041,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -13059,7 +13059,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -13130,7 +13130,7 @@
     "mcp_retried": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "mcp_missing_other_sid",
@@ -13139,7 +13139,7 @@
     "sid": "ab",
     "role": "steward",
     "enabled": true,
-    "brain_name": "ab-b",
+    "brain_name": "ab_b",
     "brain_cli": "claude",
     "brain_model": "",
     "brain_effort": "high",
@@ -13173,7 +13173,7 @@
    "trace": [
     [
      "running",
-     "ab-b",
+     "ab_b",
      false
     ],
     [
@@ -13189,11 +13189,11 @@
     ],
     [
      "record_instance",
-     "ab-b",
+     "ab_b",
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -13211,19 +13211,19 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
       "mcp_server": "SPEC",
       "model": "dm-claude",
-      "name": "ab-b",
+      "name": "ab_b",
       "permission_mode": "auto"
      }
     ],
     [
      "mark_started",
-     "ab-b",
+     "ab_b",
      {
       "cli": "claude",
       "effort": "high",
@@ -13233,7 +13233,7 @@
     ],
     [
      "wait_ready",
-     "ab-b",
+     "ab_b",
      "claude"
     ],
     [
@@ -13241,7 +13241,7 @@
      "brain_start",
      "ab",
      {
-      "name": "ab-b",
+      "name": "ab_b",
       "kind": "tmux",
       "ready": true
      }
@@ -13256,7 +13256,7 @@
      "brain_mcp_missing",
      "ab",
      {
-      "name": "ab-b",
+      "name": "ab_b",
       "retry": false
      }
     ],
@@ -13265,7 +13265,7 @@
     ],
     [
      "running",
-     "ab-b",
+     "ab_b",
      false
     ],
     [
@@ -13274,7 +13274,7 @@
     ],
     [
      "running",
-     "ab-b",
+     "ab_b",
      false
     ],
     [
@@ -13283,7 +13283,7 @@
     ],
     [
      "running",
-     "ab-b",
+     "ab_b",
      false
     ],
     [
@@ -13299,11 +13299,11 @@
     ],
     [
      "record_instance",
-     "ab-b",
+     "ab_b",
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -13321,19 +13321,19 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
       "mcp_server": "SPEC",
       "model": "dm-claude",
-      "name": "ab-b",
+      "name": "ab_b",
       "permission_mode": "auto"
      }
     ],
     [
      "mark_started",
-     "ab-b",
+     "ab_b",
      {
       "cli": "claude",
       "effort": "high",
@@ -13343,7 +13343,7 @@
     ],
     [
      "wait_ready",
-     "ab-b",
+     "ab_b",
      "claude"
     ],
     [
@@ -13351,7 +13351,7 @@
      "brain_start",
      "ab",
      {
-      "name": "ab-b",
+      "name": "ab_b",
       "kind": "tmux",
       "ready": true
      }
@@ -13366,7 +13366,7 @@
      "brain_mcp_missing",
      "ab",
      {
-      "name": "ab-b",
+      "name": "ab_b",
       "retry": true
      }
     ],
@@ -13375,7 +13375,7 @@
     ],
     [
      "running",
-     "ab-b",
+     "ab_b",
      false
     ],
     [
@@ -13386,13 +13386,13 @@
    "res": {
     "ok": true,
     "started": true,
-    "name": "ab-b",
+    "name": "ab_b",
     "kind": "tmux",
     "ready": true,
     "mcp_retried": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace"
   },
   {
    "name": "mcp_retry_param",
@@ -13454,7 +13454,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -13472,7 +13472,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -13564,7 +13564,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -13582,7 +13582,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -13653,7 +13653,7 @@
     "mcp_retried": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop_notrunning",
@@ -13698,7 +13698,7 @@
     "stopped": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:True:{\"ok\": true}",
@@ -13773,7 +13773,7 @@
     "ok": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:True:{\"ok\": false, \"error\": \"x\"}",
@@ -13851,7 +13851,7 @@
     "error": "x"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:True:{}",
@@ -13920,7 +13920,7 @@
    ],
    "res": {},
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:True:{\"ok\": 0}",
@@ -13995,7 +13995,7 @@
     "ok": 0
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:True:{\"ok\": true, \"extra\": [1]}",
@@ -14079,7 +14079,7 @@
     ]
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:False:{\"ok\": true}",
@@ -14154,7 +14154,7 @@
     "ok": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:False:{\"ok\": false, \"error\": \"x\"}",
@@ -14232,7 +14232,7 @@
     "error": "x"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:False:{}",
@@ -14301,7 +14301,7 @@
    ],
    "res": {},
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:False:{\"ok\": 0}",
@@ -14376,7 +14376,7 @@
     "ok": 0
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "stop:False:{\"ok\": true, \"extra\": [1]}",
@@ -14460,7 +14460,7 @@
     ]
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "restart_notrunning_stopfail",
@@ -14521,7 +14521,7 @@
     "error": "e"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "restart_waiting",
@@ -14587,7 +14587,7 @@
     "error": "waiting_for: degnekci is waiting on a dialog (trust dialog); not closed or restarted. The owner has to answer it in the session's terminal."
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "restart_stop_fail",
@@ -14656,7 +14656,7 @@
     "error": "kill failed"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "restart_ok",
@@ -14747,7 +14747,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -14765,7 +14765,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -14814,7 +14814,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "restart_ok_start_running",
@@ -14892,7 +14892,7 @@
     "name": "degnekci"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "restart_ok_ucli",
@@ -14975,7 +14975,7 @@
     [
      "ucli_opts",
      "",
-     "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+     "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
     ],
     [
      "time",
@@ -14987,7 +14987,7 @@
      {
       "blueprint": null,
       "cli": "ucli",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "m",
       "origin": "steward",
@@ -15008,7 +15008,7 @@
       "cli_opts": {
        "service": "claude"
       },
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -15057,7 +15057,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "restart_other_sid",
@@ -15066,7 +15066,7 @@
     "sid": "ab",
     "role": "steward",
     "enabled": true,
-    "brain_name": "ab-b",
+    "brain_name": "ab_b",
     "brain_cli": "claude",
     "brain_model": "",
     "brain_effort": "high",
@@ -15102,18 +15102,18 @@
    "trace": [
     [
      "running",
-     "ab-b",
+     "ab_b",
      true
     ],
     [
      "session_waiting",
-     "ab-b",
+     "ab_b",
      ""
     ],
     [
      "act_stop",
      "stop",
-     "ab-b",
+     "ab_b",
      "tr",
      {
       "ok": true
@@ -15125,7 +15125,7 @@
     ],
     [
      "running",
-     "ab-b",
+     "ab_b",
      false
     ],
     [
@@ -15141,11 +15141,11 @@
     ],
     [
      "record_instance",
-     "ab-b",
+     "ab_b",
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -15163,19 +15163,19 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
       "mcp_server": "SPEC",
       "model": "dm-claude",
-      "name": "ab-b",
+      "name": "ab_b",
       "permission_mode": "auto"
      }
     ],
     [
      "mark_started",
-     "ab-b",
+     "ab_b",
      {
       "cli": "claude",
       "effort": "high",
@@ -15185,7 +15185,7 @@
     ],
     [
      "wait_ready",
-     "ab-b",
+     "ab_b",
      "claude"
     ],
     [
@@ -15193,7 +15193,7 @@
      "brain_start",
      "ab",
      {
-      "name": "ab-b",
+      "name": "ab_b",
       "kind": "tmux",
       "ready": true
      }
@@ -15207,12 +15207,12 @@
    "res": {
     "ok": true,
     "started": true,
-    "name": "ab-b",
+    "name": "ab_b",
     "kind": "tmux",
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/stewards/ab/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/stewards/ab/workspace"
   },
   {
    "name": "restart_reviewer",
@@ -15284,7 +15284,7 @@
     "error": "steward default is a reviewer; it has no brain session"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_start:running",
@@ -15338,7 +15338,7 @@
     "name": "degnekci"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_start:notrunning",
@@ -15397,7 +15397,7 @@
      {
       "blueprint": null,
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "effort": "high",
       "model": "dm-claude",
       "origin": "steward",
@@ -15415,7 +15415,7 @@
      "spawn",
      {
       "cli": "claude",
-      "cwd": "/tmp/cops-parity-1sfusbtl/state/steward/workspace",
+      "cwd": "/tmp/cops-parity-bb52rpsh/state/steward/workspace",
       "display": "DISP",
       "effort": "high",
       "force_new": true,
@@ -15464,7 +15464,7 @@
     "ready": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_start:reviewer",
@@ -15503,7 +15503,7 @@
     "error": "steward default is a reviewer; it has no brain session"
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_start:ensure_oserr",
@@ -15548,7 +15548,7 @@
    ],
    "res": null,
    "exc": "OSError",
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_stop:running",
@@ -15623,7 +15623,7 @@
     "ok": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_stop:notrunning",
@@ -15671,7 +15671,7 @@
     "stopped": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_stop:reviewer",
@@ -15716,7 +15716,7 @@
     "stopped": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_stop:ensure_oserr",
@@ -15761,7 +15761,7 @@
     "stopped": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_other:running",
@@ -15836,7 +15836,7 @@
     "ok": true
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_other:notrunning",
@@ -15884,7 +15884,7 @@
     "stopped": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_other:reviewer",
@@ -15929,7 +15929,7 @@
     "stopped": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   },
   {
    "name": "control_other:ensure_oserr",
@@ -15974,7 +15974,7 @@
     "stopped": false
    },
    "exc": null,
-   "workspace": "/tmp/cops-parity-1sfusbtl/state/steward/workspace"
+   "workspace": "/tmp/cops-parity-bb52rpsh/state/steward/workspace"
   }
  ]
 }

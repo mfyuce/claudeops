@@ -218,7 +218,7 @@ R = lambda *v: list(v)  # noqa: E731
 A(run("reviewer", "start", {"role": "reviewer", "sid": "rv"}))
 A(run("reviewer_default", "start", {"role": "reviewer"}))
 A(run("disabled_other", "start", {"sid": "ab", "enabled": False}))
-A(run("enabled_other", "start", {"sid": "ab", "enabled": True, "brain_name": "ab-brain"}, running=R(False), verify=R(True)))
+A(run("enabled_other", "start", {"sid": "ab", "enabled": True, "brain_name": "ab_brain"}, running=R(False), verify=R(True)))
 A(run("disabled_default_ok", "start", {"enabled": False}, running=R(False)))
 A(run("already_running", "start", running=R(True)))
 A(run("ensure_oserr", "start", running=R(False), ensure="oserr"))
@@ -252,7 +252,7 @@ A(run("mcp_missing_retry_ok", "start", running=R(False, False, True, False, Fals
 A(run("mcp_missing_retry_still", "start", running=R(False, True, True, False, False, True), waiting=R(""), verify=R(False, False)))
 A(run("mcp_missing_retry_notrunning", "start", running=R(False, False, False, False), verify=R(False, False)))
 A(run("mcp_missing_retry_waiting2", "start", running=R(False, True, True, False, False, True), waiting=R("", "dlg"), verify=R(False, False)))
-A(run("mcp_missing_other_sid", "start", {"sid": "ab", "enabled": True, "brain_name": "ab-b"}, running=R(False, False, False, False), verify=R(False, False)))
+A(run("mcp_missing_other_sid", "start", {"sid": "ab", "enabled": True, "brain_name": "ab_b"}, running=R(False, False, False, False), verify=R(False, False)))
 A(run("mcp_retry_param", "start", running=R(False), verify=R(False), waiting=R("dlg")))
 # ── stop ──
 A(run("stop_notrunning", "stop", running=R(False)))
@@ -266,7 +266,7 @@ A(run("restart_stop_fail", "restart", running=R(True), waiting=R(""), stop=R({"o
 A(run("restart_ok", "restart", running=R(True, False), waiting=R(""), stop=R({"ok": True}), verify=R(True)))
 A(run("restart_ok_start_running", "restart", running=R(True, True), waiting=R(""), stop=R({"ok": True})))
 A(run("restart_ok_ucli", "restart", {"brain_cli": "ucli"}, running=R(True, False), waiting=R(""), stop=R({"ok": True}), ucli=[{"service": "claude"}, "m", ""]))
-A(run("restart_other_sid", "restart", {"sid": "ab", "enabled": True, "brain_name": "ab-b"}, running=R(True, False), waiting=R(""), stop=R({"ok": True})))
+A(run("restart_other_sid", "restart", {"sid": "ab", "enabled": True, "brain_name": "ab_b"}, running=R(True, False), waiting=R(""), stop=R({"ok": True})))
 A(run("restart_reviewer", "restart", {"role": "reviewer"}, running=R(True, False), waiting=R(""), stop=R({"ok": True})))
 # ── http_brain (brain_control) ──
 for op in ("control_start", "control_stop", "control_other"):
