@@ -8,10 +8,16 @@ use std::path::PathBuf;
 /// `needs_ho._MAX_LINE_BYTES` / `session_usage._MAX_LINE_BYTES` (aynı değer).
 pub const MAX_LINE_BYTES: usize = 64 * 1024 * 1024;
 
-#[cfg(test)]
 thread_local! {
     /// Testler sınırı yalnız kendi iş parçacığında küçültür.
     pub(crate) static TEST_MAX_LINE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) };
+}
+
+/// YALNIZ TEST: bu iş parçacığında satır sınırını küçültür (`None` = üretim sınırı). Altın vektör testleri (`tests/golden.rs`,
+/// Python `session_usage._MAX_LINE_BYTES` yamasıyla aynı küçük sınır) kullanır; üretim kodu çağırmaz.
+#[doc(hidden)]
+pub fn set_test_max_line(n: Option<usize>) {
+    TEST_MAX_LINE.with(|c| c.set(n));
 }
 
 /// [`read_line`] sonucu (bayt sayıları satır sonu dahil, okuyucudan tüketilen).
@@ -78,7 +84,6 @@ pub(crate) fn read_line(r: &mut impl std::io::BufRead, buf: &mut Vec<u8>, max: u
 
 /// Geçerli satır sınırı (üretimde [`MAX_LINE_BYTES`]).
 pub(crate) fn max_line() -> usize {
-    #[cfg(test)]
     if let Some(n) = TEST_MAX_LINE.with(std::cell::Cell::get) {
         return n;
     }

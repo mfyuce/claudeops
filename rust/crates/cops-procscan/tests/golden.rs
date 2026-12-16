@@ -140,11 +140,23 @@ fn transcripts_needs_ho() {
     check("transcripts", bad);
 }
 
+/// Usage'ta BİLİNEN sapmalar (Python hatası/özelliği, Rust kasıtlı farklı; docs/rs-proc.md "Python'dan bilinen sapmalar"):
+/// - `deep_nesting`: Python `json.loads` çok derin satırda `RecursionError` fırlatır (yakalanmaz) ve TÜM kullanım `None` olur; Rust o satırı
+///   atlar, toplamı verir.
+/// - `glob_brackets[1]`: Python alt ajanları `glob.glob(<yol>/subagents/agent-*.jsonl)` ile bulur, yoldaki `[`/`*`/`?` glob özel karakteri
+///   sayılır (yol `[1]` -> `1` karakter sınıfı, alt ajan bulunmaz); Rust dizini doğrudan okur. Gerçek transkript yolu (`-` kodlu cwd + uuid)
+///   bu karakterleri taşımaz.
+/// - `overflow_u64`: toplam u64'ü aşarsa Rust `u64::MAX`ta doyar (`saturating_add`), Python sınırsız tam sayı toplar. Gerçek sayaç < 1e15.
+/// - `json_nonfinite`: serde `NaN`/`Infinity`/aralık dışı `1e400` belirtecini reddeder (satır atlanır, `needs_ho` sapma 4 ile aynı); Python
+///   kabul edip alanı 0 sayar. claude transkriptlerini Node `JSON.stringify` yazar, bu belirteçleri hiç üretmez.
+const KNOWN_USAGE: &[&str] = &["deep_nesting", "glob_brackets[1]", "overflow_u64", "json_nonfinite"];
+
 #[test]
 fn usage_totals_two_calls() {
     let mut bad = Vec::new();
     for (name, want) in GOLDEN["usage"].as_object().unwrap() {
-        let main = dir().join("usage").join(name).join("s.jsonl");
+        let file = GOLDEN["usage_main"][name].as_str().unwrap_or("s.jsonl");
+        let main = dir().join("usage").join(name).join(file);
         let mut r = UsageReader::default();
         let got = [json!(r.usage_for_path(&main)), json!(r.usage_for_path(&main))];
         for (i, g) in got.iter().enumerate() {
@@ -153,5 +165,80 @@ fn usage_totals_two_calls() {
             }
         }
     }
-    check("usage", bad);
+    let (known, bad): (Vec<_>, Vec<_>) = bad.into_iter().partition(|b| KNOWN_USAGE.iter().any(|k| b.starts_with(&format!("{k} "))));
+    assert!(bad.is_empty(), "usage: {} uyuşmazlık:\n{}", bad.len(), bad.join("\n"));
+    for k in KNOWN_USAGE {
+        assert!(known.iter().any(|b| b.starts_with(&format!("{k} "))), "bilinen sapma bayat (artık aynı): {k}");
+    }
+}
+
+fn b64(s: &str) -> Vec<u8> {
+    use base64::Engine;
+    base64::engine::general_purpose::STANDARD.decode(s).unwrap()
+}
+
+/// Altın adım listesini geçici dizinde yeniden uygular, her `call`da Rust çıktısını döndürür (`strip`: `skipped_rows` çıkar).
+fn replay(steps: &[Value], strip: bool) -> Vec<Value> {
+    use std::io::Write;
+    let tmp = tempfile::tempdir().unwrap();
+    let main = tmp.path().join("s.jsonl");
+    let sub = tmp.path().join("s").join("subagents");
+    let path = |f: &str| if f == "main" { main.clone() } else { sub.join(f) };
+    let mut r = UsageReader::default();
+    let mut out = Vec::new();
+    for st in steps {
+        if let Some(f) = st.get("w").and_then(Value::as_str) {
+            let p = path(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::write(&p, b64(s(&st["b"]))).unwrap();
+        } else if let Some(f) = st.get("a").and_then(Value::as_str) {
+            let p = path(f);
+            std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+            std::fs::OpenOptions::new().create(true).append(true).open(&p).unwrap().write_all(&b64(s(&st["b"]))).unwrap();
+        } else if let Some(f) = st.get("t").and_then(Value::as_str) {
+            std::fs::OpenOptions::new().write(true).open(path(f)).unwrap().set_len(st["n"].as_u64().unwrap()).unwrap();
+        } else if let Some(f) = st.get("rm").and_then(Value::as_str) {
+            std::fs::remove_file(path(f)).unwrap();
+        } else if st.get("call").is_some() {
+            let mut v = json!(r.usage_for_path(&main));
+            if strip {
+                if let Some(o) = v.as_object_mut() {
+                    o.remove("skipped_rows");
+                }
+            }
+            out.push(v);
+        }
+    }
+    out
+}
+
+/// Artımlı okuma: ekleme, yarım satır tamamlanması, kısalma/yeniden başlama, aynı boyutta değişiklik, silinip geri gelme, alt ajan
+/// ekleme/silme/kısaltma. Python `_update_file` ile aynı sonuç dizisi (yalnız tam çağrı çıktıları; `skipped_rows` hariç).
+#[test]
+fn usage_incremental_matches_python() {
+    let mut bad = Vec::new();
+    for (name, sc) in GOLDEN["usage_incr"].as_object().unwrap() {
+        let got = replay(sc["steps"].as_array().unwrap(), true);
+        let want = sc["results"].as_array().unwrap();
+        if &got != want {
+            bad.push(format!("{name}: python={} rust={}", json!(want), json!(got)));
+        }
+    }
+    check("usage_incr", bad);
+}
+
+/// Satır sınırı: Python `_MAX_LINE_BYTES`/`_SKIP_CHUNK` küçük yamayla, Rust `set_test_max_line` ile aynı sınırla.
+#[test]
+fn usage_line_bounds_match_python() {
+    let mut bad = Vec::new();
+    for (name, sc) in GOLDEN["usage_bounds"].as_object().unwrap() {
+        cops_procscan::transcript::set_test_max_line(Some(sc["limit"].as_u64().unwrap() as usize));
+        let got = replay(sc["steps"].as_array().unwrap(), false);
+        cops_procscan::transcript::set_test_max_line(None);
+        let want = sc["results"].as_array().unwrap();
+        if &got != want {
+            bad.push(format!("{name}: python={} rust={}", json!(want), json!(got)));
+        }
+    }
+    check("usage_bounds", bad);
 }

@@ -666,6 +666,75 @@ class TestNonFinite(unittest.TestCase):
         rv.usage_cost_usd(d + "/dir.usage.jsonl", "m")
 
 
+class TestUsageCostBranches(unittest.TestCase):
+    """Kapsam denetimi (15 Ara): `anthropic_price` tablo satırları + aile çözümü; `usage_cost_usd` dalları (ucli normalleştirilmiş sayaç,
+    Haiku uzun dilim sınırı, task_start model izleme, `t`/since sınırları, write_mult, tamamlanmamış son satır, uzun sayı)."""
+
+    def _cost(self, d, lines, model="", since=0.0, mult=1.0, name="u.usage.jsonl", tail=b""):
+        path = os.path.join(d, name)
+        with open(path, "wb") as f:
+            f.write(("\n".join(json.dumps(x) if not isinstance(x, str) else x for x in lines) + "\n").encode() + tail)
+        return rv.usage_cost_usd(path, model, since, mult)
+
+    def test_price_table_rows_and_families(self):
+        for k in rv.ANTHROPIC_PRICES:                      # her tablo satırı: iki taraf aynı fiyatı vermeli (değer eşitliği)
+            rv.anthropic_price(k)
+        for m in ("", "opus", "sonnet-5-5", "claude-sonnet-5-5-20260101", "HAIKU-5-5", "haiku-5-5", "claude-haiku-5-5", "fable-5-1",
+                  "fable-5-2", "opus-5-5-sonnet-5-5", "sonnet-5-5-opus-5-5", "haiku-5-5-fable-5-1", "fable-5-1-haiku-5-5",
+                  "bilinmeyen", "gpt-9", "x" * 500, "ı̇", "sonnet-5-5\n", None, 0, 5, ["haiku-5-5"]):
+            rv.anthropic_price(m)
+
+    def test_haiku_long_tier_boundaries_and_field_shapes(self):
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        for model in ("claude-haiku-5-5", "haiku-5-5", "sonnet-5-5", ""):
+            for inp, cr, cw in ((100000, 0, 0), (100001, 0, 0), (50000, 50000, 0), (50000, 50000, 1), (1, 99999, 0), (1, 0, 100000),
+                                (99999, 1, 0), (0, 0, 0), (100000.5, 0, 0)):
+                rec = {"t": 5, "usage": {"input_tokens": inp, "cache_read_input_tokens": cr, "cache_creation_input_tokens": cw,
+                                         "output_tokens": 1000}}
+                self._cost(d, [rec], model)
+                # ucli normalleştirilmiş: prompt_tokens önbellek okuma + yazmayı içerir
+                self._cost(d, [{"t": 5, "usage": {"prompt_tokens": inp + cr + cw, "cached_tokens": cr,
+                                                  "cache_creation_input_tokens": cw, "completion_tokens": 7}}], model)
+                self._cost(d, [{"t": 5, "usage": {"prompt_tokens": inp + cr, "cached_tokens": cr, "completion_tokens": 7}}], model)
+                self._cost(d, [{"t": 5, "usage": {"prompt_tokens": inp + cr, "cache_read_tokens": cr, "cache_write_tokens": cw}}], model)
+
+    def test_task_start_model_tracking_and_windows(self):
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        req = lambda t, p=1000, o=10: {"event": "request", "t": t, "usage": {"prompt_tokens": p, "completion_tokens": o}}  # noqa: E731
+        start = lambda m, **k: {"event": "task_start", "model": m, "t": 1, **k}  # noqa: E731
+        for model in ("", "sonnet-5-5"):
+            self._cost(d, [start("claude-haiku-5-5"), req(2), start("claude-fable-5-1"), req(3), start("", ), req(4), start(None), req(5)], model)
+            self._cost(d, [req(2), start("haiku-5-5"), req(3, 150000)], model)
+        for since in (0.0, 2.0, 2.5, 3.0, 3.0000001, 1e18, -5.0, float("inf") if False else 1e308):
+            self._cost(d, [req(1), req(2), req(3), req(0), req("3"), req(True), req("abc"), req(None), req([1]), req(2.9999999)], "", since)
+        for mult in (0.0, 1.0, 1.6, 2.0, 1e9, -1.0):
+            self._cost(d, [{"event": "request", "t": 1, "usage": {"cache_creation_input_tokens": 1000, "input_tokens": 5, "output_tokens": 5}}],
+                       "opus-5-5", 0.0, mult)
+
+    def test_record_shapes_and_incomplete_tail(self):
+        d = os.path.realpath(tempfile.mkdtemp())
+        self.addCleanup(shutil.rmtree, d, True)
+        good = {"event": "request", "t": 2, "usage": {"prompt_tokens": 10, "completion_tokens": 3}}
+        self._cost(d, [good, [1], "5", '"x"', "null", "true", {"usage": 5}, {"t": 2, "usage": []}, {"event": "task_end", "t": 3, "usage": {"prompt_tokens": 99}}])
+        self._cost(d, [good], tail=json.dumps(good).encode())                  # satır sonusuz son satır: tamamsa sayılır (bozuksa sorun değil)
+        self._cost(d, [good], tail=b'{"event": "request", "t": 2, "usa')       # yazımı süren yarım satır
+        self._cost(d, [good, "{bozuk", good])                                   # tamamlanmış ama ayrıştırılamayan satır: güvenilmez
+        self._cost(d, [good, "   ", "", good])
+        self._cost(d, [good], tail=b"\r\n")
+        with open(os.path.join(d, "crlf.usage.jsonl"), "wb") as f:
+            f.write(json.dumps(good).encode() + b"\r\n" + json.dumps(good).encode() + b"\r\n")
+        rv.usage_cost_usd(os.path.join(d, "crlf.usage.jsonl"), "")
+        # 4300 basamak sınırını aşan tam sayı: satır sayılamadı
+        self._cost(d, ['{"event": "request", "t": 1, "usage": {"prompt_tokens": ' + "9" * 5000 + "}}", good])
+        self._cost(d, ['{"event": "request", "t": 1e400, "usage": {"prompt_tokens": 1}}', good])
+        self._cost(d, ['{"event": "request", "t": NaN, "usage": {"prompt_tokens": 1}}', good])
+        self._cost(d, ['{"event": "request", "t": 1, "usage": {"prompt_tokens": Infinity}}', good])
+        self._cost(d, [{"event": "request", "t": 1, "usage": {"prompt_tokens": 1e15}}, {"t": 1, "usage": {"prompt_tokens": 1e15 + 1}}, good])
+        self._cost(d, [{"t": 1, "usage": {"output_tokens": 2, "completion_tokens": 9, "input_tokens": 3, "prompt_tokens": 50}}], "sonnet-5-5")
+
+
 class TestRealData(unittest.TestCase):
     """Canlı deponun KOPYASI üzerinde okuma-yazma ve türetme; veri yoksa atlanır."""
 

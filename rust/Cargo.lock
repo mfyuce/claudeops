@@ -676,6 +676,7 @@ dependencies = [
 name = "cops-procscan"
 version = "0.1.0"
 dependencies = [
+ "base64",
  "cops-state",
  "libc",
  "regex",
