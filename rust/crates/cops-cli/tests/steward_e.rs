@@ -953,7 +953,8 @@ fn brain_fake_proc_settings() {
             r#"{"steward":{"brain_name":"ozelbeyin","brain_model":"claude-opus","brain_effort":"medium"}}"#,
             true,
         ),
-        (r#"{"steward":{"brain_name":"a b"}}"#, true),
+        // geçersiz ad (556fa0ce): canlı `degnekci`ye DÜŞMEZ, ham adla aranır (çalışmıyor); boş ad = varsayılan
+        (r#"{"steward":{"brain_name":"a b"}}"#, false),
         (r#"{"steward":{"brain_name":""}}"#, true),
         (r#"{"steward":{"brain_name":"  ozelbeyin  "}}"#, true),
         (r#"{"steward":{}}"#, true),

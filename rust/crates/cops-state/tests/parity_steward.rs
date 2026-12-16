@@ -179,6 +179,7 @@ fn steward_config_values() {
         ),
         ("claude", "claude", 1.0)
     );
+    // geçersiz brain_name varsayılana DÜŞMEZ (556fa0ce); ham ad kalır, beyin açma/kapama reddeder
     let c = cfg(CASES[11], "default");
     assert!(c.bool_of("enabled"));
     assert_eq!(
@@ -189,7 +190,7 @@ fn steward_config_values() {
             c.str_of("brain_name"),
             c.int_of("history_warn_at")
         ),
-        (15, 4, "tr", "degnekci", 1500)
+        (15, 4, "tr", "bad name", 1500)
     );
     let g = cfg(CASES[9], "gen");
     assert_eq!(

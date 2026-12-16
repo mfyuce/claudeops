@@ -141,7 +141,8 @@ fn nanos() -> u32 {
 
 /// Soket adı sandbox'a özgüdür: paralel testlerin beyin adları (ve süreç taraması) çakışmaz.
 fn brain_name(tag: &str, sid: &str) -> String {
-    format!("brainctl-{sid}-{tag}")
+    // geçerli ad: harf/rakam/_ (556fa0ce geçersizi reddeder)
+    format!("brainctl_{sid}_{tag}").replace('-', "_")
 }
 
 struct Probe {

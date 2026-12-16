@@ -349,7 +349,7 @@ fn event_names(r: &Run) -> Vec<&str> {
 fn isolated_brain_start_verify_mcp_stop() {
     let sb = Sandbox::new();
     sb.write_fake_claude(1);
-    let r = run(&sb, 20, "brainiso-ok");
+    let r = run(&sb, 20, "brainiso_ok");
     assert_eq!(r.started["ok"], true, "{:?}", r.started);
     assert_eq!(r.started["started"], true);
     assert_eq!(r.started["name"], r.name);
@@ -377,7 +377,7 @@ fn isolated_brain_start_verify_mcp_stop() {
     assert_eq!(inst["origin"], "steward", "{inst:?}");
     // argv: ad, model, effort, MCP yapılandırması gerçekten verildi
     let argv = std::fs::read_to_string(sb.p("fake/argv.1")).unwrap();
-    assert!(argv.contains("--remote-control brainiso-ok"), "{argv}");
+    assert!(argv.contains("--remote-control brainiso_ok"), "{argv}");
     assert!(argv.contains("--model"), "{argv}");
     assert!(argv.contains("--mcp-config"), "{argv}");
 }
@@ -387,7 +387,7 @@ fn isolated_brain_start_verify_mcp_stop() {
 fn isolated_mcp_missing_retries_once_then_notifies() {
     let sb = Sandbox::new();
     sb.write_fake_claude(99);
-    let r = run(&sb, 2, "brainiso-nomcp");
+    let r = run(&sb, 2, "brainiso_nomcp");
     assert_eq!(r.started["ok"], true, "{:?}", r.started);
     assert_eq!(r.started["mcp_retried"], true, "{:?}", r.started);
     assert_eq!(sb.launches(), 2, "tam bir yeniden açılış beklenirdi");
@@ -417,7 +417,7 @@ fn isolated_mcp_missing_retries_once_then_notifies() {
 fn isolated_mcp_recovers_on_retry() {
     let sb = Sandbox::new();
     sb.write_fake_claude(2);
-    let r = run(&sb, 2, "brainiso-retry");
+    let r = run(&sb, 2, "brainiso_retry");
     assert_eq!(r.started["ok"], true, "{:?}", r.started);
     assert_eq!(r.started["mcp_retried"], true, "{:?}", r.started);
     assert_eq!(sb.launches(), 2);
