@@ -474,6 +474,18 @@ def brain_name_for(sid: str) -> str:
     return BRAIN_PREFIX if sid == "default" else f"{BRAIN_PREFIX}_{sid}"
 
 
+def brain_name_valid(name: str) -> bool:
+    """Beyin adı geçerli mi (harf/rakam/`_`, boş değil)? Geçersiz ayar varsayılana DÜŞÜRÜLMEZ (yanlış beyni kapatır)."""
+    return bool(name) and name.replace("_", "").isalnum()
+
+
+def brain_name_error(cfg: Any) -> str:
+    """Geçersiz `brain_name` ayarı için açık hata metni; geçerliyse ""."""
+    if brain_name_valid(cfg.brain_name):
+        return ""
+    return f"steward {cfg.sid}: invalid brain_name {cfg.brain_name!r} (letters, digits, _ only); no brain started or stopped"
+
+
 def steward_title(sid: str, role: str, session: str = "") -> str:
     """History başlığı (TEK kaynak): beyin -> `değnekçi · <sid> · beyin`; yönetilen proje oturumu ->
     `<oturum adı> (değnekçi: <sid>)`."""

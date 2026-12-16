@@ -1092,6 +1092,8 @@ def steward_config(sid: str = "default") -> "Config":
         cfg.tick_seconds = 15
     if sid != "default":
         cfg.brain_name = brain_name_for(sid)
-    elif not cfg.brain_name or not cfg.brain_name.replace("_", "").isalnum():
-        cfg.brain_name = "degnekci"
+    elif not cfg.brain_name:
+        cfg.brain_name = "degnekci"      # ayar YOK/boş = varsayılan ad
+    # ayar VAR ama GEÇERSİZ (ör. '-' içeren): YANLIŞ beyni (canlı `degnekci`) açıp/kapatmamak için varsayılana DÜŞÜLMEZ;
+    # ham ad kalır, `brain_start`/`brain_stop` `sw.brain_name_valid` ile açık hata verir.
     return cfg

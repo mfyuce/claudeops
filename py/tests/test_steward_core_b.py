@@ -603,7 +603,8 @@ class SettingsTest(_Tmp):
         cfg = settings.steward_config()
         self.assertTrue(cfg.enabled)
         self.assertEqual((cfg.tick_seconds, cfg.max_active, cfg.lang, cfg.brain_name, cfg.history_warn_at),
-                         (15, 4, "tr", "degnekci", 1500))
+                         (15, 4, "tr", "bad name", 1500))     # geçersiz beyin adı varsayılana DÜŞMEZ (test_steward_brain_name.py)
+        self.assertFalse(sw.brain_name_valid(cfg.brain_name))
         self.assertEqual((cfg.mode, cfg.summary_hour), ("observe", 21))            # varsayılan: observe
         settings.save_settings({"steward": {"mode": "act", "summary_hour": "99"}})
         cfg = settings.steward_config()

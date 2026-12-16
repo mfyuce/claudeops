@@ -58,6 +58,22 @@ pub fn valid_steward_id(sid: &str) -> bool {
     sid == "default" || valid_custom_id(sid)
 }
 
+/// py `brain_name_valid`: harf/rakam/`_`, boş değil.
+pub fn brain_name_valid(name: &str) -> bool {
+    !name.is_empty() && py::is_alnum_str(&name.replace('_', ""))
+}
+
+/// py `brain_name_error`: geçersiz ayar için açık hata; geçerliyse `None`.
+pub fn brain_name_error(sid: &str, name: &str) -> Option<String> {
+    if brain_name_valid(name) {
+        return None;
+    }
+    Some(format!(
+        "steward {sid}: invalid brain_name {} (letters, digits, _ only); no brain started or stopped",
+        py::repr_str(name)
+    ))
+}
+
 /// `brain_name_for`.
 pub fn brain_name_for(sid: &str) -> String {
     if sid == "default" {
@@ -279,9 +295,11 @@ impl Settings {
         }
         if !default {
             cfg.set("brain_name", brain_name_for(sid));
-        } else if !py::is_alnum_str(&cfg.str_of("brain_name").replace('_', "")) {
-            cfg.set("brain_name", BRAIN_PREFIX);
+        } else if cfg.str_of("brain_name").is_empty() {
+            cfg.set("brain_name", BRAIN_PREFIX); // ayar YOK/boş = varsayılan ad
         }
+        // ayar VAR ama GEÇERSİZ: varsayılana DÜŞÜLMEZ (yanlış beyni açıp kapatırdı); ham ad kalır,
+        // beyin açma/kapama `brain_name_valid` ile açık hata verir (py `brain_name_error`).
         Ok(cfg)
     }
 }
@@ -294,5 +312,18 @@ mod tests {
     fn defaults_parse() {
         assert!(defaults().len() > 100);
         assert_eq!(defaults().get("brain_name"), Some(&Json::from("degnekci")));
+    }
+}
+
+#[cfg(test)]
+mod brain_name_tests {
+    use super::*;
+
+    #[test]
+    fn validity_and_error() {
+        assert!(brain_name_valid("degnekci") && brain_name_valid("deg_nekci2"));
+        assert!(!brain_name_valid("") && !brain_name_valid("deg-nekci") && !brain_name_valid("a b"));
+        assert!(brain_name_error("default", "degnekci").is_none());
+        assert!(brain_name_error("default", "deg-nekci").unwrap().contains("invalid brain_name"));
     }
 }
