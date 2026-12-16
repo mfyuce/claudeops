@@ -17,6 +17,9 @@ use cops_steward_engine::realports_brain::{BrainHooks, BrainLocks};
 use cops_steward_engine::realports_brainctl::{
     brain_control_of, kill_path_stop, BrainCtlPorts, BrainEnvOwned, BrainSetPorts, BrainWorld,
 };
+use cops_steward_engine::realports_brainwire::{
+    shared_brain_control, wrap_ctl_ports, wrap_set_ports, BrainWireIn,
+};
 use cops_tmux::Tmux;
 use std::path::PathBuf;
 use std::process::Command;
@@ -362,6 +365,88 @@ fn ctl_wrapper_routes_to_brain_and_unknown_sid_defers() {
     assert_eq!(sb.launches(), 1);
     assert!(bc.control("default", false).is_some());
     assert!(!running(&p, "default"));
+}
+
+/// `real_brain_world`: BrainWorld'ün TÜM alanları gerçek durum dosyalarından (settings.json, paths_for, brain_spec, ensure_workspace,
+/// kapanış notu, günlük) dolar; sahte yalnız `claude`. Başlat -> CLAUDE.md + koşan beyin; durdur (kill yolu) -> NOTLAR.md + günlük.
+#[test]
+fn real_world_fields_come_from_state_files_and_start_stop_works() {
+    let sb = Sandbox::new();
+    sb.write_fake_claude(99);
+    // Ayar `brain_name`i yalnız harf/rakam/alt çizgi kabul eder (aksi halde canlı `degnekci`ye düşer: ASLA o ad kullanılmasın).
+    let name = format!(
+        "wiretest_{}_{}",
+        std::process::id(),
+        sb.socket.len() + nanos() as usize
+    );
+    assert_ne!(name, "degnekci");
+    std::fs::write(
+        sb.p("state/settings.json"),
+        format!(
+            r#"{{"steward":{{"brain_name":"{name}","brain_mcp_check":false,"brain_cli":"claude","brain_model":"sonnet","brain_effort":"low","enabled":true,"label":"deneme","lang":"tr"}},"steward_persona_text":"kalici persona"}}"#
+        ),
+    )
+    .unwrap();
+    let env = sb.env();
+    let paths = Paths {
+        claudeops_dir: sb.p("state").to_string_lossy().into_owned(),
+        home: sb.p("home").to_string_lossy().into_owned(),
+        repo_dir: repo(),
+    };
+    let docs = Arc::new(StateDocs::new(StateDir::at(sb.p("state"))));
+    let mut parts = RuntimeParts::new(
+        paths.clone(),
+        env.clone(),
+        "python3",
+        Arc::new(StateDocStore::new(docs.clone())),
+    );
+    parts.cost_settings = None;
+    let rt = Arc::new(SpawnRuntime::build(parts));
+    let cfg = Config::for_dirs(&sb.p("home"), &sb.p("state"));
+    let locks = Arc::new(BrainLocks::default());
+    let bc = shared_brain_control(BrainWireIn {
+        rt,
+        paths,
+        env,
+        tmux: sb.tmux(),
+        scan_cfg: cfg.clone(),
+        docs,
+        terminal: None,
+        locks: locks.clone(),
+        notifier: Some(Arc::new(|_| {})),
+        guard_path: Some(sb.p("state/guard.lock")),
+    });
+    // geçersiz kimlik: ayar yok -> Python'a devir, hiçbir şey açılmaz
+    assert!(bc.start("Bad!").is_none());
+    assert_eq!(sb.launches(), 0);
+    let ctl = wrap_ctl_ports(Inert, bc.clone());
+    let r = ctl.brain_start("default").expect("devredildi");
+    assert!(started(&r).1, "{}", r.to_compact());
+    assert_eq!(sb.launches(), 1);
+    let claude_md = std::fs::read_to_string(sb.p("state/steward/workspace/CLAUDE.md"))
+        .expect("CLAUDE.md yazılmadı");
+    assert!(
+        claude_md.contains("kalici persona"),
+        "persona ayardan gelmeli"
+    );
+    assert!(!cops_procscan::find_by_name(&cfg, &name, CpuMode::Skip).is_empty());
+    // durdur: SetPorts sarmalayıcısı, kill yolu; kapanış notu + günlük
+    let sp = wrap_set_ports(Inert, bc.clone());
+    let out = sp.brain_control("default", false).expect("devredildi");
+    assert_eq!(
+        out.get("ok"),
+        Some(&Json::Bool(true)),
+        "{}",
+        out.to_compact()
+    );
+    assert!(cops_procscan::find_by_name(&cfg, &name, CpuMode::Skip).is_empty());
+    let notes = std::fs::read_to_string(sb.p("state/steward/workspace/NOTLAR.md"))
+        .expect("kapanış notu yok");
+    assert!(notes.contains("Kapanış notu") && notes.contains("açık soru sayısı: 0"));
+    let log = std::fs::read_to_string(sb.p("state/steward/log.jsonl")).unwrap_or_default();
+    assert!(log.contains("brain_stop"), "olay günlüğü: {log}");
+    // kilit defteri paylaşımlı: aynı kimlik aynı Arc
+    assert!(Arc::ptr_eq(&locks.get("default"), &locks.get("default")));
 }
 
 fn ctl_of(b: Arc<cops_steward_engine::realports_brain::BrainControl>) -> BrainCtlPorts<Inert> {

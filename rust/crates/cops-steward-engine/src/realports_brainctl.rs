@@ -24,7 +24,7 @@ use cops_providers::real::scan::ProcScan;
 use cops_providers::real::tmux::CopsTmux;
 use cops_providers::real::Env;
 use cops_providers::spawn_exec::{Launcher, SpawnDeps, Terminal};
-use cops_providers::{Live, ModelCatalog, Paths, Providers, Settings};
+use cops_providers::{Live, ModelCatalog, Paths, Providers};
 use cops_state::{Json, StateDocs};
 use cops_tmux::Tmux;
 use serde_json::{json, Value};
@@ -101,7 +101,7 @@ fn with_real_ports(w: &Arc<BrainWorld>, sid: &str, f: &mut dyn FnMut(&mut dyn Br
         return;
     };
     let rt = &*w.rt;
-    let settings = Settings::from_json("{}");
+    let settings = crate::realports_brainwire::provider_settings(&w.paths);
     let probe = rt.probe();
     let catalog = ModelCatalog::default();
     let providers = Providers {
