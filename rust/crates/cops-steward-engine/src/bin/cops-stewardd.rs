@@ -343,18 +343,20 @@ fn round(
             None
         };
         let (row, rep) = match owner.as_ref() {
-            Some(o) => live_tick(
-                reader,
-                db,
-                src,
-                o,
-                &sid,
-                now(),
-                left,
-                args.apply,
-                fx.as_mut()
-                    .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
-            ),
+            Some(o) => cops_steward_engine::realports_brain::with_tick_lock(&sid, || {
+                live_tick(
+                    reader,
+                    db,
+                    src,
+                    o,
+                    &sid,
+                    now(),
+                    left,
+                    args.apply,
+                    fx.as_mut()
+                        .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+                )
+            }),
             None => {
                 let row =
                     cops_steward_engine::shadow::shadow_tick_with(reader, src, &sid, now(), left);
@@ -388,18 +390,21 @@ fn round(
                 } else {
                     None
                 };
-                let (_r2, rep2) = live_tick(
-                    reader,
-                    db,
-                    src,
-                    o,
-                    &sid,
-                    now(),
-                    left,
-                    args.apply,
-                    fx2.as_mut()
-                        .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
-                );
+                let (_r2, rep2) =
+                    cops_steward_engine::realports_brain::with_tick_lock(&sid, || {
+                        live_tick(
+                            reader,
+                            db,
+                            src,
+                            o,
+                            &sid,
+                            now(),
+                            left,
+                            args.apply,
+                            fx2.as_mut()
+                                .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
+                        )
+                    });
                 println!(
                     "{}",
                     serde_json::json!({"sid": rep2.sid, "tick": rep2.state, "trigger": "jobs", "results": rep2.results})

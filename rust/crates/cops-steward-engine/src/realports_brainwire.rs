@@ -305,6 +305,12 @@ pub fn wrap_ctl_ports<P: CtlPorts>(inner: P, brain: Arc<BrainControl>) -> BrainC
     BrainCtlPorts { inner, brain }
 }
 
+/// Süreç geneli kilit defteriyle (`process_brain_locks`, motor tick'iyle ORTAK) kurulan `BrainControl`; `locks` boşsa o defter.
+pub fn shared_brain_control_process(mut i: BrainWireIn) -> Arc<BrainControl> {
+    i.locks = crate::realports_brain::process_brain_locks();
+    shared_brain_control(i)
+}
+
 /// Dünyadan paylaşılan `BrainControl` (iki sarmalayıcıya aynı `Arc`).
 pub fn shared_brain_control(i: BrainWireIn) -> Arc<BrainControl> {
     Arc::new(brain_control_of(real_brain_world(i)))

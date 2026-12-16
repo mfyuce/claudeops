@@ -368,6 +368,21 @@ impl BrainLocks {
     }
 }
 
+/// SÜREÇ GENELİ kimlik kilidi defteri: motor tick'i ([`with_tick_lock`]) ve uçların `BrainControl`ü (`realports_brainwire`) AYNI defteri
+/// kullanır (Python `_ctx(sid).lock`; orada `RLock`, burada `Mutex`: tick'in İÇİNDEN `BrainControl::start/control` ÇAĞRILMAZ, tick'teki beyin
+/// eylemleri `RealBrainPorts`ı doğrudan kullanır, yoksa kilitlenir).
+pub fn process_brain_locks() -> Arc<BrainLocks> {
+    static G: std::sync::OnceLock<Arc<BrainLocks>> = std::sync::OnceLock::new();
+    G.get_or_init(Default::default).clone()
+}
+
+/// `with _ctx(sid).lock: tick(...)`: `f` kimliğin kilidi tutulurken koşar; başka kimlik beklemez.
+pub fn with_tick_lock<T>(sid: &str, f: impl FnOnce() -> T) -> T {
+    let l = process_brain_locks().get(sid);
+    let _g = l.lock().unwrap_or_else(|e| e.into_inner());
+    f()
+}
+
 type LockOf = Box<dyn Fn(&str) -> Arc<Mutex<()>> + Send + Sync>;
 type CfgOf = Box<dyn Fn(&str) -> Option<BrainCfg> + Send + Sync>;
 type WithPorts = Box<dyn Fn(&str, &mut dyn FnMut(&mut dyn BrainPorts)) + Send + Sync>;
@@ -752,5 +767,30 @@ mod tests {
         let (r, f) = mcp_paths(Path::new("/x/steward"));
         assert_eq!(r, Path::new("/x/steward"));
         assert_eq!(f, Path::new("/x/steward/brain_mcp.json"));
+    }
+}
+
+#[cfg(test)]
+mod process_lock_tests {
+    use super::*;
+
+    #[test]
+    fn tick_lock_blocks_same_sid_only_and_registry_is_process_wide() {
+        // benzersiz kimlikler: süreç geneli defter başka testlerle paylaşılır
+        let (a, b) = ("tick_lock_a_test", "tick_lock_b_test");
+        assert!(Arc::ptr_eq(&process_brain_locks(), &process_brain_locks()));
+        with_tick_lock(a, || {
+            let la = process_brain_locks().get(a);
+            assert!(
+                la.try_lock().is_err(),
+                "tick sürerken aynı kimlik kilitli olmalı"
+            );
+            let lb = process_brain_locks().get(b);
+            assert!(lb.try_lock().is_ok(), "başka kimlik beklememeli");
+        });
+        assert!(
+            process_brain_locks().get(a).try_lock().is_ok(),
+            "tick bitince bırakılmalı"
+        );
     }
 }
