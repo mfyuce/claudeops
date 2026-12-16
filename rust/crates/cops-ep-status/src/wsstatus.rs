@@ -230,6 +230,7 @@ impl WsSession for Session {
                 .max_frame_size(Some(MAX_IN));
             let mut ws = WebSocketStream::from_raw_socket(io, Role::Server, Some(conf)).await;
             // Abone ÖNCE (yayıncı bu bağlantıyı sayar), sonra kendi anlık karesi (Python `handle_ws`).
+            let _counted = cops_proxy::stats::ListenerGuard::enter(); // `/api/front/stats` ws_listeners
             let mut rx = self.hub.tx.subscribe();
             rx.borrow_and_update();
             if let Some(body) = self.hub.source.payload().await {

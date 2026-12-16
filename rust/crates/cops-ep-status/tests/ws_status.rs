@@ -18,6 +18,9 @@ use tokio_tungstenite::tungstenite::Message;
 
 const TOKEN: &str = "ws-status-tok-NOT-REAL";
 
+/// `ws_listeners()` süreç geneli bir sayaç: WS bağlayan testler sırayla koşar, yoksa sayım birbirine karışır.
+static SERIAL: tokio::sync::Mutex<()> = tokio::sync::Mutex::const_new(());
+
 struct Fake {
     body: Mutex<String>,
     calls: AtomicUsize,
@@ -143,6 +146,7 @@ fn comparable_ignores_only_the_volatile_fields() {
 
 #[tokio::test]
 async fn auth_initial_frame_change_and_wake() {
+    let _serial = SERIAL.lock().await;
     let r = rig(r#"{"sessions": [], "v": 1}"#).await;
     // yetkisiz: 401, bağlantı kurulmaz
     assert!(connect(r.addr, "").await.is_err());
@@ -184,12 +188,16 @@ async fn auth_initial_frame_change_and_wake() {
 
 #[tokio::test]
 async fn two_clients_one_leaves_other_keeps_streaming_and_no_listener_no_compute() {
+    let _serial = SERIAL.lock().await;
     let r = rig(r#"{"v": 1}"#).await;
     let q = format!("?token={TOKEN}");
+    let base = cops_proxy::stats::ws_listeners();
     let mut a = connect(r.addr, &q).await.unwrap();
     let mut b = connect(r.addr, &q).await.unwrap();
     assert!(next_text(&mut a, Duration::from_secs(3)).await.is_some());
     assert!(next_text(&mut b, Duration::from_secs(3)).await.is_some());
+    // `/api/front/stats` ws_listeners: iki bağlı istemci sayılır, ayrılan düşer, hiçbiri kalmayınca taban
+    assert_eq!(cops_proxy::stats::ws_listeners(), base + 2);
     drop(a);
     *r.fake.body.lock().unwrap() = r#"{"v": 2}"#.into();
     let got = next_text(&mut b, Duration::from_millis(2800))
@@ -197,9 +205,11 @@ async fn two_clients_one_leaves_other_keeps_streaming_and_no_listener_no_compute
         .unwrap();
     assert!(got.contains(r#""v": 2"#), "{got}");
 
+    assert_eq!(cops_proxy::stats::ws_listeners(), base + 1);
     // hiç dinleyici kalmayınca hesap yapılmaz
     drop(b);
     tokio::time::sleep(Duration::from_millis(2600)).await; // yayıncı kapanışı fark etsin
+    assert_eq!(cops_proxy::stats::ws_listeners(), base);
     let calls = r.fake.calls.load(Ordering::SeqCst);
     tokio::time::sleep(Duration::from_millis(4500)).await;
     assert_eq!(

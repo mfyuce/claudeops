@@ -12,7 +12,34 @@
 //! doğrulanır.
 
 use std::collections::BTreeMap;
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::Mutex;
+
+/// Şu an açık `/ws` durum dinleyicisi sayısı (süreç geneli). CPU ölçümü bunu okur: panel/Chrome açıkken yük sabit ~2 sn'de
+/// bir tam durum hesabıdır, kapalıyken sıfırdır; "kaç istemciyle ölçüldü" sorusunun tek cevabı.
+static WS_LISTENERS: AtomicUsize = AtomicUsize::new(0);
+
+/// Açık `/ws` dinleyici sayısı.
+pub fn ws_listeners() -> usize {
+    WS_LISTENERS.load(Ordering::Relaxed)
+}
+
+/// Bir `/ws` dinleyicisini sayar; düşünce (her çıkış yolunda, panik dahil) geri verir.
+#[derive(Debug)]
+pub struct ListenerGuard(());
+
+impl ListenerGuard {
+    pub fn enter() -> ListenerGuard {
+        WS_LISTENERS.fetch_add(1, Ordering::Relaxed);
+        ListenerGuard(())
+    }
+}
+
+impl Drop for ListenerGuard {
+    fn drop(&mut self) {
+        WS_LISTENERS.fetch_sub(1, Ordering::Relaxed);
+    }
+}
 
 pub const MAX_KEYS: usize = 512;
 const MAX_SEGMENTS: usize = 4;
@@ -183,13 +210,28 @@ impl Stats {
             .map(|(m, p)| serde_json::json!({"method": m, "pattern": p}))
             .collect();
         serde_json::json!({"ok": true, "started_at": self.started_at, "totals": g.totals.json(),
-            "other": g.other.json(), "endpoints": endpoints, "routes": routes, "force_proxy": force_proxy})
+            "other": g.other.json(), "endpoints": endpoints, "routes": routes, "force_proxy": force_proxy,
+            "ws_listeners": ws_listeners()})
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn listener_guard_counts_and_snapshot_reports_it() {
+        let base = ws_listeners();
+        let a = ListenerGuard::enter();
+        let b = ListenerGuard::enter();
+        assert_eq!(ws_listeners(), base + 2);
+        drop(a);
+        assert_eq!(ws_listeners(), base + 1);
+        let v = Stats::default().snapshot(vec![], vec![]);
+        assert_eq!(v["ws_listeners"], serde_json::json!(base + 1));
+        drop(b);
+        assert_eq!(ws_listeners(), base);
+    }
 
     #[test]
     fn keys_hide_secrets_and_ids() {
