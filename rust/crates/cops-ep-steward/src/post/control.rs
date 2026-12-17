@@ -11,7 +11,7 @@ use super::project::Mode;
 use super::{brain, s, text, Cx};
 use crate::ctlports::{CtlPorts, JobSubmit};
 use crate::resolver::{name_host, owners_hosts};
-use crate::setports::SetPorts;
+use crate::setports::NoSetPorts;
 use crate::setwrite::{self, Patch, StewardsOp};
 use crate::store;
 use crate::svcjobs;
@@ -25,44 +25,6 @@ const MAX_SPEC_CHARS: usize = 200_000;
 const MAX_FILES: usize = 50;
 /// `hosts.LOCAL_HOST_NAME`.
 const LOCAL_HOST_NAME: &str = "local";
-
-/// `phase="paused"` upsert'inin (`shutdown_start --only`) `SetPorts` kapıları: `host` alanı yok (`host_known` sorulmaz), faz
-/// `paused` (`remove_labels` yalnız paused/done -> planned/planning geçişinde) olduğundan HİÇBİRİ çağrılmaz.
-struct NoSetPorts;
-
-impl SetPorts for NoSetPorts {
-    fn brain_running(&self, _: &str) -> Option<bool> {
-        None
-    }
-    fn running_reviews(&self, _: &str) -> Option<Vec<String>> {
-        None
-    }
-    fn brain_control(&self, _: &str, _: bool) -> Option<Json> {
-        None
-    }
-    fn host_known(&self, _: &str) -> Option<bool> {
-        None
-    }
-    fn remote_files_gate(&self, _: &str, _: &str) -> Option<bool> {
-        None
-    }
-    fn in_remote_roster(&self, _: &str, _: &str) -> Option<bool> {
-        None
-    }
-    fn fleet_has(&self, _: &str) -> Option<bool> {
-        None
-    }
-    fn register_project(&self, _: &str, _: &str, _: &str, _: &str, _: &str) -> Option<Json> {
-        None
-    }
-    fn git_init(&self, _: &str) {}
-    fn reopen_models(&self, _: &str) -> Option<bool> {
-        None
-    }
-    fn remove_labels(&self, _: &str) -> Option<Vec<String>> {
-        None
-    }
-}
 
 fn enabled_patch(sid: &str, on: bool) -> Patch {
     let mut fields = Map::new();

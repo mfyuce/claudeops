@@ -41,3 +41,42 @@ pub trait SetPorts: Send + Sync {
     /// `labels.auto_remove(project)`: kalkan etiketler (boşsa dosyaya/loga dokunulmaz); `None` = Python'un yuttuğu istisna.
     fn remove_labels(&self, project: &str) -> Option<Vec<String>>;
 }
+
+/// Hiçbir şey bilmeyen kapı: her yöntem `None` (istek Python'a). İki kullanım: `shutdown_start --only`nun `phase="paused"`
+/// upsert'i (hiçbir kapı çağrılmaz: `host` alanı yok, `remove_labels` yalnız paused/done -> planned/planning geçişinde) ve
+/// yalnız bir kapısı gerçek olan sarmalayıcıların iç uygulaması (`BrainSetPorts<NoSetPorts>`).
+pub struct NoSetPorts;
+
+impl SetPorts for NoSetPorts {
+    fn brain_running(&self, _: &str) -> Option<bool> {
+        None
+    }
+    fn running_reviews(&self, _: &str) -> Option<Vec<String>> {
+        None
+    }
+    fn brain_control(&self, _: &str, _: bool) -> Option<Json> {
+        None
+    }
+    fn host_known(&self, _: &str) -> Option<bool> {
+        None
+    }
+    fn remote_files_gate(&self, _: &str, _: &str) -> Option<bool> {
+        None
+    }
+    fn in_remote_roster(&self, _: &str, _: &str) -> Option<bool> {
+        None
+    }
+    fn fleet_has(&self, _: &str) -> Option<bool> {
+        None
+    }
+    fn register_project(&self, _: &str, _: &str, _: &str, _: &str, _: &str) -> Option<Json> {
+        None
+    }
+    fn git_init(&self, _: &str) {}
+    fn reopen_models(&self, _: &str) -> Option<bool> {
+        None
+    }
+    fn remove_labels(&self, _: &str) -> Option<Vec<String>> {
+        None
+    }
+}
