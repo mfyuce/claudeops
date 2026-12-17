@@ -424,6 +424,25 @@ fn register_files(table: &mut RouteTable, ctx: &RouteCtx) {
     );
 }
 
+/// C6b+ dosya gezgini okumaları (`cops_ep_files::browse`): `GET /api/files/list|read`, yalnız yerel host. AYRI anahtar
+/// ([`cops_ep_files::browse::ACTIVATION_FILE`], açılışta; varsayılan KAPALI). Uzak host isteği sıradaki adaya
+/// ([`register_hosts`]) ya da Python'a düşer. `validate` ve yazan uçlar bağlı DEĞİL.
+fn register_files_browse(table: &mut RouteTable, ctx: &RouteCtx) {
+    use cops_ep_files::browse;
+    if !ctx.state_dir.join(browse::ACTIVATION_FILE).is_file() {
+        return;
+    }
+    let Some(cfg) = files_cfg(ctx, "/api/files/list|read") else {
+        return;
+    };
+    table.get(
+        browse::LIST_PATH,
+        Arc::new(browse::BrowseHook::list(cfg.clone())),
+    );
+    table.get(browse::READ_PATH, Arc::new(browse::BrowseHook::read(cfg)));
+    eprintln!("copsd: GET /api/files/list|read (yerel) Rust'ta");
+}
+
 /// Akışlı yükleme (TBD#483 s.2, B3a-2): `POST /api/files/upload` TEK kancada. Yerel dal AYRI anahtar
 /// (`front_upload_local`), uzak `host` dalı AYRI anahtar (`front_upload_remote`; ayrıca istek başına `front_hosts_local`
 /// ister). Varsayılan KAPALI; çok kullanıcıda kayıt YOK.
@@ -798,7 +817,12 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
     });
     for ep in cops_ep_hosts::Endpoint::ALL {
         let hook = Arc::new(cops_ep_hosts::RemoteHook::new(ep, cfg.clone()));
-        if ep.has_local_hook() {
+        // list/read'in yerel dalı ayrı anahtarla (`register_files_browse`) gelir; `get_also` kayıt yoksa `get` gibidir.
+        let local_optional = matches!(
+            ep,
+            cops_ep_hosts::Endpoint::FilesList | cops_ep_hosts::Endpoint::FilesRead
+        );
+        if ep.has_local_hook() || local_optional {
             table.get_also(ep.path(), hook);
         } else {
             table.get(ep.path(), hook);
@@ -1068,6 +1092,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_ws(table, ctx, term);
     register_status(table, ctx);
     register_files(table, ctx);
+    register_files_browse(table, ctx);
     register_upload(table, ctx);
     register_desktop(table, ctx);
     register_audio(table, ctx);

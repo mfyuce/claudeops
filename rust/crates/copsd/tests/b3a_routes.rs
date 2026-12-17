@@ -282,3 +282,29 @@ fn binary_remote_proxy_force_proxy_sighup_and_switch() {
     assert!(row["remote"].as_u64().unwrap() >= 2, "{row}");
     assert!(row["forced"].as_u64().unwrap() >= 1, "{row}");
 }
+
+/// Yerel dosya gezgini anahtarı uzak vekille birlikte: açılış düşmez, yerel kanca önce, uzak ikinci aday.
+#[test]
+fn files_browse_and_remote_hosts_register_together() {
+    let env = cops_state::TestEnv::new().unwrap();
+    std::fs::write(env.dir().root().join("web.token"), TOKEN).unwrap();
+    let count = |t: &[(&str, &str)], path: &str| {
+        t.iter().filter(|(m, p)| *m == "GET" && *p == path).count()
+    };
+    let browse = env
+        .dir()
+        .root()
+        .join(cops_ep_files::browse::ACTIVATION_FILE);
+    std::fs::write(&browse, "").unwrap();
+    let only_browse = routes(&env, false);
+    std::fs::write(activation(&env), "").unwrap();
+    let both = routes(&env, false);
+    for path in ["/api/files/list", "/api/files/read"] {
+        assert_eq!(count(&only_browse, path), 1, "{only_browse:?}");
+        assert_eq!(count(&both, path), 2, "{both:?}");
+    }
+    assert_eq!(count(&both, "/api/files/download"), 1);
+    // çok kullanıcı: yerel dal kaydedilmez
+    let mu = routes(&env, true);
+    assert_eq!(count(&mu, "/api/files/list"), 0, "{mu:?}");
+}
