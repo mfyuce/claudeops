@@ -946,6 +946,39 @@ fn register_poller_shadow(table: &mut RouteTable, ctx: &RouteCtx) {
     );
 }
 
+/// Yerel commit önbelleği süresi: `claudeops-web` yeniden başlayınca değer en geç bu kadar sonra güncellenir.
+const BUILD_TTL: Duration = Duration::from_secs(10);
+
+/// Python web sürecinin çalışan commit'i (`build_info.RUNNING`): iç dilimin `build.running` alanı, [`BUILD_TTL`] önbellekli.
+/// Alınamazsa (kablo yok, Python cevapsız, `ok: false`) `None`: uç Python'a bırakılır; hata önbelleğe alınmaz.
+fn python_build(wiring: Option<StatusWiring>) -> cops_ep_hosts::probe_view::LocalBuild {
+    let slice = wiring.map(|w| Arc::new(PySlice(w)));
+    let cache: Arc<tokio::sync::Mutex<Option<(std::time::Instant, String)>>> = Arc::default();
+    Arc::new(move || {
+        let (slice, cache) = (slice.clone(), cache.clone());
+        Box::pin(async move {
+            use cops_ep_status::SliceSource;
+            let mut cached = cache.lock().await;
+            if let Some((_, v)) = cached.as_ref().filter(|(at, _)| at.elapsed() < BUILD_TTL) {
+                return Some(v.clone());
+            }
+            let body = slice?.fetch(cops_ep_status::SLICE_PATH.to_string()).await?;
+            let running = running_of(&body)?;
+            *cached = Some((std::time::Instant::now(), running.clone()));
+            Some(running)
+        })
+    })
+}
+
+/// İç dilim gövdesinden `build.running`; `ok: true` değilse `None`.
+fn running_of(body: &[u8]) -> Option<String> {
+    let v: serde_json::Value = serde_json::from_slice(body).ok()?;
+    if v.get("ok")?.as_bool() != Some(true) {
+        return None;
+    }
+    Some(v.get("build")?.get("running")?.as_str()?.to_string())
+}
+
 /// B3b-2 okuyucuları: `GET /api/hosts` Rust'ta (`cops_ep_hosts::probe_view`). YALNIZ poller yazıcı kipindeyken VE
 /// `front_hosts_list` varsa (açılışta bakılır; varsayılan KAPALI). Geri dönüş `front_force_proxy` + SIGHUP ya da dosyayı sil + restart.
 fn register_hosts_list(table: &mut RouteTable, ctx: &RouteCtx) {
@@ -963,7 +996,7 @@ fn register_hosts_list(table: &mut RouteTable, ctx: &RouteCtx) {
         Arc::new(cops_ep_hosts::probe_view::HostsListHook::new(
             shadow,
             ctx.state_dir.clone(),
-            Arc::new(|| None),
+            python_build(ctx.status.clone()),
         )),
     );
     eprintln!("copsd: GET /api/hosts (B3b-2 okuyucu) Rust'ta");
@@ -1117,4 +1150,25 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     let ho_front = crate::ho_stop::active(ctx);
     let stop_session = register_session(table, ctx, ho_front.is_some());
     register_ho_stop(table, ctx, ho_front, stop_session);
+}
+
+#[cfg(test)]
+mod build_tests {
+    use super::running_of;
+
+    #[test]
+    fn running_commit_from_slice() {
+        let ok = br#"{"ok": true, "build": {"running": "9cc94b82", "disk": "x"}}"#;
+        assert_eq!(running_of(ok).as_deref(), Some("9cc94b82"));
+        let empty = br#"{"ok": true, "build": {"running": ""}}"#;
+        assert_eq!(running_of(empty).as_deref(), Some(""));
+        for bad in [
+            &br#"{"ok": false, "reason": "authz"}"#[..],
+            br#"{"ok": true}"#,
+            br#"{"ok": true, "build": {"running": null}}"#,
+            b"<html>",
+        ] {
+            assert_eq!(running_of(bad), None);
+        }
+    }
 }

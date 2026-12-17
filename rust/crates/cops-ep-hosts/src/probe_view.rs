@@ -1,8 +1,8 @@
 //! `GET /api/hosts` okuyucuları (B3b-2 sonrası, anahtar `front_hosts_list`, varsayılan KAPALI): Python `web.py` `/api/hosts`
 //! satırı = `web_hosts.get_cached` + `get_tier` + `host_probe.public_view`. İlk ikisi `cops-hosts::Federation::public_rows`ta
 //! hazırdı; bu modül üçüncüsünü (`host_probe.score_of`/`public_view`, saf) ve ucu ekler. Salt okuma: Rust hiçbir şey yazmaz.
-//! Bilinen fark: Rust'ta çalışan yerel sürüm kimliği (`build_info.RUNNING`) yok; kanca `local_build` verir, yoksa `build_diff`
-//! hep `false` (Python'da yalnız iki sürüm gerçekten ayrışınca `true`).
+//! `build_diff` Python web sürecinin ÇALIŞAN commit'ine (`build_info.RUNNING`) göredir: kanca onu `local_build`den alır.
+//! `None` (alınamadı) = istek Python'a bırakılır; yanlış `false` üretilmez. `Some("")` Python'daki boş `RUNNING` (hep `false`).
 use crate::shadow::Shadow;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
@@ -131,18 +131,17 @@ pub fn load_store(state_dir: &std::path::Path) -> Json {
 }
 
 /// `GET /api/hosts` (yalnız yol ve yöntem; sorgu yok sayılır, Python `path` ile eşler).
+/// Python web sürecinin çalışan commit'i.
+pub type LocalBuild = Arc<dyn Fn() -> BoxFut<'static, Option<String>> + Send + Sync>;
+
 pub struct HostsListHook {
     shadow: Arc<Shadow>,
     state_dir: PathBuf,
-    local_build: Arc<dyn Fn() -> Option<String> + Send + Sync>,
+    local_build: LocalBuild,
 }
 
 impl HostsListHook {
-    pub fn new(
-        shadow: Arc<Shadow>,
-        state_dir: PathBuf,
-        local_build: Arc<dyn Fn() -> Option<String> + Send + Sync>,
-    ) -> HostsListHook {
+    pub fn new(shadow: Arc<Shadow>, state_dir: PathBuf, local_build: LocalBuild) -> HostsListHook {
         HostsListHook {
             shadow,
             state_dir,
@@ -151,13 +150,12 @@ impl HostsListHook {
     }
 
     /// Gövde (test için ayrı): Rust `StateDocs` kullanmaz, yalnız `host_probe.json` okur.
-    pub fn body(&self) -> Value {
+    pub fn body(&self, local_build: &str) -> Value {
         let store = load_store(&self.state_dir);
-        let lb = (self.local_build)();
         let rows = self
             .shadow
             .federation()
-            .public_rows(lb.as_deref(), |n| public_view(&store, n));
+            .public_rows(Some(local_build), |n| public_view(&store, n));
         json!({"ok": true, "hosts": rows})
     }
 }
@@ -168,8 +166,17 @@ impl RouteHook for HostsListHook {
     }
 
     fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal error") }) // may_pass: çağrılmaz
+    }
+
+    fn may_pass(&self) -> bool {
+        true
+    }
+
+    fn handle_or_pass(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async move {
-            RouteResponse {
+            let lb = (self.local_build)().await?;
+            Some(RouteResponse {
                 status: 200,
                 headers: vec![
                     (
@@ -178,13 +185,14 @@ impl RouteHook for HostsListHook {
                     ),
                     ("Cache-Control".into(), "no-store".into()),
                 ],
-                body: self.body().to_string().into_bytes(),
-            }
+                body: self.body(&lb).to_string().into_bytes(),
+            })
         })
     }
 
     fn timeout(&self) -> Duration {
-        Duration::from_secs(5)
+        // yerel commit için Python iç dilimi (5 sn sınırı) + pay
+        Duration::from_secs(8)
     }
 }
 
@@ -222,9 +230,19 @@ mod tests {
         let hook = HostsListHook::new(
             shadow,
             dir.path().to_path_buf(),
-            Arc::new(|| Some("ffff00".to_string())),
+            Arc::new(|| Box::pin(async { None })),
         );
-        let b = hook.body();
+        // yerel commit alınamadı: Python'a bırakılır
+        let view = RequestView {
+            method: "GET".into(),
+            path: PATH.into(),
+            raw_query: String::new(),
+            headers: vec![],
+            client_ip: std::net::IpAddr::from([127, 0, 0, 1]),
+            peer_loopback: true,
+        };
+        assert!(hook.handle_or_pass(view).await.is_none());
+        let b = hook.body("ffff00");
         assert_eq!(b["ok"], true);
         let row = &b["hosts"][0];
         assert_eq!(row["name"], "h1");
