@@ -28,6 +28,7 @@ pub mod periodic_usage;
 pub mod registry_hook;
 pub mod review;
 pub mod brain_route;
+pub mod up_route;
 pub mod routes;
 pub mod session_hook;
 pub mod state;
@@ -248,6 +249,9 @@ pub struct Hooks {
     /// G8e: `POST /api/steward/brain` kapıları (yalnız `brain_control` gerçek; steward motoruna bağlı olduğundan gömen ikili verir).
     /// Uç yalnız `front_brain_local` dosyası + tek kullanıcı kipinde kaydedilir ([`brain_route`]). `None` = OSS davranışı.
     pub steward_brain: Option<brain_route::BrainPorts>,
+    /// `POST /api/steward/up` kapıları; uç yalnız `front_steward_up_local` dosyası + tek kullanıcı kipinde kaydedilir
+    /// ([`up_route`]). `None` = OSS davranışı.
+    pub steward_up: Option<up_route::UpFactory>,
 }
 
 /// `copsd` ikilisi: kanca yok.
@@ -272,6 +276,7 @@ where
             ho_stop: None,
             ho_stop_factory: None,
             steward_brain: None,
+            steward_up: None,
         }
     })
     .await
@@ -495,6 +500,7 @@ where
     rctx.ho_stop = h.ho_stop.clone();
     rctx.ho_stop_factory = h.ho_stop_factory.clone();
     rctx.steward_brain = h.steward_brain.clone();
+    rctx.steward_up = h.steward_up.clone();
     rctx.status = arg("--dist").map(|d| routes::StatusWiring {
         upstream: up,
         front: status_front,

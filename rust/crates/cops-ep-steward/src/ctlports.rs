@@ -53,3 +53,34 @@ pub trait CtlPorts: Send + Sync {
     /// `_notify_approvals(steward_config(sid))` (telefon bildirimi + `approval_phone` bayrağı). Python istisnayı yutar: dönüş yok.
     fn notify_approvals(&self, sid: &str);
 }
+
+/// `POST /api/steward/up` için iç uygulama: yalnız `reopen_models` gerçek (`models.tsv`); motor/varaka kapıları "bilinmiyor" (istek
+/// Python'a). `brain_start` burada `None`dır, gömen ikili `BrainCtlPorts` ile sarar (`cops-steward-engine`).
+pub struct UpPorts {
+    pub docs: std::sync::Arc<cops_state::StateDocs>,
+}
+
+impl CtlPorts for UpPorts {
+    fn tick_manual(&self, _: &str) -> Option<Json> {
+        None
+    }
+    fn tour_forced(&self, _: &str) -> Option<Json> {
+        None
+    }
+    fn brain_start(&self, _: &str) -> Option<Json> {
+        None
+    }
+    fn reopen_models(&self, name: &str) -> Option<bool> {
+        cops_state::closed::uncomment(&self.docs, name, false)
+            .map_err(|why| eprintln!("copsd: models.tsv geri açma: {why} (Python'a)"))
+            .ok()
+    }
+    fn project_cwd(&self, _: &str) -> Option<String> {
+        None
+    }
+    fn note_dry(&self, _: &str, _: &Json) {}
+    fn submit_job(&self, _: &JobSubmit) -> Option<Json> {
+        None
+    }
+    fn notify_approvals(&self, _: &str) {}
+}

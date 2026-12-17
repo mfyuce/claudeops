@@ -66,6 +66,8 @@ pub struct RouteCtx {
     pub ho_stop_factory: Option<crate::ho_stop::HoStopFactory>,
     /// G8e: `/api/steward/brain` kapıları ([`crate::Hooks::steward_brain`]); `None` = uç kaydedilmez.
     pub steward_brain: Option<crate::brain_route::BrainPorts>,
+    /// [`crate::Hooks::steward_up`]; `None` = `/api/steward/up` kaydedilmez.
+    pub steward_up: Option<crate::up_route::UpFactory>,
     /// Süreç başına TEK oturum çekirdeği (`session_hook` + `ho_stop` paylaşır): [`RouteCtx::shared_session_svc`].
     pub session_svc: Arc<SessionSvcCell>,
 }
@@ -260,6 +262,7 @@ impl RouteCtx {
             ho_stop: None,
             ho_stop_factory: None,
             steward_brain: None,
+            steward_up: None,
             session_svc: Arc::default(),
             ws: WsWiring {
                 tickets: Arc::new(cops_proxy::ws_ticket::TicketStore::new()),
@@ -1136,6 +1139,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     let steward_post = register_steward_post(table, ctx);
     register_review(table, ctx, steward_post);
     crate::brain_route::register(table, ctx);
+    crate::up_route::register(table, ctx);
     register_index(table, ctx);
     register_settings(table, ctx);
     register_periodic(table, ctx);
