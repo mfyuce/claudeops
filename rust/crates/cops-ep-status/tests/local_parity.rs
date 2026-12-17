@@ -627,7 +627,16 @@ fn enriched(w: &World, activity: &str, phase: &str) {
                 + &row("2026-01-01T00:00:01Z", "a", "claude-fable-5-1", "high", 400_000)
                 + &row("2027-01-15T07:59:00Z", "b", "claude-fable-5-1", "max", 200_000),
         ),
-        (clean, "S2", row("2020-01-01T00:00:00Z", "c", "claude-sonnet-5-5", "low", 5)),
+        // boşta sıkışma: son `usage`den sonra sınır + 256 KB'yi aşan özet -> `postTokens`
+        (
+            clean,
+            "S2",
+            row("2020-01-01T00:00:00Z", "c", "claude-sonnet-5-5", "low", 5)
+                + r#"{"type":"system","subtype":"compact_boundary","compactMetadata":{"postTokens":4321}}"#
+                + "\n"
+                + &format!(r#"{{"type":"user","note":"{}"}}"#, "x".repeat(400_000))
+                + "\n",
+        ),
     ] {
         let dir = projects.join(cops_procscan::transcript::encode_cwd(cwd));
         std::fs::create_dir_all(dir.join(sid).join("subagents")).unwrap();
@@ -681,6 +690,7 @@ fn enriched_rows() {
             r#""last_error": "patladi iki""#,
             r#""cache": {"age": "#,
             r#""context": {"tokens": 200014, "warn": "#,
+            r#""context": {"tokens": 4321, "warn": "#,
             r#""usage_total": {"in": "#,
             r#""live_model": "claude-fable-5-1", "live_effort": "max""#,
             r#""max_cost_usd": 2.5"#,
@@ -727,7 +737,11 @@ fn batched_busy_capture_is_tried_once_per_turn() {
     let calls = std::fs::read_to_string(w.bin.join("calls")).unwrap();
     assert_eq!(calls.matches("batch").count(), 1, "{calls}");
     for n in ["a", "b", "c"] {
-        assert_eq!(calls.matches(&format!("capture-pane {n}\n")).count(), 1, "{n}: {calls}");
+        assert_eq!(
+            calls.matches(&format!("capture-pane {n}\n")).count(),
+            1,
+            "{n}: {calls}"
+        );
     }
     // yeni tur (TTL doldu): yine tek toplu deneme
     w.rust(Backend::Files, &[NOW, NOW + 5.0]).unwrap();

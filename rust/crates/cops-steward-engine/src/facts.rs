@@ -8,27 +8,74 @@ use std::path::Path;
 
 /// py: `context_tokens_for` okuma penceresi.
 pub const CONTEXT_TAIL_BYTES: u64 = 262_144;
+/// py: CONTEXT_BOUNDARY_TAIL_BYTES (sıkışma özeti + ekler 256 KB'yi aşabiliyor).
+pub const CONTEXT_BOUNDARY_TAIL_BYTES: u64 = 4 * 1024 * 1024;
+
+/// Sondan ilk karar veren satır (py: `_context_from_tail`).
+#[derive(Debug, PartialEq)]
+enum TailHit {
+    Usage(Option<i64>),
+    Boundary(Option<i64>),
+    Nothing,
+}
 
 /// py: web_steward.context_tokens_for. `path` = transkript (sid yoksa çağıran `None` verir). Son asistan `usage`ının girdi +
-/// cache okuma + cache yazma toplamı; yok/okunamayan = `None`.
+/// cache okuma + cache yazma toplamı; ondan yeni `compact_boundary` varsa `postTokens`; yok/okunamayan = `None`.
 pub fn context_tokens(path: &Path) -> Option<i64> {
     let mut f = std::fs::File::open(path).ok()?;
     let size = f.metadata().ok()?.len();
-    f.seek(SeekFrom::Start(size.saturating_sub(CONTEXT_TAIL_BYTES)))
-        .ok()?;
-    let mut raw = Vec::new();
-    f.read_to_end(&mut raw).ok()?;
-    context_tokens_from(&String::from_utf8_lossy(&raw))
+    for (window, boundary_only) in [
+        (CONTEXT_TAIL_BYTES, false),
+        (CONTEXT_BOUNDARY_TAIL_BYTES, true),
+    ] {
+        f.seek(SeekFrom::Start(size.saturating_sub(window))).ok()?;
+        let mut raw = Vec::new();
+        f.read_to_end(&mut raw).ok()?;
+        match context_hit(&String::from_utf8_lossy(&raw)) {
+            TailHit::Boundary(n) => return n,
+            TailHit::Usage(n) => return n.filter(|_| !boundary_only),
+            TailHit::Nothing if size <= window => break,
+            TailHit::Nothing => {}
+        }
+    }
+    None
 }
 
 pub fn context_tokens_from(tail: &str) -> Option<i64> {
+    match context_hit(tail) {
+        TailHit::Usage(n) | TailHit::Boundary(n) => n,
+        TailHit::Nothing => None,
+    }
+}
+
+fn context_hit(tail: &str) -> TailHit {
     for line in pyc::splitlines(tail).into_iter().rev() {
-        if !line.contains("\"usage\"") || !line.contains("\"assistant\"") {
+        let boundary = line.contains("\"compact_boundary\"");
+        if !boundary && (!line.contains("\"usage\"") || !line.contains("\"assistant\"")) {
             continue;
         }
         let Ok(Value::Object(o)) = serde_json::from_str::<Value>(line) else {
             continue;
         };
+        if boundary
+            && o.get("type").and_then(Value::as_str) == Some("system")
+            && o.get("subtype").and_then(Value::as_str) == Some("compact_boundary")
+            && !o.get("isSidechain").is_some_and(pyc::truthy)
+        {
+            // `as_u64`/`as_f64`: bool sayı sayılmaz; aralık dışı ve eksi = bilinmiyor
+            let post = o.get("compactMetadata").and_then(|m| m.get("postTokens"));
+            return TailHit::Boundary(post.and_then(|v| {
+                match v.as_u64() {
+                    Some(n) => i64::try_from(n).ok(),
+                    None => v
+                        .as_f64()
+                        .filter(|f| {
+                            v.as_i64().is_none() && (0.0..9.223_372_036_854_775e18).contains(f)
+                        })
+                        .map(|f| f as i64),
+                }
+            }));
+        }
         let Some(m) = o
             .get("message")
             .filter(|m| pyc::truthy(m))
@@ -52,11 +99,16 @@ pub fn context_tokens_from(tail: &str) -> Option<i64> {
             })
         };
         // Python `int()` sayı olmayana istisna atar; çağıran onu yutup `None` görür
-        return Some(
-            n("input_tokens")? + n("cache_read_input_tokens")? + n("cache_creation_input_tokens")?,
-        );
+        let sum = || {
+            Some(
+                n("input_tokens")?
+                    + n("cache_read_input_tokens")?
+                    + n("cache_creation_input_tokens")?,
+            )
+        };
+        return TailHit::Usage(sum());
     }
-    None
+    TailHit::Nothing
 }
 
 /// `owner_dialog._epoch`: ISO-8601 (`Z` = UTC; saat dilimsiz = yerel); bozuk = 0.
@@ -222,6 +274,32 @@ mod tests {
         );
         assert_eq!(context_tokens_from(t), Some(25));
         assert_eq!(context_tokens_from("{}"), None);
+    }
+
+    #[test]
+    fn context_after_compact_boundary() {
+        let usage = r#"{"message":{"role":"assistant","usage":{"input_tokens":1,"cache_read_input_tokens":250000}}}"#;
+        let after = r#"{"message":{"role":"assistant","usage":{"input_tokens":2,"cache_read_input_tokens":30000}}}"#;
+        let cut = r#"{"type":"system","subtype":"compact_boundary","compactMetadata":{"postTokens":20270}}"#;
+        let bare =
+            r#"{"type":"system","subtype":"compact_boundary","compactMetadata":{"preTokens":9}}"#;
+        let boolean = r#"{"type":"system","subtype":"compact_boundary","compactMetadata":{"postTokens":true}}"#;
+        let side = r#"{"type":"system","subtype":"compact_boundary","isSidechain":true,"compactMetadata":{"postTokens":5}}"#;
+        let summary = format!(r#"{{"type":"user","note":"{}"}}"#, "x".repeat(400_000));
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("s.jsonl");
+        let got = |rows: &[&str]| {
+            std::fs::write(&path, rows.join("\n") + "\n").unwrap();
+            context_tokens(&path)
+        };
+        assert_eq!(got(&[usage, cut]), Some(20270));
+        assert_eq!(got(&[usage, cut, &summary]), Some(20270));
+        assert_eq!(got(&[usage, cut, after]), Some(30002));
+        assert_eq!(got(&[usage, cut, &summary, after]), Some(30002));
+        assert_eq!(got(&[usage, bare]), None);
+        assert_eq!(got(&[usage, boolean]), None);
+        assert_eq!(got(&[usage, side]), Some(250001));
+        assert_eq!(got(&[usage, &summary]), None);
     }
 
     #[test]

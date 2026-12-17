@@ -294,25 +294,66 @@ fn py_int_of(v: Option<&Py>) -> Option<i64> {
     }
 }
 
+/// py: CONTEXT_BOUNDARY_TAIL_BYTES (sıkışma özeti + ekler 256 KB'yi aşabiliyor).
+const CONTEXT_BOUNDARY_TAIL_BYTES: u64 = 4 * 1024 * 1024;
+
+/// Sondan ilk karar veren satır (py: `_context_from_tail`).
+enum TailHit {
+    /// `usage` satırı; `None` = Python'da istisna (taramayı bitirir).
+    Usage(Option<i64>),
+    Boundary(Option<i64>),
+    Nothing,
+}
+
 /// `web_steward.context_tokens_for` (claude).
 fn claude_context(t: &Turn, s: &Session) -> Option<i64> {
     let sid = sid(s).filter(|v| !v.is_empty())?;
     let path = t.src.live.jsonl_path_for(&s.cwd, Some(sid))?;
-    let data = t.src.live.probe.read_tail(&path, CONTEXT_TAIL_BYTES)?;
-    let tail = String::from_utf8_lossy(&data);
-    for line in splitlines(&tail).into_iter().rev() {
-        if !line.contains("\"usage\"") || !line.contains("\"assistant\"") {
+    let size = t.src.live.probe.file_size(&path)?;
+    for (window, boundary_only) in [
+        (CONTEXT_TAIL_BYTES, false),
+        (CONTEXT_BOUNDARY_TAIL_BYTES, true),
+    ] {
+        let data = t.src.live.probe.read_tail(&path, window)?;
+        match context_hit(&String::from_utf8_lossy(&data)) {
+            TailHit::Boundary(n) => return n,
+            TailHit::Usage(n) => return n.filter(|_| !boundary_only),
+            TailHit::Nothing if size <= window => break,
+            TailHit::Nothing => {}
+        }
+    }
+    None
+}
+
+fn context_hit(tail: &str) -> TailHit {
+    for line in splitlines(tail).into_iter().rev() {
+        let boundary = line.contains("\"compact_boundary\"");
+        if !boundary && (!line.contains("\"usage\"") || !line.contains("\"assistant\"")) {
             continue;
         }
         let Some(row) = Py::parse(line) else { continue };
         if !row.is_object() {
-            return None;
+            return TailHit::Usage(None);
+        }
+        if boundary
+            && row.get("type").and_then(Py::as_str) == Some("system")
+            && row.get("subtype").and_then(Py::as_str) == Some("compact_boundary")
+            && !row.get("isSidechain").is_some_and(|v| v.truthy())
+        {
+            let post = row.get("compactMetadata").and_then(|m| m.get("postTokens"));
+            return TailHit::Boundary(match post {
+                Some(Py::Int(n)) if *n >= 0 => Some(*n),
+                Some(Py::Float(f)) if (0.0..9.223_372_036_854_775e18).contains(f) => {
+                    Some(*f as i64)
+                }
+                _ => None,
+            });
         }
         let Some(m) = row.get("message").filter(|m| m.truthy()) else {
             continue;
         };
         if !m.is_object() {
-            return None;
+            return TailHit::Usage(None);
         }
         if m.get("role").and_then(Py::as_str) != Some("assistant") {
             continue;
@@ -321,19 +362,21 @@ fn claude_context(t: &Turn, s: &Session) -> Option<i64> {
             continue;
         };
         if !u.is_object() {
-            return None;
+            return TailHit::Usage(None);
         }
-        return [
-            "input_tokens",
-            "cache_read_input_tokens",
-            "cache_creation_input_tokens",
-        ]
-        .iter()
-        .try_fold(0i64, |sum, k| {
-            Some(sum.saturating_add(py_int_of(u.get(k))?))
-        });
+        return TailHit::Usage(
+            [
+                "input_tokens",
+                "cache_read_input_tokens",
+                "cache_creation_input_tokens",
+            ]
+            .iter()
+            .try_fold(0i64, |sum, k| {
+                Some(sum.saturating_add(py_int_of(u.get(k))?))
+            }),
+        );
     }
-    None
+    TailHit::Nothing
 }
 
 /// `steward.context_threshold` (küçük kopya: `cops-steward-core`a bağlanılmaz; parite testi Python'a karşı).

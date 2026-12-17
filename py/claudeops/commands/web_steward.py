@@ -1377,9 +1377,38 @@ def _remote_raw_card(host: str, name: str, budget: float) -> Optional[Dict[str, 
 
 # ── görünümler ────────────────────────────────────────────────────────────────
 
+CONTEXT_TAIL_BYTES = 262144
+# Sıkışma sonrası yazılan özet + ekler tek başına 256 KB'yi aşabiliyor (ölçüm: 423 sınırın 294'ü, %99'u < 1 MB)
+CONTEXT_BOUNDARY_TAIL_BYTES = 4 * 1024 * 1024
+
+
+def _context_from_tail(tail: str) -> Tuple[Optional[str], Optional[int]]:
+    """Sondan ilk karar veren satır: ("usage", toplam) | ("boundary", compactMetadata.postTokens ya da None) | (None, None)."""
+    for line in reversed(tail.splitlines()):
+        boundary = '"compact_boundary"' in line
+        if not boundary and ('"usage"' not in line or '"assistant"' not in line):
+            continue
+        try:
+            o = json.loads(line)
+        except ValueError:
+            continue
+        if boundary and o.get("type") == "system" and o.get("subtype") == "compact_boundary" and not o.get("isSidechain"):
+            meta = o.get("compactMetadata")
+            post = meta.get("postTokens") if isinstance(meta, dict) else None
+            ok = isinstance(post, (int, float)) and not isinstance(post, bool) and 0 <= post < 2 ** 63
+            return "boundary", int(post) if ok else None
+        m = o.get("message") or {}
+        u = m.get("usage") if m.get("role") == "assistant" else None
+        if u:
+            return "usage", int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+    return None, None
+
+
 def context_tokens_for(cwd: str, sid: Optional[str]) -> Optional[int]:
-    """Claude transkriptinin SON asistan turunun bağlam boyutu: girdi + cache okuma + cache yazma token'ı (her
-    turda yeniden okunan bağlamın boyutu). Dosyanın yalnız sonundan okur (~256 KB); bulunamazsa None.
+    """Claude transkriptinin bağlam boyutu: SON asistan turunun girdi + cache okuma + cache yazma token'ı (her turda
+    yeniden okunan bağlam). Ondan yeni bir `compact_boundary` varsa (boşta kendiliğinden sıkışma: yeni istek yok)
+    `compactMetadata.postTokens`, o alan yoksa None. Dosyanın yalnız sonundan okur (256 KB; kuyrukta `usage` yoksa
+    yalnız SINIR aramak için 4 MB); bulunamazsa None.
     sid bilinmiyorsa None (bilinmiyor): mtime tahmini ortak cwd'de BAŞKA konuşmanın transkriptini döndürüp taze oturumu
     sahte eşik aşımıyla devir döngüsüne sokmuştu (2026-10-22, ucli: 98K'lık oturuma 312K)."""
     from ..providers.claude_provider import jsonl_path_for
@@ -1390,19 +1419,13 @@ def context_tokens_for(cwd: str, sid: Optional[str]) -> Optional[int]:
         return None
     size = os.path.getsize(path)
     with open(path, "rb") as f:
-        f.seek(max(0, size - 262144))
-        tail = f.read().decode("utf-8", "replace")
-    for line in reversed(tail.splitlines()):
-        if '"usage"' not in line or '"assistant"' not in line:
-            continue
-        try:
-            o = json.loads(line)
-        except ValueError:
-            continue
-        m = o.get("message") or {}
-        u = m.get("usage") if m.get("role") == "assistant" else None
-        if u:
-            return int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+        for window, boundary_only in ((CONTEXT_TAIL_BYTES, False), (CONTEXT_BOUNDARY_TAIL_BYTES, True)):
+            f.seek(max(0, size - window))
+            kind, tokens = _context_from_tail(f.read().decode("utf-8", "replace"))
+            if kind is not None:
+                return tokens if kind == "boundary" or not boundary_only else None
+            if size <= window:
+                break
     return None
 
 

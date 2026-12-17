@@ -432,6 +432,33 @@ class OneLiveSessionPerProjectTest(_Tmp):
         with mock.patch("claudeops.providers.claude_provider.jsonl_path_for", lambda cwd, sid: Path(path)):
             self.assertIsNone(web_steward.context_tokens_for("/x", None))
 
+    def test_context_tokens_after_compact_boundary(self):
+        d = os.path.join(self.dir.name, "c")
+        os.makedirs(d)
+        path = os.path.join(d, "s.jsonl")
+        usage = {"message": {"role": "assistant", "usage": {"input_tokens": 1, "cache_read_input_tokens": 250000}}}
+        after = {"message": {"role": "assistant", "usage": {"input_tokens": 2, "cache_read_input_tokens": 30000}}}
+        summary = {"type": "user", "message": {"role": "user", "content": "x" * 400000}}   # 256 KB penceresini aşar
+
+        def boundary(**meta):
+            return {"type": "system", "subtype": "compact_boundary", "compactMetadata": meta}
+
+        def check(rows, want):
+            with open(path, "w") as f:
+                f.write("".join(json.dumps(r, separators=(",", ":")) + "\n" for r in rows))
+            with mock.patch("claudeops.providers.claude_provider.jsonl_path_for", lambda cwd, sid: Path(path)):
+                self.assertEqual(web_steward.context_tokens_for("/x", "sid"), want)
+
+        check([usage, boundary(postTokens=20270)], 20270)
+        check([usage, boundary(postTokens=20270), summary], 20270)
+        check([usage, boundary(postTokens=20270), after], 30002)
+        check([usage, boundary(postTokens=20270), summary, after], 30002)
+        check([usage, boundary(preTokens=250001)], None)
+        check([usage, boundary(postTokens=True)], None)
+        check([usage, dict(boundary(postTokens=5), isSidechain=True)], 250001)
+        check([usage, {"type": "user", "note": "compact_boundary"}], 250001)
+        check([usage, summary], None)   # sınır yoksa 256 KB dışındaki usage eskisi gibi sayılmaz
+
 
 class StuckBrainTest(_Tmp):
     def test_status_sentence_is_not_a_routine_question_and_tour_is_capped(self):
