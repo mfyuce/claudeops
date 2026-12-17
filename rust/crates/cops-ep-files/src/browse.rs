@@ -168,7 +168,13 @@ impl RouteHook for BrowseHook {
             Which::List => LIST_PATH,
             Which::Read => READ_PATH,
         };
-        (view.method == "GET" && view.path == want).then_some(0)
+        // Vekil yolu SAHİPLENEN ilk kancayı çağırır: uzak `host` / imzalı iletim burada sahiplenilmez ki uzak vekil (ikinci
+        // aday) sorulsun.
+        (view.method == "GET"
+            && view.path == want
+            && !signed_forward(view)
+            && is_local(&view.raw_query))
+        .then_some(0)
     }
     fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
         Box::pin(async { RouteResponse::error(500, "internal error") }) // may_pass: çağrılmaz

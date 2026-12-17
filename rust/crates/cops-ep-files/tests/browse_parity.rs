@@ -165,7 +165,9 @@ async fn rust(t: &Tree, kind: &str, qs: &str) -> Option<String> {
     } else {
         (BrowseHook::read(cfg), cops_ep_files::browse::READ_PATH)
     };
-    assert_eq!(hook.route(&view(p, qs)), Some(0));
+    // uzak `host` hiç sahiplenilmez (uzak vekil sorulur); öteki her istek bu kancanın
+    let remote = qs.contains("host=uzak");
+    assert_eq!(hook.route(&view(p, qs)), (!remote).then_some(0), "{qs}");
     let r = hook.handle_or_pass(view(p, qs)).await?;
     assert_eq!(r.status, 200);
     Some(String::from_utf8(r.body).unwrap())

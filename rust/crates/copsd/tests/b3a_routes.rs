@@ -195,6 +195,8 @@ fn binary_remote_proxy_force_proxy_sighup_and_switch() {
     .unwrap();
     std::fs::set_permissions(&hosts, std::fs::Permissions::from_mode(0o600)).unwrap();
     std::fs::write(dir.0.join(cops_ep_hosts::ACTIVATION_FILE), "").unwrap();
+    // yerel dosya gezgini de açık: uzak `host` istekleri yine uzak vekile (ikinci aday) gitmeli
+    std::fs::write(dir.0.join(cops_ep_files::browse::ACTIVATION_FILE), "").unwrap();
     let (mut p, port) = spawn_listening(|port| {
         let mut c = Command::new(env!("CARGO_BIN_EXE_copsd"));
         c.args([
