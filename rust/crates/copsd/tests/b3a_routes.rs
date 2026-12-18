@@ -310,3 +310,30 @@ fn files_browse_and_remote_hosts_register_together() {
     let mu = routes(&env, true);
     assert_eq!(count(&mu, "/api/files/list"), 0, "{mu:?}");
 }
+
+/// Yazan dosya uçları: anahtar yokken kayıtsız, varken dört POST yolu, çok kullanıcıda yine kayıtsız.
+#[test]
+fn files_mutate_registers_only_with_switch_and_single_user() {
+    let env = cops_state::TestEnv::new().unwrap();
+    std::fs::write(env.dir().root().join("web.token"), TOKEN).unwrap();
+    let count = |t: &[(&str, &str)], path: &str| {
+        t.iter().filter(|(m, p)| *m == "POST" && *p == path).count()
+    };
+    let off = routes(&env, false);
+    for path in cops_ep_files::mutate::PATHS {
+        assert_eq!(count(&off, path), 0, "{off:?}");
+    }
+    std::fs::write(
+        env.dir().root().join(cops_ep_files::mutate::ACTIVATION_FILE),
+        "",
+    )
+    .unwrap();
+    let on = routes(&env, false);
+    for path in cops_ep_files::mutate::PATHS {
+        assert_eq!(count(&on, path), 1, "{on:?}");
+    }
+    let mu = routes(&env, true);
+    for path in cops_ep_files::mutate::PATHS {
+        assert_eq!(count(&mu, path), 0, "{mu:?}");
+    }
+}

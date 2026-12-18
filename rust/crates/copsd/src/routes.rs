@@ -449,6 +449,23 @@ fn register_files_browse(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: GET /api/files/list|read (yerel) Rust'ta");
 }
 
+/// Dosya gezgini YAZAN uçlar (`cops_ep_files::mutate`): `POST /api/files/{delete,rename,mkdir,write}`, yalnız yerel host
+/// (uzak `host` ve imzalı iletim kancada `None` = Python/uzak vekil). AYRI anahtar ([`cops_ep_files::mutate::ACTIVATION_FILE`],
+/// açılışta; varsayılan KAPALI). Yetki `cops-auth` tablosunda (`files.write`).
+fn register_files_mutate(table: &mut RouteTable, ctx: &RouteCtx) {
+    use cops_ep_files::mutate;
+    if !ctx.state_dir.join(mutate::ACTIVATION_FILE).is_file() {
+        return;
+    }
+    let Some(cfg) = files_cfg(ctx, "/api/files/delete|rename|mkdir|write") else {
+        return;
+    };
+    for p in mutate::PATHS {
+        table.post(p, Arc::new(mutate::MutateHook::new(cfg.clone(), p)));
+    }
+    eprintln!("copsd: POST /api/files/delete|rename|mkdir|write (yerel) Rust'ta");
+}
+
 /// Akışlı yükleme (TBD#483 s.2, B3a-2): `POST /api/files/upload` TEK kancada. Yerel dal AYRI anahtar
 /// (`front_upload_local`), uzak `host` dalı AYRI anahtar (`front_upload_remote`; ayrıca istek başına `front_hosts_local`
 /// ister). Varsayılan KAPALI; çok kullanıcıda kayıt YOK.
@@ -1132,6 +1149,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_status(table, ctx);
     register_files(table, ctx);
     register_files_browse(table, ctx);
+    register_files_mutate(table, ctx);
     register_upload(table, ctx);
     register_desktop(table, ctx);
     register_audio(table, ctx);
