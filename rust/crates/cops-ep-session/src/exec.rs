@@ -224,7 +224,8 @@ fn recheck(h: &dyn Host, name: &str, exact: bool) -> Option<Vec<Proc>> {
     }
 }
 
-fn kill_word(r: KillResult) -> &'static str {
+/// Python `kill_session` sonuç sözcüğü (`clean`/`forced`/`already_dead`).
+pub fn kill_word(r: KillResult) -> &'static str {
     match r {
         KillResult::Clean => "clean",
         KillResult::Forced => "forced",

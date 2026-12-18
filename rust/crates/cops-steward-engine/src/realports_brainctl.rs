@@ -90,7 +90,7 @@ pub fn kill_path_stop(cfg: Config, tmux: Tmux) -> StopArc {
         }
         let env = RealEnv::new(tmux.clone(), Some(cfg.clone()));
         let r = kill_session_and_parent(&LibcOs, &env, rows[0].pid, 10.0, n);
-        json!({"ok": true, "name": n, "result": format!("{r:?}")})
+        json!({"ok": true, "name": n, "result": [cops_ep_session::kill_word(r)]})
     })
 }
 

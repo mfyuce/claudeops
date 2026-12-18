@@ -440,6 +440,12 @@ fn real_world_fields_come_from_state_files_and_start_stop_works() {
         "{}",
         out.to_compact()
     );
+    // Python `_stop` ile aynı biçim: `result` küçük harfli sözcük LİSTESİ (`["clean"]`), Debug adı (`"Clean"`) değil
+    let compact = out.to_compact();
+    assert!(
+        compact.contains(r#""result": ["clean"]"#) || compact.contains(r#""result": ["forced"]"#),
+        "{compact}"
+    );
     assert!(cops_procscan::find_by_name(&cfg, &name, CpuMode::Skip).is_empty());
     let notes = std::fs::read_to_string(sb.p("state/steward/workspace/NOTLAR.md"))
         .expect("kapanış notu yok");
