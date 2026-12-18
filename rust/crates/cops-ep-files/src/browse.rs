@@ -22,6 +22,8 @@ pub const MAX_VALIDATE_CANDIDATES: usize = 20;
 const BODY_LIMIT: usize = 2 * 1024 * 1024;
 /// Durum dizininde bu dosya varsa (açılışta) iki uç Rust'ta kaydedilir; yoksa Python (varsayılan KAPALI).
 pub const ACTIVATION_FILE: &str = "front_files_browse_local";
+/// `POST /api/files/validate` AYRI anahtar (durum dizininde varsa açılışta kaydedilir; varsayılan KAPALI).
+pub const VALIDATE_ACTIVATION_FILE: &str = "front_files_validate_local";
 /// `files.MAX_VIEW_BYTES`.
 pub const MAX_VIEW_BYTES: u64 = 5 * 1024 * 1024;
 

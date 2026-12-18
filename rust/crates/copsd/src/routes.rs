@@ -466,6 +466,35 @@ fn register_files_mutate(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: POST /api/files/delete|rename|mkdir|write (yerel) Rust'ta");
 }
 
+/// Dosya ailesinin kalan yerel uçları, HER BİRİ ayrı anahtarla (açılışta; varsayılan KAPALI): `POST /api/files/validate`
+/// ([`cops_ep_files::browse::VALIDATE_ACTIVATION_FILE`]), `POST /api/vscode/open` ([`cops_ep_files::vscode::ACTIVATION_FILE`]),
+/// `GET /api/files/download` yerel dalı ([`cops_ep_files::DOWNLOAD_ACTIVATION_FILE`]; uzak host ikinci aday, [`register_hosts`]).
+fn register_files_rest(table: &mut RouteTable, ctx: &RouteCtx) {
+    use cops_ep_files::{browse, download, vscode};
+    let on = |f: &str| ctx.state_dir.join(f).is_file();
+    if on(browse::VALIDATE_ACTIVATION_FILE) {
+        if let Some(cfg) = files_cfg(ctx, "/api/files/validate") {
+            table.post(browse::VALIDATE_PATH, Arc::new(browse::ValidateHook(cfg)));
+            eprintln!("copsd: POST /api/files/validate (yerel) Rust'ta");
+        }
+    }
+    if on(vscode::ACTIVATION_FILE) {
+        if let Some(cfg) = files_cfg(ctx, "/api/vscode/open") {
+            table.post(
+                vscode::PATH,
+                Arc::new(vscode::VscodeHook::new(cfg, Arc::new(vscode::SystemCode))),
+            );
+            eprintln!("copsd: POST /api/vscode/open (yerel) Rust'ta");
+        }
+    }
+    if on(cops_ep_files::DOWNLOAD_ACTIVATION_FILE) {
+        if let Some(cfg) = files_cfg(ctx, "/api/files/download") {
+            table.get(download::DOWNLOAD_PATH, Arc::new(download::DownloadHook(cfg)));
+            eprintln!("copsd: GET /api/files/download (yerel) Rust'ta");
+        }
+    }
+}
+
 /// Akışlı yükleme (TBD#483 s.2, B3a-2): `POST /api/files/upload` TEK kancada. Yerel dal AYRI anahtar
 /// (`front_upload_local`), uzak `host` dalı AYRI anahtar (`front_upload_remote`; ayrıca istek başına `front_hosts_local`
 /// ister). Varsayılan KAPALI; çok kullanıcıda kayıt YOK.
@@ -843,7 +872,9 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
         // list/read'in yerel dalı ayrı anahtarla (`register_files_browse`) gelir; `get_also` kayıt yoksa `get` gibidir.
         let local_optional = matches!(
             ep,
-            cops_ep_hosts::Endpoint::FilesList | cops_ep_hosts::Endpoint::FilesRead
+            cops_ep_hosts::Endpoint::FilesList
+                | cops_ep_hosts::Endpoint::FilesRead
+                | cops_ep_hosts::Endpoint::FilesDownload
         );
         if ep.has_local_hook() || local_optional {
             table.get_also(ep.path(), hook);
@@ -1150,6 +1181,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_files(table, ctx);
     register_files_browse(table, ctx);
     register_files_mutate(table, ctx);
+    register_files_rest(table, ctx);
     register_upload(table, ctx);
     register_desktop(table, ctx);
     register_audio(table, ctx);
