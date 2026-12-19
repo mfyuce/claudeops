@@ -13,8 +13,8 @@ api() {  # yöntem yol [json]
     if [ -n "$d" ]; then printf 'header = "Authorization: Bearer %s"\nheader = "Content-Type: application/json"\n' "$(cat "$tokf")" | curl -s -m 60 -K - -X "$m" -d "$d" "$base$p"
     else printf 'header = "Authorization: Bearer %s"\n' "$(cat "$tokf")" | curl -s -m 60 -K - -X "$m" "$base$p"; fi
 }
-find_sess() {  # yalnız ÇALIŞAN (running) oturum; roster satırları (running=false) sayılmaz
-    api GET /api/status | jq -c --arg p "$prefix" '[.sessions[] | select(.running==true and (.host==null or .host=="" or .host=="local") and (.name|startswith($p)))][0] // empty'; }
+find_sess() {  # yalnız ÇALIŞAN (running) YEREL oturum, ön eke uyanlardan EN YENİSİ (bkz. session-ping-pick.jq)
+    api GET /api/status | jq -c --arg p "$prefix" -f "$(dirname "$0")/session-ping-pick.jq"; }
 s=$(find_sess)
 if [ -z "$s" ]; then
     [ -n "$start_name" ] || { echo "oturum yok ($prefix*), atlandı"; exit 0; }
