@@ -488,6 +488,37 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
         // true, but paste goes through a different path there, so the handler
         // re-checks the toggle itself rather than trusting that.
         term.onData((data) => queueRawRef.current(data));
+        // Touch keyboards (Gboard) send punctuation and space as keyCode 229 + a non-composing `insertText`. xterm
+        // handles that twice: CompositionHelper diffs the textarea on a setTimeout(0) after the 229 keydown, and
+        // `_inputEvent` sends the data only when no keydown was seen. Which one wins depends on timing, so on a phone
+        // a space after `-` was lost or sent twice (owner, 21 Ara; reproduced over CDP). On coarse pointers the
+        // non-composing input event becomes the ONLY path: the 229 keydown never reaches xterm, the input event is
+        // forwarded once through queueRaw (Ctrl arming still applies). Composition (word typing) stays with xterm.
+        const xtermRoot = coarsePointer ? (container.querySelector(".xterm") as HTMLElement | null) : null;
+        if (xtermRoot) {
+          xtermRoot.addEventListener(
+            "keydown",
+            (e) => {
+              if (e.keyCode === 229 && !e.isComposing) e.stopImmediatePropagation();
+            },
+            true,
+          );
+          xtermRoot.addEventListener(
+            "input",
+            (e) => {
+              const ie = e as InputEvent;
+              if (ie.isComposing) return;
+              let data = "";
+              if (ie.inputType === "insertText" && ie.data) data = ie.data;
+              else if (ie.inputType === "deleteContentBackward") data = "\x7f";
+              else if (ie.inputType === "insertLineBreak" || ie.inputType === "insertParagraph") data = "\r";
+              if (!data) return;
+              ie.stopImmediatePropagation();
+              queueRawRef.current(data);
+            },
+            true,
+          );
+        }
         // Ctrl+letter: with live typing ON the browser shortcut (Ctrl+D = bookmark) must not fire — preventDefault, then let xterm
         // send the control code. With it OFF, xterm ignores keys (disableStdin) and Ctrl+D went to Chrome: show a hint instead
         // (never swallow Ctrl+C when text is selected, that is copy).
@@ -811,10 +842,11 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
     // directly (not via a ref) because this closure is re-pointed onto
     // `queueRawRef` after every render (see the effect below), so it
     // always sees the latest value already.
-    const toSend =
-      ctrlArmed && /^[a-zA-Z]+$/.test(data)
-        ? Array.from(data, (c) => String.fromCharCode(c.toUpperCase().charCodeAt(0) - 64)).join("")
-        : data;
+    // A touch keyboard often commits a word with its trailing space ("d "): the space is dropped, the letters convert.
+    const armedLetters = ctrlArmed ? /^([a-zA-Z]+)\s*$/.exec(data) : null;
+    const toSend = armedLetters
+      ? Array.from(armedLetters[1], (c) => String.fromCharCode(c.toUpperCase().charCodeAt(0) - 64)).join("")
+      : data;
     pendingRawRef.current += toSend;
     if (rawFlushTimer.current !== null) return;
     rawFlushTimer.current = window.setTimeout(() => {
