@@ -401,7 +401,7 @@ fn open_window_attaches_to_the_exact_existing_session() {
     let cmd = launches[0].last().unwrap();
     assert!(
         cmd.ends_with(&format!(
-            "-L {} -f {} attach-session -t =ow:; exec bash",
+            "-L {} -f {} attach-session -t =ow:; [ $? -eq 0 ] || exec bash",
             s.socket,
             t.conf()
         )),

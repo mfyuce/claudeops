@@ -377,9 +377,13 @@ pub fn detect_display(env_display: Option<&str>, exists: &dyn Fn(&str) -> bool) 
         .into()
 }
 
+/// Pencere kabuğunun kuyruğu (Python `spawn.WINDOW_TAIL`): komut başarıyla bitince pencere kapanır, yalnız hata
+/// kodunda (tmux açılamadı / tmux'suz CLI hatası) kabuk açık kalır. `;` hedefin ardında kalır (dış bash iğneleri).
+pub const WINDOW_TAIL: &str = "; [ $? -eq 0 ] || exec bash";
+
 /// Pencerede çalışacak kabuk satırı: tmux varsa `tmux_fragment` (cops-tmux üretir), yoksa `inner`.
 pub fn window_command(inner: &str, tmux_fragment: Option<&str>) -> String {
-    format!("{}; exec bash", tmux_fragment.unwrap_or(inner))
+    format!("{}{WINDOW_TAIL}", tmux_fragment.unwrap_or(inner))
 }
 
 /// `gnome-terminal` argv'si (geometri profil varsayılanından bağımsız sabit).

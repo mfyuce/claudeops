@@ -1,7 +1,7 @@
 """Session spawn — gnome-terminal + bir CLI provider (claude, agy, ...).
 
 Bash spawn pattern'inin yerine:
-  gnome-terminal -- bash -c "cd CWD && <cli> ... < /dev/null; exec bash"
+  gnome-terminal -- bash -c "cd CWD && <cli> ... < /dev/null; [ $? -eq 0 ] || exec bash"
   < /dev/null zorunlu (stdin/pty reject olmaz).
   DISPLAY env değişkeni gerekli (headless cron'da otomatik tespit).
 
@@ -452,13 +452,13 @@ def spawn_session(
     # optional binary must never fail the spawn itself.
     if tmux_available():
         try:
-            window_cmd = f"{tmux_new_session_shell_fragment(name, cwd, inner)}; exec bash"
+            window_cmd = f"{tmux_new_session_shell_fragment(name, cwd, inner)}{WINDOW_TAIL}"
         except ValueError:
             # tmux'ta hedeflenemeyen ad: hiçbir şey açılmaz; çağıran süreç yokluğundan "olmadı" görür.
             diag_log("spawn_bad_name", name=name, cwd=cwd)
             return kind
     else:
-        window_cmd = f"{inner}; exec bash"
+        window_cmd = f"{inner}{WINDOW_TAIL}"
 
     if not _launch_gnome_terminal(name, cwd, window_cmd, env):
         diag_log("spawn_launch_failed", name=name, cwd=cwd)
@@ -607,6 +607,14 @@ def _fallback_watchdog(name: str, cwd: str, inner: str, env: dict, window_cmd: s
     diag_log("spawn_fallback_used", name=name, cwd=cwd, ok=ok)
 
 
+# Pencere kabuğunun kuyruğu (sahip 21 Ara): komut BAŞARIYLA bitince pencere kapanır. Eskiden `; exec bash` idi: CLI
+# `/exit`le, kredi bitince ya da cops dışında bitince tmux istemcisi döner, pencere çıplak bash isteminde açık kalırdı.
+# tmux istemcisi oturum bittiğinde/ayrıldığında 0 döner; sıfırdan farklı = tmux'un kendisi açılamadı, hata görünsün
+# diye kabuk açılır (tmux'suz yedekte CLI'nin hata kodu). `;` hedefin hemen ardında kalır: `find_outer_bash_pids`
+# iğneleri (`attach-session -t X;`) eski ve yeni pencereyi birlikte bulur. Rust eşi `cops_providers::spawn::WINDOW_TAIL`.
+WINDOW_TAIL = "; [ $? -eq 0 ] || exec bash"
+
+
 def open_window(name: str, cwd: str, display: Optional[str] = None) -> bool:
     """Var olan (headless/windowless) bir tmux-backed session'a YENİ bir
     gnome-terminal penceresi bağla — CLI'ı yeniden başlatmadan, dup riski olmadan.
@@ -619,7 +627,7 @@ def open_window(name: str, cwd: str, display: Optional[str] = None) -> bool:
         display = detect_display()
     env = {k: v for k, v in os.environ.items() if not k.startswith(("CLAUDE", "GEMINI", "ANTIGRAVITY"))}
     env["DISPLAY"] = display
-    window_cmd = f"{tmux_attach_shell_fragment(name)}; exec bash"
+    window_cmd = f"{tmux_attach_shell_fragment(name)}{WINDOW_TAIL}"
     return _launch_gnome_terminal(name, cwd, window_cmd, env)
 
 
