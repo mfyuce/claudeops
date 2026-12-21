@@ -201,8 +201,16 @@ class TestApi(_L):
         self.assertIn("stuck", labels.definitions())
 
 
-@unittest.skipUnless(shutil.which("node") and os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "webui", "node_modules", "typescript")),
-                     "node/typescript yok")
+def _node_major():
+    try:
+        out = subprocess.run(["node", "--version"], capture_output=True, text=True, timeout=10).stdout
+        return int(out.strip().lstrip("v").split(".")[0])
+    except Exception:
+        return 0
+
+
+@unittest.skipUnless(shutil.which("node") and _node_major() >= 18 and os.path.isdir(os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "webui", "node_modules", "typescript")),
+                     "node>=18/typescript yok")
 class TestSearchParserTs(unittest.TestCase):
     def test_label_terms(self):
         root = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "webui")
