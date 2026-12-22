@@ -35,7 +35,7 @@ import shlex
 import time
 from typing import Dict, FrozenSet, List, Optional, Sequence
 
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _path_part_ok
+from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _live_pids_in, _only_session, _path_part_ok
 from .claude_provider import _lines_newest_first, _parse_row
 from ..effort import sort_levels
 from ..settings import resolved_binary
@@ -108,6 +108,30 @@ def _safe_mtime(p: str) -> float:
         return os.stat(p).st_mtime
     except OSError:
         return 0.0
+
+
+def _rollout_sizes() -> Dict[str, int]:
+    out: Dict[str, int] = {}
+    for path in glob.glob(os.path.join(SESSIONS_DIR, "*", "*", "*", "*.jsonl")):
+        try:
+            out[path] = os.path.getsize(path)
+        except OSError:
+            continue
+    return out
+
+
+def _answered_since(path: str, offset: int) -> bool:
+    """Rollout'un `offset`ten sonra eklenen kısmında asistan mesajı var mı (dosya yalnız sona eklenerek büyür)."""
+    try:
+        with open(path, "rb") as f:
+            f.seek(offset)
+            for raw in f:
+                p = _codex_item(_parse_row(raw) or {})
+                if p.get("type") == "message" and p.get("role") == "assistant":
+                    return True
+    except OSError:
+        pass
+    return False
 
 
 def _session_meta(path: str) -> Optional[dict]:
@@ -343,6 +367,29 @@ class CodexProvider(CliProvider):
         except Exception:
             pass
         return n
+
+    def snapshot_for_live_sid(self, cwd: str) -> object:
+        return _live_pids_in(self.name, cwd), _rollout_sizes()
+
+    def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:
+        """Anlık görüntüden sonra cevap yazılmış TEK etkileşimli (`source: cli`) rollout. Dosyayı ortak app-server tuttuğu
+        için hangi sürecin olduğu görülemez: aynı cwd'de başka codex oturumu varsa ya da aday tek değilse None."""
+        pids, sizes = snapshot      # type: ignore[misc]
+        target = os.path.normpath(os.path.abspath(cwd))
+        found = []
+        for path, size in _rollout_sizes().items():
+            if size <= sizes.get(path, 0):
+                continue
+            meta = _session_meta(path) or {}
+            raw_cwd = meta.get("cwd")
+            if not raw_cwd or os.path.normpath(os.path.abspath(str(raw_cwd))) != target or meta.get("source", "cli") != "cli":
+                continue
+            if _answered_since(path, sizes.get(path, 0)):
+                found.append(path)
+        if len(found) != 1 or not _only_session(self.name, cwd, pids):
+            return None
+        m = _ROLLOUT_UUID_RE.search(os.path.basename(found[0]))
+        return m.group(1) if m else None
 
     def _exact_rollout(self, sid: Optional[str]) -> Optional[str]:
         """Konuşma kimliği TAM `sid` olan rollout dosyası; yoksa None (cwd'ye ve mtime'a bakmaz)."""

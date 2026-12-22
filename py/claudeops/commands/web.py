@@ -2400,10 +2400,10 @@ def _stop_with_handover(name: str, lang: str = "tr", timeout: float = HO_STOP_TI
     if baseline is None:
         return _ho_stop_fail(lang, "", "handover_unreadable")
     baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)
+    live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None    # gönderimden ÖNCE
     res = _handover(s.name, lang=lang, exact=True)
     if not res.get("ok"):
         return _ho_stop_fail(lang, str(res.get("error") or ""), "handover_failed")
-    live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
     first = timeout * HO_STOP_REASK_FRACTION
     reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=first, poll=HO_STOP_POLL_SECONDS,
                                  stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
@@ -4782,7 +4782,7 @@ def _v1_chat_completion(data) -> tuple:
         # canlı bulundu: agy'nin cwd→id cache'i tam olarak bu durumda session
         # ölene kadar boş kalıyor, `baseline` yukarıda YİNE de boş bir dict olarak
         # geldiği için 404 DEĞİL sessiz bir 504'e düşüyordu) mesajı göndermeden
-        # ÖNCE ucuz bir "durum" yakala — provider desteklemiyorsa (claude/codex)
+        # ÖNCE ucuz bir "durum" yakala — provider desteklemiyorsa (claude)
         # None, davranış değişmez. `discover_live_sid()` ile eşleşen çift, bkz.
         # `_v1_wait_for_reply` docstring'i.
         live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
