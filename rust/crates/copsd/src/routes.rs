@@ -1190,6 +1190,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_review(table, ctx, steward_post);
     crate::brain_route::register(table, ctx);
     crate::up_route::register(table, ctx);
+    crate::engine_proxy::register(table, ctx);
     register_index(table, ctx);
     register_settings(table, ctx);
     register_periodic(table, ctx);

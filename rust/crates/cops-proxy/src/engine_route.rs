@@ -1,10 +1,10 @@
 //! C8c yönlendirme kararı (TBD#488, tasarım 3.4): motor sınıfı değnekçi uçlarında kimliği çözer ve bayrağı `engine=rust`
-//! olan kimliği `cops-stewardd`ye, öbürünü Python'a yollar. SAF karar; HTTP bağlantısı yok: `cops-stewardd` henüz bir HTTP
-//! yüzü sunmadığından (C8d/C8e) canlı yönlendirme anahtarı [`ACTIVATION_FILE`] kodda KAPALIDIR ve bu işlev yalnız
-//! testlerde çağrılır. Kimlik kuralı Python `http_post` ile aynı: gövde `steward`, yoksa sorgu, yoksa `default`.
+//! olan kimliği `cops-stewardd`ye, öbürünü Python'a yollar. SAF karar; HTTP bağlantısı `copsd::engine_proxy`de (yalnız
+//! durum dizininde [`ACTIVATION_FILE`] varsa kaydedilir, varsayılan KAPALI). Kimlik kuralı Python `http_post` ile aynı:
+//! gövde `steward`, yoksa sorgu, yoksa `default`.
 use serde_json::Value;
 
-/// Yönlendirme anahtarı (durum dizininde bu adlı dosya = açık). Şimdilik hiçbir yer okumaz.
+/// Yönlendirme anahtarı (durum dizininde bu adlı dosya = açık; içerik: adres ve gizli dosya yolu).
 pub const ACTIVATION_FILE: &str = "front_steward_engine";
 
 /// Kimliğe bağlı OLMAYAN (makine geneli ya da reviewer) `/api/steward/*` uçları: her zaman Python.

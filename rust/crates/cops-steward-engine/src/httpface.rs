@@ -15,6 +15,8 @@ use std::path::PathBuf;
 use std::time::Duration;
 
 pub const SECRET_HEADER: &str = "x-cops-front-secret";
+/// Bu yanıtı taşıyan isteği copsd vekili Python'a yollar (`copsd::engine_proxy::PASS_HEADER`).
+pub const PASS_HEADER: &str = "x-cops-stewardd";
 const MAX_HEAD: usize = 16 * 1024;
 
 #[derive(Clone)]
@@ -54,6 +56,10 @@ pub fn route(ctx: &Ctx, method: &str, target: &str, secret_hdr: Option<&str>) ->
         return (401, json!({"ok": false, "error": "unauthorized"}));
     }
     if method != "GET" {
+        // Sunmadığımız `/api/steward/*` yazımı 405 değil 404: [`handle`] ona "Python'a" işaretini ekler.
+        if path.starts_with(STEWARD_PREFIX) {
+            return (404, json!({"ok": false, "error": "not found"}));
+        }
         return (405, json!({"ok": false, "error": "method not allowed"}));
     }
     let reader = Reader::new(&ctx.state_dir);
@@ -129,7 +135,12 @@ fn reason(code: u16) -> &'static str {
     }
 }
 
-/// Tek bağlantı: istek satırı + başlıklar okunur (16 KiB, 5 sn), gövde OKUNMAZ (yalnız GET); yanıt `Connection: close`.
+/// Gövde boşaltma sınırı (copsd vekilinin gönderdiği en büyük POST gövdesi).
+const MAX_BODY: u64 = 1 << 20;
+const STEWARD_PREFIX: &str = "/api/steward/";
+
+/// Tek bağlantı: istek satırı + başlıklar okunur (16 KiB, 5 sn); gövde işlenmez, yalnız boşaltılır (okunmadan kapatmak
+/// istemcide bağlantı sıfırlaması olur). Yanıt `Connection: close`. Sunulmayan `/api/steward/*` 404'ü [`PASS_HEADER`] taşır.
 pub fn handle(ctx: &Ctx, mut s: TcpStream) {
     let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
@@ -145,6 +156,7 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
         parts.next().unwrap_or("").to_string(),
     );
     let mut secret: Option<String> = None;
+    let mut length = 0u64;
     loop {
         let mut h = String::new();
         match r.read_line(&mut h) {
@@ -154,10 +166,19 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
                 if let Some((k, v)) = h.split_once(':') {
                     if k.trim().eq_ignore_ascii_case(SECRET_HEADER) {
                         secret = Some(v.trim().to_string());
+                    } else if k.trim().eq_ignore_ascii_case("content-length") {
+                        length = v.trim().parse().unwrap_or(0);
                     }
                 }
             }
         }
+    }
+    if length > 0 {
+        r.get_mut().set_limit(length.min(MAX_BODY));
+        let _ = std::io::copy(
+            &mut r.by_ref().take(length.min(MAX_BODY)),
+            &mut std::io::sink(),
+        );
     }
     let (code, body) = if method.is_empty() || target.is_empty() {
         (400, json!({"ok": false, "error": "bad request"}))
@@ -165,9 +186,14 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
         route(ctx, &method, &target, secret.as_deref())
     };
     let text = body.to_string();
+    let pass = if code == 404 && target.starts_with(STEWARD_PREFIX) {
+        format!("{PASS_HEADER}: pass\r\n")
+    } else {
+        String::new()
+    };
     let _ = write!(
         s,
-        "HTTP/1.1 {code} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\nConnection: close\r\n\r\n{text}",
+        "HTTP/1.1 {code} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{pass}Connection: close\r\n\r\n{text}",
         reason(code),
         text.len()
     );

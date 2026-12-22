@@ -67,10 +67,12 @@ fn routes_and_auth() {
         .0,
         400
     );
+    // `/api/steward/*` yazımı 404 (+ "Python'a" işareti); öbür yollar 405
     assert_eq!(
         route(&c, "POST", "/api/steward/shadow", Some("s3cret")).0,
-        405
+        404
     );
+    assert_eq!(route(&c, "POST", "/yok", Some("s3cret")).0, 405);
     assert_eq!(route(&c, "GET", "/yok", Some("s3cret")).0, 404);
     // gizli boş: hiçbir uç açılmaz
     let c0 = Ctx {
@@ -104,4 +106,15 @@ fn socket_serves_json_and_rejects_non_loopback() {
     let body: Value = serde_json::from_str(ok.split("\r\n\r\n").nth(1).unwrap()).unwrap();
     assert_eq!(body["ok"], true);
     assert!(get("").starts_with("HTTP/1.1 401"));
+    // sunulmayan yazım: gövde boşaltılır, copsd vekili için "Python'a" işareti
+    let mut s = TcpStream::connect(addr).unwrap();
+    write!(
+        s,
+        "POST /api/steward/answer HTTP/1.1\r\nHost: x\r\nX-Cops-Front-Secret: k\r\nContent-Length: 2\r\n\r\n{{}}"
+    )
+    .unwrap();
+    let mut out = String::new();
+    s.read_to_string(&mut out).unwrap();
+    assert!(out.starts_with("HTTP/1.1 404"), "{out}");
+    assert!(out.contains("x-cops-stewardd: pass"), "{out}");
 }
