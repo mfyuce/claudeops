@@ -181,10 +181,14 @@ fn dechunk(mut b: &[u8]) -> Vec<u8> {
             16,
         )
         .unwrap_or(0);
-        if n == 0 || b.len() < i + 2 + n {
+        // boyut sunucudan gelir: taşan ya da eldekinden uzun parça son sayılır (panik yok)
+        let Some(chunk) = (i + 2).checked_add(n).and_then(|end| b.get(i + 2..end)) else {
+            break;
+        };
+        if n == 0 {
             break;
         }
-        out.extend_from_slice(&b[i + 2..i + 2 + n]);
+        out.extend_from_slice(chunk);
         b = b.get(i + 2 + n + 2..).unwrap_or(&[]);
     }
     out
@@ -233,13 +237,18 @@ fn request(
     } else {
         Box::new(tcp)
     };
+    // Dosya BİR kez açılır; bildirilen ve gönderilen boy aynı tanıtıcıdan (dosya bu arada büyüse/değişse de sınır kaymaz)
     let mut len = 0u64;
+    let mut files = std::collections::VecDeque::new();
     for seg in body {
         len += match seg {
             Seg::Bytes(b) => b.len() as u64,
-            Seg::File(p) => std::fs::metadata(p)
-                .map_err(|_| unreachable("OSError"))?
-                .len(),
+            Seg::File(p) => {
+                let f = std::fs::File::open(p).map_err(|_| unreachable("OSError"))?;
+                let n = f.metadata().map_err(|_| unreachable("OSError"))?.len();
+                files.push_back((f, n));
+                n
+            }
         };
     }
     let mut head = format!("{method} {path} HTTP/1.1\r\nHost: {hostport}\r\nAuthorization: Bearer {token}\r\nAccept: application/json\r\nConnection: close\r\n");
@@ -252,10 +261,14 @@ fn request(
     for seg in body {
         match seg {
             Seg::Bytes(b) => s.write_all(b).map_err(|_| unreachable("OSError"))?,
-            Seg::File(p) => {
-                let mut f = std::fs::File::open(p).map_err(|_| unreachable("OSError"))?;
-                std::io::copy(&mut Read::take(&mut f, len), &mut s)
+            Seg::File(_) => {
+                let (mut f, n) = files.pop_front().ok_or_else(|| unreachable("OSError"))?;
+                let sent = std::io::copy(&mut Read::take(&mut f, n), &mut s)
                     .map_err(|_| unreachable("OSError"))?;
+                if sent != n {
+                    // dosya bu arada kısaldı: eksik gövdeyle zaman aşımını bekleme
+                    return Err(unreachable("OSError"));
+                }
             }
         }
     }
@@ -657,4 +670,17 @@ fn key_hex(key: &str, now: f64) -> String {
     use sha2::{Digest, Sha256};
     let d = Sha256::digest(format!("{key}{now}").as_bytes());
     d.iter().take(16).map(|b| format!("{b:02x}")).collect()
+}
+
+#[cfg(test)]
+mod dechunk_tests {
+    use super::dechunk;
+
+    #[test]
+    fn oversized_chunk_length_does_not_panic() {
+        assert_eq!(dechunk(b"3\r\nabc\r\n2;x=1\r\nde\r\n0\r\n\r\n"), b"abcde");
+        assert_eq!(dechunk(b"3\r\nabc\r\nffffffffffffffff\r\nzz\r\n"), b"abc");
+        assert_eq!(dechunk(b"9\r\nabc"), b"");
+        assert_eq!(dechunk(b"3\r\nabc"), b"abc");
+    }
 }
