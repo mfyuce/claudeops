@@ -26,7 +26,7 @@ from typing import List, Optional, Tuple
 from .providers import get_provider
 from .session import Session
 
-MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024  # kişisel/tek-kullanıcı araç ama kazara dev bir dosyayı tam belleğe yüklemeden önce reddet — `_serve_static` gibi read_bytes() kullanıyoruz, streaming yok
+MAX_DOWNLOAD_BYTES = 200 * 1024 * 1024  # kişisel/tek-kullanıcı araç ama kazara dev bir dosyayı tam belleğe yüklemeden önce reddet — indirme parça parça akar (`web._handle_files_download`)
 MAX_VIEW_BYTES = 5 * 1024 * 1024  # inline "görüntüle" indirmeden çok daha küçük bir sınır olmalı — md/txt/html kaynak dosyaları, büyük veri dökümü değil
 MAX_UPLOAD_BYTES = 200 * 1024 * 1024  # MAX_DOWNLOAD_BYTES ile simetrik — yükleme TARAFI (web.py'nin _handle_files_upload'ı) chunk'lar halinde diske yazıyor, streaming var; sınır yine de kazara dev bir dosyayı reddetmek için
 
@@ -422,8 +422,9 @@ CREATABLE_DOCS = ("TODO.md", "TOBEDECIDED.md", "DONE.md")     # `create` yalnız
 
 def write_text(s: Session, path: str, content: str, create: bool = False) -> dict:
     """İnline "düzenle"nin KAYDETME tarafı — `read_text`'in yazma karşılığı,
-    sadece VAR OLAN bir dosyanın içeriğini değiştirir (yeni dosya oluşturmaz,
-    o upload'un işi). `MAX_VIEW_BYTES` ile aynı sınır (görüntüleyemediğin
+    VAR OLAN bir dosyanın içeriğini değiştirir. Yeni dosya oluşturmak upload'un
+    işi; tek istisna `create=True` ile `CREATABLE_DOCS` (TODO/TOBEDECIDED/DONE.md),
+    o da atomik (tam dosya ya da hiç) ve var olanın üzerine yazmaz. `MAX_VIEW_BYTES` ile aynı sınır (görüntüleyemediğin
     kadar büyük bir şeyi düzenleyemezsin de).
 
     `atomic_json.py`'nin dersini burada da uyguluyor (bkz. o dosyanın
@@ -452,11 +453,20 @@ def write_text(s: Session, path: str, content: str, create: bool = False) -> dic
             return {"ok": False, "error": "bad_encoding", "detail": str(e)}
         if n_new > MAX_VIEW_BYTES:
             return {"ok": False, "error": "too_large"}
+        tmp = _tmp_name(real, "create")
         try:
-            fd = os.open(real, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)      # EXCL: yarışta var olan dosyayı ezmez
+            fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, 0o644)
             with os.fdopen(fd, "w", encoding="utf-8") as f:
                 f.write(content)
+                f.flush()
+                os.fsync(f.fileno())
+            _rename_noreplace(tmp, real)      # yarışta var olan dosyayı ezmez; yarım hedef hiç görünmez
+            _fsync_dir(os.path.dirname(real))
         except OSError as e:
+            try:
+                os.remove(tmp)
+            except OSError:
+                pass
             return {"ok": False, "error": "io_error", "detail": str(e)}
         return {"ok": True, "created": True}
     try:
