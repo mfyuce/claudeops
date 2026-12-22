@@ -66,6 +66,12 @@ pub trait RemoteIo {
     }
     /// `rt.failed/succeeded` kaydı (devre kesici).
     fn note_transport(&mut self, _host: &str, _failed: bool) {}
+    /// `_remote_snapshot(hosts, now)`: tick başı görüntüsü; bundan önce `blocked`/`note_transport` SAYMAZ.
+    fn tick_begin(&mut self, _hosts: &[String], _now: f64) {}
+    /// `_remote_tick_done(rt)`: devre kesici sayacı; dönen: durum değişimi başına `remote_unreachable` olay alanları.
+    fn tick_end(&mut self) -> Vec<Doc> {
+        Vec::new()
+    }
 }
 
 /// py `_is_transport_error`.

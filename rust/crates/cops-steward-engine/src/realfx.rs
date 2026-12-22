@@ -1014,6 +1014,22 @@ impl Effects for RealEffects {
             );
         }
     }
+    fn remote_tick_begin(&mut self, now: f64) {
+        let (Some(io), Some(g)) = (self.remote.as_mut(), self.gate.as_ref()) else {
+            return;
+        };
+        let hosts: std::collections::BTreeSet<String> = g.world.hosts.values().cloned().collect();
+        io.tick_begin(&hosts.into_iter().collect::<Vec<_>>(), now);
+    }
+    fn remote_tick_end(&mut self, now: f64) {
+        let Some(io) = self.remote.as_mut() else {
+            return;
+        };
+        for d in io.tick_end() {
+            let f: Vec<(&str, Json)> = d.iter().map(|(k, v)| (k.as_str(), jv(v))).collect();
+            self.w.log("remote_unreachable", f, now);
+        }
+    }
     fn persist_retry_step(&mut self) {
         use crate::persist::{persist_retry_step, GitCli, PersistCtx, PersistPorts};
         let now = (self.clock)();

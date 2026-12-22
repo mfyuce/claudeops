@@ -390,3 +390,54 @@ fn unwired_facts_never_apply() {
     assert!(r.state.contains("--live-facts"), "{}", r.state);
     assert!(r.results.is_empty());
 }
+
+/// Uzak G/Ç sahtesi: tick çağrılarını kaydeder, tick sonunda bir `down` değişimi bildirir.
+struct CountingRemote(std::sync::Arc<std::sync::Mutex<Vec<String>>>);
+impl cops_steward_engine::remotesess::RemoteIo for CountingRemote {
+    fn rows(&mut self, _host: &str) -> Option<Vec<Doc>> {
+        None
+    }
+    fn post_raw(&mut self, _h: &str, _p: &str, _b: &Value, _t: f64) -> (Value, u16) {
+        (Value::Null, 0)
+    }
+    fn tick_begin(&mut self, hosts: &[String], _now: f64) {
+        self.0.lock().unwrap().push(format!("begin {hosts:?}"));
+    }
+    fn tick_end(&mut self) -> Vec<Doc> {
+        self.0.lock().unwrap().push("end".into());
+        vec![json!({"host": "yuhem", "state": "down"})
+            .as_object()
+            .cloned()
+            .unwrap()]
+    }
+}
+
+/// R1-08: canlı tick uzak devre kesiciyi başta açar, sonda kapatır ve durum değişimini günlüğe yazar; gölgede hiçbiri.
+#[test]
+fn live_tick_brackets_the_remote_breaker() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let (reader, db, owner) = owned_setup(d);
+    let calls = std::sync::Arc::new(std::sync::Mutex::new(Vec::new()));
+    for (i, on) in [(0, false), (1, true)] {
+        let now = 1700000120.0 + 60.0 * f64::from(i);
+        let mut fx = gated_fx(d, &reader, d, now)
+            .with_notifier(Box::new(|_| true))
+            .with_remote(Box::new(CountingRemote(calls.clone())));
+        live_tick(
+            &reader,
+            &db,
+            &mut NoRows,
+            &owner,
+            "default",
+            now,
+            None,
+            on,
+            Some(&mut fx),
+        );
+        let want: &[&str] = if on { &["begin []", "end"] } else { &[] };
+        assert_eq!(calls.lock().unwrap().as_slice(), want);
+    }
+    let log = std::fs::read_to_string(d.join("steward/log.jsonl")).unwrap();
+    assert!(log.contains("remote_unreachable") && log.contains("yuhem"));
+}

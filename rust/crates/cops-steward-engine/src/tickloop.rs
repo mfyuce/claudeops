@@ -104,6 +104,41 @@ pub fn live_tick(
     apply_on: bool,
     fx: Option<&mut dyn Effects>,
 ) -> (ShadowRow, TickReport) {
+    match fx {
+        // uzak devre kesici tick boyunca sayar (R1-08): başlatılmazsa asılı host her eylemde tam zaman aşımını bekletir
+        Some(f) if apply_on && owner.holds(sid) => {
+            f.remote_tick_begin(now);
+            let inner: &mut dyn Effects = &mut *f;
+            let out = tick_inner(
+                reader,
+                db,
+                src,
+                owner,
+                sid,
+                now,
+                starts_left,
+                apply_on,
+                Some(inner),
+            );
+            f.remote_tick_end(now);
+            out
+        }
+        fx => tick_inner(reader, db, src, owner, sid, now, starts_left, apply_on, fx),
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+fn tick_inner(
+    reader: &Reader,
+    db: &ShadowDb,
+    src: &mut dyn Sources,
+    owner: &Owner,
+    sid: &str,
+    now: f64,
+    starts_left: Option<i64>,
+    apply_on: bool,
+    fx: Option<&mut dyn Effects>,
+) -> (ShadowRow, TickReport) {
     // Ön adımlar (state/soru yazar) YALNIZ kilit tutuluyken + önkoşul geçtiyse + uygulayıcı verildiyse (Python sırası: planlamadan önce).
     let mut fx = fx;
     let live = apply_on && owner.holds(sid);
