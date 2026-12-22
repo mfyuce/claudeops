@@ -56,6 +56,8 @@ fn unwired_is_unbound_wired_is_not() {
     let mut wired = w.wire(fx(&state), "default", "tr");
     let out = wired.session_kind(&stop("yok-oturum"));
     assert!(!err_of(&out).starts_with("unbound"), "bagli olmali: {out}");
+    // tur kapilari kurulur (beyin acilmaz/durdurulmaz; kancalar tembel)
+    let _toured = w.tour(fx(&state), "default", "degnekci", "tr");
 }
 
 #[test]

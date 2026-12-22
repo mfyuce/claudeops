@@ -237,7 +237,10 @@ fn effects_for(
         (f, _) => f,
     };
     let fx = match (fx, WIRE.get()) {
-        (Some(f), Some(w)) => Some(w.wire(f, sid, &cfg.lang)),
+        (Some(f), Some(w)) => {
+            let brain = if cfg.brain_name.is_empty() { "degnekci" } else { cfg.brain_name.as_str() };
+            Some(w.tour(w.wire(f, sid, &cfg.lang), sid, brain, &cfg.lang))
+        }
         (f, _) => f,
     };
     // kimlik/uzak kapılar (dilim 26): host tazeliği durum dosyasının `hosts[]`ından (poller/geri çekilme bilgisi yok: yaklaşık)

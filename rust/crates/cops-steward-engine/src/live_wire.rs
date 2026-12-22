@@ -87,6 +87,59 @@ impl LiveWire {
         self.brain.clone()
     }
 
+    /// `RealEffects::with_tour` için kancalar (dilim 71): `brain_start` = `BrainControl::start_plain` (fresh=False), `stop_brain` =
+    /// `_act("stop", brain)` (`RealSessOps::act_stop`, kill kuralı yolu), `waiting_refusal` = beyin bir kutuda bekliyorsa
+    /// `waiting_error` (KAPALI yön: bekleyeni yeniden açma). `enrich`/`attach_backlog`/`notools_recover` HENÜZ bağsız (kimlik
+    /// madde, müdahale yok): sonraki dilim.
+    pub fn tour(&self, effects: RealEffects, sid: &str, brain_name: &str, lang: &str) -> RealEffects {
+        use crate::realfx::SessOps;
+        let data = Arc::new(RealWireData::new(self.svc.clone(), self.scan.clone(), &self.home, self.dir.clone(), sid));
+        let runner: Arc<dyn crate::realports_sess::SessRunner> = self.svc.clone();
+        let hooks = |this: &LiveWire| {
+            let h = act_handover_hook(
+                act_handover_fn(HandoverEnv::new(this.scan.clone(), &this.home, &this.dir.to_string_lossy(), this.tmux.clone(), lang)),
+                Box::new(|| {}),
+            );
+            sess_hooks(
+                data.clone(),
+                real_extra(RealExtraParts {
+                    dir: this.dir.clone(),
+                    sid: sid.to_string(),
+                    clock: Arc::new(|| 0.0),
+                    act_handover: h,
+                    brain_start_fresh: brain_start_fresh_via(this.brain.clone(), sid.to_string()),
+                    sleeper: Box::new(|_| {}),
+                }),
+            )
+        };
+        let ops = Arc::new(Mutex::new(crate::realports_sess::RealSessOps::with_runner(
+            runner,
+            crate::realports_sess::real_scan(self.scan.clone()),
+            self.scan.clone(),
+            self.tmux.clone(),
+            hooks(self),
+        )));
+        let (b, sid1, name1) = (self.brain.clone(), sid.to_string(), brain_name.to_string());
+        let (o1, o2, name2) = (ops.clone(), ops, brain_name.to_string());
+        effects.with_tour(Box::new(crate::realports_sess::HookTour(crate::realports_sess::TourHooks {
+            brain_start: Box::new(move || {
+                b.start_plain(&sid1)
+                    .and_then(|j| serde_json::from_str(&j.to_compact()).ok())
+                    .unwrap_or_else(|| serde_json::json!({"ok": false, "error": "brain_start unavailable"}))
+            }),
+            notools_recover: Box::new(|| None),
+            enrich: Box::new(|it| it.clone()),
+            attach_backlog: Box::new(|_| {}),
+            waiting_refusal: Box::new(move || {
+                let mut o = o1.lock().unwrap_or_else(|e| e.into_inner());
+                let s = o.running(&name2)?;
+                let w = o.session_waiting(&s);
+                (!w.is_empty()).then(|| crate::directive_in::waiting_error(&name2, &w, ""))
+            }),
+            stop_brain: Box::new(move || o2.lock().unwrap_or_else(|e| e.into_inner()).act_stop(&name1, false)),
+        })))
+    }
+
     /// `effects`e kimlik için yerel oturum kapılarını takar (`lang`: devir mesajı dili).
     pub fn wire(&self, effects: RealEffects, sid: &str, lang: &str) -> RealEffects {
         let data = Arc::new(RealWireData::new(
