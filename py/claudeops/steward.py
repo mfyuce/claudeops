@@ -1296,8 +1296,9 @@ _BARE_CHOICE_RE = re.compile(r"^\(?[a-dA-D]\)?[.):]?$")
 TOPIC_OPEN_WINDOW_SECONDS = 72 * 3600    # açık soruya konu birleştirmesi (metin birleştirmesinin 24 sa'inden uzun: konu kalıcıdır)
 TOPIC_HOLD_WINDOW_SECONDS = 72 * 3600    # "bekle/sorma" cevabı bu kadar bağlayıcı
 # Sahibin "bekle / sonra / yeniden sorma" cevabı: aynı konu yeniden sorulursa bu cevap yeniden iletilir (soru açılmaz)
-HOLD_ANSWER_RE = re.compile(r"\bbekle|\bbeklet|yeniden sorma|tekrar sorma|\bsorma\b|dürtme|okuduktan sonra|ben söyle|"
-                            r"haber veri|\bakşam|\bwait\b|\bhold\b|\blater\b|don'?t ask|do not ask", re.IGNORECASE)
+# ("bekleme / beklemeden / beklemeye gerek yok / bekletme" ve yalın "akşam ..." bekletme değildir; "beklemede kalsın" bekletmedir)
+HOLD_ANSWER_RE = re.compile(r"\bbekle(?!t?me(?:\b|den\b|yin|yelim|sin|ye gerek))|yeniden sorma|tekrar sorma|\bsorma\b|dürtme|okuduktan sonra|ben söyle|"
+                            r"haber veri|\bakşam(?:a|ları|leyin)?\s+(?:bakar|bakaca|okur|okuyaca|karar|söyle|cevap|döne|konuş|verece|veririm|kals)|\bwait\b|\bhold\b|\blater\b|don'?t ask|do not ask", re.IGNORECASE)
 
 
 def topic_tokens(text: str) -> frozenset:

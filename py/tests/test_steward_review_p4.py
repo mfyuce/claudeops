@@ -391,5 +391,20 @@ class ScanMarkersTest(unittest.TestCase):
         self.assertEqual(self.asks("STEWARD-NEXT: yok. STEWARD-ASK: hangisi?"), ["hangisi?"])
 
 
+class SmallFixesTest(_Tmp):
+    """P4-09..P4-15."""
+
+    def test_do_not_wait_is_not_a_hold_answer(self):
+        for a in ("Beklemeden başla, tam ızgara", "bekleme, devam et", "beklemeye gerek yok", "bekletme, gönder", "beklemesin, başlasın", "akşam yayınla",
+                  "akşam yedekten sonra başlat"):
+            self.assertIsNone(sw.HOLD_ANSWER_RE.search(a), a)
+        for a in ("bekle", "beklesin", "beklet", "şimdilik beklemede kalsın", "akşam bakarım", "Akşama karar veririm", "okuduktan sonra", "yeniden sorma",
+                  "bekliyoruz, bekle"):
+            self.assertIsNotNone(sw.HOLD_ANSWER_RE.search(a), a)
+        q = sw.add_question("p", "#7 `run.py` başlasın mı?")
+        sw.answer_question(q.id, "Beklemeden başla, tam ızgara")
+        self.assertEqual(sw.add_question_ex("p", "#7: `run.py` bitti, eski kopyaları silebilir miyim?")[1], "new")
+
+
 if __name__ == "__main__":
     unittest.main()
