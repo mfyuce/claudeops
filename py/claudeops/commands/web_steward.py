@@ -3628,16 +3628,26 @@ NTFY_SUMMARY_CHARS = 1500
 
 def _write_summary(date: str, cfg: sw.Config, late: bool = False) -> str:
     """Bir günün özetini yaz + telefona gönder + logla; ardından o günün `tick` satırlarını tek toplama katla
-    (`compact_log`; özet sayıları aynı kalır) ve dosya büyüdüyse devir (`rotate_log`)."""
+    (`compact_log`; özet sayıları aynı kalır) ve dosya büyüdüyse devir (`rotate_log`). Bugünün özeti `summary_date`e
+    GÖNDERMEDEN önce işaretlenir ve günlük bakımı hatası yutulur: yoksa dolu diskte aynı özet her tick telefona giderdi."""
     text = sw.summary_text(date, cfg.lang, cfg.sid)
     path = sw.write_daily(date, text, cfg.sid)
+    if not late:
+        with sw.steward_lock(cfg.sid):
+            state = sw.load_state(cfg.sid)
+            state["summary_date"] = date
+            sw.save_state(state, cfg.sid)
     note = ("(gecikmiş özet) " if cfg.lang != "en" else "(late summary) ") if late else ""
     paths = sw.paths_for(cfg.sid)
     body = (note + text)[:NTFY_SUMMARY_CHARS]
     notified = _notify(cfg, body if cfg.sid == "default" else f"[{cfg.sid}] {body}"[:NTFY_SUMMARY_CHARS])
     sw.log_event("summary", paths=paths, date=date, path=path, notified=notified, chars=len(text), late=late)
-    folded = sw.compact_log(date, paths)
-    rotated = sw.rotate_log(paths=paths)
+    try:
+        folded = sw.compact_log(date, paths)
+        rotated = sw.rotate_log(paths=paths)
+    except (OSError, sw.LockTimeout) as e:
+        diag_log("steward_log_compact_failed", sid=cfg.sid, date=date, error=repr(e))
+        return path
     if folded or rotated:
         sw.log_event("log_compact", paths=paths, date=date, ticks=folded, rotated=rotated)
     return path
@@ -3656,12 +3666,7 @@ def maybe_daily_summary(cfg: sw.Config, now: float) -> Optional[str]:
     date = sw.summary_due(state, now, cfg.summary_hour)
     if not date:
         return path
-    path = _write_summary(date, cfg)
-    with sw.steward_lock(paths):
-        state = sw.load_state(paths)
-        state["summary_date"] = date
-        sw.save_state(state, paths)
-    return path
+    return _write_summary(date, cfg)
 
 
 def maybe_pending_digest(cfg: sw.Config, now: float) -> bool:
