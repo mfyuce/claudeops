@@ -139,6 +139,8 @@ def wait_for_reply(
         changed = exchange != baseline
         assistant_text = exchange.get("assistant", "")
         marker_ok = (require_marker is None) or (require_marker in assistant_text)
+        # Boş yanıt "bitti" sayılmaz: yeni oturumun satırı turundan önce görünür (`{"", ""}` taban çizgisinden farklıdır).
+        changed = changed and bool(assistant_text)
 
         if pattern:
             if not is_busy_now(s.name, pattern) and changed and marker_ok:

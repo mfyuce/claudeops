@@ -28,6 +28,7 @@ from .. import orch_store
 from .. import turns
 from ..diaglog import diag_log
 from ..discovery import find_sessions
+from ..handover import open_dialog_reason
 from ..providers import get_provider
 from ..tmux_backend import is_tmux_backed, strip_ansi, tmux_send_keys
 from . import web_hosts
@@ -274,7 +275,7 @@ def _push_result(run_id: str, name: str, verdict: str, text: str, host: Optional
     return True
 
 
-def _send_prompt(host: str, name: str, cli: str, prompt: str) -> bool:
+def _send_prompt(host: str, name: str, cli: str, prompt: str, session: Any = None) -> bool:
     """Bir katılımcıya (worker/controller/decider fark etmez) tek bir mesaj
     gönder — local ise doğrudan tmux, uzak ise `web_hosts` proxy'si
     (`/api/term/input`, Terminal view'ın zaten kullandığı AYNI yol, TODO.md
@@ -282,6 +283,13 @@ def _send_prompt(host: str, name: str, cli: str, prompt: str) -> bool:
     controller-handoff'u bu TEK fonksiyonu paylaşır — ikisi de aynı işlem
     (birine bir metin yolla), host dalı tekrarlanmasın diye."""
     if host == "local":
+        # açık diyaloğa tuş gitmesin (uzak yol `/api/term/input` `auto` ile aynı kural); oturum yoksa denetlenemez
+        blocked = "unknown" if session is None else open_dialog_reason(
+            cli, getattr(session, "cwd", ""), getattr(session, "sid", None), getattr(session, "pid", None),
+            strict=True)
+        if blocked:
+            diag_log("send_refused_dialog", name=name, reason=blocked, via="orch")
+            return False
         _prov = get_provider(cli)
         return tmux_send_keys(name, _prov.prepare_input(prompt), settle_delay=_prov.input_settle_delay())
     result, _status = web_hosts.proxy_action("/api/term/input", host, {"name": name, "text": prompt, "auto": True})
@@ -380,6 +388,7 @@ def _wait_for_reply_remote(host: str, name: str, provider, baseline: dict, *, ti
         changed = exchange != baseline
         assistant_text = exchange.get("assistant", "")
         marker_ok = (require_marker is None) or (require_marker in assistant_text)
+        changed = changed and bool(assistant_text)     # boş yanıt "bitti" sayılmaz (bkz. turns.wait_for_reply)
 
         if pattern:
             if not _remote_busy_now(host, name, pattern) and changed and marker_ok:
@@ -440,7 +449,7 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
             return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
                                    cli=p.cli, created_at=created_at, status="cancelled")
         diag_log("orch_turn_dispatch", name=s.name, host=p.host, seq=seq, kind=kind, chars=len(prompt))
-        if not _send_prompt(p.host, s.name, s.cli, prompt):
+        if not _send_prompt(p.host, s.name, s.cli, prompt, session=s):
             return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
                                    cli=p.cli, created_at=created_at, status="send_failed")
 
@@ -632,7 +641,8 @@ def _run_thread(run_id: str, workers: List[orch.Participant], controller: Option
 
         if controller is not None and not cancel_event.is_set():
             handoff_msg = orch.build_handoff_message(task, outcome)
-            sent = _send_prompt(controller.host, controller.name, controller.cli, handoff_msg)
+            sent = _send_prompt(controller.host, controller.name, controller.cli, handoff_msg,
+                                session=index.get((controller.host, controller.name)))
             results.append(orch.RunResult(
                 seq=next(seq_counter), kind="final", role="controller", host=controller.host,
                 name=controller.name, cli=controller.cli, created_at=time.time(),

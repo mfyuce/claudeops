@@ -4784,6 +4784,14 @@ def _v1_chat_completion(data) -> tuple:
         # `_v1_wait_for_reply` docstring'i.
         live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
 
+        # Açık onay/soru diyaloğuna metin+Enter basmak vurgulu seçeneği KABUL edebilir; denetlenemiyorsa da basma.
+        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None),
+                                     getattr(s, "pid", None), strict=True)
+        if blocked:
+            diag_log("send_refused_dialog", name=s.name, reason=blocked, via="v1")
+            return _v1_error(f"session '{s.name}' is waiting on an open dialog (or it could not be checked: "
+                              f"{blocked}); the message was NOT sent", "conflict_error"), 409
+
         diag_log("v1_chat_start", name=s.name, chars=len(user_text))
         if not tmux_send_keys(s.name, provider.prepare_input(user_text), settle_delay=provider.input_settle_delay()):
             diag_log("v1_chat_send_failed", name=s.name)

@@ -323,19 +323,23 @@ class Faz1Summary:
         return sum(1 for r in self.results if r.status.startswith("skipped"))
 
 
-def open_dialog_reason(cli: str, cwd: str, sid: Optional[str], pid: int) -> str:
+def open_dialog_reason(cli: str, cwd: str, sid: Optional[str], pid: int, *, strict: bool = False) -> str:
     """Oturuma tuş basılırsa bir diyaloğa gidecekse nedeni (`session:<waitingFor>` ya da `transcript`), değilse "".
-    İki bağımsız sinyal: sürecin kendi kaydı (her tür bekleme) ve transkriptteki cevapsız soru/plan onayı."""
+    İki bağımsız sinyal: sürecin kendi kaydı (her tür bekleme) ve transkriptteki cevapsız soru/plan onayı.
+    `strict`: transkript okunamazsa "" yerine "unreadable" (tuş basacak çağıran kapalı tarafa düşsün)."""
     if cli != "claude":
         return ""
     waiting = owner_dialog.session_waiting_for(paths.SESSIONS_DIR, pid)
     if waiting:
         return f"session:{waiting}"
     try:
-        lines = bg_work.tail_lines(str(jsonl_path_for(cwd, sid) or ""))
+        path = str(jsonl_path_for(cwd, sid) or "")
+        if strict and path and os.path.isfile(path):
+            open(path, "rb").close()      # `tail_lines` okuma hatasını yutar: açılamayan dosya burada görünsün
+        lines = bg_work.tail_lines(path)
         return "transcript" if owner_dialog.owner_dialog_state(lines)[0] else ""
     except Exception:
-        return ""
+        return "unreadable" if strict else ""
 
 
 def handover_faz1(
