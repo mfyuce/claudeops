@@ -224,7 +224,8 @@ impl Inner {
         );
         let probe = self.svc.rt.probe();
         let clock = || self.svc.rt.clock();
-        let pane = TmuxPane::new(self.svc.tmux.clone());
+        let pane =
+            TmuxPane::new(self.svc.tmux.clone()).with_diag(Arc::new(self.svc.rt.diag.clone()));
         f(&RealOrchHost {
             env: &self.env,
             v1: &self.v1,

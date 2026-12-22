@@ -33,8 +33,8 @@ for c in sc:
     def wait(s_, p, b, snap, baseline_marker=None):
         calls.append("wait:%s:%s:%s" % (b, snap, baseline_marker)); return c["reply"]
     with mock.patch.object(web, "_term_resolve", resolve), mock.patch.object(web, "get_provider", lambda cli: P()), \
-         mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web, "open_dialog_reason", lambda *a, **k: ""), mock.patch.object(web.turns, "wait_for_reply", wait), \
-         mock.patch.object(web, "diag_log", lambda *a, **k: None), mock.patch.object(web.secrets, "token_hex", lambda n: "cd" * n), \
+         mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web, "open_dialog_reason", lambda *a, **k: c.get("blocked", "")), mock.patch.object(web.turns, "wait_for_reply", wait), \
+         mock.patch.object(web, "diag_log", lambda ev, **k: calls.append("diag:%s:%s" % (ev, json.dumps(k)))), mock.patch.object(web.secrets, "token_hex", lambda n: "cd" * n), \
          mock.patch.object(web.time, "time", lambda: 1700000001.5):
         b, st = web._v1_chat_completion(c["data"])
     out.append({"b": json.dumps(b), "s": st, "calls": calls})
@@ -73,7 +73,7 @@ impl V1Host for H<'_> {
         self.calls.borrow_mut().push("snap".into());
     }
     fn blocked(&self, _: &Sess) -> String {
-        String::new() // diyalog reddi ayrı testte (`open_dialog_refuses_before_send`)
+        self.c["blocked"].as_str().unwrap_or_default().to_string()
     }
     fn reply_marker(&self, s: &Sess) -> Option<String> {
         let sid = s.sid.as_deref().unwrap_or("None");
@@ -99,6 +99,15 @@ impl V1Host for H<'_> {
     }
     fn too_late(&self) -> bool {
         self.c["late"] == true
+    }
+    fn log(&self, event: &'static str, fields: Vec<(&'static str, Py)>) {
+        let fields = fields
+            .into_iter()
+            .map(|(k, v)| (k.to_string(), v))
+            .collect();
+        self.calls
+            .borrow_mut()
+            .push(format!("diag:{event}:{}", Py::Object(fields).dumps()));
     }
     fn new_id(&self) -> String {
         format!("chatcmpl-{}", "cd".repeat(12))
@@ -127,7 +136,18 @@ fn chat_completion_matches_python() {
         }
         o
     };
+    let mut blocked = mk(
+        d(json!({})),
+        json!(null),
+        true,
+        true,
+        json!("S"),
+        true,
+        json!("r"),
+    );
+    blocked["blocked"] = json!("transcript");
     let sc = vec![
+        blocked,
         mk(
             json!([1]),
             json!(null),
@@ -354,6 +374,9 @@ fn open_dialog_refuses_before_send() {
         }
         fn lock(&self, n: &str) -> Option<Box<dyn std::any::Any>> {
             self.0.lock(n)
+        }
+        fn log(&self, event: &'static str, fields: Vec<(&'static str, Py)>) {
+            self.0.log(event, fields)
         }
         fn new_id(&self) -> String {
             self.0.new_id()

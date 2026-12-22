@@ -6,8 +6,9 @@ use crate::chat::{Sess, V1Host};
 use crate::real_turn::PaneTurnIo;
 use crate::{OWNED_BY, TIMEOUT_SECS};
 use cops_ep_term::resolve::{term_resolve, Live as TLive, Probe};
+use cops_providers::pyjson::Py;
 use cops_providers::tui::Pane;
-use cops_providers::{Cli, Live, LiveSnapshot};
+use cops_providers::{Cli, Diag, Live, LiveSnapshot};
 use cops_state::{Json, Map};
 use cops_turns::{wait_for_reply, WaitOpts};
 use std::collections::BTreeSet;
@@ -294,6 +295,11 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
 
     fn too_late(&self) -> bool {
         Instant::now() > self.send_deadline
+    }
+
+    fn log(&self, event: &'static str, fields: Vec<(&'static str, Py)>) {
+        let fields = fields.iter().map(|(k, v)| (*k, v.to_value())).collect();
+        self.pane.diag(&Diag { event, fields });
     }
 
     fn new_id(&self) -> String {

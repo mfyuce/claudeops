@@ -51,6 +51,8 @@ pub trait V1Host {
     fn too_late(&self) -> bool {
         false
     }
+    /// `diag_log(event, **fields)`.
+    fn log(&self, event: &'static str, fields: Vec<(&'static str, Py)>);
     /// `"chatcmpl-" + secrets.token_hex(12)`.
     fn new_id(&self) -> String;
     /// `int(time.time())`.
@@ -62,6 +64,11 @@ pub trait V1Host {
 pub enum Out {
     Json(Reply),
     Stream(Vec<Json>),
+}
+
+/// `len(str)` (kod noktası).
+fn chars(text: &str) -> Py {
+    Py::Int(i64::try_from(text.chars().count()).unwrap_or(i64::MAX))
 }
 
 pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
@@ -77,7 +84,9 @@ pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
     if !host.has_conversation(&s) {
         return Out::Json(no_conversation(&model));
     }
+    let name = || ("name", Py::Str(s.name.clone()));
     let Some(_guard) = host.lock(&s.name) else {
+        host.log("v1_lock_timeout", vec![name()]);
         return Out::Json(session_busy(&s.name));
     };
     let Some(baseline) = host.baseline(&s) else {
@@ -86,18 +95,34 @@ pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
     let snap = s.sid.is_none().then(|| host.snapshot(&s));
     let blocked = host.blocked(&s);
     if !blocked.is_empty() {
+        host.log(
+            "send_refused_dialog",
+            vec![
+                name(),
+                ("reason", Py::Str(blocked.clone())),
+                ("via", Py::Str("v1".into())),
+            ],
+        );
         return Out::Json(dialog_open(&s.name, &blocked));
     }
     let marker = host.reply_marker(&s);
     if host.too_late() {
+        host.log("v1_lock_timeout", vec![name()]);
         return Out::Json(session_busy(&s.name));
     }
+    host.log(
+        "v1_chat_start",
+        vec![name(), ("chars", chars(&req.user_text))],
+    );
     if !host.send(&s, &req.user_text) {
+        host.log("v1_chat_send_failed", vec![name()]);
         return Out::Json(send_failed(&s.name));
     }
     let Some(reply) = host.wait(&s, &baseline, snap.as_ref(), marker) else {
+        host.log("v1_chat_timeout", vec![name()]);
         return Out::Json(reply_timeout(&model));
     };
+    host.log("v1_chat_done", vec![name(), ("chars", chars(&reply))]);
     let (id, created) = (host.new_id(), host.now());
     if req.want_stream {
         Out::Stream(stream_chunks(&id, created, &model, &reply))

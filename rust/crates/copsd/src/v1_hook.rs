@@ -143,7 +143,8 @@ impl Inner {
             probe: &probe,
             clock: self.svc.rt.clock(),
         };
-        let pane = TmuxPane::new(self.svc.tmux.clone());
+        let pane =
+            TmuxPane::new(self.svc.tmux.clone()).with_diag(Arc::new(self.svc.rt.diag.clone()));
         let lock_dir = self.lock_dir.to_string_lossy().into_owned();
         let host = RealV1Host {
             env: &self.env,
