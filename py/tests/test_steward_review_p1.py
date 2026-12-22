@@ -128,5 +128,36 @@ class HeldDirectiveTest(_Local):
         self.assertEqual((res["ok"], res.get("code")), (False, "directive_not_saved"), res)
 
 
+class SlowTextReadTest(_Remote):
+    """P1-01: facts'i temiz dönen host, tek oturumun yavaş `term/chat`i yüzünden düşmüş sayılmaz."""
+
+    def _views(self, facts_ok):
+        for n in ("oiso", "oiso2"):
+            sw.upsert_project(n, phase="planned", host=HOST)
+        self.fake.set(HOST, [_row("oiso"), _row("oiso2")])
+        world = ws._world()
+        rt = ws._remote_snapshot([HOST])
+
+        def get(path, host, query, timeout=None):
+            if path == "/api/session/facts":
+                if not facts_ok:
+                    raise TimeoutError("read timed out")
+                f = {"running": True, "started_age_s": 60, "context_tokens": 10}
+                return {"ok": True, "api": 1, "capabilities": ["session_facts"],
+                        "sessions": {"oiso": dict(f, last_assistant="tamam"), "oiso2": dict(f, last_assistant="")}}, 200
+            raise TimeoutError("read timed out")
+        with mock.patch.object(ws._remote, "get", get):
+            views = ws._remote_views(world, rt=rt)
+        return rt, {v.name: v.last_assistant for v in views}
+
+    def test_clean_facts_host_not_blamed(self):
+        rt, texts = self._views(True)
+        self.assertEqual(texts.get("oiso"), "tamam")
+        self.assertNotIn(HOST, rt.failed)
+
+    def test_failed_facts_still_blames(self):
+        self.assertIn(HOST, self._views(False)[0].failed)
+
+
 if __name__ == "__main__":
     unittest.main()
