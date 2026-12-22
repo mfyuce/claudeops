@@ -193,5 +193,19 @@ class ExtraTextsOverflowTest(_Tmp):
         self.assertTrue(all(len(q.extra_texts) <= sw.EXTRA_TEXTS_KEEP for q in sw.load_questions()))
 
 
+class DirectiveTodoFullTextTest(_Tmp):
+    """Direktif TODO.md'ye kesilmeden yazılır."""
+
+    def test_long_directive_is_not_cut(self):
+        path = os.path.join(self.dir.name, "TODO.md")
+        with open(path, "w", encoding="utf-8") as f:
+            f.write("# TODO\n")
+        text = "uzun iş " * 100 + "SON"
+        with mock.patch.object(ws, "_cwd_resolver", lambda: (lambda n: self.dir.name)), mock.patch.object(ws, "_doc_path", lambda c, f: path):
+            self.assertEqual(ws._todo_record_directive(sw.Project(name="p"), "p", text, "a" * 12, {}), "added")
+        with open(path, encoding="utf-8") as f:
+            self.assertTrue(f.read().endswith(" uzun iş SON\n"))
+
+
 if __name__ == "__main__":
     unittest.main()

@@ -7971,8 +7971,7 @@ def _todo_record_directive(p: Optional[sw.Project], name: str, text: str, did: s
             return "skipped:no_local_project"
         if actor == "brain" and (not sw.answer_has_action(text) or _directive_is_nudge(text)):
             return "skipped:nudge"
-        flat = " ".join(text.split())
-        summary = flat if len(flat) <= 400 else flat[:397] + "..."
+        summary = " ".join(text.split())      # tam metin: kesik satırda işin kalanı yalnız kayıtlarda kalıyordu (29 Kas)
         date = time.strftime('%Y-%m-%d')
         if p.host:
             res = _remote_edit_doc(p.host, p.name, "TODO.md", lambda t: sw.todo_insert_directive(t, did, summary, date), sid)
