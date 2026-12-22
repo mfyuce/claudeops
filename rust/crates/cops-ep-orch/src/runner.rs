@@ -12,6 +12,7 @@ use cops_orch_core::{self as orch, Outcome, RunResult};
 use cops_orch_store::OrchStore;
 use cops_state::{Json, Map};
 use std::collections::HashMap;
+use std::panic::{catch_unwind, AssertUnwindSafe};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::mpsc;
 
@@ -303,7 +304,17 @@ pub(crate) fn outcome_none(note: &str) -> Outcome {
     }
 }
 
-/// `_run_thread` (iş parçacığı açmak çağıranın işi). Her durumda `OrchState::finish` çağrılır.
+/// Panik yükünün metni (`panic!` iletisi).
+fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
+    let text = payload
+        .downcast_ref::<&str>()
+        .map(|s| (*s).to_string())
+        .or_else(|| payload.downcast_ref::<String>().cloned());
+    format!("panic: {}", text.unwrap_or_else(|| "?".into()))
+}
+
+/// `_run_thread` (iş parçacığı açmak çağıranın işi). Her durumda `OrchState::finish` çağrılır. Panik (işçi iş parçacığındaki
+/// dahil; `thread::scope` onu yeniden fırlatır) Python `except Exception` gibi koşuyu `failed` yazar.
 pub fn run_thread<H: OrchHost>(
     host: &H,
     state: &OrchState,
@@ -316,7 +327,12 @@ pub fn run_thread<H: OrchHost>(
         store,
         run_id: spec.run_id,
     };
-    if let Err(e) = run_inner(host, state, store, spec, &sv, &mut results) {
+    // Panikten sonra yalnız `results` (tamamlanmış itmeler) okunur; durum kilitleri zehirlenmeyi yok sayar.
+    let ran = catch_unwind(AssertUnwindSafe(|| {
+        run_inner(host, state, store, spec, &sv, &mut results)
+    }))
+    .unwrap_or_else(|p| Err(panic_text(&*p)));
+    if let Err(e) = ran {
         host.diag(
             "orch_run_crashed",
             vec![

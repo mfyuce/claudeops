@@ -155,13 +155,16 @@ impl OrchState {
         }
     }
 
-    /// Kurulum hatasında rezervasyonu geri al (Python `except BaseException`).
+    /// Kurulum hatasında rezervasyonu geri al (Python `except BaseException`). Koşunun bekleyen tur kayıtları da silinir: panikle
+    /// biten turun kaydı [`OrchState::end_wait`]e ulaşamaz, kalsaydı ölü koşuya itilen sonuç kabul edilirdi.
     pub fn release(&self, run_id: &str) {
         let mut g = self.lock();
         if g.active.as_deref() == Some(run_id) {
             g.active = None;
         }
         g.cancels.remove(run_id);
+        g.waiting.retain(|k| k.0 != run_id);
+        g.pushed.retain(|k, _| k.0 != run_id);
     }
 
     pub fn cancel_flag(&self, run_id: &str) -> Option<Arc<AtomicBool>> {
