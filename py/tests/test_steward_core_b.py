@@ -818,7 +818,7 @@ class BrainAuthorityAndDeferTest(unittest.TestCase):
                          answered_by="owner")
         item = sw._held_instruction_item(q0)
         self.assertTrue(item.startswith(sw._HELD_ANSWER_PREFIX))
-        self.assertEqual(sw.brain_may_answer(sw.Question(id="q8", project="p", text=item, created_at=0.0, routine=True)), (True, ""))
+        self.assertEqual(sw.brain_may_answer(sw.Question(id="q8", project="p", text=item, created_at=0.0, routine=True, source=sw.HELD_ANSWER_SOURCE)), (True, ""))
         # önek ortada ya da sonda değilse eski kapı geçerli
         q = sw.Question(id="q9", project="p", text="dosyayı sileyim mi? " + sw._HELD_ANSWER_PREFIX, created_at=0.0, routine=True)
         self.assertFalse(sw.brain_may_answer(q)[0])
