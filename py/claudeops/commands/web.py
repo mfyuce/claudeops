@@ -2399,19 +2399,22 @@ def _stop_with_handover(name: str, lang: str = "tr", timeout: float = HO_STOP_TI
     baseline = provider.last_exchange(s.cwd, s.sid)
     if baseline is None:
         return _ho_stop_fail(lang, "", "handover_unreadable")
+    baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)
     res = _handover(s.name, lang=lang, exact=True)
     if not res.get("ok"):
         return _ho_stop_fail(lang, str(res.get("error") or ""), "handover_failed")
     live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
     first = timeout * HO_STOP_REASK_FRACTION
     reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=first, poll=HO_STOP_POLL_SECONDS,
-                                 stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None)
+                                 stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
+                                 baseline_marker=baseline_marker)
     if reply is None:
         diag_log("ho_stop_reask", name=s.name)
         res2 = _handover(s.name, lang=lang, exact=True)
         if res2.get("ok"):
             reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=max(timeout - first, 1.0), poll=HO_STOP_POLL_SECONDS,
-                                         stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None)
+                                         stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
+                                         baseline_marker=baseline_marker)
     if reply is None:
         diag_log("ho_stop_timeout", name=s.name)
         return _ho_stop_fail(lang, "", "handover_timeout")
@@ -4784,12 +4787,21 @@ def _v1_chat_completion(data) -> tuple:
         # `_v1_wait_for_reply` docstring'i.
         live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
 
+        # Açık onay/soru diyaloğuna metin+Enter basmak vurgulu seçeneği KABUL edebilir; denetlenemiyorsa da basma.
+        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None),
+                                     getattr(s, "pid", None), strict=True)
+        if blocked:
+            diag_log("send_refused_dialog", name=s.name, reason=blocked, via="v1")
+            return _v1_error(f"session '{s.name}' is waiting on an open dialog (or it could not be checked: "
+                              f"{blocked}); the message was NOT sent", "conflict_error"), 409
+
+        baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)    # gönderimden ÖNCE
         diag_log("v1_chat_start", name=s.name, chars=len(user_text))
         if not tmux_send_keys(s.name, provider.prepare_input(user_text), settle_delay=provider.input_settle_delay()):
             diag_log("v1_chat_send_failed", name=s.name)
             return _v1_error(f"failed to deliver the message to session '{s.name}'", "server_error"), 500
 
-        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot)
+        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, baseline_marker=baseline_marker)
         if reply is None:
             diag_log("v1_chat_timeout", name=s.name)
             return _v1_error(
@@ -7194,6 +7206,10 @@ def run(args) -> int:
         if tunnel_proc is not None:
             _terminate_tunnel()      # bind hatasında tünel yetim kalıp başka süreci dışarı açmasın
         return 1
+    try:
+        web_orch.recover_at_boot()       # port bizim olduktan sonra: başka canlı panelin koşusu ezilmesin
+    except Exception as _e:      # noqa: BLE001
+        diag_log("orch_recover_failed", error=repr(_e)[:200])
     print(f"claudeops web  →  {_shown_url(f'http://{args.host}:{args.port}', token)}")
     print(f"  token dosyası: {TOKEN_FILE} (chmod 600)")
     print("  ⚠ Bu token'ı KİMSEYLE paylaşma — panele/API'ye erişen herkes senin CLI")

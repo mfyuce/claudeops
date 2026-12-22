@@ -314,7 +314,8 @@ def find_sessions(measure_cpu: bool = True, mirrors_out: Optional[Dict[str, List
                 continue
             if not cwd:
                 continue
-            info = provider.extract_info(cmd, cwd=cwd, session_name=name)
+            extra = {"started_at": p.create_time()} if getattr(provider, "needs_process_start", False) else {}
+            info = provider.extract_info(cmd, cwd=cwd, session_name=name, **extra)
             cmd_sid = info.get("sid")
             # sid = konuşmanın id'si: CLI'nin kendi pid dosyasındaki CANLI sessionId (taze `--new`de
             # cmdline'da sid YOK; `--resume`li oturumda da /clear'dan sonra bayatlar), yoksa cmdline.

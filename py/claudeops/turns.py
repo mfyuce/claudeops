@@ -58,12 +58,27 @@ def is_busy_now(name: str, pattern: str) -> bool:
     return bool(re.search(pattern, strip_ansi(text)))
 
 
+def _remember(provider, s, sid) -> None:
+    """Tur sırasında keşfedilen (oturumun bilmediği) kimlik, yanıtı oradan okununca ada kaydedilir."""
+    remember = getattr(provider, "remember_live_sid", None)
+    if sid and s.sid is None and remember is not None:
+        remember(s.name, sid)
+
+
+def reply_marker(provider, cwd: str, sid: Optional[str]) -> object:
+    """Son asistan mesajının işareti (`CliProvider.reply_marker`); yöntemi olmayan provider'da None. Taban işareti mesaj
+    GÖNDERİLMEDEN ÖNCE alınmalı."""
+    get = getattr(provider, "reply_marker", None)
+    return get(cwd, sid) if get is not None else None
+
+
 def wait_for_reply(
     s, provider, baseline: dict, live_snapshot: object = None, *,
     timeout: float = TIMEOUT_SECONDS, poll: float = POLL_INTERVAL_SECONDS,
     stable_polls: int = 2, require_marker: Optional[str] = None,
     cancel: Optional[threading.Event] = None,
     push_check: Optional[Callable[[], Optional[str]]] = None,
+    baseline_marker: object = None,
 ) -> Optional[str]:
     """Enjekte edilen mesajın turu BİTENE kadar bekle, yeni asistan metnini
     döndür (timeout/cancel → None).
@@ -77,6 +92,9 @@ def wait_for_reply(
        worker'ları (çağıran genelde 3, ~3s — dakikalarca süren bir işin
        sonunda biraz daha kesinlik karşılığında birkaç saniye fazladan
        bekleyebilir) arasındaki fark BU parametre.
+
+    `baseline_marker` — gönderimden önceki `reply_marker()`: aynı soruya aynı cevap gelince metin değişmez, işaretin
+    ilerlemesi "değişti" sayılır. None = yalnız metin karşılaştırılır.
 
     `require_marker` — VARSA (ör. `orchestration.END_MARKER`), "bitti" kararı
     yeni metnin bu marker'ı İÇERMESİNİ de şart koşar: zamanlama sezgisini bir
@@ -105,7 +123,7 @@ def wait_for_reply(
     sezgisine hiç bakılmaz. None (VARSAYILAN) = bu yeteneği kullanmayan HER
     çağıran (`/v1/*` dahil) için no-op, davranış eskisiyle TAMAMEN AYNI."""
     pattern = provider.busy_status_pattern()
-    previous: Optional[dict] = None
+    previous: Optional[tuple] = None
     stable_count = 0
     none_streak = 0
     sid = s.sid
@@ -128,7 +146,11 @@ def wait_for_reply(
                 sid = discovered
                 diag_log("live_sid_discovered", name=s.name, sid=discovered)
 
+        # İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
+        marker = None if baseline_marker is None else reply_marker(provider, s.cwd, sid)
         exchange = provider.last_exchange(s.cwd, sid)
+        if marker is not None and reply_marker(provider, s.cwd, sid) != marker:
+            marker = None
         if exchange is None:
             # Transkript bir an okunamayabilir (yarım yazım, dönen dosya): art arda 5 yoklama boşsa vazgeç, tek kayıp tur beklemeyi bitirmesin.
             none_streak += 1
@@ -136,19 +158,23 @@ def wait_for_reply(
                 return None
             continue
         none_streak = 0
-        changed = exchange != baseline
+        changed = exchange != baseline or (marker is not None and marker != baseline_marker)
         assistant_text = exchange.get("assistant", "")
         marker_ok = (require_marker is None) or (require_marker in assistant_text)
+        # Boş yanıt "bitti" sayılmaz: yeni oturumun satırı turundan önce görünür (`{"", ""}` taban çizgisinden farklıdır).
+        changed = changed and bool(assistant_text)
 
         if pattern:
             if not is_busy_now(s.name, pattern) and changed and marker_ok:
+                _remember(provider, s, sid)
                 return assistant_text
         else:
-            if changed and exchange == previous:
+            if changed and (exchange, marker) == previous:
                 stable_count += 1
             else:
                 stable_count = 1 if changed else 0
-            previous = exchange
+            previous = (exchange, marker)
             if changed and marker_ok and stable_count >= stable_polls:
+                _remember(provider, s, sid)
                 return assistant_text
     return None
