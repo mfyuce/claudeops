@@ -61,6 +61,7 @@ class EmptyAssistantTest(unittest.TestCase):
         prov = SimpleNamespace(busy_status_pattern=lambda: "x")
         with mock.patch.object(web_orch.time, "sleep"), \
                 mock.patch.object(web_orch, "_remote_exchange", side_effect=seq), \
+                mock.patch.object(web_orch, "_remote_dialog_open", return_value=False), \
                 mock.patch.object(web_orch, "_remote_busy_now", return_value=False):
             got = web_orch._wait_for_reply_remote("h", "x", prov, self.OLD, timeout=30, poll=0, stable_polls=2,
                                                   require_marker=None, cancel=threading.Event(), push_check=None)
