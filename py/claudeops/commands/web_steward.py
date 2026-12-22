@@ -934,13 +934,16 @@ def _remember_dry(action: sw.Action, ctx: Optional[StewardContext] = None, host:
 
 
 def _brain_dry(kind: str, data: Dict[str, Any], name: str, sid: str = "default", host: str = "") -> Optional[Dict[str, Any]]:
-    """observe kipinde BEYNİN (`actor: brain`, MCP aracı) oturuma dokunan çağrıları da uygulanmaz: aynı `would:`
-    kaydı düşer, beyne başarılı-ama-kuru yanıt döner. İnsanın elle çağırdığı CLI/API (`actor` yok) her zaman uygulanır."""
-    if data.get("actor") != "brain" or steward_config(sid).mode != "observe":
+    """observe kipinde (ve PANIC açıkken: `http_panic`) BEYNİN (`actor: brain`, MCP aracı) oturuma dokunan çağrıları da uygulanmaz:
+    aynı `would:` kaydı düşer, beyne başarılı-ama-kuru yanıt döner. İnsanın elle çağırdığı CLI/API (`actor` yok) her zaman uygulanır."""
+    if data.get("actor") != "brain":
+        return None
+    panic = sw.panic_active()
+    if not panic and steward_config(sid).mode != "observe":
         return None
     _remember_dry(sw.Action(kind, name, "brain: " + str(data.get("reason") or "")[:200], {"text": str(data.get("text") or "")}),
                   _ctx(sid), host=host)
-    out = {"ok": True, "dry": True, "note": f"observe mode: recorded as would:{kind}, not applied"}
+    out = {"ok": True, "dry": True, "note": f"{'PANIC (emergency stop)' if panic else 'observe mode'}: recorded as would:{kind}, not applied"}
     if host:
         out["host"] = host
     return out
