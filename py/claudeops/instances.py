@@ -13,6 +13,7 @@ import json
 import marshal
 import os
 import re
+import threading
 import time
 from contextlib import contextmanager
 from typing import Callable, Dict, Optional
@@ -39,6 +40,7 @@ class InstancesCorrupt(RuntimeError):
 
 _cache_key: Optional[tuple] = None
 _cache: Dict[str, dict] = {}
+_cache_lock = threading.Lock()   # files kipi: anahtar ve veri birlikte güncellenir (yarışta bayat veri yeni anahtarla kalmasın)
 _db_cache: Optional[tuple] = None      # db kipi: (DB damgası, kayıtlar); TEK atama (iş parçacıkları yarım çift görmesin)
 
 
@@ -131,13 +133,14 @@ def _shared() -> Dict[str, dict]:
         except InstancesCorrupt:
             return {}
     key = (st.st_ino, st.st_mtime_ns, st.st_size)
-    if key != _cache_key:
-        try:
-            _cache = _readable(read_strict()["instances"])
-        except InstancesCorrupt:
-            _cache = {}
-        _cache_key = key
-    return _cache
+    with _cache_lock:
+        if key != _cache_key:
+            try:
+                _cache = _readable(read_strict()["instances"])
+            except InstancesCorrupt:
+                _cache = {}
+            _cache_key = key
+        return _cache
 
 
 def get_instance(name: str) -> Optional[dict]:
