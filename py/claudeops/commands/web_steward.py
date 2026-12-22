@@ -5373,7 +5373,8 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                                              **{k: a.payload.get(k) for k in ("project", "idle_secs", "threshold", "mode", "marker", "pause_reason", "checks")})
                             else:
                                 actions = actions + [a]
-                        actions = actions + snw.plan_no_work_reopen(projects, new_state, t0, nw_ctx, _todo_sha_of(projects))
+                        actions = actions + snw.plan_no_work_reopen(projects, new_state, t0, nw_ctx, _todo_sha_of(projects),
+                                                                       cfg=cfg, views=views, actions=actions, world=world)
                 adv_actions, planned_state = sa.plan_advance_deliveries(views, projects, _advance_candidates(cfg), new_state, t0,
                                                                         actions, world)
                 if cfg.mode != "observe":
@@ -5419,7 +5420,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                 except Exception as e:  # tek eylem tick'i düşürmesin
                     res = {"ok": False, "error": repr(e)}
                     diag_log("steward_action_crashed", sid=sid, kind=a.kind, name=a.name, error=repr(e))
-                if a.kind == "start" and not (isinstance(res, dict) and res.get("started") is False):
+                if a.kind in ("start", "no_work_reopen") and not (isinstance(res, dict) and res.get("started") is False):
                     started += 1      # deneme sayılır (başarısız açılış da bir spawn dalgası olabilir); VAR OLAN oturuma yönlenen start (started=False) sayılmaz
                 if a.kind in _JOURNAL_KINDS:
                     _journal_done(paths, _journal_id(a))       # 'tamamlandı' (süreç ölmedi: istisna olsa da yeniden denenmez, hata her tick'te tekrarlanmasın)
