@@ -4198,6 +4198,8 @@ def _adopt(old_name: str, new_name: str = "", model: str = "",
     # 2026-09-01: "wireguard-mayaos-61" adopt'ta invalid_name ile reddediliyordu.
     if new_name != old_name and not _NAME_VALID_RE.match(new_name):
         return _err(lang, "invalid_name")
+    if _tsv_unsafe(model or ""):        # spawn'dan ÖNCE: roster.tsv/models.tsv'ye sahte satır yazdırmasın (TBD#374 S3, register/edit ile aynı denetim)
+        return _err(lang, "model_bad_chars")
     kind, procs = _find_running_for_action(old_name)
     if kind == "none":
         return _err(lang, "not_running", name=old_name)
