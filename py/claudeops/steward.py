@@ -163,6 +163,7 @@ from .needs_ho import rfh_marker_in
 # Proje/servis adı: roster adları tire taşıyabilir (`ancient-script-pipeline-fd`); baştaki/sondaki/ardışık tire yok.
 _NAME_RE = re.compile(r"^[a-z][a-z0-9_]*(?:-[a-z0-9_]+)*$")
 _MAX_QUESTION_CHARS = 2000
+_MAX_ANSWER_CHARS = 20000          # sahip cevabı KESİLMEZ: aşan cevap reddedilir (kesik cevabın son kuralı sessizce kayboluyordu)
 QUESTION_MAX_OPTIONS = 6         # soru seçenekleri (evet/hayır, A/B/C, sonra): telefon sayfasında tek dokunuş
 _MAX_OPTION_CHARS = 80
 _MAX_IDEA_CHARS = 2000
@@ -551,7 +552,11 @@ def _load_json(path: str, default: Any) -> Any:
     except json.JSONDecodeError:
         _corrupt_backup(path)
         return default
-    except (FileNotFoundError, OSError):
+    except (FileNotFoundError, NotADirectoryError):
+        return default
+    except OSError:
+        if getattr(_HELD, "held", None):    # kilit altında oku-değiştir-yaz: geçici okuma hatası boş depo sayılırsa kayıtlar silinirdi
+            raise
         return default
 
 
@@ -930,8 +935,12 @@ def remove_project(name: str, paths: Any = None) -> bool:
         projects = load_projects(paths)
         if name not in projects:
             return False
-        del projects[name]
-        save_projects(projects, paths)
+        save_projects({k: v for k, v in projects.items() if k != name}, paths)
+        # Durumdaki izleri de gider: yeniden kaydedilince eski izlenen oturum, saklanan direktif ya da devir geri gelmesin (sorular kalır).
+        state = load_state(paths)
+        if _split_project_state(state, name, projects, ()):
+            save_state(state, paths)
+        _drop_no_work_record(name, paths)
         return True
 
 
@@ -1115,7 +1124,16 @@ def record_idea_export(idea_id: str, record: Dict[str, Any], paths: Any = None) 
 
 def load_questions(paths: Any = None) -> List[Question]:
     raw = _load_json(_pp(paths).questions, [])
-    return [_from_dict(Question, d) for d in raw if isinstance(d, dict) and d.get("id")] if isinstance(raw, list) else []
+    return [_own_source(_from_dict(Question, d)) for d in raw if isinstance(d, dict) and d.get("id")] if isinstance(raw, list) else []
+
+
+def _own_source(q: Question) -> Question:
+    """22 Ara öncesi birleştirme oturum sorusunun `source`unu motorun kaynağıyla eziyordu: metni motorun sorusu OLMAYAN kayıt oturum
+    sorusudur, kaynağı boşalır (cevap projenin oturumuna iletilir, izleme onayı ya da review yeri sayılmaz)."""
+    marks = {OWNED_ADOPT_SOURCE: MANUAL_ASK_MARKS, review_remote.ASK_SOURCE: review_remote.ASK_MARKS}.get(q.source)
+    if marks and not any(m in q.text for m in marks):
+        q.source = ""
+    return q
 
 
 def save_questions(questions: List[Question], paths: Any = None) -> None:
@@ -1230,6 +1248,7 @@ def is_defer_answer(raw: str) -> bool:
 
 REASK_WINDOW_SECONDS = 12 * 3600   # bu süre içinde cevaplanmış benzer soru "tekrar" sayılır
 REASK_MIN_SIMILARITY = 0.6         # kelime kümesi Jaccard benzerliği eşiği
+REASK_TOPIC_MIN_SIMILARITY = 0.25  # konu jetonları aynı olsa da kelimeler bundan az benziyorsa başka soru ("G8 Opus high ile yazıldı, commit?" / "..., eski klasörü sileyim mi?")
 TOUR_INLINE_MAX_CHARS = 4000        # tur bundan uzunsa tmux'e gömülmez: dosyaya yazılır, beyne kısa 'şunu oku' mesajı gider (>10K kesiliyordu)
 TOUR_FILES_KEEP = 5
 TOUR_MAX_ITEMS = 8                  # bir turda en çok bu kadar madde (büyük prompt beynin giriş kutusunda takılıyordu); kalanı sonraki tura
@@ -1260,10 +1279,20 @@ def _salient(text: str) -> frozenset:
     return frozenset(m.group(0).lower() for m in _SALIENT_RE.finditer(text))
 
 
+_IDENT_RE = re.compile(r"\w+(?:[-./]\w+)*", re.UNICODE)
+
+
+def _ident_tokens(text: str) -> frozenset:
+    """Sorunun KİMLİĞİ: numara/kod ("PR 12", "Faz 2", "3.1", "STR-19"), dosya adı ve model/effort sözcükleri; sayım değeri ("14 açık
+    madde") değil. Kısa parçalar `_words`te düştüğünden "PR 12 birleştirilsin mi?" ile "PR 13 birleştirilsin mi?" aynı görünür."""
+    flat = _COUNT_RE.sub("#", " ".join(text.split()).lower())
+    return frozenset(w for w in _IDENT_RE.findall(flat) if any(c.isdigit() or c in "._" for c in w)) | _salient(text)
+
+
 # L7 (10 Kas): KONU jetonları. Uzun, her seferinde yeniden yazılan sorularda kelime Jaccard'ı düşük kalır (vesuviusppr T5
 # kararı 3 açık soru, oiso Q-2/Q-3 engeli 6 kez, anomaly STR-19 F2 20 dk'da 4 kez); ortak dosya adları ve iş kodları kalır.
 _TOPIC_BT_RE = re.compile(r"`([^`\n]{2,80})`")
-_TOPIC_CODE_RE = re.compile(r"(?<![\w#])(?:[A-Z]{1,4}-?\d+[a-z]?|#\d+)(?![\w])")
+_TOPIC_CODE_RE = re.compile(r"(?:(?<![\w#])[A-Z]{1,4}-?\d+[a-z]?|(?:(?<![\w#])|(?<=TBD))#\d+)(?![\w])")
 _TOPIC_CAP_RE = re.compile(r"(?<=[a-zçğıöşü0-9,;:)] )([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}|[A-Z][A-Za-z]*[A-Z][A-Za-z]*)")
 _TOPIC_CAP_STOP = frozenset({"Seçenekler", "Önerim", "Gerekçe", "Karar", "Neden", "Takıldım", "Sahip", "Sahibin",
                              "Türkçe", "İngilizce", "Options", "Reason", "Decision", "Owner", "Yes", "No"})
@@ -1275,8 +1304,9 @@ _BARE_CHOICE_RE = re.compile(r"^\(?[a-dA-D]\)?[.):]?$")
 TOPIC_OPEN_WINDOW_SECONDS = 72 * 3600    # açık soruya konu birleştirmesi (metin birleştirmesinin 24 sa'inden uzun: konu kalıcıdır)
 TOPIC_HOLD_WINDOW_SECONDS = 72 * 3600    # "bekle/sorma" cevabı bu kadar bağlayıcı
 # Sahibin "bekle / sonra / yeniden sorma" cevabı: aynı konu yeniden sorulursa bu cevap yeniden iletilir (soru açılmaz)
-HOLD_ANSWER_RE = re.compile(r"\bbekle|\bbeklet|yeniden sorma|tekrar sorma|\bsorma\b|dürtme|okuduktan sonra|ben söyle|"
-                            r"haber veri|\bakşam|\bwait\b|\bhold\b|\blater\b|don'?t ask|do not ask", re.IGNORECASE)
+# ("bekleme / beklemeden / beklemeye gerek yok / bekletme" ve yalın "akşam ..." bekletme değildir; "beklemede kalsın" bekletmedir)
+HOLD_ANSWER_RE = re.compile(r"\bbekle(?!t?me(?:\b|den\b|yin|yelim|sin|ye gerek))|yeniden sorma|tekrar sorma|\bsorma\b|dürtme|okuduktan sonra|ben söyle|"
+                            r"haber veri|\bakşam(?:a|ları|leyin)?\s+(?:bakar|bakaca|okur|okuyaca|karar|söyle|cevap|döne|konuş|verece|veririm|kals)|\bwait\b|\bhold\b|\blater\b|don'?t ask|do not ask", re.IGNORECASE)
 
 
 def topic_tokens(text: str) -> frozenset:
@@ -1345,7 +1375,7 @@ def similar_answers(text: str, questions: List["Question"], project: str = "", e
 def find_answered_duplicate(questions: List["Question"], project: str, text: str,
                             now: Optional[float] = None) -> Optional["Question"]:
     """Aynı projede, son `REASK_WINDOW_SECONDS` içinde cevaplanmış ve `text`e kelime düzeyinde çok benzeyen soru
-    (en benzeri); yoksa None."""
+    (en benzeri); yoksa None. Numarası/kodu farklı soru (`_ident_tokens`) başka sorudur: eski cevap ona verilmez."""
     now = _now() if now is None else now
     mine = _words(text)
     if not mine:
@@ -1361,14 +1391,22 @@ def find_answered_duplicate(questions: List["Question"], project: str, text: str
         theirs = _words(q.text)
         if not theirs:
             continue
+        if _ident_tokens(text) != _ident_tokens(q.text):
+            continue
         sim = len(mine & theirs) / len(mine | theirs)
-        if sim < REASK_MIN_SIMILARITY:
+        if REASK_TOPIC_MIN_SIMILARITY <= sim < REASK_MIN_SIMILARITY:
             sal, sal_q = _salient(text), _salient(q.text)
             if len(sal) >= SALIENT_MIN_TOKENS and sal == sal_q:
                 sim = REASK_MIN_SIMILARITY       # konu jetonları birebir aynı: tekrar say
         if sim >= REASK_MIN_SIMILARITY and sim > best_sim:
             best, best_sim = q, sim
     return best
+
+
+def _is_reworded(old: str, new: str) -> bool:
+    """`new` aynı sorunun küçük bir yeniden yazımı DEĞİL mi: kelimeler az benziyor ya da numara/kod kümesi farklı."""
+    a, b = _words(old), _words(new)
+    return len(a & b) / max(1, len(a | b)) < REASK_MIN_SIMILARITY or _ident_tokens(old) != _ident_tokens(new)
 
 
 OPEN_MERGE_WINDOW_SECONDS = 24 * 3600   # açık benzer soru bu süre içinde sorulmuşsa yeni soru açılmaz
@@ -1531,7 +1569,8 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                     paths: Any = None, detail: str = "") -> Tuple[Question, str]:
     """`add_question` + ne olduğu: "new" (yeni soru), "reasked" (cevaplanmış soru yeniden iletilecek), "same" (aynı metinli
     açık soru zaten var), "merged" (benzer açık soru, sayaç arttı), "promoted" (açık RUTİN soru, bu kez sahibe giden soru
-    olarak yeniden soruldu: `routine` kalktı, sahibe bildirilmeli). Bildirim yalnız "new"/"promoted"da gider."""
+    olarak yeniden soruldu: `routine` kalktı; ya da ERTELENMİŞ soruya yeni içerik geldi: erteleme kalktı; sahibe bildirilmeli).
+    Bildirim yalnız "new"/"promoted"da gider."""
     text = _mask_credentials(str(text).strip())[:_MAX_QUESTION_CHARS]
     if not text:
         raise ValueError("empty question")
@@ -1543,6 +1582,10 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         # notuyla yeniden ilet (üst sınırdan sonra gerçekten yeni soru say; sonsuz döngü olmasın).
         is_job = text.startswith(JOB_REQUEST_PREFIX)    # farklı dosyalı iş istekleri Jaccard'da birbirine benzer: kopya/birleştirme sayılmaz
         solo = is_job or text.startswith(_HELD_ANSWER_PREFIX)    # kendi başına madde: benzerlikle bastırılmaz
+        # Motorun kendi sorusunun `source`u cevabın hangi yolda işleneceğini seçer: başka kaynaklı soruyla hiçbir yönde birleşmez, onun
+        # cevabıyla kapanmaz, açık soru sınırına girmez.
+        engine = source if source in ENGINE_ASK_SOURCES else ""
+        questions = [q for q in questions if (q.source if q.source in ENGINE_ASK_SOURCES else "") == engine]
         dup = None if solo else find_answered_duplicate(questions, project, text)
         if dup is None and not solo:
             dup = find_answered_hold(questions, project, text)    # L7: aynı konuya "bekle/sorma" cevabı verilmiş
@@ -1562,6 +1605,7 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                     save_questions(everything, paths)
                     return q, "promoted"
                 return q, "same"
+        solo = solo or bool(engine)
         # Benzer (aynı olmayan) AÇIK soru: yenisi açılmaz, sayaç artar (devirle gelen yeni oturum öncekinin sorusunu bilmez).
         pool = [q for q in questions if not q.text.startswith(_HELD_ANSWER_PREFIX)]    # tutulan cevap maddesinin metni ezilmez
         sim = None if solo else find_open_same_ask(pool, project, text)
@@ -1571,12 +1615,22 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         if sim is None and not solo:
             sim = find_open_topic(pool, project, text)
             newer = sim is not None
-        if sim is not None and newer:
+        woke = False      # ertelenmiş soruya gerçekten yeni içerik geldi: erteleme kalkar, sahibe bir kez bildirilir ("promoted")
+        aside = sim is not None and routine and not sim.routine     # beyne giden madde sahibin sorusunu değiştirmez, yalnız sayaç artar
+        if sim is not None and newer and not aside:
             # L7: AYNI KONU, farklı anlatım: en yeni sürüm görünsün (oturum ilerledi), eskisi kaybolmasın (yanlış
             # birleştirmede sahip iki içeriği de görür). Cevap yeni soranın oturumuna gitsin. Süpürme sorusunda eski sayı saklanmaz.
+            # Seçenek ve detay da yeni metninkidir (boş da olsa): "1" eski metnin seçeneğini cevap yapmasın.
+            woke = sim.deferred_until > _now() and _is_reworded(sim.text, text)
+            choices, detail = normalize_options(options), detail[:_MAX_DETAIL_CHARS]
             if not _PAUSED_SWEEP_RE.match(text):
-                sim.prev_texts = ([sim.text] + list(sim.prev_texts or []))[:TOPIC_PREV_KEEP]
-            sim.text = text
+                old = sim.text
+                if sim.options and sim.options != choices:
+                    old += "\nSeçenekler: " + " | ".join(sim.options)
+                if sim.detail and sim.detail != detail:
+                    old += "\nDetay: " + sim.detail
+                sim.prev_texts = ([old] + list(sim.prev_texts or []))[:TOPIC_PREV_KEEP]
+            sim.text, sim.options, sim.detail = text, choices, detail
             if source:
                 sim.source = source
         if sim is None and not solo and not routine:
@@ -1592,15 +1646,18 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                     sim = None      # ek listesi dolu: en eski ek sessizce düşmesin, yeni soru açılır (sonraki ekler ona gider)
                 else:
                     sim.extra_texts = list(sim.extra_texts) + [text]
+                    woke = sim.deferred_until > _now()
                 if source and sim is not None:
                     sim.source = source
         if sim is not None:
-            if detail and not sim.detail:
+            if detail and not sim.detail and not aside:
                 sim.detail = str(detail)[:_MAX_DETAIL_CHARS]
             sim.asked_again += 1
-            promoted = sim.routine and not routine
+            promoted = woke or (sim.routine and not routine)
             if promoted:
                 sim.routine = False
+            if woke:
+                sim.deferred_until = 0.0
             save_questions(everything, paths)
             return sim, ("promoted" if promoted else "merged")
         q = Question(id=_new_id("q"), project=project, text=text, created_at=_now(), source=source,
@@ -1644,6 +1701,8 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
     answer = str(answer).strip()
     if not answer:
         raise ValueError("empty answer")
+    if len(answer) > _MAX_ANSWER_CHARS:
+        raise ValueError(f"answer too long (max {_MAX_ANSWER_CHARS} characters)")
     hit: Optional[Question] = None
     with steward_lock(paths):
         questions = load_questions(paths)
@@ -1657,20 +1716,24 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
                     save_questions(questions, paths)
                     return q
                 q.deferred_until = 0.0
-                q.answer = _mask_credentials(resolve_answer(q, answer))[:_MAX_QUESTION_CHARS]
+                resolved = resolve_answer(q, answer)
+                q.answer = _mask_credentials(resolved)
                 if by == "cops" and q.source != review_remote.ASK_SOURCE and not q.answer.startswith(ON_BEHALF_PREFIX):
-                    q.answer = (ON_BEHALF_PREFIX + q.answer)[:_MAX_QUESTION_CHARS]
+                    q.answer = ON_BEHALF_PREFIX + q.answer
                 if prefix:
-                    q.answer = (prefix + q.answer)[:_MAX_QUESTION_CHARS]
+                    q.answer = prefix + q.answer
                 q.answered_by = by
                 q.status = "answered"
                 q.answered_at = _now()
                 q.delivered_at = 0.0
-                if q.extra_texts and not q.routine and _BARE_CHOICE_RE.match(answer):
-                    # Tek seçenek harfi yalnız ana metni cevaplar: ekler ayrı açık soru olur (aynı harf onlara da uyardı).
-                    questions.append(Question(id=_new_id("q"), project=q.project, text=q.extra_texts[0], created_at=_now(),
-                                              source=q.source, key=_unique_question_key(_pp(paths).sid),
-                                              extra_texts=q.extra_texts[1:]))
+                if q.extra_texts and not q.routine and (_BARE_CHOICE_RE.match(answer) or resolved in q.options):
+                    # Tek seçenek harfi, numarası ya da düğmesi yalnız ana metni cevaplar: ekler ayrı açık soru olur (aynı harf onlara da uyardı).
+                    # Eski kayıtta ek olarak duran izleme sorusu kendi kaynağıyla tek başına açılır.
+                    adopt = [t for t in q.extra_texts if any(m in t for m in MANUAL_ASK_MARKS)]
+                    rest = [t for t in q.extra_texts if t not in adopt]
+                    for texts, src in [([t], OWNED_ADOPT_SOURCE) for t in adopt] + ([(rest, q.source)] if rest else []):
+                        questions.append(Question(id=_new_id("q"), project=q.project, text=texts[0], created_at=_now(), source=src,
+                                                  key=_unique_question_key(_pp(paths).sid), extra_texts=texts[1:]))
                     q.extra_texts = []
                 save_questions(questions, paths)
                 hit = q
@@ -1799,12 +1862,12 @@ _QPAGE_TXT = {
     "tr": {"title": "Değnekçi sorusu", "project": "Proje", "asked": "Soruldu", "free": "ya da yaz…", "send": "Gönder",
            "done": "Cevap kaydedildi", "deliver": "Motor bir sonraki turda ilgili oturuma iletir.",
            "already": "Bu soru zaten cevaplanmış", "missing": "Böyle bir soru yok", "denied": "Bağlantı geçersiz",
-           "empty": "Boş cevap gönderilemez", "by": "kaynak", "opts_hint": "Birine dokun ya da aşağıya yaz.",
+           "empty": "Boş cevap gönderilemez", "long": "Cevap çok uzun (en çok 20000 karakter), kaydedilmedi", "by": "kaynak", "opts_hint": "Birine dokun ya da aşağıya yaz.",
            "prev": "Aynı konuda önceki sürümler", "extra": "Ek sorular (açık soru sınırı aşıldı)", "detail": "Detay"},
     "en": {"title": "Steward question", "project": "Project", "asked": "Asked", "free": "or type…", "send": "Send",
            "done": "Answer saved", "deliver": "The engine delivers it to the session on its next tick.",
            "already": "This question was already answered", "missing": "No such question", "denied": "Invalid link",
-           "empty": "An empty answer cannot be sent", "by": "source", "opts_hint": "Tap one or type below.",
+           "empty": "An empty answer cannot be sent", "long": "The answer is too long (at most 20000 characters) and was not saved", "by": "source", "opts_hint": "Tap one or type below.",
            "prev": "Earlier versions on the same topic", "extra": "Additional questions (open-question limit reached)", "detail": "Details"},
 }
 
@@ -1914,26 +1977,48 @@ def _tbd_section_end(lines: List[str], h: int) -> int:
     return j
 
 
+def _file_answer(answer: str, limit: int, qid: str) -> str:
+    """SAF. Proje dosyasına yazılan tek satırlık cevap; kesildiyse tamamının nerede olduğu yazılır."""
+    ans = " ".join(str(answer).split())
+    return ans if len(ans) <= limit else f"{ans[:limit]}… (tamamı: soru kaydı {qid})"
+
+
+# Oturumun cevap satırının sonuna eklediği not: durum sözcüğü, commit, kod ya da tarihle başlar ("(YAPILDI ...)", "- bitti", "(22 Ara ...)")
+_ANSWER_NOTE_RE = re.compile(r"\s*(?:$|[✅✓]|[(\[—–→*~-]+\s*(?:[✅✓`]|YAPILDI|[Yy]apıldı|BİTTİ|[Bb]itti|UYGULANDI|[Uu]ygulandı|KAPANDI|[Kk]apandı|TAMAM|[Tt]amam|"
+                             r"DONE|[Dd]one|commit|[0-9a-f]{7,40}\b|20\d\d-|\d{1,2} (?:Oca|Şub|Mar|Nis|May|Haz|Tem|Ağu|Eyl|Eki|Kas|Ara)))")
+# Soru kimliğini anan, cevap satırı olmayan satır işin kapandığını söylüyor mu (oturum kendi yazmış)
+_ANSWER_CLOSED_RE = re.compile(r"✅|~~|KAPANDI|[Kk]apandı|CEVAPLANDI|[Cc]evaplandı|UYGULANDI|[Uu]ygulandı|YAPILDI|[Yy]apıldı|\bKARAR\b(?!\s+(?:BEKL|GEREK(?!Ç)))")
+
+
 def _line_has_answer(line: str, tail: str) -> bool:
-    """SAF. Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not ("(YAPILDI ...)", "✅") farklı cevap sayılmaz."""
-    return re.search(re.escape(tail) + r"\s*($|[(\[✅✓—–→*~-])", line) is not None
+    """SAF. Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not (`_ANSWER_NOTE_RE`) farklı cevap sayılmaz, cevabın
+    kendi parantezi ("evet (yalnız staging)") sayılır."""
+    at = line.find(tail)
+    while at >= 0:
+        if _ANSWER_NOTE_RE.match(line, at + len(tail)):
+            return True
+        at = line.find(tail, at + 1)
+    return False
 
 
 def tbd_insert_answer(text: str, qid: str, q_text: str, answer: str, date: str) -> Optional[str]:
     """SAF. İletilemeyen sahip cevabını TOBEDECIDED.md içeriğine ekler. Yer sırası: (1) soru kimliğinin geçtiği BAŞLIĞIN bölümü
     (`Soru kimliği: q...`), (2) sorudaki `TBD#N`in başlığı (`## #N` / `### N)`), (3) `TBD#N`in geçtiği maddenin bloğunun altı,
     (4) dosyada başlık varsa `TBD_UNLINKED_ANSWERS_HEADING` bölümü (28 Kas: dosya sonuna eklenen cevap son başlığın, #441'in
-    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı soru kimliği zaten varsa None; sahip cevabını
-    DEĞİŞTİRDİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı (yeni oturum eski kararı okumasın)."""
-    ans = " ".join(str(answer).split())[:1500]
+    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı cevap zaten yazılıysa ya da kimliğin geçtiği
+    satır kapanış diyorsa None (yalnız anma, ör. `Soru kimliği: [q...]`, cevap değildir); sahip cevabını DEĞİŞTİRDİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı (yeni oturum eski kararı okumasın)."""
+    ans = _file_answer(answer, 1500, qid)
     lines = text.split("\n")
     if qid and f"[{qid}]" in text:
         last = next((i for i in range(len(lines) - 1, -1, -1) if f"[{qid}]" in lines[i] and "Sahip cevabı" in lines[i]), None)
-        if last is None or _line_has_answer(lines[last], ": " + ans):
+        if last is None and any(f"[{qid}]" in ln and _ANSWER_CLOSED_RE.search(ln) for ln in lines):
             return None
-        pad = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
-        lines[last + 1:last + 1] = [f"{pad}- Sahip cevabı güncellendi ({date}, değnekçi) [{qid}]: {ans}"]
-        return "\n".join(lines)
+        if last is not None:
+            if _line_has_answer(lines[last], ": " + ans):
+                return None
+            pad = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
+            lines[last + 1:last + 1] = [f"{pad}- Sahip cevabı güncellendi ({date}, değnekçi) [{qid}]: {ans}"]
+            return "\n".join(lines)
     full = f"- Sahip cevabı ({date}, değnekçi) [{qid}] (soru: {' '.join((q_text or '').split())[:140]}): {ans}"
 
     def under(h: int) -> str:
@@ -2001,7 +2086,7 @@ def todo_insert_directive(body: str, did: str, summary: str, date: str) -> Optio
 def todo_insert_answer(text: str, qid: str, answer: str, date: str) -> Optional[str]:
     """SAF. TODO.md içeriğine `- [ ] (sahip cevabı <qid>) ...` satırı ekler (sona). Aynı qid aynı cevapla zaten varsa None;
     cevap DEĞİŞTİYSE açık satır yenisiyle değiştirilir, kapatılmışsa yeni açık satır eklenir."""
-    ans = " ".join(str(answer).split())[:600]
+    ans = _file_answer(answer, 600, qid)
     new = f"- [ ] (sahip cevabı {qid}, {date}) {ans}"
     lines = text.split("\n")
     last = next((i for i in range(len(lines) - 1, -1, -1) if qid and f"(sahip cevabı {qid}," in lines[i]), None)
@@ -2587,6 +2672,10 @@ _TBD_STATUS_OPEN_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*\s*Durum\s*(?::\s*\*\*|\
 _TBD_HEAD_OPEN_RE = re.compile(r"^###?\s.*[—–]\s*AÇIK(?:\s*\([^()]*\))?\s*$")
 
 
+# "KARAR BEKLİYOR / GEREKLİ / GEREKTİREN" açık karardır, "KARAR: ..." kapalı
+_TBD_HEAD_CLOSED_RE = re.compile(r"KAPANDI|\bKARAR\b(?!\s+(?:BEKL|GEREK(?!Ç)))|✅")
+
+
 def count_open_tbd(text: str) -> int:
     """TOBEDECIDED.md'deki AÇIK karar sayısı: `## Açık` altındaki `### N)` başlıkları; üstü çizili (`~~`), KAPANDI/KARAR
     (kullanıcı kararı yazılmış) olanlar sayılmaz. Başlığıyla sayılmayan, kapalı işaretsiz `##`/`###` bölümü gövdesinde
@@ -2596,21 +2685,21 @@ def count_open_tbd(text: str) -> int:
     for ln in (text or "").splitlines():
         if ln.startswith("## "):
             in_open = ln.startswith("## Açık")
-            top_closed = closed = bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            top_closed = closed = bool("~~" in ln or _TBD_HEAD_CLOSED_RE.search(ln))
             counted = False
             # -prv'nin yeni biçimi (`## <tarih> TBD#N: ...`, `###` başlığı yok): güvenilir açık/kapalı işareti olmadığı için YALNIZ
             # başlıkta `AÇIK` sözcüğü varsa açık sayılır (kapalı kararı yanlışlıkla açık sayıp DONE'ı tutmasın)
             if (_TBD_HEAD_OPEN_RE.match(ln) and not closed and (in_open or not has_open_hdr)) or (
-                    re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)):
+                    re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not _TBD_HEAD_CLOSED_RE.search(ln)):
                 n += 1
                 counted = True
             continue
         if has_open_hdr and not in_open:
             continue
         if ln.startswith("### "):
-            closed = top_closed or bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            closed = top_closed or bool("~~" in ln or _TBD_HEAD_CLOSED_RE.search(ln))
             counted = False
-        if (re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)) or (
+        if (re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not _TBD_HEAD_CLOSED_RE.search(ln)) or (
                 _TBD_HEAD_OPEN_RE.match(ln) and not closed):
             n += 1
             counted = True
@@ -2661,6 +2750,23 @@ def _is_confirm_line(prefix: str, tail: str) -> bool:
     return bool(_CONFIRM_LEAD_HASH_RE.match(tail)) or not tail.strip("`*_ .!")
 
 
+_FENCE_RE = re.compile(r"(`{3,})(.*)$")
+# Seçenek satırı: "(a) ...", "b) ...", "1. ...", başında madde işareti/kalın olabilir
+_CHOICE_LINE_RE = re.compile(r"(?:[-*•+]\s+)?(?:\*\*)?\(?(?:[a-hA-H]|\d{1,2})[).](?=[\s*])")
+_BULLET_LINE_RE = re.compile(r"[-*•+]\s+\S")
+
+
+def _first_mark(line: str) -> List[Tuple[str, str]]:
+    """Satırın işareti ([] = yok): birden çoksa EN SOLDAKİ (sağdaki, gövdede anmadır). `STEWARD-NEXT/LESSON/DETAIL` yalnız ötekiler
+    yoksa: "STEWARD-NEXT: yok. STEWARD-ASK: ..." satırında soru kaybolmasın."""
+    for marks in (((MARK_ROUTINE, "routines"), (MARK_ASK, "asks"), (MARK_IDEA, "ideas"), (MARK_BLOCKED, "blocked"), (MARK_JOB, "jobs")),
+                  ((MARK_NEXT, "nexts"), (MARK_LESSON, "lessons"), (MARK_DETAIL, "details"))):
+        hits = sorted((line.find(mark), mark, key) for mark, key in marks if mark in line)
+        if hits:
+            return [hits[0][1:]]
+    return []
+
+
 def scan_markers(text: str) -> Dict[str, Any]:
     """Bir oturum yanıtındaki `STEWARD-*` satırlarını çıkar. Dönen: {asks:[...], ideas:[...],
     blocked:[...], plan_ready: bool, done: bool, confirmed: str|None}. Satır başındaki madde/boşluk toleranslı;
@@ -2669,26 +2775,36 @@ def scan_markers(text: str) -> Dict[str, Any]:
                            "confirmed": None}
     if not text:
         return out
-    fenced = False
-    cont = None     # (anahtar, sıra): ':' ile biten soru/engel gövdesi alt satırlarla sürer (prompti 13 Kas: seçenekler kayboldu)
+    fence = ""      # açık kod bloğunun tırnakları; en az o kadar tırnaktan ibaret satır kapatır
+    # (anahtar, sıra): gövde alt satırlarla sürer. ':' ile biten soru/engel boş satıra kadar her satırı (prompti 13 Kas: seçenekler
+    # kayboldu), boş satırdan sonra yalnız madde satırlarını alır; '?' ile biten yalnız seçenek satırlarını.
+    cont, colon, gap = None, False, False
     for raw in text.splitlines():
-        if raw.strip().startswith("```"):      # kod bloğu içindeki işaret yazım örneğidir
-            fenced = not fenced
+        bare = raw.strip()
+        fm = _FENCE_RE.match(bare)
+        if fm:      # kod bloğu içindeki işaret yazım örneğidir; aynı satırda kapanan ("```x```") blok açmaz
+            if fence:
+                fence = "" if len(fm.group(1)) >= len(fence) and not fm.group(2) else fence
+            elif "`" not in fm.group(2):
+                fence = fm.group(1)
             cont = None
             continue
-        if fenced or raw.lstrip().startswith(">"):     # kod bloğu / alıntı satırı
+        if fence or bare.startswith(">"):     # kod bloğu / alıntı satırı
             continue
-        line = raw.strip().lstrip("-*• ").strip()
+        line = bare.lstrip("-*• ").strip()
         if not line:
-            cont = None
+            gap = True
+            if bare or (cont and cont[0] == "details"):
+                cont = None
             continue
-        if cont is not None and "STEWARD-" not in line:
+        if cont is not None and "STEWARD-" not in line and (
+                (colon and not gap) or _CHOICE_LINE_RE.match(bare) or (colon and _BULLET_LINE_RE.match(bare))):
             k, i = cont
-            out[k][i] = f"{out[k][i]}{chr(10) + raw.strip() if k == 'details' else ' ' + line}"
+            out[k][i] = f"{out[k][i]}{chr(10) + bare if k == 'details' else ' ' + line}"
+            gap = False
             continue
-        cont = None
-        for mark, key in ((MARK_ROUTINE, "routines"), (MARK_ASK, "asks"), (MARK_IDEA, "ideas"), (MARK_BLOCKED, "blocked"),
-                          (MARK_JOB, "jobs"), (MARK_NEXT, "nexts"), (MARK_LESSON, "lessons"), (MARK_DETAIL, "details")):
+        cont, gap = None, False
+        for mark, key in _first_mark(line):
             idx = line.find(mark)
             if idx != -1:
                 raw_body = line[idx + len(mark):].strip()
@@ -2705,10 +2821,10 @@ def scan_markers(text: str) -> Dict[str, Any]:
                 # kısa çizgili olduğundan eski regex elemiş, iş hiç görülmedi): beyne gider, katalogda yoksa gerekçeli RED verir.
                 if body:
                     out[key].append(body)
-                    if key in ("asks", "routines", "blocked") and body.rstrip("` ").endswith(":"):
-                        cont = (key, len(out[key]) - 1)
+                    if key in ("asks", "routines", "blocked") and body.rstrip("` ").endswith((":", "?")):
+                        cont, colon = (key, len(out[key]) - 1), body.rstrip("` ").endswith(":")
                     if key == "details":
-                        cont = (key, len(out[key]) - 1)     # Markdown gövde alt satırlarla sürer (boş satır ya da yeni işaret keser)
+                        cont, colon = (key, len(out[key]) - 1), True     # Markdown gövde alt satırlarla sürer (boş satır ya da yeni işaret keser)
                     if key == "nexts":
                         out["next"] = body      # en SONDAKİ satır kazanır
                 break
@@ -4396,6 +4512,8 @@ GENERIC_EFFORT = "medium"
 UPPER_MODEL_RE = re.compile(r"opus|fable", re.I)
 UPPER_EFFORTS = frozenset({"high", "xhigh", "max"})
 UPPER_MODEL_SOURCE = "upper_model"      # onay sorusunun `source`u (beyin cevaplayamaz: rutin değil)
+# Motorun sahibe sorduğu, cevabı oturuma iletilmeyip kendi yolunda işlenen sorular (`steward_ask.OWNER_SOURCES`)
+ENGINE_ASK_SOURCES = frozenset({review_remote.ASK_SOURCE, OWNED_ADOPT_SOURCE, UPPER_MODEL_SOURCE, "dry-report", "job-red"})
 APPROVE_WORDS = frozenset({"onayla", "onay", "onaylıyorum", "evet", "approve", "approved", "yes"})
 GENERIC_BACKLOG_ITEMS = 6
 _TODO_DONE_RE = re.compile(r"^\[[xX✓]\]|\b(?:DONE|BİTTİ|bitti|tamamlandı)\b|~~")

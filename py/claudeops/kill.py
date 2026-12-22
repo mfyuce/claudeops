@@ -7,7 +7,7 @@ Kural ([[claude-2183-conversation-truncation]]):
 """
 from __future__ import annotations
 import signal
-from typing import Literal, Optional
+from typing import Literal, Optional, Tuple
 
 import psutil
 
@@ -76,20 +76,39 @@ def kill_session(pid: int, grace: float = KILL_GRACE_SECONDS, name: Optional[str
     return "forced"
 
 
-def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
-                             name: Optional[str] = None) -> KillResult:
-    """Ön yüz oturumunu kapatır (`_kill_front_and_parent`); ona KATLANMIŞ Claude Code arka plan süreci (`Session.bg_pid`,
-    bkz. `discovery.fold_background`) varsa onu da kapatır: Durdur asıl konuşmayı yetim bırakmasın."""
-    bg: Optional[int] = None
+def _folded_background(pid: int, name: Optional[str]) -> Tuple[Optional[int], Optional[float]]:
+    """`pid` ön yüzüne katlanmış bg sürecinin (pid, create_time)'ı; kimliği doğrulanamıyorsa (None, None).
+    Kimlik okunduktan SONRA tarama yinelenir: tarama bg'nin `procStart`ını denetler, ikinci taramada da aynı bg görünüyorsa okunan
+    kimlik onundur. `pid` bu arada başka adlı bir oturuma geçmişse onun bg'sine dokunulmaz."""
+    from .discovery import find_sessions
+
+    def scan() -> Optional[int]:
+        return next((s.bg_pid for s in find_sessions(measure_cpu=False)
+                     if s.pid == pid and s.bg_pid and (not name or s.name == name)), None)
     try:
-        from .discovery import find_sessions
-        bg = next((s.bg_pid for s in find_sessions(measure_cpu=False) if s.pid == pid and s.bg_pid), None)
+        bg = scan()
+        if not bg:
+            return None, None
+        ct = psutil.Process(bg).create_time()
+        return (bg, ct) if scan() == bg else (None, None)
     except Exception:
-        bg = None
-    try:
-        bg_ct: Optional[float] = psutil.Process(bg).create_time() if bg else None
-    except psutil.Error:
-        bg, bg_ct = None, None
+        return None, None
+
+
+def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
+                             name: Optional[str] = None, create_time: Optional[float] = None) -> KillResult:
+    """Ön yüz oturumunu kapatır (`_kill_front_and_parent`); ona KATLANMIŞ Claude Code arka plan süreci (`Session.bg_pid`,
+    bkz. `discovery.fold_background`) varsa onu da kapatır: Durdur asıl konuşmayı yetim bırakmasın.
+    `create_time` verilirse ve `pid` artık o süreç değilse (PID yeniden kullanılmış) ne ona ne bg'ye dokunulur."""
+    if create_time is not None:
+        try:
+            if psutil.Process(pid).create_time() != create_time:
+                return "already_dead"
+        except psutil.NoSuchProcess:
+            pass                              # ön yüz kendi kapanmış: aşağısı zararsız
+        except psutil.Error:
+            return "already_dead"
+    bg, bg_ct = _folded_background(pid, name)
     result = _kill_front_and_parent(pid, grace=grace, name=name)
     if bg:
         try:
