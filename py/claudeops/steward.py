@@ -4259,9 +4259,10 @@ def brain_may_answer(q: "Question") -> Tuple[bool, str]:
     sorular. SAF; force-push, kurulum (apt/sudo), silme, harcama, kimlik/yetki sahibe aittir (commit/push/merge/build/deploy kalıcı izinle serbest)."""
     if not q.routine:
         return False, "owner question (STEWARD-ASK): only the owner answers it"
-    # Motorun "aç ya da atla" maddesi sahibin KENDİ cevabını alıntılar: içindeki "sil/kurulum" sahibin talimatı (28 Kas)
+    # Motorun "aç ya da atla" maddesi sahibin KENDİ cevabını alıntılar: içindeki "sil/kurulum" sahibin talimatı (28 Kas).
+    # Muafiyet metne değil kaynağa bağlı: aynı öneki bir oturum da yazabilir (S18)
     if (OWNER_ONLY_RE.search(q.text or "") and not is_readonly_job_request(q.text or "")
-            and not (q.text or "").startswith(_HELD_ANSWER_PREFIX)):
+            and not (q.source == HELD_ANSWER_SOURCE and (q.text or "").startswith(_HELD_ANSWER_PREFIX))):
         return False, "owner decision (force-push/install/delete/spend/credentials): only the owner answers it"
     return True, ""
 
@@ -4520,7 +4521,8 @@ def marker_record_actions(name: str, proj: str, m: Dict[str, Any]) -> List[Actio
     details = list(m.get("details") or [])
     asks = list(m["asks"])
     for ai, q in enumerate(asks):
-        if _ask_is_status_line(q):
+        q = _strip_engine_prefix(q)
+        if not q or _ask_is_status_line(q):
             continue   # D20: "Yok", "Hayır, sormuyorum", "soru yok" gibi soru işareti taşımayan durum cümlesi kayıt açmaz
         pl: Dict[str, Any] = {"project": proj or _ask_base(name), "text": q}
         d = details[ai] if len(details) == len(asks) else (details[-1] if details and ai == len(asks) - 1 else "")
@@ -4528,6 +4530,7 @@ def marker_record_actions(name: str, proj: str, m: Dict[str, Any]) -> List[Actio
             pl["detail"] = d     # STEWARD-DETAIL: aynı sayıdaysa sırayla, değilse son soruya
         out.append(Action("ask_user", name, "STEWARD-ASK", pl))
     for q in m["routines"]:
+        q = _strip_engine_prefix(q)
         if "?" not in q:
             continue   # "bekliyorum, yeni soru yok" gibi durum cümlesi soru değil: kayda da girmez, sahibine de gitmez
         out.append(Action("ask_user", name, "STEWARD-ROUTINE", {"project": proj or _ask_base(name), "text": q, "routine": True}))
@@ -5995,6 +5998,20 @@ def is_open_answer(text: str) -> bool:
 
 
 _HELD_ANSWER_PREFIX = "CEVAP OTURUM AÇMADI:"   # beynin turuna düşen rutin madde; kopya/konu birleştirmesine girmez (her cevap ayrı)
+HELD_ANSWER_SOURCE = "motor"                    # o maddenin `source`u (`close_negative_answer`); oturum sorusunda oturum adı durur
+
+
+def _strip_engine_prefix(text: str) -> str:
+    """Oturumun yazdığı gövdeden motora ait önekleri (tutulan cevap, iş isteği) atar: kapı muafiyeti ve "tek başına madde"
+    kuralı taklit edilemesin (S18). SAF."""
+    t = (text or "").strip()
+    while True:
+        for prefix in (_HELD_ANSWER_PREFIX, JOB_REQUEST_PREFIX.strip()):
+            if t.startswith(prefix):
+                t = t[len(prefix):].strip()
+                break
+        else:
+            return t
 
 
 def _held_instruction_item(q: "Question") -> str:
