@@ -1420,7 +1420,10 @@ def _context_from_tail(tail: str) -> Tuple[Optional[str], Optional[int]]:
         m = o.get("message") or {}
         u = m.get("usage") if m.get("role") == "assistant" else None
         if u:
-            return "usage", int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+            total = int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+            if total <= 0 or m.get("model") == "<synthetic>":
+                continue      # hata/iptal satırı (token'lar 0): gerçek ölçüm bir önceki turda (`session_usage` ile aynı kural)
+            return "usage", total
     return None, None
 
 
