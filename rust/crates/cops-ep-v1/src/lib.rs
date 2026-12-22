@@ -190,6 +190,16 @@ pub fn session_busy(session: &str) -> Reply {
     )
 }
 
+/// Kanca paniği: mesaj gönderilmiş olabilir, istek Python'a yeniden oynatılmaz.
+pub fn internal_error() -> Reply {
+    err_reply("internal error", "server_error", 500)
+}
+
+/// Python `do_POST`: aşırı büyük gövde.
+pub fn oversized_body() -> Reply {
+    invalid("missing/invalid/oversized Content-Length", 400)
+}
+
 /// Aynı anda sürülen `/v1` isteği tavanda: mesaj GÖNDERİLMEDİ (Rust'a özgü).
 pub fn overloaded() -> Reply {
     err_reply(

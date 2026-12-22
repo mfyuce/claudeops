@@ -7,7 +7,7 @@
 //! Python'a bırakılan istekler (kanca `None` döner, bayt bayt iletilir):
 //! - imzalı iletim (`x-cops-fwd*`): uzak host kendi cevabını Python'dan alır;
 //! - `host=<uzak>` (`checks`, `checks-mode`, `metrics*`, `compare`: Python `web_hosts.proxy_get` yapar);
-//! - hesaplama paniği ya da `spawn_blocking` hatası.
+//! - okumada (GET) hesaplama paniği ya da `spawn_blocking` hatası; yazan uçta panik 500 olur, istek yeniden oynatılmaz.
 //!
 //! Yazan uçlar: `POST /api/ucli/{ask,checks,checks-mode}` (dilim 2, aynı anahtar, [`UcliWriteHook`]); `approvals` (dilim 3, `front_ucli_approvals`) ve `io/ask` (dilim 4, `front_ucli_ask`)
 //! AYRI anahtarlarla; anahtarı yoksa kayıtlı değildir, Python cevaplar.
@@ -218,12 +218,11 @@ impl RouteHook for UcliWriteHook {
         Box::pin(async move {
             let b = match req.body {
                 Ok(b) => b,
-                Err(BodyError::TooLarge) | Err(BodyError::Read) => return None,
+                Err(BodyError::TooLarge) => return Some(crate::orch_hook::too_large()),
+                Err(BodyError::Read) => return None,
             };
-            tokio::task::spawn_blocking(move || me.serve(&req.view, &b))
-                .await
-                .ok()
-                .flatten()
+            let done = tokio::task::spawn_blocking(move || me.serve(&req.view, &b)).await;
+            crate::v1_hook::no_replay(done, || RouteResponse::error(500, "internal error"))
         })
     }
 }

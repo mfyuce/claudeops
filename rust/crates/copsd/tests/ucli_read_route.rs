@@ -505,3 +505,20 @@ async fn io_ask_validates_in_rust_without_running_anything_and_never_echoes_the_
         .0
         .contains(" 401"));
 }
+
+/// Aşırı büyük gövde (yalnız bildirilen uzunluk; gövde yollanmaz): Python `do_POST` gibi 400, vekilin 413'ü değil.
+#[tokio::test]
+async fn an_oversized_body_gets_pythons_400() {
+    let w = world(true, false, true).await;
+    let a = serve(&w).await;
+    let mut s = TcpStream::connect(a).await.unwrap();
+    let head = format!(
+        "POST /api/ucli/checks HTTP/1.1\r\nHost: x\r\nAuthorization: Bearer {TOKEN}\r\nContent-Length: 3000000\r\nConnection: close\r\n\r\n"
+    );
+    s.write_all(head.as_bytes()).await.unwrap();
+    let mut out = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(10), s.read_to_end(&mut out)).await;
+    let out = String::from_utf8_lossy(&out);
+    assert!(out.starts_with("HTTP/1.1 400"), "{out}");
+    assert!(out.contains(r#"{"ok": false, "error": "ge"#), "{out}");
+}

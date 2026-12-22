@@ -8,7 +8,7 @@
 //! ile istek Python'a gider ve Python'un OpenAI hata zarflı 401'ini verir (rs-ep-c6c-rest §B.3 riski kapandı: vekil kendi
 //! `{"ok":false}` 401'ini üretmez).
 //!
-//! Python'a bırakılanlar (kanca `None`): gövde okunamadı/aşırı büyük, JSON NESNESİ değil (Python `_v1_error` 400 verir),
+//! Python'a bırakılanlar (kanca `None`): gövde okunamadı, JSON NESNESİ değil (Python `_v1_error` 400 verir),
 //! imzalı iletim. Gönderilen oturum yok/tur zaman aşımı gibi her şey planlayıcının kendi hata zarfıyla Rust'ta cevaplanır.
 //!
 //! [`pass_unauthorized`]: cops_proxy::gate::RouteHook::pass_unauthorized
@@ -159,6 +159,18 @@ impl Inner {
     }
 }
 
+/// YAZAN kancanın engelleyici işi: panik Python'a YENİDEN oynatılmaz (`None` olurdu; mesaj ikinci kez yazılırdı, ucli ikinci kez
+/// koşardı), `on_panic` yanıtı döner.
+pub(crate) fn no_replay(
+    done: Result<Option<RouteResponse>, tokio::task::JoinError>,
+    on_panic: impl FnOnce() -> RouteResponse,
+) -> Option<RouteResponse> {
+    done.unwrap_or_else(|e| {
+        eprintln!("copsd: route_hook_failed: {e}");
+        Some(on_panic())
+    })
+}
+
 fn signed_forward(view: &RequestView) -> bool {
     view.headers
         .iter()
@@ -253,19 +265,23 @@ impl RouteHook for V1Hook {
             }
             let b = match req.body {
                 Ok(b) => b,
-                Err(BodyError::TooLarge) | Err(BodyError::Read) => return None,
+                Err(BodyError::TooLarge) => {
+                    return Some(out_response(&Out::Json(cops_ep_v1::oversized_body())))
+                }
+                Err(BodyError::Read) => return None,
             };
             let slot = inner.slots.clone().acquire_owned();
             let Ok(Ok(slot)) = tokio::time::timeout_at(send_deadline.into(), slot).await else {
                 return Some(out_response(&Out::Json(cops_ep_v1::overloaded())));
             };
-            tokio::task::spawn_blocking(move || {
+            let done = tokio::task::spawn_blocking(move || {
                 let _slot = slot; // istek kesilse de iş bitene kadar tutulur
                 V1Hook::serve_chat(&inner, &b, send_deadline)
             })
-                .await
-                .ok()
-                .flatten()
+            .await;
+            no_replay(done, || {
+                out_response(&Out::Json(cops_ep_v1::internal_error()))
+            })
         })
     }
 }
@@ -309,4 +325,24 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     table.post(CHAT_PATH, hook.clone());
     table.get(MODELS_PATH, hook);
     eprintln!("copsd: /v1/chat/completions + /v1/models (C6c dilim 5) Rust'ta");
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[tokio::test]
+    async fn a_panicking_write_is_answered_not_replayed_to_python() {
+        let run = |f: fn() -> Option<RouteResponse>| async move {
+            no_replay(tokio::task::spawn_blocking(f).await, || {
+                out_response(&Out::Json(cops_ep_v1::internal_error()))
+            })
+        };
+        let r = run(|| panic!("deneme")).await.expect("Python'a düştü");
+        assert_eq!(r.status, 500);
+        let body = String::from_utf8(r.body).unwrap();
+        assert!(body.starts_with(r#"{"error": {"message""#), "{body}");
+        // panik yoksa kancanın kararı aynen: `None` Python'a
+        assert!(run(|| None).await.is_none());
+    }
 }

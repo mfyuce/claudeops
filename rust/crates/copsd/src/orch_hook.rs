@@ -337,7 +337,7 @@ fn start(inner: &Arc<Inner>, data: &Json) -> Out {
 }
 
 /// Python `do_POST`: aşırı büyük gövde 400 (vekile bırakılsa 413 olurdu).
-fn too_large() -> RouteResponse {
+pub(crate) fn too_large() -> RouteResponse {
     let mut m = Map::new();
     m.insert("ok".into(), Json::Bool(false));
     m.insert(
