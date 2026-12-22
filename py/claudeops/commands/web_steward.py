@@ -7465,13 +7465,14 @@ _JOB_NOTE_SENT: Dict[str, float] = {}      # oturum -> `STEWARD-JOB yalnız serv
 
 
 def _registered_job_kinds(now: float) -> Tuple[bool, Optional[set]]:
-    """(servis kayıtlı mı, tüm kayıtlı servislerin iş türleri birleşimi | None = hiçbirinin kataloğuna ulaşılamadı). Servis adları
+    """(servis kayıtlı mı, tüm kayıtlı servislerin iş türleri birleşimi | None = en az birinin kataloğuna ulaşılamadı: eksik birleşim
+    geçerli bir türü "yok" gösterirdi). Servis adları
     sabit değil: `services.json`dan okunur; katalog `GET /api/jobs/kinds`, 10 dk önbellekli."""
     svcs = sj.load_services()
     if not svcs:
         return False, None
     union: set = set()
-    got = False
+    missing = False
     for n, svc in svcs.items():
         hit = _JOB_KINDS_CACHE.get(n)
         if hit is None or now - hit[0] > JOB_KINDS_TTL_SECONDS:
@@ -7487,10 +7488,11 @@ def _registered_job_kinds(now: float) -> Tuple[bool, Optional[set]]:
                 kinds = None
             hit = (now, kinds)
             _JOB_KINDS_CACHE[n] = hit
-        if hit[1] is not None:
-            got = True
+        if hit[1] is None:
+            missing = True
+        else:
             union.update(hit[1])
-    return True, (union if got else None)
+    return True, (None if missing else union)
 
 
 def _job_fast_path(action: "sw.Action", cfg: "sw.Config", q: "sw.Question", paths: Any) -> Optional[Dict[str, Any]]:
