@@ -239,7 +239,7 @@ fn effects_for(
     let fx = match (fx, WIRE.get()) {
         (Some(f), Some(w)) => {
             let brain = if cfg.brain_name.is_empty() { "degnekci" } else { cfg.brain_name.as_str() };
-            Some(w.tour(w.wire(f, sid, &cfg.lang), sid, brain, &cfg.lang))
+            Some(w.remote(w.tour(w.wire(f, sid, &cfg.lang), sid, brain, &cfg.lang)))
         }
         (f, _) => f,
     };

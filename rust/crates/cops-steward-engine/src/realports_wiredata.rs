@@ -65,7 +65,7 @@ impl RealWireData {
     }
 
     /// Kimliğin kapı anlık görüntüsü (`_project_for_session(name, projects, _world(sid))` girdisi).
-    fn gate_snapshot(&self) -> Option<(GateOwned, IndexMap<String, Project>)> {
+    pub(crate) fn gate_snapshot(&self) -> Option<(GateOwned, IndexMap<String, Project>)> {
         let r = Reader::new(&self.dir);
         let s = r.settings().ok()?;
         let mut cfg = r.config(&s, &self.sid).ok()?;
