@@ -4925,6 +4925,8 @@ def _proxy_desktop_ws(handler: "_Handler") -> None:
     try:
         backend = socket.create_connection(("127.0.0.1", port), timeout=5.0)
         backend.settimeout(None)   # 5 sn yalnız bağlanma için; boşta yayın kopmasın
+        remote_desktop.enable_keepalive(backend)               # yarı açık TCP (NAT değişimi) askıda iş parçacığı bırakmasın
+        remote_desktop.enable_keepalive(handler.connection)
     except OSError as e:
         diag_log("desktop_ws_backend_unreachable", error=str(e))
         handler.send_response(502)
