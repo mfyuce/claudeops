@@ -143,6 +143,10 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     if listen.is_some() != secret_file.is_some() {
         return Err("--listen and --secret-file go together".into());
     }
+    if once && apply {
+        // her `--once` kilidi yeni alır, ilk tick eylemsizdir (`observe`): hiçbir zaman uygulamazdı (R1-14)
+        return Err("--once and --apply are exclusive (use --interval)".into());
+    }
     if once && interval.is_some() {
         return Err("--once and --interval are exclusive".into());
     }

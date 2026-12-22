@@ -51,3 +51,11 @@ fn empty_or_missing_secret_refuses_to_start() {
     assert_eq!(code, Some(1), "{err}");
     assert!(err.contains("boş gizli"), "{err}");
 }
+
+/// R1-14: `--once --apply` hiçbir zaman eylem uygulamazdı; sağlıklı görünmesin.
+#[test]
+fn once_with_apply_is_refused() {
+    let (code, err) = run(&["--own-engine", "--live-facts", "--apply", "--once"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("--once and --apply"), "{err}");
+}
