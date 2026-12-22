@@ -142,4 +142,11 @@ fn repo_changed_matches_old_composition_in_every_state() {
     check(&ho, "push edilmemiş commit", true);
     git(&repo, &["checkout", "-q", "--detach"]);
     check(&ho, "ayrık HEAD, temiz", false);
+    git(&repo, &["checkout", "-q", "main"]);
+    ho.repo_baseline_set(cwd).unwrap();
+    check(&ho, "main'e dönüş, temiz", false);
+    // depo ayarı izlenmeyen dosyayı gizlese de sayılır
+    git(&repo, &["config", "status.showUntrackedFiles", "no"]);
+    std::fs::write(repo.join("u"), "x").unwrap();
+    check(&ho, "showUntrackedFiles=no iken izlenmeyen dosya", true);
 }

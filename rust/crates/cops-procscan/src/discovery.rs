@@ -18,7 +18,7 @@ pub const GNOME_TERMINAL_SERVER: &str = "gnome-terminal-server";
 /// turda yeniden okunur (kabuk `exec claude` ile aynı pid + starttime'da aday olur; aynı `comm`la exec de olabilir).
 pub fn is_candidate_comm(comm: &[u8]) -> bool {
     comm.ends_with(b"sh")
-        || [&b"node"[..], b"python", b"claude", b"codex", b"agy", b"copilot", b"ucli"]
+        || [&b"node"[..], b"python", b"claude", b"codex", b"agy", b"copilot", b"ucli", b"claudeops"]
             .iter()
             .any(|p| comm.starts_with(p))
 }

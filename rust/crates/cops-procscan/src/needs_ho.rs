@@ -27,7 +27,8 @@ pub struct Checked {
 /// Başarısız/zaman aşımlı git = boş dizgi.
 fn git(cwd: &str, args: &[&str]) -> String {
     let mut cmd = Command::new("git");
-    cmd.arg("-C").arg(cwd).args(args);
+    // `git status` indeksi tazeleyip `.git/index.lock` almasın: kullanıcının eşzamanlı `git commit/add`i düşmesin
+    cmd.arg("-C").arg(cwd).args(args).env("GIT_OPTIONAL_LOCKS", "0");
     match proc_cmd::run(cmd, GIT_TIMEOUT) {
         Some((st, out)) if st.success() => String::from_utf8(out).map(|s| py::strip(&s).to_owned()).unwrap_or_default(),
         _ => String::new(),
@@ -246,7 +247,11 @@ impl NeedsHo {
         let (Some(_git_dir), Some(top)) = (it.next(), it.next()) else {
             return self.repo_changed_slow(cwd);
         };
-        let status = git(cwd, &["status", "--porcelain=v2", "--branch"]);
+        // `--untracked-files=normal`: depo ayarı `status.showUntrackedFiles=no` olsa da izlenmeyen dosya sayılır (eski yol gibi)
+        let status = git(cwd, &["status", "--porcelain=v2", "--branch", "--untracked-files=normal"]);
+        if !status.contains("# branch.oid ") {
+            return self.repo_changed_slow(cwd); // zaman aşımı/başarısızlık: sessizce "değişiklik yok" deme
+        }
         let (mut head, mut branch) = (String::new(), String::new());
         for l in status.lines() {
             if let Some(v) = l.strip_prefix("# branch.oid ") {
