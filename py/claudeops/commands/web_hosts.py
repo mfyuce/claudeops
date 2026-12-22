@@ -243,6 +243,23 @@ def _err_text(e: BaseException) -> str:
     return "invalid address or token"
 
 
+def _bearer(target: str) -> Tuple[str, Dict[str, str]]:
+    """`?token=`ı hedeften ayırıp `Authorization: Bearer` başlığına taşır: sorgu dizesi uzak tarafın tünel/vekil erişim
+    kayıtlarına düşer. Uzak panel (`_authorized`, Rust ön yüzü) ikisini de kabul eder."""
+    head, sep, query = target.partition("?")
+    if not sep:
+        return target, {}
+    token, keep = "", []
+    for part in query.split("&"):
+        if part.startswith("token="):
+            token = urllib.parse.unquote_plus(part[len("token="):])
+        else:
+            keep.append(part)
+    if not token:
+        return target, {}
+    return head + ("?" + "&".join(keep) if keep else ""), {"Authorization": f"Bearer {token}"}
+
+
 def _pool_key(parsed: Any) -> str:
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     return f"{parsed.scheme}://{parsed.hostname}:{port}"
@@ -309,6 +326,9 @@ def _guarded_ws_connect(url: str, open_timeout: float = 10.0, **kw: Any) -> Any:
     import socket as _socket
     # Varsayılan close_timeout 10 sn: web_ws kapanışta istemci EOF'unu beklediği için her stop() 10 sn takılıyordu.
     kw.setdefault("close_timeout", 1.5)
+    url, auth = _bearer(url)
+    if auth:
+        kw["additional_headers"] = {**(kw.get("additional_headers") or {}), **auth}
     parts = urllib.parse.urlsplit(url)
     host = parts.hostname or ""
     dns = bool(host) and hosts_mod.hostname_is_dns_name(host)
@@ -503,7 +523,8 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
         key = _pool_key(url_parts)
         conn_cls = _conn_cls_for(url_parts.scheme)
         data = json.dumps(body).encode("utf-8") if body is not None else None
-        headers = {"Content-Type": "application/json"} if data is not None else {}
+        path, auth = _bearer(path)
+        headers = {"Content-Type": "application/json", **auth} if data is not None else auth
         last_err = ""
         for _ in (1, 2):
             try:
@@ -1233,6 +1254,7 @@ def _http_raw(url: str, timeout: float, dedup: bool = False) -> Tuple[int, Optio
             _inflight_starts[url] = time.monotonic()
     try:
         url_parts, path = _split_url(url)
+        path, auth = _bearer(path)
         key = _pool_key(url_parts)
         conn_cls = _conn_cls_for(url_parts.scheme)
         last_err = ""
@@ -1243,7 +1265,7 @@ def _http_raw(url: str, timeout: float, dedup: bool = False) -> Tuple[int, Optio
                 return 0, None, None, f"outbound refused: {e.reason}"
             conn, from_pool = _pool_checkout(key, conn_cls, url_parts.hostname, url_parts.port, timeout)
             try:
-                conn.request("GET", path, headers=sig)
+                conn.request("GET", path, headers={**auth, **sig})
                 resp = conn.getresponse()
                 status = resp.status
                 body = resp.read()
@@ -1356,6 +1378,7 @@ def proxy_post_raw(path: str, host_name: str, query: Dict[str, str], body_stream
     q["token"] = host["token"]
     url = f"{host['base_url']}{path}?{urllib.parse.urlencode(q)}"
     url_parts, req_path = _split_url(url)
+    req_path, auth = _bearer(req_path)
     conn_cls = _conn_cls_for(url_parts.scheme)
     try:
         sig = _signed_headers(url, "POST", None)
@@ -1364,7 +1387,7 @@ def proxy_post_raw(path: str, host_name: str, query: Dict[str, str], body_stream
     conn = conn_cls(url_parts.hostname, url_parts.port, timeout=ACTION_TIMEOUT_SECONDS)
     try:
         conn.request("POST", req_path, body=_BoundedReader(body_stream, content_length),
-                      headers={"Content-Type": content_type, "Content-Length": str(content_length), **sig})
+                      headers={"Content-Type": content_type, "Content-Length": str(content_length), **auth, **sig})
         resp = conn.getresponse()
         status = resp.status
         raw = resp.read()
@@ -1759,6 +1782,7 @@ class _TermRelay:
                  label: str = ""):
         self.latest: Optional[dict] = None
         self.grpc_url = ""    # kurulduğu andaki gRPC adresi (red bu adrese yazılır)
+        self.endpoint: Tuple[str, str] = ("", "")    # kurulduğu andaki (base_url, token): kayıt düzenlenirse yeniden kurulur
         self.created_mono = time.monotonic()
         self.last_read_mono = self.created_mono
         self._lock = threading.Lock()
@@ -1878,12 +1902,17 @@ def term_output_relay(host_name: str, name: str, lang: str, lite: bool = False,
             return {"ok": False, "error": f"unknown host: {host_name}", "code": "unknown_host"}
         dead = None
         refused_key = (host_name, host.get("grpc_url") or "")
+        endpoint = (str(host.get("base_url") or ""), str(host.get("token") or ""))
         with _term_relay_lock:
             relay = _term_relays.get(key)
             if relay is not None and not relay.is_alive() and relay.grpc_refused():
                 # reddeden, relay'in KENDİ adresi: kayıt o arada düzenlendiyse yeni adres engellenmez
                 _grpc_term_refused[(host_name, relay.grpc_url)] = time.monotonic() + _GRPC_TERM_REFUSED_TTL_SECONDS
                 dead = relay            # taşıma değişiyor: yeniden kurma arası beklenmez
+                del _term_relays[key]
+                relay = None
+            if relay is not None and (relay.endpoint, relay.grpc_url) != (endpoint, host.get("grpc_url") or ""):
+                dead = relay            # eski adrese/token'a akmayı sürdürme
                 del _term_relays[key]
                 relay = None
             if relay is not None and relay.is_alive() and relay.silent_seconds() > _TERM_RELAY_SILENCE_SECONDS:
@@ -1922,6 +1951,7 @@ def term_output_relay(host_name: str, name: str, lang: str, lite: bool = False,
                                    + (f"@{interval:g}s" if interval is not None else "")
                                    + ("+viewport" if viewport else ""))
                 relay.grpc_url = host.get("grpc_url") or ""
+                relay.endpoint = endpoint
                 _term_relays[key] = relay
         if dead is not None:
             dead.stop()

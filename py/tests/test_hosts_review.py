@@ -139,6 +139,79 @@ class FreshProbeTest(unittest.TestCase):
         self.assertEqual(seen, [False, True])
 
 
+class TokenInHeaderTest(unittest.TestCase):
+    """Uzak token sorgu dizesinde değil `Authorization: Bearer` başlığında gider (vekil/tünel erişim kaydına düşmez)."""
+
+    def _serve(self):
+        import http.server
+        import threading
+        seen = []
+
+        class H(http.server.BaseHTTPRequestHandler):
+            def _go(self):
+                seen.append((self.path, self.headers.get("Authorization")))
+                self.rfile.read(int(self.headers.get("Content-Length") or 0))
+                self.send_response(200)
+                self.send_header("Content-Length", "2")
+                self.end_headers()
+                self.wfile.write(b"{}")
+            do_GET = do_POST = _go
+
+            def log_message(self, *a):
+                pass
+
+        srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), H)
+        threading.Thread(target=srv.serve_forever, daemon=True).start()
+        self.addCleanup(srv.server_close)
+        self.addCleanup(srv.shutdown)
+        return f"http://127.0.0.1:{srv.server_address[1]}", seen
+
+    def test_rest_calls(self):
+        base, seen = self._serve()
+        wh._http_json("GET", f"{base}/api/status?token=a%26b", None, 5)
+        wh._http_raw(f"{base}/api/files/download?path=%2Fx&token={SECRET}", 5)
+        wh._http_json("POST", f"{base}/api/stop?token={SECRET}", {}, 5)
+        self.assertEqual(seen, [("/api/status", "Bearer a&b"), ("/api/files/download?path=%2Fx", f"Bearer {SECRET}"),
+                                ("/api/stop", f"Bearer {SECRET}")])
+
+    def test_websocket_handshake(self):
+        seen = []
+        with mock.patch.object(wh, "ws_connect", lambda url, **kw: seen.append((url, kw.get("additional_headers")))):
+            wh._guarded_ws_connect(f"ws://10.0.0.1:1/ws/term?token={SECRET}&name=x", additional_headers={"X-S": "1"})
+        self.assertEqual(seen, [("ws://10.0.0.1:1/ws/term?name=x", {"X-S": "1", "Authorization": f"Bearer {SECRET}"})])
+
+
+class TermRelayEndpointTest(unittest.TestCase):
+    def test_edited_host_record_rebuilds_the_open_relay(self):
+        made = []
+
+        class Fake:
+            def __init__(self, tier, make_call, parse_item, on_item, label=""):
+                self.tier, self.stopped, self.error = tier, False, None
+                made.append(self)
+
+            def is_alive(self):
+                return True
+
+            def silent_seconds(self):
+                return 0.0
+
+            def stop(self):
+                self.stopped = True
+
+        rec = {"name": "a", "base_url": "http://10.0.0.1", "token": "old"}
+        with mock.patch.object(wh, "_PushConsumer", Fake), mock.patch.object(wh, "_term_relays", {}), \
+                mock.patch.object(wh.hosts_mod, "get_host", lambda n: dict(rec)), \
+                mock.patch.object(wh, "_stream_tier", lambda n, h: "ws"):
+            fetch = wh.term_output_relay("a", "s", "tr")
+            fetch()
+            fetch()
+            self.assertEqual(len(made), 1)
+            rec["token"] = "new"
+            fetch()
+        self.assertEqual((len(made), made[0].stopped), (2, True))
+
+
 class NonObjectInstanceRecordTest(unittest.TestCase):
     def test_rename_and_model_marks_skip_non_objects(self):
         items = {"bad": 5, "x": {"blueprint": "old", "cli": "c", "model": "gone"}}
