@@ -561,5 +561,21 @@ class CloseNoteTest(_Tick):
         self.assertNotIn("pa", sw.load_state().get("no_work_paused") or {})       # sahip durdurdu: motor kendiliğinden açmaz
 
 
+class JobKickStartsNothingTest(_Tick):
+    """P2-16: iş teslimi için ara tick oturum AÇMAZ (makine geneli başlatma bütçesi döngü turunundur)."""
+
+    def test_due_project_waits_for_the_timer_tick(self):
+        sw.upsert_project("pa", phase="planned", cadence_minutes=60)
+        ws._KICKS.clear()
+        self.addCleanup(ws._KICKS.clear)
+        with mock.patch.object(ws.sj, "load_jobs", lambda *a, **k: [{"service": "varaka", "id": 1, "project": "pb"}]), \
+                mock.patch.object(ws.sj, "pending_stage", lambda j: "done"), \
+                mock.patch.object(ws.sj, "plan_job_deliveries", lambda views, projects, jobs, acts, st, now, world: ([], st)):
+            self.assertTrue(ws._kick_delivery(ws.steward_config()))
+            self.assertEqual(self.given, [])
+            self.assertEqual(ws.tick_once("timer")["started"], 1)
+        self.assertEqual(self.given, [("pa", "due")])
+
+
 if __name__ == "__main__":
     unittest.main()

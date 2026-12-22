@@ -5204,7 +5204,7 @@ def _kick_delivery(cfg: sw.Config, now: Optional[float] = None) -> bool:
     st["last"] = now
     for k in keys:
         st["n"][k] = st["n"].get(k, 0) + 1
-    tick_once("jobs", cfg.sid, cards=False)
+    tick_once("jobs", cfg.sid, starts_left=0, cards=False)      # amaç yalnız teslim: makine geneli başlatma bütçesi döngü turunun
     return True
 
 
