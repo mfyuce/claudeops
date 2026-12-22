@@ -283,7 +283,7 @@ def _leave_copy_mode(target: str) -> bool:
     kapatır. False = kapatılamadı: Enter gönderilmez, çağıran ok DEMEZ. Uzak pane'i copy-mode'a SOKMAZ."""
     try:
         r = subprocess.run(_base_argv() + ["if-shell", "-F", "-t", target, "#{pane_in_mode}",
-                                           "send-keys -t %s -X cancel" % target],
+                                           "send-keys -t %s -X cancel" % shlex.quote(target)],
                            capture_output=True, timeout=_TIMEOUT)
         return r.returncode == 0
     except Exception:

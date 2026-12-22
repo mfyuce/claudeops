@@ -178,7 +178,10 @@ def run(args) -> int:
         if exact or known:
             matched = exact
         else:
-            base_matches = [s for s in sessions if s.base == base]
+            # Kendi adıyla kayıtlı oturum (instances.json ya da models.tsv) ayrı bir kimliktir: başka bir adın taban
+            # yedeğiyle öldürülmez (K-03, web.py `_find_running_for_action` ile aynı süzgeç).
+            base_matches = [s for s in sessions if s.base == base and (
+                s.name == base or (get_instance(s.name) is None and s.name not in models_names))]
             if len(base_matches) > 1:
                 names = ", ".join(s.name for s in base_matches)
                 print(f"  {name}: birden fazla çalışan session bu base'e ({base}) indirgeniyor "

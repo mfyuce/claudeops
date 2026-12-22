@@ -207,6 +207,7 @@ def reset() -> None:
         _STATUS_EXTRAS.clear()
         _EVENT_SINKS.clear()
         _EXT_ACTIONS.clear()
+        _CHILD_SINKS.clear()
 
 
 def has_authenticator() -> bool:

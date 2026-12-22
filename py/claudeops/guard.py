@@ -92,7 +92,9 @@ def guard_once(
     models = read_models()
 
     # Base-name bazlı çalışan session seti (s.base: hc58→hc, hc→hc)
-    running_bases = {s.base for s in running}
+    # Bir oturumun adı kendisi roster kaydıysa (hc2) base'e (hc) indirgenmez: yoksa eksik `hc` "çalışıyor" sayılırdı.
+    roster_names = {e.name for e in roster}
+    running_bases = {s.base for s in running if s.name not in roster_names}
     # Adı rakam/`_N` ile biten roster kaydı (`ysf2`): `Session.base` sondaki rakamları atar (`ysf`), kayıt adıyla hiç eşleşmez
     # ve guard her geçişte "eksik" sayıp yeniden açardı (review cliops 17 Kas). Tam ad eşleşmesi de "çalışıyor" sayılır.
     running_bases |= {s.name for s in running if s.name}

@@ -65,6 +65,7 @@ def pull(tx: Transport, tag: str, day: str, dest: str, paths: Optional[List[str]
          wait_s: float = 3600, poll_s: float = 15, sleep: Callable[[float], None] = time.sleep,
          clock: Callable[[], float] = time.monotonic) -> Dict[str, Any]:
     """pack -> `.done` bekle -> indir -> kendi geçici dosyalarını sil. Asla fırlatmaz; dönüş {ok, msg, bytes}."""
+    root = ""                               # istisna yolu da BAŞTAKİ kökü temizler (shell cwd'si iş sırasında değişebilir)
     try:
         n = names(tag, day)
         if not tx.idle():                  # paylaşımlı shell: başkası bir iş çalıştırıyor/yazıyor -> TEMİZ vazgeç, hiçbir şey gönderme
@@ -101,7 +102,7 @@ def pull(tx: Transport, tag: str, day: str, dest: str, paths: Optional[List[str]
         return {"ok": True, "msg": f"{tag}: {size} bayt", "bytes": size}
     except Exception as e:  # noqa: BLE001
         try:                               # istisna yolunda da kendi uzak geçici dosyalarını sil (en iyi çaba)
-            tx.send(cleanup_command(tag, day, tx.root()))
+            tx.send(cleanup_command(tag, day, root or tx.root()))
         except Exception:  # noqa: BLE001
             pass
         return {"ok": False, "msg": f"{type(e).__name__}: {e}"[:200], "bytes": 0}

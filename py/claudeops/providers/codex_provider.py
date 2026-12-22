@@ -36,6 +36,7 @@ import time
 from typing import Dict, FrozenSet, List, Optional, Sequence
 
 from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _path_part_ok
+from .claude_provider import _lines_newest_first, _parse_row
 from ..effort import sort_levels
 from ..settings import resolved_binary
 from .. import jsonbound as _jsonbound
@@ -461,6 +462,22 @@ class CodexProvider(CliProvider):
                     user_text = text
                     break
         return {"user": user_text, "assistant": ai_text}
+
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        # Rollout mesajlarında kimlik her zaman yok: satırın `timestamp`i (+ varsa `id`) ve dosyası. Sondan okunur.
+        path = self._rollout_path(cwd, sid)
+        if path is None:
+            return None
+        try:
+            for raw in _lines_newest_first(path):
+                row = _parse_row(raw)
+                p = _codex_item(row) if row else {}
+                if p.get("type") == "message" and p.get("role") == "assistant":
+                    ts, mid = row.get("timestamp"), p.get("id")
+                    return (path, ts, mid) if ts or mid else None
+        except OSError:
+            return None
+        return None
 
     def full_history(self, cwd: str, sid: Optional[str]) -> Optional[List[Dict[str, str]]]:
         # last_exchange'in tek-son-çift filtreleriyle AYNI kurallar (environment_context/

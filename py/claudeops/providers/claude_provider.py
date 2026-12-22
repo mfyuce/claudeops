@@ -1413,6 +1413,14 @@ class ClaudeProvider(CliProvider):
         rows.close()
         return {"user": user_text, "assistant": assistant_text}
 
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        # `last_exchange` ile AYNI satır seçimi; her içerik bloğu kendi `uuid`sini taşır.
+        for d in self._rows_newest_first(cwd, sid):
+            if d.get("type") == "assistant" and not d.get("isSidechain"):
+                uid = d.get("uuid")
+                return uid if isinstance(uid, str) and uid else None
+        return None
+
     def extra_file_roots(self, cwd: str) -> List[Tuple[str, str]]:
         # find_latest_jsonl'ın AYNI encoding'i — dosya-gezginine bu proje için
         # claude'un kendi transcript/meta klasörünü (jsonl'lar dahil) ekler.

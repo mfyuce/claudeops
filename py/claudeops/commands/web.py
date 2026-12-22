@@ -919,11 +919,13 @@ def _edit_project(name: str, new_name: str, new_cwd: str, new_model: str = "",
         if has_history:
             warnings.append(_msg(lang, "edit_warn_orphans_history", cwd=old_cwd))
 
+    if new_name != name:
+        # roster'dan ÖNCE: burada hata (kilit meşgul, bozuk belge) olursa hiçbir şey değişmemiş olur. Sonraki TSV yazımı
+        # düşerse yeniden deneme tutarlı hâle getirir.
+        inst_mod.rename_blueprint(name, new_name)
     with _roster_lock(ROSTER_TSV):      # iki TSV tek kritik bölgede (WEB-08)
         _replace_tsv_line(ROSTER_TSV, name, [new_name, new_cwd, chosen_model, chosen_cli])
         _replace_tsv_line(MODELS_TSV, name, [new_name, chosen_model])
-    if new_name != name:
-        inst_mod.rename_blueprint(name, new_name)
     return {"ok": True, "name": new_name, "warnings": warnings}
 
 
@@ -2399,19 +2401,22 @@ def _stop_with_handover(name: str, lang: str = "tr", timeout: float = HO_STOP_TI
     baseline = provider.last_exchange(s.cwd, s.sid)
     if baseline is None:
         return _ho_stop_fail(lang, "", "handover_unreadable")
+    baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)
     res = _handover(s.name, lang=lang, exact=True)
     if not res.get("ok"):
         return _ho_stop_fail(lang, str(res.get("error") or ""), "handover_failed")
     live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
     first = timeout * HO_STOP_REASK_FRACTION
     reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=first, poll=HO_STOP_POLL_SECONDS,
-                                 stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None)
+                                 stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
+                                 baseline_marker=baseline_marker)
     if reply is None:
         diag_log("ho_stop_reask", name=s.name)
         res2 = _handover(s.name, lang=lang, exact=True)
         if res2.get("ok"):
             reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=max(timeout - first, 1.0), poll=HO_STOP_POLL_SECONDS,
-                                         stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None)
+                                         stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
+                                         baseline_marker=baseline_marker)
     if reply is None:
         diag_log("ho_stop_timeout", name=s.name)
         return _ho_stop_fail(lang, "", "handover_timeout")
@@ -2951,6 +2956,8 @@ def _term_loop_seconds(host: str, interval: Optional[float]) -> Optional[float]:
 def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, auto: bool = False) -> dict:
     """`auto`: metni insan değil motor yolluyor (değnekçi, orkestrasyon, ajan): parola durumu "gizli girdi yok" diye
     KESİN değilse gönderilmez (TBD#367). `auto` yoksa insanın panelden yazdığı girdidir (parola yazmak meşru)."""
+    if len(text or "") > MAX_TERM_INPUT_CHARS:     # /api/term/raw gibi sınır: dev gövde tmux çağrısını ve istek thread'ini dakikalarca tutmasın
+        return {"ok": False, "error": f"text too long (max {MAX_TERM_INPUT_CHARS} chars)", "code": "too_long"}
     s, err = _term_resolve(name, lang, exact=True) if exact else _term_resolve(name, lang)
     if err:
         return err
@@ -3011,6 +3018,7 @@ def _term_key(name: str, key: str, lang: str = "tr") -> dict:
 # da gönderilebilirdi), kazara/hatalı bir istemcinin megabaytlık bir gövdeyi
 # tmux tamponuna ve pane'e akıtmasını engellemek.
 MAX_TERM_RAW_CHARS = 8192
+MAX_TERM_INPUT_CHARS = 262144   # 256 KiB: büyük yapıştırmalar serbest, MB'lık gövde değil
 
 
 def _term_raw(name: str, data: str, lang: str = "tr") -> dict:
@@ -3343,6 +3351,8 @@ def _stop_instance(name: str, lang: str = "tr") -> dict:
                     kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
+        for s in procs:     # kilit dışında: çocuk durdurma aynı kilidi alır
+            web_agents.parent_closed(s.name, _AGENT_OPS)
     return {"ok": True, "instance": True}
 
 
@@ -4784,12 +4794,21 @@ def _v1_chat_completion(data) -> tuple:
         # `_v1_wait_for_reply` docstring'i.
         live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
 
+        # Açık onay/soru diyaloğuna metin+Enter basmak vurgulu seçeneği KABUL edebilir; denetlenemiyorsa da basma.
+        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None),
+                                     getattr(s, "pid", None), strict=True)
+        if blocked:
+            diag_log("send_refused_dialog", name=s.name, reason=blocked, via="v1")
+            return _v1_error(f"session '{s.name}' is waiting on an open dialog (or it could not be checked: "
+                              f"{blocked}); the message was NOT sent", "conflict_error"), 409
+
+        baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)    # gönderimden ÖNCE
         diag_log("v1_chat_start", name=s.name, chars=len(user_text))
         if not tmux_send_keys(s.name, provider.prepare_input(user_text), settle_delay=provider.input_settle_delay()):
             diag_log("v1_chat_send_failed", name=s.name)
             return _v1_error(f"failed to deliver the message to session '{s.name}'", "server_error"), 500
 
-        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot)
+        reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, baseline_marker=baseline_marker)
         if reply is None:
             diag_log("v1_chat_timeout", name=s.name)
             return _v1_error(
@@ -4934,7 +4953,7 @@ def _proxy_desktop_ws(handler: "_Handler") -> None:
     try:
         request_lines = [f"{handler.command} {remote_desktop.rewrite_path_with_token(handler.path, token)} HTTP/1.1\r\n"]
         for k, v in handler.headers.items():
-            if k.lower() in ("authorization", "cookie", "origin", "host"):
+            if k.lower() in ("authorization", "cookie", "origin", "host", "x-cops-front"):
                 continue    # panel kimlik bilgisi daemon'a ulaşmasın; Origin düşer, Host aşağıda yeniden yazılır (daemon Origin/Host denetimi)
             request_lines.append(f"{k}: {v}\r\n")
         request_lines.append(f"Host: 127.0.0.1:{port}\r\n")
@@ -7194,6 +7213,10 @@ def run(args) -> int:
         if tunnel_proc is not None:
             _terminate_tunnel()      # bind hatasında tünel yetim kalıp başka süreci dışarı açmasın
         return 1
+    try:
+        web_orch.recover_at_boot()       # port bizim olduktan sonra: başka canlı panelin koşusu ezilmesin
+    except Exception as _e:      # noqa: BLE001
+        diag_log("orch_recover_failed", error=repr(_e)[:200])
     print(f"claudeops web  →  {_shown_url(f'http://{args.host}:{args.port}', token)}")
     print(f"  token dosyası: {TOKEN_FILE} (chmod 600)")
     print("  ⚠ Bu token'ı KİMSEYLE paylaşma — panele/API'ye erişen herkes senin CLI")
