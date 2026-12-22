@@ -1115,7 +1115,16 @@ def record_idea_export(idea_id: str, record: Dict[str, Any], paths: Any = None) 
 
 def load_questions(paths: Any = None) -> List[Question]:
     raw = _load_json(_pp(paths).questions, [])
-    return [_from_dict(Question, d) for d in raw if isinstance(d, dict) and d.get("id")] if isinstance(raw, list) else []
+    return [_own_source(_from_dict(Question, d)) for d in raw if isinstance(d, dict) and d.get("id")] if isinstance(raw, list) else []
+
+
+def _own_source(q: Question) -> Question:
+    """22 Ara öncesi birleştirme oturum sorusunun `source`unu motorun kaynağıyla eziyordu: metni motorun sorusu OLMAYAN kayıt oturum
+    sorusudur, kaynağı boşalır (cevap projenin oturumuna iletilir, izleme onayı ya da review yeri sayılmaz)."""
+    marks = {OWNED_ADOPT_SOURCE: MANUAL_ASK_MARKS, review_remote.ASK_SOURCE: review_remote.ASK_MARKS}.get(q.source)
+    if marks and not any(m in q.text for m in marks):
+        q.source = ""
+    return q
 
 
 def save_questions(questions: List[Question], paths: Any = None) -> None:
@@ -1543,6 +1552,10 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         # notuyla yeniden ilet (üst sınırdan sonra gerçekten yeni soru say; sonsuz döngü olmasın).
         is_job = text.startswith(JOB_REQUEST_PREFIX)    # farklı dosyalı iş istekleri Jaccard'da birbirine benzer: kopya/birleştirme sayılmaz
         solo = is_job or text.startswith(_HELD_ANSWER_PREFIX)    # kendi başına madde: benzerlikle bastırılmaz
+        # Motorun kendi sorusunun `source`u cevabın hangi yolda işleneceğini seçer: başka kaynaklı soruyla hiçbir yönde birleşmez, onun
+        # cevabıyla kapanmaz, açık soru sınırına girmez.
+        engine = source if source in ENGINE_ASK_SOURCES else ""
+        questions = [q for q in questions if (q.source if q.source in ENGINE_ASK_SOURCES else "") == engine]
         dup = None if solo else find_answered_duplicate(questions, project, text)
         if dup is None and not solo:
             dup = find_answered_hold(questions, project, text)    # L7: aynı konuya "bekle/sorma" cevabı verilmiş
@@ -1562,6 +1575,7 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                     save_questions(everything, paths)
                     return q, "promoted"
                 return q, "same"
+        solo = solo or bool(engine)
         # Benzer (aynı olmayan) AÇIK soru: yenisi açılmaz, sayaç artar (devirle gelen yeni oturum öncekinin sorusunu bilmez).
         pool = [q for q in questions if not q.text.startswith(_HELD_ANSWER_PREFIX)]    # tutulan cevap maddesinin metni ezilmez
         sim = None if solo else find_open_same_ask(pool, project, text)
@@ -1668,9 +1682,12 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
                 q.delivered_at = 0.0
                 if q.extra_texts and not q.routine and _BARE_CHOICE_RE.match(answer):
                     # Tek seçenek harfi yalnız ana metni cevaplar: ekler ayrı açık soru olur (aynı harf onlara da uyardı).
-                    questions.append(Question(id=_new_id("q"), project=q.project, text=q.extra_texts[0], created_at=_now(),
-                                              source=q.source, key=_unique_question_key(_pp(paths).sid),
-                                              extra_texts=q.extra_texts[1:]))
+                    # Eski kayıtta ek olarak duran izleme sorusu kendi kaynağıyla tek başına açılır.
+                    adopt = [t for t in q.extra_texts if any(m in t for m in MANUAL_ASK_MARKS)]
+                    rest = [t for t in q.extra_texts if t not in adopt]
+                    for texts, src in [([t], OWNED_ADOPT_SOURCE) for t in adopt] + ([(rest, q.source)] if rest else []):
+                        questions.append(Question(id=_new_id("q"), project=q.project, text=texts[0], created_at=_now(), source=src,
+                                                  key=_unique_question_key(_pp(paths).sid), extra_texts=texts[1:]))
                     q.extra_texts = []
                 save_questions(questions, paths)
                 hit = q
@@ -4396,6 +4413,8 @@ GENERIC_EFFORT = "medium"
 UPPER_MODEL_RE = re.compile(r"opus|fable", re.I)
 UPPER_EFFORTS = frozenset({"high", "xhigh", "max"})
 UPPER_MODEL_SOURCE = "upper_model"      # onay sorusunun `source`u (beyin cevaplayamaz: rutin değil)
+# Motorun sahibe sorduğu, cevabı oturuma iletilmeyip kendi yolunda işlenen sorular (`steward_ask.OWNER_SOURCES`)
+ENGINE_ASK_SOURCES = frozenset({review_remote.ASK_SOURCE, OWNED_ADOPT_SOURCE, UPPER_MODEL_SOURCE, "dry-report", "job-red"})
 APPROVE_WORDS = frozenset({"onayla", "onay", "onaylıyorum", "evet", "approve", "approved", "yes"})
 GENERIC_BACKLOG_ITEMS = 6
 _TODO_DONE_RE = re.compile(r"^\[[xX✓]\]|\b(?:DONE|BİTTİ|bitti|tamamlandı)\b|~~")
