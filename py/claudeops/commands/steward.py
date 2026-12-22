@@ -681,6 +681,9 @@ def cmd_config(args) -> int:
     else:
         save_settings({"stewards": {sid: {field: args.value}}})
     cfg = steward_config(sid)
+    if field == "enabled" and not cfg.enabled:
+        from . import web_steward
+        web_steward._mark_human_off(sid)
     _audit_cli(sid, "config", key=field, old=old, value=getattr(cfg, field))
     print(f"✓ {'steward' if sid == 'default' else 'stewards.' + sid}.{field} = {getattr(cfg, field)!r}")
     return 0
@@ -691,11 +694,16 @@ def cmd_toggle(args) -> int:
     if getattr(args, "all", False) and not on:     # `off --all`: tüm kimlikleri kapat
         for sid in steward_ids():
             save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
+            from . import web_steward
+            web_steward._mark_human_off(sid)
         print(f"✓ tüm değnekçiler KAPALI ({', '.join(steward_ids())}); beyin oturumları panel Durdur ile kapatılır")
         return 0
     sid = _sid(args)
     save_settings({"steward": {"enabled": "on" if on else "off"}} if sid == "default"
                   else {"stewards": {sid: {"enabled": "on" if on else "off"}}})
+    if not on:
+        from . import web_steward
+        web_steward._mark_human_off(sid)
     _audit_cli(sid, "enable" if on else "disable")
     tag = "" if sid == "default" else f" [{sid}]"
     print(f"✓ değnekçi{tag} {'AÇIK' if on else 'KAPALI'} (panel çalışıyorsa bir sonraki tick'ten itibaren geçerli)")

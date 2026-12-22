@@ -5717,7 +5717,10 @@ def http_shutdown(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                 "done": bool(sd.get("done"))}
     raw = data.get("modes")
     only = [str(n).strip() for n in (data.get("only") or []) if str(n).strip()]
-    return shutdown_start(sid, modes=raw if isinstance(raw, dict) else None, only=only or None)
+    res = shutdown_start(sid, modes=raw if isinstance(raw, dict) else None, only=only or None)
+    if res.get("ok") and not only:
+        _mark_human_off(sid)
+    return res
 
 
 # ── kota bekçisi (TBD#116) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -5840,6 +5843,22 @@ def _quota_restore() -> None:
         pass
 
 
+def _mark_human_off(sid: str, off: bool = True) -> None:
+    """İnsan değnekçiyi KAPALI istedi (`steward off`, panel, `steward shutdown`): `state.human_off`. Kota bekçisi yalnız kendi
+    kapattığını açar; bu iz varsa `closed` listesindeki kimliği açmaz, listeden düşürür. CLI ayrı süreçtir: iz bellekte değil
+    durumda. Bekçi kimliği KENDİSİ kapatınca silinir (`off=False`). Fırlatmaz."""
+    try:
+        with sw.steward_lock(sid):
+            st = sw.load_state(sid)
+            if off:
+                st["human_off"] = time.time()
+            elif st.pop("human_off", None) is None:
+                return
+            sw.save_state(st, sid)
+    except Exception as e:
+        diag_log("steward_human_off_failed", sid=sid, off=off, error=repr(e))
+
+
 def _quota_skip_waiting(sid: str, v: sw.SessionView) -> None:
     """Sert kota kapatması onay/girdi kutusunda bekleyen oturumu atlar (kutu cevapsız kaybolmasın): yalnız kayıt."""
     sw.log_event("quota_stop_skipped_waiting", paths=sid, name=v.name, reason=v.waiting_for,
@@ -5878,6 +5897,7 @@ def _quota_stop(reason: str, hard: bool = False) -> None:
                 sw.log_event("quota_scoped", paths=sid, hard=hard, reason=reason)
                 continue
             shutdown_start(sid)
+            _mark_human_off(sid, off=False)
             with _QUOTA_LOCK:      # geri açma listesi: yalnız BİZİM kapattığımız (açıkken kapanan) kimlikler
                 if sid not in _QUOTA["closed"]:
                     _QUOTA["closed"].append(sid)
@@ -5918,10 +5938,15 @@ def _quota_reopen_check(d: Any, u: Any, now: Optional[float] = None) -> List[str
         gap_s = max(0.0, t - float(_QUOTA.get("closed_at") or 0))
     from ..settings import save_settings
     reopened: List[str] = []
+    dropped: List[str] = []
     for sid in closed:
         try:
             if steward_config(sid).enabled:
                 reopened.append(sid)        # zaten açık (elle açılmış): listeden düşer
+                continue
+            if sw.load_state(sid).get("human_off"):
+                dropped.append(sid)         # kota kapattıktan sonra insan da kapattı: açılmaz, listeden düşer
+                sw.log_event("quota_reopen_skipped", paths="default", sid=sid, reason="human_off")
                 continue
             save_settings({"steward": {"enabled": "on"}} if sid == "default" else {"stewards": {sid: {"enabled": "on"}}})
             reopened.append(sid)
@@ -5933,7 +5958,7 @@ def _quota_reopen_check(d: Any, u: Any, now: Optional[float] = None) -> List[str
         # D17 (2 Kas döngüsü): kapanışla açılış arası kısa; önbellek soğur, tek özet bildirimi (sid başına ayrı bildirim yok)
         notify_phone(f"Kota bekçisi: {len(reopened)} kimlik {int(gap_s // 60)} dk sonra yeniden açıldı (soğuk açılış, önbellek yeniden yazılır). Kapanış/açılış döngüsü olabilir: eşik/budget_pct'e bak.")
     with _QUOTA_LOCK:
-        _QUOTA["closed"] = [s for s in _QUOTA["closed"] if s not in reopened]
+        _QUOTA["closed"] = [s for s in _QUOTA["closed"] if s not in reopened + dropped]
         if not _QUOTA["closed"]:
             _QUOTA["closed_at"] = 0.0
     _quota_save()
@@ -6022,11 +6047,23 @@ def usage_tick(now: Optional[float] = None) -> None:
         diag_log("steward_usage_tick_failed", error=repr(e))
 
 
+def _quota_forget_closed() -> None:
+    """Kip kapandı: `closed` listesi ve seviye unutulur; haftalar sonra kip yeniden açılınca bayat listedeki kimlik (sahibin
+    kapalı tuttuğu) kendiliğinden AÇILMASIN. Dosyaya yalnız silinecek bir şey varsa yazılır."""
+    _quota_restore()
+    with _QUOTA_LOCK:
+        if not (_QUOTA.get("closed") or _QUOTA.get("closed_at") or _QUOTA.get("level")):
+            return
+        _QUOTA.update(closed=[], closed_at=0.0, level=0, stopped=False, ok_polls=0)
+    _quota_save()
+
+
 def quota_tick(now: Optional[float] = None) -> None:
     """Tick başına çağrılır (ucuz): mod kapalıysa hiçbir şey; açıksa aralıkta bir arka plan thread'inde kullanımı okur."""
     cfg = quota_config()
     if str(cfg.get("mode") or "off") not in ("manual", "auto"):
         _QUOTA["decision"] = None
+        _quota_forget_closed()
         return
     _quota_restore()
     now = now if now is not None else time.time()
@@ -8593,6 +8630,8 @@ def http_enable(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     on = bool(data.get("enabled"))
     save_settings({"steward": {"enabled": "on" if on else "off"}} if sid == "default"
                   else {"stewards": {sid: {"enabled": "on" if on else "off"}}})
+    if not on:
+        _mark_human_off(sid)
     sw.log_event("enable" if on else "disable", paths=sid, source="ui")
     return {"ok": True, "enabled": on}
 
