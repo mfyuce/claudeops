@@ -7,13 +7,22 @@ import os
 import re
 import subprocess
 from .textutil import collapse_ws
-from typing import Callable, Optional, Tuple
+from typing import Callable, Dict, Optional, Tuple
 
 WHERE_VALUES = ("", "ask", "local", "remote", "off")
 ASK_SOURCE = "reviewer-where"          # soruyu reviewer açtı; cevap `steward.answer_question` kancasında işlenir
 OPT_LOCAL, OPT_REMOTE, OPT_OFF = "Yerel kopya", "Uzak", "Vazgeç"
 OPTIONS = [OPT_LOCAL, OPT_REMOTE, OPT_OFF]
 GIT_TIMEOUT_SECONDS = 120
+# `git -C <yol>`u başka bir depoya yönlendiren değişkenler (`git rev-parse --local-env-vars` + GIT_NAMESPACE). Erişim
+# değişkenleri (GIT_SSH_COMMAND, GIT_ASKPASS, GIT_CONFIG_COUNT/PARAMETERS ...) KALIR.
+GIT_REDIRECT_ENV = ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR", "GIT_OBJECT_DIRECTORY",
+                    "GIT_ALTERNATE_OBJECT_DIRECTORIES", "GIT_NAMESPACE", "GIT_PREFIX", "GIT_IMPLICIT_WORK_TREE",
+                    "GIT_GRAFT_FILE", "GIT_SHALLOW_FILE", "GIT_REPLACE_REF_BASE", "GIT_NO_REPLACE_OBJECTS", "GIT_CONFIG")
+
+
+def git_env() -> Dict[str, str]:
+    return {k: v for k, v in os.environ.items() if k not in GIT_REDIRECT_ENV}
 
 # Yerel kopyanın aranacağı yerler (proje adının altında): sahip düzeni `~/work/projects/tmp/<ad>` ve `~/work/projects/<ad>`.
 DEFAULT_ROOTS = ("~/work/projects/tmp", "~/work/projects")
@@ -78,7 +87,7 @@ def prepare_copy(path: str, run: Optional[Callable] = None) -> Tuple[bool, str]:
 
     def git(*args: str) -> Tuple[int, str]:
         try:
-            r = run(["git", "-C", path, *args], capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS)
+            r = run(["git", "-C", path, *args], capture_output=True, text=True, timeout=GIT_TIMEOUT_SECONDS, env=git_env())
         except (OSError, subprocess.TimeoutExpired) as e:
             return 1, str(e)
         return int(r.returncode), ((r.stdout or "") + (r.stderr or "")).strip()

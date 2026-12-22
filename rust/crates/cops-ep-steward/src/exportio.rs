@@ -89,14 +89,19 @@ pub fn write_path(root: &str, fname: &str) -> WritePath {
 /// Hedef dosyanın metni (`open(target, encoding="utf-8").read()`, `FileNotFoundError` = `""`). Evrensel satır sonu çevrimi
 /// (`\r\n`, `\r` -> `\n`). Düz dosya olmayan hedef (dizin, FIFO, ...) ya da UTF-8 olmayan içerik `None` (Python istisna verir).
 pub fn read_target(target: &str) -> Option<String> {
+    Some(read_target_opt(target)?.unwrap_or_default())
+}
+
+/// [`read_target`], ama "dosya yok" (`Some(None)`) boş dosyadan ayrılır (`web_review._read_or_none`).
+pub fn read_target_opt(target: &str) -> Option<Option<String>> {
     match std::fs::metadata(target) {
-        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(String::new()),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(None),
         Err(_) => return None,
         Ok(m) if !m.is_file() => return None,
         Ok(_) => {}
     }
     let text = String::from_utf8(std::fs::read(target).ok()?).ok()?;
-    Some(text.replace("\r\n", "\n").replace('\r', "\n"))
+    Some(Some(text.replace("\r\n", "\n").replace('\r', "\n")))
 }
 
 /// Hazırlanmış (henüz yerine konmamış) hedef dosya: `_uniq_tmp(target)` + `write` + `os.replace` iki parçaya bölünmüş hâli.
@@ -107,15 +112,92 @@ pub struct Staged {
     done: bool,
 }
 
+/// [`Staged::commit_if_unchanged`] sonucu.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Replace {
+    Done,
+    /// `before` okunduktan sonra hedef değişti: dokunulmadı.
+    Changed,
+    /// Hedef okunamadı ya da `rename` başarısız.
+    Failed,
+}
+
 impl Staged {
-    /// `os.replace(tmp, target)`. Başarısızsa geçici dosya silinir.
-    pub fn commit(mut self) -> bool {
-        self.done = true;
-        let ok = std::fs::rename(&self.tmp, &self.target).is_ok();
-        if !ok {
-            let _ = std::fs::remove_file(&self.tmp);
+    /// `web_review._replace_if_unchanged`ın son adımı: hedef hâlâ `before` ise (`None` = yok) `os.replace(tmp, target)`.
+    /// Her sonuçta geçici dosya kalmaz.
+    pub fn commit_if_unchanged(mut self, before: Option<&str>) -> Replace {
+        match read_target_opt(&self.target.to_string_lossy()) {
+            None => return Replace::Failed, // `drop` geçici dosyayı siler
+            Some(now) if now.as_deref() != before => return Replace::Changed,
+            Some(_) => {}
         }
-        ok
+        if std::fs::rename(&self.tmp, &self.target).is_err() {
+            return Replace::Failed;
+        }
+        self.done = true;
+        Replace::Done
+    }
+}
+
+/// Hedef metni bu kadar kez yeniden kurulur; her seferinde değişmişse yazılmaz.
+pub const WRITE_ATTEMPTS: usize = 3;
+
+/// `(yeni metin ya da değişiklik yok, yazılan bulgu kimlikleri)`; `None` = belirsiz.
+pub type Built = Option<(Option<String>, Vec<String>)>;
+
+/// Bir hedefin hazırlanmış yazımı: okunan metin ve ondan kurulan geçici dosya.
+#[derive(Debug)]
+pub struct Prepared {
+    target: String,
+    before: Option<String>,
+    staged: Option<Staged>,
+    written: Vec<String>,
+}
+
+/// [`Prepared::commit`] sonucu.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Commit {
+    /// Yazıldı (ya da yazılacak yeni satır yok): yazılan bulgu kimlikleri.
+    Done(Vec<String>),
+    /// Hedef her denemede değişti: yazılmadı.
+    Conflict,
+    Failed,
+}
+
+/// Hedefi okur, `build` ile yeni metni kurar ve geçici dosyayı hazırlar (görünür değişiklik YOK).
+pub fn prepare(target: &str, build: &mut dyn FnMut(&str) -> Built) -> Option<Prepared> {
+    let before = read_target_opt(target)?;
+    let (new, written) = build(before.as_deref().unwrap_or_default())?;
+    let staged = match new {
+        Some(new) => Some(stage(target, &new)?),
+        None => None,
+    };
+    Some(Prepared {
+        target: target.to_string(),
+        before,
+        staged,
+        written,
+    })
+}
+
+impl Prepared {
+    /// Hedefi yerine koyar; arada değiştiyse (proje oturumu aynı dosyaya yazıyor olabilir) yeniden okuyup kurar.
+    pub fn commit(mut self, build: &mut dyn FnMut(&str) -> Built) -> Commit {
+        for attempt in 1..=WRITE_ATTEMPTS {
+            let Some(staged) = self.staged.take() else {
+                return Commit::Done(self.written);
+            };
+            match staged.commit_if_unchanged(self.before.as_deref()) {
+                Replace::Done => return Commit::Done(self.written),
+                Replace::Failed => return Commit::Failed,
+                Replace::Changed if attempt == WRITE_ATTEMPTS => break,
+                Replace::Changed => match prepare(&self.target, build) {
+                    Some(next) => self = next,
+                    None => return Commit::Failed,
+                },
+            }
+        }
+        Commit::Conflict
     }
 }
 
@@ -128,9 +210,15 @@ impl Drop for Staged {
     }
 }
 
-/// Geçici dosyayı hedefin yanında yazar (`open(tmp, "w")`: izinler `0666 & ~umask`, hedef değişmez). Hata `None`.
+/// Geçici dosyayı hedefin yanında yazar (hedef değişmez). Var olan hedefin izinleri (`& 0o777`) korunur; yeni dosyada
+/// `0666 & ~umask`. Hata `None`.
 pub fn stage(target: &str, text: &str) -> Option<Staged> {
     cops_state::paths::guard_write(Path::new(target));
+    let mode = match std::fs::metadata(target) {
+        Ok(m) => Some(m.mode() & 0o777),
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => None,
+        Err(_) => return None,
+    };
     let mut rnd = [0u8; 4];
     std::fs::File::open("/dev/urandom")
         .and_then(|mut f| f.read_exact(&mut rnd))
@@ -160,6 +248,10 @@ pub fn stage(target: &str, text: &str) -> Option<Staged> {
         target: PathBuf::from(target),
         done: false,
     };
+    if let Some(m) = mode {
+        f.set_permissions(std::os::unix::fs::PermissionsExt::from_mode(m))
+            .ok()?;
+    }
     f.write_all(text.as_bytes()).ok()?;
     f.flush().ok()?;
     Some(staged)

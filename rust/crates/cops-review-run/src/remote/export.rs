@@ -19,6 +19,14 @@ use cops_review_core::py;
 use cops_review_core::store::ReviewStore;
 use cops_state::json::{Json, Map};
 use std::collections::HashMap;
+use std::sync::{Arc, LazyLock, Mutex, PoisonError};
+
+/// Proje başına süreç içi dışa aktarım kilidi (Python `_EXPORT_LOCKS`; sıra: önce bu, sonra depo kilidi).
+fn export_lock(project: &str) -> Arc<Mutex<()>> {
+    static LOCKS: LazyLock<Mutex<HashMap<String, Arc<Mutex<()>>>>> = LazyLock::new(Mutex::default);
+    let mut map = LOCKS.lock().unwrap_or_else(PoisonError::into_inner);
+    map.entry(project.to_string()).or_default().clone()
+}
 
 /// `export_findings`in dayandığı `cfg` alanları (`cfg.sid` + `getattr(cfg, "lang", "tr")`).
 #[derive(Debug, Clone, PartialEq)]
@@ -109,6 +117,8 @@ impl RemoteOps {
             return Some(err_json("remote export needs a wired remote driver"));
         }
         let drv = RemoteReviewDriver::new(self.io().clone(), project, &host);
+        let gate = export_lock(project);
+        let _serial = gate.lock().unwrap_or_else(PoisonError::into_inner);
         let stamp = local_date(t);
         let sid = cfg.sid.as_str();
         let log = |event: &str, f: Vec<(&str, Json)>| {
@@ -221,7 +231,7 @@ impl RemoteOps {
                 ("skipped_sensitive", ids_json(&skipped_sensitive)),
             ]));
         }
-        let ids: Vec<String> = rows.iter().map(|r| py::str_or_empty(r.get("id"))).collect();
+        let mut ids: Vec<String> = rows.iter().map(|r| py::str_or_empty(r.get("id"))).collect();
         let n = ids.len();
         let msg = if cfg.lang != "en" {
             format!("Review bulguları {fname} dosyasına eklendi ({n} madde, 'Review bulguları' başlığı); sırası geldiğinde bak.")
@@ -229,10 +239,30 @@ impl RemoteOps {
             format!("Review findings were appended to {fname} ({n} items, 'Review bulguları' section); see it when convenient.")
         };
         let reviews = store.paths.reviews.to_string_lossy().into_owned();
+        let mut unreadable = false;
         let mut build = |text: &str| -> (Option<String>, Vec<String>) {
-            appended_export(text, &rows, &reviews, &stamp).unwrap_or((None, Vec::new()))
+            // yazımdan hemen önce durum yeniden okunur: arada reddedilen yazılmaz
+            let cur = store.lock().ok().and_then(|_l| store.load_findings().ok());
+            let Some(cur) = cur else {
+                unreadable = true;
+                return (None, Vec::new());
+            };
+            let live: Vec<Map> = rows
+                .iter()
+                .filter(|r| {
+                    cur.get(&py::str_or_empty(r.get("id")))
+                        .and_then(Json::as_object)
+                        .is_some_and(|rec| state_in(rec, states))
+                })
+                .cloned()
+                .collect();
+            ids = live.iter().map(|r| py::str_or_empty(r.get("id"))).collect();
+            appended_export(text, &live, &reviews, &stamp).unwrap_or((None, Vec::new()))
         };
         let res = drv.export_file(fname, &mut build, &msg);
+        if unreadable {
+            return None;
+        }
         if !res.get("ok").is_some_and(Json::truthy) {
             log(
                 "review_export_failed",
@@ -250,6 +280,14 @@ impl RemoteOps {
             let mut out = res.as_object().cloned().unwrap_or_default();
             out.insert("project".into(), project.into());
             return Some(Json::Object(out));
+        }
+        if ids.is_empty() {
+            return Some(obj(vec![
+                ("ok", false.into()),
+                ("error", "no findings to export".into()),
+                ("project", project.into()),
+                ("skipped_sensitive", ids_json(&skipped_sensitive)),
+            ]));
         }
         let written: Vec<String> = match res.get("written") {
             Some(Json::Array(a)) => a.iter().map(py::to_str).collect(),

@@ -119,6 +119,41 @@ class RemoteVerifyTest(_Flow):
         self.assertTrue(res["ok"], res)
         self.assertEqual([c[0] for c in io.calls], ["start", "send"])      # kapatılmadı
 
+    def test_stale_answer_from_before_send_is_not_a_new_verdict(self):
+        self.seed()
+        ids = [r["id"] for r in wr.verify_candidates(self.cfg, "a")]
+        old = "\n".join(f"{rv.VERDICT_MARK} {i} verified eski" for i in ids)
+        io = FakeIO(running={"a": False}, answer=lambda t: old)
+        io.last = old
+        rows, res = self.run_verify(io)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual({self.findings()[r["id"]]["state"] for r in rows}, {"new"})
+
+    def test_unreadable_baseline_sends_nothing(self):
+        self.seed()
+
+        class Unreadable(FakeIO):
+            def last_assistant(self, host, name):
+                return None
+
+        io = Unreadable(running={"a": False}, answer=answer_all("verified"))
+        rows, _res = self.run_verify(io)
+        self.assertEqual(io.calls, [])
+        self.assertEqual({self.findings()[r["id"]]["state"] for r in rows}, {"new"})
+
+    def test_new_session_without_transcript_still_gets_the_request(self):
+        self.seed()
+
+        class NoTranscriptYet(FakeIO):
+            def last_assistant(self, host, name):
+                return self.last or None        # ilk yanıta dek `supported: false`
+
+        io = NoTranscriptYet(answer=answer_all("verified"))
+        rows, res = self.run_verify(io)
+        self.assertTrue(res["ok"], res)
+        self.assertEqual([c[0] for c in io.calls], ["start", "send", "stop"])
+        self.assertEqual({self.findings()[r["id"]]["state"] for r in rows}, {"verified"})
+
     def test_process_verdicts_skips_remote_findings(self):
         self.seed()
         rows = wr.verify_candidates(self.cfg, "a")

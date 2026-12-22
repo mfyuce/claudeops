@@ -1,6 +1,8 @@
 //! `exportio` birim testleri (`docs/rs-ep-steward.md` §28): hedef yol kuralları, hedef metni okuma, iki aşamalı yazım. Hepsi
 //! geçici dizinde; gerçek Python karşılaştırması `tests/review_export.rs`.
-use cops_ep_steward::exportio::{read_target, stage, write_path, WritePath};
+use cops_ep_steward::exportio::{
+    prepare, read_target, stage, write_path, Built, Commit, Replace, WritePath,
+};
 use std::os::unix::fs::PermissionsExt;
 use std::path::Path;
 
@@ -117,14 +119,60 @@ fn staging_changes_nothing_until_commit() {
         "bırakılan hazırlık geçici dosya bıraktı"
     );
     let st = stage(&p, "yeni").unwrap();
-    assert!(st.commit());
+    assert_eq!(st.commit_if_unchanged(Some("eski")), Replace::Done);
     assert_eq!(std::fs::read_to_string(&p).unwrap(), "yeni");
     assert_eq!(names(&d), vec!["T.md"]);
-    // Python `os.replace`: izin hedefinki değil yeni dosyanın (0666 & ~umask), 0600 korunmaz
-    assert_ne!(
+    // var olan hedefin izni korunur
+    assert_eq!(
         std::fs::metadata(&p).unwrap().permissions().mode() & 0o777,
         0o600
     );
+    // okunduktan sonra değişen ya da o arada yaratılan hedefe dokunulmaz, geçici dosya kalmaz
+    for before in [Some("eski"), None] {
+        let st = stage(&p, "ezme").unwrap();
+        assert_eq!(st.commit_if_unchanged(before), Replace::Changed);
+        assert_eq!(std::fs::read_to_string(&p).unwrap(), "yeni");
+        assert_eq!(names(&d), vec!["T.md"]);
+    }
+}
+
+fn append_line(text: &str) -> Built {
+    Some((Some(format!("{text}bulgu\n")), vec!["f1".to_string()]))
+}
+
+#[test]
+fn commit_rebuilds_when_target_changed_meanwhile() {
+    let (_t, d) = dir();
+    let p = format!("{d}/TODO.md");
+    std::fs::write(&p, "a\n").unwrap();
+    let prepared = prepare(&p, &mut append_line).unwrap();
+    std::fs::write(&p, "a\nbaskasi\n").unwrap(); // proje oturumu araya yazdı
+    assert_eq!(
+        prepared.commit(&mut append_line),
+        Commit::Done(vec!["f1".to_string()])
+    );
+    assert_eq!(
+        std::fs::read_to_string(&p).unwrap(),
+        "a\nbaskasi\nbulgu\n"
+    );
+}
+
+#[test]
+fn commit_gives_up_when_target_keeps_changing() {
+    let (_t, d) = dir();
+    let p = format!("{d}/TODO.md");
+    std::fs::write(&p, "a\n").unwrap();
+    let mut n = 0;
+    let mut noisy = |text: &str| -> Built {
+        n += 1;
+        std::fs::write(&p, format!("yazan {n}\n")).unwrap();
+        append_line(text)
+    };
+    let prepared = prepare(&p, &mut noisy).unwrap();
+    assert_eq!(prepared.commit(&mut noisy), Commit::Conflict);
+    assert_eq!(n, 3);
+    assert_eq!(std::fs::read_to_string(&p).unwrap(), "yazan 3\n");
+    assert_eq!(std::fs::read_dir(&d).unwrap().count(), 1);
 }
 
 #[test]
