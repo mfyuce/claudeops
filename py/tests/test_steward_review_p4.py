@@ -441,6 +441,11 @@ class SmallFixesTest(_Tmp):
                     self.assertTrue(got[0].rstrip().endswith("Sahip cevabı güncellendi (d, değnekçi) [q1]: evet"))
                     self.assertEqual(got[1], "- [ ] (sahip cevabı q1, d) evet\n")
 
+    def test_decision_pending_heading_is_open(self):
+        for h, n in (("KARAR BEKLİYOR: sunucu seçimi", 1), ("KARAR GEREKLİ: sunucu", 1), ("KARAR: a", 0), ("KARAR GEREKÇESİ yazıldı", 0), ("sunucu ✅", 0)):
+            self.assertEqual(sw.count_open_tbd(f"## Açık\n### 5) {h}\n"), n, h)
+            self.assertEqual(len(tbd_questions.open_items(f"## #5 {h}\nÖneri: a\n")), n, h)
+
 
 if __name__ == "__main__":
     unittest.main()

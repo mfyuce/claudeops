@@ -2664,6 +2664,10 @@ _TBD_STATUS_OPEN_RE = re.compile(r"^\s*(?:[-*+]\s+)?\*\*\s*Durum\s*(?::\s*\*\*|\
 _TBD_HEAD_OPEN_RE = re.compile(r"^###?\s.*[—–]\s*AÇIK(?:\s*\([^()]*\))?\s*$")
 
 
+# "KARAR BEKLİYOR / GEREKLİ / GEREKTİREN" açık karardır, "KARAR: ..." kapalı
+_TBD_HEAD_CLOSED_RE = re.compile(r"KAPANDI|\bKARAR\b(?!\s+(?:BEKL|GEREK(?!Ç)))|✅")
+
+
 def count_open_tbd(text: str) -> int:
     """TOBEDECIDED.md'deki AÇIK karar sayısı: `## Açık` altındaki `### N)` başlıkları; üstü çizili (`~~`), KAPANDI/KARAR
     (kullanıcı kararı yazılmış) olanlar sayılmaz. Başlığıyla sayılmayan, kapalı işaretsiz `##`/`###` bölümü gövdesinde
@@ -2673,21 +2677,21 @@ def count_open_tbd(text: str) -> int:
     for ln in (text or "").splitlines():
         if ln.startswith("## "):
             in_open = ln.startswith("## Açık")
-            top_closed = closed = bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            top_closed = closed = bool("~~" in ln or _TBD_HEAD_CLOSED_RE.search(ln))
             counted = False
             # -prv'nin yeni biçimi (`## <tarih> TBD#N: ...`, `###` başlığı yok): güvenilir açık/kapalı işareti olmadığı için YALNIZ
             # başlıkta `AÇIK` sözcüğü varsa açık sayılır (kapalı kararı yanlışlıkla açık sayıp DONE'ı tutmasın)
             if (_TBD_HEAD_OPEN_RE.match(ln) and not closed and (in_open or not has_open_hdr)) or (
-                    re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)):
+                    re.search(r"TBD#\d", ln) and re.search(r"\bAÇIK\b", ln) and "~~" not in ln and not _TBD_HEAD_CLOSED_RE.search(ln)):
                 n += 1
                 counted = True
             continue
         if has_open_hdr and not in_open:
             continue
         if ln.startswith("### "):
-            closed = top_closed or bool("~~" in ln or re.search(r"KAPANDI|\bKARAR\b|✅", ln))
+            closed = top_closed or bool("~~" in ln or _TBD_HEAD_CLOSED_RE.search(ln))
             counted = False
-        if (re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not re.search(r"KAPANDI|\bKARAR\b|✅", ln)) or (
+        if (re.match(r"^###\s+\d+[).]", ln) and "~~" not in ln and not _TBD_HEAD_CLOSED_RE.search(ln)) or (
                 _TBD_HEAD_OPEN_RE.match(ln) and not closed):
             n += 1
             counted = True
