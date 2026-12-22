@@ -56,7 +56,7 @@ def run_case(case):
         d = P[name]
         if d.get("raise") == "fetch": raise RuntimeError("boom")
         return d.get("baseline")
-    def send(host, name, cli, prompt):
+    def send(host, name, cli, prompt, session=None):
         log["send"].append([host, name, cli, prompt])
         d = P[name]
         if d.get("raise") == "send": raise RuntimeError("sendboom")
