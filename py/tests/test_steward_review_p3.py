@@ -534,5 +534,56 @@ class AutoReviewVerifyTest(_Local):
             self.assertEqual(self.auto(), {"project": "ncs", "findings": ["f1"]})
 
 
+class IdentityRemoveDbTest(_Local):
+    """P3-11: silinen kimliğin DB satırları da gider; aynı adla yaratılan kimlik boş açılır."""
+
+    def setUp(self):
+        super().setUp()
+        self.db = store.Store(os.path.join(self.dir.name, "t.db"))
+        self.addCleanup(self.db.close)
+        for p in (mock.patch.dict(os.environ, {"CLAUDEOPS_STORE_BACKEND": "db"}),
+                  mock.patch("claudeops.paths.CLAUDEOPS_DIR", self.dir.name),
+                  mock.patch.object(store, "default_store", lambda: self.db)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def fill(self):
+        self.assertTrue(ws.http_identity_create({"target": "abc"})["ok"])
+        sw.add_question("", "eski soru", source="t", paths="abc")
+        sw.save_state({"ho_pending": {"x": 1.0}}, "abc")
+        sw.add_idea("eski fikir", paths="abc")
+        self.assertTrue(self.db.list_docs("steward/stewards/abc/"))
+        sw.save_state({"k": 1})                                                      # default kimlik: dokunulmaz
+        self.db.set_doc("steward/stewards/abc/state", {"ho_pending": {"x": 2.0}})    # ayna bayat: doğruluk DB'de
+
+    def check_recreated_empty(self, dest):
+        with open(os.path.join(dest, "state.json"), encoding="utf-8") as f:
+            self.assertEqual(json.load(f), {"ho_pending": {"x": 2.0}})               # veri taşınan dizinde duruyor
+        self.assertEqual(self.db.list_docs("steward/stewards/abc/"), [])
+        self.assertTrue(ws.http_identity_create({"target": "abc"})["ok"])
+        self.assertEqual((sw.load_questions("abc"), sw.load_ideas("abc"), sw.load_state("abc")), ([], [], {}))
+        self.assertEqual(sw.load_state(), {"k": 1})
+
+    def test_panel_remove(self):
+        self.fill()
+        held, real, lock = [], settings.save_settings, os.path.join(sw.STEWARD_DIR, ".ownership.lock")
+
+        def save(patch):
+            held.append(sw._HELD.held.get(lock, 0))
+            return real(patch)
+        with mock.patch.object(settings, "save_settings", save):
+            r = ws.http_identity_remove({"target": "abc"})
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(held, [1])                                               # ayar kaydı sahiplik kilidi İÇİNDE silinir
+        self.check_recreated_empty(r["dir"])
+
+    def test_cli_remove(self):
+        self.fill()
+        with mock.patch.object(cli, "_project_running", lambda n: False), mock.patch("builtins.print"):
+            self.assertEqual(cli.cmd_remove(types.SimpleNamespace(target_sid="abc")), 0)
+        removed = os.path.join(sw.STEWARD_DIR, "stewards", ".removed")
+        self.check_recreated_empty(os.path.join(removed, os.listdir(removed)[0]))
+
+
 if __name__ == "__main__":
     unittest.main()

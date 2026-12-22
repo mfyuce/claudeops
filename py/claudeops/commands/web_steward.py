@@ -9340,13 +9340,8 @@ def http_identity_remove(data: Dict[str, Any], sid: str = "default") -> Dict[str
         names = sorted(sw.load_projects(target))
         if names:
             return {"ok": False, "error": f"steward {target!r} still has projects: {', '.join(names[:8])}; transfer them first"}
-        root = sw.paths_for(target).root
-        dest = ""
-        if os.path.isdir(root):
-            dest = os.path.join(os.path.dirname(root), ".removed", f"{target}-{time.strftime('%Y%m%d_%H%M%S')}")
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.move(root, dest)
-    save_settings({"stewards": {target: None}})
+        dest = sw._retire_identity_dir(sw.paths_for(target).root)
+        save_settings({"stewards": {target: None}})      # kilit İÇİNDE (D11): arada ayarsız kimliğe proje talep edilemesin
     sw.log_event("remove", paths="default", target=target, source="ui")
     return {"ok": True, "removed": target, "dir": dest}
 
