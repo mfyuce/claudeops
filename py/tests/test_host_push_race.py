@@ -79,7 +79,7 @@ class PushDuringRestTest(unittest.TestCase):
 
     def test_rest_started_after_frame_still_overwrites(self):
         self.push()
-        with self._hosts(), mock.patch.object(wh, "fetch_remote_status", lambda h: _rest("newer")):
+        with self._hosts(), mock.patch.object(wh, "fetch_remote_status", lambda h, **_k: _rest("newer")):
             wh.probe_host(NAME)
         self.assertEqual(self._names(), ["newer"])
 
