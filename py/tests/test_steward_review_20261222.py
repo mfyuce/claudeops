@@ -89,5 +89,19 @@ class SharedTbdFileStillClosesTest(_Tmp):
         self.assertEqual([(q.project, q.source) for q in sw.open_questions()], [("a", "tbd-file:Q2")])
 
 
+class NtfyBodyMaskTest(unittest.TestCase):
+    """S1: ntfy.sh'e giden gövdede anahtar/token kalıbı ham gitmez."""
+
+    def test_secrets_masked_in_request_body(self):
+        sent = []
+        key, dsn = "sk-" + "a1B2" * 6, "postgres://u:Gizli%123@db/x"
+        with mock.patch.object(ws.threading, "Thread", lambda target, **k: mock.Mock(start=target)), \
+                mock.patch.object(ws.urllib.request, "urlopen", lambda req, timeout=0: sent.append(req.data.decode()) or mock.MagicMock()):
+            self.assertTrue(ws.notify_phone(f"[p] {key} ve {dsn} ile mi?\n→ panel: q20261222_1", topic="t"))
+        self.assertNotIn(key, sent[0])
+        self.assertNotIn("Gizli", sent[0])
+        self.assertTrue(sent[0].endswith("→ panel: q20261222_1"))
+
+
 if __name__ == "__main__":
     unittest.main()
