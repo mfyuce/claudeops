@@ -10,6 +10,7 @@ import json
 import os
 import threading
 import time
+import urllib.parse
 from concurrent.futures import ThreadPoolExecutor
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
@@ -114,7 +115,7 @@ def probe_url(url: str, token: str, timeout: float = PROBE_TIMEOUT_SECONDS) -> T
     """Adrese hafif bir yoklama; (süre sn | None, hata). Önce küçük `/api/session/facts?names=` (eski host 404 verir), olmazsa `/api/status`."""
     from .commands import web_hosts as wh
     t0 = time.monotonic()
-    status, parsed, err = wh._http_json("GET", f"{url}/api/session/facts?names=&token={token}", None, timeout, dedup=False)
+    status, parsed, err = wh._http_json("GET", f"{url}/api/session/facts?names=&token={urllib.parse.quote(token, safe='')}", None, timeout, dedup=False)
     if err is None and parsed is not None and "sessions" in parsed:
         return time.monotonic() - t0, ""
     if err is None and status == 404:         # eski host: facts yok
@@ -133,7 +134,7 @@ def candidates(host_record: Dict[str, Any]) -> List[str]:
     out: List[str] = [base] if base else []
     for u in host_record.get("extra_urls") or []:
         u = str(u).rstrip("/")
-        if u and u not in out and wh._candidate_allowed(base, u):
+        if u and u not in out and wh._candidate_allowed(base, u, host_record.get("extra_urls") or []):
             out.append(u)
     return out[:MAX_URLS]
 
@@ -223,7 +224,7 @@ def choose_for(host_record: Dict[str, Any], now: Optional[float] = None,
         return None
     from .commands import web_hosts as wh
     urls = ent.get("urls") or {}
-    cand = {u: score_of(r)["score"] for u, r in urls.items() if u != base and healthy(r, now) and wh._candidate_allowed(base, u)}
+    cand = {u: score_of(r)["score"] for u, r in urls.items() if u != base and healthy(r, now) and wh._candidate_allowed(base, u, host_record.get("extra_urls") or [])}
     if not cand:
         return None
     best = min(cand, key=lambda u: cand[u])

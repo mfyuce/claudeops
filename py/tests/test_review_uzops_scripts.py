@@ -41,6 +41,20 @@ class Scripts(unittest.TestCase):
     def test_resume_hook_connect_failure_dead(self):
         self.assertIn("SUDO", self._resume("printf 000; exit 6"))
 
+    def test_resume_hook_only_passes_https_host_to_curl(self):
+        """Betik root çalışır, tunnel_url.txt kullanıcı yazılabilir: `-K...` curl'e seçenek olarak gitmemeli."""
+        import re
+        src = open(os.path.join(DATA, "tunnel-resume-check.sh")).read()
+        self.assertIn("'^https://[A-Za-z0-9.-]+/?$'", src)
+        body = src[src.index('URL="$(cat'):src.index('CODE="$(curl')]
+        for bad in ("-K/home/u/x", "--config x", "file:///etc/passwd", "http://x", "https://a b", "https://-K"):
+            r = subprocess.run(["bash", "-c", 'URL=%s\n%s\nprintf "%%s" "$URL"' % (repr(bad), body.split("\n", 1)[1])],
+                               capture_output=True, text=True)
+            self.assertEqual(r.stdout, "", bad)
+        r = subprocess.run(["bash", "-c", 'URL=https://a-b.trycloudflare.com\n%s\nprintf "%%s" "$URL"' % body.split("\n", 1)[1]],
+                           capture_output=True, text=True)
+        self.assertEqual(r.stdout, "https://a-b.trycloudflare.com")
+
     def test_run_tunnel_state_dir_honours_claudeops_dir(self):
         src = open(os.path.join(DATA, "run-tunnel.sh")).read()
         self.assertIn('STATE_DIR="${CLAUDEOPS_DIR:-$HOME/.claude/claudeops}"', src)

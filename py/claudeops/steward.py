@@ -396,7 +396,7 @@ class Config:
     advance_findings: bool = False     # İLERLETME değnekçisi: sahibin onayladığı (`exported`) review bulgularını KENDİ projelerinin çalışan oturumuna direktifle iletir (steward_advance.py)
     review_auto_verify: bool = False   # reviewer: `new` bulguları projenin çalışan oturumuna KENDİLİĞİNDEN doğrulatır (tick başına en çok 1 proje; oturum meşgulse bekler)
     review_verify_provider: str = ""   # self doğrulayıcı sağlayıcısı: "" = claude (abonelik `claude -p`, Sonnet) | codex | evren | agy (hepsi salt okunur)
-    review_verify_model: str = ""      # doğrulayıcı modeli; "" = sağlayıcı varsayılanı (claude Sonnet 5.5; codex/evren/agy: `review_<mod>_models` listesinin ilki)
+    review_verify_model: str = ""      # doğrulayıcı modeli; "" = sağlayıcı varsayılanı (claude: en yeni Sonnet; codex/evren/agy: `review_<mod>_models` listesinin ilki)
     review_verify_mode: str = "session"   # reviewer doğrulaması (TBD#137 a): session = projenin ana oturumuna direktif | self = reviewer'ın KENDİ salt-okunur `claude -p` Sonnet süreci (ana oturum uyanmaz)
     review_before_tbd_dir: str = ""    # reviewer: `unclear`/`refuted` bulguları bu klasöre `BEFORETBD-<tarih>.md` olarak yazar (özel repo klasörü; "" = KAPALI; commit/push otomatik DEĞİL)
     review_store_commit: bool = False  # reviewer: `review_store_dir` altındaki YENİ reviews/ dosyaları günde bir -prv depoya (yalnız reviews/ yolu, gizli değer taramalı) commit+push (TBD#118 ek; varsayılan KAPALI)
@@ -3026,7 +3026,7 @@ def build_tour_prompt(items: List[Dict[str, Any]], lang: str = "tr", open_qs: Op
 
 MODEL_RULE_TR = (
     "\n## Model kuralı (sahibin KALICI kararı, 2026-10-20; 2026-12-05: işe göre model ve effort; pazarlık yok)\n"
-    "- Proje ANA oturumu İŞE GÖRE: makale/kitap = Opus 5.5 + medium; yazılım = Sonnet 5.5 + medium. Projenin kayıtlı model/effort'u aynen kullanılır; "
+    "- Proje ANA oturumu İŞE GÖRE: makale/kitap = en yeni Opus + medium; yazılım = en yeni Sonnet + medium. Projenin kayıtlı model/effort'u aynen kullanılır; "
     "boşsa Ayarlar'daki claude varsayılanı + medium. `steward_directive`/`steward_restart` ile model/effort verirken kaydı keyfî ezme; ana oturumu Fable YAPMA.\n"
     "- Ağır iş İŞE GÖRE ALT AJANDA, modeli direktife AÇIK yaz: araştırma/doğrulama/çekme = Sonnet; ilk taslak (bölüm, nesir, analiz) = Opus high "
     "(mekanik kısım: tablo, kaynakça, özet = Opus medium); Fable YALNIZ bitmiş işin son cilası/denetimi (tek geçiş, bir kez okuma).\n"
@@ -3061,7 +3061,7 @@ MODEL_RULE_TR = (
 )
 MODEL_RULE_EN = (
     "\n## Model rule (owner's PERMANENT decision, 2026-10-20; 2026-12-05: model and effort by task; not negotiable)\n"
-    "- A project's MAIN session follows the task: paper/book = Opus 5.5 + medium; software = Sonnet 5.5 + medium. The project's registered model/effort is used "
+    "- A project's MAIN session follows the task: paper/book = newest Opus + medium; software = newest Sonnet + medium. The project's registered model/effort is used "
     "as is; when blank, the claude default model in Settings + medium. Do not arbitrarily override the record via `steward_directive`/`steward_restart`; never make the main session Fable.\n"
     "- Heavy work goes to a SUB-AGENT chosen by task, with the model written EXPLICITLY in the directive: research/verification/fetching = Sonnet; "
     "first draft (chapter, prose, analysis) = Opus high (mechanical parts: tables, references, summaries = Opus medium); Fable ONLY for the final "
@@ -4440,7 +4440,7 @@ GENERIC_RULE_TR = (
     "GEREKTİRMEYEN EN ÖNEMLİ tek işi seç ve `steward_directive` ile ver; liste boşsa kartın sıradaki adımına bak.\n"
     "- `karar gerekir` listesindeki maddeleri ATLA: her biri için (zaten açık değilse) `steward_ask_user` ile seçenekli soru aç. "
     "Önerilen bir varsayılan olsa bile onu KENDİN UYGULAMA, projeye de \"varsayılanı uygula\" deme; cevap gelince motor iletir.\n"
-    "- Model: ana oturum HEP `claude-sonnet-5-5` + `medium`; model/effort alanını boş bırakırsan zaten budur. Opus/Fable ya da "
+    "- Model: ana oturum HEP en yeni Sonnet (`sonnet` takma adı) + `medium`; model/effort alanını boş bırakırsan zaten budur. Opus/Fable ya da "
     "high/xhigh/max effort'a çeken directive/restart/set_project çağrısı sahibin onayı yoksa REDDEDİLİR (`upper_model_needs_approval`) "
     "ve motor sahibe onay sorusu açar; reddi tekrarlama, aynı işi model vermeden Sonnet medium ile sürdür. Onay gelince (soru "
     "cevaplanınca) aynı model/effort ile yeniden deneyebilirsin.\n"
@@ -4456,7 +4456,7 @@ GENERIC_RULE_EN = (
     "important task that does NOT need the owner's answer and send it with `steward_directive`; if the list is empty use the card's next step.\n"
     "- SKIP the items under `needs a decision`: for each one (unless already open) open a question with options via `steward_ask_user`. "
     "Even if a default is suggested, NEVER apply it yourself and never tell the project to apply it; the engine delivers the answer.\n"
-    "- Model: the main session is ALWAYS `claude-sonnet-5-5` + `medium`; leaving model/effort empty gives exactly that. A "
+    "- Model: the main session is ALWAYS the newest Sonnet (the `sonnet` alias) + `medium`; leaving model/effort empty gives exactly that. A "
     "directive/restart/set_project that raises it to Opus/Fable or high/xhigh/max effort is REFUSED without the owner's approval "
     "(`upper_model_needs_approval`) and the engine opens an approval question; do not retry the refusal, continue the same work on "
     "Sonnet medium without a model. Once the question is answered with approval you may retry with that model/effort.\n"

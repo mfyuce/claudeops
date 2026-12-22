@@ -380,3 +380,17 @@ fn batched_capture_and_client_counts_match_per_session_calls() {
     }
     assert!(!counts.contains_key("yok"));
 }
+
+/// 22 Ara (buweb): pane copy-mode'dayken Enter modun kendi bağına gidip kayboluyordu; metin (paste-buffer) uygulamaya
+/// ulaşıyor, uç yine Ok dönüyordu. `send_text` modu önce kapatır.
+#[test]
+fn send_text_enter_is_not_swallowed_by_copy_mode() {
+    let s = Server::new();
+    let t = &s.tmux;
+    let out = sink(&s, "cm");
+    s.raw(&["copy-mode", "-t", "=cm:"]);
+    assert_eq!(s.raw(&["display", "-p", "-t", "=cm:", "#{pane_in_mode}"]).trim(), "1");
+    t.send_text("cm", "merhaba", NOW, MaskGuard::UserTyped).unwrap();
+    assert_eq!(read_at_least(&out, 8), b"merhaba\r");
+    assert_eq!(s.raw(&["display", "-p", "-t", "=cm:", "#{pane_in_mode}"]).trim(), "0");
+}

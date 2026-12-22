@@ -23,6 +23,7 @@ class _Home(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.root = Path(d.name)
         self.cwd = str(self.root / "proje")
+        os.mkdir(self.cwd)
         self.projects = self.root / "projects"
         self.sessions = self.root / "sessions"
         self.proj = self.projects / cp._encode_cwd(self.cwd)

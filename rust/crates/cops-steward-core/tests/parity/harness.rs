@@ -243,7 +243,8 @@ fn replay(function: &str, all: Vec<Case>, call: impl Fn(&Case) -> Value) {
 }
 
 fn clip(s: &str) -> String {
-    s.chars().take(1500).collect()
+    let n = std::env::var("COPS_PARITY_CLIP").ok().and_then(|v| v.parse().ok()).unwrap_or(1500);
+    s.chars().take(n).collect()
 }
 
 /// `parity!(python_adı, test_adı, |c| ifade)`: vektörleri oynatan bir `#[test]` tanımlar; ifade serileştirilebilir döner.

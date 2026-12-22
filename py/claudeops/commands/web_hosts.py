@@ -35,7 +35,7 @@ import threading
 import time
 import urllib.parse
 from collections import OrderedDict
-from typing import Any, Callable, Collection, Dict, List, Optional, Tuple
+from typing import Any, Callable, Collection, Dict, List, Optional, Sequence, Tuple
 
 from websockets.sync.client import connect as ws_connect
 
@@ -235,6 +235,14 @@ def _split_url(url: str) -> Tuple[Any, str]:
     return parsed, path
 
 
+def _err_text(e: BaseException) -> str:
+    """Hata metni panele, günlüğe ve yoklama deposuna gider; `InvalidURL`/`ValueError` metni istek yolunu (yani token'ı)
+    aynen taşır, o yüzden yalnız ağ ve protokol hatalarının metni geçer."""
+    if isinstance(e, OSError) or (isinstance(e, http.client.HTTPException) and not isinstance(e, http.client.InvalidURL)):
+        return str(e)
+    return "invalid address or token"
+
+
 def _pool_key(parsed: Any) -> str:
     port = parsed.port or (443 if parsed.scheme == "https" else 80)
     return f"{parsed.scheme}://{parsed.hostname}:{port}"
@@ -428,6 +436,16 @@ def _signed_headers(url: str, method: str, body: Optional[bytes]) -> Dict[str, s
     return authz.outbound_headers(name, method, parts.path, body)
 
 
+def _dedup_key(url: str) -> str:
+    """Dedup/son-başarı anahtarı: imzalı (çok kullanıcılı) modda kimliğe göre ayrılır; yoksa A'nın imzayla aldığı yanıt B'ye servis edilirdi."""
+    from .. import authz
+    if authz.has_outbound_signer():
+        p = authz.current_principal()
+        if p is not None:
+            return f"{url}\x00{p.uid}"
+    return url
+
+
 def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedup: bool = False) -> Tuple[int, Optional[dict], Optional[str]]:
     """Küçük stdlib-only HTTP+JSON yardımcısı — hiçbir zaman raise ETMEZ, her
     hata (status, None, kısa okunur mesaj) olarak döner; çağıranın exception
@@ -470,15 +488,16 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
     `_dedup_last_good` üstündeki not, çağıran/frontend bir tick'in atlandığını
     hiç fark etmemeli. Hiç önceki başarı yoksa (host'a eklendiği ANDA
     eşzamanlı ilk iki istek gibi) yine de busy hatası döner."""
+    dk = _dedup_key(url) if dedup else url
     if dedup:
         with _inflight_lock:
-            started = _inflight_starts.get(url)
+            started = _inflight_starts.get(dk)
             if started is not None and (time.monotonic() - started) < _INFLIGHT_MAX_SECONDS:
-                cached = _dedup_last_good.get(url)
+                cached = _dedup_last_good.get(dk)
                 if cached is not None:
                     return cached[0], cached[1], None
                 return 0, None, "busy: an earlier request to this same endpoint is still in flight"
-            _inflight_starts[url] = time.monotonic()
+            _inflight_starts[dk] = time.monotonic()
     try:
         url_parts, path = _split_url(url)
         key = _pool_key(url_parts)
@@ -504,9 +523,9 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
                 # FED-02: istek karşıya ULAŞMIŞ olabilir (sent) ve yöntem yan etkili (POST...) ise tekrar deneme —
                 # aksiyon iki kez uygulanabilir. Okuma yöntemleri ve gönderim aşamasında patlayan istekler güvenle retry'lanır.
                 if from_pool and (not sent or method.upper() in ("GET", "HEAD")):
-                    last_err = str(e)
+                    last_err = _err_text(e)
                     continue
-                return 0, None, str(e)
+                return 0, None, _err_text(e)
             _pool_checkin(key, conn, reusable=True)
             try:
                 parsed = json.loads(raw)
@@ -516,13 +535,15 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
                 return status, None, "bad response (not an object)"
             if dedup:
                 with _inflight_lock:
-                    _remember_good(url, status, parsed)
+                    _remember_good(dk, status, parsed)
             return status, parsed, None
         return 0, None, last_err
+    except Exception as e:      # bozuk adres/token: çağıranlara asla fırlatılmaz
+        return 0, None, _err_text(e)
     finally:
         if dedup:
             with _inflight_lock:
-                _inflight_starts.pop(url, None)
+                _inflight_starts.pop(dk, None)
 
 
 # Frontend'in `CliOptions` tipi (api/types.ts) bu 4 alanın HER cli girdisinde
@@ -621,7 +642,7 @@ def _finalize_remote_result(host_name: str, result: Dict[str, Any]) -> Dict[str,
 def _fetch_status_from(base_url: str, token: str, timeout: float, dedup: bool = True) -> Tuple[Optional[dict], Optional[str]]:
     """Tek bir aday URL'e `/api/status` denemesi — `fetch_remote_status`/
     `_try_fallback_urls` arasında paylaşılan tek istek mantığı."""
-    url = f"{base_url}/api/status?token={token}"
+    url = f"{base_url}/api/status?token={urllib.parse.quote(token, safe='')}"
     status, parsed, err = _http_json("GET", url, None, timeout, dedup=dedup)
     if err is not None or parsed is None:
         return None, err or f"http {status}"
@@ -638,7 +659,7 @@ def _fetch_status_from(base_url: str, token: str, timeout: float, dedup: bool = 
     return {**parsed, "ok": True}, None
 
 
-def fetch_remote_status(host_record: Dict[str, str]) -> Dict[str, Any]:
+def fetch_remote_status(host_record: Dict[str, str], dedup: bool = True) -> Dict[str, Any]:
     """Bir host'un `/api/status`'unu çek. Başarı/hata HER İKİ durumda da aynı
     anahtar setiyle döner (sadece `ok`/`error` farklılaşır) — çağıran
     (`merge_status`/poller) iki dalı ayrım yapmadan aynı şekilde işleyebilir.
@@ -647,7 +668,7 @@ def fetch_remote_status(host_record: Dict[str, str]) -> Dict[str, Any]:
     fonksiyon her 3sn'lik tick'te çağrıldığı için sağlıklı yoldaki maliyeti
     ASLA artırmamalı."""
     name = host_record["name"]
-    parsed, err = _fetch_status_from(host_record["base_url"], host_record["token"], STATUS_TIMEOUT_SECONDS)
+    parsed, err = _fetch_status_from(host_record["base_url"], host_record["token"], STATUS_TIMEOUT_SECONDS, dedup=dedup)
     if err is not None:
         return {"ok": False, "error": err, **_EMPTY_REMOTE}
     return _finalize_remote_result(name, parsed)
@@ -679,10 +700,12 @@ def _is_private_lan_http(url: str) -> bool:
     return any(ip in ipaddress.ip_network(n) for n in ("10.0.0.0/8", "172.16.0.0/12", "192.168.0.0/16", "fc00::/7"))
 
 
-def _candidate_allowed(base_url: str, candidate: str) -> bool:
+def _candidate_allowed(base_url: str, candidate: str, extras: Sequence[str] = ()) -> bool:
     """TBD#53 (b): kayıtlı `base_url` https:// ise http:// aday token'ı şifresiz göndereceği için DENENMEZ. İSTİSNA
-    (19 Kas, sahip isteği: ulak_31 LAN'dan hızlı erişim): aday özel-ağ IP literali ise (`_is_private_lan_http`) izinli."""
-    if base_url.lower().startswith("https://") and not candidate.lower().startswith("https://"):
+    (19 Kas, sahip isteği: ulak_31 LAN'dan hızlı erişim): aday özel-ağ IP literali ise (`_is_private_lan_http`) izinli.
+    Kural `extra_urls`'teki https adresine de bakar: `base_url` LAN adresine geçince https adresi oraya taşınır."""
+    secure = any(str(u).lower().startswith("https://") for u in (base_url, *extras))
+    if secure and not candidate.lower().startswith("https://"):
         return _is_private_lan_http(candidate) or hosts_mod._is_reach_loopback(candidate)   # reach dinleyicisi: loopback, menzil kendisi şifreler
     return True
 
@@ -731,7 +754,7 @@ def _try_fallback_urls(host_record: Dict[str, Any]) -> Optional[Dict[str, Any]]:
     name = host_record["name"]
     token = host_record["token"]
     for candidate in extras:
-        if not _candidate_allowed(host_record.get("base_url", ""), candidate):
+        if not _candidate_allowed(host_record.get("base_url", ""), candidate, extras):
             diag_log("host_fallback_http_skipped", name=name, candidate=candidate)
             continue
         parsed, err = _fetch_status_from(candidate, token, FALLBACK_TIMEOUT_SECONDS)
@@ -838,33 +861,40 @@ def _record_poll_result(name: str, result: Dict[str, Any], *, pushed: bool = Fal
         _cache[name] = _apply_stale_while_error(prev_good, result)
 
 
+def _poll_host(h: Dict[str, Any]) -> None:
+    _apply_probe_choice(h)      # en hızlı SAĞLIKLI adres: `host_probe` deposundan okunur (ağa gitmez)
+    # Tier "rest" değilse VE canlı bir push-consumer varsa/başlatılabildiyse
+    # bu tick REST'e HİÇ gitmiyor (asıl kazanç) — consumer'ın kendisi her
+    # mesajda `_record_poll_result`'ı zaten çağırıyor. Consumer yoksa/
+    # başlatılamadıysa (ya da tier zaten "rest") bugünkü gibi REST fetch —
+    # bir push tier'in bozulması SESSİZCE REST'e düşer, asla "gitti" gibi
+    # görünmez (bkz. _ensure_status_consumer'ın kendi docstring'i).
+    if _ensure_status_consumer(h):
+        return
+    mark = _push_mark(h["name"])
+    result = fetch_remote_status(h)
+    if not result["ok"] and h.get("extra_urls"):
+        # Sağlıklı host bu bloğa hiç girmiyor (result["ok"] zaten True) --
+        # tam CONSECUTIVE_FAILURES_BEFORE_ERROR eşiğini geçerken (yuhem-tarzı
+        # kısa blip'lerde ASLA, ilk kez "gerçek" arıza sayılan tick'te) bir
+        # kez dene, sonra host gerçekten sürdürülen bir arızadaysa her 3sn'de
+        # bir TÜM extra_urls'i yoklamak yerine ~20 tick'te (~60sn) bir.
+        streak_next = _fail_streak.get(h["name"], 0) + 1
+        if streak_next == CONSECUTIVE_FAILURES_BEFORE_ERROR or streak_next % 20 == 0:
+            fallback = _try_fallback_urls(h)
+            if fallback is not None:
+                result = fallback
+    _record_poll_result(h["name"], result, since=mark)
+
+
 def _poll_once() -> None:
     current = hosts_mod.load_hosts()
     current_names = {h["name"] for h in current}
     for h in current:
-        _apply_probe_choice(h)      # en hızlı SAĞLIKLI adres: `host_probe` deposundan okunur (ağa gitmez)
-        # Tier "rest" değilse VE canlı bir push-consumer varsa/başlatılabildiyse
-        # bu tick REST'e HİÇ gitmiyor (asıl kazanç) — consumer'ın kendisi her
-        # mesajda `_record_poll_result`'ı zaten çağırıyor. Consumer yoksa/
-        # başlatılamadıysa (ya da tier zaten "rest") bugünkü gibi REST fetch —
-        # bir push tier'in bozulması SESSİZCE REST'e düşer, asla "gitti" gibi
-        # görünmez (bkz. _ensure_status_consumer'ın kendi docstring'i).
-        if _ensure_status_consumer(h):
-            continue
-        mark = _push_mark(h["name"])
-        result = fetch_remote_status(h)
-        if not result["ok"] and h.get("extra_urls"):
-            # Sağlıklı host bu bloğa hiç girmiyor (result["ok"] zaten True) --
-            # tam CONSECUTIVE_FAILURES_BEFORE_ERROR eşiğini geçerken (yuhem-tarzı
-            # kısa blip'lerde ASLA, ilk kez "gerçek" arıza sayılan tick'te) bir
-            # kez dene, sonra host gerçekten sürdürülen bir arızadaysa her 3sn'de
-            # bir TÜM extra_urls'i yoklamak yerine ~20 tick'te (~60sn) bir.
-            streak_next = _fail_streak.get(h["name"], 0) + 1
-            if streak_next == CONSECUTIVE_FAILURES_BEFORE_ERROR or streak_next % 20 == 0:
-                fallback = _try_fallback_urls(h)
-                if fallback is not None:
-                    result = fallback
-        _record_poll_result(h["name"], result, since=mark)
+        try:
+            _poll_host(h)
+        except Exception as e:      # bir host'un hatası turu kesmesin
+            _record_poll_result(h["name"], {"ok": False, "error": _err_text(e), **_EMPTY_REMOTE})
     # Silinmiş host'ları cache'ten temizle (merge_status zaten load_hosts()'a
     # göre iterate ediyor, bu sadece belleğin büyümemesi için).
     with _cache_lock:
@@ -981,7 +1011,7 @@ def probe_host(name: str, now: Optional[float] = None) -> Optional[bool]:
         if rec is None:
             return None
         mark = _push_mark(name)
-        result = fetch_remote_status(rec)
+        result = fetch_remote_status(rec, dedup=False)
         _record_poll_result(name, result, since=mark)
         return bool(result.get("ok"))
     except Exception:
@@ -1061,7 +1091,7 @@ def test_now(name: str) -> Optional[Dict[str, Any]]:
     if host_record is None:
         return None
     mark = _push_mark(name)
-    result = fetch_remote_status(host_record)
+    result = fetch_remote_status(host_record, dedup=False)
     _record_poll_result(name, result, since=mark)
     # Hysteresis'i BYPASS eden taze bir probe — paylaşılan tier state'i
     # besler (arka plan prober'ıyla AYNI ilke `ok`/`error` için zaten
@@ -1156,7 +1186,7 @@ def proxy_action(path: str, host_name: str, body: Dict[str, Any],
                 "code": "insecure_host"}, 200
     outgoing = dict(body)
     outgoing["host"] = LOCAL_HOST_NAME
-    url = f"{host['base_url']}{path}?token={host['token']}"
+    url = f"{host['base_url']}{path}?token={urllib.parse.quote(host['token'], safe='')}"
     status, parsed, err = _http_json("POST", url, outgoing, ACTION_TIMEOUT_SECONDS if timeout is None else timeout)
     ref = _refused(host_name, err)
     if ref is not None:
@@ -1221,12 +1251,14 @@ def _http_raw(url: str, timeout: float, dedup: bool = False) -> Tuple[int, Optio
             except (OSError, http.client.HTTPException) as e:
                 _pool_checkin(key, conn, reusable=False)
                 if from_pool:
-                    last_err = str(e)
+                    last_err = _err_text(e)
                     continue
-                return 0, None, None, str(e)
+                return 0, None, None, _err_text(e)
             _pool_checkin(key, conn, reusable=True)
             return status, body, headers, None
         return 0, None, None, last_err
+    except Exception as e:      # bozuk adres/token: çağıranlara asla fırlatılmaz
+        return 0, None, None, _err_text(e)
     finally:
         if dedup:
             with _inflight_lock:
@@ -1336,8 +1368,8 @@ def proxy_post_raw(path: str, host_name: str, query: Dict[str, str], body_stream
         resp = conn.getresponse()
         status = resp.status
         raw = resp.read()
-    except (OSError, http.client.HTTPException) as e:
-        return {"ok": False, "error": f"{host_name} unreachable: {e}", "code": "host_unreachable"}, 200
+    except Exception as e:
+        return {"ok": False, "error": f"{host_name} unreachable: {_err_text(e)}", "code": "host_unreachable"}, 200
     finally:
         conn.close()
     try:

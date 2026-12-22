@@ -40,6 +40,15 @@ def _sonnet_version(model_id: str) -> Tuple[int, ...]:
     return tuple(int(p) for p in m.group(2).split("-")) if m else ()
 
 
+# Opus pinleri de aynı biçimde tazelenir (22 Ara: sahip "ana oturum her zaman EN YENİ"; opus-5-5 donuk kalıyordu).
+_OPUS_PIN_RE = re.compile(r"^(claude-opus-)(\d{1,2}(?:-\d{1,2})?)(\[[^\]]*\])?$")
+
+
+def _opus_version(model_id: str) -> Tuple[int, ...]:
+    m = _OPUS_PIN_RE.match(model_id)
+    return tuple(int(p) for p in m.group(2).split("-")) if m else ()
+
+
 # `/usage`'ın çıktısını `parse_usage_text()`'in ayrıştırdığı desen — o metodun
 # kendi docstring'ine bkz. gerçek örnek metin için.
 _USAGE_HEADER_RE = re.compile(r"^(Current (?:session|week(?:\s*\([^)]+\))?))$")
@@ -1292,23 +1301,22 @@ class ClaudeProvider(CliProvider):
         return MODEL_CHOICES
 
     def refresh_stored_model(self, stored: str) -> str:
-        """Sabitlenmiş (pinned) bir sonnet id'sini `model_choices()`'taki EN
-        YENİ sonnet'e taşır (TODO.md 2026-10-08: "restartlar da sonet 5.5
-        gelmiyor"; `models.tsv`'nin yazıcısı yok, `claude-sonnet-5` sonsuza dek
-        donuk kalıyordu). Faz-1'in canlı `/model sonnet` takma adıyla AYNI
-        felsefe, ama restart'ta literal id gerektiği için çözümü burada yapıyoruz.
-        Dokunulmaz: opus/fable/haiku pinleri, `sonnet` gibi takma adlar (zaten
-        hep taze), tanınmayan biçimler; `[1m]` eki korunur; stored zaten
-        güncel ya da daha yeniyse (elle yeni bir pin) geri DÜŞÜRÜLMEZ."""
-        m = _SONNET_PIN_RE.match(stored or "")
-        if not m:
-            return stored
-        fresh = max((c for c in self.model_choices() if _SONNET_PIN_RE.match(c)),
-                    key=_sonnet_version, default=None)
-        if not fresh or _sonnet_version(fresh) <= _sonnet_version(stored):
-            return stored
-        fm = _SONNET_PIN_RE.match(fresh)
-        return fm.group(1) + fm.group(2) + (m.group(3) or "")
+        """Sabitlenmiş (pinned) bir sonnet YA DA opus id'sini `model_choices()`'taki AYNI AİLENİN en yeni sürümüne
+        taşır (TODO.md 2026-10-08: "restartlar da sonet 5.5 gelmiyor"; `models.tsv`'nin yazıcısı yok, `claude-sonnet-5`
+        sonsuza dek donuk kalıyordu; opus 22 Ara 2026'da eklendi). Faz-1'in canlı `/model sonnet` takma adıyla AYNI
+        felsefe, ama restart'ta literal id gerektiği için çözümü burada yapıyoruz. Dokunulmaz: fable/haiku pinleri,
+        `sonnet`/`opus` gibi takma adlar (zaten hep taze), tanınmayan biçimler; `[1m]` eki korunur; stored zaten
+        güncel ya da daha yeniyse (elle yeni bir pin) geri DÜŞÜRÜLMEZ; aile ASLA değişmez."""
+        for pin_re, version in ((_SONNET_PIN_RE, _sonnet_version), (_OPUS_PIN_RE, _opus_version)):
+            m = pin_re.match(stored or "")
+            if not m:
+                continue
+            fresh = max((c for c in self.model_choices() if pin_re.match(c)), key=version, default=None)
+            if not fresh or version(fresh) <= version(stored):
+                return stored
+            fm = pin_re.match(fresh)
+            return fm.group(1) + fm.group(2) + (m.group(3) or "")
+        return stored
 
     def permission_modes(self) -> List[str]:
         return PERMISSION_MODES
@@ -1404,6 +1412,14 @@ class ClaudeProvider(CliProvider):
                 break
         rows.close()
         return {"user": user_text, "assistant": assistant_text}
+
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        # `last_exchange` ile AYNI satır seçimi; her içerik bloğu kendi `uuid`sini taşır.
+        for d in self._rows_newest_first(cwd, sid):
+            if d.get("type") == "assistant" and not d.get("isSidechain"):
+                uid = d.get("uuid")
+                return uid if isinstance(uid, str) and uid else None
+        return None
 
     def extra_file_roots(self, cwd: str) -> List[Tuple[str, str]]:
         # find_latest_jsonl'ın AYNI encoding'i — dosya-gezginine bu proje için
