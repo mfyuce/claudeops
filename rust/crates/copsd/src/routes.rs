@@ -912,6 +912,23 @@ fn register_registry(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: /api/register|edit|labels (C5a) Rust'ta");
 }
 
+/// rsremote (`forget_hook`): `POST /api/instances/forget`. YALNIZ durum dizininde [`crate::forget_hook::ACTIVATION_FILE`] varsa
+/// (açılışta bakılır; varsayılan KAPALI). Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_instances_forget(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !ctx
+        .state_dir
+        .join(crate::forget_hook::ACTIVATION_FILE)
+        .is_file()
+    {
+        return;
+    }
+    let Some(h) = crate::forget_hook::ForgetHook::new(ctx) else {
+        return;
+    };
+    table.post(crate::forget_hook::PATH, Arc::new(h));
+    eprintln!("copsd: POST /api/instances/forget (rsremote) Rust'ta");
+}
+
 /// C5b/C5c (`session_hook`): `POST /api/start|new-chat|adopt` ([`crate::session_hook::OPEN_ACTIVATION_FILE`]) ve `POST /api/stop`
 /// `force`/`exact` kolu ([`crate::session_hook::CLOSE_ACTIVATION_FILE`]). Dosyalar açılışta okunur; varsayılan KAPALI. Geri dönüş
 /// `front_force_proxy` + SIGHUP. Canlıya alma ön koşulları `docs/rs-ep-session.md` §11.
@@ -1233,6 +1250,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_hosts_list(table, ctx);
     register_hosts_test(table, ctx);
     register_hosts_remove(table, ctx);
+    register_instances_forget(table, ctx);
     register_snapshot_list(table, ctx);
     register_registry(table, ctx);
     let ho_front = crate::ho_stop::active(ctx);

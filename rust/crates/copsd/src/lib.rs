@@ -25,6 +25,7 @@ pub mod ho_stop;
 pub mod index;
 pub mod periodic_hooks;
 pub mod periodic_usage;
+pub mod forget_hook;
 pub mod registry_hook;
 pub mod review;
 pub mod brain_route;
