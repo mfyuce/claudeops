@@ -39,6 +39,7 @@ CONFIG_JSON = os.path.join(CLAUDEOPS_DIR, "periodic.json")
 STATE_JSON = os.path.join(CLAUDEOPS_DIR, "periodic_state.json")
 MANIFEST_JSON = os.path.join(CLAUDEOPS_DIR, "periodic_manifest.json")   # `chat_backup` manifesti (büyük): durum belgesi dışında
 _OFF_WORDS = {"off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", ""}
+_ON_WORDS = {"on", "1", "true", "yes", "evet", "acik", "açık"}
 _WAKE_SECONDS = 60
 _REDACT = "[GİZLİ-MASKELENDİ]"
 
@@ -106,6 +107,12 @@ DEFAULT_CHAT_BACKUP: Dict[str, Any] = {
 
 def _is_on(v: Any) -> bool:
     return str(v).strip().lower() not in _OFF_WORDS
+
+
+def _switch(v: Any) -> str:
+    """Silen işlerin anahtarı: "on" | "off" | "dry"; tanınmayan değer "" (çağıran silmez)."""
+    s = str(v).strip().lower()
+    return "on" if s in _ON_WORDS else "off" if s in _OFF_WORDS else "dry" if s == "dry" else ""
 
 
 # ------------------------------------------------------------------ ayar/durum
@@ -1395,7 +1402,10 @@ DEFAULT_DISK_CLEAN: Dict[str, Any] = {
 def run_disk_clean(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> Dict[str, Any]:
     """Güvenli disk temizliği (`disk_clean`): cargo target (>14 gün), eski scratchpad (>3 gün), isteğe bağlı docker builder prune."""
     from . import disk_clean as dc
-    r = dc.run(cfg, apply)
+    known = _switch(cfg.get("enabled", "on"))
+    r = dc.run(cfg, apply and bool(known))
+    if not known:
+        r["notes"].append(f"enabled değeri tanınmadı ({cfg['enabled']!r}): silinmedi")
     st = state.setdefault(cfg.get("_name", "disk_clean"), {})
     st["detail"] = {k: r[k] for k in ("mode", "disk_pct", "candidates", "candidate_bytes", "removed", "freed_bytes", "notes")}
     msg = (f"disk %{r['disk_pct']}, " + (f"{r['removed']} silindi, {dc.fmt_bytes(r['freed_bytes'])} boşaldı" if r["applied"]

@@ -13,6 +13,7 @@ import time
 from typing import Any, Dict, List, Optional, Tuple
 
 from .paths import CLAUDEOPS_DIR
+from .periodic import _switch
 
 LOG = os.path.join(CLAUDEOPS_DIR, "disk_cleanup.jsonl")
 _COMPILERS = ("cargo", "rustc")
@@ -409,34 +410,41 @@ def disk_pct(path: str = "/") -> int:
     return int(round(u.used * 100 / u.total)) if u.total else 0
 
 
+def _dry(switch: str, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
+    """Tür anahtarı "dry" ise adaylar yalnız ölçülür: günlüğe ve toplama girer, silinmez."""
+    return [{**it, "dry_only": True} for it in items] if switch == "dry" else items
+
+
 def run(cfg: Dict[str, Any], apply: bool, now: Optional[float] = None, *, tmp_root: str = "/tmp",
         compilers=compilers_running) -> Dict[str, Any]:
-    """Bir temizlik koşusu. `apply` yanlış ya da cfg.mode=dry ise hiçbir şey silinmez. Sonuç özeti + günlük satırı."""
+    """Bir temizlik koşusu. `apply` yanlışsa ya da cfg.mode açıkça "on" değilse hiçbir şey silinmez; tür anahtarı (cargo, cargo_sweep,
+    scratch, docker) "dry" ise o tür yalnız ölçülür, tanınmayan değer "off" sayılır. Sonuç özeti + günlük satırı."""
     now = now or time.time()
-    do = bool(apply) and str(cfg.get("mode", "on")).lower() != "dry"
+    sw = {k: _switch(cfg.get(k, d)) for k, d in (("mode", "on"), ("cargo", "on"), ("cargo_sweep", "dry"), ("scratch", "on"), ("docker", "off"))}
+    do = bool(apply) and sw["mode"] == "on"
     items: List[Dict[str, Any]] = []
-    notes: List[str] = []
-    if str(cfg.get("cargo", "on")).lower() not in ("off", "0", "false"):
+    notes = [f"{k} değeri tanınmadı ({cfg.get(k)!r}): silinmedi" for k, v in sw.items() if not v]
+    if sw["cargo"] in ("on", "dry"):
         if compilers():
             notes.append("cargo/rustc çalışıyor: cargo target atlandı")
         else:
             roots = [p for r in (cfg.get("cargo_roots") or []) for p in _glob(r)]
-            items += cargo_candidates(roots, float(cfg.get("cargo_idle_days") or 14), now)
-    sweep = str(cfg.get("cargo_sweep", "dry")).lower()      # artifact düzeyi süpürme: ÖNCE dry (ölçüm günlüğe), sonra on
-    if sweep not in ("off", "0", "false") and not compilers():
+            items += _dry(sw["cargo"], cargo_candidates(roots, float(cfg.get("cargo_idle_days") or 14), now))
+    sweep = sw["cargo_sweep"]      # artifact düzeyi süpürme: ÖNCE dry (ölçüm günlüğe), sonra on
+    if sweep in ("on", "dry") and not compilers():
         roots = [p for r in (cfg.get("cargo_roots") or []) for p in _glob(r)]
         for it in cargo_sweep_candidates(roots, float(cfg.get("cargo_idle_days") or 14), now):
             if sweep == "dry":
                 it["eligible_dry"] = True      # ölçüm: silinmez, ama aday baytı günlüğe/özete girer
                 it["dry_only"] = True
             items.append(it)
-    if sweep not in ("off", "0", "false") and not compilers():
+    if sweep in ("on", "dry") and not compilers():
         for it in scratch_cargo_candidates(float(cfg.get("scratch_cargo_idle_days") or 1), now, tmp_root):
             if sweep == "dry":
                 it["dry_only"] = True      # ölçüm: silinmez, aday baytı günlüğe girer
             items.append(it)
-    if str(cfg.get("scratch", "on")).lower() not in ("off", "0", "false"):
-        items += scratch_candidates(float(cfg.get("scratch_idle_days") or 3), now, tmp_root)
+    if sw["scratch"] in ("on", "dry"):
+        items += _dry(sw["scratch"], scratch_candidates(float(cfg.get("scratch_idle_days") or 3), now, tmp_root))
     freed, removed = 0, 0
     for it in items:
         it["removed"] = False
@@ -460,8 +468,8 @@ def run(cfg: Dict[str, Any], apply: bool, now: Optional[float] = None, *, tmp_ro
                 removed += 1
             else:
                 it["why"] = why
-    if str(cfg.get("docker", "off")).lower() in ("on", "1", "true"):
-        d = docker_prune(do)
+    if sw["docker"] in ("on", "dry"):
+        d = docker_prune(do and sw["docker"] == "on")
         items.append(d)
         freed += d["bytes"]
     elig = [i for i in items if i.get("eligible")]

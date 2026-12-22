@@ -175,5 +175,74 @@ class RunningBinaryTest(Base):
         self.assertEqual([os.path.exists(p) for p in kept], [True] * 4)
 
 
+class SwitchTest(Base):
+    OFF = ("no", "hayir", "HAYIR", "hayır", "kapali", "kapalı", " off ", "none", "", None, False, 0, "yok", "of", ["on"])
+
+    def world(self):
+        return {"cargo": [self.target()], "scratch": [_put(os.path.join(self.scratch(), "a"))], "cargo_sweep": self.sweepable()}
+
+    def test_off_words_and_unknown_values_delete_nothing(self):
+        w = self.world()
+        for key, files in w.items():
+            for v in self.OFF:
+                with self.subTest(key=key, v=v):
+                    self.run_dc(**{**{"cargo": "off", "scratch": "off", "cargo_sweep": "off"}, key: v})
+                    self.assertEqual([os.path.exists(p) for p in files], [True] * len(files))
+
+    def test_on_words_still_delete(self):
+        for v in ("on", " On ", "1", True, "evet"):
+            for key, files in self.world().items():
+                with self.subTest(key=key, v=v):
+                    self.run_dc(**{**{"cargo": "off", "scratch": "off", "cargo_sweep": "off"}, key: v})
+                    self.assertEqual([os.path.exists(p) for p in files], [False] * len(files))
+
+    def test_mode_deletes_only_when_on(self):
+        files = [p for v in self.world().values() for p in v]
+        for m in ("dry ", "DRY", " dry", "kuru", "off", "hayir", "", None, False):
+            with self.subTest(m=m):
+                r = self.run_dc(mode=m, cargo_sweep="on")
+                self.assertEqual([os.path.exists(p) for p in files], [True] * len(files))
+                self.assertEqual((r["applied"], r["mode"], r["removed"]), (False, "dry", 0))
+
+    def test_dry_per_kind_measures_without_deleting(self):
+        for key, files in self.world().items():
+            with self.subTest(key=key):
+                r = self.run_dc(**{**{"cargo": "off", "scratch": "off", "cargo_sweep": "off"}, key: " Dry"})
+                self.assertEqual([os.path.exists(p) for p in files], [True] * len(files))
+                self.assertGreater(r["candidates"], 0)
+
+    def test_unknown_value_is_reported(self):
+        r = self.run_dc(scratch="hayr", mode="onn")
+        self.assertTrue(any("scratch" in n and "hayr" in n for n in r["notes"]), r["notes"])
+        self.assertTrue(any("mode" in n and "onn" in n for n in r["notes"]), r["notes"])
+        self.assertEqual(self.run_dc()["notes"], [])
+
+    def test_docker_runs_only_for_on(self):
+        seen = []
+        with mock.patch.object(dc, "docker_prune", side_effect=lambda do: seen.append(do) or {"kind": "docker", "ran": do, "why": "", "bytes": 0}):
+            for v in ("off", "no", "belki", None, ""):
+                self.run_dc(docker=v)
+            self.assertEqual(seen, [])
+            self.run_dc(docker="dry")
+            self.run_dc(docker=" ON")
+            self.run_dc(docker="on", mode="dry ")
+        self.assertEqual(seen, [False, True, False])
+
+    def test_unknown_enabled_does_not_delete(self):
+        """`enabled` tanınmazsa zamanlayıcı işi açık sayar; silen iş bu durumda kuru koşar."""
+        f = _put(os.path.join(self.scratch(), "a"))
+        real = dc.run
+        with mock.patch.object(dc, "run", lambda cfg, apply: real(cfg, apply, tmp_root=self.tmp, compilers=lambda: False)):
+            cfg = dict(periodic.DEFAULT_DISK_CLEAN, cargo="off", cargo_sweep="off", enabled="kapat")
+            r = periodic.run_disk_clean(cfg, True, {})
+            self.assertTrue(os.path.exists(f))
+            self.assertFalse(r["applied"])
+            self.assertIn("enabled", r["msg"])
+            for v in ("off", "on"):                             # elle koşu: kapalı iş de panelden çalıştırılabilir (değişmedi)
+                f = _put(f)
+                self.assertTrue(periodic.run_disk_clean(dict(cfg, enabled=v), True, {})["applied"])
+                self.assertFalse(os.path.exists(f))
+
+
 if __name__ == "__main__":
     unittest.main()
