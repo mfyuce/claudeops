@@ -180,5 +180,19 @@ class SentButUnrecordedTest(_Local):
         self.assertTrue(next(x for x in sw.load_questions() if x.id == q.id).delivered_at)      # disk açıldı: işaret yazıldı
 
 
+class SyntheticUsageTest(unittest.TestCase):
+    """P1-05: `<synthetic>` hata satırı (token'lar 0) bağlam ölçümü sayılmaz."""
+
+    def test_skips_to_the_last_real_turn(self):
+        def row(model, n):
+            return json.dumps({"type": "assistant", "message": {"role": "assistant", "model": model, "usage": {
+                "input_tokens": n, "cache_read_input_tokens": 0, "cache_creation_input_tokens": 0}}})
+        real, zero = row("claude-opus-5-6", 234892), row("<synthetic>", 0)
+        self.assertEqual(ws._context_from_tail("\n".join([real, zero])), ("usage", 234892))
+        self.assertEqual(ws._context_from_tail(zero), (None, None))
+        cut = json.dumps({"type": "system", "subtype": "compact_boundary", "compactMetadata": {"postTokens": 20270}})
+        self.assertEqual(ws._context_from_tail("\n".join([real, cut, zero])), ("boundary", 20270))
+
+
 if __name__ == "__main__":
     unittest.main()
