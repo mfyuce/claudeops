@@ -36,5 +36,25 @@ class ForgedEnginePrefixTest(_Tmp):
         self.assertEqual(add.call_args.kwargs["source"], sw.HELD_ANSWER_SOURCE)
 
 
+class EngineApprovalQuestionsStayWithOwnerTest(unittest.TestCase):
+    """S20: motorun kendi onay soruları beynin tahmin edebileceği soru değildir."""
+
+    def test_adopt_and_done_conflict(self):
+        mk = lambda text, src: sw.Question(id="q", project="p", text=text, created_at=time.time(), source=src)
+        self.assertEqual(steward_ask.owner_class(mk("p1 oturumunu izleyeyim mi?", sw.OWNED_ADOPT_SOURCE)), "source")
+        self.assertEqual(steward_ask.owner_class(mk("p1: STEWARD-DONE-CONFIRMED geldi ama 3 açık iş var. Gerçekten bitti mi?", "p1")), "source")
+        self.assertEqual(steward_ask.owner_class(mk("Bölümleri sırayla mı yazayım?", "p1")), "")
+
+
+class BrainPrefixedAnswerTest(unittest.TestCase):
+    """G12: beynin önekiyle yazılan cevap sahibinki gibi sınıflanır."""
+
+    def test_same_class_as_bare_answer(self):
+        for text in ("evet, başlatma", "hayır", "Aç", "sonra", "2) Aç"):
+            for prefix in (sw.BRAIN_ASK_PREFIX, sw.ON_BEHALF_PREFIX):
+                self.assertEqual(sw.is_open_answer(prefix + text), sw.is_open_answer(text), prefix + text)
+                self.assertEqual(sw.is_negative_answer(prefix + text), sw.is_negative_answer(text), prefix + text)
+
+
 if __name__ == "__main__":
     unittest.main()
