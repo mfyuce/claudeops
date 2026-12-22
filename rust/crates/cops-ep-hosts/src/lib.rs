@@ -220,7 +220,7 @@ impl RemoteHook {
                     Ok(r) => RouteResponse {
                         status: r.status,
                         headers: download_headers(file),
-                        body: r.body.to_vec(),
+                        body: Vec::from(r.body), // tek sahipliyse kopyasız
                     },
                     // `_handle_files_download`: her hata 502 `{"ok": false, "error": <mesaj>}`
                     Err((_, msg)) => respond(502, &error_body(&msg)),

@@ -215,14 +215,29 @@ impl Federation {
                 .status_from(host, candidate, self.client.timeouts.fallback, true)
                 .await
             {
-                self.source.promote(&host.name, candidate);
+                self.promote(&host.name, candidate).await;
                 return Some(status::finalize(&host.name, &v, epoch_now()));
             }
         }
         None
     }
 
-    fn apply_probe_choice(&self, host: &HostRecord) {
+    /// Terfi yazımı engelleyicidir (`hosts.json` kilidi 30 sn'ye kadar bekleyebilir): tokio işçisinde koşmaz.
+    async fn promote(&self, name: &str, new_base_url: &str) {
+        let (source, name, url) = (
+            self.source.clone(),
+            name.to_string(),
+            new_base_url.to_string(),
+        );
+        if tokio::task::spawn_blocking(move || source.promote(&name, &url))
+            .await
+            .is_err()
+        {
+            self.client.events.log("host_promote_failed", json!({}));
+        }
+    }
+
+    async fn apply_probe_choice(&self, host: &HostRecord) {
         if host.extra_urls.is_empty() {
             return;
         }
@@ -237,7 +252,7 @@ impl Federation {
                 &self.source.reach_ports(),
             )
         {
-            self.source.promote(&host.name, &best);
+            self.promote(&host.name, &best).await;
             self.source.note_switch(&host.name);
             self.client
                 .events
@@ -312,7 +327,7 @@ impl Federation {
     }
 
     async fn poll_host(self: Arc<Self>, host: HostRecord) {
-        self.apply_probe_choice(&host);
+        self.apply_probe_choice(&host).await;
         if self.ensure_status_consumer(&host) {
             return;
         }

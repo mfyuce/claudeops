@@ -20,6 +20,8 @@ use serde_json::Value;
 use sha2::{Digest, Sha256};
 use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
+use std::os::fd::AsRawFd;
+use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -446,6 +448,33 @@ fn fail(error: &str) -> (u16, Json) {
     (200, Json::Object(m))
 }
 
+/// `dir/.install.lock` üzerinde beklemeyen `flock`; `Ok(None)` = başkası tutuyor. Dosya düşünce kilit bırakılır.
+fn install_lock(dir: &Path) -> std::io::Result<Option<File>> {
+    std::fs::create_dir_all(dir)?;
+    let f = std::fs::OpenOptions::new()
+        .read(true)
+        .write(true)
+        .create(true)
+        .truncate(false)
+        .mode(0o600)
+        .custom_flags(libc::O_NOFOLLOW)
+        .open(dir.join(".install.lock"))?;
+    let meta = f.metadata()?;
+    // SAFETY: getuid her zaman güvenli; `f` çağrı boyunca açık.
+    if !meta.is_file() || meta.uid() != unsafe { libc::getuid() } {
+        return Err(std::io::Error::other("kilit dosyası bize ait değil"));
+    }
+    if unsafe { libc::flock(f.as_raw_fd(), libc::LOCK_EX | libc::LOCK_NB) } == 0 {
+        return Ok(Some(f));
+    }
+    let e = std::io::Error::last_os_error();
+    if e.kind() == std::io::ErrorKind::WouldBlock {
+        Ok(None)
+    } else {
+        Err(e)
+    }
+}
+
 /// Python `install_cli` (engelleyici). `None` = Python'a bırak (HİÇBİR komut çalışmadı, hiçbir şey yazılmadı).
 /// Dönüş: (durum, gövde).
 pub fn install(
@@ -466,6 +495,18 @@ pub fn install(
     if !settings_writable(&env.state_dir) {
         return None;
     }
+    // Aynı anda TEK kurulum (Python `install_cli` ile aynı kilit dosyası); ikinci istek beklemez.
+    let _lock = match install_lock(&env.install_dir()) {
+        Ok(Some(f)) => f,
+        Ok(None) => {
+            return Some(fail(say(
+                lang,
+                "başka bir CLI kurulumu sürüyor",
+                "another CLI install is running",
+            )))
+        }
+        Err(e) => return Some(fail(&e.to_string())),
+    };
     let status = all_status(
         &read_settings(&env.state_dir),
         env.path.as_deref(),
@@ -637,6 +678,16 @@ mod tests {
         ] {
             assert_eq!(parse(b), None, "{}", String::from_utf8_lossy(b));
         }
+    }
+
+    #[test]
+    fn second_install_lock_is_refused() {
+        let d = tempfile::tempdir().unwrap();
+        let first = install_lock(d.path()).unwrap();
+        assert!(first.is_some());
+        assert!(install_lock(d.path()).unwrap().is_none());
+        drop(first);
+        assert!(install_lock(d.path()).unwrap().is_some());
     }
 
     #[test]
