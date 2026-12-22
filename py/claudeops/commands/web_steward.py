@@ -6732,7 +6732,11 @@ def http_project_upsert(data: Dict[str, Any], sid: str = "default") -> Dict[str,
         why = ""
         if fields["phase"] == "paused":
             reason = str(data.get("reason") or "").strip()
-            ok, why = sw.brain_pause_verdict(sw.load_card(name), bool(_live_sessions(name, sid)), reason)
+            # uzak projede oturum yerelde görünmez; host'un durumu bilinmiyorsa (None) çalışıyor sayılır (bilinmeyen = reddet)
+            live = _project_running_anywhere(name, (old_host,)) if old_host else bool(_live_sessions(name, sid))
+            ok, why = sw.brain_pause_verdict(sw.load_card(name), live is not False, reason)
+            if live is None and why:
+                why = f"state of host {old_host!r} is unknown: cannot tell whether a session is running"
             if ok:
                 sw.log_event("brain_pause", paths=sid, actor="brain", name=name, reason=reason[:300])
                 try:

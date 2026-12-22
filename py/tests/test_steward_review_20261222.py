@@ -122,5 +122,46 @@ class DoneInHandoverTest(unittest.TestCase):
         self.assertEqual(self._tick("bitti\nSTEWARD-DONE", {}), ["nudge"])
 
 
+class BrainPauseRemoteTest(_Tmp):
+    """Uzak projede oturum çalışırken (ya da host'un durumu bilinmezken) beyin projeyi paused yapamaz."""
+
+    def _pause(self, live):
+        known = mock.patch.object(sw.hosts_mod, "get_host", lambda n: {"name": n})
+        known.start()
+        self.addCleanup(known.stop)
+        sw.upsert_project("p", phase="planned", host="h1")
+        card = {"goal": "g", "last_activity": 1.0}
+        with mock.patch.object(ws, "_project_running_anywhere", return_value=live) as run, mock.patch.object(ws, "_notify", return_value=True), \
+                mock.patch.object(ws.sw, "load_card", return_value=card), mock.patch.object(ws, "_in_remote_roster", return_value=True):
+            r = ws.http_project_upsert({"actor": "brain", "name": "p", "phase": "paused", "reason": "engel"})
+        self.assertEqual(run.call_args.args, ("p", ("h1",)))
+        return r
+
+    def test_running_or_unknown_is_refused(self):
+        r = self._pause(True)
+        self.assertFalse(r["ok"])
+        self.assertIn("session is running", r["error"])
+        r = self._pause(None)
+        self.assertFalse(r["ok"])
+        self.assertIn("'h1' is unknown", r["error"])
+        self.assertEqual(sw.load_projects()["p"].phase, "planned")
+        self.assertTrue(self._pause(False)["ok"])
+
+
+class QuotaCliRangeTest(_Tmp):
+    """`steward quota budget|limit|...` panelle aynı aralığı ister."""
+
+    def run_quota(self, act, value):
+        with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
+            return cli.cmd_quota(argparse.Namespace(quota_action=act, value=value, more=[]))
+
+    def test_out_of_range_is_not_saved(self):
+        for act, v in (("budget", "101"), ("budget", "-1"), ("limit", "nan"), ("final", "inf"), ("poll", "0"), ("budget", None), ("budget", "x")):
+            self.assertEqual(self.run_quota(act, v), 1, (act, v))
+        self.assertFalse(settings.load_settings().get("steward_quota"))
+        for act, v in (("budget", "95"), ("budget", "0"), ("poll", "1440")):
+            self.assertEqual(self.run_quota(act, v), 0, (act, v))
+
+
 if __name__ == "__main__":
     unittest.main()
