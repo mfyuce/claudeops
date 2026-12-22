@@ -62,7 +62,7 @@ from .. import extensions, read_ticket, term_dedup, tunnel_proto, usage_poll, ws
 from ..discovery import find_sessions, duplicates
 from ..guard import guard_lock
 from ..handover import (HANDOVER_MSG_DEFAULT, HANDOVER_MSG_DEFAULT_EN, HandoverDowngrade, apply_handover_downgrades,
-                        open_dialog_reason)
+                        _defers_first_prompt, _send_first_prompt, open_dialog_reason)
 from ..hosts import LOCAL_HOST_NAME, get_host, save_host, remove_host, list_hosts_public
 from .. import build_info
 from .. import authz
@@ -160,6 +160,10 @@ ERR = {
                               "en": "{new_name}: recorded as an instance but failed to start "
                                     "(could be a gnome-terminal/DISPLAY issue) — retry with 'Resume' in the History "
                                     "tab — kind={kind}"},
+    "diag_question_not_sent": {"tr": "{name}: oturum açıldı ama soru gitmedi ({reason}) — terminalini açıp ekrandaki "
+                                     "diyaloğu geçin, soruyu elle yazın",
+                               "en": "{name}: the session is open but the question was not sent ({reason}) — open its "
+                                     "terminal, clear any dialog and type the question by hand"},
     "unknown_instance": {"tr": "{name}: instance kaydında yok", "en": "{name}: not in the instance registry"},
     "forget_running": {"tr": "{name}: çalışıyor — önce durdurun, sonra unutun",
                         "en": "{name}: running — stop it first, then forget it"},
@@ -1333,11 +1337,17 @@ def _diag_restart_gt(lang: str = "tr") -> dict:
     return {"ok": True, "result": result, "pid": pid}
 
 
+_DIAG_PROMPT_READY_SECONDS = 30.0       # sorunun yazılacağı boş giriş kutusunu bekleme sınırı (istek bu kadar uzayabilir)
+
+
 def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
     """Diag bulgusunu, kullanıcının seçtiği desteklenen CLI ile YENİ bir fleet
     session'ında sor — blueprint'siz bir instance olarak kaydedilir, "Terminal"
     view'ından takip edilir (2026-08-27 kullanıcı isteği: kayıt-dışı bir sohbet
-    kutusu DEĞİL, gerçek bir CLI/terminal)."""
+    kutusu DEĞİL, gerçek bir CLI/terminal).
+
+    claude'da soru komut satırına girmez (C5): oturum promptsuz açılır, kilit bırakıldıktan sonra hazır giriş kutusuna
+    yazılır; yazılamazsa oturum açık kalır ve `diag_question_not_sent` döner."""
     chosen_cli = cli.strip() if cli.strip() in PROVIDERS else DEFAULT_CLI
     provider = get_provider(chosen_cli)
     new_name = _generate_new_chat_name("diag")
@@ -1362,6 +1372,7 @@ def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
                   else "Kullanıcı ek bir soru yazmadı — genel bir teşhis/özet yeterli.")
     prompt = "\n".join(lines)
 
+    deferred = _defers_first_prompt(chosen_cli)
     mode, effort = provider.permission_modes()[0], default_effort_for(provider)
     inst_mod.record_instance(new_name, blueprint=None, cwd=REPO_DIR, cli=chosen_cli, model=model,
                              permission_mode=mode, effort=effort, origin="diag")
@@ -1371,7 +1382,7 @@ def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
                 name=new_name, cwd=REPO_DIR, model=model, display=detect_display(),
                 permission_mode=mode,
                 effort=effort,
-                force_new=True, prompt=prompt, cli=chosen_cli,
+                force_new=True, prompt=None if deferred else prompt, cli=chosen_cli,
             )
             opened = _wait_stable(new_name, timeout=HANDOVER_PROC_WAIT_SECONDS)
     except TimeoutError as e:
@@ -1381,6 +1392,10 @@ def _diag_ask(cli: str, extra_question: str = "", lang: str = "tr") -> dict:
         return ucli_cost.refusal(e)
     if not opened:
         return _err(lang, "newchat_start_failed", new_name=new_name, kind=kind)
+    if deferred:
+        reason = _send_first_prompt(new_name, chosen_cli, prompt, _DIAG_PROMPT_READY_SECONDS)
+        if reason:
+            return _err(lang, "diag_question_not_sent", name=new_name, reason=reason)
     diag_log("ask", name=new_name, cli=chosen_cli)
     return {"ok": True, "name": new_name, "kind": kind}
 
