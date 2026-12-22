@@ -4161,6 +4161,13 @@
      "kind": "session",
      "name": "q",
      "steward": ""
+    },
+    {
+     "cwd": "",
+     "host": "",
+     "kind": "session",
+     "name": "q",
+     "steward": ""
     }
    ],
    "path": "/api/start",
@@ -4356,6 +4363,125 @@
    "query": ""
   },
   {
+   "body": "{\"name\": \"x\"}",
+   "expect": [
+    {
+     "cwd": "",
+     "host": "rem",
+     "kind": "session",
+     "name": "x",
+     "steward": ""
+    },
+    {
+     "cwd": "",
+     "host": "",
+     "kind": "session",
+     "name": "x",
+     "steward": ""
+    }
+   ],
+   "path": "/api/term/input",
+   "query": "host=rem"
+  },
+  {
+   "body": "{\"name\": \"x\", \"host\": \"b\"}",
+   "expect": [
+    {
+     "cwd": "",
+     "host": "b",
+     "kind": "session",
+     "name": "x",
+     "steward": ""
+    },
+    {
+     "cwd": "",
+     "host": "a",
+     "kind": "session",
+     "name": "x",
+     "steward": ""
+    }
+   ],
+   "path": "/api/term/input",
+   "query": "host=a"
+  },
+  {
+   "body": "{\"name\": \"x\", \"host\": \"a\"}",
+   "expect": [
+    {
+     "cwd": "",
+     "host": "a",
+     "kind": "session",
+     "name": "x",
+     "steward": ""
+    }
+   ],
+   "path": "/api/term/input",
+   "query": "host=a"
+  },
+  {
+   "body": null,
+   "expect": [
+    {
+     "cwd": "",
+     "host": "rem",
+     "kind": "session",
+     "name": "x",
+     "steward": ""
+    }
+   ],
+   "path": "/api/term/output",
+   "query": "host=rem&name=x"
+  },
+  {
+   "body": "{\"name\": \"benim\", \"parent\": \" baskasi \"}",
+   "expect": [
+    {
+     "cwd": "",
+     "host": "",
+     "kind": "session",
+     "name": "baskasi",
+     "steward": ""
+    }
+   ],
+   "path": "/api/agents/start",
+   "query": ""
+  },
+  {
+   "body": "{\"name\": \"benim\"}",
+   "expect": [
+    {
+     "cwd": "",
+     "host": "",
+     "kind": "session",
+     "name": "benim",
+     "steward": ""
+    }
+   ],
+   "path": "/api/agents/start",
+   "query": ""
+  },
+  {
+   "body": "{\"parent\": \"p\"}",
+   "expect": [
+    {
+     "cwd": "",
+     "host": "rem",
+     "kind": "session",
+     "name": "p",
+     "steward": ""
+    },
+    {
+     "cwd": "",
+     "host": "",
+     "kind": "session",
+     "name": "p",
+     "steward": ""
+    }
+   ],
+   "path": "/api/agents/start",
+   "query": "host=rem"
+  },
+  {
    "body": "{\"base\": \" a \", \"name\": \"benim\", \"host\": \"h\"}",
    "expect": [
     {
@@ -4389,6 +4515,13 @@
     {
      "cwd": "",
      "host": "qh",
+     "kind": "session",
+     "name": "a",
+     "steward": ""
+    },
+    {
+     "cwd": "",
+     "host": "",
      "kind": "session",
      "name": "a",
      "steward": ""
