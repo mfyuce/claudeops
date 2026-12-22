@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from steward_testlib import _Tmp  # noqa: E402
-from claudeops import steward as sw, steward_advance as sa, steward_jobs as sj, steward_nowork as snw, steward_quota as sq  # noqa: E402
+from claudeops import steward as sw, steward_advance as sa, steward_ask, steward_jobs as sj, steward_nowork as snw, steward_quota as sq  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
 
@@ -324,6 +324,27 @@ class ReopenWithoutTodoTest(unittest.TestCase):
                                ({"at": 1.0, "sha": "a"}, "a", [])):
             acts = snw.plan_no_work_reopen(projects, {"no_work_paused": {"p": rec}}, NOW, {}, lambda _n: sha)
             self.assertEqual([a.payload["trigger"] for a in acts], want, (rec, sha))
+
+
+class DecisionsTailTest(_Tmp):
+    """P5-14: uzun `owner_decisions.md`nin SONU (yeni kararlar) tutulur ve kesildiği yazılır."""
+
+    def test_newest_decisions_survive(self):
+        os.makedirs(os.path.dirname(steward_ask.decisions_path()), exist_ok=True)
+
+        def section(text, lang="tr"):
+            with open(steward_ask.decisions_path(), "w", encoding="utf-8") as f:
+                f.write(text)
+            return steward_ask.decisions_section(lang)
+        lines = [f"- karar {i}: " + "x" * 90 for i in range(200)]
+        out = section("\n".join(lines))
+        self.assertIn(lines[-1], out)
+        self.assertNotIn(lines[0] + "\n", out)
+        self.assertIn("kesildi, tamamı: " + steward_ask.decisions_path(), out)
+        self.assertLess(len(out), steward_ask.DECISIONS_MAX_CHARS + 400)
+        self.assertTrue(set(out.splitlines()[3:]) <= set(lines))        # yarım satır yok
+        self.assertIn("older part cut", section("y" * 9000, "en"))
+        self.assertEqual(section("- kısa\n").splitlines()[1:], ["## Sahibin güncel kalıcı kararları (owner_decisions.md)", "- kısa"])
 
 
 if __name__ == "__main__":
