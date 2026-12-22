@@ -29,11 +29,12 @@ web panelindeki checkbox'larla).
 from __future__ import annotations
 import contextlib
 import os
+import re
 import time
 from dataclasses import dataclass, field
 from typing import List, Optional, Tuple
 
-from . import bg_work, claude_defaults, owner_dialog, paths
+from . import bg_work, claude_defaults, owner_dialog, paths, trust_dialog
 from .diaglog import diag_log
 from .discovery import find_sessions
 from .needs_ho import needs_ho
@@ -42,7 +43,8 @@ from .providers import CliProvider, get_provider
 from .providers.base import _Switch
 from .providers.claude_provider import jsonl_path_for, live_or_spawn_effort, live_or_spawn_model
 from .settings import load_settings
-from .tmux_backend import is_tmux_backed, tmux_send_keys, tmux_submit_pending
+from .tmux_backend import (input_box, is_tmux_backed, strip_ansi, tmux_available, tmux_pane_snapshot, tmux_send_keys,
+                           tmux_submit_pending)
 
 # 2026-08-25: isim-bazlı hariç-tutma (HO_EXCLUDE_BASES={co,cops,ulaksec}) KALDIRILDI
 # (kullanıcı kararı: "hariç tutulma kısımlarını silelim, UI'ye checkbox ekleyelim") —
@@ -347,6 +349,85 @@ def open_dialog_reason(cli: str, cwd: str, sid: Optional[str], pid: int, *, stri
         return "transcript" if owner_dialog.owner_dialog_state(lines)[0] else ""
     except Exception:
         return "unreadable" if strict else ""
+
+
+# ── açılıştan sonra ilk mesaj (C5): metin argv'ye girmez, `/proc/<pid>/cmdline`ı başka hesaplar okuyabilir ─────────────
+_FIRST_PROMPT_CALM = 3          # art arda bu kadar hazır ekran görülmeden yazılmaz
+
+
+def _defers_first_prompt(cli: str) -> bool:
+    """İlk mesaj argv yerine açılıştan sonra tmux'tan mı gider. Yalnız claude: giriş kutusu ve diyalog denetimi
+    (`input_box`, `trust_dialog.classify`, süreç kaydı) onun ekranına göre yazılı; öteki CLI'larda ve tmux yokken eski yol."""
+    return cli == "claude" and tmux_available()
+
+
+def _first_prompt_screen(name: str, cli: str) -> str:
+    """Görünür ekran ilk mesajı almaya hazırsa "", değilse nedeni. Hazır = tanınan BOŞ giriş kutusu (olumlu kanıt), diyalog
+    ve süren tur yok; tanınmayan ekran hazır sayılmaz."""
+    snap = tmux_pane_snapshot(name)
+    if snap is None:
+        return "no_pane"
+    text = strip_ansi(snap[1])
+    dialog = trust_dialog.classify(text)
+    if dialog is not None:
+        return "dialog:" + dialog[0]
+    box = input_box(snap[1])
+    if box is None:
+        return "not_ready"
+    if box[1].replace("❯", "").strip():
+        return "input_not_empty"
+    pattern = get_provider(cli).busy_status_pattern()
+    return "busy" if pattern and re.search(pattern, text) else ""
+
+
+def _first_prompt_blocker(name: str, cli: str) -> str:
+    """Yazmadan hemen önceki son denetim: süreç kaydı/transkript, ardından ekran. Denetlenemiyorsa da dolu döner."""
+    try:
+        live = [s for s in find_sessions(measure_cpu=False) if s.name == name]
+    except Exception:       # noqa: BLE001
+        return "unverified"
+    if not live:
+        return "unverified"
+    for s in live:
+        if s.sid:
+            why = open_dialog_reason(cli, s.cwd, s.sid, s.pid, strict=True)
+        else:       # kimlik bilinmiyor: transkript tahmini aynı klasördeki BAŞKA oturumu okurdu, yalnız süreç kaydı
+            waiting = owner_dialog.session_waiting_for(paths.SESSIONS_DIR, s.pid)
+            why = f"session:{waiting}" if waiting else ""
+        if why:
+            return why
+    return _first_prompt_screen(name, cli)
+
+
+def _send_first_prompt(name: str, cli: str, text: str, timeout: float) -> str:
+    """Promptsuz açılmış oturuma ilk mesajı yazar. "" = gönderildi, dolu = gitmedi (neden; metin hiçbir yere yazılmaz).
+    Hazır ekran en çok `timeout` sn beklenir. Güven/onay kutusuna, parola istemine, taslağa ya da tanınmayan ekrana tuş
+    basılmaz (parola: `tmux_send_keys` koruması); diyalog bu arada elle geçilirse gönderim sürer."""
+    end = time.monotonic() + timeout
+    calm, why = 0, "not_ready"
+    while True:
+        seen = _first_prompt_screen(name, cli)
+        calm = 0 if seen else calm + 1
+        if not seen and calm >= _FIRST_PROMPT_CALM:
+            seen = _first_prompt_blocker(name, cli)
+            if not seen:
+                break
+            calm = 0
+        why = seen or why
+        if time.monotonic() >= end:
+            diag_log("first_prompt_not_sent", name=name, cli=cli, reason=why)
+            return why
+        time.sleep(1.0)
+    provider = get_provider(cli)
+    payload = provider.prepare_input(text)
+    if not tmux_send_keys(name, payload, settle_delay=provider.input_settle_delay()):
+        why = "send_failed"
+    elif not tmux_submit_pending(name, payload):
+        why = "left_in_input_box"
+    else:
+        return ""
+    diag_log("first_prompt_not_sent", name=name, cli=cli, reason=why)
+    return why
 
 
 def handover_faz1(

@@ -23,7 +23,8 @@ import time
 from .. import preview
 from ..discovery import find_sessions
 from ..guard import PROC_WAIT_SECONDS, _wait_opened, guard_lock
-from ..handover import ancestor_pids, default_handover_effort, runs_inside
+from ..handover import (_defers_first_prompt, _send_first_prompt, ancestor_pids, default_handover_effort,
+                        runs_inside)
 from ..instances import AUTO_NAME_RE, get_instance, mark_started
 from ..kill import kill_session_and_parent, scanned_at, KILL_GRACE_SECONDS
 from ..needs_ho import repo_baseline_set
@@ -70,15 +71,19 @@ def register(sub):
     p.set_defaults(func=run)
 
 
+_PROMPT_READY_SECONDS = 60.0        # `--prompt`: açılan oturumun boş giriş kutusunu bekleme sınırı
+
+
 def _confirm(pending, timeout: float) -> int:
     """Açılışı istenen oturumlar gerçekten açıldı mı; kayıtlar (`mark_started`, HEAD tabanı) YALNIZ açılana yazılır.
-    `pending`: [(ad, cwd, mark_started argümanları ya da None)]. Dönen: açılmayan sayısı. `timeout` <= 0 = denetleme."""
+    `pending`: [(ad, cwd, mark_started argümanları ya da None, açılıştan sonra yazılacak ilk mesaj ya da None)].
+    Dönen: açılmayan + ilk mesajı gitmeyen sayısı. `timeout` <= 0 = açılışı denetleme."""
     if not pending:
         return 0
-    names = {name for name, _, _ in pending}
+    names = {p[0] for p in pending}
     opened = _wait_opened(names, timeout) if timeout > 0 else names
     errors = 0
-    for name, cwd, started in pending:
+    for name, cwd, started, prompt in pending:
         if name not in opened:
             print(f"  ✗ {name} açılmadı: süreç {timeout:.0f}s içinde görünmedi ya da hemen kapandı")
             errors += 1
@@ -90,6 +95,11 @@ def _confirm(pending, timeout: float) -> int:
             repo_baseline_set(cwd)
         except Exception:
             pass
+        if prompt:
+            reason = _send_first_prompt(name, "claude", prompt, _PROMPT_READY_SECONDS)
+            if reason:
+                print(f"  ✗ {name} açıldı ama mesaj gitmedi ({reason}); oturum açık, mesajı elle yazın")
+                errors += 1
     return errors
 
 
@@ -153,8 +163,11 @@ def _run_inner(args, display, models, roster) -> int:
         permission_mode = args.permission_mode or provider.permission_modes()[0]
         effort = args.effort or default_handover_effort(provider)
 
+        # C5: claude'da ilk mesaj açılan sürecin argv'sine girmez, oturum hazır olunca tmux'tan yazılır (`_confirm`).
+        later = args.prompt if args.prompt and _defers_first_prompt(cli) else None
         spawn_args = dict(name=new_name, cwd=cwd, model=model, display=display, permission_mode=permission_mode,
-                          effort=effort, force_new=args.fresh, prompt=args.prompt, cli=cli)
+                          effort=effort, force_new=args.fresh, prompt=None if later else args.prompt,
+                          cli=cli)
 
         # 1. Kill — ÖNCE tam isim denenir (tek doğru hedef budur, base'e hiç bakılmaz);
         # yoksa base'e düşülür AMA birden fazla canlı proc AYNI base'e düşüyorsa
@@ -228,12 +241,14 @@ def _run_inner(args, display, models, roster) -> int:
             continue
         print(f"  {new_name} → {kind}")
         if args.dry_run:
+            if later:
+                print("    [dry-run] ilk mesaj oturum hazır olunca tmux'tan yazılır (komut satırına girmez)")
             continue
 
         # 3. Doğrula: `spawn_session` pencereyi isteyip hemen döner, dönüşü "açıldı" demek değildir.
         # --one-by-one burada bekler (rate-limit önlemi), yoksa hepsi döngüden sonra birlikte beklenir.
         pending.append((new_name, cwd, None if rec is None else dict(
-            cli=cli, model=model, permission_mode=permission_mode, effort=effort)))
+            cli=cli, model=model, permission_mode=permission_mode, effort=effort), later))
         if args.one_by_one:
             errors += _confirm(pending, args.proc_wait)
             pending = []
