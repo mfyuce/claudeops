@@ -569,6 +569,46 @@ fn quota_enable_brain_parity() {
     run_all(v);
 }
 
+/// R2-09: `human_off` yazılamazsa yanıt yine `ok`, ama `diag.log`da iz kalır (kota bekçisi kimliği geri açarsa neden görülsün).
+#[test]
+fn failed_human_off_mark_leaves_a_trace() {
+    shared_home();
+    let off = |state: &str| {
+        let sc = sc(
+            "iz",
+            "/api/steward/enable",
+            "",
+            r#"{"enabled": false, "steward": "iso"}"#,
+        )
+        .files(&[("steward/stewards/iso/state.json", state)]);
+        let e = fresh(Backend::Files, &sc);
+        let (r, _) = rust_set(
+            &e,
+            Backend::Files,
+            sc.path,
+            sc.query,
+            &Json::parse(&sc.body).unwrap(),
+            &Json::parse("{}").unwrap(),
+        );
+        assert_eq!(r.unwrap().get("ok"), Some(&Json::Bool(true)));
+        let read = |rel: &str| std::fs::read_to_string(e.state.join(rel)).unwrap_or_default();
+        (read("steward/stewards/iso/state.json"), read("diag.log"))
+    };
+    let (state, diag) = off("{bozuk");
+    assert_eq!(state, "{bozuk", "bozuk durum ezilmez");
+    let line = diag
+        .lines()
+        .find(|l| l.contains("steward_human_off_failed"))
+        .unwrap_or_else(|| panic!("iz yok: {diag}"));
+    assert!(
+        line.contains(r#""sid": "iso""#) && line.contains("state.json"),
+        "{line}"
+    );
+    let (state, diag) = off("{}");
+    assert!(state.contains("human_off"), "{state}");
+    assert!(!diag.contains("steward_human_off_failed"), "{diag}");
+}
+
 fn create(name: &str, query: &'static str, body: &str) -> Sc {
     sc(name, "/api/steward/identity/create", query, body)
 }
