@@ -30,6 +30,11 @@ class T(unittest.TestCase):
         self.assertEqual(calls[:2], [("daemon-reload",), ("enable", "--now", cb.UNIT + ".timer")])
         self.assertIn("OnCalendar", open(os.path.join(cb.UNIT_DIR, cb.UNIT + ".timer")).read())
 
+    def test_manual_command_has_no_self_copy(self):
+        c = cb.manual_command()
+        self.assertNotIn("cp ", c)
+        self.assertIn(f"enable --now {cb.UNIT}.timer", c)
+
     def test_install_failure_gives_manual_command(self):
         open(cb.SCRIPT, "w").write("x")
         with mock.patch.object(cb, "_sysctl", lambda *a: mock.Mock(returncode=1, stdout="", stderr="denied")):

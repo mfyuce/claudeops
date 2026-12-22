@@ -102,7 +102,7 @@ import sqlite3
 from typing import Dict, FrozenSet, List, Optional, Sequence, Tuple
 
 from ..sqlite_uri import ro_sqlite_uri
-from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _open_private_target
+from .base import CliProvider, McpServerSpec, cmd_arg as _arg, _live_pids_in, _only_session, _open_private_target
 from ..diaglog import diag_log
 from ..paths import shared_write_allowed
 from ..settings import byok_env_for, resolved_binary
@@ -424,6 +424,37 @@ class CopilotProvider(CliProvider):
     def usage_fresh_tui_argv(self) -> Optional[List[str]]:
         """Oturumsuz okuma (19 Kas, canlı doğrulandı): etkileşimli `copilot` + `/usage` AI kredisi YAKMAZ (`copilot -p /usage` yakar: KULLANMA)."""
         return [resolved_binary("copilot")]
+
+    def _answered_turns(self, cwd: str) -> Optional[Dict[str, int]]:
+        """cwd'deki konuşma → yanıtı dolu son `turn_index`; depo okunamıyorsa None, henüz yoksa boş."""
+        if not os.path.exists(SESSION_STORE_DB):
+            return {}
+        target = os.path.normpath(os.path.abspath(cwd))
+        try:
+            conn = _connect_ro()
+            try:
+                rows = conn.execute(
+                    "SELECT s.id, s.cwd, MAX(t.turn_index) FROM sessions s JOIN turns t ON t.session_id = s.id "
+                    "WHERE t.assistant_response IS NOT NULL AND t.assistant_response != '' GROUP BY s.id").fetchall()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return None
+        return {sid: last for sid, raw_cwd, last in rows if isinstance(sid, str) and sid and raw_cwd
+                and os.path.normpath(os.path.abspath(str(raw_cwd))) == target}
+
+    def snapshot_for_live_sid(self, cwd: str) -> object:
+        return _live_pids_in(self.name, cwd), self._answered_turns(cwd)
+
+    def discover_live_sid(self, cwd: str, snapshot: object) -> Optional[str]:
+        """Anlık görüntüden sonra cevap yazılmış TEK konuşma; aynı cwd'de başka copilot oturumu varsa ya da aday tek
+        değilse None (depo konuşmanın hangi sürecin olduğunu yazmaz)."""
+        pids, before = snapshot      # type: ignore[misc]
+        now = self._answered_turns(cwd)
+        if before is None or now is None:
+            return None
+        found = [sid for sid, last in now.items() if sid not in before or last > before[sid]]
+        return found[0] if len(found) == 1 and _only_session(self.name, cwd, pids) else None
 
     def _turns(self, cwd: str, sid: Optional[str]) -> List[Tuple[str, str]]:
         """`last_exchange`/`full_history`'nin PAYLAŞTIĞI adım — claude/codex'in

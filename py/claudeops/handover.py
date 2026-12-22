@@ -508,8 +508,8 @@ def handover_faz1(
         # effort kararı `apply_handover_downgrades`te (web'in `_handover`ıyla TEK
         # kopya): önbellek sıcaksa model bırakılır (sıcakken `/model` bağlamın
         # tamamını yeniden yazdırır), soğuksa Sonnet'e düşülür; effort hep high.
-        blocked = open_dialog_reason(session.cli, session.cwd, session.sid, session.pid)
-        if blocked:      # model/effort komutu da mesaj da diyaloğa yazılırdı
+        blocked = open_dialog_reason(session.cli, session.cwd, session.sid, session.pid, strict=True)
+        if blocked:      # (strict: transkript okunamazsa KAPALI düş, F9-10) model/effort komutu da mesaj da diyaloğa yazılırdı
             diag_log("handover_refused_dialog", name=session.name, reason=blocked)
             print(" skip (oturum bir diyalogda cevap bekliyor)")
             summary.results.append(Faz1Result(session.name, "skipped-dialog", blocked))

@@ -113,8 +113,8 @@ def wait_for_reply(
     `live_snapshot` — `s.sid` BİLİNMİYORSA (fresh/hiç resume edilmemiş bir
     session — agy, 2026-09-09 commit `1356edc`) her poll'da
     `discover_live_sid()`'e verilir; bulunduğu anda `last_exchange`'in KENDİ
-    sid'i olarak benimsenir. `live_snapshot=None` (varsayılan) = provider
-    desteklemiyor (claude/codex) → davranış eskisiyle TAMAMEN AYNI.
+    sid'i olarak benimsenir; bulunana kadar transkript OKUNMAZ (`live_sid_unknown`
+    günlüğü + None). `live_snapshot=None` (varsayılan) = provider desteklemiyor.
 
     `push_check` (Phase 3, TOBEDECIDED#15 MCP server) — HER poll turunda,
     pane/transcript okumadan ÖNCE çağrılır; metin dönerse (bir katılımcının
@@ -145,6 +145,8 @@ def wait_for_reply(
             if discovered:
                 sid = discovered
                 diag_log("live_sid_discovered", name=s.name, sid=discovered)
+            else:
+                continue    # kimlik bilinmeden okunan "cwd'nin en yenisi" kardeş oturumun cevabı olabilir
 
         # İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
         marker = None if baseline_marker is None else reply_marker(provider, s.cwd, sid)
@@ -177,4 +179,6 @@ def wait_for_reply(
             if changed and marker_ok and stable_count >= stable_polls:
                 _remember(provider, s, sid)
                 return assistant_text
+    if sid is None and live_snapshot is not None:
+        diag_log("live_sid_unknown", name=s.name, cli=getattr(s, "cli", ""))
     return None
