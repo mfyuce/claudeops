@@ -2,6 +2,7 @@
 Çalıştırma: python3 -m unittest discover -s py/tests"""
 import json
 import os
+import subprocess
 import sys
 import threading
 import time
@@ -260,6 +261,71 @@ class BrainRemoteStopTest(_Destructive):
         sw.upsert_project("oiso", phase="done")
         self.assertEqual(self.stop().get("code"), "waiting_for")
         self.assertEqual(self.posts(), [])
+
+
+class IdeaExportFilesTest(_Local):
+    """P3-06: fikir aktarımı symlink belgeyi kopyayla değiştirmez; UTF-8 olmayan dosya aktarımı yarıda bırakmaz."""
+
+    def setUp(self):
+        super().setUp()
+        self.fleet = {"ncs": {"cwd": self.cwd}}
+        self.idea = sw.add_idea("yeni fikir", project="ncs")
+
+    def export(self):
+        return ws.http_idea_export({"id": self.idea.id, "kind": "todo"})
+
+    def worktree(self):
+        """`ncs` = bir ana checkout'un worktree'si."""
+        main, wt = os.path.join(self.dir.name, "main"), os.path.join(self.dir.name, "wt")
+        git = lambda *a: subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True,     # noqa: E731
+                                        capture_output=True)
+        git("init", "-q", main)
+        git("-C", main, "commit", "-q", "--allow-empty", "-m", "i")
+        git("-C", main, "worktree", "add", "-q", "-b", "wtb", wt)
+        with open(os.path.join(main, "TODO.md"), "w", encoding="utf-8") as f:
+            f.write("- [ ] eski\n")
+        self.fleet["ncs"]["cwd"] = self.cwd = wt
+        return main
+
+    def main_text(self, main):
+        with open(os.path.join(main, "TODO.md"), encoding="utf-8") as f:
+            return f.read()
+
+    def test_symlinked_todo_is_written_through_the_link(self):
+        main = self.worktree()
+        link = os.path.join(self.cwd, "TODO.md")
+        os.symlink(os.path.join(main, "TODO.md"), link)
+        self.assertEqual(self.export()["written"], ["ncs"])
+        self.assertTrue(os.path.islink(link))
+        self.assertIn("yeni fikir", self.main_text(main))
+
+    def test_worktree_without_a_link_uses_the_main_document(self):
+        main = self.worktree()
+        self.assertEqual(self.export()["written"], ["ncs"])
+        self.assertFalse(os.path.lexists(os.path.join(self.cwd, "TODO.md")))
+        self.assertIn("yeni fikir", self.main_text(main))
+
+    def test_link_out_of_the_project_is_not_written(self):
+        out = os.path.join(self.dir.name, "baska.md")
+        with open(out, "w", encoding="utf-8") as f:
+            f.write("x\n")
+        os.symlink(out, os.path.join(self.cwd, "TODO.md"))
+        r = self.export()
+        self.assertEqual((r["ok"], r["skipped"]), (False, ["ncs"]))
+        self.assertTrue(os.path.islink(os.path.join(self.cwd, "TODO.md")))
+        self.assertEqual(sw.load_ideas()[0].status, "new")
+
+    def test_non_utf8_bytes_survive(self):
+        self.doc("TODO.md", b"- [ ] \xe7ay\n", "wb")
+        self.assertTrue(self.export()["ok"])
+        with open(os.path.join(self.cwd, "TODO.md"), "rb") as f:
+            raw = f.read()
+        self.assertTrue(raw.startswith(b"- [ ] \xe7ay\n"), raw)
+        self.assertIn(b"yeni fikir", raw)
+
+    def test_missing_todo_is_still_created(self):
+        self.assertTrue(self.export()["ok"])
+        self.assertIn("yeni fikir", self.doc("TODO.md"))
 
 
 if __name__ == "__main__":
