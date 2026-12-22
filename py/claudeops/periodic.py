@@ -43,25 +43,114 @@ _ON_WORDS = {"on", "1", "true", "yes", "evet", "acik", "açık"}
 _WAKE_SECONDS = 60
 _REDACT = "[GİZLİ-MASKELENDİ]"
 
-# Özel anahtar. END yakındaysa (32 KiB içinde, araya yeni bir JSONL kaydı girmeden) BEGIN..END bütünüyle maskelenir. END yoksa
-# (kesik anahtar ya da yalnız başlığın adı geçen metin) dosyanın sonuna kadar DEĞİL, yalnız PEM gövdesine benzeyen satırlar boyunca:
-# ayraç (satır sonu, JSON kaçışı, tırnak, satır numarası, alıntı/diff/yorum imi, renk kodu) + en az 16 base64 karakteri, ya da en çok 48 karakterlik
-# tanınmayan ön ek (ör. dosya adı) + en az 40; en sonda tek kısa artık satır. Gövde döngüsünden sonraki her şey
-# isteğe bağlı: döngü geri izlenmez.
+# Özel anahtar maskesi (`_mask_pem`). END aynı kayıttaysa (32 KiB içinde, araya `\n{` girmeden) BEGIN..END bütünüyle silinir. Aksi halde
+# (kesik anahtar, her satırı ayrı JSONL kaydında olan anahtar ya da yalnız başlığın adı geçen metin) aradaki metin KORUNUR, yalnız:
+#   1. BEGIN'e bitişik gövde (`_PEM_BODY_RE`): ayraç (satır sonu, JSON kaçışı, tırnak, satır numarası, alıntı/diff/yorum imi, renk
+#      kodu) + en az 16 base64 karakteri; en sonda tek kısa artık satır;
+#   2. sonraki sınırlı pencerede, satır önekine ve kayıt sınırına bakılmadan, gövdeye benzeyen base64 koşuları (`_pem_bodylike`);
+#   3. son gövde satırıyla aynı önekli tek kısa artık satır.
 _PEM_SEP = (r"""(?:\\[nrt]|\\u2192|(?:\\u001b|\x1b)\[[0-9;]{0,12}m|\\(?![nrt])|[\s"'`+>|│→:#\-]"""
             r"""|,(?=[ \t\\"']*(?:\\[nr]|[\r\n]))|\d{1,6}(?=\\{1,8}(?:t|u2192)|[\s:→|\-]))""")
 _PEM_B64 = r"(?:[A-Za-z0-9+/=]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]|3[dD]))"
-_PEM_RE = re.compile(
-    r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:"
-    r"(?:(?!\n\{)[\s\S]){0,32768}?-----END [A-Z ]*PRIVATE KEY-----"
-    r"|(?:" + _PEM_SEP + r"{0,200}(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+)*"
-    r"(?:" + _PEM_SEP + r"{0,200}" + _PEM_B64 + r"{16,}|(?:(?!\n\{)[\s\S]){0,48}?" + _PEM_B64 + r"{40,})+"
-    r"(?:(?:\\{1,8}r)?(?:\\{1,8}n|\r?\n)" + _PEM_B64 + r"{1,63}(?=[ \t]*(?:[\"'\\\r\n]|$)))?"
-    r"|)")
+_PEM_BEGIN_RE = re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----")
+_PEM_END_RE = re.compile(r"-----END [A-Z ]*PRIVATE KEY-----")
+_PEM_BODY_RE = re.compile(
+    r"(?:" + _PEM_SEP + r"{0,200}(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+)*"
+    r"(?:(?:" + _PEM_SEP + r"{0,200}" + _PEM_B64 + r"{16,})+"
+    r"(?:(?:\\{1,8}r)?(?:\\{1,8}n|\r?\n)" + _PEM_B64 + r"{1,63}(?=[ \t]*(?:[\"'\\\r\n]|$)))?)?")
+# Tek base64 koşusu (dolgu yalnız sonda) ya da bir kaçış: `\nMIIE...` içindeki `n` koşuya katılmaz, JSON kaçışı bozulmaz.
+_PEM_RUN_RE = re.compile(r"((?:[A-Za-z0-9+/]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]))+(?:=|\\{1,8}u003[dD]){0,3})|\\{1,8}(?:u[0-9a-fA-F]{4}|[nrtbf])")
+_PEM_ESC_RE = re.compile(r"\\{1,8}(?:/|u00[0-9a-fA-F]{2})")
+_PEM_NL_RE = re.compile(r"\\{1,8}n|\n")
+_PEM_NEAR = 32768          # END bu kadar içindeyse "yakın"; son gövde koşusundan sonra bu kadar yeni gövde aranır
+_PEM_MAX = 512 * 1024      # bir BEGIN'in penceresi en çok bu kadar uzar
+_PEM_LINE = 80             # pencereyi yalnız PEM satırı boyundaki koşu uzatır (resim/imza gibi uzun base64 zincirlemesin)
+
+
+def _pem_bodylike(run: str, bounded: bool) -> bool:
+    """Koşu anahtar gövdesi olabilir mi: 40+ ve büyük+küçük harf karışık (dosya yolu ve onaltılık özet değil). `bounded` (yakında END
+    var, gerçek anahtar) ise rakam/imli 16+ koşu da sayılır."""
+    if len(run) < 16:
+        return False
+    t = _PEM_ESC_RE.sub("/", run)
+    if t.islower() or t.isupper() or not any(c.isalpha() for c in t):
+        return False                  # tek durumlu harf: yol/özet/sayı; 40 karakterlik anahtar satırında olasılığı 1e-8'in altında
+    return len(t) >= 40 or (bounded and len(t) >= 16 and not t.isalpha())
+
+
+def _pem_prefix(text: str, lo: int, at: int) -> str:
+    """`at`teki koşunun satır öneki (son satır sonundan, en çok `lo`dan beri), sayılar ve boşluklar birleştirilmiş son 12 karakteri."""
+    seg = text[max(lo, at - 400):at]
+    for m in _PEM_NL_RE.finditer(seg):
+        lo = max(lo, at - len(seg) + m.end())
+    return re.sub(r"[ \t]+", " ", re.sub(r"\d+", "0", text[max(lo, at - 400):at]))[-12:]
+
+
+def _pem_scan(text: str, pos: int, body_end: int, stop: int, bounded: bool) -> List[Tuple[int, int]]:
+    """BEGIN'den (`pos`) sonra maskelenecek gövde koşuları; `body_end`e kadarı zaten maskeli, yalnız satır öneki oradan öğrenilir."""
+    out: List[Tuple[int, int]] = []
+    limit = min(stop, body_end + _PEM_NEAR)
+    prefix: Optional[str] = None          # son gövde satırının öneki; artık satır maskelenince None
+    last_end, at = pos, pos
+    while True:
+        m = _PEM_RUN_RE.search(text, at, limit)
+        if not m:
+            return out
+        if m.end() == limit < stop:           # koşu pencere sınırında bölünmesin
+            m = _PEM_RUN_RE.match(text, m.start(), stop) or m
+        at = m.end()
+        run = m.group(1)
+        if not run:
+            continue
+        s, e = m.span(1)
+        inside = s < body_end
+        if _pem_bodylike(run, bounded or inside):
+            if not inside:
+                out.append((s, e))
+            prefix, last_end = _pem_prefix(text, last_end, s), e
+            if len(_PEM_ESC_RE.sub("/", run)) <= _PEM_LINE:
+                limit = min(stop, pos + _PEM_MAX, max(limit, e + _PEM_NEAR))
+        elif prefix is not None and not inside:
+            near = s - last_end <= len(prefix) + 8 and _PEM_NL_RE.search(text, last_end, s)
+            if (near or len(prefix) >= 4) and text[e:e + 1] in ("", '"', "'", "\\", "\r", "\n", "<") \
+                    and _pem_prefix(text, last_end, s) == prefix:
+                out.append((s, e))
+                prefix = None
+
+
+def _mask_pem(text: str) -> Tuple[str, int]:
+    begins = [m.span() for m in _PEM_BEGIN_RE.finditer(text)]
+    if not begins:
+        return text, 0
+    ends = [m.span() for m in _PEM_END_RE.finditer(text)]
+    cuts: List[Tuple[int, int]] = []
+    done = j = 0
+    for i, (b0, b1) in enumerate(begins):
+        if b0 < done:
+            continue
+        while j < len(ends) and ends[j][0] < b1:
+            j += 1
+        end = ends[j] if j < len(ends) else None
+        near = end is not None and end[0] - b1 <= _PEM_NEAR
+        if end is not None and near and text.find("\n{", b1, end[0]) < 0:
+            cuts.append((b0, end[1]))
+            done = end[1]
+            continue
+        stop = min(begins[i + 1][0] if i + 1 < len(begins) else len(text), end[0] if end else len(text))
+        m = _PEM_BODY_RE.match(text, b1, stop)
+        body_end = m.end() if m else b1
+        cuts.append((b0, body_end))
+        cuts.extend(_pem_scan(text, b1, body_end, stop, near and end is not None and end[0] == stop))
+        done = cuts[-1][1]
+    parts, at = [], 0
+    for s, e in cuts:
+        parts += [text[at:s], _REDACT]
+        at = e
+    return "".join(parts) + text[at:], len(cuts)
+
 
 # memory_backup.SECRET_PATTERNS ile AYNI sınıflar (tek kaynak değil: o modül komut katmanında, bu servis katmanında).
 SECRET_RES = [
-    _PEM_RE,
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-or-[A-Za-z0-9_\-]{12,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
@@ -80,8 +169,9 @@ SECRET_RES = [
     re.compile(r"(?i)((?:password|passwd|pwd|parola|şifre)\\*['\"]?\s*[=:]\s*\\*['\"]?)(?!\[GİZLİ-MASKELENDİ\])[^\s'\"<>$*,}\\]{4,}"),
 ]
 
-# Maske sürümü: SECRET_RES değişince manifestteki kaynak imzaları düşer, tüm kaynaklar yeni maskeyle yeniden yazılır (geriye dönük maske).
-MASK_VER = hashlib.sha256("\n".join(r.pattern for r in SECRET_RES).encode()).hexdigest()[:12]
+# Maske sürümü: SECRET_RES ya da özel anahtar maskesi (`_mask_pem`; davranışı değişirse `_PEM_VER` artar) değişince manifestteki kaynak imzaları düşer, tüm kaynaklar yeni maskeyle yeniden yazılır (geriye dönük maske).
+_PEM_VER = "pem-2"
+MASK_VER = hashlib.sha256("\n".join([_PEM_VER, _PEM_BODY_RE.pattern, _PEM_RUN_RE.pattern, *(r.pattern for r in SECRET_RES)]).encode()).hexdigest()[:12]
 _MASKVER_KEY = "_maskver"
 
 DEFAULT_CHAT_BACKUP: Dict[str, Any] = {
@@ -459,7 +549,7 @@ def is_due(cfg: Dict[str, Any], st: Dict[str, Any], now: Optional[datetime.datet
 # ------------------------------------------------------------------ chat_backup
 def redact(text: str) -> Tuple[str, int]:
     """Sır örüntülerini maskeler; (yeni metin, değişen yer sayısı). Gruplu örüntülerde ön ek korunur (parola=… -> parola=MASKE)."""
-    n = 0
+    text, n = _mask_pem(text)
     for rx in SECRET_RES:
         def sub(m: "re.Match[str]") -> str:
             nonlocal n

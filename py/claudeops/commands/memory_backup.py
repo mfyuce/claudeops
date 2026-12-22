@@ -19,7 +19,7 @@ import shutil
 import subprocess
 import time
 
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Callable, Dict, List, Optional, Tuple
 
 from ..atomic_json import atomic_write_text
 
@@ -132,6 +132,23 @@ def is_private(kind: str, path: str, why: Optional[List[str]] = None) -> bool:
         why.append(f"görünürlük {v.strip().lower()[:20]}")
         return False
     return True
+
+
+def _push_block(git: Callable[..., Tuple[int, str]], rn: str) -> str:
+    """`rn`ye itmenin engeli ya da "": git'in GERÇEKTEN iteceği her adres (get-url --push) tanınmalı ve şu an "private" okunmalı.
+    Doğrulanamayan hedef engeldir: hafıza herkese açık bir repoya gitmesin."""
+    rc, out = git("remote", "get-url", "--push", "--all", rn)
+    urls = out.split() if rc == 0 else []
+    if not urls:
+        return "itme adresi okunamadı"
+    for url in urls:
+        pr = parse_remote(url)
+        why: List[str] = []
+        if pr is None:
+            return "bilinmeyen host, private doğrulanamadı"
+        if not is_private(*pr, why=why):
+            return f"{pr[0]} {pr[1]} private doğrulanamadı ({why[0] if why else '?'})"
+    return ""
 
 
 def visibility_of(kind: str, path: str) -> Optional[str]:
@@ -309,6 +326,10 @@ def _push_remotes(ent: Dict[str, Any], repo: str, remotes: List[str], npaths: in
     rc, head = _run(["git", "rev-parse", "HEAD"], cwd=repo)
     head = head.strip()
     for rn in pushable:
+        block = _push_block(lambda *a: _run(["git", *a], cwd=repo), rn)
+        if block:
+            bad.append(f"{rn}: itilmedi, {block}")
+            continue
         rc, _ = _run(["git", "push", rn, f"HEAD:refs/heads/{ent['branch']}"], cwd=repo, timeout=120)
         if rc != 0:
             bad.append(f"{rn}: push")
@@ -783,6 +804,10 @@ def _apply_prv_repo(ent: Dict[str, Any], msgs: List[str]) -> str:
         return "değişiklik yok" + ("; " + "; ".join(msgs) if msgs else "")
     bad = []
     for rn in behind:
+        block = _push_block(lambda *a: _g(gd, *a, cwd=repo), rn)      # yeni ya da var olan -prv: her itmeden önce
+        if block:
+            bad.append(f"{rn}: itilmedi, {block} (sahibe bildir)")
+            continue
         rc, _ = _g(gd, "push", rn, "HEAD:refs/heads/main", cwd=repo, timeout=180)
         if rc != 0:
             bad.append(f"{rn}: push")
