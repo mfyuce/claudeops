@@ -12,6 +12,7 @@ import time
 
 TTL_SECONDS = 30.0
 MAX_PENDING = 256          # bellek tavanı: bir istemci biletleri yağdırırsa en eskiler atılır
+MAX_PER_PRINCIPAL = 16     # çok kullanıcı: tek kullanıcı başkalarının biletlerini küresel tavanla süpüremesin
 
 _LOCK = threading.Lock()
 _TICKETS: dict = {}        # bilet -> bitiş (monotonic)
@@ -26,6 +27,13 @@ def issue(now: float | None = None, principal: object = None) -> str:
         for k in [k for k, exp in _TICKETS.items() if exp <= now]:
             del _TICKETS[k]
             _BOUND.pop(k, None)
+        if principal is not None:
+            mine = [k for k, p in _BOUND.items() if p == principal and k in _TICKETS]
+            while len(mine) >= MAX_PER_PRINCIPAL:       # önce AYNI kimliğin en eski bileti atılır
+                k = min(mine, key=_TICKETS.get)
+                mine.remove(k)
+                del _TICKETS[k]
+                _BOUND.pop(k, None)
         while len(_TICKETS) >= MAX_PENDING:
             k = min(_TICKETS, key=_TICKETS.get)
             del _TICKETS[k]
