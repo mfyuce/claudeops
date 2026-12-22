@@ -26,13 +26,12 @@ class Base(unittest.TestCase):
         self.td = tempfile.TemporaryDirectory()
         self.addCleanup(self.td.cleanup)
         self.d = self.td.name
-        p = mock.patch.object(dc, "LOG", os.path.join(self.d, "disk_cleanup.jsonl"))
-        p.start(); self.addCleanup(p.stop)
         self.real_held_paths, self.real_live = dc._held_paths, dc.live_session_ids
         self.refs, self.live = set(), set()                      # sahte: gerçek süreç/oturumlara bakılmaz
-        for name, fn in (("_held_paths", lambda proc="/proc": self.refs), ("live_session_ids", lambda *a, **k: self.live)):
-            q = mock.patch.object(dc, name, fn)
-            q.start(); self.addCleanup(q.stop)
+        for name, v in (("LOG", os.path.join(self.d, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime),    # ctime elle eskitilemez
+                        ("_held_paths", lambda proc="/proc": self.refs), ("live_session_ids", lambda *a, **k: self.live)):
+            p = mock.patch.object(dc, name, v)
+            p.start(); self.addCleanup(p.stop)
 
     def cfg(self, **kw):
         c = dict(periodic.DEFAULT_DISK_CLEAN)
@@ -122,16 +121,13 @@ class Scratch(Base):
 
     def test_process_cwd_inside_is_held(self):
         _touch(f"{self.root()}/p/s/a", 10)
-        q = mock.patch.object(dc, "_held_paths", self.real_held_paths)
-        q.start(); self.addCleanup(q.stop)
-        cwd0 = os.getcwd()
-        os.chdir(f"{self.root()}/p/s")
-        try:
+        proc = f"{self.d}/proc"                                   # sahte /proc: gerçek süreç taranmaz
+        os.makedirs(f"{proc}/11/fd")
+        os.symlink(f"{self.root()}/p/s", f"{proc}/11/cwd")
+        with mock.patch.object(dc, "_held_paths", lambda proc_=None: self.real_held_paths(proc)):
             self.assertTrue(dc._held_by_process(f"{self.root()}/p/s"))
-        finally:
-            os.chdir(cwd0)
-        self.assertFalse(dc._held_by_process(f"{self.root()}/p/s"))
-
+            os.unlink(f"{proc}/11/cwd")
+            self.assertFalse(dc._held_by_process(f"{self.root()}/p/s"))
 
     SID = "0a1b2c3d-1111-2222-3333-444455556666"
 
@@ -261,11 +257,26 @@ class Periodic(unittest.TestCase):
         cfg = dict(periodic.DEFAULT_DISK_CLEAN)
         now = periodic.datetime.datetime.now()
         st = {"last_start": (now - periodic.datetime.timedelta(minutes=90)).timestamp()}
-        full = mock.Mock(total=100, used=95)
-        ok = mock.Mock(total=100, used=50)
+        full = mock.Mock(total=100, used=95, free=5)
+        ok = mock.Mock(total=100, used=50, free=50)
         with mock.patch("shutil.disk_usage", return_value=full):
             self.assertTrue(periodic.is_due(cfg, st, now))
         with mock.patch("shutil.disk_usage", return_value=ok):
+            self.assertFalse(periodic.is_due(cfg, st, now))
+
+    def test_percent_counts_reserved_blocks_like_df(self):
+        """ext4'te ayrılmış bloklar `free`ye girmez: used/total %88 derken kullanıcıya kalan yer `df`te %93 dolu görünür."""
+        u = mock.Mock(total=1000, used=880, free=66)                # 54 ayrılmış; 880/946 = %93.02
+        cfg = dict(periodic.DEFAULT_DISK_CLEAN, hot_pct=90)
+        now = periodic.datetime.datetime.now()
+        st = {"last_start": (now - periodic.datetime.timedelta(minutes=90)).timestamp()}
+        with mock.patch("shutil.disk_usage", return_value=u):
+            self.assertEqual(dc.disk_pct(), 93)
+            self.assertEqual(periodic.disk_summary()["pct"], 93)
+            self.assertTrue(periodic.is_due(cfg, st, now))
+        with mock.patch("shutil.disk_usage", return_value=mock.Mock(total=0, used=0, free=0)):
+            self.assertEqual(dc.disk_pct(), 0)
+            self.assertIsNone(periodic.disk_summary()["pct"])
             self.assertFalse(periodic.is_due(cfg, st, now))
 
     def test_summary_shape(self):

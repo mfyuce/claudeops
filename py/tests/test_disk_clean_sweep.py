@@ -51,6 +51,7 @@ class SweepTest(unittest.TestCase):
         disk_cleanup.jsonl'e gidiyordu. Her test: tarayıcılara giden kök ve silinen her yol test kökünde olmalı."""
         root = os.path.realpath(self.root)
         self.addCleanup(mock.patch.stopall)
+        mock.patch.object(dc, "_stamp", lambda st: st.st_mtime).start()      # ctime elle eskitilemez
         mock.patch.object(dc, "LOG", os.path.join(self.root, "disk_cleanup.jsonl")).start()
         for name in ("scratch_candidates", "scratch_cargo_candidates"):
             orig = getattr(dc, name)
@@ -160,9 +161,11 @@ class ScratchCargoTest(unittest.TestCase):
         self.tmp = tempfile.mkdtemp(prefix="scr")
         self.addCleanup(shutil.rmtree, self.tmp, True)
         self.refs = set()                        # sahte: gerçek /proc'a ve canlı oturumlara bakılmaz
-        self.addCleanup(mock.patch.stopall)
-        mock.patch.object(dc, "_held_paths", lambda proc="/proc": self.refs).start()
-        mock.patch.object(dc, "live_session_ids", lambda *a, **k: set()).start()
+        for name, v in (("LOG", os.path.join(self.tmp, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime),
+                        ("_held_paths", lambda proc="/proc": self.refs), ("live_session_ids", lambda *a, **k: set())):
+            p = mock.patch.object(dc, name, v)
+            p.start()
+            self.addCleanup(p.stop)
         self.now = time.time()
         sp = os.path.join(self.tmp, f"claude-{os.getuid()}", "-proj", "sess1", "scratchpad")
         self.old = os.path.join(sp, "tgt-old")
