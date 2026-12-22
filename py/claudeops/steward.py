@@ -1598,7 +1598,8 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         if sim is None and not solo:
             sim = find_open_topic(pool, project, text)
             newer = sim is not None
-        if sim is not None and newer:
+        aside = sim is not None and routine and not sim.routine     # beyne giden madde sahibin sorusunu değiştirmez, yalnız sayaç artar
+        if sim is not None and newer and not aside:
             # L7: AYNI KONU, farklı anlatım: en yeni sürüm görünsün (oturum ilerledi), eskisi kaybolmasın (yanlış
             # birleştirmede sahip iki içeriği de görür). Cevap yeni soranın oturumuna gitsin. Süpürme sorusunda eski sayı saklanmaz.
             # Seçenek ve detay da yeni metninkidir (boş da olsa): "1" eski metnin seçeneğini cevap yapmasın.
@@ -1629,7 +1630,7 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                 if source and sim is not None:
                     sim.source = source
         if sim is not None:
-            if detail and not sim.detail:
+            if detail and not sim.detail and not aside:
                 sim.detail = str(detail)[:_MAX_DETAIL_CHARS]
             sim.asked_again += 1
             promoted = sim.routine and not routine
