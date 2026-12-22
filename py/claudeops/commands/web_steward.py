@@ -1555,11 +1555,42 @@ def _remote_waiting(row: Dict[str, Any], facts: Any) -> str:
     return str(row.get("waiting_for") or "")
 
 
-def _undo_refused_handover(name: str, res: Dict[str, Any], sid: str) -> Dict[str, Any]:
-    """Motorun devri REDDEDİLDİ (açık diyalog ya da model/effort geçişi bitmedi; mesaj gitmedi): planlayıcının yazdığı bekleme
-    izi silinir; yoksa süre dolunca devir notu hiç istenmemiş oturum yeniden açılırdı. Eşik sonraki tick'te yeniden devir planlar
-    (taslak/diyalog sürerken canlı geçiş hiç komut göndermez, TBD#399)."""
-    if res.get("code") in ("question_open", "handover_switch_blocked"):
+# Devir mesajının oturuma ULAŞMADIĞI kesin olan retler. Oturumun hiç bulunamadığı ret burada YOK: iz kalır, sonraki tick
+# "oturum gitti" kolundan (`plan_tick`) yeniden açar. `handover_send_failed` da yok (metin kutuda kalmış olabilir).
+_HANDOVER_NOT_SENT = frozenset({"question_open", "handover_switch_blocked", "not_tmux_backed", "no_conversation", "ambiguous_name",
+                                "remote_not_found", "ambiguous_sessions", "manual_session_running",
+                                "other_session_running"})
+_NO_CONNECT_RE = re.compile(r"Connection refused|No route to host|Network is unreachable|Name or service not known|name resolution", re.I)
+
+
+def _handover_delivery(res: Dict[str, Any]) -> str:
+    """Başarısız devrin mesajı: `not_sent` (kesin gitmedi), `unsure` (istek yolda düştü: ulaşmış olabilir), "" (diğer)."""
+    if res.get("ok"):
+        return ""
+    err = str(res.get("error") or "")
+    if res.get("code") in _HANDOVER_NOT_SENT or err == "host_down" or _NO_CONNECT_RE.search(err):
+        return "not_sent"
+    return "unsure" if res.get("code") == "host_down" else ""
+
+
+def _mark_handover_unsure(name: str, sid: str) -> None:
+    """İstek ulaşmış da olabilir: iz durur (READY gelirse normal devir), süre dolunca `plan_tick` oturumu yeniden açmadan
+    önce devri BİR kez yeniden ister (`state.ho_unsure`)."""
+    with sw.steward_lock(sid):
+        state = sw.load_state(sid)
+        if name in (state.get("ho_pending") or {}):
+            state["ho_unsure"] = dict(state.get("ho_unsure") or {}, **{name: time.time()})
+            sw.save_state(state, sid)
+
+
+def _undo_refused_handover(name: str, res: Dict[str, Any], sid: str, denied: bool = False) -> Dict[str, Any]:
+    """Motorun devri REDDEDİLDİ (`denied`: `_target` kapısı; ya da açık diyalog, erişilemeyen host..., `_HANDOVER_NOT_SENT`;
+    mesaj gitmedi): planlayıcının yazdığı bekleme izi silinir; yoksa süre dolunca devir notu hiç istenmemiş oturum yeniden
+    açılırdı. Eşik sonraki tick'te yeniden devir planlar (taslak/diyalog sürerken canlı geçiş hiç komut göndermez, TBD#399)."""
+    kind = "not_sent" if denied else _handover_delivery(res)
+    if kind == "unsure":
+        _mark_handover_unsure(name, sid)
+    if kind == "not_sent":
         with sw.steward_lock(sid):
             state = sw.load_state(sid)
             closing = (state.get("ho_close") or {}).get(name)
@@ -4014,17 +4045,21 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         if host:
             denied = _target(name, "engine", projects, k, sid=cfg.sid, world=world, host=host, rt=rt)
             if denied is not None:
-                return denied
+                return _undo_refused_handover(name, denied, cfg.sid, denied=True) if k == "handover" else denied
     if k in ("handover", "respawn", "stop") and not host:   # deliver_answer kayıtsız oturuma da gider (cevap kaynağına); start zaten projects'e bağlı
         denied = _target(name, "engine", projects, k, sid=cfg.sid, world=world)
         if denied is not None:
-            return denied
+            return _undo_refused_handover(name, denied, cfg.sid, denied=True) if k == "handover" else denied
     if k in ("stop", "respawn") and not host:
         held = _waiting_refusal([_running(name)], paths, k)
         if held is not None:
             return held
     if k == "handover":
-        res = _remote_handover(name, host, rt, sid=cfg.sid, actor="engine") if host else _local_handover(name, cfg.sid, cfg.lang)
+        try:
+            res = _remote_handover(name, host, rt, sid=cfg.sid, actor="engine") if host else _local_handover(name, cfg.sid, cfg.lang)
+        except Exception:      # nerede düştüğü bilinmiyor: mesaj gitmiş olabilir
+            _mark_handover_unsure(name, cfg.sid)
+            raise
         return _undo_refused_handover(name, res, cfg.sid)
     if host and k in ("stop", "respawn"):      # uzak yıkıcı: yerel yola (yerel adaşı öldüren `_act("stop")`) düşmez
         w = world or _world(cfg.sid, cfg)

@@ -784,7 +784,7 @@ class HostChangeRefused(ValueError):
 # Host değişince o projenin oturum adlarıyla tutulan devir/iletim izleri silinir (eski host'taki oturumun izi yeni host'taki
 # aynı adlı oturuma taşınmasın: bekleyen devir yanlış oturumu yeniden açar, önsöz "gitti" sanılır, yanıt özeti tutmaz).
 HO_OWNER_MARGIN_SECONDS = 120     # devir isteğinden bu kadar sonraki kullanıcı yazısı "sahip konuşmayı sürdürdü" sayılır
-_HOST_STATE_KEYS = ("ho_pending", "ho_close", "ho_pause", "ho_dialog", "ho_reasked", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred")
+_HOST_STATE_KEYS = ("ho_pending", "ho_close", "ho_pause", "ho_dialog", "ho_reasked", "ho_unsure", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred")
 
 
 def _clear_project_state(name: str, projects: Dict[str, Project], paths: Any = None) -> List[str]:
@@ -4938,9 +4938,12 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         expired = (now - max(float(sent_at), v.owner_input_at)) >= cfg.ho_grace_minutes * 60
         # Sahip devir isteğinden SONRA konuşmayı sürdürdü: eldeki not eksik; kapatma yerine BİR kez yeni devir notu istenir.
         # İsteğin kendisi de transkriptte kullanıcı yazısıdır: `HO_OWNER_MARGIN_SECONDS` içindeki girdi sayılmaz.
+        # Aynı tek tekrar, isteğin ulaştığı bilinmiyorsa da (`ho_unsure`: uzak istek yolda düştü): notsuz kapatılmaz.
+        unsure = name in (st.get("ho_unsure") or {})
         if (expired and not ready and v.busy is not True and (name in ho_close or not halted) and name not in (st.get("ho_reasked") or {})
-                and v.owner_input_at > float(sent_at) + HO_OWNER_MARGIN_SECONDS):
-            actions.append(Action("handover", name, "owner talked after the handover request"))
+                and (unsure or v.owner_input_at > float(sent_at) + HO_OWNER_MARGIN_SECONDS)):
+            actions.append(Action("handover", name, "handover request may not have arrived" if unsure else
+                                  "owner talked after the handover request"))
             st["ho_reasked"] = {**(st.get("ho_reasked") or {}), name: now}
             ho_pending[name] = now
             busy_names.add(name)
@@ -5467,6 +5470,12 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         st["ho_reasked"] = ho_reasked
     else:
         st.pop("ho_reasked", None)
+    if "ho_unsure" in st:
+        ho_unsure = {n: t for n, t in (st.get("ho_unsure") or {}).items() if n in ho_pending}
+        if ho_unsure:
+            st["ho_unsure"] = ho_unsure
+        else:
+            st.pop("ho_unsure")
     ho_dialog = {n: t for n, t in ho_dialog.items() if n in ho_pending}
     if ho_dialog:
         st["ho_dialog"] = ho_dialog
