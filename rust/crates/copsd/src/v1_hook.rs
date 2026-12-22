@@ -68,7 +68,7 @@ impl V1Env for CopsdV1Env {
 }
 
 /// `secrets.token_hex(12)`: `/dev/urandom`dan 12 bayt; okunamazsa saat + sayaç (benzersizlik yeter, tahmin edilemezlik gerekmez).
-fn token_hex12() -> String {
+pub(crate) fn token_hex12() -> String {
     use std::io::Read;
     let mut b = [0u8; 12];
     let ok = std::fs::File::open("/dev/urandom")

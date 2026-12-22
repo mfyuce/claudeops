@@ -7,7 +7,6 @@ license.workspace = true
 # Dalga 3 C6c C4: `orchestration.py` saf çekirdeği (verdict ayrıştırma, sonuç çözümü, istem kurucuları). Bağ YOK.
 [dependencies]
 cops-state = { path = "../cops-state" }
-cops-steward-core = { path = "../cops-steward-core" }
 
 [dev-dependencies]
 serde_json = "1"

@@ -3,7 +3,9 @@
 
 use cops_state::pycompat::{is_space, prefix_chars, strip};
 use cops_state::{Json, Map};
-use cops_steward_core::pyc::{casefold, splitlines};
+use pyfold::{casefold, splitlines};
+
+mod pyfold;
 
 pub const VERDICT_MARKER: &str = "COPS-VERDICT:";
 pub const END_MARKER: &str = "COPS-END";

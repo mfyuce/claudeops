@@ -117,3 +117,14 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
    yazıldı, `cargo check` sıradaydı, testler HİÇ koşmadı. Tasarım: `RealV1Host` (kuru koşusu cops-ep-v1/tests/dry_run.rs'te var, süreçler arası `flock` var) üstüne
    `CopsdV1Env` (procscan + Instances + cops-tmux); `pass_unauthorized()` ile kimliksiz istek Python'a düşer (OpenAI 401 zarfı Python'da, C6c riski (2) böylece kapanır);
    nesne olmayan/bozuk gövde ve imzalı iletim Python'a; kanca süresi 420 sn (tur 180 + kilit bekleme 210). Açma ön koşulu: `guards::open_runs` boş.
+
+## 6. `/api/orch/*` copsd bağı (`copsd::orch_hook`) — YAZILDI, henüz DERLENMEDİ (22 Ara)
+
+- Altı uç birlikte: `GET runs|run`, `POST start|cancel|draft|result`. Etkinleştirme `front_orch` (varsayılan KAPALI).
+- Ön koşullar (biri eksikse hiçbir şey kaydedilmez): tek kullanıcı, `front_status`, `front_poller_shadow`, `--dist` + HOME.
+- `/api/status` `orch.active`: Python dilimi `OrchSlice` ile ezilir (`cops_ep_orch::active_summary`, paylaşılan
+  `RouteCtx::orch_state`). Status o an Python'a düşerse `active` `null` görünür.
+- `cops-orch-core` artık `cops-steward-core`e bağlı değil (`pyfold.rs`): `preserve_order` copsd'ye girmez.
+- Python farkı (bilinen): tek vekil kod birimli ya da 512'den derin JSON Rust'ta ayrışmaz ve Python'a gider; `start` orada koşu açabilir.
+- Geri dönüş: açık koşu yokken (`guards::open_runs`) `front_orch` sil + restart.
+- Açmadan önce: derleme + `tests/orch_route.rs`, sonra gerçek tmux'ta yalıtılmış bir `start` denemesi (rota testi koşu BAŞLATMAZ).
