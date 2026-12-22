@@ -239,6 +239,51 @@ class TestExportRoutesByPath(_Flow):
         self.assertEqual(st[fids[0]], "exported")
         self.assertEqual(st[fids[1]], "approved")                # kaybolmaz, yeniden denenebilir
 
+    def _export_racing(self, hook):
+        """Dışa aktarım metni okuduktan hemen sonra `hook(todo)` çalışır (canlı oturumun eşzamanlı düzenlemesi)."""
+        uni = _repo(self.dir.name, "unified-cli")
+        todo = os.path.join(uni, "TODO.md")
+        with open(todo, "w", encoding="utf-8") as f:
+            f.write("# T\n- eski")
+        fids = self.seed(self.MD)
+        self._approve_all(fids)
+        real, n = rv.appended_export, []
+
+        def racing(*a):
+            if not n:
+                hook(todo)
+            n.append(1)
+            return real(*a)
+        cwd_map = lambda name: self.proj_dir if name == "a" else (uni if name == "unified-cli" else "")  # noqa: E731
+        with mock.patch.object(wr, "project_cwd", cwd_map), mock.patch.object(rv, "appended_export", racing):
+            res = wr.export_findings(self.cfg_(), "a", "TODO.md", now=5_000.0)
+        self.assertIn(fids[0], res["written"])
+        text = open(todo, encoding="utf-8").read()
+        self.assertEqual(text.count(f"(review {fids[0]})"), 1)
+        return text
+
+    def test_concurrent_append_survives_export(self):
+        def hook(todo):
+            with open(todo, "a", encoding="utf-8") as f:
+                f.write("\n- oturumun satiri\n")
+        self.assertIn("- eski\n- oturumun satiri\n", self._export_racing(hook))
+
+    def test_concurrent_replace_is_retried_on_the_new_file(self):
+        def hook(todo):
+            with open(todo + ".x", "w", encoding="utf-8") as f:
+                f.write("# T\n- oturumun yeni hali\n")
+            os.replace(todo + ".x", todo)
+        self.assertTrue(self._export_racing(hook).startswith("# T\n- oturumun yeni hali\n\n" + rv.EXPORT_HEADING))
+
+    def test_export_suffix_matches_full_rewrite(self):
+        rows = [{"id": "f1", "severity": "P2", "where": "a.py:1", "title": "t"}]
+        for text in ("", "# T", "# T\n", "# T\n\n", rv.EXPORT_HEADING + " (x)\n- a", rv.EXPORT_HEADING + " (x)\n- a\n"):
+            new, _ = rv.appended_export(text, rows, self.dir.name, "2026-01-01")
+            self.assertEqual(text + rv.export_suffix(text, new), new)
+        text = "# T\n\n\n\n"                   # fazladan boş satırlar silinmez
+        new, _ = rv.appended_export(text, rows, self.dir.name, "2026-01-01")
+        self.assertTrue((text + rv.export_suffix(text, new)).startswith(text + rv.EXPORT_HEADING))
+
     def test_nothing_resolvable_writes_nothing(self):
         os.makedirs(os.path.join(self.proj_dir, "zzz"))
         fids = self.seed("## R-2 | P2 | zzz/b.py:2 | Ikinci\ngovde\n")

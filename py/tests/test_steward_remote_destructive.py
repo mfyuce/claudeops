@@ -372,8 +372,9 @@ class TestRemoteRespawn(_Destructive):
         r = ws.http_post("/api/steward/stop", {"name": "oiso", "actor": "brain"})
         self.assertEqual((r["ok"], r.get("code"), self.paths_posted()), (False, "waiting_for", []))
         self.fake.facts["oiso"] = dict(_facts(), waiting_for="")
+        sw.upsert_project("oiso", phase="done")      # işi olan projeyi beyin kapatamaz; bitende önce devir (P3-05)
         self.assertTrue(ws.http_post("/api/steward/stop", {"name": "oiso", "actor": "brain"})["ok"])
-        self.assertEqual(self.paths_posted(), ["/api/stop"])
+        self.assertEqual(self.paths_posted(), ["/api/handover"])
 
     def test_restart_without_confirmed_stop_sends_nothing_more(self):
         self.act()

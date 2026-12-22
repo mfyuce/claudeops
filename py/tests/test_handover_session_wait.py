@@ -2,6 +2,7 @@
 (`sessions/<pid>.json`, `status: waiting`) transkriptten ve oturum kimliğinden bağımsız ikinci sinyaldir. Gerçek oturum YOK."""
 import json
 import os
+import pathlib
 import sys
 import tempfile
 import unittest
@@ -103,6 +104,28 @@ class BatchHandover(Base):
         with open(self.transcript, "w") as f:
             f.write(ASK + "\n")
         self.assertEqual(self.run_faz1(), (["skipped-dialog"], []))
+
+
+class ReadFailure(Base):
+    def test_unreadable_transcript_fails_closed(self):
+        self.record("busy")
+        with mock.patch.object(handover.bg_work, "tail_lines", side_effect=OSError("x")):
+            self.assertEqual(handover.open_dialog_reason("claude", "/w", "s", PID, strict=True), "unreadable")
+            # toplu devir (`handover_faz1`) strict çağırır: okunamayan transkript diyalog sayılır, tuş basılmaz (F9-10)
+            self.assertEqual(BatchHandover.run_faz1(self), (["skipped-dialog"], []))
+
+    def test_missing_transcript_is_not_a_dialog(self):
+        self.record("busy")
+        os.remove(self.transcript)
+        self.assertEqual(handover.open_dialog_reason("claude", "/w", "s", PID), "")
+
+    def test_single_target_does_not_move_fleet_baseline(self):
+        with mock.patch.object(paths, "STATE_DIR", pathlib.Path(self.dir) / "state"), \
+                mock.patch.object(handover, "find_sessions", lambda **k: []):
+            handover.handover_faz1(names=["x"])
+            self.assertFalse((paths.STATE_DIR / "last-handover.ts").exists())
+            handover.handover_faz1()
+            self.assertTrue((paths.STATE_DIR / "last-handover.ts").exists())
 
 
 class EngineDelivery(Base):

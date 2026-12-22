@@ -69,7 +69,7 @@ class HttpTest(_Tmp):
             self.calls.append(("start", name, model, effort))
             return {"ok": True}
 
-        def stop(name, lang="tr"):
+        def stop(name, lang="tr", exact=False):
             self.calls.append(("stop", name))
             return {"ok": True}
 

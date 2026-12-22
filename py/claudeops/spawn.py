@@ -480,6 +480,30 @@ def spawn_session(
     return kind
 
 
+def _reopen_refusal(spawn, **kwargs) -> str:
+    """Çalışan oturum ÖLDÜRÜLMEDEN önceki yan etkisiz ön denetim: aynı argümanlarla yeniden açılabilir mi. "" = açılabilir,
+    dolu = neden (çağıran öldürmez). Panelin `_adopt` ön denetiminin CLI karşılığı: `spawn` (çağıranın `spawn_session`ı)
+    kuru koşar; kuru koşunun görmediği iki engel (olmayan klasör, tmux'ta hedeflenemeyen ad) ayrıca bakılır.
+    Beklenmeyen hata da reddir: gerçek açılış büyük olasılıkla aynı yerde düşerdi."""
+    name, cwd = kwargs["name"], kwargs["cwd"]
+    if not os.path.isdir(cwd):
+        return f"klasör yok: {cwd}"
+    try:
+        with preview.preview_only():
+            if tmux_available():
+                tmux_new_session_shell_fragment(name, cwd, "true")
+            spawn(**{**kwargs, "dry_run": True})
+    except ValueError as e:         # ör. hizmet anahtarı yok, günlük tavan, SpawnRefused
+        return str(e)[:200] or type(e).__name__
+    except Exception as e:          # noqa: BLE001  metin sır taşıyabilir: yalnız sınıf adı
+        return type(e).__name__
+    finally:
+        if kwargs.get("cli") == "ucli":
+            from . import ucli_cost
+            ucli_cost.release(name)     # kuru koşuda ayrılan günlük tavan payı (asıl açılış yeniden ayırır)
+    return ""
+
+
 def _launch_gnome_terminal(name: str, cwd: str, window_cmd: str, env: dict) -> bool:
     """Fire-and-forget bir `gnome-terminal --window` çağrısı — spawn_session'ın ilk
     denemesi VE `_fallback_watchdog`'un retry'ları AYNI fonksiyonu kullanır (tmux

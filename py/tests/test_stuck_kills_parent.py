@@ -34,6 +34,7 @@ class RecoverStuckTest(unittest.TestCase):
             s = SimpleNamespace(name="vc1", pid=4242, cwd="/tmp", model="m", permission_mode=None,
                                 effort="high", cli=cli, sid="abc")
             with mock.patch.object(stuck, "kill_session_and_parent", return_value="killed"), \
+                    mock.patch("claudeops.ucli_cost.release"), \
                     mock.patch.object(stuck, "_ids_held_by_others", return_value=frozenset()), \
                     mock.patch.object(stuck, "spawn_session", return_value="tmux") as sp:
                 stuck.recover_stuck(SimpleNamespace(session=s, sid="abc"), display=":0")
@@ -55,9 +56,11 @@ class RecoverStuckTest(unittest.TestCase):
         sp.assert_not_called()
 
     def test_dry_run_kills_nothing(self):
-        s = SimpleNamespace(name="vc1", pid=1, cli="claude", sid="abc")
+        s = SimpleNamespace(name="vc1", pid=1, cwd="/tmp", model="m", permission_mode="auto", effort="high",
+                            cli="claude", sid="abc")
         with mock.patch.object(stuck, "kill_session_and_parent") as kp, \
                 mock.patch.object(stuck, "_ids_held_by_others", return_value=frozenset()), \
+                mock.patch.object(stuck, "spawn_session", return_value="[dry-run]"), \
                 mock.patch.object(stuck.owner_dialog, "session_waiting_for", return_value=""):
             out = stuck.recover_stuck(SimpleNamespace(session=s, sid="abc"), display=":0", dry_run=True)
         self.assertEqual(out, "dry-run")

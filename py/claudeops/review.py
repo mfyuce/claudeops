@@ -108,7 +108,8 @@ ANTHROPIC_ENDPOINT = "https://api.anthropic.com/v1"
 # $ / 1M token: (girdi, çıktı, önbellek okuma, önbellek yazma). Haiku 5.5 dilimli: tablo <=100K istem; üstü `HAIKU_LONG_PRICE`.
 ANTHROPIC_PRICES = {"haiku-5-5": (0.10, 0.50, 0.01, 0.125), "sonnet-5-5": (2.0, 10.0, 0.10, 2.5), "opus-5-5": (4.0, 20.0, 0.20, 5.0),
                     # fable-5-1: 10/50 $/M; önbellek okuma 0,025x (resmî prompt-caching belgesi: Fable 5.1 0,025x, Opus/Sonnet 5.5 0,05x, Haiku 5.5 0,1x), yazma 5 dk 1,25x
-                    "fable-5-1": (10.0, 50.0, 0.25, 12.5)}
+                    "fable-5-1": (10.0, 50.0, 0.25, 12.5), "fable-5-2": (8.0, 40.0, 0.20, 10.0),
+                    "opus-5-6": (4.0, 20.0, 0.20, 5.0), "sonnet-5-6": (2.0, 10.0, 0.10, 2.5)}
 HAIKU_LONG_PRICE = (0.50, 2.50, 0.05, 0.625)
 HAIKU_LONG_PROMPT = 100_000      # istemin tamamı (yeni girdi + önbellek okuma + yazma) bunu AŞARSA istek pahalı dilimden
 
@@ -710,7 +711,9 @@ def redact_secrets(text: str, learned: Sequence[str] = ()) -> str:
 
 # Yalnız salt-okunur komutlar. Deneyle (2026-10-24): `command(ls)` `ls -la`yı kabul eder; `a && rm x`, `a; rm x`, `$(rm x)`,
 # `> dosya` YÖNLENDİRMESİ reddedilir (komut bütün olarak ayrıştırılır). BİLEREK YOK: rg (--pre komut çalıştırır),
-# git log/diff/show (--output dosya yazar), find (-exec/-delete), cat (yasak yolları okutur), sed/awk/xargs/sh/python.
+# git log/diff/show (--output dosya yazar), find (-exec/-delete), sed/awk/xargs/sh/python (cat gereksiz: head/tail var).
+# Liste YAZMAYI engeller, okumayı değil: head/tail/grep `FORBIDDEN_PATHS` dosyalarını da okuyabilir. agy'de o yolların koruması
+# istem metni + rapor/günlük maskelemesidir (`redact_secrets`), araç düzeyinde ret yoktur.
 AGY_ALLOW_DEFAULT = ("ls", "grep", "head", "tail", "wc")
 
 
@@ -1846,6 +1849,15 @@ _INCOMPLETE_RE = re.compile(r"tool[- ]call budget (?:was )?exhausted|budget exha
 _HAS_FINDING_RE = re.compile(r"^#{2,4}\s*R-\d+\s*\|", re.M)       # `parse_findings` ile aynı başlık derinliği/boşluk toleransı
 
 
+def export_suffix(text: str, new: str) -> str:
+    """`appended_export` sonucunu yerine koymak yerine SONA EKLENECEK parça (O_APPEND ile yazılır). `text`in sondaki fazla boş
+    satırları olduğu gibi kalır, eksik satır sonu tamamlanır. SAF."""
+    body = text.rstrip("\n")
+    tail = new[len(body):]
+    rest = tail.lstrip("\n")
+    return "\n" * max(0, (len(tail) - len(rest)) - (len(text) - len(body))) + rest
+
+
 def report_incomplete(text: str) -> bool:
     """Rapor "araç bütçesi tükendi / tamamlanmadı" diyor VE hiç `## R-n |` bulgu başlığı yok: `BULGU YOK` yazsa da bu bir
     inceleme değil kapsam beyanıdır; `done` değil `partial` sayılır (2026-10-26 A/B koşusu B: bütçe bitti, durum yine `done`)."""
@@ -1870,7 +1882,7 @@ def anthropic_price(model: str) -> Tuple[float, float, float, float]:
     for k, v in ANTHROPIC_PRICES.items():
         if k in m:
             return v
-    return ANTHROPIC_PRICES["opus-5-5"]       # bilinmeyen model: en pahalı varsayım (bütçe güvenli tarafta)
+    return tuple(map(max, zip(*ANTHROPIC_PRICES.values())))    # bilinmeyen model: her sütunda en pahalısı (bütçe güvenli tarafta)
 
 
 _MAX_USAGE_TOKENS = 1e15      # tek istek sayacı için akla yatkın üst sınır (üstü bozuk kayıt; toplam `inf` olmasın)

@@ -799,6 +799,8 @@ def _run_resume(run_key: str, approval_id: str, argv: List[str], timeout: float,
     try:
         value = _jsonbound.loads(result.stdout)
     except ValueError:
+        value = None
+    if not isinstance(value, dict):       # `[1]`/`3` gibi geçerli ama nesne olmayan çıktı kaydı `resuming`de bırakmasın
         ucli_approval.set_result(run_key, "done", {"error": "ucli output was not JSON"})
         return {"ok": False, "error": "bad output"}
     ucli_approval.set_result(run_key, "done", {"answer": str(value.get("answer") or ""), "error": str(value.get("error") or "")})

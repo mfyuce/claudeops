@@ -1,3 +1,4 @@
+import contextlib
 import os
 import sys
 import unittest
@@ -13,7 +14,8 @@ class StuckCmdErrors(unittest.TestCase):
         info = SimpleNamespace(session=SimpleNamespace(name="x", pid=1, cpu=0.0, cli="claude"), last_role="user")
         args = SimpleNamespace(recover=True, dry_run=False, display=":0", grace=1.0, no_cpu=True, base=None)
         fn = cmd.run
-        with mock.patch.object(cmd, "find_sessions", return_value=[]), mock.patch.object(cmd, "find_stuck", return_value=[info]), mock.patch.object(cmd, "recover_stuck", return_value=result), \
+        with mock.patch.object(cmd, "find_sessions", return_value=[info.session]), mock.patch.object(cmd, "find_stuck", return_value=[info]), mock.patch.object(cmd, "recover_stuck", return_value=result), \
+                mock.patch.object(cmd, "guard_lock", lambda timeout: contextlib.nullcontext()), \
                 mock.patch.object(cmd, "detect_display", return_value=":0"):
             return fn(args)
 

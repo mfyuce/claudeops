@@ -9,6 +9,7 @@ yedeğe girmez (ölçüm 22 Kas: agy_home* toplamının büyük kısmı bunlar; 
 from __future__ import annotations
 
 import os
+import re
 import shlex
 from dataclasses import dataclass, field
 from typing import Any, Dict, List, Optional
@@ -65,6 +66,17 @@ def default_sources() -> List[Source]:
     ]
 
 
+def _safe_source(s: Source) -> bool:
+    """Toml girdisi kabuk betiğine gömülür: `dest` çift tırnak içinde, `glob` tırnaksız; dar karakter kümesi şart."""
+    if not all(isinstance(v, str) for v in (s.id, s.path, s.dest, s.glob)):
+        return False
+    if not all(isinstance(lst, list) and all(isinstance(x, str) for x in lst) for lst in (s.includes, s.excludes)):
+        return False
+    if not re.fullmatch(r"[A-Za-z0-9._/-]+", s.dest) or ".." in s.dest.split("/"):
+        return False
+    return not s.glob or (s.glob != ".." and bool(re.fullmatch(r"[A-Za-z0-9._*?-]+", s.glob)))
+
+
 def load_sources(toml_path: Optional[str] = None) -> List[Source]:
     """Yerleşik liste; `chat_sources.toml` varsa ve geçerliyse O (tamamen) kullanılır."""
     p = toml_path or TOML_PATH
@@ -74,6 +86,8 @@ def load_sources(toml_path: Optional[str] = None) -> List[Source]:
             data = tomllib.load(f)
         rows = data.get("source") or []
         out = [Source(**{k: v for k, v in r.items() if k in Source.__dataclass_fields__}) for r in rows if isinstance(r, dict) and r.get("id")]
+        if not all(_safe_source(s) for s in out):      # tek kaynağı sessizce düşürmek yedeği eksiltirdi
+            return default_sources()
         return out or default_sources()
     except (OSError, ValueError, TypeError, ImportError):     # tomllib yok (Python < 3.11) ya da dosya yok/bozuk: yerleşik liste
         return default_sources()
@@ -102,7 +116,7 @@ def mirror_script(sources: Optional[List[Source]] = None) -> str:
     proje kökü taramasıyla alınır."""
     lines = ["#!/bin/bash",
              "# ÜRETİLDİ: claudeops/chat_sources.py (TEK KAYNAK; elle düzenleme). Sohbet ayna yedeği; rsync --delete YOK.",
-             "set -u", 'DST=$HOME/.claude/claudeops/backups/chat-mirror', 'mkdir -p "$DST"', "umask 077",
+             "set -u", 'DST=$HOME/.claude/claudeops/backups/chat-mirror', "umask 077", 'mkdir -p "$DST"', 'chmod 700 "$DST"',
              'log() { echo "$(date \'+%F %T\') $*" >> "$DST/mirror.log"; }',
              'sync() { [ -e "$1" ] || return 0; mkdir -p "$DST/$2"; rsync -a "$1"/ "$DST/$2"/ 2>>"$DST/mirror.log" && log "ok $2"; }',
              'cp -p "$HOME/.claude/history.jsonl" "$DST/claude-history.jsonl" 2>/dev/null']
@@ -110,7 +124,7 @@ def mirror_script(sources: Optional[List[Source]] = None) -> str:
         if s.backup:
             lines.append(_rsync_line(s))
     lines += ["# ucli sohbetleri proje köklerinde (.ucli/chat); kök başına ayrı klasör",
-              'for d in $(find "$HOME/work" -maxdepth 6 -type d -path \'*/.ucli/chat\' 2>/dev/null); do',
+              'find "$HOME/work" -maxdepth 6 -type d -path \'*/.ucli/chat\' -print0 2>/dev/null | while IFS= read -r -d \'\' d; do',
               '  name=$(echo "${d%/.ucli/chat}" | sed "s#^$HOME/##; s#/#__#g")', '  sync "$d" "ucli/$name"', "done",
               'log "done $(du -sh "$DST" | cut -f1)"', ""]
     return "\n".join(lines)

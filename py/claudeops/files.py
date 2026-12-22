@@ -23,6 +23,7 @@ import threading
 import uuid
 from typing import List, Optional, Tuple
 
+from .paths import CLAUDEOPS_DIR
 from .providers import get_provider
 from .session import Session
 
@@ -47,6 +48,13 @@ def roots_for_session(s: Session) -> List[Tuple[str, str]]:
     return out
 
 
+_SECRET_BASENAMES = frozenset({"web.token", "hosts.json", "settings.json"})
+
+
+def _under(path: str, root: str) -> bool:
+    return path == root or path.startswith(root.rstrip(os.sep) + os.sep)
+
+
 def _resolve_within_roots(path: str, roots: List[Tuple[str, str]]) -> Optional[str]:
     """`path`'in GERÇEKTEN (symlink çözülmüş) izin verilen köklerden birinin
     altında (ya da tam kendisi) olduğunu doğrular. Uymuyorsa None — caller
@@ -55,6 +63,8 @@ def _resolve_within_roots(path: str, roots: List[Tuple[str, str]]) -> Optional[s
         real = os.path.realpath(path)
     except (OSError, ValueError):       # ValueError: yolda NUL (Python 3.10) -> yanıtsız bağlantı kopması yerine reddet
         return None
+    if os.path.basename(real) in _SECRET_BASENAMES and _under(real, os.path.realpath(CLAUDEOPS_DIR)):
+        return None          # panel token'ı / hosts / settings (byok anahtarları): dosya gezgininden asla okunmaz/yazılmaz
     for _key, root in roots:
         real_root = os.path.realpath(root)
         prefix = real_root if real_root.endswith(os.sep) else real_root + os.sep      # kök "/" ise "//" olmasın
