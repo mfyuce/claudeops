@@ -1153,6 +1153,34 @@ fn register_hosts_remove(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: POST /api/hosts/remove (rsremote) Rust'ta");
 }
 
+/// rsremote: `POST /api/hosts` (upsert) Rust'ta (`cops_ep_hosts::hosts_save`). `front_hosts_save` dosyası varsa (açılışta;
+/// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_hosts_save(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::hosts_save::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/hosts Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let dir = StateDir::at(&ctx.state_dir);
+    let docs = StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    let docs = if ctx.db != dir.db() {
+        docs.with_db_path(&ctx.db)
+    } else {
+        docs
+    };
+    table.post(
+        cops_ep_hosts::hosts_save::PATH,
+        Arc::new(cops_ep_hosts::hosts_save::HostsSaveHook::new(
+            ctx.state_dir.clone(),
+            Arc::new(docs),
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/hosts (rsremote) Rust'ta");
+}
+
 /// rsremote: `POST /api/cli/install` YEREL dalı (`cops_ep_hosts::cli_install`; npm/nvm/betik çalıştırır). `front_cli_install`
 /// dosyası varsa (açılışta; varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir; uzak `host` Python'a geçer. Komutlar
 /// copsd'nin ortamını (`PATH`, `HOME`) görür. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
@@ -1320,6 +1348,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_hosts_list(table, ctx);
     register_hosts_test(table, ctx);
     register_hosts_remove(table, ctx);
+    register_hosts_save(table, ctx);
     register_cli_install(table, ctx);
     register_instances_forget(table, ctx);
     register_snapshot_list(table, ctx);

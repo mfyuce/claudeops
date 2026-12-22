@@ -13,6 +13,7 @@
 pub mod cli_install;
 pub mod cli_status;
 pub mod hosts_remove;
+pub mod hosts_save;
 pub mod hosts_test;
 pub mod plan;
 pub mod probe_view;

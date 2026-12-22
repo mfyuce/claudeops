@@ -300,6 +300,18 @@ impl Draft {
         Ok(d)
     }
 
+    /// Temizlenmiş alanlar `(name, base_url, token, grpc_url, extra_urls)`: ham belge üstünde yazan çağıran için
+    /// (`apply` diğer kayıtları modelden yeniden kurar).
+    pub fn fields(&self) -> (&str, &str, &Secret, &str, &[String]) {
+        (
+            &self.name,
+            &self.base_url,
+            &self.token,
+            &self.grpc_url,
+            &self.extra_urls,
+        )
+    }
+
     /// Upsert. Var olan adda boş token mevcut olanı KORUR; boş `grpc_url`/`extra_urls` KALDIRIR.
     pub fn apply(&self, current: &Parsed) -> Result<Vec<HostRecord>, RecordError> {
         if current.corrupt {

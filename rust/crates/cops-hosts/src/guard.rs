@@ -50,7 +50,18 @@ pub fn is_reach_loopback(url: &str, ports: &BTreeSet<u16>) -> bool {
     let Some(e) = Endpoint::parse(url) else {
         return false;
     };
-    !e.https && e.host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback()) && ports.contains(&e.port)
+    // Python `parts.port or 0`: portsuz URL muaf DEĞİL (80 ayarda olsa bile).
+    let authority = url.split_once("://").map_or("", |(_, r)| r);
+    let authority = authority.split('/').next().unwrap_or("");
+    let explicit_port = authority
+        .rsplit(']')
+        .next()
+        .and_then(|t| t.rsplit_once(':'))
+        .is_some_and(|(_, p)| !p.is_empty());
+    explicit_port
+        && !e.https
+        && e.host.parse::<IpAddr>().is_ok_and(|ip| ip.is_loopback())
+        && ports.contains(&e.port)
 }
 
 /// Kayıt anı denetimi: ad çözülür, adreslerden biri engelliyse `true`. Çözülemez / zaman aşımı = `false` (karar
@@ -189,6 +200,21 @@ mod tests {
         assert!(!host_is_blocked_via("http://x.example", &to("10.1.2.3"), DNS_CHECK_TIMEOUT).await);
         // IP literali çözümleyiciye hiç sorulmaz.
         assert!(host_is_blocked_via("http://127.0.0.1:9", &hung, DNS_CHECK_TIMEOUT).await);
+    }
+
+    #[test]
+    fn reach_exception_needs_explicit_port() {
+        let ports = reach_loopback_ports(Some("80"));
+        assert!(is_reach_loopback("http://127.0.0.1:80", &ports));
+        assert!(is_reach_loopback("http://[::1]:80/x", &ports));
+        for u in [
+            "http://127.0.0.1",
+            "http://[::1]",
+            "http://127.0.0.1:",
+            "http://127.0.0.1/a:80",
+        ] {
+            assert!(!is_reach_loopback(u, &ports), "{u}");
+        }
     }
 
     #[test]
