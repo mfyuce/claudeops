@@ -422,5 +422,46 @@ class JournalRetryTest(_Tick):
             self.assertNotIn("act_journal", sw.load_state())
 
 
+class UnsentTourTest(_Tick):
+    """P2-10: beyne gidemeyen tur "beyin çözemedi" sayılmaz."""
+
+    def setUp(self):
+        super().setUp()
+        self.settings(tour_minutes=1)
+        q = sw.add_question("degnekci", "ne yapayım?", source="brain")
+        sw.answer_question(q.id, "ikincisi")
+        self.qid = q.id
+        self.now, self.tours = 2_000_000_000.0, 0
+        p = mock.patch.object(ws.time, "time", lambda: self.now)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def _run(self, result, brain, ticks=4):
+        def tour(items, **k):
+            self.tours += 1
+            return result
+        self.views = [brain]
+        kinds = []
+        with mock.patch.object(ws, "run_tour", tour), mock.patch.object(ws, "brain_restart_for_stuck_input", lambda cfg: {"ok": True}):
+            for _ in range(ticks):
+                kinds += [a["kind"] for a in ws.tick_once("t")["actions"]]
+                self.now += 3600
+        return kinds
+
+    def test_refused_and_failed_tours_do_not_count(self):
+        for res in ({"ok": False, "code": "waiting_for", "error": "x"}, {"ok": False, "error": "send failed"}):
+            kinds = self._run(res, self.view("degnekci"))
+            self.assertNotIn("close_stale_answer", kinds)
+            self.assertEqual(sw.load_state()["blocked_tours"], {self.qid: 0})
+        self.assertEqual(self.tours, 8)
+        self.assertIn("close_stale_answer", self._run({"ok": True}, self.view("degnekci")))      # gerçekten gördü ama çözemedi
+
+    def test_no_tour_while_the_brain_waits_on_a_dialog(self):
+        for kw in ({"waiting_for": "permission"}, {"question_open": True}):
+            self._run({"ok": True}, self.view("degnekci", **kw))
+        self.assertEqual(self.tours, 0)
+        self.assertNotIn("blocked_tours", sw.load_state())
+
+
 if __name__ == "__main__":
     unittest.main()
