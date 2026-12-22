@@ -2,7 +2,8 @@
   1. cargo target: ~/.cargo-target* ve proje `target/` dizinleri, >N gün (14) hiçbir dosyası değişmemiş VE cargo/rustc çalışmıyorken;
   2. `docker builder prune` (paylaşımlı hostta varsayılan KAPALI: ortak daemon, başkasının önbelleğini siler);
   3. /tmp/claude-<kendi uid> altında eski scratchpad: >N gün (3) dokunulmamış ve hiçbir süreç içinde çalışmıyor/dosya tutmuyor.
-Yalnız KENDİ uid'inin dosyaları, sembolik bağlar izlenmez/silinmez. `mode=dry`: yalnız hesapla ve günlüğe yaz. Her koşu
+Yalnız KENDİ uid'inin dosyaları, sembolik bağlar izlenmez/silinmez; korunan yollar (`_protected`) ve bir sürecin kullandığı (çalışan
+ikilisi, cwd'si ya da açık dosyası içinde olan) dizin silinmez. `mode=dry`: yalnız hesapla ve günlüğe yaz. Her koşu
 `disk_cleanup.jsonl`'e bir satır (aday, bayt, silinen) bırakır; sonuç periodic durumunda ve /api/status'ta görünür."""
 import json
 import os
@@ -16,6 +17,7 @@ from .paths import CLAUDEOPS_DIR
 LOG = os.path.join(CLAUDEOPS_DIR, "disk_cleanup.jsonl")
 _COMPILERS = ("cargo", "rustc")
 _SKIP_DIRS = {".git", "node_modules", "target", ".venv", "venv", "__pycache__", ".cache"}
+_PROTECTED_NAMES = {"ulaksec", "huggingface"}      # Rust `disk_clean.rs` PROTECTED_NAMES ile aynı
 
 
 def uid() -> int:
@@ -77,21 +79,32 @@ def tree_info(path: str, newer_than: Optional[float] = None) -> Tuple[int, float
     return total, newest, ours
 
 
-def _held_by_process(path: str, proc: str = "/proc") -> bool:
-    """Kendi uid'imizin bir süreci cwd'si ya da açık dosyasıyla `path` altında mı (oturum hâlâ içinde çalışıyor)."""
-    pre = os.path.realpath(path) + os.sep
+def _protected(path: str) -> bool:
+    """Hiç silinmeyecek yol: `~/.cache` altı ya da adında korunan bir bileşen olan (bağ üzerinden gelinse de)."""
+    cache = os.path.join(os.path.expanduser("~"), ".cache")
+    return any(_PROTECTED_NAMES & set(p.split(os.sep)) or _under(p, c)
+               for p, c in ((os.path.abspath(path), cache), (os.path.realpath(path), os.path.realpath(cache))))
+
+
+def _under(path: str, root: str) -> bool:
+    return (path + os.sep).startswith(root.rstrip(os.sep) + os.sep)
+
+
+def _process_paths(proc: str = "/proc") -> Optional[List[str]]:
+    """Kendi uid'imizin süreçlerinin çalışan ikilisi, cwd'si ve açık dosyaları. None = `proc` okunamadı."""
     me = uid()
     try:
         pids = [p for p in os.listdir(proc) if p.isdigit()]
     except OSError:
-        return True
+        return None
+    out: List[str] = []
     for p in pids:
         try:
             if os.stat(f"{proc}/{p}").st_uid != me:
                 continue
         except OSError:
             continue
-        links = [f"{proc}/{p}/cwd"]
+        links = [f"{proc}/{p}/exe", f"{proc}/{p}/cwd"]
         try:
             links += [f"{proc}/{p}/fd/{fd}" for fd in os.listdir(f"{proc}/{p}/fd")]
         except OSError:
@@ -101,22 +114,45 @@ def _held_by_process(path: str, proc: str = "/proc") -> bool:
                 t = os.readlink(l)
             except OSError:
                 continue
-            if (t + os.sep).startswith(pre) or t == pre.rstrip(os.sep):
-                return True
-    return False
+            out.append(t[:-len(" (deleted)")] if t.endswith(" (deleted)") else t)      # yeniden derlenen ikili: dizin yine kullanımda
+    return out
 
 
-def cargo_candidates(roots: List[str], idle_days: float, now: float) -> List[Dict[str, Any]]:
+def _held_by_process(path: str, proc: str = "/proc") -> bool:
+    """Kendi uid'imizin bir süreci ikilisi, cwd'si ya da açık dosyasıyla `path` altında mı. `proc` okunamazsa güvenli taraf: evet."""
+    return _in_use(path, _process_paths(proc))
+
+
+def _in_use(path: str, used: Optional[List[str]]) -> bool:
+    real = os.path.realpath(path)
+    return used is None or any(_under(t, real) for t in used)
+
+
+def _verdict(path: str, newest: float, cutoff: float, ours: bool, idle_days: float, held) -> Tuple[bool, str]:
+    """(silinebilir mi, değilse neden)."""
+    if not ours:
+        return False, "başkasının dosyası var"
+    if newest > cutoff:
+        return False, f"son {idle_days:g} günde değişmiş"
+    if _protected(path):
+        return False, "korunan yol"
+    if held(path):
+        return False, "bir süreç içinde çalışıyor"
+    return True, ""
+
+
+def cargo_candidates(roots: List[str], idle_days: float, now: float, held=None) -> List[Dict[str, Any]]:
     """`~/.cargo-target*` (kök listesinde glob önceden açılmış) + kök altında (derinlik<=5) `target/` (yanında Cargo.toml ya da
     CACHEDIR.TAG). Yaş: dizindeki EN YENİ dosya (`_stamp`)."""
+    held = held or _held_by_process
     cutoff = now - idle_days * 86400
     found = _find_targets(roots)
     out = []
     for d in found:
         size, newest, ours = tree_info(d, newer_than=cutoff)
+        elig, why = _verdict(d, newest, cutoff, ours, idle_days, held)
         out.append({"kind": "cargo", "path": d, "bytes": size, "newest": newest, "idle_days": round((now - newest) / 86400, 1),
-                    "eligible": newest <= cutoff and ours, "why": "" if newest <= cutoff and ours else
-                    ("başkasının dosyası var" if not ours else f"son {idle_days:g} günde değişmiş")})
+                    "eligible": elig, "why": why})
     return out
 
 
@@ -200,11 +236,15 @@ def _profile_dirs(target: str) -> List[str]:
 def cargo_sweep_candidates(roots: List[str], idle_days: float, now: float) -> List[Dict[str, Any]]:
     """ARTIFACT düzeyi (cargo-sweep benzeri): aktif target'larda her profil için `.fingerprint/<birim>` yaşı `idle_days`ten büyük
     birimlerin parmak izi + deps/build/examples çıktıları. Hedef dizinin tamamı yaşlanmasa da çalışır (her gün kullanılan
-    `~/.cargo-target`te biriken eski sürümler). Profil başına TEK aday (`paths` listesi); yalnız kendi uid'imizin dosyaları."""
+    `~/.cargo-target`te biriken eski sürümler). Profil başına TEK aday (`paths` listesi); yalnız kendi uid'imizin dosyaları.
+    Bir süreç birimin çıktısını kullanıyorsa yalnız o birim kalır."""
     cutoff = now - idle_days * 86400
     me = uid()
     out: List[Dict[str, Any]] = []
+    used = _process_paths()                        # binlerce dosya için süreçler bir kez taranır
     for t in _find_targets(roots):
+        if used is None or _protected(t):
+            continue
         for prof in _profile_dirs(t):
             fp = os.path.join(prof, ".fingerprint")
             stale: List[str] = []
@@ -222,8 +262,9 @@ def cargo_sweep_candidates(roots: List[str], idle_days: float, now: float) -> Li
                     stale.append(e.name)
             if not stale:
                 continue
-            want = {_norm(u) for u in stale}
-            paths = [os.path.join(fp, u) for u in stale]
+            units: Dict[str, List[str]] = {}
+            for u in stale:
+                units.setdefault(_norm(u), []).append(os.path.join(fp, u))
             for sub in ("deps", "build", "examples"):
                 d = os.path.join(prof, sub)
                 try:
@@ -232,10 +273,15 @@ def cargo_sweep_candidates(roots: List[str], idle_days: float, now: float) -> Li
                     continue
                 for e in it:
                     base = e.name.split(".")[0]
-                    cand = base[3:] if base.startswith("lib") and _norm(base[3:]) in want else base
-                    if _norm(cand) in want and not e.is_symlink():
-                        paths.append(e.path)
-            out.append({"kind": "cargo_sweep", "path": prof, "paths": paths, "units": len(stale),
+                    cand = base[3:] if base.startswith("lib") and _norm(base[3:]) in units else base
+                    if _norm(cand) in units and not e.is_symlink():
+                        units[_norm(cand)].append(e.path)
+            here = [p for p in used if _under(p, os.path.realpath(prof))]
+            units = {u: ps for u, ps in units.items() if not (here and any(_in_use(p, here) for p in ps))}
+            if not units:
+                continue
+            paths = [p for ps in units.values() for p in ps]
+            out.append({"kind": "cargo_sweep", "path": prof, "paths": paths, "units": len(units),
                         "bytes": sum(_path_bytes(p) for p in paths), "eligible": True, "why": ""})
     return out
 
@@ -261,13 +307,7 @@ def scratch_candidates(idle_days: float, now: float, tmp_root: str = "/tmp", hel
             if os.path.islink(sdir) or not os.path.isdir(sdir):
                 continue
             size, newest, ours = tree_info(sdir, newer_than=cutoff)
-            elig, why = newest <= cutoff and ours, ""
-            if not ours:
-                why = "başkasının dosyası var"
-            elif newest > cutoff:
-                why = f"son {idle_days:g} günde değişmiş"
-            elif held(sdir):
-                elig, why = False, "bir süreç içinde çalışıyor"
+            elig, why = _verdict(sdir, newest, cutoff, ours, idle_days, held)
             out.append({"kind": "scratch", "path": sdir, "bytes": size, "newest": newest,
                         "idle_days": round((now - newest) / 86400, 1), "eligible": elig, "why": why})
     return out
@@ -307,13 +347,7 @@ def scratch_cargo_candidates(idle_days: float, now: float, tmp_root: str = "/tmp
                 dirs[:] = [x for x in dirs if not os.path.islink(os.path.join(dp, x))]
             for d in sorted(tagged):
                 size, newest, ours = tree_info(d, newer_than=cutoff)
-                elig, why = newest <= cutoff and ours, ""
-                if not ours:
-                    why = "başkasının dosyası var"
-                elif newest > cutoff:
-                    why = f"son {idle_days:g} günde değişmiş"
-                elif held(d):
-                    elig, why = False, "bir süreç içinde çalışıyor"
+                elig, why = _verdict(d, newest, cutoff, ours, idle_days, held)
                 out.append({"kind": "scratch_cargo", "path": d, "bytes": size, "newest": newest,
                             "idle_days": round((now - newest) / 86400, 1), "eligible": elig, "why": why})
     return out
@@ -322,6 +356,8 @@ def scratch_cargo_candidates(idle_days: float, now: float, tmp_root: str = "/tmp
 def _remove(path: str) -> Tuple[bool, str]:
     if os.path.islink(path):
         return False, "sembolik bağ"
+    if _protected(path):
+        return False, "korunan yol"
     try:
         shutil.rmtree(path)
         return True, ""
@@ -332,6 +368,8 @@ def _remove(path: str) -> Tuple[bool, str]:
 def _remove_file(path: str) -> Tuple[bool, str]:
     if os.path.islink(path):
         return False, "sembolik bağ"
+    if _protected(path):
+        return False, "korunan yol"
     try:
         os.unlink(path)
         return True, ""

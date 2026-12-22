@@ -11,6 +11,7 @@ from claudeops import disk_clean as dc  # noqa: E402
 from claudeops import periodic  # noqa: E402
 
 DAY = 86400
+REAL_SCAN = dc._process_paths
 
 
 def _touch(path, age_days, data=b"x" * 100):
@@ -26,7 +27,8 @@ class Base(unittest.TestCase):
         self.td = tempfile.TemporaryDirectory()
         self.addCleanup(self.td.cleanup)
         self.d = self.td.name
-        for name, v in (("LOG", os.path.join(self.d, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime)):    # ctime elle eskitilemez
+        for name, v in (("LOG", os.path.join(self.d, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime),    # ctime elle eskitilemez
+                        ("_process_paths", lambda proc="/proc": [])):
             p = mock.patch.object(dc, name, v)
             p.start(); self.addCleanup(p.stop)
 
@@ -120,6 +122,8 @@ class Scratch(Base):
         _touch(f"{self.root()}/p/s/a", 10)
         cwd0 = os.getcwd()
         os.chdir(f"{self.root()}/p/s")
+        p = mock.patch.object(dc, "_process_paths", REAL_SCAN)
+        p.start(); self.addCleanup(p.stop)
         try:
             self.assertTrue(dc._held_by_process(f"{self.root()}/p/s"))
         finally:

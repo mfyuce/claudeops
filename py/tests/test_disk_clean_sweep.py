@@ -48,6 +48,7 @@ class SweepTest(unittest.TestCase):
         root = os.path.realpath(self.root)
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(dc, "_stamp", lambda st: st.st_mtime).start()      # ctime elle eskitilemez
+        mock.patch.object(dc, "_process_paths", lambda proc="/proc": []).start()
         mock.patch.object(dc, "LOG", os.path.join(self.root, "disk_cleanup.jsonl")).start()
         for name in ("scratch_candidates", "scratch_cargo_candidates"):
             orig = getattr(dc, name)
@@ -125,7 +126,8 @@ class ScratchCargoTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="scr")
         self.addCleanup(shutil.rmtree, self.tmp, True)
-        for name, v in (("LOG", os.path.join(self.tmp, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime)):
+        for name, v in (("LOG", os.path.join(self.tmp, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime),
+                        ("_process_paths", lambda proc="/proc": [])):
             p = mock.patch.object(dc, name, v)
             p.start()
             self.addCleanup(p.stop)

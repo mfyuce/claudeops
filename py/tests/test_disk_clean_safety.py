@@ -102,5 +102,78 @@ class PreservedTimestampTest(Base):
         self.assertFalse(os.path.exists(a))
 
 
+class ProtectedTest(Base):
+    def test_protected_names_and_cache_are_kept(self):
+        kept = [self.target("work/ulaksec/x"), self.target("work/huggingface"), self.target(".cache/huggingface/hub"), self.target(".cache/z")]
+        gone = self.target("work/baska")
+        self.run_dc(cargo_roots=["~/work", "~/.cache/huggingface", "~/.cache"])
+        self.assertEqual([os.path.exists(p) for p in kept], [True] * 4)
+        self.assertFalse(os.path.exists(gone))
+
+    def test_protected_through_symlinked_parent(self):
+        f = self.target("work/ulaksec/x")
+        os.symlink(os.path.join(self.home, "work", "ulaksec"), os.path.join(self.home, "kisa"))
+        self.run_dc(cargo_roots=["~/kisa/x"])
+        self.assertTrue(os.path.exists(f))
+
+    def test_protected_scratch_and_sweep(self):
+        a = _put(os.path.join(self.tmp, f"claude-{os.getuid()}", "p", "huggingface", "a"))
+        t = os.path.join(self.home, "work", "ulaksec", "target", "release")
+        _put(os.path.join(self.home, "work", "ulaksec", "Cargo.toml"))
+        _put(os.path.join(t, "taze"), 0)
+        _put(os.path.join(t, ".fingerprint", "app-111", "invoked.timestamp"))
+        b = _put(os.path.join(t, "deps", "app-111"))
+        self.run_dc(cargo_sweep="on")
+        self.assertTrue(os.path.exists(a))
+        self.assertTrue(os.path.exists(b))
+
+    def test_remove_itself_refuses_protected(self):
+        f = _put(os.path.join(self.home, "ulaksec", "a"))
+        self.assertFalse(dc._remove(os.path.dirname(f))[0])
+        self.assertFalse(dc._remove_file(f)[0])
+        self.assertTrue(os.path.exists(f))
+
+
+class RunningBinaryTest(Base):
+    def test_target_holding_running_binary_is_kept(self):
+        """Canlı servis ikilisi `~/.cargo-target/release` altından çalışır; 14 gün derleme yapılmazsa dizin siliniyordu."""
+        live = _put(os.path.join(self.home, ".cargo-target", "release", "copsd"))
+        idle = self.target()
+        self.process(11, exe=live)
+        r = self.run_dc()
+        self.assertTrue(os.path.exists(live))
+        self.assertFalse(os.path.exists(idle))
+        self.assertEqual(r["removed"], 1)
+
+    def test_replaced_binary_and_cwd_count_too(self):
+        a, b = self.target("work/a"), self.target("work/b")
+        self.process(11, exe=a + " (deleted)")
+        self.process(12, cwd=os.path.dirname(b))
+        self.run_dc()
+        self.assertTrue(os.path.exists(a))
+        self.assertTrue(os.path.exists(b))
+
+    def test_scratch_with_running_binary_is_kept(self):
+        f = _put(os.path.join(self.scratch(), "scratchpad", "bin", "sunucu"))
+        self.process(11, exe=f, cwd="/")
+        self.run_dc()
+        self.assertTrue(os.path.exists(f))
+
+    def test_sweep_skips_only_the_unit_in_use(self):
+        used, idle = self.sweepable()
+        self.process(11, exe=used)
+        r = self.run_dc(cargo_sweep="on")
+        self.assertTrue(os.path.exists(used))
+        self.assertTrue(os.path.exists(os.path.join(self.home, ".cargo-target/release/.fingerprint/app-111")))
+        self.assertFalse(os.path.exists(idle))
+        self.assertEqual(r["removed"], 1)
+
+    def test_unreadable_proc_keeps_everything(self):
+        kept = [self.target(), *self.sweepable(), _put(os.path.join(self.scratch(), "a"))]
+        self.proc = os.path.join(self.d, "yok")
+        self.run_dc(cargo_sweep="on")
+        self.assertEqual([os.path.exists(p) for p in kept], [True] * 4)
+
+
 if __name__ == "__main__":
     unittest.main()
