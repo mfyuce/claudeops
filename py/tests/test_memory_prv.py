@@ -301,6 +301,80 @@ class RealSourceDir(Env):
             self.assertIn("(yedeklenmedi): src", P.run_memory_prv({}, True, {})["msg"])
 
 
+class PrvRetry(Env):
+    """-prv commit/push düşünce sonraki koşu, dosyalar kaynakla aynı diye "değişiklik yok, ok" diyordu."""
+
+    def setUp(self):
+        super().setUp()
+        self.fail = lambda argv: False
+        base = self.fake_run
+
+        def run(argv, cwd=None, timeout=60):
+            return (1, "") if self.fail(argv) else base(argv, cwd, timeout)
+        p = mock.patch.object(mb, "_run", run)
+        p.start(); self.addCleanup(p.stop)
+        self.cwd, _ = self.project("alpha")
+
+    def go(self, apply=True):
+        ents, failed = mb.run_prv(self.proj_root, apply, [], self.roster(self.cwd), self.marks(self.cwd))
+        return ents[0], failed
+
+    def edit(self, text):
+        open(os.path.join(self.proj_root, self.cwd.replace("/", "-"), "memory", "a.md"), "w").write(text)
+
+    def remote_text(self, kind):
+        return git("--git-dir", os.path.join(self.remotes, kind, "alpha-prv.git"), "show", "main:memory/a.md")
+
+    def step_fails_then_recovers(self, step, first_run=False):
+        if not first_run:
+            self.go()
+        self.edit("yeni bilgi")
+        self.fail = lambda argv: argv[0] == "git" and argv[1].startswith("--git-dir") and step(argv)
+        for _ in range(2):                                   # ikinci koşu da hatayı söyler
+            ent, failed = self.go()
+            self.assertEqual(failed, 1, ent["result"])
+        self.fail = lambda argv: False
+        ent, _ = self.go(apply=False)
+        self.assertTrue(any("önceki koşudan" in a for a in ent["actions"]), ent["actions"])
+        ent, failed = self.go()
+        self.assertEqual(failed, 0, ent["result"])
+        self.assertIn("yedeklendi", ent["result"])
+        for kind in ("github", "gitlab"):
+            self.assertEqual(self.remote_text(kind), "yeni bilgi")
+        self.assertEqual(self.go()[0]["result"], "değişiklik yok")
+
+    def test_push_failure_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2] == "push")
+
+    def test_push_failure_on_one_remote_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2:4] == ["push", "gitlab"])
+
+    def test_commit_and_add_failure_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2] == "commit")
+
+    def test_add_failure_on_first_run_retried(self):
+        self.step_fails_then_recovers(lambda a: a[2] == "add", first_run=True)
+
+    def test_remote_ahead_is_not_an_error(self):
+        self.go()
+        seed = os.path.join(self.t, "other")
+        for kind in ("github", "gitlab"):
+            git("clone", "-q", os.path.join(self.remotes, kind, "alpha-prv.git"), seed + kind)
+            subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "x"], cwd=seed + kind, check=True)
+            git("push", "-q", "origin", "HEAD:main", cwd=seed + kind)
+        ent, failed = self.go()
+        self.assertEqual((failed, ent["result"]), (0, "değişiklik yok"))
+
+    def test_other_files_in_shared_gitdir_are_not_committed(self):
+        self.go()
+        gd = mb.gitdir_of("alpha")
+        open(os.path.join(self.cwd, "TODO.md"), "w").write("not")
+        open(os.path.join(self.cwd, "memory", "arac.py"), "w").write("x")
+        git("--git-dir", gd, "add", "TODO.md", cwd=self.cwd)
+        self.assertEqual(self.go()[0]["result"], "değişiklik yok")
+        self.assertEqual(git("--git-dir", gd, "ls-tree", "-r", "--name-only", "HEAD", cwd=self.cwd).split(), ["memory/README.md", "memory/a.md"])
+
+
 class Cli(Env):
     def test_default_is_prv_dry_run(self):
         cwd, _ = self.project("alpha")

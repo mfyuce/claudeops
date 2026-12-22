@@ -443,6 +443,44 @@ def _g(gitdir: str, *args: str, cwd: Optional[str] = None, timeout: int = 120) -
     return _run(["git", f"--git-dir={gitdir}", *args], cwd=cwd, timeout=timeout)
 
 
+def _prv_dirty(gitdir: str, repo: str, names) -> List[str]:
+    """-prv'nin HEAD'inde çalışma ağacındaki haliyle bulunmayan hafıza yolları (yeni/değişmiş, önceki koşuda commit'lenememiş dahil).
+    Yalnız hafıza dizinindeki adlar ve bizim README."""
+    dest = os.path.join(repo, "memory")
+    paths = [f"memory/{f}" for f in sorted(names) if os.path.isfile(os.path.join(dest, f))]
+    try:
+        with open(os.path.join(dest, "README.md"), encoding="utf-8", errors="replace") as fh:
+            if _is_our_readme(fh.read()):
+                paths.append("memory/README.md")
+    except OSError:
+        pass
+    if not paths:
+        return []
+    rc, out = _g(gitdir, "ls-tree", "-r", "-z", "--name-only", "HEAD", "--", "memory", cwd=repo)
+    if rc != 0:                     # henüz hiç commit yok
+        return paths
+    have = set(out.split("\0"))
+    rc, out = _g(gitdir, "diff", "--name-only", "-z", "HEAD", "--", *paths, cwd=repo)
+    diff = set(out.split("\0")) if rc == 0 else set(paths)
+    return [x for x in paths if x not in have or x in diff]
+
+
+def _prv_behind(gitdir: str, repo: str, remotes, head: str) -> List[str]:
+    """HEAD'i içermeyen (ya da okunamayan) -prv uzakları: gerçek uzak ref'e bakılır, yerel izleme ref'ine değil."""
+    out: List[str] = []
+    for rn in remotes:
+        rc, ls = _g(gitdir, "ls-remote", rn, "refs/heads/main", cwd=repo, timeout=60)
+        sha = ls.split()[0] if rc == 0 and ls.split() else ""
+        if sha == head:
+            continue
+        # uzak ileride olabilir (başka makine itmiş): HEAD onun atasıysa itilecek bir şey yok
+        if sha and _g(gitdir, "fetch", "-q", rn, "refs/heads/main", cwd=repo)[0] == 0 \
+                and _g(gitdir, "merge-base", "--is-ancestor", head, sha, cwd=repo)[0] == 0:
+            continue
+        out.append(rn)
+    return out
+
+
 def _remote_repo_exists(kind: str, name: str) -> Optional[bool]:
     """True/False; sorgu başarısızsa None (belirsiz: oluşturma denemez, rapor edilir)."""
     if kind == "github":
@@ -582,11 +620,17 @@ def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]
             acts.append(f"{kind} {OWNER}/{ent['prv']} " + ("mevcut: remote ekle" if ex else "OLUŞTUR (private)"))
             ent.setdefault("creates", []).append((kind, ent["prv"], ex))
     dest = os.path.join(rcwd, "memory")
-    _, changed = changed_files(memdir, dest)
-    ent["changed"] = changed
+    texts, changed = changed_files(memdir, dest)
+    ent["changed"], ent["names"] = changed, sorted(texts)
     ent["readme_changed"] = not os.path.isfile(os.path.join(dest, "README.md"))
     if changed or ent["readme_changed"]:
         acts.append(f"{len(changed)} dosya" + (" + README" if ent["readme_changed"] else "") + " -> commit + push (iki remote)")
+    if ent["prv_state"] == "var":
+        left = [x for x in _prv_dirty(gd, rcwd, texts) if x[len("memory/"):] not in changed]
+        if left:
+            acts.append(f"önceki koşudan commit'lenmemiş {len(left)} dosya -> commit + push")
+        if any(_g(gd, "rev-list", "--count", f"{rn}/main..HEAD", cwd=rcwd)[1].strip() not in ("0", "") for rn in ent["targets"]):
+            acts.append("önceki koşudan itilmemiş commit -> push")
     ent["actions"] = acts
     ent["status"] = "ok"
     return ent
@@ -650,34 +694,38 @@ def apply_prv(ent: Dict[str, Any]) -> str:
     files = list(ent.get("changed") or [])
     for f in files:
         shutil.copyfile(os.path.join(ent["memdir"], f), os.path.join(dest, f))
-    paths = [f"memory/{f}" for f in files]
     if ent.get("readme_changed"):
         with open(os.path.join(dest, "README.md"), "w", encoding="utf-8") as fh:
             fh.write(PRV_README.format(name=name, src=ent["memdir"]))
-        paths.append("memory/README.md")
-    if not paths:
-        return "değişiklik yok" + ("; " + "; ".join(msgs) if msgs else "")
-    env_cwd = repo
-    rc, _ = _g(gd, "add", "--", *paths, cwd=env_cwd)
-    if rc != 0:
-        return "HATA: git add"
-    rc, _ = _g(gd, "commit", "-m", "chore(memory): Claude hafıza yedeği", "--", *paths, cwd=env_cwd)
-    if rc != 0:
-        return "HATA: git commit"
-    rc, head = _g(gd, "rev-parse", "HEAD", cwd=env_cwd)
+    # Neyin gideceğine bu koşuda kopyalanana değil -prv'nin gerçek durumuna bakılır: önceki koşuda add/commit/push düştüyse
+    # dosyalar kaynakla aynı görünür ama yedekte yoktur.
+    paths = _prv_dirty(gd, repo, ent["names"])
+    if paths:
+        rc, _ = _g(gd, "add", "--", *paths, cwd=repo)
+        if rc != 0:
+            return "HATA: git add"
+        rc, _ = _g(gd, "commit", "-m", "chore(memory): Claude hafıza yedeği", "--", *paths, cwd=repo)
+        if rc != 0:
+            return "HATA: git commit"
+    rc, head = _g(gd, "rev-parse", "HEAD", cwd=repo)
     head = head.strip()
+    if rc != 0 or not head:
+        return "HATA: -prv HEAD okunamadı"
+    behind = list(ent["targets"]) if paths else _prv_behind(gd, repo, ent["targets"], head)
+    if not behind:
+        return "değişiklik yok" + ("; " + "; ".join(msgs) if msgs else "")
     bad = []
-    for rn in ent["targets"]:
-        rc, _ = _g(gd, "push", rn, "HEAD:refs/heads/main", cwd=env_cwd, timeout=180)
+    for rn in behind:
+        rc, _ = _g(gd, "push", rn, "HEAD:refs/heads/main", cwd=repo, timeout=180)
         if rc != 0:
             bad.append(f"{rn}: push")
             continue
-        rc, out = _g(gd, "ls-remote", rn, "refs/heads/main", cwd=env_cwd, timeout=60)
+        rc, out = _g(gd, "ls-remote", rn, "refs/heads/main", cwd=repo, timeout=60)
         if rc != 0 or not out.split() or out.split()[0] != head:
             bad.append(f"{rn}: ls-remote uyuşmadı")
     if bad:
         return "HATA: " + ", ".join(bad)
-    return f"yedeklendi ({len(paths)} dosya, {len(ent['targets'])} remote doğrulandı)" + ("; " + "; ".join(msgs) if msgs else "")
+    return f"yedeklendi ({len(paths)} dosya, {len(behind)} remote doğrulandı)" + ("; " + "; ".join(msgs) if msgs else "")
 
 
 def run_prv(root: str, apply: bool, only: List[str], roster: Optional[Dict[str, str]] = None, marks: Optional[Dict[str, str]] = None) -> Tuple[List[Dict[str, Any]], int]:
