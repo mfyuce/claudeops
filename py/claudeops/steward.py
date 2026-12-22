@@ -163,6 +163,7 @@ from .needs_ho import rfh_marker_in
 # Proje/servis adı: roster adları tire taşıyabilir (`ancient-script-pipeline-fd`); baştaki/sondaki/ardışık tire yok.
 _NAME_RE = re.compile(r"^[a-z][a-z0-9_]*(?:-[a-z0-9_]+)*$")
 _MAX_QUESTION_CHARS = 2000
+_MAX_ANSWER_CHARS = 20000          # sahip cevabı KESİLMEZ: aşan cevap reddedilir (kesik cevabın son kuralı sessizce kayboluyordu)
 QUESTION_MAX_OPTIONS = 6         # soru seçenekleri (evet/hayır, A/B/C, sonra): telefon sayfasında tek dokunuş
 _MAX_OPTION_CHARS = 80
 _MAX_IDEA_CHARS = 2000
@@ -1691,6 +1692,8 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
     answer = str(answer).strip()
     if not answer:
         raise ValueError("empty answer")
+    if len(answer) > _MAX_ANSWER_CHARS:
+        raise ValueError(f"answer too long (max {_MAX_ANSWER_CHARS} characters)")
     hit: Optional[Question] = None
     with steward_lock(paths):
         questions = load_questions(paths)
@@ -1705,11 +1708,11 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
                     return q
                 q.deferred_until = 0.0
                 resolved = resolve_answer(q, answer)
-                q.answer = _mask_credentials(resolved)[:_MAX_QUESTION_CHARS]
+                q.answer = _mask_credentials(resolved)
                 if by == "cops" and q.source != review_remote.ASK_SOURCE and not q.answer.startswith(ON_BEHALF_PREFIX):
-                    q.answer = (ON_BEHALF_PREFIX + q.answer)[:_MAX_QUESTION_CHARS]
+                    q.answer = ON_BEHALF_PREFIX + q.answer
                 if prefix:
-                    q.answer = (prefix + q.answer)[:_MAX_QUESTION_CHARS]
+                    q.answer = prefix + q.answer
                 q.answered_by = by
                 q.status = "answered"
                 q.answered_at = _now()
@@ -1850,12 +1853,12 @@ _QPAGE_TXT = {
     "tr": {"title": "Değnekçi sorusu", "project": "Proje", "asked": "Soruldu", "free": "ya da yaz…", "send": "Gönder",
            "done": "Cevap kaydedildi", "deliver": "Motor bir sonraki turda ilgili oturuma iletir.",
            "already": "Bu soru zaten cevaplanmış", "missing": "Böyle bir soru yok", "denied": "Bağlantı geçersiz",
-           "empty": "Boş cevap gönderilemez", "by": "kaynak", "opts_hint": "Birine dokun ya da aşağıya yaz.",
+           "empty": "Boş cevap gönderilemez", "long": "Cevap çok uzun (en çok 20000 karakter), kaydedilmedi", "by": "kaynak", "opts_hint": "Birine dokun ya da aşağıya yaz.",
            "prev": "Aynı konuda önceki sürümler", "extra": "Ek sorular (açık soru sınırı aşıldı)", "detail": "Detay"},
     "en": {"title": "Steward question", "project": "Project", "asked": "Asked", "free": "or type…", "send": "Send",
            "done": "Answer saved", "deliver": "The engine delivers it to the session on its next tick.",
            "already": "This question was already answered", "missing": "No such question", "denied": "Invalid link",
-           "empty": "An empty answer cannot be sent", "by": "source", "opts_hint": "Tap one or type below.",
+           "empty": "An empty answer cannot be sent", "long": "The answer is too long (at most 20000 characters) and was not saved", "by": "source", "opts_hint": "Tap one or type below.",
            "prev": "Earlier versions on the same topic", "extra": "Additional questions (open-question limit reached)", "detail": "Details"},
 }
 
@@ -1965,6 +1968,12 @@ def _tbd_section_end(lines: List[str], h: int) -> int:
     return j
 
 
+def _file_answer(answer: str, limit: int, qid: str) -> str:
+    """SAF. Proje dosyasına yazılan tek satırlık cevap; kesildiyse tamamının nerede olduğu yazılır."""
+    ans = " ".join(str(answer).split())
+    return ans if len(ans) <= limit else f"{ans[:limit]}… (tamamı: soru kaydı {qid})"
+
+
 def _line_has_answer(line: str, tail: str) -> bool:
     """SAF. Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not ("(YAPILDI ...)", "✅") farklı cevap sayılmaz."""
     return re.search(re.escape(tail) + r"\s*($|[(\[✅✓—–→*~-])", line) is not None
@@ -1976,7 +1985,7 @@ def tbd_insert_answer(text: str, qid: str, q_text: str, answer: str, date: str) 
     (4) dosyada başlık varsa `TBD_UNLINKED_ANSWERS_HEADING` bölümü (28 Kas: dosya sonuna eklenen cevap son başlığın, #441'in
     altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı soru kimliği zaten varsa None; sahip cevabını
     DEĞİŞTİRDİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı (yeni oturum eski kararı okumasın)."""
-    ans = " ".join(str(answer).split())[:1500]
+    ans = _file_answer(answer, 1500, qid)
     lines = text.split("\n")
     if qid and f"[{qid}]" in text:
         last = next((i for i in range(len(lines) - 1, -1, -1) if f"[{qid}]" in lines[i] and "Sahip cevabı" in lines[i]), None)
@@ -2052,7 +2061,7 @@ def todo_insert_directive(body: str, did: str, summary: str, date: str) -> Optio
 def todo_insert_answer(text: str, qid: str, answer: str, date: str) -> Optional[str]:
     """SAF. TODO.md içeriğine `- [ ] (sahip cevabı <qid>) ...` satırı ekler (sona). Aynı qid aynı cevapla zaten varsa None;
     cevap DEĞİŞTİYSE açık satır yenisiyle değiştirilir, kapatılmışsa yeni açık satır eklenir."""
-    ans = " ".join(str(answer).split())[:600]
+    ans = _file_answer(answer, 600, qid)
     new = f"- [ ] (sahip cevabı {qid}, {date}) {ans}"
     lines = text.split("\n")
     last = next((i for i in range(len(lines) - 1, -1, -1) if qid and f"(sahip cevabı {qid}," in lines[i]), None)

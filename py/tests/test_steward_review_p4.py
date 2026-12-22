@@ -308,5 +308,45 @@ class OptionAnswerTest(_Tmp):
         self.assertNotIn(self.EXTRA, [x.text for x in sw.open_questions()])
 
 
+class LongAnswerTest(_Tmp):
+    """P4-08: uzun sahip cevabı sessizce kesilmez."""
+
+    LONG = "kural " * 500 + "SON KURAL: silme"
+
+    def test_answer_is_kept_whole(self):
+        for by, prefix in (("owner_panel", ""), ("cops", ""), ("brain", sw.BRAIN_ASK_PREFIX)):
+            with self.subTest(by):
+                q = sw.add_question("p", f"Ne yapalım {by}?")
+                got = sw.answer_question(q.id, self.LONG, by=by, prefix=prefix)
+                self.assertTrue(got.answer.endswith("SON KURAL: silme"))
+                self.assertIn("SON KURAL: silme", sw.build_directive(sw.Project(name="p"), answer=got))
+
+    def test_too_long_answer_is_refused_not_cut(self):
+        q = sw.add_question("p", "Ne yapalım?")
+        long = "x" * (sw._MAX_ANSWER_CHARS + 1)
+        with self.assertRaises(ValueError):
+            sw.answer_question(q.id, long)
+        r = ws.http_answer({"id": q.id, "answer": long})
+        self.assertFalse(r["ok"])
+        self.assertIn("too long", r["error"])
+        self.assertEqual(sw.find_question(q.id).status, "open")
+
+    def test_phone_page_says_why(self):
+        q = sw.add_question("p", "Ne yapalım?")
+        code, body = ws.http_question_page(q.id, q.key, False, {"answer": "x" * (sw._MAX_ANSWER_CHARS + 1)})
+        self.assertEqual(code, 400)
+        self.assertIn("çok uzun", body)
+
+    def test_file_lines_say_where_the_rest_is(self):
+        for text, limit in ((sw.tbd_insert_answer("", "q1", "t", self.LONG, "d"), 1500), (sw.todo_insert_answer("", "q1", self.LONG, "d"), 600)):
+            self.assertIn("… (tamamı: soru kaydı q1)", text)
+            self.assertLess(len(text), limit + 200)
+        t = sw.tbd_insert_answer("", "q1", "t", self.LONG, "d")
+        self.assertIsNone(sw.tbd_insert_answer(t, "q1", "t", self.LONG, "d"))       # aynı cevap ikinci kez yazılmaz
+        t = sw.todo_insert_answer("", "q1", self.LONG, "d")
+        self.assertIsNone(sw.todo_insert_answer(t, "q1", self.LONG, "d"))
+        self.assertNotIn("tamamı", sw.todo_insert_answer("", "q1", "kısa", "d"))
+
+
 if __name__ == "__main__":
     unittest.main()
