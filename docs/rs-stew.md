@@ -1460,7 +1460,7 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 - Grup 7: günlük satırları `serde_json` ile çözülür: `NaN`/`Infinity`/`-Infinity` sabiti ya da eşsiz `\ud800` kaçışı içeren
   satır Rust'ta bozuk sayılır (Python çözer): `compact_log` onu katlamaz ve yerinde bırakır, `log_entries_for_date` atlar
   (`iocore` testlerinde "nan" vakası bu farkı açıkça sınar). i64'e sığmayan tek sayı Rust'ta 0 sayılır, `chars`/tick toplamı i64 sınırında doyar (Python sınırsız).
-  `mktime_iso_seconds` yaz saati boşluğundaki yerel saatte `None` döner (Python bir değer üretir); yalnız UTC sınandı.
+  `mktime_iso_seconds` yaz saati boşluğundaki yerel saati geçiş öncesi ofsetle okur (`pyc::local_epoch`); dilimli eşlik `tests/tz_parity.rs`.
   `transfer_project` hataları `TransferError::{Value, Reviewer}` (ileti Python'la aynı); `apply_review_where_answer`
   `upsert_project` hatasını Python `str(e)` biçimiyle `failed`e yazar. Geçersiz UTF-8 `git` çıktısı
   çağıranın sorunudur: `&str` alınır; günlük okuyucuları (`log_entries_for_date`, `dry_report`, `compact_log`) ham bayt alır.
