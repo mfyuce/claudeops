@@ -187,6 +187,8 @@ pub fn pull(
     sleep: &dyn Fn(f64),
     clock: &dyn Fn() -> f64,
 ) -> PullResult {
+    // istisna yolu da BAŞTAKİ kökü temizler (shell cwd'si iş sırasında değişebilir)
+    let used_root = std::cell::OnceCell::<String>::new();
     let body = || -> Result<PullResult, String> {
         let n = names(tag, day)?;
         if !tx.idle()? {
@@ -197,6 +199,7 @@ pub fn pull(
             });
         }
         let root = tx.root()?;
+        let _ = used_root.set(root.clone());
         tx.send(&cleanup_command(tag, day, &root)?)?;
         let t_clean = clock();
         loop {
@@ -249,10 +252,9 @@ pub fn pull(
     match body() {
         Ok(r) => r,
         Err(e) => {
-            if let (Ok(c), Ok(root)) = (cleanup_command(tag, day, ""), tx.root()) {
-                let _ = c;
-                if let Ok(c2) = cleanup_command(tag, day, &root) {
-                    let _ = tx.send(&c2);
+            if let Some(root) = used_root.get().cloned().or_else(|| tx.root().ok()) {
+                if let Ok(c) = cleanup_command(tag, day, &root) {
+                    let _ = tx.send(&c);
                 }
             }
             fail(&e.chars().take(200).collect::<String>())
