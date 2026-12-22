@@ -810,6 +810,12 @@ def cmd_transfer(args) -> int:
         print(f"hata: bilinmeyen değnekçi kimliği: {target!r} (tanımlı: {', '.join(steward_ids())})")
         return 1
     if not args.force:
+        owner = sw.project_owner(args.project)
+        p = sw.load_projects(owner).get(args.project) if owner else None
+        if p is not None and p.host:      # uzak oturumun durumu yalnız panel sürecinde bilinir
+            print(f"hata: '{args.project}' uzak projedir ({p.host}); oturumunun kapalı olduğu buradan görülemez. "
+                  "Panelden devredin ya da kapalı olduğundan eminseniz --force")
+            return 1
         try:
             if _project_running(args.project):
                 print(f"hata: '{args.project}' oturumu ÇALIŞIYOR; önce kapatın (panel Durdur) ya da --force")
