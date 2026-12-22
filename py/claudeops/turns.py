@@ -58,6 +58,13 @@ def is_busy_now(name: str, pattern: str) -> bool:
     return bool(re.search(pattern, strip_ansi(text)))
 
 
+def _remember(provider, s, sid) -> None:
+    """Tur sırasında keşfedilen (oturumun bilmediği) kimlik, yanıtı oradan okununca ada kaydedilir."""
+    remember = getattr(provider, "remember_live_sid", None)
+    if sid and s.sid is None and remember is not None:
+        remember(s.name, sid)
+
+
 def wait_for_reply(
     s, provider, baseline: dict, live_snapshot: object = None, *,
     timeout: float = TIMEOUT_SECONDS, poll: float = POLL_INTERVAL_SECONDS,
@@ -144,6 +151,7 @@ def wait_for_reply(
 
         if pattern:
             if not is_busy_now(s.name, pattern) and changed and marker_ok:
+                _remember(provider, s, sid)
                 return assistant_text
         else:
             if changed and exchange == previous:
@@ -152,5 +160,6 @@ def wait_for_reply(
                 stable_count = 1 if changed else 0
             previous = exchange
             if changed and marker_ok and stable_count >= stable_polls:
+                _remember(provider, s, sid)
                 return assistant_text
     return None

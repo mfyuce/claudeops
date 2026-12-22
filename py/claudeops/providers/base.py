@@ -665,6 +665,9 @@ class CliProvider(ABC):
         o, session BAŞLATIRKEN verilebilecek tüm modlar."""
         return []
 
+    def remember_live_sid(self, session_name: str, sid: str) -> None:
+        """`discover_live_sid` ile bulunup yanıtı okunan konuşmayı ada kaydeder. Varsayılan: kayıt yok."""
+
     def snapshot_for_live_sid(self, cwd: str) -> object:
         """`resolve_resume_id()`/`last_exchange(cwd, sid=None)` bir konuşmayı
         SADECE provider'ın kendi cache/index'i (varsa) onu zaten biliyorsa

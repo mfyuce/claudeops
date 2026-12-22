@@ -199,6 +199,16 @@ EFFORT_LEVELS = ["low", "medium", "high", "xhigh", "max"]
 # "Esc to cancel"ıyla (büyük E) KARIŞTIRMA, `re.search` case-sensitive.
 BUSY_STATUS_PATTERN = r"esc to cancel"
 
+# Oturum olmayan agy süreçleri (`agy --help`, 1.5.x): tek seferlik `--print` koşusu ve alt komutlar.
+_NON_SESSION_SUBCOMMANDS = frozenset({
+    "acp", "agent", "agents", "changelog", "conversations", "help", "install", "login", "logout", "mcp", "mic-serve",
+    "models", "plugin", "plugins", "remote-control", "server", "update", "usage",
+})
+_PRINT_FLAGS = frozenset({"-p", "--print", "--prompt"})
+# Değeri ayrı argüman olan bayraklar: değer (`-i "-p"`) print bayrağı sanılmasın.
+_VALUE_FLAGS = frozenset({"-i", "--prompt-interactive", "--conversation", "--resume", "-r", "--model", "--effort", "--mode",
+                          "--add-dir", "--agent", "--project", "--settings", "--log-file"})
+
 _PERMISSION_FLAGS = {
     "auto": ["--dangerously-skip-permissions"],
     "acceptEdits": ["--mode", "accept-edits"],
@@ -276,8 +286,26 @@ def _sid_claimed_by_other(known: Dict[str, str], sid: str, session_name: str) ->
     return any(other_sid == sid and other_name != session_name for other_name, other_sid in known.items())
 
 
+def _written_since(sid: str, since: float) -> bool:
+    """Konuşma `since` anından (süreç açılışı) sonra yazıldı mı: yeni süreç eski bir konuşmayı yazmış olamaz."""
+    if not _path_part_ok(sid):
+        return False
+    for suffix in (".db", ".db-wal"):
+        try:
+            if os.stat(os.path.join(CONVERSATIONS_DIR, sid + suffix)).st_mtime >= since:
+                return True
+        except OSError:
+            continue
+    return False
+
+
 class AgyProvider(CliProvider):
     name = "agy"
+    needs_process_start = True      # `extract_info`ya `started_at` verilir (discovery)
+
+    def remember_live_sid(self, session_name: str, sid: str) -> None:
+        if session_name and sid and not _sid_claimed_by_other(_load_agy_sids(), sid, session_name):
+            _remember_agy_sid(session_name, sid)
 
     def wants_stuck_recovery(self) -> bool:
         """TBD#441 (= a, 28 Kas): komut satırındaki konuşma kimliği CLI içinde `/new` ile bayatlayabilir ve canlı
@@ -384,7 +412,17 @@ class AgyProvider(CliProvider):
         return f"agy mcp add {shlex.quote(spec.name)} {shlex.quote(spec.command)} {args_str}".strip()
 
     def matches_proc(self, cmd: List[str]) -> bool:
-        return bool(cmd) and os.path.basename(cmd[0]) == "agy"
+        if not cmd or os.path.basename(cmd[0]) != "agy":
+            return False
+        if len(cmd) > 1 and cmd[1] in _NON_SESSION_SUBCOMMANDS:
+            return False
+        args = iter(cmd[1:])
+        for arg in args:
+            if arg.split("=", 1)[0] in _PRINT_FLAGS:
+                return False
+            if arg in _VALUE_FLAGS:
+                next(args, None)
+        return True
 
     def extract_name(self, proc, cmd: List[str]) -> Optional[str]:
         try:
@@ -393,36 +431,38 @@ class AgyProvider(CliProvider):
             name = None
         return name or f"agy-{proc.pid}"
 
-    def extract_info(self, cmd: List[str], cwd: str = "", session_name: str = "") -> Dict[str, Optional[str]]:
+    def extract_info(self, cmd: List[str], cwd: str = "", session_name: str = "",
+                     started_at: Optional[float] = None) -> Dict[str, Optional[str]]:
         if "--dangerously-skip-permissions" in cmd:
             permission_mode = "auto"
         else:
             mode = _arg(cmd, "--mode")
             permission_mode = {"accept-edits": "acceptEdits", "plan": "plan"}.get(mode)
-        sid = _arg(cmd, "--conversation")
+        sid = _arg(cmd, "--conversation") or _arg(cmd, "--resume") or _arg(cmd, "-r")
         if sid and session_name:
             # Argv zaten kesin — her discovery tick'inde ucuzca tazele/doğrula
             # (self-healing: elle --conversation ile başlatılmış bir session'ı da kapsar).
             _remember_agy_sid(session_name, sid)
-        elif cwd and session_name:
-            # Fresh başlamıştı (argv'de --conversation yok) — agy o zamandan beri
-            # KENDİ cwd-cache'ine bu session'ın konuşmasını yazmış olabilir
-            # (bkz. AGY_SIDS_JSON'ın tanım yorumu: sadece ilk tur GERÇEKLEŞTİKTEN
-            # sonra, canlı ölçüldü). Cache'teki değer BAŞKA bir bilinen session'a
-            # aitse çalma — o zaten kendi turunu yapmış, bu session'ın hâlâ hiç
-            # turu olmamış demektir.
-            try:
-                with open(CONVERSATIONS_CACHE, encoding="utf-8") as f:
-                    cache = _jsonbound.load(f)
-            except (OSError, ValueError, RecursionError):      # ValueError: UTF-8 olmayan önbellek de keşif turunu düşürmesin
-                cache = {}
-            cached = cache.get(cwd) if isinstance(cache, dict) else None
-            if isinstance(cached, str) and cached.strip():
-                cached = cached.strip()
-                known = _load_agy_sids()
-                if not _sid_claimed_by_other(known, cached, session_name):
-                    _remember_agy_sid(session_name, cached)
-                    sid = cached
+        elif not sid and cwd and session_name and started_at is not None:
+            # Fresh başlamıştı (argv'de --conversation yok). cwd-cache'i agy yalnız oturum KAPANIRKEN yazar: oturum
+            # çalışırken orada duran kimlik çoğunlukla ÖNCEKİ bir konuşmadır. Yalnız bu süreç açıldıktan sonra
+            # yazılmış konuşma kabul edilir; önce adın kendi kaydı (tur sırasında `remember_live_sid`), sonra cache.
+            known = _load_agy_sids()
+            own = known.get(session_name)
+            if isinstance(own, str) and _written_since(own, started_at):
+                sid = own
+            else:
+                try:
+                    with open(CONVERSATIONS_CACHE, encoding="utf-8") as f:
+                        cache = _jsonbound.load(f)
+                except (OSError, ValueError, RecursionError):      # ValueError: UTF-8 olmayan önbellek de keşif turunu düşürmesin
+                    cache = {}
+                cached = cache.get(cwd) if isinstance(cache, dict) else None
+                if isinstance(cached, str) and cached.strip():
+                    cached = cached.strip()
+                    if not _sid_claimed_by_other(known, cached, session_name) and _written_since(cached, started_at):
+                        _remember_agy_sid(session_name, cached)
+                        sid = cached
         return {
             "sid": sid,
             "model": _arg(cmd, "--model"),
