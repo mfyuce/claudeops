@@ -421,6 +421,26 @@ class SmallFixesTest(_Tmp):
             r = ws.run_tour(cfg=sw.Config(), world=sw.World(sid="default", owners={"p": "default"}, owned={"p": "p"}))
         self.assertEqual(r["error"], "madde var")
 
+    def test_mention_of_the_question_id_is_not_an_answer(self):
+        t = sw.tbd_insert_answer("## #7 Kapak\nSoru kimliği: [q1]\nÖneri: a\n\n## #8 x\n", "q1", "t", "a", "d")
+        self.assertIn("Öneri: a\n- Sahip cevabı (d, değnekçi) [q1] (soru: t): a\n\n## #8", t)
+        self.assertIsNone(sw.tbd_insert_answer(t, "q1", "t", "a", "d"))
+        for line in ("**KARAR 2026-12-05 [q1]: A. Uygulandı.**", "- KAPANDI 5 Ara [q1]", "- [x] ~~[q1] kapak~~"):
+            self.assertIsNone(sw.tbd_insert_answer(line, "q1", "t", "a", "d"), line)
+
+    def test_narrower_old_answer_is_replaced_session_note_is_not(self):
+        for old, new, same in (("evet (yalnız staging)", "evet", False), ("evet - ama önce yedek", "evet", False), ("evet (YAPILDI abc)", "evet", True),
+                               ("evet ✅", "evet", True), ("evet (22 Ara rsstew: tamam)", "evet", True), ("evet → 9bef9f1d", "evet", True)):
+            with self.subTest(old):
+                tbd = sw.tbd_insert_answer("", "q1", "t", old, "d")
+                todo = sw.todo_insert_answer("", "q1", old, "d")
+                got = sw.tbd_insert_answer(tbd, "q1", "t", new, "d"), sw.todo_insert_answer(todo, "q1", new, "d")
+                if same:
+                    self.assertEqual(got, (None, None))
+                else:
+                    self.assertTrue(got[0].rstrip().endswith("Sahip cevabı güncellendi (d, değnekçi) [q1]: evet"))
+                    self.assertEqual(got[1], "- [ ] (sahip cevabı q1, d) evet\n")
+
 
 if __name__ == "__main__":
     unittest.main()
