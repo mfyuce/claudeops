@@ -238,13 +238,13 @@ fn id_is_num(id: &str) -> bool {
 }
 
 fn mentions(id: &str) -> Regex {
-    let num: String = id.chars().filter(char::is_ascii_digit).collect();
-    let pat = if id.starts_with('Q') {
-        format!(r"\bQ{num}\b")
-    } else if id.starts_with("TBD#") {
-        format!(r"(?:TBD ?)?#{num}\b")
+    // harf eki (`207b`) kimliğin parçası: `#207` kapanışı `#207b`yi kapatmaz
+    let pat = if let Some(n) = id.strip_prefix('Q') {
+        format!(r"\bQ{}\b", regex::escape(n))
+    } else if let Some(n) = id.strip_prefix("TBD#") {
+        format!(r"(?:TBD ?)?#{}\b", regex::escape(n))
     } else if id.chars().all(|c| c.is_ascii_digit()) {
-        format!(r"(?i)\b(?:madde|item) {num}\b|CEVAP\s*#?{num}\b")
+        format!(r"(?i)\b(?:madde|item) {id}\b|CEVAP\s*#?{id}\b")
     } else {
         format!(r"\b{}\b", regex::escape(id))
     };
@@ -542,6 +542,22 @@ mod tests {
         let t = "## KAPANDI (2026-10-20)\n- Q1. Eski? Öneri: a\n## AÇIK\n- Q2. Yeni? Öneri: b\n- Q3. Başka? Öneri: c\n- CEVAP Q3: evet\n";
         let o = open_questions(t);
         assert_eq!(ids(&o), ["Q2"]);
+    }
+
+    #[test]
+    fn letter_suffix_is_part_of_the_id_in_cross_references() {
+        // R2-06: `TBD#207`nin kapanışı `TBD#207b`yi kapatmaz (tersi de)
+        let t = "## TBD#207 kota: KAPANDI\n\n## TBD#207b hangi depo? Öneri: A\n";
+        assert_eq!(ids(&open_questions(t)), ["TBD#207b"]);
+        let t = "- Q47. Eski? KAPANDI\n- Q47a. Hangisi? Öneri: a\n";
+        assert_eq!(ids(&open_questions(t)), ["Q47a"]);
+        let t = "## TBD#207 kota? Öneri: A\n## TBD#207b hangi depo? KAPANDI\n";
+        assert_eq!(ids(&open_questions(t)), ["TBD#207"]);
+        // ekli kimliğin kendi kapanış satırı hâlâ kapatır
+        let t = "## TBD#207b hangi depo? Öneri: A\n## Notlar\nTBD#207b KAPANDI: b\n";
+        assert!(open_questions(t).is_empty(), "{:?}", parse(t));
+        let t = "- Q47a. Hangisi? Öneri: a\n## Notlar\nCEVAP Q47a: evet, KAPANDI\n";
+        assert!(open_questions(t).is_empty(), "{:?}", parse(t));
     }
 
     #[test]

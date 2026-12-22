@@ -50,6 +50,16 @@ fn done_then_work_is_work() {
     }
 }
 
+/// R2-07: tekrara düşmüş "bitti, şimdi" zinciri özyinelemeyle yığını taşırmaz (Python `RecursionError` verir); gerçek iş sayılmaz.
+/// Kısa zincirin sonundaki iş hâlâ iştir.
+#[test]
+fn repeated_done_chain_does_not_overflow() {
+    let long = "bitti, şimdi ".repeat(20_000);
+    assert!(is_no_work(&format!("{long}testleri koş")));
+    assert_eq!(marker_next_work(&format!("STEWARD-NEXT: {long}testleri koş")), "");
+    assert!(!is_no_work(&format!("{}testleri koş", "bitti, şimdi ".repeat(20))));
+}
+
 /// Beklenen değerler `py/tests/test_steward_review_notes.py` ile aynı.
 /// py: _is_confirm_line
 #[test]

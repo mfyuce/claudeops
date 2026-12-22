@@ -214,17 +214,26 @@ impl Cx<'_> {
         Some(res)
     }
 
-    /// `_mark_human_off(sid)`: insan değnekçiyi KAPALI istedi; kota bekçisi o kimliği kendiliğinden açmaz. Hata yutulur
-    /// (Python da yalnız `diag_log` yazar).
+    /// `_mark_human_off(sid)`: insan değnekçiyi KAPALI istedi; kota bekçisi o kimliği kendiliğinden açmaz. Yanıtı etkilemez, hata
+    /// `diag.log`a yazılır (Python gibi `steward_human_off_failed`): iz yoksa bekçinin kimliği neden geri açtığı görülemez.
     pub(super) fn mark_human_off(&self) {
-        let Some(_l) = Self::lock_of(&self.root) else {
-            return;
-        };
-        let path = self.file("state.json");
-        if let Some(mut st) = self.load_map(&path) {
-            st.insert("human_off".into(), Json::Float(self.clock.now));
-            let _ = self.save(&path, &Json::Object(st));
+        if let Err(e) = self.write_human_off() {
+            let mut m = Map::new();
+            m.insert("sid".into(), s(&self.sid));
+            m.insert("off".into(), Json::Bool(true));
+            m.insert("error".into(), s(&e));
+            self.docs.diag_log_with("steward_human_off_failed", m);
         }
+    }
+
+    fn write_human_off(&self) -> Result<(), String> {
+        let _l = Self::lock_of(&self.root).ok_or("steward lock not acquired")?;
+        let path = self.file("state.json");
+        let mut st = self.load_map(&path).ok_or("state.json unreadable")?;
+        st.insert("human_off".into(), Json::Float(self.clock.now));
+        self.save(&path, &Json::Object(st))
+            .ok_or("state.json could not be written")?;
+        Ok(())
     }
 
     /// Süren kapatma yeni isteği karşılıyor mu: tam kapatma sürüyor ya da istenen `only` zaten kapsamda.

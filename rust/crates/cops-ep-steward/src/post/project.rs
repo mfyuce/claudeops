@@ -25,6 +25,14 @@ const KINDS: [&str; 4] = ["book", "article", "software", "other"];
 const MAX_NOTE_CHARS: usize = 4000;
 /// `MAX_RESOURCE_BYTES`.
 const MAX_RESOURCE_BYTES: u64 = 50 * 1024 * 1024;
+
+/// `shutil._samefile`: iki yol aynı dosya mı (sembolik ve sabit bağ dahil). `fs::copy` hedefi önce KESER: aynı dosyada içerik silinir.
+fn same_file(a: &Path, b: &Path) -> bool {
+    use std::os::unix::fs::MetadataExt;
+    matches!((std::fs::metadata(a), std::fs::metadata(b)),
+        (Ok(x), Ok(y)) if (x.dev(), x.ino()) == (y.dev(), y.ino()))
+}
+
 /// py `_SYSTEM_DIRS`: `/proc/self/environ` düzenli dosya görünür (servis ortamı).
 const SYSTEM_DIRS: [&str; 3] = ["/proc/", "/sys/", "/dev/"];
 
@@ -930,6 +938,9 @@ impl Cx<'_> {
                             .map(|b| b.to_string_lossy().into_owned())
                             .unwrap_or_default();
                         let dst = dst_dir.join(&base);
+                        if same_file(sp, &dst) {
+                            return Ok(None); // Python `SameFileError`: `listed`e düşer
+                        }
                         std::fs::copy(sp, &dst)?;
                         if let Ok(m) = std::fs::metadata(sp).and_then(|m| m.modified()) {
                             let _ = std::fs::File::options()

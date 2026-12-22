@@ -569,6 +569,46 @@ fn quota_enable_brain_parity() {
     run_all(v);
 }
 
+/// R2-09: `human_off` yazılamazsa yanıt yine `ok`, ama `diag.log`da iz kalır (kota bekçisi kimliği geri açarsa neden görülsün).
+#[test]
+fn failed_human_off_mark_leaves_a_trace() {
+    shared_home();
+    let off = |state: &str| {
+        let sc = sc(
+            "iz",
+            "/api/steward/enable",
+            "",
+            r#"{"enabled": false, "steward": "iso"}"#,
+        )
+        .files(&[("steward/stewards/iso/state.json", state)]);
+        let e = fresh(Backend::Files, &sc);
+        let (r, _) = rust_set(
+            &e,
+            Backend::Files,
+            sc.path,
+            sc.query,
+            &Json::parse(&sc.body).unwrap(),
+            &Json::parse("{}").unwrap(),
+        );
+        assert_eq!(r.unwrap().get("ok"), Some(&Json::Bool(true)));
+        let read = |rel: &str| std::fs::read_to_string(e.state.join(rel)).unwrap_or_default();
+        (read("steward/stewards/iso/state.json"), read("diag.log"))
+    };
+    let (state, diag) = off("{bozuk");
+    assert_eq!(state, "{bozuk", "bozuk durum ezilmez");
+    let line = diag
+        .lines()
+        .find(|l| l.contains("steward_human_off_failed"))
+        .unwrap_or_else(|| panic!("iz yok: {diag}"));
+    assert!(
+        line.contains(r#""sid": "iso""#) && line.contains("state.json"),
+        "{line}"
+    );
+    let (state, diag) = off("{}");
+    assert!(state.contains("human_off"), "{state}");
+    assert!(!diag.contains("steward_human_off_failed"), "{diag}");
+}
+
 fn create(name: &str, query: &'static str, body: &str) -> Sc {
     sc(name, "/api/steward/identity/create", query, body)
 }
@@ -1161,6 +1201,10 @@ fn register_parity() {
             .root(&[("work/yenip/GOAL.md", "eski içerik\n")]),
         reg("kaynaklar", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "goal": "g", "resources": ["@ROOT@/res/a.txt", "@ROOT@/res/b.md", "@ROOT@/res/yok.txt", " ", "@ROOT@/res/dizin"]}"#)
             .root(res),
+        // R2-01: kaynak zaten hedefin kendisi (Python `SameFileError` -> `listed`), içeriği silinmez
+        reg("kaynak zaten kaynaklar altında", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/work/yenip/kaynaklar/a.txt", "@ROOT@/res/b.md"]}"#)
+            .root(res)
+            .root(&[("work/yenip/kaynaklar/a.txt", "korunacak içerik")]),
         reg("kaynaklar yazı", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": "@ROOT@/res/a.txt, @ROOT@/res/b.md\n@ROOT@/res/yok"}"#)
             .root(res),
         reg("kaynaklar engelli", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/.env", "@ROOT@/res/my_token.txt", "@ROOT@/res/id_rsa", "@ROOT@/res/cert.PEM", "@ROOT@/res/api-key.txt", "@ROOT@/res/a.txt"]}"#)
@@ -1271,6 +1315,45 @@ fn register_parity() {
     run_all(v);
 }
 
+/// R2-01: hedefi gösteren sembolik ve sabit bağ da aynı dosyadır; içerik kesilmez, ad `copied`e girmez.
+#[test]
+fn register_does_not_truncate_linked_resource() {
+    shared_home();
+    let sc = reg(
+        "bağlı kaynak",
+        "",
+        r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/sym.txt", "@ROOT@/res/hard.txt"]}"#,
+    )
+    .root(&[
+        ("work/yenip/kaynaklar/sym.txt", "korunacak"),
+        ("work/yenip/kaynaklar/hard.txt", "korunacak"),
+        ("res/baska.txt", "x"),
+    ]);
+    let e = fresh(Backend::Files, &sc);
+    let (res, dst) = (e.root.join("res"), e.root.join("work/yenip/kaynaklar"));
+    std::os::unix::fs::symlink(dst.join("sym.txt"), res.join("sym.txt")).unwrap();
+    std::fs::hard_link(dst.join("hard.txt"), res.join("hard.txt")).unwrap();
+    let body = sc.body.replace("@ROOT@", &e.root.to_string_lossy());
+    let (r, _) = rust_set(
+        &e,
+        Backend::Files,
+        sc.path,
+        sc.query,
+        &Json::parse(&body).unwrap(),
+        &Json::parse("{}").unwrap(),
+    );
+    let r = r.expect("Rust cevaplamalı");
+    assert_eq!(r.get("ok"), Some(&Json::Bool(true)), "{r:?}");
+    assert_eq!(r.get("copied"), Some(&Json::Array(vec![])), "{r:?}");
+    for n in ["sym.txt", "hard.txt"] {
+        assert_eq!(
+            std::fs::read_to_string(dst.join(n)).unwrap(),
+            "korunacak",
+            "{n}"
+        );
+    }
+}
+
 impl Sc {
     fn defer_if(self, d: bool) -> Sc {
         if d {
@@ -1317,7 +1400,12 @@ fn hook_routes_only_local_post_set_paths() {
     assert_eq!(ACTIVATION_FILE, "front_steward_set_local");
     assert_eq!(hook.paths().len(), SET_PATHS.len());
     for p in SET_PATHS {
-        assert!(hook.route(&view("POST", p, &[])).is_some(), "{p}");
+        // R2-03: sınır Python'un `MAX_JSON_BODY_BYTES`ı (aşan gövde Python'a gidemez, 413 olur)
+        assert_eq!(
+            hook.route(&view("POST", p, &[])),
+            Some(2 * 1024 * 1024),
+            "{p}"
+        );
         assert!(hook.route(&view("GET", p, &[])).is_none(), "{p}");
         assert!(
             hook.route(&view("POST", p, &[("X-Cops-Fwd-User", "u")]))
@@ -1339,6 +1427,8 @@ fn hook_routes_only_local_post_set_paths() {
         .route(&view("POST", "/api/steward/config", &[]))
         .is_none());
     assert!(hook.may_pass_body());
+    // R2-04: `brain` açılışı varsayılan 60 sn rota sınırını aşabilir
+    assert!(hook.timeout() >= std::time::Duration::from_secs(600));
     // mevcut D/D+ POST yollarıyla çakışma yok
     for p in cops_ep_steward::post::D_PATHS
         .iter()
