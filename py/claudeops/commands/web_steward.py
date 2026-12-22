@@ -4705,7 +4705,7 @@ def _todo_line_tagged(ln: str, proj: str) -> bool:
 def _scan_todo(projects: Dict[str, sw.Project], proj: str, skip_cila: bool = False) -> Optional[Tuple[int, int]]:
     """Projenin YEREL TODO.md'si: (açık iş sayısı, sahibe bağlı etiketli açık satır sayısı). Sahibe bağlı satırlar
     (`OWNER_WAIT_LINE_RE`: SAHİPTE, (sahip), DIŞ GİRDİ, "sahip kararı bekliyor"...) açık iş SAYILMAZ. Uzak proje, klasörü bilinmeyen,
-    okunamayan ya da 2 MB üstü dosya = None."""
+    okunamayan ya da `TODO_MAX_BYTES` üstü dosya = None."""
     try:
         p = projects.get(proj)
         if p is None or p.host:
@@ -4773,7 +4773,7 @@ def _oldest_open_of(projects: Dict[str, sw.Project]) -> Callable[[str], str]:
 
 
 def _doc_text_of(projects: Dict[str, sw.Project], proj: str, fname: str) -> str:
-    """Projenin YEREL `fname` (TODO.md/DONE.md) metni; uzak, başkasının dosyası, okunamayan ya da 2 MB üstü = ''."""
+    """Projenin YEREL `fname` (TODO.md/DONE.md) metni; uzak, başkasının dosyası, okunamayan ya da `TODO_MAX_BYTES` üstü = ''."""
     try:
         p = projects.get(proj)
         if p is None or p.host:
@@ -4807,6 +4807,23 @@ def _open_work_of(projects: Dict[str, sw.Project], skip_cila: bool = False) -> C
     def count(proj: str) -> Optional[int]:
         r = _scan_todo(projects, proj, skip_cila)
         return None if r is None else r[0]
+    return count
+
+
+def _open_work_close_of(projects: Dict[str, sw.Project]) -> Callable[[str], Optional[int]]:
+    """"İş yok" kapatması için `_open_work_gated_of`: None YALNIZ dosya var ama okunamıyorsa (sınır üstü, izin, kırık bağ) döner,
+    kapatma durur. TODO.md hiç yoksa ya da paylaşılan dosyada bu projeye etiketli satır yoksa 0."""
+    gated = _open_work_gated_of(projects)
+
+    def count(proj: str) -> Optional[int]:
+        n = gated(proj)
+        if n is not None:
+            return n
+        cwd = _cwd_resolver()(proj)
+        real = _doc_path(cwd, "TODO.md")
+        if not real:
+            return None if cwd and os.path.lexists(os.path.join(cwd, "TODO.md")) else 0
+        return 0 if os.access(real, os.R_OK) and os.path.getsize(real) <= sa.TODO_MAX_BYTES else None
     return count
 
 
@@ -5539,7 +5556,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                         sw.log_event("no_work_ctx_error", paths=paths, errors=nw_ctx["errors"][:3])
                     else:
                         nw_actions, new_state = snw.plan_no_work_close(views, planning, new_state, cfg, t0, actions, world,
-                                                                       open_work=_open_work_gated_of(projects), ctx=nw_ctx)
+                                                                       open_work=_open_work_close_of(projects), ctx=nw_ctx)
                         for a in nw_actions:
                             if cfg.no_work_close == "dry":
                                 sw.log_event("would:idle_close", paths=paths, name=a.name,

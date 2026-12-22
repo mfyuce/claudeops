@@ -23,7 +23,7 @@ SEND_MAX = 3                   # bir bulgu en çok bu kadar iletilir
 SEND_MAX_REMOTE = 1            # uzak TODO okunamazsa (yeniden gönderme kararı verilemez): tek iletim; okunup satır yoksa SEND_MAX
 BODY_MAX = 700                 # uzak mesajda bulgu başına gövde sınırı
 SENT_KEEP = 1000
-TODO_MAX_BYTES = 2_000_000
+TODO_MAX_BYTES = 8_000_000     # claudeops TODO.md 22 Ara 2026'da 1,75 MB: 2 MB'ta iş sayımı/dürtme/bulgu iletimi susacaktı (P5-03)
 _SEV = {"P1": 0, "P2": 1, "P3": 2}
 # Parola/gizli değer içeren düzeltmeler (rotasyon, kodda sabit parola ...) sahibin kararıdır: ilerletme bunları ASLA
 # iletmez (sahip 2026-10-24: "parola içeren düzeltmeleri ilk iş yapma"); TODO/TBD'de kalır, sahip elle yönlendirir.
@@ -44,7 +44,7 @@ def body_sensitive(rec: Dict[str, Any]) -> bool:
 
 def todo_status(path: str, cwd: str, fid: str) -> str:
     """Bulgunun `(review <fid>)` satırı: "open" (`- [ ]`), "done" (`- [x]`), "missing" (dosya/satır yok ya da dosya proje
-    klasörü DIŞINDA). Yol güvenliği: gerçek yol `cwd` altında olmalı, 2 MB sınırı, okunamazsa "missing"."""
+    klasörü DIŞINDA). Yol güvenliği: gerçek yol `cwd` altında olmalı, `TODO_MAX_BYTES` sınırı, okunamazsa "missing"."""
     if not path or not cwd:
         return "missing"
     try:
