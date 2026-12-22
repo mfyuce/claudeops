@@ -23,9 +23,9 @@ import time
 from .. import preview
 from ..discovery import find_sessions
 from ..guard import guard_lock
-from ..handover import ancestor_pids, default_handover_effort
+from ..handover import ancestor_pids, default_handover_effort, runs_inside
 from ..instances import AUTO_NAME_RE, get_instance, mark_started
-from ..kill import kill_session_and_parent, KILL_GRACE_SECONDS
+from ..kill import kill_session_and_parent, scanned_at, KILL_GRACE_SECONDS
 from ..needs_ho import repo_baseline_set
 from ..providers import get_provider
 from ..roster import read_models, roster_by_name
@@ -209,11 +209,11 @@ def _run_inner(args, display, models, roster) -> int:
                     continue
                 procs = base_matches
             protected = ancestor_pids()
-            self_hits = [s for s in procs if s.pid in protected]
+            self_hits = [s for s in procs if runs_inside(s, protected)]
             if self_hits:
                 for s in self_hits:
                     print(f"  ⊘ self: {s.name} (pid={s.pid}) — bu komut onun içinden çalışıyor, kill atlandı")
-                procs = [s for s in procs if s.pid not in protected]
+                procs = [s for s in procs if not runs_inside(s, protected)]
             if procs:
                 # Yeniden açılamayacak oturum öldürülmez (anahtar yok, tavan doldu, klasör silinmiş...).
                 refusal = _reopen_refusal(spawn_session, **spawn_args)
@@ -228,7 +228,8 @@ def _run_inner(args, display, models, roster) -> int:
                     else:
                         print(f"  kill {s.name} pid={s.pid}...", end="", flush=True)
                         try:
-                            result = kill_session_and_parent(s.pid, grace=args.grace, name=s.name)
+                            result = kill_session_and_parent(s.pid, grace=args.grace, name=s.name,
+                                                             create_time=scanned_at(s))
                         except Exception as e:      # noqa: BLE001  ör. AccessDenied: sıradaki adlar işlensin
                             kill_error = type(e).__name__
                             print(f" ✗ {kill_error}")

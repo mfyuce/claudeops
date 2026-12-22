@@ -33,7 +33,7 @@ class RcPreflight(unittest.TestCase):
                 opened.append(kw["name"])
             return "new"
 
-        def fake_kill(pid, grace, name):
+        def fake_kill(pid, grace, name, create_time=None):
             if kill:
                 kill(name)
             killed.append(name)

@@ -68,7 +68,7 @@ from .. import build_info
 from .. import authz
 from .. import host_probe
 from ..io_providers import IO_PROVIDERS, IoProviderError, get_io_provider
-from ..kill import kill_session, kill_session_and_parent, KILL_GRACE_SECONDS
+from ..kill import kill_session, kill_session_and_parent, scanned_at, KILL_GRACE_SECONDS
 from ..needs_ho import needs_ho
 from .. import ucli_cost
 from .. import graphical_session
@@ -2334,7 +2334,7 @@ def _stop(name: str, lang: str = "tr", exact: bool = False) -> dict:
             if procs_now is None:
                 return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
             procs = procs_now
-            results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name) for s in procs]
+            results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s)) for s in procs]
     except TimeoutError as e:
         return {"ok": False, "error": str(e)}
     diag_log("stop_end", name=name, results=results)
@@ -3348,7 +3348,7 @@ def _stop_instance(name: str, lang: str = "tr") -> dict:
                     return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
                 procs = procs_now
                 for s in procs:
-                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
+                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s))
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
         for s in procs:     # kilit dışında: çocuk durdurma aynı kilidi alır
@@ -3376,7 +3376,7 @@ def _retire(name: str, lang: str = "tr") -> dict:
                     return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
                 procs = procs_now
                 for s in procs:
-                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
+                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s))
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
         for s in procs:
@@ -3419,7 +3419,7 @@ def _close_project(name: str, lang: str = "tr") -> dict:
                     return _err(lang, "ambiguous_name", name=name, candidates=", ".join(s.name for s in procs))
                 procs = procs_now
                 for s in procs:
-                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
+                    kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s))
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
         for s in procs:
@@ -4238,7 +4238,7 @@ def _adopt(old_name: str, new_name: str = "", model: str = "",
             if not procs_now:
                 return _err(lang, "not_running", name=old_name)
             procs = procs_now
-            kill_results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name) for s in procs]
+            kill_results = [kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name, create_time=scanned_at(s)) for s in procs]
             if HANDOVER_KILL_SETTLE_SECONDS > 0 and any(r != "already_dead" for r in kill_results):
                 time.sleep(HANDOVER_KILL_SETTLE_SECONDS)
             kind = spawn_session(
