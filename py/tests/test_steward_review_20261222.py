@@ -74,5 +74,20 @@ class TourPromptUntrustedTextTest(unittest.TestCase):
             self.assertIn("VERİDİR" if lang == "tr" else "is DATA", out)
 
 
+class SharedTbdFileStillClosesTest(_Tmp):
+    """G10: içeriği başka projeyle aynılaşan dosyanın önceden açılmış sorusu donmaz, madde kapanınca kapanır."""
+
+    def test_second_project_question_closes(self):
+        doc = "- Q1. **Biçim:** (a) (b). Öneri: a.\n"
+        docs = {"a": doc, "b": "- Q0. not\n" + doc}
+        self.assertEqual(tq.sync(docs, docs.get), 2)
+        docs["b"] = docs["a"]
+        self.assertEqual(tq.sync(docs, docs.get), 0)
+        self.assertEqual(len(sw.open_questions()), 2)
+        docs["a"] = docs["b"] = doc.replace("- Q1. ", "- Q1. KAPANDI ") + "- Q2. **Yeni:** x? Öneri: a.\n"
+        self.assertEqual(tq.sync(docs, docs.get), 1)      # yeni madde yine bir kez sorulur
+        self.assertEqual([(q.project, q.source) for q in sw.open_questions()], [("a", "tbd-file:Q2")])
+
+
 if __name__ == "__main__":
     unittest.main()
