@@ -334,5 +334,47 @@ class DeferredCloseTest(_Destructive):
         self.assertEqual((st["ho_pending"], st["ho_close"], st["ho_pause"]), ({"oiso2": 0.0}, {"oiso2": "oiso2"}, {"oiso2": "iş yok"}))
 
 
+class NoToolsVerdictTest(_Tick):
+    """P2-06: "beyin araçsız kaldı" hükmü önceki GÖNDERİLEN tura bakar, `plan_tick`in bu tur için yazdığı damgaya değil."""
+
+    def setUp(self):
+        super().setUp()
+        self.settings(tour_minutes=1)
+        self.t0, self.restarts, self.last = 1_800_000_000.0, [], ""
+        self.live = types.SimpleNamespace(name="degnekci", pid=1, cli="claude")
+        for p in (mock.patch.object(ws, "_running", lambda n: self.live),
+                  mock.patch.object(ws, "is_tmux_backed", lambda pid: True),
+                  mock.patch.object(ws, "_session_waiting", lambda s: ""),
+                  mock.patch.object(ws, "_dialog_refusal", lambda s, sid="default": None),
+                  mock.patch.object(ws, "_send", lambda *a, **k: True),
+                  mock.patch.object(ws, "_brain_last_text", lambda cfg: self.last),
+                  mock.patch.object(ws, "brain_restart_for_stuck_input", lambda cfg: self.restarts.append(1) or {"ok": True}),
+                  mock.patch.object(ws.time, "time", lambda: self.t0)):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def tour(self, minutes, delay=2.0):
+        """`minutes` sonra zamanlı tur: `plan_tick` damgası `now`, gönderim `delay` sn sonra."""
+        self.t0 += minutes * 60
+        state = sw.load_state()
+        state["last_tour"] = self.t0
+        sw.save_state(state)
+        self.t0 += delay
+        self.assertTrue(ws.run_tour([])["ok"])
+
+    def test_missing_tools_text_restarts_on_a_timer_tour(self):
+        self.tour(0)
+        self.last = "Araçlar yok, karar veremedim."
+        self.tour(20)
+        self.assertEqual(self.restarts, [1])
+
+    def test_slow_tick_is_not_counted_as_a_call_free_tour(self):
+        self.tour(0)
+        sw.touch_brain_mcp("default", "call", self.t0 + 30)
+        self.tour(20, delay=200)
+        self.assertNotIn("tour_nocall", sw.load_state())
+        self.assertEqual(self.restarts, [])
+
+
 if __name__ == "__main__":
     unittest.main()

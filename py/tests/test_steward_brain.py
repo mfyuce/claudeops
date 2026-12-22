@@ -249,7 +249,7 @@ class TestBrainMcp(_Brain):
     def test_recover_restarts_once_with_cooldown(self):
         cfg = sw.Config(sid="default")
         paths = sw.paths_for("default")
-        sw.save_state({"last_tour": 1000.0, "tour_nocall": 2}, paths)
+        sw.save_state({"last_tour": 8999.0, "last_tour_sent": 1000.0, "tour_nocall": 2}, paths)
         notes, restarts = [], []
         with mock.patch.object(ws, "_brain_last_text", lambda c: ""), \
                 mock.patch.object(ws, "brain_restart_for_stuck_input", lambda c: restarts.append(1) or {"ok": True}), \
@@ -258,7 +258,7 @@ class TestBrainMcp(_Brain):
             self.assertTrue(r["ok"] and r["notools_restart"])
             self.assertEqual((len(restarts), len(notes)), (1, 1))
             self.assertNotIn("tour_nocall", sw.load_state(paths))
-            sw.save_state(dict(sw.load_state(paths), last_tour=9100.0, tour_nocall=2), paths)
+            sw.save_state(dict(sw.load_state(paths), last_tour_sent=9100.0, tour_nocall=2), paths)
             self.assertIsNone(ws._brain_notools_recover(cfg, now=20000.0))                          # 6 sa soğuma içinde: ikinci açma YOK
             self.assertEqual(len(restarts), 1)
 
