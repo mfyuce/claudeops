@@ -179,5 +179,19 @@ class PrunedLessonNotResentTest(_Tmp):
         self.assertEqual(sl.pending([new], sw.load_state()), [new])
 
 
+class ExtraTextsOverflowTest(_Tmp):
+    """Dolu ek listesine gelen soru en eski eki düşürmez, yeni soru olur."""
+
+    WORDS = ("elma", "deniz", "kapak", "dergi", "sunum", "motor", "kitap", "bulut", "tablo", "yazar", "orman", "radyo", "perde", "zeytin")
+
+    def test_nothing_is_lost(self):
+        texts = [f"{w} {w[::-1]}lik mevzusu?" for w in self.WORDS]
+        hows = [sw.add_question_ex("a", t)[1] for t in texts]
+        seen = [t for q in sw.load_questions() for t in (q.text, *q.extra_texts)]
+        self.assertEqual(sorted(seen), sorted(texts))
+        self.assertEqual(hows.count("new"), sw.MAX_OPEN_QUESTIONS_PER_PROJECT + 1)
+        self.assertTrue(all(len(q.extra_texts) <= sw.EXTRA_TEXTS_KEEP for q in sw.load_questions()))
+
+
 if __name__ == "__main__":
     unittest.main()
