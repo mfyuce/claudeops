@@ -2721,6 +2721,23 @@ def _is_confirm_line(prefix: str, tail: str) -> bool:
     return bool(_CONFIRM_LEAD_HASH_RE.match(tail)) or not tail.strip("`*_ .!")
 
 
+_FENCE_RE = re.compile(r"(`{3,})(.*)$")
+# Seçenek satırı: "(a) ...", "b) ...", "1. ...", başında madde işareti/kalın olabilir
+_CHOICE_LINE_RE = re.compile(r"(?:[-*•+]\s+)?(?:\*\*)?\(?(?:[a-hA-H]|\d{1,2})[).](?=[\s*])")
+_BULLET_LINE_RE = re.compile(r"[-*•+]\s+\S")
+
+
+def _first_mark(line: str) -> List[Tuple[str, str]]:
+    """Satırın işareti ([] = yok): birden çoksa EN SOLDAKİ (sağdaki, gövdede anmadır). `STEWARD-NEXT/LESSON/DETAIL` yalnız ötekiler
+    yoksa: "STEWARD-NEXT: yok. STEWARD-ASK: ..." satırında soru kaybolmasın."""
+    for marks in (((MARK_ROUTINE, "routines"), (MARK_ASK, "asks"), (MARK_IDEA, "ideas"), (MARK_BLOCKED, "blocked"), (MARK_JOB, "jobs")),
+                  ((MARK_NEXT, "nexts"), (MARK_LESSON, "lessons"), (MARK_DETAIL, "details"))):
+        hits = sorted((line.find(mark), mark, key) for mark, key in marks if mark in line)
+        if hits:
+            return [hits[0][1:]]
+    return []
+
+
 def scan_markers(text: str) -> Dict[str, Any]:
     """Bir oturum yanıtındaki `STEWARD-*` satırlarını çıkar. Dönen: {asks:[...], ideas:[...],
     blocked:[...], plan_ready: bool, done: bool, confirmed: str|None}. Satır başındaki madde/boşluk toleranslı;
@@ -2729,26 +2746,36 @@ def scan_markers(text: str) -> Dict[str, Any]:
                            "confirmed": None}
     if not text:
         return out
-    fenced = False
-    cont = None     # (anahtar, sıra): ':' ile biten soru/engel gövdesi alt satırlarla sürer (prompti 13 Kas: seçenekler kayboldu)
+    fence = ""      # açık kod bloğunun tırnakları; en az o kadar tırnaktan ibaret satır kapatır
+    # (anahtar, sıra): gövde alt satırlarla sürer. ':' ile biten soru/engel boş satıra kadar her satırı (prompti 13 Kas: seçenekler
+    # kayboldu), boş satırdan sonra yalnız madde satırlarını alır; '?' ile biten yalnız seçenek satırlarını.
+    cont, colon, gap = None, False, False
     for raw in text.splitlines():
-        if raw.strip().startswith("```"):      # kod bloğu içindeki işaret yazım örneğidir
-            fenced = not fenced
+        bare = raw.strip()
+        fm = _FENCE_RE.match(bare)
+        if fm:      # kod bloğu içindeki işaret yazım örneğidir; aynı satırda kapanan ("```x```") blok açmaz
+            if fence:
+                fence = "" if len(fm.group(1)) >= len(fence) and not fm.group(2) else fence
+            elif "`" not in fm.group(2):
+                fence = fm.group(1)
             cont = None
             continue
-        if fenced or raw.lstrip().startswith(">"):     # kod bloğu / alıntı satırı
+        if fence or bare.startswith(">"):     # kod bloğu / alıntı satırı
             continue
-        line = raw.strip().lstrip("-*• ").strip()
+        line = bare.lstrip("-*• ").strip()
         if not line:
-            cont = None
+            gap = True
+            if bare or (cont and cont[0] == "details"):
+                cont = None
             continue
-        if cont is not None and "STEWARD-" not in line:
+        if cont is not None and "STEWARD-" not in line and (
+                (colon and not gap) or _CHOICE_LINE_RE.match(bare) or (colon and _BULLET_LINE_RE.match(bare))):
             k, i = cont
-            out[k][i] = f"{out[k][i]}{chr(10) + raw.strip() if k == 'details' else ' ' + line}"
+            out[k][i] = f"{out[k][i]}{chr(10) + bare if k == 'details' else ' ' + line}"
+            gap = False
             continue
-        cont = None
-        for mark, key in ((MARK_ROUTINE, "routines"), (MARK_ASK, "asks"), (MARK_IDEA, "ideas"), (MARK_BLOCKED, "blocked"),
-                          (MARK_JOB, "jobs"), (MARK_NEXT, "nexts"), (MARK_LESSON, "lessons"), (MARK_DETAIL, "details")):
+        cont, gap = None, False
+        for mark, key in _first_mark(line):
             idx = line.find(mark)
             if idx != -1:
                 raw_body = line[idx + len(mark):].strip()
@@ -2765,10 +2792,10 @@ def scan_markers(text: str) -> Dict[str, Any]:
                 # kısa çizgili olduğundan eski regex elemiş, iş hiç görülmedi): beyne gider, katalogda yoksa gerekçeli RED verir.
                 if body:
                     out[key].append(body)
-                    if key in ("asks", "routines", "blocked") and body.rstrip("` ").endswith(":"):
-                        cont = (key, len(out[key]) - 1)
+                    if key in ("asks", "routines", "blocked") and body.rstrip("` ").endswith((":", "?")):
+                        cont, colon = (key, len(out[key]) - 1), body.rstrip("` ").endswith(":")
                     if key == "details":
-                        cont = (key, len(out[key]) - 1)     # Markdown gövde alt satırlarla sürer (boş satır ya da yeni işaret keser)
+                        cont, colon = (key, len(out[key]) - 1), True     # Markdown gövde alt satırlarla sürer (boş satır ya da yeni işaret keser)
                     if key == "nexts":
                         out["next"] = body      # en SONDAKİ satır kazanır
                 break
