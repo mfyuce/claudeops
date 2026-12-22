@@ -1851,15 +1851,26 @@ def _tbd_section_end(lines: List[str], h: int) -> int:
     return j
 
 
+def _line_has_answer(line: str, tail: str) -> bool:
+    """SAF. Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not ("(YAPILDI ...)", "✅") farklı cevap sayılmaz."""
+    return re.search(re.escape(tail) + r"\s*($|[(\[✅✓—–→*~-])", line) is not None
+
+
 def tbd_insert_answer(text: str, qid: str, q_text: str, answer: str, date: str) -> Optional[str]:
     """SAF. İletilemeyen sahip cevabını TOBEDECIDED.md içeriğine ekler. Yer sırası: (1) soru kimliğinin geçtiği BAŞLIĞIN bölümü
     (`Soru kimliği: q...`), (2) sorudaki `TBD#N`in başlığı (`## #N` / `### N)`), (3) `TBD#N`in geçtiği maddenin bloğunun altı,
     (4) dosyada başlık varsa `TBD_UNLINKED_ANSWERS_HEADING` bölümü (28 Kas: dosya sonuna eklenen cevap son başlığın, #441'in
-    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı soru kimliği zaten varsa None."""
-    if qid and f"[{qid}]" in text:
-        return None
+    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı soru kimliği zaten varsa None; sahip cevabını
+    DEĞİŞTİRDİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı (yeni oturum eski kararı okumasın)."""
     ans = " ".join(str(answer).split())[:1500]
     lines = text.split("\n")
+    if qid and f"[{qid}]" in text:
+        last = next((i for i in range(len(lines) - 1, -1, -1) if f"[{qid}]" in lines[i] and "Sahip cevabı" in lines[i]), None)
+        if last is None or _line_has_answer(lines[last], ": " + ans):
+            return None
+        pad = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
+        lines[last + 1:last + 1] = [f"{pad}- Sahip cevabı güncellendi ({date}, değnekçi) [{qid}]: {ans}"]
+        return "\n".join(lines)
     full = f"- Sahip cevabı ({date}, değnekçi) [{qid}] (soru: {' '.join((q_text or '').split())[:140]}): {ans}"
 
     def under(h: int) -> str:
@@ -1925,12 +1936,20 @@ def todo_insert_directive(body: str, did: str, summary: str, date: str) -> Optio
 
 
 def todo_insert_answer(text: str, qid: str, answer: str, date: str) -> Optional[str]:
-    """SAF. TODO.md içeriğine `- [ ] (sahip cevabı <qid>) ...` satırı ekler (sona). Aynı qid zaten varsa None."""
-    if qid and f"(sahip cevabı {qid}," in text:
-        return None
+    """SAF. TODO.md içeriğine `- [ ] (sahip cevabı <qid>) ...` satırı ekler (sona). Aynı qid aynı cevapla zaten varsa None;
+    cevap DEĞİŞTİYSE açık satır yenisiyle değiştirilir, kapatılmışsa yeni açık satır eklenir."""
     ans = " ".join(str(answer).split())[:600]
+    new = f"- [ ] (sahip cevabı {qid}, {date}) {ans}"
+    lines = text.split("\n")
+    last = next((i for i in range(len(lines) - 1, -1, -1) if qid and f"(sahip cevabı {qid}," in lines[i]), None)
+    if last is not None:
+        if _line_has_answer(lines[last], ") " + ans):
+            return None
+        if lines[last].startswith("- [ ] (sahip cevabı "):
+            lines[last] = new
+            return "\n".join(lines)
     body = text.rstrip("\n")
-    return (f"{body}\n" if body else "") + f"- [ ] (sahip cevabı {qid}, {date}) {ans}\n"
+    return (f"{body}\n" if body else "") + new + "\n"
 
 
 def mark_undeliverable(question_id: str, reason: str, paths: Any = None) -> bool:

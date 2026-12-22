@@ -328,5 +328,57 @@ class IdeaExportFilesTest(_Local):
         self.assertIn("yeni fikir", self.doc("TODO.md"))
 
 
+class ChangedAnswerTest(_Local):
+    """P3-07: sahip cevabını değiştirince proje dosyalarında yeni karar görünür."""
+
+    A, B = "A dergisine gönderelim, bugün hazırla", "Vazgeçtim, B dergisine gönderelim"
+
+    def ask(self):
+        self.doc("TOBEDECIDED.md", "## #7 Dergi\nhangisi?\n\n## #8 Baska\n")
+        self.doc("TODO.md", "- [ ] is\n")
+        return sw.add_question("ncs", "TBD#7 hangi dergi?", source="ncs")
+
+    def answer(self, q, text):
+        return ws.http_answer({"id": q.id, "answer": text})["persisted"]
+
+    def test_both_files_show_the_new_answer(self):
+        q = self.ask()
+        self.answer(q, self.A)
+        self.assertEqual(self.answer(q, self.B), {"tbd": "written", "todo": "written"})
+        tbd = self.doc("TOBEDECIDED.md").split("\n")
+        old, new = (next(i for i, ln in enumerate(tbd) if t in ln) for t in (self.A, self.B))
+        self.assertEqual(new, old + 1)
+        self.assertIn("güncellendi", tbd[new])
+        self.assertLess(new, tbd.index("## #8 Baska"))
+        todo = self.doc("TODO.md")
+        self.assertEqual((todo.count(q.id), self.A in todo, self.B in todo), (1, False, True))
+        self.assertEqual(self.answer(q, self.B), {"tbd": "already", "todo": "already"})      # aynı cevap yinelenmez
+        self.assertEqual(self.doc("TOBEDECIDED.md").split("\n"), tbd)
+
+    def test_short_new_answer_updates_the_old_todo_line(self):
+        q = self.ask()
+        self.answer(q, self.A)
+        self.answer(q, "B olsun")
+        self.assertNotIn(self.A, self.doc("TODO.md"))
+        self.assertIn("B olsun", self.doc("TODO.md"))
+
+    def test_short_answer_alone_still_opens_no_todo(self):
+        q = self.ask()
+        self.answer(q, "B olsun")
+        self.answer(q, "A olsun")
+        self.assertNotIn(q.id, self.doc("TODO.md"))
+
+    def test_a_note_added_by_the_session_is_not_a_new_answer(self):
+        todo = "- [x] (sahip cevabı q1, 2026-12-01) eski is (YAPILDI abc1234)\n"
+        self.assertIsNone(sw.todo_insert_answer(todo, "q1", "eski is", "2026-12-22"))
+        tbd = "- Sahip cevabı (2026-12-01, değnekçi) [q1] (soru: x): eski is ✅\n"
+        self.assertIsNone(sw.tbd_insert_answer(tbd, "q1", "x", "eski is", "2026-12-22"))
+        self.assertIsNotNone(sw.tbd_insert_answer(tbd, "q1", "x", "eski", "2026-12-22"))
+
+    def test_closed_todo_line_is_kept_and_a_new_one_opens(self):
+        new = sw.todo_insert_answer("- [x] (sahip cevabı q1, 2026-12-01) eski is\n", "q1", "yeni is", "2026-12-22")
+        self.assertEqual(new, "- [x] (sahip cevabı q1, 2026-12-01) eski is\n- [ ] (sahip cevabı q1, 2026-12-22) yeni is\n")
+
+
 if __name__ == "__main__":
     unittest.main()
