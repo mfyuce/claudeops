@@ -1975,26 +1975,42 @@ def _file_answer(answer: str, limit: int, qid: str) -> str:
     return ans if len(ans) <= limit else f"{ans[:limit]}… (tamamı: soru kaydı {qid})"
 
 
+# Oturumun cevap satırının sonuna eklediği not: durum sözcüğü, commit, kod ya da tarihle başlar ("(YAPILDI ...)", "- bitti", "(22 Ara ...)")
+_ANSWER_NOTE_RE = re.compile(r"\s*(?:$|[✅✓]|[(\[—–→*~-]+\s*(?:[✅✓`]|YAPILDI|[Yy]apıldı|BİTTİ|[Bb]itti|UYGULANDI|[Uu]ygulandı|KAPANDI|[Kk]apandı|TAMAM|[Tt]amam|"
+                             r"DONE|[Dd]one|commit|[0-9a-f]{7,40}\b|20\d\d-|\d{1,2} (?:Oca|Şub|Mar|Nis|May|Haz|Tem|Ağu|Eyl|Eki|Kas|Ara)))")
+# Soru kimliğini anan, cevap satırı olmayan satır işin kapandığını söylüyor mu (oturum kendi yazmış)
+_ANSWER_CLOSED_RE = re.compile(r"✅|~~|KAPANDI|[Kk]apandı|CEVAPLANDI|[Cc]evaplandı|UYGULANDI|[Uu]ygulandı|YAPILDI|[Yy]apıldı|\bKARAR\b(?!\s+(?:BEKL|GEREK(?!Ç)))")
+
+
 def _line_has_answer(line: str, tail: str) -> bool:
-    """SAF. Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not ("(YAPILDI ...)", "✅") farklı cevap sayılmaz."""
-    return re.search(re.escape(tail) + r"\s*($|[(\[✅✓—–→*~-])", line) is not None
+    """SAF. Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not (`_ANSWER_NOTE_RE`) farklı cevap sayılmaz, cevabın
+    kendi parantezi ("evet (yalnız staging)") sayılır."""
+    at = line.find(tail)
+    while at >= 0:
+        if _ANSWER_NOTE_RE.match(line, at + len(tail)):
+            return True
+        at = line.find(tail, at + 1)
+    return False
 
 
 def tbd_insert_answer(text: str, qid: str, q_text: str, answer: str, date: str) -> Optional[str]:
     """SAF. İletilemeyen sahip cevabını TOBEDECIDED.md içeriğine ekler. Yer sırası: (1) soru kimliğinin geçtiği BAŞLIĞIN bölümü
     (`Soru kimliği: q...`), (2) sorudaki `TBD#N`in başlığı (`## #N` / `### N)`), (3) `TBD#N`in geçtiği maddenin bloğunun altı,
     (4) dosyada başlık varsa `TBD_UNLINKED_ANSWERS_HEADING` bölümü (28 Kas: dosya sonuna eklenen cevap son başlığın, #441'in
-    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı soru kimliği zaten varsa None; sahip cevabını
-    DEĞİŞTİRDİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı (yeni oturum eski kararı okumasın)."""
+    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı cevap zaten yazılıysa ya da kimliğin geçtiği
+    satır kapanış diyorsa None (yalnız anma, ör. `Soru kimliği: [q...]`, cevap değildir); sahip cevabını DEĞİŞTİRDİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı (yeni oturum eski kararı okumasın)."""
     ans = _file_answer(answer, 1500, qid)
     lines = text.split("\n")
     if qid and f"[{qid}]" in text:
         last = next((i for i in range(len(lines) - 1, -1, -1) if f"[{qid}]" in lines[i] and "Sahip cevabı" in lines[i]), None)
-        if last is None or _line_has_answer(lines[last], ": " + ans):
+        if last is None and any(f"[{qid}]" in ln and _ANSWER_CLOSED_RE.search(ln) for ln in lines):
             return None
-        pad = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
-        lines[last + 1:last + 1] = [f"{pad}- Sahip cevabı güncellendi ({date}, değnekçi) [{qid}]: {ans}"]
-        return "\n".join(lines)
+        if last is not None:
+            if _line_has_answer(lines[last], ": " + ans):
+                return None
+            pad = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
+            lines[last + 1:last + 1] = [f"{pad}- Sahip cevabı güncellendi ({date}, değnekçi) [{qid}]: {ans}"]
+            return "\n".join(lines)
     full = f"- Sahip cevabı ({date}, değnekçi) [{qid}] (soru: {' '.join((q_text or '').split())[:140]}): {ans}"
 
     def under(h: int) -> str:
