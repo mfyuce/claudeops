@@ -4,6 +4,7 @@
 //! - `GET /healthz` (gizli istemez): `{"ok":true}`
 //! - `GET /api/steward/engine/status[?steward=SID]`: kimlik başına `{sid, engine, last_tick, events, recent}` (son 5 olay; `recent` = bellekteki son 5 eylem kaydı)
 //! - `GET /api/steward/shadow[?steward=SID&n=N]`: son N (1..200, varsayılan 20) gölge tick özeti
+//! - Yerler doluyken (16 bağlantı) istek işlenmeden 503 + [`PASS_HEADER`]; başlıklar toplam 5 sn'de gelmezse bağlantı kapanır.
 //!   Gizli: `x-cops-front-secret` başlığı = `front.secret` içeriği (sabit zamanlı karşılaştırma); boş gizli = TÜM uçlar 401 (healthz hariç).
 use crate::engine::flag_of;
 use crate::reader::Reader;
