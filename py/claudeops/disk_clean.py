@@ -38,8 +38,13 @@ def compilers_running(proc: str = "/proc") -> bool:
     return False
 
 
+def _stamp(st: os.stat_result) -> float:
+    """Dosyanın buraya geldiği ya da son değiştiği an. mtime tek başına yetmez: `cp -p`, `tar x`, `rsync -a` eski mtime'ı korur."""
+    return max(st.st_mtime, st.st_ctime)
+
+
 def tree_info(path: str, newer_than: Optional[float] = None) -> Tuple[int, float, bool]:
-    """(toplam bayt, en yeni mtime, sahip_hepsi_bizim). `newer_than` verilirse o zamandan yeni dosya görülür görülmez erken çıkar
+    """(toplam bayt, en yeni `_stamp`, sahip_hepsi_bizim). `newer_than` verilirse o zamandan yeni dosya görülür görülmez erken çıkar
     (boyut kısmi olur; çağıran zaten reddedecek). Sembolik bağlar izlenmez."""
     total, newest, ours = 0, 0.0, True
     me = uid()
@@ -59,14 +64,14 @@ def tree_info(path: str, newer_than: Optional[float] = None) -> Tuple[int, float
                     if e.is_dir(follow_symlinks=False):
                         stack.append(e.path)       # dizin mtime'ı yaş ölçüsü DEĞİL (içerik değişince/oluşunca güncellenir): yalnız dosyalar
                         continue
-                    newest = max(newest, st.st_mtime)
+                    newest = max(newest, _stamp(st))
                     if newer_than is not None and newest > newer_than:
                         return total, newest, ours
         except OSError:
             continue
-    if newest == 0.0:                  # hiç dosya yok: kökün kendi mtime'ı
+    if newest == 0.0:                  # hiç dosya yok: kökün kendisi
         try:
-            newest = os.lstat(path).st_mtime
+            newest = _stamp(os.lstat(path))
         except OSError:
             pass
     return total, newest, ours
@@ -103,7 +108,7 @@ def _held_by_process(path: str, proc: str = "/proc") -> bool:
 
 def cargo_candidates(roots: List[str], idle_days: float, now: float) -> List[Dict[str, Any]]:
     """`~/.cargo-target*` (kök listesinde glob önceden açılmış) + kök altında (derinlik<=5) `target/` (yanında Cargo.toml ya da
-    CACHEDIR.TAG). Yaş: dizindeki EN YENİ dosya mtime'ı."""
+    CACHEDIR.TAG). Yaş: dizindeki EN YENİ dosya (`_stamp`)."""
     cutoff = now - idle_days * 86400
     found = _find_targets(roots)
     out = []

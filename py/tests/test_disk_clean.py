@@ -26,8 +26,9 @@ class Base(unittest.TestCase):
         self.td = tempfile.TemporaryDirectory()
         self.addCleanup(self.td.cleanup)
         self.d = self.td.name
-        p = mock.patch.object(dc, "LOG", os.path.join(self.d, "disk_cleanup.jsonl"))
-        p.start(); self.addCleanup(p.stop)
+        for name, v in (("LOG", os.path.join(self.d, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime)):    # ctime elle eskitilemez
+            p = mock.patch.object(dc, name, v)
+            p.start(); self.addCleanup(p.stop)
 
     def cfg(self, **kw):
         c = dict(periodic.DEFAULT_DISK_CLEAN)

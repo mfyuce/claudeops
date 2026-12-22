@@ -47,6 +47,7 @@ class SweepTest(unittest.TestCase):
         disk_cleanup.jsonl'e gidiyordu. Her test: tarayıcılara giden kök ve silinen her yol test kökünde olmalı."""
         root = os.path.realpath(self.root)
         self.addCleanup(mock.patch.stopall)
+        mock.patch.object(dc, "_stamp", lambda st: st.st_mtime).start()      # ctime elle eskitilemez
         mock.patch.object(dc, "LOG", os.path.join(self.root, "disk_cleanup.jsonl")).start()
         for name in ("scratch_candidates", "scratch_cargo_candidates"):
             orig = getattr(dc, name)
@@ -124,6 +125,10 @@ class ScratchCargoTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="scr")
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        for name, v in (("LOG", os.path.join(self.tmp, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime)):
+            p = mock.patch.object(dc, name, v)
+            p.start()
+            self.addCleanup(p.stop)
         self.now = time.time()
         sp = os.path.join(self.tmp, f"claude-{os.getuid()}", "-proj", "sess1", "scratchpad")
         self.old = os.path.join(sp, "tgt-old")
