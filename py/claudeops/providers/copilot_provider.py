@@ -480,6 +480,23 @@ class CopilotProvider(CliProvider):
         user, assistant = turns[-1]
         return {"user": user, "assistant": assistant}
 
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        # (oturum, `turn_index`): yanıtı dolu son tur; yalnız istemi yazılmış tur işareti ilerletmez.
+        session_id = sid or self.resolve_resume_id(cwd)
+        if not session_id:
+            return None
+        try:
+            conn = _connect_ro()
+            try:
+                row = conn.execute(
+                    "SELECT turn_index FROM turns WHERE session_id = ? AND assistant_response IS NOT NULL "
+                    "AND assistant_response != '' ORDER BY turn_index DESC LIMIT 1", (session_id,)).fetchone()
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return None
+        return (session_id, row[0]) if row else None
+
     def full_history(self, cwd: str, sid: Optional[str]) -> Optional[List[Dict[str, str]]]:
         # last_exchange'in tek-son-çift filtreleriyle AYNI kurallar (boş metin
         # hariç) — SADECE SONUNCUYU almak yerine sırayla HEPSİNİ biriktirir.

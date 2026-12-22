@@ -463,6 +463,7 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
     # ile AYNI fallback (bkz. `turns.wait_for_reply` docstring'i). Uzak
     # katılımcılar için ASLA (yukarıdaki `_RemoteRef.sid` hep None).
     live_snapshot = provider.snapshot_for_live_sid(s.cwd) if (p.host == "local" and s.sid is None) else None
+    baseline_marker = turns.reply_marker(provider, s.cwd, s.sid) if p.host == "local" else None
 
     # `_WAITING`'e send_keys'ten ÖNCE eklenir (send başarısız da olsa `finally`
     # temizler) — aradaki pencerede (mesaj gitti ama henüz kayıtlı değildik)
@@ -495,7 +496,7 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
                 s, provider, baseline, live_snapshot,
                 timeout=timeout, poll=1.0, stable_polls=3,
                 require_marker=require_marker, cancel=cancel_event,
-                push_check=_push_check,
+                push_check=_push_check, baseline_marker=baseline_marker,
             )
         else:
             reply = _wait_for_reply_remote(

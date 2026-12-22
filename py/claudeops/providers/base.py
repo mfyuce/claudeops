@@ -168,6 +168,12 @@ class CliProvider(ABC):
         okunabilir bir transcript'i olan provider'lar (claude) override eder."""
         return None
 
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        """`last_exchange`teki SON asistan mesajının kimliği (opak, yalnız `!=` ile karşılaştırılır). YALNIZ yeni asistan
+        mesajı yazılınca ilerler (kullanıcı mesajı eklenince DEĞİL); aynı cevabın ikinci kez gelmesi böyle tanınır.
+        Transkriptin tamamı ayrıştırılmaz. None = desteklenmiyor/henüz asistan mesajı yok."""
+        return None
+
     def full_history(self, cwd: str, sid: Optional[str]) -> Optional[List[Dict[str, str]]]:
         """`last_exchange`'in TEK son çifti yerine TÜM gerçek user/assistant turlarını
         sırayla [{'role':'user'|'assistant','text':...}, ...] olarak döndür (2026-09-01,

@@ -679,6 +679,28 @@ class AgyProvider(CliProvider):
             return {"user": "", "assistant": ""}
         return {"user": user_text, "assistant": ai_text}
 
+    def reply_marker(self, cwd: str, sid: Optional[str]) -> Optional[object]:
+        # (konuşma, `idx`): `last_exchange` ile AYNI seçim (metni boş olmayan son asistan adımı).
+        conv_id = sid or self.resolve_resume_id(cwd)
+        if not _path_part_ok(conv_id):
+            return None
+        db_path = os.path.join(CONVERSATIONS_DIR, f"{conv_id}.db")
+        if not os.path.isfile(db_path):
+            return None
+        try:
+            conn = sqlite3.connect(ro_sqlite_uri(db_path), uri=True, timeout=2.0)
+            try:
+                for idx, payload in conn.execute(
+                        "SELECT idx, step_payload FROM steps WHERE step_type = ? AND typeof(step_payload) = 'blob' "
+                        "ORDER BY idx DESC", (_STEP_TYPE_ASSISTANT,)):
+                    if _step_assistant_text(payload):
+                        return (conv_id, idx)
+            finally:
+                conn.close()
+        except sqlite3.Error:
+            return None
+        return None
+
     def full_history(self, cwd: str, sid: Optional[str]) -> Optional[List[Dict[str, str]]]:
         # last_exchange'in tek-son-çift filtreleriyle AYNI kurallar (boş metin
         # hariç) — SADECE SONUNCUYU almak yerine sırayla HEPSİNİ biriktirir.
