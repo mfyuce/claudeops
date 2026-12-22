@@ -477,6 +477,22 @@ STAGE_DIR = os.path.join(CLAUDEOPS_DIR, "backups", "chat-dump")
 _DB_NAME = re.compile(r"\.(db|sqlite3?)(-wal|-journal)?$", re.I)
 
 
+def _db_stamp(path: str, st: os.stat_result) -> Optional[Tuple[str, float]]:
+    """Veritabanının (imza, mtime)'ı `-wal` dahil: WAL kipinde yeni yazımlar ana dosyaya değil `-wal`a gider. Ana dosyası yanında
+    duran `-wal`/`-journal` için None (ayrı yedeklenmez, içeriği ana dosyanın kopyasındadır)."""
+    from . import chat_dump
+    for suf in ("-wal", "-journal"):
+        if path.lower().endswith(suf) and os.path.exists(path[:-len(suf)]):
+            return None
+    mt = st.st_mtime
+    try:
+        w = os.stat(path + "-wal")
+        mt = max(mt, w.st_mtime) if w.st_size else mt
+    except OSError:
+        pass
+    return chat_dump.db_sig(path), mt
+
+
 def _is_db(path: str, head: bytes) -> bool:
     """İkili veritabanı: repoya GİRMEZ (sır maskelenemez; sahip kararı 25 Kas), yalnız `raw_remote`'a yüklenir."""
     return head.startswith(b"SQLite format 3\0") or bool(_DB_NAME.search(path))
@@ -679,18 +695,22 @@ def plan_chat_backup(cfg: Dict[str, Any], manifest: Dict[str, str]) -> Dict[str,
         for f in _walk_files(src, kind):
             try:
                 stt = os.stat(f)
+                stamp = _db_stamp(f, stt) if _DB_NAME.search(f) else (f"{stt.st_size}:{int(stt.st_mtime)}", stt.st_mtime)
             except OSError:
                 continue
             seen += 1
+            if stamp is None:
+                continue
+            sig, mt = stamp
             rel = os.path.relpath(f, src) if os.path.isdir(src) else os.path.basename(f)
             dest = os.path.join(prefix, _safe_rel(rel) if kind == "raw" else rel)
             cur = best.get(dest)
-            if cur is not None and (cur["mt"], cur["size"]) >= (stt.st_mtime, stt.st_size):
+            if cur is not None and (cur["mt"], cur["size"]) >= (mt, stt.st_size):
                 continue
-            best[dest] = {"src": f, "sig": f"{stt.st_size}:{int(stt.st_mtime)}", "dest": dest, "mt": stt.st_mtime,
+            best[dest] = {"src": f, "sig": sig, "dest": dest, "mt": mt,
                           "size": stt.st_size, "kind": kind,
                           "group": _group_of(prefix),
-                          "day": _day_of(stt.st_mtime)}
+                          "day": _day_of(mt)}
     def _regress(e: Dict[str, Any]) -> bool:
         try:
             return int(e["mt"]) < int(manifest.get(_DEST_PFX + e["dest"], "0"))
