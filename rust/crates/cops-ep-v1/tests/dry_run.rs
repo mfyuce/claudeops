@@ -105,6 +105,9 @@ impl V1Env for Env1<'_> {
             .status
             .success()
     }
+    fn open_dialog(&self, _: &cops_procscan::Session) -> String {
+        String::new()
+    }
 }
 
 fn sess(name: &str, pid: u32, cwd: &str, cli: &str, sid: Option<&str>) -> cops_procscan::Session {

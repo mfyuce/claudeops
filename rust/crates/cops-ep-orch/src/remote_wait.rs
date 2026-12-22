@@ -66,8 +66,8 @@ pub fn wait_for_reply_remote<I: RemoteIo>(
             continue;
         };
         fail_streak = 0;
-        let changed = exchange != *baseline;
         let text = assistant_of(&exchange);
+        let changed = exchange != *baseline && !text.is_empty(); // boş yanıt "bitti" sayılmaz
         let marker_ok = require_marker.is_none_or(|m| text.contains(m));
         if let Some(p) = pattern {
             if !io.busy_now(p) && changed && marker_ok {

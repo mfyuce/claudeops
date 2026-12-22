@@ -4,7 +4,7 @@
 use crate::remote_wait::{wait_for_reply_remote, RemoteIo};
 use crate::runner::{Index, OrchHost, Target, WaitCall};
 use cops_ep_term::lite::viewport_text;
-use cops_ep_v1::real_host::V1Env;
+use cops_ep_v1::real_host::{blocked_reason, V1Env};
 use cops_ep_v1::real_turn::PaneTurnIo;
 use cops_providers::bg_work::Clock;
 use cops_providers::chat::Exchange;
@@ -290,6 +290,19 @@ where
 
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String> {
         if host == "local" {
+            // açık diyaloğa tuş gitmesin (uzak yol `/api/term/input` `auto` ile aynı kural)
+            let blocked = blocked_reason(self.v1, name);
+            if !blocked.is_empty() {
+                self.env.diag(
+                    "send_refused_dialog",
+                    vec![
+                        ("name", Json::from(name)),
+                        ("reason", Json::from(blocked.as_str())),
+                        ("via", Json::from("orch")),
+                    ],
+                );
+                return Ok(false);
+            }
             let c = Cli::parse(cli);
             return Ok(self
                 .pane

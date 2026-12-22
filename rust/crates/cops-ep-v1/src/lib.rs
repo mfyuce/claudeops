@@ -170,6 +170,17 @@ pub fn send_failed(session: &str) -> Reply {
     )
 }
 
+/// Oturum açık bir onay/soru diyaloğunda (ya da denetlenemedi): mesaj GÖNDERİLMEDİ.
+pub fn dialog_open(session: &str, reason: &str) -> Reply {
+    err_reply(
+        &format!(
+            "session '{session}' is waiting on an open dialog (or it could not be checked: {reason}); the message was NOT sent"
+        ),
+        "conflict_error",
+        409,
+    )
+}
+
 pub fn reply_timeout(model: &str) -> Reply {
     err_reply(
         &format!(

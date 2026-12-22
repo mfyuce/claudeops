@@ -19,6 +19,19 @@ pub trait V1Env: Send + Sync {
     fn registered(&self, name: &str) -> bool;
     fn tmux_backed(&self, pid: u32) -> bool;
     fn has_session(&self, name: &str) -> bool;
+    /// `open_dialog_reason(s, strict=True)`; boş = tuş basılabilir.
+    fn open_dialog(&self, s: &cops_procscan::Session) -> String;
+}
+
+/// Ada göre canlı oturumun diyalog denetimi; oturum bulunamaz/tarama olmazsa "unknown" (kapalı taraf).
+pub fn blocked_reason(env: &dyn V1Env, name: &str) -> String {
+    match env.scan() {
+        Ok(all) => match all.iter().find(|s| s.name == name) {
+            Some(s) => env.open_dialog(s),
+            None => "unknown".into(),
+        },
+        Err(_) => "unknown".into(),
+    }
 }
 
 /// Taranmış listeyi [`Probe`] olarak sunar (tek tarama; cwd/sid aynı taramadan okunur).
@@ -198,6 +211,10 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
 
     fn snapshot(&self, s: &Sess) -> Self::Snap {
         self.live.snapshot_for_live_sid(Cli::parse(&s.cli))
+    }
+
+    fn blocked(&self, s: &Sess) -> String {
+        blocked_reason(self.env, &s.name)
     }
 
     fn send(&self, s: &Sess, text: &str) -> bool {

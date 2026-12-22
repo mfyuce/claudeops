@@ -65,6 +65,15 @@ impl V1Env for CopsdV1Env {
     fn has_session(&self, name: &str) -> bool {
         self.tmux.has_session(name).unwrap_or(false)
     }
+    fn open_dialog(&self, s: &cops_procscan::Session) -> String {
+        cops_procscan::owner_dialog::open_dialog_reason_strict(
+            &self.scan,
+            &s.cli,
+            &s.cwd,
+            s.sid.as_deref(),
+            s.pid,
+        )
+    }
 }
 
 /// `secrets.token_hex(12)`: `/dev/urandom`dan 12 bayt; okunamazsa saat + sayaç (benzersizlik yeter, tahmin edilemezlik gerekmez).

@@ -168,6 +168,19 @@ pub fn open_dialog_reason(cfg: &Config, cli: &str, cwd: &str, sid: Option<&str>,
     }
 }
 
+/// Python `open_dialog_reason(strict=True)`: var olan transkript açılamıyorsa "" yerine "unreadable" (tuş basacak çağıran
+/// kapalı tarafa düşsün).
+pub fn open_dialog_reason_strict(cfg: &Config, cli: &str, cwd: &str, sid: Option<&str>, pid: u32) -> String {
+    let found = open_dialog_reason(cfg, cli, cwd, sid, pid);
+    if !found.is_empty() || cli != "claude" {
+        return found;
+    }
+    match crate::transcript::jsonl_path_for(cfg, cwd, sid) {
+        Some(p) if p.is_file() && std::fs::File::open(&p).is_err() => "unreadable".into(),
+        _ => found,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -2,8 +2,8 @@
 //! [`V1Host`]ta (gerçek uygulama sonraki dilim: cops-ep-term çözümü + cops-tmux gönderim + `cops-turns`). Bağ yok.
 
 use crate::{
-    completion, no_conversation, parse_request, reply_timeout, resolve_failed, send_failed,
-    stream_chunks, transcript_unreadable, Reply,
+    completion, dialog_open, no_conversation, parse_request, reply_timeout, resolve_failed,
+    send_failed, stream_chunks, transcript_unreadable, Reply,
 };
 use cops_providers::pyjson::Py;
 use cops_state::Json;
@@ -30,6 +30,8 @@ pub trait V1Host {
     fn baseline(&self, s: &Sess) -> Option<Self::Exchange>;
     /// YALNIZ `s.sid` yokken çağrılır.
     fn snapshot(&self, s: &Sess) -> Self::Snap;
+    /// `open_dialog_reason(..., strict=True)`: boş değilse tuş BASILMAZ (açık diyalog ya da denetlenemedi).
+    fn blocked(&self, s: &Sess) -> String;
     /// `tmux_send_keys(name, prepare_input(text), settle_delay=...)`.
     fn send(&self, s: &Sess, text: &str) -> bool;
     /// `turns.wait_for_reply(s, provider, baseline, live_snapshot)`.
@@ -72,6 +74,10 @@ pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
         return Out::Json(transcript_unreadable(&model));
     };
     let snap = s.sid.is_none().then(|| host.snapshot(&s));
+    let blocked = host.blocked(&s);
+    if !blocked.is_empty() {
+        return Out::Json(dialog_open(&s.name, &blocked));
+    }
     if !host.send(&s, &req.user_text) {
         return Out::Json(send_failed(&s.name));
     }

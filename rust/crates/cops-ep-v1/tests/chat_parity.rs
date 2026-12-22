@@ -32,7 +32,7 @@ for c in sc:
     def wait(s_, p, b, snap):
         calls.append("wait:%s:%s" % (b, snap)); return c["reply"]
     with mock.patch.object(web, "_term_resolve", resolve), mock.patch.object(web, "get_provider", lambda cli: P()), \
-         mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web.turns, "wait_for_reply", wait), \
+         mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web, "open_dialog_reason", lambda *a, **k: ""), mock.patch.object(web.turns, "wait_for_reply", wait), \
          mock.patch.object(web, "diag_log", lambda *a, **k: None), mock.patch.object(web.secrets, "token_hex", lambda n: "cd" * n), \
          mock.patch.object(web.time, "time", lambda: 1700000001.5):
         b, st = web._v1_chat_completion(c["data"])
@@ -70,6 +70,9 @@ impl V1Host for H<'_> {
     }
     fn snapshot(&self, _: &Sess) {
         self.calls.borrow_mut().push("snap".into());
+    }
+    fn blocked(&self, _: &Sess) -> String {
+        String::new() // diyalog reddi ayrı testte (`open_dialog_refuses_before_send`)
     }
     fn send(&self, s: &Sess, text: &str) -> bool {
         self.calls
@@ -284,4 +287,57 @@ fn chat_completion_matches_python() {
         }
     }
     assert!(bad.is_empty(), "{}", bad.join("\n"));
+}
+
+/// Açık diyalogda (ya da denetlenemiyorsa) 409 döner ve hiçbir şey gönderilmez.
+#[test]
+fn open_dialog_refuses_before_send() {
+    struct Blocked<'a>(H<'a>);
+    impl V1Host for Blocked<'_> {
+        type Exchange = ();
+        type Snap = ();
+        fn resolve(&self, m: &str) -> Result<Sess, String> {
+            self.0.resolve(m)
+        }
+        fn has_conversation(&self, s: &Sess) -> bool {
+            self.0.has_conversation(s)
+        }
+        fn baseline(&self, s: &Sess) -> Option<()> {
+            self.0.baseline(s)
+        }
+        fn snapshot(&self, s: &Sess) {
+            self.0.snapshot(s)
+        }
+        fn blocked(&self, _: &Sess) -> String {
+            "transcript".into()
+        }
+        fn send(&self, _: &Sess, _: &str) -> bool {
+            panic!("açık diyaloğa gönderildi")
+        }
+        fn wait(&self, _: &Sess, _: &(), _: Option<&()>) -> Option<String> {
+            panic!("gönderilmeden beklendi")
+        }
+        fn lock(&self, n: &str) -> Box<dyn std::any::Any> {
+            self.0.lock(n)
+        }
+        fn new_id(&self) -> String {
+            self.0.new_id()
+        }
+        fn now(&self) -> i64 {
+            self.0.now()
+        }
+    }
+    let case = json!({"has": true, "base": true, "sid": "s"});
+    let host = Blocked(H {
+        c: &case,
+        calls: RefCell::new(Vec::new()),
+    });
+    let data = cops_providers::pyjson::Py::parse(
+        r#"{"model":"m","messages":[{"role":"user","content":"hi"}]}"#,
+    )
+    .unwrap();
+    let cops_ep_v1::chat::Out::Json(reply) = cops_ep_v1::chat::chat_completion(&host, &data) else {
+        panic!("akış beklenmiyordu")
+    };
+    assert_eq!(reply.status, 409);
 }

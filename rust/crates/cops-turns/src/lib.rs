@@ -97,8 +97,9 @@ pub fn wait_for_reply<I: TurnIo>(
             continue;
         };
         none_streak = 0;
-        let changed = exchange != *baseline;
         let text = I::assistant(&exchange);
+        // boş yanıt "bitti" sayılmaz (yeni oturumun satırı turundan önce görünür)
+        let changed = exchange != *baseline && !text.is_empty();
         let marker_ok = opts
             .require_marker
             .as_deref()
