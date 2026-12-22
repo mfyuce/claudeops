@@ -4409,7 +4409,11 @@ DIRECTIVE_MIN_GAP_SECONDS = 90.0     # aynı oturuma iki direktif arası: cevap 
 # harcama, parola/token/yetki kalır): beyin bunlara `steward_answer` ile ASLA cevap vermez (soru rutin etiketli olsa bile).
 # Kelime sınırlı (workforce/enforce, silsile, "kuruldu mu" sahte pozitifti); "bağlam token'ı" bir bütçe ölçüsüdür, kimlik bilgisi değil.
 # "token"dan sonraki sayı yalnız ölçü biçimindeyse (`_CTX_NUM`) muaf: "token 2'yi paylaşayım mı?" sahibindir.
-OWNER_ONLY_RE = re.compile(r"\bforce\b|\bforce[- ]push|\binstall|\bkurulum|\bkurul(?:sun|mal|ac|ur|mas)|\bapt\b|\bsudo\b|\bsil(?:ey|in|el|se|ec|me|mi|di|dı|ik|ip|er)\w*|\bsil\b|\bdelete|\bharca|\bspend|\bpassword|\bparola|(?<!bağlam )(?<!baglam )(?<!context )\btokens?\b(?!'?[ıiuü]?\s*(?:" + _CTX_NUM + r"|[a-zçğıöşü]*\s*(?:bütçe|limit|eşik)))|\byetki|\bcredential", re.I)
+OWNER_ONLY_RE = re.compile(r"\bforce\b|\bforce[- ]push|\binstall|\bkurulum|\bkurul(?:sun|mal|ac|ur|mas)|\bapt\b|\bsudo\b|\bsil(?:ey|in|el|se|ec|me|mi|di|dı|ik|ip|er)\w*|\bsil\b|\bdelete|\bharca|\bspend|\bpassword|\bparola|\b[şs]ifre(?!le(?!r)|li\b|siz|\s+çöz)|(?<!bağlam )(?<!baglam )(?<!context )\btokens?\b(?!'?[ıiuü]?\s*(?:" + _CTX_NUM + r"|[a-zçğıöşü]*\s*(?:bütçe|limit|eşik)))|\byetki|\bcredential"
+                           # Kesin silme ve git geçmişini yeniden yazma ("kaldır/temizle" genel: sahip kararı, P5-08)
+                           r"|(?<![\w-])rm\s+-(?:[a-z]*[rf]|-recursive|-force)|\btruncate\b|\bdrop\s+(?:table|database|schema)\b"
+                           r"|\byok\s+(?:et(?:me\w*|sin\w*|tir\w*|mek|eli\w*)?\b|ed(?:ey|ec|el|er|il|ip|iy|eb|in)\w*)"
+                           r"|\bge[çc]mi[şs]\w+\s+(?:ba[şs]tan|yeniden)\s+yaz|\brewrit\w*\s+(?:\w+\s+){0,3}history\b|\bhistory\s+rewrit|\bfilter-(?:branch|repo)\b", re.I)
 
 
 _JOB_RED_RE = re.compile(r"^\s*RED\b\s*[:\-–—]?\s*(.*)$", re.I | re.S)
@@ -4705,14 +4709,15 @@ def _ask_is_status_line(q: str) -> bool:
     return bool(t) and "?" not in t and len(t) <= 70 and bool(_ASK_STATUS_RE.match(t))
 
 
-_DATED_NAME_RE = re.compile(r"^([A-Za-z][A-Za-z-]*?)\d*(?:_\d+)*$")
+_DATED_NAME_RE = re.compile(r"^([A-Za-z][A-Za-z-]*?)\d*(?:_\d+)*$"
+                            r"|^(.+?)(?:20\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))?(?:_\d+)*$")      # adında rakam olan (`wifi5gppr20261010`, P5-15)
 
 
 def _ask_base(name: str) -> str:
     """SAF (D18). Kayıtlı proje bulunamayınca soru `project`ü oturum adıdır; tarihli ad (`mecdtfl20261031_3`) her açılışta
     değişip aynı konunun sorularını bölüyordu: tarih/sıra eki atılır (`mecdtfl`). Eksiz adlar olduğu gibi kalır."""
     m = _DATED_NAME_RE.match(name or "")
-    return m.group(1) if m else name
+    return (m.group(1) or m.group(2)) if m else name
 
 
 def start_decision_event(actions: Sequence["Action"], state: Dict[str, Any]) -> Dict[str, Any]:
@@ -5195,6 +5200,22 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         elif v.name not in ho_pending:
             actions.append(Action("stop", v.name, why))
 
+    def _finish_done(v: SessionView, proj: str, why: str) -> None:
+        """Teyitli bitiş, hemen ya da ertelenmiş. D4 (6 Kas, 22 Kas uygulandı): projenin sahibe açık sorusu varken `done` DEĞİL `paused`:
+        'kalan iş sahipte' diye kapanan proje unutuluyordu; telefona hiç gitmemiş (notified_at=0) soru ayrıca gerekçeye yazılır.
+        Aynı yanıttaki STEWARD-ASK henüz depoda değildir: bu tick'in `ask_user` eylemleri de sayılır (P5-05)."""
+        waiting = [bool(q.notified_at) for q in questions if q.status == "open" and q.project == proj]
+        waiting += [False for a in actions if a.kind == "ask_user" and a.payload.get("project") == proj and not a.payload.get("routine")]
+        if waiting:
+            never = waiting.count(False)
+            actions.append(Action("set_phase", proj, f"{why} + {len(waiting)} açık sahip sorusu"
+                                  f"{f' ({never} tanesi telefona gitmedi)' if never else ''}: sahip bekliyor", {"phase": "paused"}))
+            why += " + açık sahip sorusu"
+        else:
+            actions.append(Action("set_phase", proj, why, {"phase": "done"}))
+        if v.name not in busy_names:
+            _close_done(v, proj, why)
+
     def _quiet_idle(v: SessionView) -> bool:
         """Alt ajan durumu BİLİNMİYOR (uzak host `session_facts` bildirmiyor/yanıtsız) ama oturum kesin boşta (busy False) ve
         `SHUTDOWN_QUIET_SECONDS`tir sessiz: alt ajan sürüyor sayılmaz. Yoksa uzakta ertelenen STEWARD-DONE(-CONFIRMED) ASLA
@@ -5292,19 +5313,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
                     done_pending[v.name] = proj      # alt ajan hâlâ çalışıyor: ertele; ajan bitince uygulanır
                 else:
                     done_confirm.pop(proj, None)
-                    # D4 (6 Kas, 22 Kas uygulandı): projenin sahibe açık sorusu varken `done` DEĞİL `paused`: 'kalan iş sahipte' diye
-                    # kapanan proje unutuluyordu; telefona hiç gitmemiş (notified_at=0) soru ayrıca gerekçeye yazılır.
-                    owner_open = [q for q in questions if q.status == "open" and q.project == proj]
-                    if owner_open:
-                        never = sum(1 for q in owner_open if not q.notified_at)
-                        actions.append(Action("set_phase", proj, f"STEWARD-DONE + {len(owner_open)} açık sahip sorusu"
-                                              f"{f' ({never} tanesi telefona gitmedi)' if never else ''}: sahip bekliyor", {"phase": "paused"}))
-                        if v.name not in busy_names:
-                            _close_done(v, proj, "STEWARD-DONE + açık sahip sorusu")
-                    else:
-                        actions.append(Action("set_phase", proj, "STEWARD-DONE", {"phase": "done"}))
-                        if v.name not in busy_names:
-                            _close_done(v, proj, "STEWARD-DONE")
+                    _finish_done(v, proj, "STEWARD-DONE")
         elif m["done"] and (rfh_marker_in(v.last_assistant) or v.name in respawned):
             pass    # devir özeti: oturum kapanıyor/yeni açılıyor, teyit isteği bağlamı olmayan yeni oturuma düşer (ncs, sahte DONE)
         elif proj and m["done"] and proj not in done_confirm:
@@ -5318,12 +5327,11 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         if v is None or not v.running or proj not in projects or done_blocked(projects[proj]):
             done_pending.pop(name, None)    # (NO_DONE_TAG ertelemeden SONRA eklenmiş olabilir: yeniden denetle)
         elif not v.subagent_active and (not v.subagent_unknown or _quiet_idle(v)) and v.busy is not True and name not in busy_names:
-            if (open_work is not None and open_work(proj)) or (open_tbd is not None and open_tbd(proj)):     # ertelemeden sonra TODO'ya/TBD'ye açık iş düşmüş: kapatma
-                done_pending.pop(name, None)
-                continue
-            actions.append(Action("set_phase", proj, "STEWARD-DONE (ertelenmişti)", {"phase": "done"}))
-            _close_done(v, proj, "STEWARD-DONE (ertelenmişti)")
             done_pending.pop(name, None)
+            if (((open_work is not None and open_work(proj)) or (open_tbd is not None and open_tbd(proj)))
+                    and done_conflict_answer(questions, proj, now) is not True):
+                continue     # ertelemeden sonra TODO'ya/TBD'ye açık iş düşmüş: kapatma (sahip 'bitti' dediyse sayı çelişki değil)
+            _finish_done(v, proj, "STEWARD-DONE (ertelenmişti)")
 
     # 4) Cevaplanmış sorular → ilgili oturuma ilet (kapalıysa aç)
     starts = 0
@@ -5435,7 +5443,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
     held: List[str] = []
     # TODO'ya duyarlı açılış (17 Kas, sahip): TODO.md içeriği değişince (ilk gözlem sayılmaz) ve açık iş > 0 ise aktif faz cadence'i
     # BEKLEMEDEN açılır; paused projeye AÇMA, sahibe günde en çok 1 soru. Uzak/okunamayan = sha '' = tetik yok.
-    todo_changed: Set[str] = set()
+    todo_changed: Dict[str, str] = {}      # proje -> değişimden önceki sha
     if todo_sha is not None:
         todo_seen: Dict[str, str] = {str(k): str(v) for k, v in dict(st.get("todo_seen") or {}).items()}
         paused_asked: Dict[str, float] = {k: float(v) for k, v in dict(st.get("todo_paused_asked") or {}).items()}
@@ -5474,7 +5482,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             if ow is None or not (ow(p.name) or 0):
                 continue
             if p.phase in ACTIVE_PHASES:
-                todo_changed.add(p.name)
+                todo_changed[p.name] = str(prev)
             elif p.phase == "done":
                 todo_swept[p.name] = now
                 # TODO'ya (ör. reviewer/Fable bulgusu) açık iş düştü: done proje unutulmasın (17 Kas, marwan); planned'a çek, sonraki tick açar
@@ -5528,6 +5536,9 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         free -= 1
         busy_names.add(p.name)
         last_directive_at[p.name] = now
+    for name, prev_sha in todo_changed.items():      # sınır/drain/kota yüzünden açılamadı: değişim "görüldü" sayılmaz, tetik sonraki tick'e kalır (P5-10)
+        if name not in busy_names and name not in running_projects:
+            todo_seen[name] = prev_sha
     if tbd_asked:
         st["tbd_asked"] = tbd_asked
     else:
@@ -5559,13 +5570,14 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             st["start_blocked"] = {"projects": sorted(held), "reason": "notes_bekleme"}
 
     # 6) Slot baskısı — bekleyen varsa, uzun süredir boşta duran proje oturumlarını durdur
-    if waiting and free <= 0:
+    #    (yalnız yer açılınca gerçekten başlatılabilecekse: `auto_start` kapalı ya da `drain` iken oturum boşuna ölürdü, P5-04)
+    if waiting and free <= 0 and cfg.auto_start and max_starts > 0:
         for v in views:
             if not v.running or not _mine(v) or v.name in busy_names or v.name in ho_pending:
                 continue
             idle_since = max(v.last_activity, last_directive_at.get(v.name, 0.0), v.started_at)
-            if (v.busy is False and not v.question_open and not v.waiting_for and idle_since
-                    and (now - idle_since) >= cfg.stop_idle_minutes * 60):
+            if (v.busy is False and not v.question_open and not v.waiting_for and not v.subagent_active and not v.subagent_unknown
+                    and idle_since and (now - idle_since) >= cfg.stop_idle_minutes * 60):
                 actions.append(Action("stop", v.name, f"idle ≥ {cfg.stop_idle_minutes} dk, slot bekleyen var"))
                 busy_names.add(v.name)
 
@@ -6203,9 +6215,16 @@ def is_negative_answer(text: str) -> bool:
     return bool(t) and len(t) <= NEG_ANSWER_MAX_CHARS and bool(_NEG_ANSWER_RE.search(t))
 
 
-_OPEN_LEAD_RE = re.compile(r"^[\s\"'`*_\-\[(]*(?:a[çc][ıi]ls[ıi]n|a[çc]|ba[şs]la\w*|evet|planned|devam\w*|yes|start|ok)\b", re.IGNORECASE)
-_OPEN_ANY_RE = re.compile(r"\b(?:a[çc][ıi]ls[ıi]n|a[çc]|ba[şs]la\w*|evet|planned|yes|start)\b", re.IGNORECASE)
-_HOLD_ANY_RE = re.compile(r"kals[ıi]n|bekle|yapma|istenmesin|gelene\s+(?:dek|kadar)|\btbd\b|hay[ıi]r|a[çc]ma|\bsonra\b|\bpaused\b|\bdur\b|olmas[ıi]n|gerek\s+yok|\bno\b", re.IGNORECASE)
+# Yalnız emir/istek biçimleri (P5-09): "başlamadan önce sor", "başlamayı ertele", "başlangıç ...", "devamını sonra" açma isteği değildir
+_OPEN_BEGIN = (r"ba[şs]la(?:t[ıi]l|t|n)?(?:s[ıi]n(?:lar)?|y?[ıi]n(?:[ıi]z)?|y?al[ıi]m|y?ay[ıi]m|mal[ıi]\w*|y?abilir\w*|y?acak\w*|sana|sak"
+               r"|[ıi]?r\s+m[ıi]\w*)?")
+_OPEN_GO = r"(?:devam|start)\b(?!\s+etme(?:den|y[ie]|k|s[ie]n[ie])\b)"
+_YES_BUT_HOLD = (r"[\s,;:.!]*(?:(?:ama|fakat|ancak|but)\s+)?(?:[şs]imdilik\s+)?(?:paused\s+kal|kals[ıi]n|bekle(?:sin|yin|t|tin|yelim)?\b|[şs]imdi\s+de[ğg]il"
+                 r"|hen[üu]z\s+de[ğg]il|not\s+(?:now|yet)\b|a[çc]ma\b|yapma\b|dur\b)")
+_OPEN_LEAD_RE = re.compile(r"^[\s\"'`*_\-\[(]*(?:a[çc][ıi]ls[ıi]n|a[çc]|" + _OPEN_BEGIN + r"|planned|" + _OPEN_GO
+                           + r"|(?:evet|yes|ok)\b(?!" + _YES_BUT_HOLD + r"))\b", re.IGNORECASE)
+_OPEN_ANY_RE = re.compile(r"\b(?:a[çc][ıi]ls[ıi]n|a[çc]|" + _OPEN_BEGIN + r"|evet|planned|yes|start)\b", re.IGNORECASE)
+_HOLD_ANY_RE = re.compile(r"kals[ıi]n|bekle|[şs]imdi\s+de[ğg]il|yapma|istenmesin|gelene\s+(?:dek|kadar)|\btbd\b|hay[ıi]r|a[çc]ma|\bsonra\b|\bpaused\b|\bdur\b|olmas[ıi]n|gerek\s+yok|\bno\b", re.IGNORECASE)
 _OPT_NUM_RE = re.compile(r"^\s*\d+\s*[).:\-]\s*")
 # olumsuzlanmış açma isteği ("başlamasın", "başlatma", "devam etme", "start etme", "don't start"); TBD#387/1
 _NEG_OPEN = (r"(?:\bba[şs]la(?:t[ıi]l|t|n)?m(?:a(?:s[ıi]n(?:lar)?|y[ıi]n(?:[ıi]z)?|yal[ıi]m|mal[ıi]\w*|yacak\w*|sa)?|[ıi]yor\w*)\b"

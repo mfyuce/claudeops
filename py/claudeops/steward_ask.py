@@ -98,10 +98,14 @@ def decisions_section(lang: str = "tr") -> str:
     """Sahibin elle düzenlediği kalıcı kararlar dosyası beyin CLAUDE.md'sine eklenecek bölüm olarak; dosya yoksa ""."""
     try:
         with open(decisions_path(), encoding="utf-8", errors="replace") as f:
-            body = f.read(DECISIONS_MAX_CHARS).strip()
+            body = f.read().strip()
     except OSError:
         return ""
     if not body:
         return ""
+    if len(body) > DECISIONS_MAX_CHARS:      # yeni kararlar sona eklenir: başı kesilir, kesildiği söylenir (P5-14)
+        body = body[-DECISIONS_MAX_CHARS:].partition("\n")[2].strip() or body[-DECISIONS_MAX_CHARS:]
+        body = (f"(older part cut, full file: {decisions_path()})\n" if lang == "en" else
+                f"(eski kısım kesildi, tamamı: {decisions_path()})\n") + body
     title = "## Owner's standing decisions" if lang == "en" else "## Sahibin güncel kalıcı kararları (owner_decisions.md)"
     return f"\n{title}\n{body}\n"

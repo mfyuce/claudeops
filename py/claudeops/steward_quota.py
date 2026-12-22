@@ -17,7 +17,9 @@ DAYS = ("mon", "tue", "wed", "thu", "fri", "sat", "sun")
 DEFAULT_FINAL = 95.0
 DEFAULT_POLL_MINUTES = 10
 
-_WEEK_RE = re.compile(r"Current week \(all models\):\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+([^(\n]+?)\s*\(([^)]+)\))?")
+_WEEK_RE = re.compile(r"Current week \(all models\):\s*(\d+(?:\.\d+)?)%\s*used"
+                      # satırdaki SON `resets <Ay> <gün>, <saat> (<dilim>)`: yeni biçim önüne "resets day 2 of 7 ·" ekler (P5-06)
+                      r"(?:\s*·(?:[^(\n]*[\s·])?(?i:resets)\s+([^(\n]+?)\s*\(([^)]+)\))?")
 _FABLE_RE = re.compile(r"Current week \(Fable\):\s*(\d+(?:\.\d+)?)%\s*used")
 _SESSION_RE = re.compile(r"Current session:\s*(\d+(?:\.\d+)?)%\s*used")
 

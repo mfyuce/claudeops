@@ -4705,7 +4705,7 @@ def _todo_line_tagged(ln: str, proj: str) -> bool:
 def _scan_todo(projects: Dict[str, sw.Project], proj: str, skip_cila: bool = False) -> Optional[Tuple[int, int]]:
     """Projenin YEREL TODO.md'si: (açık iş sayısı, sahibe bağlı etiketli açık satır sayısı). Sahibe bağlı satırlar
     (`OWNER_WAIT_LINE_RE`: SAHİPTE, (sahip), DIŞ GİRDİ, "sahip kararı bekliyor"...) açık iş SAYILMAZ. Uzak proje, klasörü bilinmeyen,
-    okunamayan ya da 2 MB üstü dosya = None."""
+    okunamayan ya da `TODO_MAX_BYTES` üstü dosya = None."""
     try:
         p = projects.get(proj)
         if p is None or p.host:
@@ -4773,7 +4773,7 @@ def _oldest_open_of(projects: Dict[str, sw.Project]) -> Callable[[str], str]:
 
 
 def _doc_text_of(projects: Dict[str, sw.Project], proj: str, fname: str) -> str:
-    """Projenin YEREL `fname` (TODO.md/DONE.md) metni; uzak, başkasının dosyası, okunamayan ya da 2 MB üstü = ''."""
+    """Projenin YEREL `fname` (TODO.md/DONE.md) metni; uzak, başkasının dosyası, okunamayan ya da `TODO_MAX_BYTES` üstü = ''."""
     try:
         p = projects.get(proj)
         if p is None or p.host:
@@ -4807,6 +4807,23 @@ def _open_work_of(projects: Dict[str, sw.Project], skip_cila: bool = False) -> C
     def count(proj: str) -> Optional[int]:
         r = _scan_todo(projects, proj, skip_cila)
         return None if r is None else r[0]
+    return count
+
+
+def _open_work_close_of(projects: Dict[str, sw.Project]) -> Callable[[str], Optional[int]]:
+    """"İş yok" kapatması için `_open_work_gated_of`: None YALNIZ dosya var ama okunamıyorsa (sınır üstü, izin, kırık bağ) döner,
+    kapatma durur. TODO.md hiç yoksa ya da paylaşılan dosyada bu projeye etiketli satır yoksa 0."""
+    gated = _open_work_gated_of(projects)
+
+    def count(proj: str) -> Optional[int]:
+        n = gated(proj)
+        if n is not None:
+            return n
+        cwd = _cwd_resolver()(proj)
+        real = _doc_path(cwd, "TODO.md")
+        if not real:
+            return None if cwd and os.path.lexists(os.path.join(cwd, "TODO.md")) else 0
+        return 0 if os.access(real, os.R_OK) and os.path.getsize(real) <= sa.TODO_MAX_BYTES else None
     return count
 
 
@@ -5539,7 +5556,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                         sw.log_event("no_work_ctx_error", paths=paths, errors=nw_ctx["errors"][:3])
                     else:
                         nw_actions, new_state = snw.plan_no_work_close(views, planning, new_state, cfg, t0, actions, world,
-                                                                       open_work=_open_work_gated_of(projects), ctx=nw_ctx)
+                                                                       open_work=_open_work_close_of(projects), ctx=nw_ctx)
                         for a in nw_actions:
                             if cfg.no_work_close == "dry":
                                 sw.log_event("would:idle_close", paths=paths, name=a.name,
@@ -7532,6 +7549,10 @@ def _job_fast_path(action: "sw.Action", cfg: "sw.Config", q: "sw.Question", path
         return None
     msg = (f"{req['kind']} işi varaka'ya GÖNDERİLDİ: #{res.get('id')} ({res.get('state')}); sonuç hazır olunca bu oturuma "
            "otomatik iletilir, polling/bekleme yazma.")
+    if res.get("will_deliver") is False:      # kapanmış eski kayıt döndü: servise istek gitmedi, sonuç da gelmeyecek (P5-01)
+        at = time.strftime("%Y-%m-%d %H:%M", time.localtime(float((res.get("job") or {}).get("created_at") or 0)))
+        msg = (f"{req['kind']} isteği YENİDEN GÖNDERİLMEDİ: aynı istek {at} tarihinde #{res.get('id')} olarak gönderilmişti ve kapandı "
+               f"({res.get('state')}). Yeni sonuç GELMEYECEK, bekleme; eski sonuçla ilerle, yeniden koşması şartsa sahibine sor.")
     sw.answer_question(q.id, msg, paths, by="motor")
     sw.log_event("job_auto_submit", paths=paths, project=proj, kind=req["kind"], id=res.get("id"), state=res.get("state"), question=q.id)
     return {"ok": True, "id": q.id, "notified": False, "routine": True, "auto_job": res.get("id")}
@@ -8416,12 +8437,14 @@ _DID_DONE: "collections.OrderedDict[str, Dict[str, Any]]" = collections.OrderedD
 _DID_DONE_MAX = 256
 
 
-def http_directive(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
+def http_directive(data: Dict[str, Any], sid: str = "default", _checked: bool = False) -> Dict[str, Any]:
+    """`_checked` (istek gövdesinden OKUNMAZ): `http_restart` beyin denetimlerini kilit altında yaptı ve oturumu durdurdu; burada
+    yeniden reddedilirse oturum kapalı kalırdı."""
     name = str(data.get("name") or "").strip()
     text = str(data.get("text") or "").strip()
     if not sw.valid_name(name):
         return {"ok": False, "error": "invalid name"}
-    if str(data.get("actor") or "") in ("brain", "extension") and (steward_config(sid).drain or quota_blocks_target(name, steward_config(sid)) or sw.panic_active()):
+    if not _checked and str(data.get("actor") or "") in ("brain", "extension") and (steward_config(sid).drain or quota_blocks_target(name, steward_config(sid)) or sw.panic_active()):
         return {"ok": False, "error": "draining: the steward takes no new work (human turned 'drain' on)", "code": "draining"}
     gated = _gate(name, data, "directive", sid)
     if gated is not None:
@@ -8430,7 +8453,7 @@ def http_directive(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]
                               str(data.get("actor") or ""))
     if upper is not None:
         return upper
-    blocked = _brain_directive_blocks(name, data, sid)
+    blocked = None if _checked else _brain_directive_blocks(name, data, sid)
     if blocked is not None:
         return blocked
     if (not data.get("actor") and data.get("queue") is True and data.get("start_if_stopped", True)
@@ -8548,6 +8571,9 @@ def http_restart(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         asking = _restart_dialog_refusal(name, host, data, sid)
         if asking is not None:
             return asking
+        blocked = _brain_directive_blocks(name, data, sid)      # kilit beklenirken tick bu oturuma cevap iletmiş olabilir (P5-02)
+        if blocked is not None:
+            return blocked
         if host:
             # Uzak restart = durdurma (`_remote_stop` koşulları + kapanma beklemesi) + yönerge (kapalıysa uzak başlatma).
             # Durdurma doğrulanmadıysa yönerge GÖNDERİLMEZ: kapanmakta olan oturuma yazılır ya da ikinci oturum açılırdı.
@@ -8557,14 +8583,14 @@ def http_restart(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                              error=str(stopped.get("error") or ""), reason=str(data.get("reason") or ""))
                 return stopped
             sw.log_event("restart", paths=sid, name=name, host=host, reason=str(data.get("reason") or ""))
-            return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid)
+            return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid, _checked=True)
         live = _live_sessions(name, sid)
         if live:
             res = _act("stop", live[0].name if len(live) == 1 else name, lang=cfg.lang)
             if not res.get("ok"):
                 return res
         sw.log_event("restart", paths=sid, name=name, reason=str(data.get("reason") or ""))
-        return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid)
+        return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid, _checked=True)
 
 
 def _record_stop_handover(res: Dict[str, Any], session: str, project: str, sid: str) -> Dict[str, Any]:
@@ -10035,7 +10061,7 @@ def http_post(path: str, data: Dict[str, Any], qs: Optional[Dict[str, List[str]]
             sid = _ctx_for(data if data.get("steward") not in (None, "") else (qs or {})).sid
         except UnknownSteward:
             return _unknown_steward()
-        if engine_of(sid) == "rust":      # K1: bu kimliği Rust motoru işler (copsd oraya yönlendirir)
+        if engine_of(sid) == "rust" and path != "/api/steward/panic":      # ACİL DURDURMA makine geneli; K1: bu kimliği Rust motoru işler (copsd oraya yönlendirir)
             return {"ok": False, "error": "engine_rust", "engine": "rust", "steward": sid}
         return fn(data, sid=sid)
     finally:
