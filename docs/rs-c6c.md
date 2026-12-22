@@ -113,3 +113,7 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
    Python'a bırakılanlar dilim 2 ile aynı (nesne olmayan gövde, imzalı iletim, çok kullanıcı, `--dist` yok). Gerçek `ucli` ile uçtan uca deneme YAPILMADI (anahtar/ağ gerektirir;
    `OneShot::chat_once` parite testleri `cops-providers`te); canlıya almadan önce sahte `ucli` ile kuru koşu önerilir.
    Test: `ucli_read_route.rs` `io_ask_*` (kapalıyken Python, kendi anahtarı, doğrulama alt süreçsiz, anahtar sızmaz).
+5. **`/v1/chat/completions` + `/v1/models`** (`copsd/src/v1_hook.rs`, anahtar `front_v1_local`, KAPALI) — **DOĞRULANMADI (22 Ara, devir anı):** kod + `copsd/tests/v1_route.rs`
+   yazıldı, `cargo check` sıradaydı, testler HİÇ koşmadı. Tasarım: `RealV1Host` (kuru koşusu cops-ep-v1/tests/dry_run.rs'te var, süreçler arası `flock` var) üstüne
+   `CopsdV1Env` (procscan + Instances + cops-tmux); `pass_unauthorized()` ile kimliksiz istek Python'a düşer (OpenAI 401 zarfı Python'da, C6c riski (2) böylece kapanır);
+   nesne olmayan/bozuk gövde ve imzalı iletim Python'a; kanca süresi 420 sn (tur 180 + kilit bekleme 210). Açma ön koşulu: `guards::open_runs` boş.

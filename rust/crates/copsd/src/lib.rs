@@ -33,6 +33,7 @@ pub mod session_hook;
 pub mod state;
 pub mod ucli_hook;
 pub mod up_route;
+pub mod v1_hook;
 
 use std::future::Future;
 use std::net::SocketAddr;

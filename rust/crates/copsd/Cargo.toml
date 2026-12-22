@@ -38,6 +38,7 @@ cops-loopback = { path = "../cops-loopback" }
 # C7 usage_refresh: güven diyaloğu mantığı (`trust::handle`)
 cops-ep-session = { path = "../cops-ep-session" }
 cops-ep-ucli = { path = "../cops-ep-ucli" }
+cops-ep-v1 = { path = "../cops-ep-v1" }
 cops-session-svc = { path = "../cops-session-svc" }
 cops-hosts = { path = "../cops-hosts" }
 # C9: reviewer HTTP yüzünün trait kapısı (`front::ReviewFront`); gerçek uygulama `cops-review-wire`da (copsd-ent gömer).
