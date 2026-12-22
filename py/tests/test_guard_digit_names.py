@@ -30,6 +30,25 @@ class GuardDigitNames(unittest.TestCase):
         res, _ = self._run(["hc"])
         self.assertEqual(sorted(e.name for e in res.missing), ["gone", "ysf2"])
 
+    def test_running_hc2_does_not_hide_missing_hc(self):
+        roster = [RosterEntry("hc", "/y", "m"), RosterEntry("hc2", "/y2", "m")]
+        models = {"hc": "m", "hc2": "m"}
+        sess = [SimpleNamespace(name="hc2", base="hc")]          # yalnız hc2 çalışıyor
+        with mock.patch.object(guard, "find_sessions", return_value=sess), mock.patch.object(guard, "read_roster", return_value=roster), \
+                mock.patch.object(guard, "read_models", return_value=models), mock.patch.object(guard, "duplicates", return_value=[]), \
+                mock.patch.object(guard, "detect_display", return_value=":0"):
+            res = guard.guard_once(dry_run=True, spawn_delay=0)
+        self.assertEqual([e.name for e in res.missing], ["hc"])
+
+    def test_legacy_suffix_name_still_counts_as_base(self):
+        roster = [RosterEntry("hc", "/y", "m")]
+        sess = [SimpleNamespace(name="hc58", base="hc")]         # roster'da olmayan geçiş adı: base ile eşlenir
+        with mock.patch.object(guard, "find_sessions", return_value=sess), mock.patch.object(guard, "read_roster", return_value=roster), \
+                mock.patch.object(guard, "read_models", return_value={"hc": "m"}), mock.patch.object(guard, "duplicates", return_value=[]), \
+                mock.patch.object(guard, "detect_display", return_value=":0"):
+            res = guard.guard_once(dry_run=True, spawn_delay=0)
+        self.assertEqual(res.missing, [])
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -428,6 +428,16 @@ def _signed_headers(url: str, method: str, body: Optional[bytes]) -> Dict[str, s
     return authz.outbound_headers(name, method, parts.path, body)
 
 
+def _dedup_key(url: str) -> str:
+    """Dedup/son-başarı anahtarı: imzalı (çok kullanıcılı) modda kimliğe göre ayrılır; yoksa A'nın imzayla aldığı yanıt B'ye servis edilirdi."""
+    from .. import authz
+    if authz.has_outbound_signer():
+        p = authz.current_principal()
+        if p is not None:
+            return f"{url}\x00{p.uid}"
+    return url
+
+
 def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedup: bool = False) -> Tuple[int, Optional[dict], Optional[str]]:
     """Küçük stdlib-only HTTP+JSON yardımcısı — hiçbir zaman raise ETMEZ, her
     hata (status, None, kısa okunur mesaj) olarak döner; çağıranın exception
@@ -470,15 +480,16 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
     `_dedup_last_good` üstündeki not, çağıran/frontend bir tick'in atlandığını
     hiç fark etmemeli. Hiç önceki başarı yoksa (host'a eklendiği ANDA
     eşzamanlı ilk iki istek gibi) yine de busy hatası döner."""
+    dk = _dedup_key(url) if dedup else url
     if dedup:
         with _inflight_lock:
-            started = _inflight_starts.get(url)
+            started = _inflight_starts.get(dk)
             if started is not None and (time.monotonic() - started) < _INFLIGHT_MAX_SECONDS:
-                cached = _dedup_last_good.get(url)
+                cached = _dedup_last_good.get(dk)
                 if cached is not None:
                     return cached[0], cached[1], None
                 return 0, None, "busy: an earlier request to this same endpoint is still in flight"
-            _inflight_starts[url] = time.monotonic()
+            _inflight_starts[dk] = time.monotonic()
     try:
         url_parts, path = _split_url(url)
         key = _pool_key(url_parts)
@@ -516,13 +527,13 @@ def _http_json(method: str, url: str, body: Optional[dict], timeout: float, dedu
                 return status, None, "bad response (not an object)"
             if dedup:
                 with _inflight_lock:
-                    _remember_good(url, status, parsed)
+                    _remember_good(dk, status, parsed)
             return status, parsed, None
         return 0, None, last_err
     finally:
         if dedup:
             with _inflight_lock:
-                _inflight_starts.pop(url, None)
+                _inflight_starts.pop(dk, None)
 
 
 # Frontend'in `CliOptions` tipi (api/types.ts) bu 4 alanın HER cli girdisinde
