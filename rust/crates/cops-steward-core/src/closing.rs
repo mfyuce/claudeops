@@ -289,7 +289,10 @@ pub fn plan_shutdown(
     if !sd.get("init").is_some_and(pyc::truthy) {
         sd.insert("init".into(), Value::Bool(true));
         for v in views.iter().filter(|v| is_own(v)) {
-            items.insert(v.name.clone(), waiting_item(now));
+            // kapsamı genişleyen kapatmada süren adım (devir istenmiş) baştan başlamaz
+            if !items.contains_key(&v.name) {
+                items.insert(v.name.clone(), waiting_item(now));
+            }
         }
     }
     let by_name: IndexMap<&str, &SessionView> = views.iter().map(|v| (v.name.as_str(), v)).collect();

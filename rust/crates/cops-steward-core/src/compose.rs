@@ -17,7 +17,7 @@ use crate::idle::{plan_claude_idle, plan_ucli_idle, IdleCallbacks, IdleInput, Te
 use crate::jobs::plan_job_deliveries;
 use crate::keepwarm::plan_keepwarm;
 use crate::lessons::{plan_lesson_deliveries, target_project, Lesson};
-use crate::nowork::{plan_no_work_close, plan_no_work_reopen, NoWorkCtx};
+use crate::nowork::{plan_no_work_close, plan_no_work_reopen, NoWorkCtx, ReopenLimits};
 use crate::observe::observe_filter;
 use crate::prompts::bad;
 use crate::pyc;
@@ -292,7 +292,9 @@ fn chain(input: &ComposeInput<'_>, logs: &mut Vec<LogLine>) -> Result<Composed, 
                     actions.push(a);
                 }
             }
-            actions.extend(plan_no_work_reopen(projects, &st, &ctx, Some(calls.todo_sha))?);
+            let limits = ReopenLimits { cfg, views, now, actions: &actions, world };
+            let reopened = plan_no_work_reopen(projects, &st, &ctx, Some(calls.todo_sha), Some(&limits))?;
+            actions.extend(reopened);
         } else {
             // bekleyen-şey bilgisi eksik: bu tick'te hiçbir şey kapatılmaz
             let mut d = Doc::new();

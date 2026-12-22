@@ -301,10 +301,11 @@ def reopen_chain(init, ops):
         log.append(["diag", msg, kw["sid"], kw["error"]])
 
     with mock.patch.object(ws, "steward_config", cfg_for), mock.patch("claudeops.settings.save_settings", save), \
+            mock.patch.object(ws.sw, "load_state", lambda sid=None: {"human_off": 5.0} if sid in cur["human_off"] else {}), \
             mock.patch.object(ws, "notify_phone", notify), mock.patch.object(ws.sw, "log_event", event), \
             mock.patch.object(ws, "diag_log", diag), mock.patch.object(ws, "_quota_save", lambda: log.append(["quota_save"])):
         for o in ops:
-            cur.update(enabled=o.get("enabled", {}), save=o.get("save", {}))
+            cur.update(enabled=o.get("enabled", {}), save=o.get("save", {}), human_off=o.get("human_off", []))
             d = types.SimpleNamespace(action=o["action"]) if o.get("action") is not None else types.SimpleNamespace()
             u = types.SimpleNamespace(week_pct=o["week_pct"]) if "week_pct" in o else types.SimpleNamespace()
             log.clear()
@@ -322,8 +323,9 @@ def reopen_chain(init, ops):
         STATS["rq:notify_back"] += any(y[0] == "notify" and "kullanım düştü" in y[1] for y in L)
         STATS["rq:diag"] += any(y[0] == "diag" for y in L)
         STATS["rq:already"] += bool(x["ret"]) and not any(y[0] == "event" for y in L) and any(y[0] == "quota_save" for y in L)
-        STATS["rq:event_cold"] += any(y[0] == "event" and y[2]["cold"] for y in L)
-        STATS["rq:event_warm"] += any(y[0] == "event" and not y[2]["cold"] for y in L)
+        STATS["rq:event_cold"] += any(y[0] == "event" and y[2].get("cold") is True for y in L)
+        STATS["rq:event_warm"] += any(y[0] == "event" and y[2].get("cold") is False for y in L)
+        STATS["rq:human_off"] += any(y[1] == "quota_reopen_skipped" for y in L if y[0] == "event")
         STATS["rq:default_patch"] += any(y[0] == "save" and "steward" in y[1] for y in L)
         STATS["rq:sid_patch"] += any(y[0] == "save" and "stewards" in y[1] for y in L)
         STATS["rq:closed_cleared"] += x["state"]["closed"] == [] and x["state"]["closed_at"] == 0.0 and any(y[0] == "quota_save" for y in L)
@@ -341,6 +343,9 @@ for gap in (3600, 7200):
     reopen_chain({"ok_polls": 0, "closed": ["default", "reviewer"], "closed_at": NOW - gap}, [ok(NOW, week_pct=9.0), ok(NOW, week_pct=9.0)])
 reopen_chain({"ok_polls": 0, "closed": ["default", "reviewer"], "closed_at": NOW - 7200},
              [ok(NOW, week_pct=96.0), {"action": "drain", "now": NOW, "week_pct": 96.0}])
+# insanın kapattığı kimlik açılmaz, listeden düşer (P2-08)
+for off, en in ((["default"], {}), (["b", "default"], {}), (["b"], {"b": True}), (["b"], {"default": "raise"})):
+    reopen_chain({"ok_polls": 1, "closed": ["default", "b"], "closed_at": NOW - 9000}, [ok(NOW, week_pct=9.0, human_off=off, enabled=en), ok(NOW + 60, week_pct=9.0)])
 # kenarlar
 for gap in [0, 1, 1799, 1799.9999, 1800, 1800.5, 3599.9, 3600, 7199, 7199.999999999999, 7200, 7200.000001, 7260, 7319.99, 7320, 86400, 1e6]:
     reopen_chain({"ok_polls": 1, "closed": ["a", "default", "b"], "closed_at": NOW - gap}, [ok(NOW, week_pct=12.5, enabled={"b": True})])

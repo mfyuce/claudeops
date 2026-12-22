@@ -342,6 +342,23 @@ fn shutdown_parity() {
         sd("kapatma sürüyor", "", "{}").files(&[("steward/state.json", running)]),
         sd("kapatma sürüyor kısmi", "", r#"{"only": ["alpha"]}"#)
             .files(&[("steward/state.json", running)]),
+        // süren KISMİ kapatma: tam istek yükseltir, yeni liste eklenir, kapsanan liste `already` (P2-05)
+        sd("kısmi sürerken tam", "", r#"{"modes": {"beta": "keep"}}"#).files(&[(
+            "steward/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {"alpha": {"stage": "ho"}, "x": {"stage": "busy_left"}, "y": {"stage": "ho_timeout"}}, "modes": {"alpha": "keep"}, "only": ["alpha"], "prev_phase": {"alpha": "planned"}, "init": true}, "keep": 1}"#,
+        )]),
+        sd("kısmi sürerken başka only", "", r#"{"only": ["beta"]}"#).files(&[(
+            "steward/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {"alpha": {"stage": "ho"}}, "only": ["alpha"], "prev_phase": {"alpha": "idea"}, "init": true}}"#,
+        )]),
+        sd("kısmi sürerken aynı only", "", r#"{"only": ["alpha"]}"#).files(&[(
+            "steward/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {}, "only": ["alpha", "beta"], "init": true}}"#,
+        )]),
+        sd("tam sürerken yeniden açılmış kimlik", "steward=iso", "{}").files(&[(
+            "steward/stewards/iso/state.json",
+            r#"{"shutdown": {"started": 5.0, "items": {}, "init": true}}"#,
+        )]),
         sd("kapatma bitmiş yeniden", "", "{}").files(&[(
             "steward/state.json",
             r#"{"shutdown": {"started": 5.0, "items": {}, "done": true}, "keep": 1}"#,

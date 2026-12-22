@@ -332,5 +332,21 @@
  "test_steward_review_p1.SentButUnrecordedTest": "`cops-steward-engine/src/realfx/directive.rs::mark_after_send` her yazım hatasını yutar (Python düzeltmesi eşitledi)",
  "test_steward_review_p1.SyntheticUsageTest": "`cops-steward-engine/src/facts.rs::context_hit`: birim testi `synthetic_zero_usage_is_skipped`",
  "test_steward_review_p1.FreshStartFlagTest": "`storewrite::{fresh_start_wanted, consume_fresh_start}`: parite `parity/directive_golden.py` fresh_flag_* durumları",
- "test_steward_review_p1.StopIsExactTest": "`cops-steward-engine/src/realfx/sessact.rs` (`respawn_local`, `stop_arm`): parite `parity/sessact_golden.py`; `_stop_exact_and_wait` = `realports_sess.rs`"
+ "test_steward_review_p1.StopIsExactTest": "`cops-steward-engine/src/realfx/sessact.rs` (`respawn_local`, `stop_arm`): parite `parity/sessact_golden.py`; `_stop_exact_and_wait` = `realports_sess.rs`",
+ "test_steward_review_p2.QuotaReopenTest": "`cops-steward-engine/src/quotaguard.rs` (`human_off`, `forget_closed`): parite `parity/quota_golden.py` human_off_*/mode_off_* durumları; izi yazanlar `cops-ep-steward/src/post/{control,setting}.rs`, `cops-cli/src/steward_cmd_{toggle,config}.rs`",
+ "test_steward_review_p2.QuotaDecisionRestoreTest": "`cops-steward-engine/src/quotaguard.rs::restore`: parite `parity/quota_golden.py` drain_* durumları",
+ "test_steward_review_p2.QuotaModeOffNotBlockingTest": "`cops-steward-engine/src/quotaguard.rs::forget_closed`: parite `parity/quota_golden.py` mode_off_drops_fresh_decision",
+ "test_steward_review_p2.NoWorkReopenLimitsTest": "`nowork::{plan_no_work_reopen, start_room}` + `compose.rs`: parite `parity/c8a_nowork.py` başlatma sınırları bölümü",
+ "test_steward_review_p2.ShutdownWidenTest": "`closing::plan_shutdown` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-ep-steward/src/post/control.rs::shutdown_start` (`tests/ctl_post.rs` kısmi sürerken *)",
+ "test_steward_review_p2.ShutdownStartRaceTest": "`cops-ep-steward/src/post/control.rs::shutdown_start` ayarı durumdan önce, aynı dosya kilidinde yazar",
+ "test_steward_review_p2.RemoteHandoverLostTest": "`tick/economy.rs` `ho_unsure` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/realfx/sessact.rs::undo_refused_handover` (`parity/sessact_golden.py` handover_*); uzak devir Python'da",
+ "test_steward_review_p2.RemoteRespawnRetryTest": "`web_steward._note_remote_respawn`: uzak yeniden açma Rust'ta bağlı değil (Python yapar); taşınırken aynı kural gerekir",
+ "test_steward_review_p2.DeferredCloseTest": "`cops-steward-engine/src/storewrite.rs::defer_destructive`: parite `parity/tickpost_golden.py` defer_finished_handover_close",
+ "test_steward_review_p2.NoToolsVerdictTest": "`cops-steward-engine/src/{tourrun,realports_tourctx}.rs` `last_tour_sent`: `tests/tourctx.rs`, `parity/tourrun_golden.py`",
+ "test_steward_review_p2.JournalRetryTest": "`cops-steward-engine/src/storewrite.rs::journal_settle` + `tickside.rs::replay_records`: parite `parity/tickpost_golden.py` journal_*, `parity/tickside_golden.py` locked_*",
+ "test_steward_review_p2.UnsentTourTest": "`tick/tour.rs` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/storewrite.rs::undo_failed_tour` (`parity/tickpost_golden.py` failed_tour_*)",
+ "test_steward_review_p2.SummaryOnFullDiskTest": "`cops-steward-engine/src/ticktail.rs::maybe_daily_summary` yazım hatalarını yutup her durumda işaretler",
+ "test_steward_review_p2.BrainWaitingNoticeTest": "`cops-steward-engine/src/brainlife.rs::brain_start`: parite `parity/brainlife_golden.py` mcp_missing_waiting*",
+ "test_steward_review_p2.CloseNoteTest": "`cops-steward-engine/src/realfx/sessact.rs::stop_arm`: parite `parity/sessact_golden.py` stop_pause_note_written_during_tick",
+ "test_steward_review_p2.JobKickStartsNothingTest": "`cops-steward-engine/src/bin/cops-stewardd.rs` ara tick `starts_left = Some(0)`"
 }

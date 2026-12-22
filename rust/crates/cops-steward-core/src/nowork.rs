@@ -13,7 +13,8 @@ use crate::prompts::{bad, object_of};
 use crate::pyc;
 use crate::recovery::{dict_of, doc, float_of};
 use crate::tour::OpenWork;
-use crate::types::{Action, Config, Project, SessionView};
+use crate::types::{Action, Config, Project, SessionView, World};
+use crate::world::holds_total_slot;
 use indexmap::IndexMap;
 use serde::Deserialize;
 use serde_json::{json, Map, Value};
@@ -339,11 +340,81 @@ pub fn verified_stuck_reason(level: i64, rec: &Doc, sensitive: bool) -> String {
     format!("{sev}: otomatik onay kapsamında ama onaylanmadı (auto_approve çalışmıyor/başarısız olabilir)")
 }
 
+/// [`plan_no_work_reopen`]un başlatma sınırları için tick girdileri.
+pub struct ReopenLimits<'a> {
+    pub cfg: &'a Config,
+    pub views: &'a [SessionView],
+    pub now: f64,
+    /// bu tick'te şimdiye kadar planlanan eylemler
+    pub actions: &'a [Action],
+    pub world: Option<&'a World>,
+}
+
+/// Bu tick'te kalan başlatma hakkı: `plan_tick`in başlatma sınırları (drain, `max_starts_per_tick`, `world.starts_left`,
+/// `max_active`, `max_active_total`) eksi planlanan `start`lar.
+///
+/// py: steward_nowork._start_room
+fn start_room(projects: &IndexMap<String, Project>, state: &Doc, l: &ReopenLimits<'_>) -> Result<i64, BadValue> {
+    let (cfg, world) = (l.cfg, l.world);
+    let starts = l.actions.iter().filter(|a| a.kind == "start").count() as i64;
+    let mut left = if cfg.drain { 0 } else { cfg.max_starts_per_tick };
+    if let Some(n) = world.and_then(|w| w.starts_left) {
+        left = left.min(n);
+    }
+    let owned = world.map(|w| w.own_projects(projects));
+    let own = owned.as_ref().unwrap_or(projects);
+    let class =
+        |v: &SessionView, want: &str| world.is_some_and(|w| w.session_class(&v.name, v.blueprint.as_deref()) == want);
+    let mine: Vec<&SessionView> = l
+        .views
+        .iter()
+        .filter(|v| v.running && own.contains_key(v.project()) && (world.is_none() || class(v, "own")))
+        .collect();
+    let mut active: BTreeSet<String> = mine.iter().map(|v| v.project().to_string()).collect();
+    if let Some(w) = world {
+        active.extend(
+            l.views
+                .iter()
+                .filter(|v| v.running && class(v, "manual"))
+                .map(|v| w.owned_key(&v.name, v.blueprint.as_deref()))
+                .filter(|k| !k.is_empty()),
+        );
+    }
+    left = left.min(cfg.max_active - active.len() as i64);
+    if let Some(w) = world.filter(|_| cfg.max_active_total > 0) {
+        let last = dict_of(state.get("last_directive_at"))?;
+        let pend = dict_of(state.get("ho_pending"))?;
+        let mut busy: BTreeSet<&str> = BTreeSet::new();
+        for v in &mine {
+            if pend.contains_key(&v.name) || holds_total_slot(v, l.now, float_of(last.get(&v.name))?) {
+                busy.insert(v.project());
+            }
+        }
+        let mut others: BTreeSet<String> = BTreeSet::new();
+        for v in l.views.iter().filter(|v| holds_total_slot(v, l.now, 0.0)) {
+            let key = match v.blueprint.as_deref() {
+                Some(bp) if !bp.is_empty() && w.owners.contains_key(bp) => bp.to_string(),
+                _ => match w.resolve(&v.name) {
+                    ("project", key) => key,
+                    _ => continue,
+                },
+            };
+            let owner = w.owner_of(&key);
+            if !owner.is_empty() && owner != w.sid {
+                others.insert(key);
+            }
+        }
+        left = left.min(cfg.max_active_total - busy.len() as i64 - others.len() as i64);
+    }
+    Ok((left - starts).max(0))
+}
+
 /// `iş yok` ile durdurulmuş projeleri (`state["no_work_paused"][proje] = {at, sha}`) yeniden açma kararı, ad sırasıyla:
 /// (1) iletilmemiş sahip cevabı, (2) yalnız görevde başka tetik yok, (3) iletilecek review bulgusu/ders (koşan review
 /// DEĞİL), (4) TODO sha değişimi (`todo_sha`in `None`/boş dönüşü = bilinmiyor). Yalnız hâlâ `paused` olan proje.
 /// Python'daki `now` parametresi kullanılmadığı için yok. Bozuk tipli `no_work_paused` ya da sha okunurken sözlük
-/// olmayan kayıt `BadValue`.
+/// olmayan kayıt `BadValue`. `limits` verilirse her yeniden açma bir BAŞLATMADIR ve `plan_tick`in sınırlarına uyar
+/// ([`start_room`]; kota/erişilemeyen host/`cops close` süzülür): sığmayan proje sonraki tick'te yeniden değerlendirilir.
 ///
 /// py: steward_nowork.plan_no_work_reopen
 pub fn plan_no_work_reopen(
@@ -351,13 +422,22 @@ pub fn plan_no_work_reopen(
     state: &Doc,
     ctx: &NoWorkCtx,
     todo_sha: Option<TextOf<'_>>,
+    limits: Option<&ReopenLimits<'_>>,
 ) -> Result<Vec<Action>, BadValue> {
     let paused = dict_of(state.get("no_work_paused"))?;
+    let room = limits.map(|l| start_room(projects, state, l)).transpose()?;
+    let world = limits.and_then(|l| l.world);
     let sorted: BTreeMap<&String, &Value> = paused.iter().collect();
     let mut out = Vec::new();
     for (name, rec) in sorted {
         let Some(p) = projects.get(name.as_str()) else { continue };
         if p.phase != "paused" {
+            continue;
+        }
+        if room.is_some_and(|r| out.len() as i64 >= r) {
+            break;
+        }
+        if world.is_some_and(|w| w.start_held(name) || w.closed.contains(name.as_str())) {
             continue;
         }
         let (mut trig, mut qid) = (String::new(), String::new());

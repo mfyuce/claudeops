@@ -15,7 +15,7 @@ fn counts_tours_without_calls_then_restarts_once_with_cooldown() {
     let d = tempfile::tempdir().unwrap();
     let w = StoreWriter::new(d.path(), "default");
     w.edit_state(|s| {
-        s.insert("last_tour".into(), json!(1000.0));
+        s.insert("last_tour_sent".into(), json!(1000.0));
     })
     .unwrap();
     let cfg = Config { brain_nocall_tours: 2, ..Config::default() };
@@ -40,7 +40,7 @@ fn waiting_brain_and_recent_call_do_nothing() {
     let d = tempfile::tempdir().unwrap();
     StoreWriter::new(d.path(), "default")
         .edit_state(|s| {
-            s.insert("last_tour".into(), json!(1000.0));
+            s.insert("last_tour_sent".into(), json!(1000.0));
         })
         .unwrap();
     let cfg = Config { brain_nocall_tours: 1, ..Config::default() };

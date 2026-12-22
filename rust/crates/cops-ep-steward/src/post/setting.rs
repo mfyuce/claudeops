@@ -414,6 +414,9 @@ impl Cx<'_> {
             }
         };
         setwrite::save(self.docs, &patch)?;
+        if !on {
+            self.mark_human_off();
+        }
         self.log(
             &self.root,
             if on { "enable" } else { "disable" },

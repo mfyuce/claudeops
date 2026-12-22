@@ -16,6 +16,9 @@ use std::time::Duration;
 
 const LOCK_WAIT: Duration = Duration::from_secs(10);
 
+/// py `JOURNAL_MAX_TRIES`: geçici hatada (kilit, disk) kayıt eylemi bu kadar kez denenir.
+pub const JOURNAL_MAX_TRIES: i64 = 5;
+
 /// Rastgele hex kaynağı (`secrets.token_hex(n)`): testte sabit dizi verilir.
 pub type Hex<'a> = &'a mut dyn FnMut(usize) -> String;
 
@@ -932,14 +935,131 @@ impl StoreWriter {
         self.save("state.json", &Value::Object(st))
     }
 
+    /// py `_journal_settle`: başarı ya da kalıcı hata = girdi silinir. Geçici hatada (`transient` = hata metni: kilit, disk)
+    /// girdi KALIR ve `tries` artar; `JOURNAL_MAX_TRIES`te `action_journal_dropped` ile bırakılır. Kalan girdiyi bir sonraki
+    /// tick oynatır (`engine::precheck` açık günlükte tick'i Python'a verir).
+    pub fn journal_settle(
+        &self,
+        a: &cops_steward_core::types::Action,
+        jid: &str,
+        transient: Option<&str>,
+        now: f64,
+    ) -> Result<(), String> {
+        let Some(error) = transient else {
+            return self.journal_done(jid);
+        };
+        let mut dropped: Option<i64> = None;
+        {
+            let _l = self.lock()?;
+            let mut st = self.reader.state(&self.sid)?;
+            let mut left: Vec<Value> = Vec::new();
+            for e in st
+                .get("act_journal")
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default()
+            {
+                let mut e = e;
+                if e.get("id").and_then(Value::as_str) == Some(jid) {
+                    let tries = e.get("tries").and_then(Value::as_i64).unwrap_or(0) + 1;
+                    if tries >= JOURNAL_MAX_TRIES {
+                        dropped = Some(tries);
+                        continue;
+                    }
+                    e["tries"] = Value::from(tries);
+                }
+                left.push(e);
+            }
+            if left.is_empty() {
+                st.shift_remove("act_journal");
+            } else {
+                st.insert("act_journal".into(), Value::Array(left));
+            }
+            self.save("state.json", &Value::Object(st))?;
+        }
+        if let Some(tries) = dropped {
+            let payload = Json::parse(&Value::Object(a.payload.clone()).to_string());
+            self.log(
+                "action_journal_dropped",
+                vec![
+                    ("kind", Json::from(a.kind.as_str())),
+                    ("name", Json::from(a.name.as_str())),
+                    ("tries", Json::from(tries)),
+                    ("error", Json::from(error.chars().take(200).collect::<String>().as_str())),
+                    ("payload", payload.unwrap_or(Json::Null)),
+                ],
+                now,
+            );
+        }
+        Ok(())
+    }
+
+    /// py `_undo_failed_tour`: tur beyne GİTMEDİ; `plan_tick`in gönderimden önce yazdığı sayaçlar (`blocked_tours`, `ask_seen`,
+    /// `reviewed_at`) bu turun maddeleri için `prev`e döner. `blocked` kaydı yoksa 0 yazılır (denendi, "acil" değil).
+    pub fn undo_failed_tour(
+        &self,
+        items: &[Value],
+        prev: &Map<String, Value>,
+    ) -> Result<(), String> {
+        let text = |it: &Value, k: &str| {
+            it.get(k)
+                .map(cops_steward_core::pyc::str_of)
+                .unwrap_or_else(|| "None".into())
+        };
+        let kind = |it: &Value, k: &str| it.get("kind").and_then(Value::as_str) == Some(k);
+        let truthy = |it: &Value| it.get("id").is_some_and(cops_steward_core::pyc::truthy);
+        let pick = |f: &dyn Fn(&Value) -> bool, k: &str| -> std::collections::BTreeSet<String> {
+            items.iter().filter(|it| f(it)).map(|it| text(it, k)).collect()
+        };
+        let sets = [
+            ("blocked_tours", pick(&|it| kind(it, "blocked"), "id")),
+            ("ask_seen", pick(&truthy, "id")),
+            ("reviewed_at", pick(&|it| kind(it, "review"), "name")),
+        ];
+        let obj = |v: Option<&Value>| v.and_then(Value::as_object).cloned().unwrap_or_default();
+        self.edit_state(|st| {
+            for (field, names) in &sets {
+                let old = obj(prev.get(*field));
+                let mut cur = obj(st.get(*field));
+                for n in names {
+                    cur.shift_remove(n);
+                    if let Some(v) = old.get(n) {
+                        cur.insert(n.clone(), v.clone());
+                    } else if *field == "blocked_tours" {
+                        cur.insert(n.clone(), Value::from(0));
+                    }
+                }
+                if !cur.is_empty() || *field == "reviewed_at" {
+                    st.insert((*field).into(), Value::Object(cur));
+                } else {
+                    st.shift_remove(*field);
+                }
+            }
+        })
+    }
+
+    /// py `_mark_human_off`: insan değnekçiyi KAPALI istedi (`state.human_off`); kota bekçisi o kimliği kendiliğinden açmaz.
+    /// `off=false`: bekçi kimliği kendisi kapattı, iz silinir (iz yoksa dosyaya dokunulmaz).
+    pub fn mark_human_off(&self, off: bool, now: f64) -> Result<bool, String> {
+        self.edit_state_if(|st| {
+            if off {
+                st.insert("human_off".into(), Value::from(now));
+                return true;
+            }
+            st.shift_remove("human_off").is_some()
+        })
+    }
+
     /// py `_defer_destructive` (kilit altı): host'un yıkıcı bütçesine takılan eylemi bir SONRAKİ tick'e bırak. `project` =
-    /// `world.project_key(name)` (boşsa ad). `remote_deferred` olayı yalnız iz yazıldıysa. Dönen: iz yazıldı mı.
+    /// `world.project_key(name)` (boşsa ad); `prev` = planlamadan ÖNCEKİ state: devri bitmiş kapanış (`ho_close`) aynı izlerle
+    /// geri döner. `remote_deferred` olayı yalnız iz yazıldıysa. Dönen: iz yazıldı mı.
     pub fn defer_destructive(
         &self,
         kind: &str,
         name: &str,
         reason: &str,
         project: &str,
+        prev: &Map<String, Value>,
         now: f64,
     ) -> bool {
         let wrote = (|| -> Result<bool, String> {
@@ -956,6 +1076,22 @@ impl StoreWriter {
                 let mut m = sub(&mut st, "ho_pending");
                 m.insert(name.into(), Value::from(0.0));
                 st.insert("ho_pending".into(), Value::Object(m));
+            } else if kind == "stop"
+                && prev
+                    .get("ho_close")
+                    .and_then(Value::as_object)
+                    .is_some_and(|m| m.contains_key(name))
+            {
+                let mut m = sub(&mut st, "ho_pending");
+                m.insert(name.into(), Value::from(0.0));
+                st.insert("ho_pending".into(), Value::Object(m));
+                for key in ["ho_close", "ho_pause"] {
+                    if let Some(v) = prev.get(key).and_then(|m| m.get(name)) {
+                        let mut m = sub(&mut st, key);
+                        m.insert(name.into(), v.clone());
+                        st.insert(key.into(), Value::Object(m));
+                    }
+                }
             } else if kind == "stop" && reason.starts_with("STEWARD-DONE") {
                 let mut m = sub(&mut st, "done_pending");
                 let p = if project.is_empty() { name } else { project };

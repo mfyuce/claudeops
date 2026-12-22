@@ -32,7 +32,8 @@ pub trait Effects {
     /// `sw.add_idea(text, source=)`: yeni fikir kimliği.
     fn add_idea(&mut self, text: &str, source: &str) -> String;
     /// `sw.upsert_project(name, phase=)`.
-    fn set_phase(&mut self, project: &str, phase: &str);
+    /// `Err` = depo yazılamadı (kayıt eylemi günlükte kalır, yeniden denenir).
+    fn set_phase(&mut self, project: &str, phase: &str) -> Result<(), String>;
     /// Yerel çalışan tmux destekli oturum var mı (`_running` + `is_tmux_backed`).
     fn local_tmux_session(&mut self, name: &str) -> bool;
     /// `_dialog_refusal`: açık diyalog varsa Python'un döndürdüğü sonuç.
@@ -235,6 +236,13 @@ fn guarded_send(
     Ok(fx.send(name, text))
 }
 
+/// Kayıt eylemi depoya yazılamadı (kilit, disk): `tickpost` girdiyi günlükte tutar, sonraki tick yeniden dener.
+pub const STORE_FAILED: &str = "store_failed";
+
+fn store_failed(error: &str) -> Value {
+    json!({"ok": false, "error": error, "code": STORE_FAILED})
+}
+
 /// Tek eylemi uygula (yerel hedef). Uzak (`host`) yollar sonraki dilim.
 pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
     let k = action.kind.as_str();
@@ -302,6 +310,9 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 detail: s(pl, "detail").to_string(),
             };
             let (q, outcome) = fx.add_question_ex(&req);
+            if outcome == "error" {
+                return store_failed(&q.text); // soru YAZILMADI: "yeniden soruldu" sayılmaz, günlükte kalır
+            }
             if outcome == "new" && q.status == "open" && !q.routine {
                 fx.auto_detail(&q.id);
             }
@@ -805,12 +816,15 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
         }
         "idea" => {
             let id = fx.add_idea(s(pl, "text"), name);
+            if id.is_empty() {
+                return store_failed("idea was not saved");
+            }
             json!({"ok": true, "id": id})
         }
-        "set_phase" => {
-            fx.set_phase(name, s(pl, "phase"));
-            json!({"ok": true})
-        }
+        "set_phase" => match fx.set_phase(name, s(pl, "phase")) {
+            Ok(()) => json!({"ok": true}),
+            Err(e) => store_failed(&e),
+        },
         "keepwarm" => {
             let text = match s(pl, "text") {
                 "" => KEEPWARM_TEXT,
@@ -1245,9 +1259,10 @@ impl Effects for Recorder {
         self.calls.push(format!("add_idea {text} {source}"));
         "i1".into()
     }
-    fn set_phase(&mut self, project: &str, phase: &str) {
+    fn set_phase(&mut self, project: &str, phase: &str) -> Result<(), String> {
         self.j.push(json!(["phase", project, phase]));
         self.calls.push(format!("phase {project} {phase}"));
+        Ok(())
     }
     fn local_tmux_session(&mut self, name: &str) -> bool {
         self.tmux_sessions.iter().any(|n| n == name)

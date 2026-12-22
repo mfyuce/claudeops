@@ -148,6 +148,9 @@ impl RealEffects {
         }
         if matches!(k, "handover" | "respawn" | "stop") {
             if let Some(d) = Effects::target_denied(self, name, k) {
+                if k == "handover" {
+                    self.undo_handover(name); // kapı reddetti: mesaj gitmedi
+                }
                 return d;
             }
         }
@@ -208,12 +211,26 @@ impl RealEffects {
         }
     }
 
-    /// py `_undo_refused_handover`.
+    /// py `_undo_refused_handover` (yerel kol; uzak devir Python'da). Oturumun bulunamadığı ret (`not_running`) burada YOK:
+    /// iz kalır, sonraki tick "oturum gitti" kolundan yeniden açar. `handover_send_failed` de yok (metin kutuda olabilir).
     fn undo_refused_handover(&mut self, name: &str, res: &Value) {
         let code = res.get("code").and_then(Value::as_str).unwrap_or("");
-        if !matches!(code, "question_open" | "handover_switch_blocked") {
-            return;
+        if matches!(
+            code,
+            "question_open"
+                | "handover_switch_blocked"
+                | "not_tmux_backed"
+                | "no_conversation"
+                | "ambiguous_name"
+                | "ambiguous_sessions"
+                | "manual_session_running"
+        ) {
+            self.undo_handover(name);
         }
+    }
+
+    /// Devir mesajı gitmedi: planlayıcının bekleme izi silinir (yoksa süre dolunca notsuz yeniden açılırdı).
+    fn undo_handover(&mut self, name: &str) {
         let now = (self.clock)();
         let _ = self.w.edit_state(|st| {
             let closing = st
@@ -377,7 +394,12 @@ impl RealEffects {
             return res;
         }
         let reason = s_of(&Value::Object(pz), "reason");
-        let cur = self.projects.get(&pproj).cloned();
+        // tick başındaki kopya bayat olabilir (sahip bu arada not/faz yazmış olabilir): yazmadan hemen önce yeniden oku
+        let fresh = self.w.reader().projects(&self.sid).ok();
+        let cur = match &fresh {
+            Some(m) => m.get(&pproj).cloned(),
+            None => self.projects.get(&pproj).cloned(),
+        };
         let no_work = reason == cops_steward_core::nowork::NO_WORK_REASON;
         let periodic = no_work
             && cur.as_ref().is_some_and(|c| {

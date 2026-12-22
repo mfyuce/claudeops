@@ -405,7 +405,7 @@ fn round(
                             o,
                             &sid,
                             now(),
-                            left,
+                            Some(0), // py: amaç yalnız teslim; makine geneli başlatma bütçesi zamanlı turun
                             args.apply,
                             fx2.as_mut()
                                 .map(|f| f as &mut dyn cops_steward_engine::apply::Effects),
@@ -421,7 +421,11 @@ fn round(
             let started = serde_json::from_str::<Vec<Value>>(&row.actions)
                 .map(|v| {
                     v.iter()
-                        .filter(|a| a.get("kind").and_then(Value::as_str) == Some("start"))
+                        .filter(|a| {
+                            // `iş yok` yeniden açması da bir başlatmadır
+                            let kind = a.get("kind").and_then(Value::as_str);
+                            matches!(kind, Some("start" | "no_work_reopen"))
+                        })
                         .count()
                 })
                 .unwrap_or(0);

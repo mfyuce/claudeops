@@ -175,7 +175,8 @@ impl<'a> Tick<'a> {
         let urgent = items.iter().any(|it| {
             ((kind_is(it, "routine") || kind_is(it, "ask"))
                 && it.get("id").and_then(Value::as_str).is_some_and(|id| fresh_q.contains(id)))
-                || (kind_is(it, "blocked") && tours_of(&blocked_tours, it) == 0)
+                // 0 = turu denendi, gönderilemedi: acil değil
+                || (kind_is(it, "blocked") && !blocked_tours.contains_key(&id_str(it)))
         });
         if urgent {
             tour_gap = tour_gap.min(60); // YENİ acil madde: tur aralığını beklemeden bir sonraki tick'te
@@ -184,7 +185,9 @@ impl<'a> Tick<'a> {
         let blocked_now: BTreeSet<String> = items.iter().filter(|it| kind_is(it, "blocked")).map(id_str).collect();
         let all_items = items.clone();
         let total_items = items.len();
-        let brain_free = brain.is_some_and(|b| b.running && b.busy == Some(false));
+        // kutuda bekleyen beyne tur gidemez: maddeler sayılmaz
+        let brain_free =
+            brain.is_some_and(|b| b.running && b.busy == Some(false) && b.waiting_for.is_empty() && !b.question_open);
         if !items.is_empty() && (now - last_tour) >= tour_gap as f64 && brain_free {
             items = cut_tour_items(&items, &cfg.ask_gate);
             mark_ask_seen(&mut self.st, &items, now)?;

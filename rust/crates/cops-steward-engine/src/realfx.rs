@@ -461,9 +461,10 @@ impl Effects for RealEffects {
             .map(|i| i.id)
             .unwrap_or_default()
     }
-    fn set_phase(&mut self, project: &str, phase: &str) {
+    fn set_phase(&mut self, project: &str, phase: &str) -> Result<(), String> {
         let now = (self.clock)();
-        if let Err(e) = self.w.set_phase(project, phase, now) {
+        let res = self.w.set_phase(project, phase, now);
+        if let Err(e) = &res {
             self.w.log(
                 "set_phase_failed",
                 vec![
@@ -473,6 +474,7 @@ impl Effects for RealEffects {
                 now,
             );
         }
+        res
     }
     fn local_tmux_session(&mut self, name: &str) -> bool {
         match self.local.as_mut() {

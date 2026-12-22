@@ -1899,6 +1899,21 @@ for last, sent, busy in itertools.product(["özet\nSTEWARD-DONE\nREADY FOR HANDO
     a = {"views": [V("alfa", True, tmux=True, busy=busy, last_assistant=last, last_activity=NOW - 600, started_at=NOW - 90000)], "projects": {"alfa": P("alfa", phase="planned")},
          "state": {"ho_pending": {"alfa": sent}} if sent else {}, "cfg": C(enabled=True, auto_start=False), "now": NOW, "questions": [], "ideas": [], "world": None}
     add("plan_tick", a)
+# ── 22 Ara incelemesi Parça 2: `ho_unsure` (P2-01), kapsamı genişleyen kapatma (P2-05), kutudaki beyin + sayaç 0 (P2-10) ──
+for sent, last, reasked, busy, closing in itertools.product((NOW - 60, NOW - 90000, 0.0), ("", "READY FOR HANDOVER"), ({}, {"alfa": NOW - 5}), (False, True), ({}, {"alfa": "alfa"})):
+    st = {"ho_pending": {"alfa": sent}, "ho_unsure": {"alfa": NOW - 70, "gone": 1.0}, "ho_reasked": reasked, "ho_close": closing}
+    a = {"views": [V("alfa", True, tmux=True, busy=busy, last_assistant=last, last_activity=NOW - 600, started_at=NOW - 90000)], "projects": {"alfa": P("alfa", phase="planned")},
+         "state": st, "cfg": C(enabled=True, auto_start=False), "now": NOW, "questions": [], "ideas": [], "world": None}
+    add("plan_tick", a)
+add("plan_tick", {"views": [], "projects": {}, "state": {"ho_unsure": {"x": 1.0}}, "cfg": C(enabled=True), "now": NOW, "questions": [], "ideas": [], "world": None})
+for kw, tours, ago in itertools.product((dict(), dict(waiting_for="izin"), dict(question_open=True)), ({}, {"q1": 0}, {"q1": 1}, {"q1": 2}), (30, 61, 90000)):
+    q = Q("q1", "", "?", status="answered", answer="a", answered_at=NOW - 50, source="brain")
+    add("plan_tick", {"views": [V("degnekci", True, tmux=True, busy=False, last_activity=NOW - 600, started_at=NOW - 90000, **kw)], "projects": {},
+                      "state": {"blocked_tours": tours, "last_tour": NOW - ago}, "cfg": C(enabled=True), "now": NOW, "questions": [q], "ideas": [], "world": None})
+for stage, only in itertools.product(("wait", "ho", "closed", "busy_left"), ([], ["a", "b"])):
+    add("plan_shutdown", {"views": [V("a", True, busy=False, last_activity=1.0), V("b", True, busy=False, last_activity=1.0)], "projects": {"a": P("a"), "b": P("b")},
+                          "sd": dict({"started": NOW - 60, "items": {"a": {"stage": stage, "at": NOW - 30}}}, **({"only": only} if only else {})),
+                          "cfg": C(), "now": NOW, "world": None, "blockers": None})
 sw.load_questions = REAL_LOAD_QUESTIONS
 sw.save_questions([])
 for i in range(14):

@@ -146,7 +146,7 @@ add("hosthealth_consts", {}, {k: (list(getattr(ws, k)) if isinstance(getattr(ws,
     "READY_REMOTE_TIMEOUT_SECONDS", "REMOTE_DESTRUCTIVE_KINDS", "MAX_DESTRUCTIVE_PER_HOST", "REMOTE_STOP_TIMEOUT_SECONDS",
     "REMOTE_INPUT_TIMEOUT_SECONDS", "REMOTE_HANDOVER_TIMEOUT_SECONDS", "REMOTE_START_TIMEOUT_SECONDS", "REMOTE_READY_UNKNOWN_POLLS",
     "REMOTE_READY_POLL_SECONDS", "REMOTE_BORN_TOLERANCE_SECONDS", "REMOTE_BACKOFF_TICKS", "REMOTE_BACKOFF_SECONDS",
-    "REMOTE_DENIED_DEDUP_SECONDS", "REMOTE_PROBES_PER_TICK", "DISK_WARN_PCT"]})
+    "REMOTE_DENIED_DEDUP_SECONDS", "REMOTE_PROBES_PER_TICK", "DISK_WARN_PCT", "DISK_REARM_PCT"]})
 STATS["consts"] += 1
 
 # ═════════════════ _host_fresh ═════════════════
@@ -569,6 +569,9 @@ disk_chain({"day": DAY1, "notified": True}, None, [dop(DAY2, 99 * GB)])
 disk_chain(INIT0, None, [dop(DAY1, 0, total=0, free=0), dop(DAY1, 5, total=0, free=0)])
 disk_chain(INIT0, 0.0, [dop(DAY1, 0, total=0, free=0), dop(DAY1, 0, total=0, free=0)])
 disk_chain(INIT0, 50.0, [dop(DAY1, 50 * GB), dop(DAY1, 49 * GB)])
+# root'a ayrılmış bloklar (`used + free < total`) ve eşik çevresinde salınım (P2-07)
+disk_chain(INIT0, None, [dop(DAY1, 91 * GB, free=4 * GB), dop(DAY1, 90 * GB, free=5 * GB)])
+disk_chain(INIT0, None, [dop(DAY1, 96 * GB), dop(DAY1, 94 * GB), dop(DAY1, 96 * GB), dop(DAY1, 93 * GB), dop(DAY1, 96 * GB), dop(DAY1, 93 * GB - 1), dop(DAY1, 96 * GB)])
 disk_chain(INIT0, 100.0, [dop(DAY1, 100 * GB, free=0), dop(DAY2, 100 * GB, free=0)])
 disk_chain(INIT0, None, [dop(DAY1, 99 * GB, top=[[3 * GB, "/a/big"], [GB // 2, "/b"], [GB // 20, "ü/ç"], [0, "/z"]], path="/data")])
 disk_chain(INIT0, None, [dop(DAY1, 99 * GB, top="raise", path="/ü")])

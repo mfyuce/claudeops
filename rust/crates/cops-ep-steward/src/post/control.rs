@@ -206,17 +206,50 @@ impl Cx<'_> {
             _ => None,
         };
         let only = only_list(data.get("only"))?;
-        self.shutdown_start(modes, &only)
+        let res = self.shutdown_start(modes, &only)?;
+        let ok = matches!(&res, Json::Object(m) if m.get("ok").is_some_and(Json::truthy));
+        if ok && only.is_empty() {
+            self.mark_human_off();
+        }
+        Some(res)
+    }
+
+    /// `_mark_human_off(sid)`: insan değnekçiyi KAPALI istedi; kota bekçisi o kimliği kendiliğinden açmaz. Hata yutulur
+    /// (Python da yalnız `diag_log` yazar).
+    pub(super) fn mark_human_off(&self) {
+        let Some(_l) = Self::lock_of(&self.root) else {
+            return;
+        };
+        let path = self.file("state.json");
+        if let Some(mut st) = self.load_map(&path) {
+            st.insert("human_off".into(), Json::Float(self.clock.now));
+            let _ = self.save(&path, &Json::Object(st));
+        }
+    }
+
+    /// Süren kapatma yeni isteği karşılıyor mu: tam kapatma sürüyor ya da istenen `only` zaten kapsamda.
+    fn shutdown_covers(cur: &Map, only: &[String]) -> bool {
+        match cur.get("only") {
+            Some(Json::Array(have)) if !have.is_empty() => {
+                !only.is_empty()
+                    && only
+                        .iter()
+                        .all(|n| have.iter().any(|h| h.as_str() == Some(n.as_str())))
+            }
+            _ => true,
+        }
     }
 
     /// `shutdown_start(sid, modes=, only=)` (`stop_loop=True`). Python'daki sıra: kilit altında durum yazımı, kilit DIŞINDA
-    /// `upsert_project(paused)`, ayar `enabled=off`, günlük. Burada kilit dışı adımların Python'u istisnaya (500) düşürecek
+    /// `upsert_project(paused)`, ayar `enabled=off`, günlük. Süren KISMİ kapatmada yeni istek yutulmaz: tam istek onu tama
+    /// yükseltir (süren adımlar korunur), yeni `only` listesi eklenir. Burada kilit dışı adımların Python'u istisnaya (500) düşürecek
     /// kolları yazımdan ÖNCE `Mode::Dry` ve `writable` ile elenir (`None`).
     fn shutdown_start(&self, modes: Option<&Map>, only: &[String]) -> Option<Json> {
         let state_path = self.file("state.json");
         let stop_loop = only.is_empty();
         // yazımdan önce: kilit dışı adımlar (upsert/ayar) Python'da başarısız olacaksa Python'a
-        if !Self::shutdown_running(&self.load_map(&state_path)?)? && !only.is_empty() {
+        if !only.is_empty() {
+            Self::shutdown_running(&self.load_map(&state_path)?)?; // bozuk `shutdown`: Python'a
             let projs = self.projects_norm()?;
             if only.iter().all(|n| projs.contains_key(n)) {
                 for n in only {
@@ -233,17 +266,37 @@ impl Cx<'_> {
         {
             let _l = Self::lock_of(&self.root)?;
             let mut st = self.load_map(&state_path)?;
-            if Self::shutdown_running(&st)? {
-                let sd = st.get("shutdown").cloned()?;
+            let cur: Option<Map> = if Self::shutdown_running(&st)? {
+                match st.get("shutdown") {
+                    Some(Json::Object(m)) => Some(m.clone()),
+                    _ => None,
+                }
+            } else {
+                None
+            };
+            if let Some(m) = cur.as_ref().filter(|m| Self::shutdown_covers(m, only)) {
+                let enabled = || {
+                    let cfg = store::settings(self.docs)?.steward_config(&self.sid).ok()?;
+                    Some(cfg.get("enabled").is_some_and(Json::truthy))
+                };
+                // kapanırken `steward up` denmiş: yeni tam istek yutulmasın
+                if stop_loop && enabled()? {
+                    setwrite::save(self.docs, &enabled_patch(&self.sid, false))?;
+                }
                 return Some(store::object([
                     ("ok", Json::Bool(true)),
                     ("already", Json::Bool(true)),
-                    ("shutdown", sd),
+                    ("shutdown", Json::Object(m.clone())),
                 ]));
             }
-            let mut sd = Map::new();
-            sd.insert("started".into(), Json::Float(self.clock.now));
-            sd.insert("items".into(), Json::Object(Map::new()));
+            let widening = cur.is_some();
+            let mut sd = cur.unwrap_or_else(|| {
+                let mut m = Map::new();
+                m.insert("started".into(), Json::Float(self.clock.now));
+                m.insert("items".into(), Json::Object(Map::new()));
+                m
+            });
+            sd.shift_remove("init"); // yeni kapsamın oturumları da listeye girsin
             let keep: Map = modes
                 .map(|m| {
                     m.iter()
@@ -253,7 +306,12 @@ impl Cx<'_> {
                 })
                 .unwrap_or_default();
             if !keep.is_empty() {
-                sd.insert("modes".into(), Json::Object(keep));
+                let mut m = match sd.get("modes") {
+                    Some(Json::Object(m)) => m.clone(),
+                    _ => Map::new(),
+                };
+                m.extend(keep);
+                sd.insert("modes".into(), Json::Object(m));
             }
             if !only.is_empty() {
                 let projs = self.projects_norm()?;
@@ -268,11 +326,13 @@ impl Cx<'_> {
                         bad.join(", ")
                     )));
                 }
-                let mut sorted: Vec<&String> = only.iter().collect();
-                sorted.sort();
+                let mut all: std::collections::BTreeSet<String> = only.iter().cloned().collect();
+                if let Some(Json::Array(have)) = sd.get("only") {
+                    all.extend(have.iter().filter_map(Json::as_str).map(str::to_string));
+                }
                 sd.insert(
                     "only".into(),
-                    Json::Array(sorted.into_iter().map(|n| s(n)).collect()),
+                    Json::Array(all.iter().map(|n| s(n)).collect()),
                 );
                 let mut prev = Map::new();
                 for n in only {
@@ -284,9 +344,32 @@ impl Cx<'_> {
                         .unwrap_or(Json::Null);
                     prev.insert(n.clone(), phase);
                 }
+                if let Some(Json::Object(old)) = sd.get("prev_phase") {
+                    prev.extend(old.clone()); // ilk kapatmanın kaydettiği faz korunur
+                }
                 sd.insert("prev_phase".into(), Json::Object(prev));
+            } else if widening {
+                sd.shift_remove("only");
+                sd.shift_remove("prev_phase");
+                if let Some(Json::Object(items)) = sd.get_mut("items") {
+                    items.retain(|_, i| {
+                        let stage = i.as_object().and_then(|m| m.get("stage"));
+                        !matches!(
+                            stage.and_then(Json::as_str),
+                            Some("busy_left" | "ho_timeout")
+                        )
+                    });
+                }
+            }
+            if widening {
+                // bekleme üst sınırı yeni istekten işler (yeni oturumlar hemen `busy_left` olmasın)
+                sd.insert("started".into(), Json::Float(self.clock.now));
             }
             st.insert("shutdown".into(), Json::Object(sd));
+            if stop_loop {
+                // ayar durumdan ÖNCE: araya giren `shutdown_tick` açık görünen kimlikte yeni kapatmayı iptal etmesin
+                setwrite::save(self.docs, &enabled_patch(&self.sid, false))?;
+            }
             self.save(&state_path, &Json::Object(st))?;
         }
         for n in only {
@@ -294,9 +377,6 @@ impl Cx<'_> {
             if self.upsert(n, &f, &NoSetPorts, Mode::Real).is_err() {
                 return None; // yazım denetiminden sonra çıkan yarış: Python istisna verirdi
             }
-        }
-        if stop_loop {
-            setwrite::save(self.docs, &enabled_patch(&self.sid, false))?;
         }
         self.log(&self.root, "shutdown_start", vec![]);
         Some(store::object([

@@ -5,6 +5,24 @@
 use cops_state::{Json, Map, StateDir, StateDocs};
 use cops_steward_core::pyc;
 
+pub(crate) fn mark_human_off(docs: &StateDocs, sid: &str, now: f64) {
+    let root = cops_ep_steward::store::root(docs, sid);
+    let _ = std::fs::create_dir_all(&root);
+    let wait = std::time::Duration::from_secs(10);
+    let Ok(_lock) = cops_state::fsutil::FileLock::exclusive_within(&root.join(".lock"), wait)
+    else {
+        return;
+    };
+    let path = root.join("state.json");
+    let mut st = match cops_ep_steward::store::load(docs, &path) {
+        Some(Some(Json::Object(m))) => m,
+        Some(None) => Map::new(),
+        _ => return, // bozuk belge: Python gibi ezilmez
+    };
+    st.insert("human_off".into(), Json::Float(now));
+    let _ = docs.write(&docs.name_for(&path), &path, &Json::Object(st), Some(0o600));
+}
+
 /// `on`: true. `None` = Python'a.
 pub fn run(claudeops_dir: &str, sid: &str, on: bool, now: f64) -> Option<(String, i32)> {
     let docs = StateDocs::new(StateDir::at(claudeops_dir));
@@ -29,6 +47,10 @@ pub fn run(claudeops_dir: &str, sid: &str, on: bool, now: f64) -> Option<(String
     ) {
         cops_ep_settings::merge::Outcome::Reply(_) => {}
         cops_ep_settings::merge::Outcome::Pass => return None,
+    }
+    if !on {
+        // py `_mark_human_off`: kota bekçisi insanın kapattığı kimliği kendiliğinden açmaz (best-effort)
+        mark_human_off(&docs, sid, now);
     }
     // `_audit_cli`: caller/cwd/ppid (best-effort)
     if let Ok(cwd) = std::env::current_dir() {

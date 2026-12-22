@@ -226,8 +226,9 @@ pub fn brain_start(
                 m.insert("mcp_retried".into(), Value::Bool(true));
             }
             return Ok(r);
+        } else {
+            p.notify(&format!("[{}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.", cfg.sid));
         }
-        p.notify(&format!("[{}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.", cfg.sid));
     }
     Ok(json!({"ok": true, "started": true, "name": cfg.brain_name, "kind": kind, "ready": ready}))
 }

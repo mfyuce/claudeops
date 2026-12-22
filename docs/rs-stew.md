@@ -1990,170 +1990,170 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `plan_tick._managed` (steward.py:4806) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
 | `plan_tick._threshold_handover` (steward.py:4821) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
 | `plan_tick._halted_phase` (steward.py:4840) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._close_done` (steward.py:4976) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._quiet_idle` (steward.py:4994) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._active_busy` (steward.py:5154) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `plan_tick._slots` (steward.py:5160) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
-| `_API_ERR_RE` (steward.py:5516) | `consts_gen::P_API_ERR_RE` | generated::generated_files_are_current | tamam |
-| `_API_RETRY_HEAD_RE` (steward.py:5517) | `consts_gen::P_API_RETRY_HEAD_RE` | generated::generated_files_are_current | tamam |
-| `_API_RETRY_WORD_RE` (steward.py:5522) | `consts_gen::P_API_RETRY_WORD_RE` | generated::generated_files_are_current | tamam |
-| `API_NUDGE_TEXT` (steward.py:5526) | `consts_gen::API_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
-| `API_NUDGE_DELAYS` (steward.py:5527) | `consts_gen::API_NUDGE_DELAYS` | generated::generated_files_are_current | tamam |
-| `API_NUDGE_MAX` (steward.py:5528) | `consts_gen::API_NUDGE_MAX` | generated::generated_files_are_current | tamam |
-| `API_GIVEUP_AFTER` (steward.py:5529) | `consts_gen::API_GIVEUP_AFTER` | generated::generated_files_are_current | tamam |
-| `API_QUIET_SECONDS` (steward.py:5530) | `consts_gen::API_QUIET_SECONDS` | generated::generated_files_are_current | tamam |
-| `API_OUTAGE_MIN` (steward.py:5531) | `consts_gen::API_OUTAGE_MIN` | generated::generated_files_are_current | tamam |
-| `API_OUTAGE_PROBE_SECONDS` (steward.py:5532) | `consts_gen::API_OUTAGE_PROBE_SECONDS` | generated::generated_files_are_current | tamam |
-| `API_WAKE_GROUP` (steward.py:5533) | `consts_gen::API_WAKE_GROUP` | generated::generated_files_are_current | tamam |
-| `api_error_kind` (steward.py:5536) | `recovery::api_error_kind` | recovery::api_error_kind_vectors | tamam |
-| `LOOP_MAX` (steward.py:5550) | `consts_gen::LOOP_MAX` | generated::generated_files_are_current | tamam |
-| `LOOP_PAUSE_SECONDS` (steward.py:5551) | `consts_gen::LOOP_PAUSE_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_PAUSE_TOUR_SECONDS` (steward.py:5552) | `consts_gen::LOOP_PAUSE_TOUR_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_PAUSE_DELIVER_SECONDS` (steward.py:5553) | `consts_gen::LOOP_PAUSE_DELIVER_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_FORGET_SECONDS` (steward.py:5554) | `consts_gen::LOOP_FORGET_SECONDS` | generated::generated_files_are_current | tamam |
-| `LOOP_KINDS` (steward.py:5555) | `consts_gen::LOOP_KINDS` | generated::generated_files_are_current | tamam |
-| `_loop_sig` (steward.py:5558) | `recovery::loop_sig` | recovery::p_loop_sig | tamam |
-| `loop_guard` (steward.py:5567) | `recovery::loop_guard` | recovery::loop_guard_vectors | tamam |
-| `VERIFY_KINDS` (steward.py:5622) | `consts_gen::VERIFY_KINDS` | generated::generated_files_are_current | tamam |
-| `VERIFY_WINDOW_SECONDS` (steward.py:5623) | `consts_gen::VERIFY_WINDOW_SECONDS` | generated::generated_files_are_current | tamam |
-| `VERIFY_MAX_PENDING` (steward.py:5624) | `consts_gen::VERIFY_MAX_PENDING` | generated::generated_files_are_current | tamam |
-| `_outcome_views` (steward.py:5629) | `recovery::outcome_views` | recovery::p_outcome_views | tamam |
-| `_DATED_TAIL_RE` (steward.py:5636) | `consts_gen::P_DATED_TAIL_RE` | generated::generated_files_are_current | tamam |
-| `_outcome_project` (steward.py:5639) | `recovery::outcome_project` | recovery::p_outcome_project | tamam |
-| `outcome_baseline` (steward.py:5648) | `recovery::outcome_baseline` | recovery::outcome_baseline_vectors | tamam |
-| `_via` (steward.py:5660) | `recovery::via` | recovery::p_via | tamam |
-| `check_outcomes` (steward.py:5664) | `recovery::check_outcomes` | recovery::check_outcomes_vectors | tamam |
-| `loop_paused` (steward.py:5695) | `recovery::loop_paused` | recovery::loop_paused_vectors | tamam |
-| `api_error_brief` (steward.py:5705) | `recovery::api_error_brief` | recovery::api_error_brief_vectors | tamam |
-| `plan_api_recovery` (steward.py:5715) | `recovery::plan_api_recovery` | recovery::plan_api_recovery_vectors | tamam |
-| `plan_api_recovery._nudge` (steward.py:5741) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
-| `plan_api_recovery._due_single` (steward.py:5747) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
-| `plan_api_recovery._giveup` (steward.py:5755) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
-| `_observe_cluster` (steward.py:5807) | `recovery::observe_cluster` | recovery::p_observe_cluster | tamam |
-| `_AJ_CHILD_RE` (steward.py:5819) | `consts_gen::P_AJ_CHILD_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_NOTE_RE` (steward.py:5820) | `consts_gen::P_NEXT_NOTE_RE` | generated::generated_files_are_current | tamam |
-| `_NO_WORK_VALUES` (steward.py:5821) | `consts_gen::P_NO_WORK_VALUES` | generated::generated_files_are_current | tamam |
-| `_NEXT_DONE_VALUE_RE` (steward.py:5824) | `consts_gen::P_NEXT_DONE_VALUE_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_DONE_THEN_RE` (steward.py:5827) | `consts_gen::P_NEXT_DONE_THEN_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_IDLE_REST_RE` (steward.py:5831) | `consts_gen::P_NEXT_IDLE_REST_RE` | generated::generated_files_are_current | tamam |
-| `_is_no_work_value` (steward.py:5834) | `markers::is_no_work` | markers::done_then_work_is_work, markers::p_is_no_work_value | tamam |
-| `marker_next_work` (steward.py:5847) | `markers::marker_next_work` | tour::marker_next_work_vectors | tamam |
-| `_AWAIT_DONE_RE` (steward.py:5859) | `consts_gen::P_AWAIT_DONE_RE` | generated::generated_files_are_current | tamam |
-| `_PAREN_RE` (steward.py:5860) | `consts_gen::P_PAREN_RE` | generated::generated_files_are_current | tamam |
-| `AWAITED_MARKER_NAMES` (steward.py:5861) | `consts_gen::AWAITED_MARKER_NAMES` | generated::generated_files_are_current | tamam |
-| `AWAITED_MARKER_MAX_PATHS` (steward.py:5862) | `consts_gen::AWAITED_MARKER_MAX_PATHS` | generated::generated_files_are_current | tamam |
-| `AWAITED_MARKER_MAX_CHARS` (steward.py:5863) | `consts_gen::AWAITED_MARKER_MAX_CHARS` | generated::generated_files_are_current | tamam |
-| `_is_marker_path` (steward.py:5866) | `markers::is_marker_path` | tour::p_is_marker_path | tamam |
-| `awaited_markers` (steward.py:5877) | `markers::awaited_markers` | tour::awaited_markers_vectors | tamam |
-| `_DONE_TEXT_RE` (steward.py:5894) | `consts_gen::P_DONE_TEXT_RE` | generated::generated_files_are_current | tamam |
-| `_NEGATED_TAIL_RE` (steward.py:5895) | `consts_gen::P_NEGATED_TAIL_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_NONE_LINE_RE` (steward.py:5897) | `consts_gen::P_NEXT_NONE_LINE_RE` | generated::generated_files_are_current | tamam |
-| `CLAUDE_IDLE_NUDGE_TEXT` (steward.py:5898) | `consts_gen::CLAUDE_IDLE_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
-| `next_none_stated` (steward.py:5902) | `idletext::next_none_stated` | idletext::next_none_stated_vectors | tamam |
-| `_NO_WORK_PHRASES` (steward.py:5909) | `consts_gen::P_NO_WORK_PHRASES` | generated::generated_files_are_current | tamam |
-| `_GATE_WAIT_RE` (steward.py:5915) | `consts_gen::P_GATE_WAIT_RE` | generated::generated_files_are_current | tamam |
-| `IDLE_STALE_NOTE_ESCAPE` (steward.py:5921) | `consts_gen::IDLE_STALE_NOTE_ESCAPE` | generated::generated_files_are_current | tamam |
-| `_TODO_HINT_PREFIX` (steward.py:5922) | `consts_gen::P_TODO_HINT_PREFIX` | generated::generated_files_are_current | tamam |
-| `_TURN_FAILED_RE` (steward.py:5927) | `consts_gen::P_TURN_FAILED_RE` | generated::generated_files_are_current | tamam |
-| `_TURN_FAILED_STATUS_RE` (steward.py:5930) | `consts_gen::P_TURN_FAILED_STATUS_RE` | generated::generated_files_are_current | tamam |
-| `_TURN_FAILED_WORD_RE` (steward.py:5931) | `consts_gen::P_TURN_FAILED_WORD_RE` | generated::generated_files_are_current | tamam |
-| `turn_failed` (steward.py:5934) | `idletext::turn_failed` | idletext::turn_failed_vectors | tamam |
-| `waiting_for_gate` (steward.py:5942) | `idletext::waiting_for_gate` | idletext::waiting_for_gate_vectors | tamam |
-| `one_line` (steward.py:5947) | `idletext::one_line` | idletext::one_line_vectors | tamam |
-| `clip_words` (steward.py:5952) | `markers::clip_words` | tour::clip_words_vectors | tamam |
-| `notes_wait` (steward.py:5963) | `idletext::notes_wait` | idletext::notes_wait_vectors | tamam |
-| `ucli_idle_threshold` (steward.py:5968) | `idletext::ucli_idle_threshold` | idletext::ucli_idle_threshold_vectors | tamam |
-| `_COND_RE` (steward.py:5973) | `consts_gen::P_COND_RE` | generated::generated_files_are_current | tamam |
-| `_NEG_ANSWER_RE` (steward.py:5977) | `consts_gen::P_NEG_ANSWER_RE` | generated::generated_files_are_current | tamam |
-| `NEG_ANSWER_MAX_CHARS` (steward.py:5980) | `consts_gen::NEG_ANSWER_MAX_CHARS` | generated::generated_files_are_current | tamam |
-| `_bare_answer` (steward.py:5983) | `idletext::bare_answer` | idletext::p_bare_answer | tamam |
-| `is_negative_answer` (steward.py:5988) | `idletext::is_negative_answer` | idletext::is_negative_answer_vectors | tamam |
-| `_OPEN_LEAD_RE` (steward.py:5995) | `consts_gen::P_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
-| `_OPEN_ANY_RE` (steward.py:5996) | `consts_gen::P_OPEN_ANY_RE` | generated::generated_files_are_current | tamam |
-| `_HOLD_ANY_RE` (steward.py:5997) | `consts_gen::P_HOLD_ANY_RE` | generated::generated_files_are_current | tamam |
-| `_OPT_NUM_RE` (steward.py:5998) | `consts_gen::P_OPT_NUM_RE` | generated::generated_files_are_current | tamam |
-| `_NEG_OPEN` (steward.py:6000) | `consts_gen::P_NEG_OPEN` | generated::generated_files_are_current | tamam |
-| `_NEG_OPEN_RE` (steward.py:6003) | `consts_gen::P_NEG_OPEN_RE` | generated::generated_files_are_current | tamam |
-| `_NEG_OPEN_LEAD_RE` (steward.py:6004) | `consts_gen::P_NEG_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
-| `is_open_answer` (steward.py:6007) | `idletext::is_open_answer` | idletext::is_open_answer_vectors | tamam |
-| `_HELD_ANSWER_PREFIX` (steward.py:6024) | `consts_gen::P_HELD_ANSWER_PREFIX` | generated::generated_files_are_current | tamam |
-| `HELD_ANSWER_SOURCE` (steward.py:6025) | `consts_gen::HELD_ANSWER_SOURCE` | generated::generated_files_are_current | tamam |
-| `_strip_engine_prefix` (steward.py:6028) | `gates::strip_engine_prefix` | gates::p_strip_engine_prefix | tamam |
-| `_held_instruction_item` (steward.py:6041) | `idletext::held_instruction_item` | idletext::p_held_instruction_item | tamam |
-| `CARD_NOTE_MAX_CHARS` (steward.py:6054) | `consts_gen::CARD_NOTE_MAX_CHARS` | generated::generated_files_are_current | tamam |
-| `expired_handover_note` (steward.py:6057) | `idletext::expired_handover_note` | idletext::expired_handover_note_vectors | tamam |
-| `is_conditional_note` (steward.py:6070) | `markers::is_conditional_note` | tour::is_conditional_note_vectors | tamam |
-| `_FABLE_POLISH_RE` (steward.py:6075) | `consts_gen::P_FABLE_POLISH_RE` | generated::generated_files_are_current | tamam |
-| `is_fable_polish` (steward.py:6078) | `idletext::is_fable_polish` | idletext::is_fable_polish_vectors | tamam |
-| `next_work_hint` (steward.py:6083) | `idletext::next_work_hint` | idletext::next_work_hint_vectors | tamam |
-| `_TODO_ITEM_RE` (steward.py:6118) | `consts_gen::P_TODO_ITEM_RE` | generated::generated_files_are_current | tamam |
-| `_NOTE_WORD_RE` (steward.py:6119) | `consts_gen::P_NOTE_WORD_RE` | generated::generated_files_are_current | tamam |
-| `_NOTE_STOPWORDS` (steward.py:6120) | `consts_gen::P_NOTE_STOPWORDS` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_MIN_WORDS` (steward.py:6121) | `consts_gen::STALE_NOTE_MIN_WORDS` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_CLOSED_MIN` (steward.py:6122) | `consts_gen::STALE_NOTE_CLOSED_MIN` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_MARGIN` (steward.py:6123) | `consts_gen::STALE_NOTE_MARGIN` | generated::generated_files_are_current | tamam |
-| `STALE_NOTE_DONE_MIN` (steward.py:6124) | `consts_gen::STALE_NOTE_DONE_MIN` | generated::generated_files_are_current | tamam |
-| `_DONE_BULLET_RE` (steward.py:6125) | `consts_gen::P_DONE_BULLET_RE` | generated::generated_files_are_current | tamam |
-| `_note_words` (steward.py:6128) | `idletext::note_words` | idletext::p_note_words | tamam |
-| `stale_next_note` (steward.py:6132) | `idletext::stale_next_note` | idletext::stale_next_note_vectors | tamam |
-| `without_stale_note` (steward.py:6164) | `idletext::without_stale_note` | idletext::without_stale_note_vectors | tamam |
-| `_OWNER_WAIT_PHRASES` (steward.py:6180) | `consts_gen::P_OWNER_WAIT_PHRASES` | generated::generated_files_are_current | tamam |
-| `_NEXT_LINE_RE` (steward.py:6183) | `consts_gen::P_NEXT_LINE_RE` | generated::generated_files_are_current | tamam |
-| `_NEXT_NONE_RE` (steward.py:6184) | `consts_gen::P_NEXT_NONE_RE` | generated::generated_files_are_current | tamam |
-| `_last_next_line` (steward.py:6187) | `idletext::last_next_line` | idletext::p_last_next_line | tamam |
-| `next_line` (steward.py:6197) | `idletext::next_line` | idletext::next_line_vectors | tamam |
-| `_STATED_NEXT_RE` (steward.py:6208) | `consts_gen::P_STATED_NEXT_RE` | generated::generated_files_are_current | tamam |
-| `stated_next_work` (steward.py:6214) | `idletext::stated_next_work` | idletext::stated_next_work_vectors | tamam |
-| `owner_wait` (steward.py:6233) | `idletext::owner_wait` | idletext::owner_wait_vectors | tamam |
-| `_done_at_line_end` (steward.py:6239) | `idletext::done_at_line_end` | idletext::p_done_at_line_end | tamam |
-| `idle_finish_marker` (steward.py:6245) | `idletext::idle_finish_marker` | idletext::idle_finish_marker_vectors | tamam |
-| `plan_ucli_idle` (steward.py:6276) | `idle::plan_ucli_idle` | idle::plan_ucli_idle_vectors | tamam |
-| `_ASK_MARKERS` (steward.py:6374) | `consts_gen::P_ASK_MARKERS` | generated::generated_files_are_current | tamam |
-| `_forced_open_nudge` (steward.py:6377) | `idle::forced_open_nudge` | idle::p_forced_open_nudge | tamam |
-| `OWNER_CLAIM_MIN_IDLE_SECS` (steward.py:6390) | `consts_gen::OWNER_CLAIM_MIN_IDLE_SECS` | generated::generated_files_are_current | tamam |
-| `OWNER_CLAIM_NUDGE_TEXT` (steward.py:6391) | `consts_gen::OWNER_CLAIM_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
-| `NUDGE_WAIT_HOLD_SECONDS` (steward.py:6396) | `consts_gen::NUDGE_WAIT_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
-| `NUDGE_SKIP_HOLD_SECONDS` (steward.py:6397) | `consts_gen::NUDGE_SKIP_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
-| `_NEXT_ETA_RE` (steward.py:6398) | `consts_gen::P_NEXT_ETA_RE` | generated::generated_files_are_current | tamam |
-| `_NOTE_NO_NUDGE_RE` (steward.py:6399) | `consts_gen::P_NOTE_NO_NUDGE_RE` | generated::generated_files_are_current | tamam |
-| `idle_hold_reason` (steward.py:6402) | `idle::idle_hold_reason` | idle::idle_hold_reason_vectors | tamam |
-| `plan_claude_idle` (steward.py:6415) | `idle::plan_claude_idle` | idle::plan_claude_idle_vectors | tamam |
-| `_WHY_TR` (steward.py:6588) | `consts_gen::P_WHY_TR` | generated::generated_files_are_current | tamam |
-| `_WHY_EN` (steward.py:6609) | `consts_gen::P_WHY_EN` | generated::generated_files_are_current | tamam |
-| `_START_BLOCK_TR` (steward.py:6629) | `consts_gen::P_START_BLOCK_TR` | generated::generated_files_are_current | tamam |
-| `_why` (steward.py:6634) | `explain::why` | explain::p_why | tamam |
-| `explain_idle` (steward.py:6640) | `explain::explain_idle` | explain::explain_idle_vectors | tamam |
-| `explain_idle.why` (steward.py:6714) | `explain::explain_idle (içinde)` | explain::explain_idle_vectors | tamam |
-| `explain_idle_all` (steward.py:6777) | `explain::explain_idle_all` | explain::explain_idle_all_vectors | tamam |
-| `observe_filter` (steward.py:6804) | `observe::observe_filter` | observe::observe_filter_vectors | tamam |
-| `daily_path` (steward.py:6855) | `report::daily_path` | report::daily_path_vectors | tamam |
-| `log_entries_for_date` (steward.py:6859) | `report::log_entries_for_date` | iocore::log_entries_for_date_io_cases | tamam |
-| `DRY_KIPS` (steward.py:6882) | `consts_gen::DRY_KIPS` | generated::generated_files_are_current | tamam |
-| `DRY_REPORT_HOURS` (steward.py:6884) | `consts_gen::DRY_REPORT_HOURS` | generated::generated_files_are_current | tamam |
-| `_count_or_zero` (steward.py:6887) | `report::count_or_zero` | report::p_count_or_zero | tamam |
-| `dry_report` (steward.py:6895) | `report::dry_report` | iocore::dry_report_io_cases | tamam |
-| `dry_report_text` (steward.py:6929) | `report::dry_report_text` | report::dry_report_text_vectors | tamam |
-| `dry_ask_due` (steward.py:6941) | `report::dry_ask_due` | report::dry_ask_due_vectors | tamam |
-| `summary_due` (steward.py:6952) | `report::summary_due` | report::summary_due_vectors | tamam |
-| `missed_summary_dates` (steward.py:6959) | `report::missed_summary_dates` | iocore::missed_summary_dates_io_cases | tamam |
-| `_NO_LOG_DAYS` (steward.py:6983) | - | - | kapsam dışı: yol ya da çalışma zamanı nesnesi (dosya yolu, kilit, bellek içi önbellek): rs/state + T10 |
-| `_SUMMARY_TXT` (steward.py:6986) | `consts_gen::P_SUMMARY_TXT` | generated::generated_files_are_current | tamam |
-| `_names` (steward.py:7010) | `report::names_line` | report::p_names | tamam |
-| `_kind_counts` (steward.py:7015) | `report::kind_counts` | report::p_kind_counts | tamam |
-| `_ask_gate_lines` (steward.py:7020) | `report::ask_gate_lines` | report::p_ask_gate_lines | tamam |
-| `daily_summary` (steward.py:7039) | `report::daily_summary` | report::daily_summary_vectors | tamam |
-| `summary_text` (steward.py:7124) | `report::summary_text` | iocore::summary_text_io_cases | tamam |
-| `write_daily` (steward.py:7142) | - | - | kapsam dışı: G/Ç (olay günlüğü, rapor dosyaları): T10 uygulama katmanı |
-| `summarize_projects` (steward.py:7149) | `report::summarize_projects` | report::summarize_projects_vectors | tamam |
+| `plan_tick._close_done` (steward.py:4979) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._quiet_idle` (steward.py:4997) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._active_busy` (steward.py:5157) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `plan_tick._slots` (steward.py:5163) | `tick::plan_tick (içinde)` | tick::bad_state_types_are_errors, tick::golden_default_world, tick::golden_default_world_built_index | tamam |
+| `_API_ERR_RE` (steward.py:5526) | `consts_gen::P_API_ERR_RE` | generated::generated_files_are_current | tamam |
+| `_API_RETRY_HEAD_RE` (steward.py:5527) | `consts_gen::P_API_RETRY_HEAD_RE` | generated::generated_files_are_current | tamam |
+| `_API_RETRY_WORD_RE` (steward.py:5532) | `consts_gen::P_API_RETRY_WORD_RE` | generated::generated_files_are_current | tamam |
+| `API_NUDGE_TEXT` (steward.py:5536) | `consts_gen::API_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
+| `API_NUDGE_DELAYS` (steward.py:5537) | `consts_gen::API_NUDGE_DELAYS` | generated::generated_files_are_current | tamam |
+| `API_NUDGE_MAX` (steward.py:5538) | `consts_gen::API_NUDGE_MAX` | generated::generated_files_are_current | tamam |
+| `API_GIVEUP_AFTER` (steward.py:5539) | `consts_gen::API_GIVEUP_AFTER` | generated::generated_files_are_current | tamam |
+| `API_QUIET_SECONDS` (steward.py:5540) | `consts_gen::API_QUIET_SECONDS` | generated::generated_files_are_current | tamam |
+| `API_OUTAGE_MIN` (steward.py:5541) | `consts_gen::API_OUTAGE_MIN` | generated::generated_files_are_current | tamam |
+| `API_OUTAGE_PROBE_SECONDS` (steward.py:5542) | `consts_gen::API_OUTAGE_PROBE_SECONDS` | generated::generated_files_are_current | tamam |
+| `API_WAKE_GROUP` (steward.py:5543) | `consts_gen::API_WAKE_GROUP` | generated::generated_files_are_current | tamam |
+| `api_error_kind` (steward.py:5546) | `recovery::api_error_kind` | recovery::api_error_kind_vectors | tamam |
+| `LOOP_MAX` (steward.py:5560) | `consts_gen::LOOP_MAX` | generated::generated_files_are_current | tamam |
+| `LOOP_PAUSE_SECONDS` (steward.py:5561) | `consts_gen::LOOP_PAUSE_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_PAUSE_TOUR_SECONDS` (steward.py:5562) | `consts_gen::LOOP_PAUSE_TOUR_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_PAUSE_DELIVER_SECONDS` (steward.py:5563) | `consts_gen::LOOP_PAUSE_DELIVER_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_FORGET_SECONDS` (steward.py:5564) | `consts_gen::LOOP_FORGET_SECONDS` | generated::generated_files_are_current | tamam |
+| `LOOP_KINDS` (steward.py:5565) | `consts_gen::LOOP_KINDS` | generated::generated_files_are_current | tamam |
+| `_loop_sig` (steward.py:5568) | `recovery::loop_sig` | recovery::p_loop_sig | tamam |
+| `loop_guard` (steward.py:5577) | `recovery::loop_guard` | recovery::loop_guard_vectors | tamam |
+| `VERIFY_KINDS` (steward.py:5632) | `consts_gen::VERIFY_KINDS` | generated::generated_files_are_current | tamam |
+| `VERIFY_WINDOW_SECONDS` (steward.py:5633) | `consts_gen::VERIFY_WINDOW_SECONDS` | generated::generated_files_are_current | tamam |
+| `VERIFY_MAX_PENDING` (steward.py:5634) | `consts_gen::VERIFY_MAX_PENDING` | generated::generated_files_are_current | tamam |
+| `_outcome_views` (steward.py:5639) | `recovery::outcome_views` | recovery::p_outcome_views | tamam |
+| `_DATED_TAIL_RE` (steward.py:5646) | `consts_gen::P_DATED_TAIL_RE` | generated::generated_files_are_current | tamam |
+| `_outcome_project` (steward.py:5649) | `recovery::outcome_project` | recovery::p_outcome_project | tamam |
+| `outcome_baseline` (steward.py:5658) | `recovery::outcome_baseline` | recovery::outcome_baseline_vectors | tamam |
+| `_via` (steward.py:5670) | `recovery::via` | recovery::p_via | tamam |
+| `check_outcomes` (steward.py:5674) | `recovery::check_outcomes` | recovery::check_outcomes_vectors | tamam |
+| `loop_paused` (steward.py:5705) | `recovery::loop_paused` | recovery::loop_paused_vectors | tamam |
+| `api_error_brief` (steward.py:5715) | `recovery::api_error_brief` | recovery::api_error_brief_vectors | tamam |
+| `plan_api_recovery` (steward.py:5725) | `recovery::plan_api_recovery` | recovery::plan_api_recovery_vectors | tamam |
+| `plan_api_recovery._nudge` (steward.py:5751) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
+| `plan_api_recovery._due_single` (steward.py:5757) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
+| `plan_api_recovery._giveup` (steward.py:5765) | `recovery::plan_api_recovery (içinde)` | recovery::plan_api_recovery_vectors | tamam |
+| `_observe_cluster` (steward.py:5817) | `recovery::observe_cluster` | recovery::p_observe_cluster | tamam |
+| `_AJ_CHILD_RE` (steward.py:5829) | `consts_gen::P_AJ_CHILD_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_NOTE_RE` (steward.py:5830) | `consts_gen::P_NEXT_NOTE_RE` | generated::generated_files_are_current | tamam |
+| `_NO_WORK_VALUES` (steward.py:5831) | `consts_gen::P_NO_WORK_VALUES` | generated::generated_files_are_current | tamam |
+| `_NEXT_DONE_VALUE_RE` (steward.py:5834) | `consts_gen::P_NEXT_DONE_VALUE_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_DONE_THEN_RE` (steward.py:5837) | `consts_gen::P_NEXT_DONE_THEN_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_IDLE_REST_RE` (steward.py:5841) | `consts_gen::P_NEXT_IDLE_REST_RE` | generated::generated_files_are_current | tamam |
+| `_is_no_work_value` (steward.py:5844) | `markers::is_no_work` | markers::done_then_work_is_work, markers::p_is_no_work_value | tamam |
+| `marker_next_work` (steward.py:5857) | `markers::marker_next_work` | tour::marker_next_work_vectors | tamam |
+| `_AWAIT_DONE_RE` (steward.py:5869) | `consts_gen::P_AWAIT_DONE_RE` | generated::generated_files_are_current | tamam |
+| `_PAREN_RE` (steward.py:5870) | `consts_gen::P_PAREN_RE` | generated::generated_files_are_current | tamam |
+| `AWAITED_MARKER_NAMES` (steward.py:5871) | `consts_gen::AWAITED_MARKER_NAMES` | generated::generated_files_are_current | tamam |
+| `AWAITED_MARKER_MAX_PATHS` (steward.py:5872) | `consts_gen::AWAITED_MARKER_MAX_PATHS` | generated::generated_files_are_current | tamam |
+| `AWAITED_MARKER_MAX_CHARS` (steward.py:5873) | `consts_gen::AWAITED_MARKER_MAX_CHARS` | generated::generated_files_are_current | tamam |
+| `_is_marker_path` (steward.py:5876) | `markers::is_marker_path` | tour::p_is_marker_path | tamam |
+| `awaited_markers` (steward.py:5887) | `markers::awaited_markers` | tour::awaited_markers_vectors | tamam |
+| `_DONE_TEXT_RE` (steward.py:5904) | `consts_gen::P_DONE_TEXT_RE` | generated::generated_files_are_current | tamam |
+| `_NEGATED_TAIL_RE` (steward.py:5905) | `consts_gen::P_NEGATED_TAIL_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_NONE_LINE_RE` (steward.py:5907) | `consts_gen::P_NEXT_NONE_LINE_RE` | generated::generated_files_are_current | tamam |
+| `CLAUDE_IDLE_NUDGE_TEXT` (steward.py:5908) | `consts_gen::CLAUDE_IDLE_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
+| `next_none_stated` (steward.py:5912) | `idletext::next_none_stated` | idletext::next_none_stated_vectors | tamam |
+| `_NO_WORK_PHRASES` (steward.py:5919) | `consts_gen::P_NO_WORK_PHRASES` | generated::generated_files_are_current | tamam |
+| `_GATE_WAIT_RE` (steward.py:5925) | `consts_gen::P_GATE_WAIT_RE` | generated::generated_files_are_current | tamam |
+| `IDLE_STALE_NOTE_ESCAPE` (steward.py:5931) | `consts_gen::IDLE_STALE_NOTE_ESCAPE` | generated::generated_files_are_current | tamam |
+| `_TODO_HINT_PREFIX` (steward.py:5932) | `consts_gen::P_TODO_HINT_PREFIX` | generated::generated_files_are_current | tamam |
+| `_TURN_FAILED_RE` (steward.py:5937) | `consts_gen::P_TURN_FAILED_RE` | generated::generated_files_are_current | tamam |
+| `_TURN_FAILED_STATUS_RE` (steward.py:5940) | `consts_gen::P_TURN_FAILED_STATUS_RE` | generated::generated_files_are_current | tamam |
+| `_TURN_FAILED_WORD_RE` (steward.py:5941) | `consts_gen::P_TURN_FAILED_WORD_RE` | generated::generated_files_are_current | tamam |
+| `turn_failed` (steward.py:5944) | `idletext::turn_failed` | idletext::turn_failed_vectors | tamam |
+| `waiting_for_gate` (steward.py:5952) | `idletext::waiting_for_gate` | idletext::waiting_for_gate_vectors | tamam |
+| `one_line` (steward.py:5957) | `idletext::one_line` | idletext::one_line_vectors | tamam |
+| `clip_words` (steward.py:5962) | `markers::clip_words` | tour::clip_words_vectors | tamam |
+| `notes_wait` (steward.py:5973) | `idletext::notes_wait` | idletext::notes_wait_vectors | tamam |
+| `ucli_idle_threshold` (steward.py:5978) | `idletext::ucli_idle_threshold` | idletext::ucli_idle_threshold_vectors | tamam |
+| `_COND_RE` (steward.py:5983) | `consts_gen::P_COND_RE` | generated::generated_files_are_current | tamam |
+| `_NEG_ANSWER_RE` (steward.py:5987) | `consts_gen::P_NEG_ANSWER_RE` | generated::generated_files_are_current | tamam |
+| `NEG_ANSWER_MAX_CHARS` (steward.py:5990) | `consts_gen::NEG_ANSWER_MAX_CHARS` | generated::generated_files_are_current | tamam |
+| `_bare_answer` (steward.py:5993) | `idletext::bare_answer` | idletext::p_bare_answer | tamam |
+| `is_negative_answer` (steward.py:5998) | `idletext::is_negative_answer` | idletext::is_negative_answer_vectors | tamam |
+| `_OPEN_LEAD_RE` (steward.py:6005) | `consts_gen::P_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
+| `_OPEN_ANY_RE` (steward.py:6006) | `consts_gen::P_OPEN_ANY_RE` | generated::generated_files_are_current | tamam |
+| `_HOLD_ANY_RE` (steward.py:6007) | `consts_gen::P_HOLD_ANY_RE` | generated::generated_files_are_current | tamam |
+| `_OPT_NUM_RE` (steward.py:6008) | `consts_gen::P_OPT_NUM_RE` | generated::generated_files_are_current | tamam |
+| `_NEG_OPEN` (steward.py:6010) | `consts_gen::P_NEG_OPEN` | generated::generated_files_are_current | tamam |
+| `_NEG_OPEN_RE` (steward.py:6013) | `consts_gen::P_NEG_OPEN_RE` | generated::generated_files_are_current | tamam |
+| `_NEG_OPEN_LEAD_RE` (steward.py:6014) | `consts_gen::P_NEG_OPEN_LEAD_RE` | generated::generated_files_are_current | tamam |
+| `is_open_answer` (steward.py:6017) | `idletext::is_open_answer` | idletext::is_open_answer_vectors | tamam |
+| `_HELD_ANSWER_PREFIX` (steward.py:6034) | `consts_gen::P_HELD_ANSWER_PREFIX` | generated::generated_files_are_current | tamam |
+| `HELD_ANSWER_SOURCE` (steward.py:6035) | `consts_gen::HELD_ANSWER_SOURCE` | generated::generated_files_are_current | tamam |
+| `_strip_engine_prefix` (steward.py:6038) | `gates::strip_engine_prefix` | gates::p_strip_engine_prefix | tamam |
+| `_held_instruction_item` (steward.py:6051) | `idletext::held_instruction_item` | idletext::p_held_instruction_item | tamam |
+| `CARD_NOTE_MAX_CHARS` (steward.py:6064) | `consts_gen::CARD_NOTE_MAX_CHARS` | generated::generated_files_are_current | tamam |
+| `expired_handover_note` (steward.py:6067) | `idletext::expired_handover_note` | idletext::expired_handover_note_vectors | tamam |
+| `is_conditional_note` (steward.py:6080) | `markers::is_conditional_note` | tour::is_conditional_note_vectors | tamam |
+| `_FABLE_POLISH_RE` (steward.py:6085) | `consts_gen::P_FABLE_POLISH_RE` | generated::generated_files_are_current | tamam |
+| `is_fable_polish` (steward.py:6088) | `idletext::is_fable_polish` | idletext::is_fable_polish_vectors | tamam |
+| `next_work_hint` (steward.py:6093) | `idletext::next_work_hint` | idletext::next_work_hint_vectors | tamam |
+| `_TODO_ITEM_RE` (steward.py:6128) | `consts_gen::P_TODO_ITEM_RE` | generated::generated_files_are_current | tamam |
+| `_NOTE_WORD_RE` (steward.py:6129) | `consts_gen::P_NOTE_WORD_RE` | generated::generated_files_are_current | tamam |
+| `_NOTE_STOPWORDS` (steward.py:6130) | `consts_gen::P_NOTE_STOPWORDS` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_MIN_WORDS` (steward.py:6131) | `consts_gen::STALE_NOTE_MIN_WORDS` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_CLOSED_MIN` (steward.py:6132) | `consts_gen::STALE_NOTE_CLOSED_MIN` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_MARGIN` (steward.py:6133) | `consts_gen::STALE_NOTE_MARGIN` | generated::generated_files_are_current | tamam |
+| `STALE_NOTE_DONE_MIN` (steward.py:6134) | `consts_gen::STALE_NOTE_DONE_MIN` | generated::generated_files_are_current | tamam |
+| `_DONE_BULLET_RE` (steward.py:6135) | `consts_gen::P_DONE_BULLET_RE` | generated::generated_files_are_current | tamam |
+| `_note_words` (steward.py:6138) | `idletext::note_words` | idletext::p_note_words | tamam |
+| `stale_next_note` (steward.py:6142) | `idletext::stale_next_note` | idletext::stale_next_note_vectors | tamam |
+| `without_stale_note` (steward.py:6174) | `idletext::without_stale_note` | idletext::without_stale_note_vectors | tamam |
+| `_OWNER_WAIT_PHRASES` (steward.py:6190) | `consts_gen::P_OWNER_WAIT_PHRASES` | generated::generated_files_are_current | tamam |
+| `_NEXT_LINE_RE` (steward.py:6193) | `consts_gen::P_NEXT_LINE_RE` | generated::generated_files_are_current | tamam |
+| `_NEXT_NONE_RE` (steward.py:6194) | `consts_gen::P_NEXT_NONE_RE` | generated::generated_files_are_current | tamam |
+| `_last_next_line` (steward.py:6197) | `idletext::last_next_line` | idletext::p_last_next_line | tamam |
+| `next_line` (steward.py:6207) | `idletext::next_line` | idletext::next_line_vectors | tamam |
+| `_STATED_NEXT_RE` (steward.py:6218) | `consts_gen::P_STATED_NEXT_RE` | generated::generated_files_are_current | tamam |
+| `stated_next_work` (steward.py:6224) | `idletext::stated_next_work` | idletext::stated_next_work_vectors | tamam |
+| `owner_wait` (steward.py:6243) | `idletext::owner_wait` | idletext::owner_wait_vectors | tamam |
+| `_done_at_line_end` (steward.py:6249) | `idletext::done_at_line_end` | idletext::p_done_at_line_end | tamam |
+| `idle_finish_marker` (steward.py:6255) | `idletext::idle_finish_marker` | idletext::idle_finish_marker_vectors | tamam |
+| `plan_ucli_idle` (steward.py:6286) | `idle::plan_ucli_idle` | idle::plan_ucli_idle_vectors | tamam |
+| `_ASK_MARKERS` (steward.py:6384) | `consts_gen::P_ASK_MARKERS` | generated::generated_files_are_current | tamam |
+| `_forced_open_nudge` (steward.py:6387) | `idle::forced_open_nudge` | idle::p_forced_open_nudge | tamam |
+| `OWNER_CLAIM_MIN_IDLE_SECS` (steward.py:6400) | `consts_gen::OWNER_CLAIM_MIN_IDLE_SECS` | generated::generated_files_are_current | tamam |
+| `OWNER_CLAIM_NUDGE_TEXT` (steward.py:6401) | `consts_gen::OWNER_CLAIM_NUDGE_TEXT` | generated::generated_files_are_current | tamam |
+| `NUDGE_WAIT_HOLD_SECONDS` (steward.py:6406) | `consts_gen::NUDGE_WAIT_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
+| `NUDGE_SKIP_HOLD_SECONDS` (steward.py:6407) | `consts_gen::NUDGE_SKIP_HOLD_SECONDS` | generated::generated_files_are_current | tamam |
+| `_NEXT_ETA_RE` (steward.py:6408) | `consts_gen::P_NEXT_ETA_RE` | generated::generated_files_are_current | tamam |
+| `_NOTE_NO_NUDGE_RE` (steward.py:6409) | `consts_gen::P_NOTE_NO_NUDGE_RE` | generated::generated_files_are_current | tamam |
+| `idle_hold_reason` (steward.py:6412) | `idle::idle_hold_reason` | idle::idle_hold_reason_vectors | tamam |
+| `plan_claude_idle` (steward.py:6425) | `idle::plan_claude_idle` | idle::plan_claude_idle_vectors | tamam |
+| `_WHY_TR` (steward.py:6598) | `consts_gen::P_WHY_TR` | generated::generated_files_are_current | tamam |
+| `_WHY_EN` (steward.py:6619) | `consts_gen::P_WHY_EN` | generated::generated_files_are_current | tamam |
+| `_START_BLOCK_TR` (steward.py:6639) | `consts_gen::P_START_BLOCK_TR` | generated::generated_files_are_current | tamam |
+| `_why` (steward.py:6644) | `explain::why` | explain::p_why | tamam |
+| `explain_idle` (steward.py:6650) | `explain::explain_idle` | explain::explain_idle_vectors | tamam |
+| `explain_idle.why` (steward.py:6724) | `explain::explain_idle (içinde)` | explain::explain_idle_vectors | tamam |
+| `explain_idle_all` (steward.py:6787) | `explain::explain_idle_all` | explain::explain_idle_all_vectors | tamam |
+| `observe_filter` (steward.py:6814) | `observe::observe_filter` | observe::observe_filter_vectors | tamam |
+| `daily_path` (steward.py:6865) | `report::daily_path` | report::daily_path_vectors | tamam |
+| `log_entries_for_date` (steward.py:6869) | `report::log_entries_for_date` | iocore::log_entries_for_date_io_cases | tamam |
+| `DRY_KIPS` (steward.py:6892) | `consts_gen::DRY_KIPS` | generated::generated_files_are_current | tamam |
+| `DRY_REPORT_HOURS` (steward.py:6894) | `consts_gen::DRY_REPORT_HOURS` | generated::generated_files_are_current | tamam |
+| `_count_or_zero` (steward.py:6897) | `report::count_or_zero` | report::p_count_or_zero | tamam |
+| `dry_report` (steward.py:6905) | `report::dry_report` | iocore::dry_report_io_cases | tamam |
+| `dry_report_text` (steward.py:6939) | `report::dry_report_text` | report::dry_report_text_vectors | tamam |
+| `dry_ask_due` (steward.py:6951) | `report::dry_ask_due` | report::dry_ask_due_vectors | tamam |
+| `summary_due` (steward.py:6962) | `report::summary_due` | report::summary_due_vectors | tamam |
+| `missed_summary_dates` (steward.py:6969) | `report::missed_summary_dates` | iocore::missed_summary_dates_io_cases | tamam |
+| `_NO_LOG_DAYS` (steward.py:6993) | - | - | kapsam dışı: yol ya da çalışma zamanı nesnesi (dosya yolu, kilit, bellek içi önbellek): rs/state + T10 |
+| `_SUMMARY_TXT` (steward.py:6996) | `consts_gen::P_SUMMARY_TXT` | generated::generated_files_are_current | tamam |
+| `_names` (steward.py:7020) | `report::names_line` | report::p_names | tamam |
+| `_kind_counts` (steward.py:7025) | `report::kind_counts` | report::p_kind_counts | tamam |
+| `_ask_gate_lines` (steward.py:7030) | `report::ask_gate_lines` | report::p_ask_gate_lines | tamam |
+| `daily_summary` (steward.py:7049) | `report::daily_summary` | report::daily_summary_vectors | tamam |
+| `summary_text` (steward.py:7134) | `report::summary_text` | iocore::summary_text_io_cases | tamam |
+| `write_daily` (steward.py:7152) | - | - | kapsam dışı: G/Ç (olay günlüğü, rapor dosyaları): T10 uygulama katmanı |
+| `summarize_projects` (steward.py:7159) | `report::summarize_projects` | report::summarize_projects_vectors | tamam |
 | `rfh_marker_in` (needs_ho.py:164) | `markers::rfh_marker_in` | markers::rfh_marker_edges | tamam |
 | `collapse_ws` (textutil.py:7) | `pyc::collapse_ws` | markers::collapse_ws_edges | tamam |
 | `owner_class` (steward_ask.py:38) | `ask::owner_class` | gates::owner_class_vectors | tamam |
 | `blocked_reason` (steward_ask.py:63) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:73) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2286 satır)
+### Python testleri (2324 satır)
 
-Test satırı özeti: 2286 satır; doğrudan açık (aşağıda `AÇIK`) 222; parite ile bağlı olup crate dışı çağrısı da olan 919, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 6. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2324 satır; doğrudan açık (aşağıda `AÇIK`) 222; parite ile bağlı olup crate dışı çağrısı da olan 919, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 6. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -2340,6 +2340,10 @@ Test satırı özeti: 2286 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_question_detail_gen.GenTest.test_ensure_detail_saves_on_question` | identity::from_dict_drops_unknown_and_requires, store::set_question_detail_vectors; testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.load_questions, steward.save_questions |
 | `test_question_detail_gen.HookTest.test_ensure_async_skips_routine_detailed_answered` | AÇIK (taşınmadı ya da kısmen): `question_detail.ensure_async` rutin/detaylı/cevaplı soruyu atlar, `web_steward._auto_detail` hatayı yutar; iş parçacığı + atlama kararı, iz T10 |
 | `test_question_detail_gen.HookTest.test_ws_auto_detail_swallows_errors` | AÇIK (taşınmadı ya da kısmen): `question_detail.ensure_async` rutin/detaylı/cevaplı soruyu atlar, `web_steward._auto_detail` hatayı yutar; iş parçacığı + atlama kararı, iz T10 |
+| `test_question_key_not_exposed.QuestionKeyTest.test_public_dict_has_no_key` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
+| `test_question_key_not_exposed.QuestionKeyTest.test_list_endpoints_use_the_public_form` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
+| `test_question_key_not_exposed.FileReadGateTest.test_non_default_identity_is_gated_even_for_nonstandard_names` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
+| `test_question_key_not_exposed.RegisterObserveTest.test_brain_register_in_observe_mode_is_dry_and_touches_nothing` | EKSİK: saf çekirdek çağrısı yok, gerekçe yazılmadı |
 | `test_quota_manual_and_month.MonthTests.test_unknown_month_returns_none` | AÇIK (taşınmadı ya da kısmen): bilinmeyen ay adı `_parse_reset`; `steward_quota.py` saf kota kararı; bu crate yalnız steward.py, hiçbir dalda taşınmadı, iz T10 |
 | `test_quota_manual_and_month.MonthTests.test_known_month_still_parses` | AÇIK (taşınmadı ya da kısmen): bilinmeyen ay adı `_parse_reset`; `steward_quota.py` saf kota kararı; bu crate yalnız steward.py, hiçbir dalda taşınmadı, iz T10 |
 | `test_quota_manual_and_month.ManualDayCapTests.test_manual_without_limit_honours_day_cap` | AÇIK (taşınmadı ya da kısmen): manual kipte gün tavanı `decide`; `steward_quota.py` saf kota kararı; bu crate yalnız steward.py, hiçbir dalda taşınmadı, iz T10 |
@@ -4035,6 +4039,40 @@ Test satırı özeti: 2286 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_review_p1.SyntheticUsageTest.test_skips_to_the_last_real_turn` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/facts.rs::context_hit`: birim testi `synthetic_zero_usage_is_skipped` |
 | `test_steward_review_p1.FreshStartFlagTest.test_failed_start_keeps_the_flag` | gereksiz (bu crate'te sınanacak saf çağrı yok): `storewrite::{fresh_start_wanted, consume_fresh_start}`: parite `parity/directive_golden.py` fresh_flag_* durumları |
 | `test_steward_review_p1.StopIsExactTest.test_all_three_stops` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/realfx/sessact.rs` (`respawn_local`, `stop_arm`): parite `parity/sessact_golden.py`; `_stop_exact_and_wait` = `realports_sess.rs` |
+| `test_steward_review_p2.QuotaReopenTest.test_reopens_what_only_the_guard_closed` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/quotaguard.rs` (`human_off`, `forget_closed`): parite `parity/quota_golden.py` human_off_*/mode_off_* durumları; izi yazanlar `cops-ep-steward/src/post/{control,setting}.rs`, `cops-cli/src/steward_cmd_{toggle,config}.rs` |
+| `test_steward_review_p2.QuotaReopenTest.test_human_off_after_the_guard_closed_wins` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/quotaguard.rs` (`human_off`, `forget_closed`): parite `parity/quota_golden.py` human_off_*/mode_off_* durumları; izi yazanlar `cops-ep-steward/src/post/{control,setting}.rs`, `cops-cli/src/steward_cmd_{toggle,config}.rs` |
+| `test_steward_review_p2.QuotaReopenTest.test_old_human_off_does_not_block_a_later_guard_close` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/quotaguard.rs` (`human_off`, `forget_closed`): parite `parity/quota_golden.py` human_off_*/mode_off_* durumları; izi yazanlar `cops-ep-steward/src/post/{control,setting}.rs`, `cops-cli/src/steward_cmd_{toggle,config}.rs` |
+| `test_steward_review_p2.QuotaReopenTest.test_mode_off_forgets_the_stale_list` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/quotaguard.rs` (`human_off`, `forget_closed`): parite `parity/quota_golden.py` human_off_*/mode_off_* durumları; izi yazanlar `cops-ep-steward/src/post/{control,setting}.rs`, `cops-cli/src/steward_cmd_{toggle,config}.rs` |
+| `test_steward_review_p2.NoWorkReopenLimitsTest.test_drain_and_no_starts_left` | gereksiz (bu crate'te sınanacak saf çağrı yok): `nowork::{plan_no_work_reopen, start_room}` + `compose.rs`: parite `parity/c8a_nowork.py` başlatma sınırları bölümü |
+| `test_steward_review_p2.NoWorkReopenLimitsTest.test_per_tick_limit_then_the_rest` | gereksiz (bu crate'te sınanacak saf çağrı yok): `nowork::{plan_no_work_reopen, start_room}` + `compose.rs`: parite `parity/c8a_nowork.py` başlatma sınırları bölümü |
+| `test_steward_review_p2.NoWorkReopenLimitsTest.test_active_slots_and_closed` | gereksiz (bu crate'te sınanacak saf çağrı yok): `nowork::{plan_no_work_reopen, start_room}` + `compose.rs`: parite `parity/c8a_nowork.py` başlatma sınırları bölümü |
+| `test_steward_review_p2.NoWorkReopenLimitsTest.test_quota_drain` | gereksiz (bu crate'te sınanacak saf çağrı yok): `nowork::{plan_no_work_reopen, start_room}` + `compose.rs`: parite `parity/c8a_nowork.py` başlatma sınırları bölümü |
+| `test_steward_review_p2.ShutdownWidenTest.test_full_request_upgrades_and_keeps_running_steps` | gereksiz (bu crate'te sınanacak saf çağrı yok): `closing::plan_shutdown` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-ep-steward/src/post/control.rs::shutdown_start` (`tests/ctl_post.rs` kısmi sürerken *) |
+| `test_steward_review_p2.ShutdownWidenTest.test_quota_stop_really_closes` | gereksiz (bu crate'te sınanacak saf çağrı yok): `closing::plan_shutdown` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-ep-steward/src/post/control.rs::shutdown_start` (`tests/ctl_post.rs` kısmi sürerken *) |
+| `test_steward_review_p2.ShutdownWidenTest.test_second_only_is_added` | gereksiz (bu crate'te sınanacak saf çağrı yok): `closing::plan_shutdown` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-ep-steward/src/post/control.rs::shutdown_start` (`tests/ctl_post.rs` kısmi sürerken *) |
+| `test_steward_review_p2.RemoteHandoverLostTest.test_refused_connection_undoes_and_asks_again` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tick/economy.rs` `ho_unsure` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/realfx/sessact.rs::undo_refused_handover` (`parity/sessact_golden.py` handover_*); uzak devir Python'da |
+| `test_steward_review_p2.RemoteHandoverLostTest.test_timeout_is_asked_once_more_then_grace_applies` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tick/economy.rs` `ho_unsure` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/realfx/sessact.rs::undo_refused_handover` (`parity/sessact_golden.py` handover_*); uzak devir Python'da |
+| `test_steward_review_p2.RemoteHandoverLostTest.test_ready_after_a_lost_reply_respawns` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tick/economy.rs` `ho_unsure` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/realfx/sessact.rs::undo_refused_handover` (`parity/sessact_golden.py` handover_*); uzak devir Python'da |
+| `test_steward_review_p2.RemoteHandoverLostTest.test_gate_refusal_undoes` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tick/economy.rs` `ho_unsure` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/realfx/sessact.rs::undo_refused_handover` (`parity/sessact_golden.py` handover_*); uzak devir Python'da |
+| `test_steward_review_p2.RemoteHandoverLostTest.test_crash_while_sending_is_unsure` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tick/economy.rs` `ho_unsure` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/realfx/sessact.rs::undo_refused_handover` (`parity/sessact_golden.py` handover_*); uzak devir Python'da |
+| `test_steward_review_p2.RemoteRespawnRetryTest.test_network_error_on_stop_is_retried` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_steward._note_remote_respawn`: uzak yeniden açma Rust'ta bağlı değil (Python yapar); taşınırken aynı kural gerekir |
+| `test_steward_review_p2.RemoteRespawnRetryTest.test_one_notification_and_permanent_refusals` | gereksiz (bu crate'te sınanacak saf çağrı yok): `web_steward._note_remote_respawn`: uzak yeniden açma Rust'ta bağlı değil (Python yapar); taşınırken aynı kural gerekir |
+| `test_steward_review_p2.DeferredCloseTest.test_second_paused_project_stays_paused` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/storewrite.rs::defer_destructive`: parite `parity/tickpost_golden.py` defer_finished_handover_close |
+| `test_steward_review_p2.DeferredCloseTest.test_pause_reason_survives` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/storewrite.rs::defer_destructive`: parite `parity/tickpost_golden.py` defer_finished_handover_close |
+| `test_steward_review_p2.NoToolsVerdictTest.test_missing_tools_text_restarts_on_a_timer_tour` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/{tourrun,realports_tourctx}.rs` `last_tour_sent`: `tests/tourctx.rs`, `parity/tourrun_golden.py` |
+| `test_steward_review_p2.NoToolsVerdictTest.test_slow_tick_is_not_counted_as_a_call_free_tour` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/{tourrun,realports_tourctx}.rs` `last_tour_sent`: `tests/tourctx.rs`, `parity/tourrun_golden.py` |
+| `test_steward_review_p2.JournalRetryTest.test_lock_timeout_is_retried_next_tick` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/storewrite.rs::journal_settle` + `tickside.rs::replay_records`: parite `parity/tickpost_golden.py` journal_*, `parity/tickside_golden.py` locked_* |
+| `test_steward_review_p2.JournalRetryTest.test_retry_is_bounded_and_other_errors_are_not_retried` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/storewrite.rs::journal_settle` + `tickside.rs::replay_records`: parite `parity/tickpost_golden.py` journal_*, `parity/tickside_golden.py` locked_* |
+| `test_steward_review_p2.JournalRetryTest.test_passive_scan_survives_a_crash_and_a_lock_timeout` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/storewrite.rs::journal_settle` + `tickside.rs::replay_records`: parite `parity/tickpost_golden.py` journal_*, `parity/tickside_golden.py` locked_* |
+| `test_steward_review_p2.UnsentTourTest.test_refused_and_failed_tours_do_not_count` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tick/tour.rs` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/storewrite.rs::undo_failed_tour` (`parity/tickpost_golden.py` failed_tour_*) |
+| `test_steward_review_p2.UnsentTourTest.test_no_tour_while_the_brain_waits_on_a_dialog` | gereksiz (bu crate'te sınanacak saf çağrı yok): `tick/tour.rs` (`parity/hand_cases.py` Parça 2 bölümü) + `cops-steward-engine/src/storewrite.rs::undo_failed_tour` (`parity/tickpost_golden.py` failed_tour_*) |
+| `test_steward_review_p2.ShutdownStartRaceTest.test_tick_in_the_window_does_not_cancel` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-ep-steward/src/post/control.rs::shutdown_start` ayarı durumdan önce, aynı dosya kilidinde yazar |
+| `test_steward_review_p2.QuotaDecisionRestoreTest.test_fresh_drain_is_restored_stale_is_not` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/quotaguard.rs::restore`: parite `parity/quota_golden.py` drain_* durumları |
+| `test_steward_review_p2.SummaryOnFullDiskTest.test_one_notification` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/ticktail.rs::maybe_daily_summary` yazım hatalarını yutup her durumda işaretler |
+| `test_steward_review_p2.BrainWaitingNoticeTest.test_one_correct_notification` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/brainlife.rs::brain_start`: parite `parity/brainlife_golden.py` mcp_missing_waiting* |
+| `test_steward_review_p2.CloseNoteTest.test_note_and_owner_pause_written_during_the_tick_survive` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/realfx/sessact.rs::stop_arm`: parite `parity/sessact_golden.py` stop_pause_note_written_during_tick |
+| `test_steward_review_p2.JobKickStartsNothingTest.test_due_project_waits_for_the_timer_tick` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/bin/cops-stewardd.rs` ara tick `starts_left = Some(0)` |
+| `test_steward_review_p2.QuotaModeOffNotBlockingTest.test_no_decision_while_the_mode_is_off` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/quotaguard.rs::forget_closed`: parite `parity/quota_golden.py` mode_off_drops_fresh_decision |
 | `test_steward_reviewer_gate.TestReviewerTick.test_reviewer_tick_runs_only_review_tick` | explain::explain_idle_all_vectors, explain::explain_idle_vectors, explain::p_why, gates::panic_path_is_under_default_root (+61); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.tail_log, web_steward.tick_round |
 | `test_steward_reviewer_gate.TestReviewerTick.test_idle_review_tick_is_noop_and_spawns_nothing` | explain::explain_idle_all_vectors, gates::panic_path_is_under_default_root, gates::upper_main_views_vectors, identity::brain_name_for_vectors (+34); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, web_review.review_tick, web_steward.tick_round |
 | `test_steward_reviewer_gate.TestReviewerTick.test_disabled_reviewer_is_not_passively_scanned` | explain::explain_idle_all_vectors, gates::p_ask_is_status_line, gates::panic_path_is_under_default_root, gates::upper_main_views_vectors (+70); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, steward.load_questions, web_steward.tick_round |

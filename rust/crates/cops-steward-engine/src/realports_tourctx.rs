@@ -175,7 +175,8 @@ pub fn notools_why(
         }
         let w = StoreWriter::new(dir, sid);
         let st = crate::reader::Reader::new(dir).state(sid).ok()?;
-        let prev = st.get("last_tour").and_then(Value::as_f64).unwrap_or(0.0);
+        // `last_tour` DEĞİL: onu `plan_tick` bu tur gönderilmeden `now` yapar
+        let prev = st.get("last_tour_sent").and_then(Value::as_f64).unwrap_or(0.0);
         let nocall0 = st.get("tour_nocall").and_then(Value::as_i64).unwrap_or(0);
         let text = if prev != 0.0 { brain_last_text } else { "" };
         let (nocall, mut why) = cops_steward_core::gates::brain_notools_verdict(prev, mcp, text, nocall0, cfg, t);

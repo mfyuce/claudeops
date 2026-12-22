@@ -179,6 +179,12 @@ pub fn remember(store: &StoreWriter, a: &Action, res: &Value, now: f64) {
     recent_push(&store.root_str(), e);
 }
 
+/// Kayıt eylemi geçici depo hatasıyla (kilit, disk) düştüyse hata metni (`apply::store_failed`; py `LockTimeout`/`OSError`).
+pub fn transient_of(res: &Value) -> Option<&str> {
+    (res.get("code").and_then(Value::as_str) == Some(crate::apply::STORE_FAILED))
+        .then(|| res.get("error").and_then(Value::as_str).unwrap_or(""))
+}
+
 /// Sonuç: (uygulanan eylem sayısı, `tick` olayına yazılan hata).
 pub struct Finished {
     pub applied: Vec<(Action, Value)>,
@@ -214,7 +220,13 @@ pub fn finish(
     for a in actions {
         let res = apply(a);
         if JOURNAL_KINDS.contains(&a.kind.as_str()) {
-            let _ = store.journal_done(&cops_steward_core::compose::journal_id(a));
+            let jid = cops_steward_core::compose::journal_id(a);
+            let _ = store.journal_settle(a, &jid, transient_of(&res), now);
+        }
+        if a.kind == "tour" && !truthy(res.get("ok").unwrap_or(&Value::Null)) {
+            let items = a.payload.get("items").and_then(Value::as_array);
+            let _ =
+                store.undo_failed_tour(items.map_or(&[][..], Vec::as_slice), &plan.state_before);
         }
         let project = || {
             plan.world
@@ -224,7 +236,14 @@ pub fn finish(
         };
         match res.get("code").and_then(Value::as_str) {
             Some("destructive_budget") => {
-                store.defer_destructive(&a.kind, &a.name, &a.reason, &project(), now);
+                store.defer_destructive(
+                    &a.kind,
+                    &a.name,
+                    &a.reason,
+                    &project(),
+                    &plan.state_before,
+                    now,
+                );
             }
             Some("waiting_for") => {
                 let _ =
