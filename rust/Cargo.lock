@@ -335,6 +335,7 @@ dependencies = [
  "cops-proxy",
  "cops-state",
  "http-body-util",
+ "libc",
  "serde_json",
  "tempfile",
  "tokio",

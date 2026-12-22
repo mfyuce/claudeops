@@ -489,7 +489,10 @@ fn register_files_rest(table: &mut RouteTable, ctx: &RouteCtx) {
     }
     if on(cops_ep_files::DOWNLOAD_ACTIVATION_FILE) {
         if let Some(cfg) = files_cfg(ctx, "/api/files/download") {
-            table.get(download::DOWNLOAD_PATH, Arc::new(download::DownloadHook(cfg)));
+            table.get(
+                download::DOWNLOAD_PATH,
+                Arc::new(download::DownloadHook(cfg)),
+            );
             eprintln!("copsd: GET /api/files/download (yerel) Rust'ta");
         }
     }
@@ -875,6 +878,7 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
             cops_ep_hosts::Endpoint::FilesList
                 | cops_ep_hosts::Endpoint::FilesRead
                 | cops_ep_hosts::Endpoint::FilesDownload
+                | cops_ep_hosts::Endpoint::CliStatus
         );
         if ep.has_local_hook() || local_optional {
             table.get_also(ep.path(), hook);
@@ -886,6 +890,27 @@ pub fn register_hosts(table: &mut RouteTable, ctx: &RouteCtx) {
         "copsd: uzak host vekili (B3a-1) açık: {} uç",
         cops_ep_hosts::Endpoint::ALL.len()
     );
+}
+
+/// rsremote: `GET /api/cli/status` YEREL dalı (`cops_ep_hosts::cli_status`, salt okuma). `front_cli_status_local` dosyası varsa
+/// (açılışta; varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir; uzak `host` B3a vekiline (`get_also`) kalır, bu yüzden
+/// [`register_hosts`]tan ÖNCE çağrılır. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_cli_status(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::cli_status::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: GET /api/cli/status Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    table.get(
+        cops_ep_hosts::cli_status::PATH,
+        Arc::new(cops_ep_hosts::cli_status::CliStatusHook::new(
+            ctx.state_dir.clone(),
+            ctx.env.home.clone(),
+        )),
+    );
+    eprintln!("copsd: GET /api/cli/status (rsremote, yerel) Rust'ta");
 }
 
 /// C5a (`registry_hook`): `POST /api/register|edit|labels`. YALNIZ durum dizininde [`crate::registry_hook::ACTIVATION_FILE`] varsa
@@ -1245,6 +1270,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         cops_ep_state::DIAG_LOG_PATH,
         Arc::new(cops_ep_state::DiagLogHook::new(diag)),
     );
+    register_cli_status(table, ctx);
     register_hosts(table, ctx);
     register_poller_shadow(table, ctx);
     register_hosts_list(table, ctx);
