@@ -11,7 +11,7 @@ pub const CLIS: [&str; 8] = [
     "claude", "agy", "codex", "copilot", "shell", "ucli", "bogus", "",
 ];
 
-pub const MODELS: [&str; 22] = [
+pub const MODELS: [&str; 26] = [
     "",
     " ",
     "claude-sonnet-5",
@@ -22,6 +22,10 @@ pub const MODELS: [&str; 22] = [
     "claude-sonnet-123",
     "sonnet",
     "claude-opus-5-5",
+    "claude-opus-5",
+    "claude-opus-4-1[1m]",
+    "claude-opus-5\n",
+    "claude-opus-123",
     "gemini-3.8-flash",
     "gemini-3.8-flash-high",
     "gemini-3.8-flash-xhigh",

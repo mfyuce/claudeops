@@ -62,6 +62,20 @@ pub fn newest_sonnet(choices: &[String]) -> Option<String> {
     best.cloned()
 }
 
+static OPUS_PIN: LazyLock<Regex> = LazyLock::new(|| {
+    Regex::new(r"^(claude-opus-)(\d{1,2}(?:-\d{1,2})?)(\[[^\]]*\])?\n?$").unwrap()
+});
+
+fn pin_version(re: &Regex, id: &str) -> Vec<u32> {
+    re.captures(id)
+        .map(|c| {
+            c[2].split('-')
+                .map(|p| crate::pyfmt::parse_int(p).unwrap_or(0) as u32)
+                .collect()
+        })
+        .unwrap_or_default()
+}
+
 /// `claude_models` belgesinin `enabled` modelleri (sıralı); yoksa sabit liste.
 pub fn model_choices(state: Option<&Value>) -> Vec<String> {
     let mut enabled: Vec<String> = state
@@ -81,20 +95,28 @@ pub fn model_choices(state: Option<&Value>) -> Vec<String> {
     enabled
 }
 
-/// Sabitlenmiş sonnet id'sini en yeni sonnet'e taşır (`[..]` eki korunur).
+/// Sabitlenmiş sonnet ya da opus id'sini AYNI ailenin en yeni sürümüne taşır (`[..]` eki korunur, geri düşürmez,
+/// aile değişmez; fable/haiku/takma adlara dokunmaz). Python `refresh_stored_model` eşi.
 pub fn refresh_stored_model(stored: &str, choices: &[String]) -> String {
-    let Some(m) = SONNET_PIN.captures(stored) else {
-        return stored.into();
-    };
-    match newest_sonnet(choices) {
-        Some(fresh) if sonnet_version(&fresh) > sonnet_version(stored) => {
-            let f = SONNET_PIN
-                .captures(&fresh)
-                .expect("newest_sonnet pinned id döndürür");
-            format!("{}{}{}", &f[1], &f[2], m.get(3).map_or("", |s| s.as_str()))
+    for re in [&*SONNET_PIN, &*OPUS_PIN] {
+        let Some(m) = re.captures(stored) else {
+            continue;
+        };
+        let mut best: Option<&String> = None;
+        for c in choices.iter().filter(|c| re.is_match(c)) {
+            if best.is_none_or(|b| pin_version(re, c) > pin_version(re, b)) {
+                best = Some(c);
+            }
         }
-        _ => stored.into(),
+        return match best {
+            Some(fresh) if pin_version(re, fresh) > pin_version(re, stored) => {
+                let f = re.captures(fresh).expect("seçilen id kalıba uyar");
+                format!("{}{}{}", &f[1], &f[2], m.get(3).map_or("", |s| s.as_str()))
+            }
+            _ => stored.into(),
+        };
     }
+    stored.into()
 }
 
 pub(crate) fn build_inner_command(

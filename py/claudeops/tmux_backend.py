@@ -267,7 +267,23 @@ def tmux_send_keys(name: str, text: str, settle_delay: float = 0.0, guard: bool 
             time.sleep(max(settle_delay, _PASTE_SETTLE))     # TUI yapıştırmayı işlesin, sonra Enter
         elif settle_delay > 0:
             time.sleep(settle_delay)
+        if not _leave_copy_mode(target):
+            return False
         r = subprocess.run(_base_argv() + ["send-keys", "-t", target, "Enter"],
+                           capture_output=True, timeout=_TIMEOUT)
+        return r.returncode == 0
+    except Exception:
+        return False
+
+
+def _leave_copy_mode(target: str) -> bool:
+    """Pane copy-mode/view-mode'dayken `send-keys Enter` modun kendi Enter bağını çalıştırır (kopyala+çık) ve tuş
+    uygulamaya HİÇ gitmez: metin kutuda kalır, uç yine ok döner (22 Ara, buweb). Metin paste-buffer ile modu aşıp
+    uygulamaya gittiği için yalnız Enter kaybolur. Tek tmux çağrısı: modda DEĞİLSE hiçbir şey yapmaz (0), moddaysa
+    kapatır. False = kapatılamadı: Enter gönderilmez, çağıran ok DEMEZ. Uzak pane'i copy-mode'a SOKMAZ."""
+    try:
+        r = subprocess.run(_base_argv() + ["if-shell", "-F", "-t", target, "#{pane_in_mode}",
+                                           "send-keys -t %s -X cancel" % target],
                            capture_output=True, timeout=_TIMEOUT)
         return r.returncode == 0
     except Exception:
@@ -286,6 +302,10 @@ def tmux_submit_pending(name: str, text: str, tries: int = 3, wait: float = 1.0)
         if box is None or not ("[Pasted text" in box[1] or (head and head in box[1])):
             return True
         if attempt < tries:
+            try:
+                _leave_copy_mode(_exact(name))
+            except Exception:
+                pass
             tmux_send_special_key(name, "Enter")
     return False
 
