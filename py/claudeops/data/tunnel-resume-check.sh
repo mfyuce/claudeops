@@ -43,6 +43,12 @@ UID_NUM="$(id -u "$CLAUDEOPS_USER" 2>/dev/null)" || exit 0
 sleep 15
 
 URL="$(cat "$URL_FILE" 2>/dev/null)"
+# Bu betik ROOT çalışır, tunnel_url.txt ise kullanıcı yazılabilir: `-K...` gibi bir değer curl'e SEÇENEK olarak giderdi
+# (yapılandırma dosyası okutup root olarak dosya yazdırma). Yalnız https://<ana makine> biçimi geçer, değilse "URL yok" sayılır.
+case "$URL" in
+    https://[A-Za-z0-9]*) printf '%s' "$URL" | grep -Eq '^https://[A-Za-z0-9.-]+/?$' || URL="" ;;
+    *) URL="" ;;
+esac
 
 # No `-f`: curl exits 0 as long as it got ANY HTTP response, including the
 # panel's normal 401-without-auth — that still proves DNS+TLS+routing are all

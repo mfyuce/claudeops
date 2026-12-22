@@ -72,9 +72,18 @@ def claude_guidance_path() -> Optional[str]:
 
 def _with_block(existing: str, block_body: Optional[str]) -> str:
     """`existing` içindeki işaretli bloğu `block_body` ile değiştir (None = bloğu kaldır); blok yoksa sona ekle."""
-    end = existing.find(BLOCK_END)
-    # BEGIN'i END'e en YAKIN olandan seç: yetim (END'siz) bir BEGIN varsa ilk BEGIN'den END'e kadar silmek kullanıcı metnini de götürürdü
-    begin = existing.rfind(BLOCK_BEGIN, 0, end) if end != -1 else -1
+    # BEGIN'i END'e en YAKIN olandan seç: yetim (END'siz) bir BEGIN varsa ilk BEGIN'den END'e kadar silmek kullanıcı metnini de götürürdü.
+    # Yetim (BEGIN'siz) bir END bloğumuzdan önce durabilir: ilk END'e takılma, BEGIN'i olan ilk END'i al (yoksa blok her kayıtta yeniden eklenirdi, M8-5).
+    end, begin, pos = -1, -1, 0
+    while True:
+        e = existing.find(BLOCK_END, pos)
+        if e == -1:
+            break
+        b = existing.rfind(BLOCK_BEGIN, pos, e)
+        if b != -1:
+            end, begin = e, b
+            break
+        pos = e + len(BLOCK_END)
     if begin != -1 and end > begin:
         head, tail = existing[:begin].rstrip("\n"), existing[end + len(BLOCK_END):].lstrip("\n")
         rest = (head + ("\n\n" if head and tail else "") + tail) if (head or tail) else ""

@@ -36,7 +36,7 @@ from .providers import get_provider
 from .providers.claude_provider import _live_transcript, live_or_spawn_effort, live_or_spawn_model
 from .session import Session
 from .settings import default_model_for
-from .spawn import _HeldUnknown, _ids_held_by_others, spawn_session, detect_display
+from .spawn import _HeldUnknown, _ids_held_by_others, _reopen_refusal, spawn_session, detect_display
 from .tmux_backend import is_tmux_backed
 from .turns import is_busy_now
 
@@ -147,7 +147,8 @@ def recover_stuck(
     claude kaldığı yerden devam eder.
     `_OWN_ID_CLIS`te kararın verildiği konuşma (`info.sid`) sürdürülür; bilinmiyorsa ya da başka bir canlı oturum onu
     tutuyorsa süreç ÖLDÜRÜLMEZ ve "skipped: ..." döner.
-    Returns: "recovered (<spawn kind>)" | "dry-run" | "skipped: <neden>". Öldürmenin sonucu (`already_dead` vb.) BİLEREK yok sayılır ve
+    Returns: "recovered (<spawn kind>)" | "dry-run" | "skipped: <neden>" (dokunulmadı; yeniden açılamayacak oturum da öldürülmez) |
+    "reopen-failed: <neden>" (kapatıldı, açılış reddedildi). Öldürmenin sonucu (`already_dead` vb.) BİLEREK yok sayılır ve
     resume her zaman denenir; "kill-failed" diye bir dönüş YOK (eski belge yanlıştı).
     """
     if display is None:
@@ -172,8 +173,8 @@ def recover_stuck(
     def waiting() -> bool:
         return s.cli == "claude" and bool(owner_dialog.session_waiting_for(paths.SESSIONS_DIR, s.pid))
 
-    if dry_run:     # gerçek koşunun atlayacağı oturum için "dry-run" denmez
-        return "skipped: oturum onay/girdi kutusunda bekliyor" if waiting() else "dry-run"
+    if waiting():
+        return "skipped: oturum onay/girdi kutusunda bekliyor"
 
     # canlı model/effort (jsonl): terminalde `/model` yapılmış session spawn-anı argv değerine DÖNMESİN (handover ile
     # aynı kural). Öldürmeden ÖNCE okunur: sid'siz oturumun kimliği sürecin kendi `sessions/<pid>.json` kaydından
@@ -181,16 +182,7 @@ def recover_stuck(
     model = live_or_spawn_model(s.cli, s.cwd, sid, s.model or default_model_for(get_provider(s.cli)), pid=s.pid)
     effort = live_or_spawn_effort(s.cli, s.cwd, sid, s.effort or "max", pid=s.pid)
 
-    # `find_stuck` taramasından sonra (toplu kurtarmada dakikalar) kutu açılmış olabilir: öldürmeden hemen önce yeniden bak.
-    if waiting():
-        return "skipped: oturum onay/girdi kutusunda bekliyor"
-
-    # PROC-02: tmux/gnome ebeveynini de temizler (yalnız pid öldürmek tmux oturumunu/pencereyi artık bırakıyordu)
-    kill_session_and_parent(s.pid, grace=grace, name=s.name)
-    # already_dead olsa bile respawn et — proc ölmüş ama resume yine gerekli
-
-    # Resume — prompt yok, jsonl'deki son user mesajı tetikleyecek
-    kind = spawn_session(
+    spawn_args = dict(
         name=s.name,
         cwd=s.cwd,
         model=model,
@@ -200,8 +192,26 @@ def recover_stuck(
         permission_mode=s.permission_mode or get_provider(s.cli).permission_modes()[0],
         effort=effort,
         force_new=False,
-        dry_run=False,
         cli=s.cli,
         resume_id=resume_id,
     )
+    refusal = _reopen_refusal(spawn_session, **spawn_args)
+    if refusal:
+        return f"skipped: yeniden açılamaz ({refusal})"
+    if dry_run:     # gerçek koşunun atlayacağı oturum için "dry-run" denmez: bütün denetimlerden sonra
+        return "dry-run"
+
+    # Ön denetim sürerken kutu açılmış olabilir: öldürmeden hemen önce yeniden bak.
+    if waiting():
+        return "skipped: oturum onay/girdi kutusunda bekliyor"
+
+    # PROC-02: tmux/gnome ebeveynini de temizler (yalnız pid öldürmek tmux oturumunu/pencereyi artık bırakıyordu)
+    kill_session_and_parent(s.pid, grace=grace, name=s.name)
+    # already_dead olsa bile respawn et — proc ölmüş ama resume yine gerekli
+
+    # Resume — prompt yok, jsonl'deki son user mesajı tetikleyecek
+    try:
+        kind = spawn_session(dry_run=False, **spawn_args)
+    except ValueError as e:     # ön denetimden sonra değişen koşul (tavan doldu): toplu kurtarma sürsün
+        return f"reopen-failed: {str(e)[:200]}"
     return f"recovered ({kind})"
