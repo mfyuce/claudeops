@@ -9636,7 +9636,9 @@ def http_review_verify(data: Dict[str, Any], sid: str = "default") -> Dict[str, 
         sw.log_event("review_verify_deferred", paths=sid, project=project, session=v.name, reason=why)
         return {"ok": False, "code": "session_busy", "error": f"session_busy ({why}): verification not sent; try again later"}
     msg = rv.build_verify_message(rows, steward_config(owner).lang)
-    res = http_directive({"name": v.name, "text": msg, "start_if_stopped": False, "reason": "review_verify"}, sid=owner)
+    # Doğrulama yeni iş değildir: paused/done proje `planned` yapılmaz. Zamanlayıcının çağrısı insan değil motor aktörü taşır.
+    res = http_directive({"name": v.name, "text": msg, "start_if_stopped": False, "reason": "review_verify", "keep_phase": True,
+                          **({"actor": "engine"} if data.get("actor") == "engine" else {})}, sid=owner)
     if not res.get("ok"):
         return dict(res, ok=False)
     marked = rv.mark_verify_sent(sw.paths_for(sid), [r["id"] for r in rows], v.name, rv.text_hash(v.last_assistant),
@@ -9649,10 +9651,26 @@ AUTO_VERIFY_STALE_SECONDS = 3600     # bu kadar süredir cevapsız `verify_sent`
 AUTO_VERIFY_TRIES = 3                # tick başına en çok bu kadar proje denenir, ilk başarılı gönderimde durulur
 
 
+def _auto_verify_held(cfg: sw.Config, project: str) -> bool:
+    """Otomatik doğrulama projenin OTURUMUNA gidecekse (yerel `session` kipi ya da uzak proje) şu an yasak mı: PANIC, sahibin
+    drain'i, kota ya da aktif olmayan faz (sahibin paused/done'ı). Reviewer'ın kendi süreci (`self`) oturuma dokunmaz."""
+    idx = _ownership_index()
+    if cfg.review_verify_mode == "self" and project not in (idx.get("hosts") or {}):
+        return False
+    owner = (idx.get("owners") or {}).get(project)
+    if not owner:
+        return False                # sahipsiz/çakışan ad: `http_review_verify` kendi hatasını verir
+    ocfg = steward_config(owner)
+    p = sw.load_projects(owner).get(project)
+    return bool(sw.panic_active() or ocfg.drain or quota_blocks_target(project, ocfg)
+                or (p is not None and p.phase not in sw.ACTIVE_PHASES))
+
+
 def auto_review_verify(cfg: sw.Config, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """`review_auto_verify` açıksa havuzdaki projelerin `new` bulgularını KENDİ oturumlarına doğrulatır (sahibin elle
     Doğrula düğmesiyle aynı yol: `http_review_verify`, oturum AÇILMAZ, meşgulse bekler). Cevap bekleyen (taze
-    `verify_sent`) bulgusu olan proje atlanır. Tick başına en çok 1 gönderim. Dönen: {project, ...} ya da None."""
+    `verify_sent`) bulgusu olan proje atlanır. Proje oturumuna dokunan doğrulama PANIC/drain/kota altında ve aktif fazda
+    olmayan projeye gitmez (`_auto_verify_held`). Tick başına en çok 1 gönderim. Dönen: {project, ...} ya da None."""
     if not cfg.review_auto_verify:
         return None
     t = time.time() if now is None else now
@@ -9666,9 +9684,9 @@ def auto_review_verify(cfg: sw.Config, now: Optional[float] = None) -> Optional[
     projects = sorted({str(v.get("project")) for v in data.values()
                        if isinstance(v, dict) and v.get("state") == "new" and v.get("project")} & enabled - waiting - skip)
     for proj in projects[:AUTO_VERIFY_TRIES]:
-        if web_review.self_verify_running(proj):
+        if web_review.self_verify_running(proj) or _auto_verify_held(cfg, proj):
             continue
-        res = http_review_verify({"project": proj}, sid=cfg.sid)
+        res = http_review_verify({"project": proj, "actor": "engine"}, sid=cfg.sid)
         if res.get("ok"):
             sw.log_event("review_auto_verify", paths=p, project=proj, session=res.get("session"), findings=res.get("findings"))
             return {"project": proj, "findings": res.get("findings")}

@@ -481,5 +481,58 @@ class SameDirectiveIdTest(_Local):
         self.assertTrue(seen[0].get("duplicate"), seen)
 
 
+class AutoReviewVerifyTest(_Local):
+    """P3-09: zamanlayıcının review doğrulaması insan direktifi sayılmaz; paused proje yeniden açılmaz."""
+
+    def setUp(self):
+        super().setUp()
+        settings.save_settings({"stewards": {"rev": {"role": "reviewer", "review_auto_verify": "on"}}})
+        self.sent = []
+        view = sw.SessionView(name="ncs", running=True, cwd=self.cwd, cli="claude", busy=False, history_size=1, tmux=True,
+                              started_at=1.0, last_activity=1.0)
+        for p in (mock.patch.object(ws, "_owner_project_views", lambda n: ("default", [view], None)),
+                  mock.patch.object(ws.rv, "load_findings", lambda p: {"f1": {"id": "f1", "state": "new", "project": "ncs"}}),
+                  mock.patch.object(ws.rv, "pool_enabled", lambda pool: ["ncs"]),
+                  mock.patch.object(ws.web_review, "verify_candidates", lambda *a: [{"id": "f1"}]),
+                  mock.patch.object(ws.rv, "build_verify_message", lambda *a: "STEWARD-REVIEW dogrula"),
+                  mock.patch.object(ws.rv, "mark_verify_sent", lambda *a: ["f1"]),
+                  mock.patch.object(ws, "_give_directive", lambda p, text, **k: self.sent.append(k["actor"]) or {"ok": True})):
+            p.start()
+            self.addCleanup(p.stop)
+
+    def auto(self):
+        return ws.auto_review_verify(ws.steward_config("rev"))
+
+    def test_active_project_is_verified_as_the_engine(self):
+        self.assertEqual(self.auto(), {"project": "ncs", "findings": ["f1"]})
+        self.assertEqual(self.sent, ["engine"])
+
+    def test_paused_project_panic_and_drain_hold_it(self):
+        sw.upsert_project("ncs", phase="paused")
+        self.assertIsNone(self.auto())
+        self.assertEqual(sw.load_projects()["ncs"].phase, "paused")
+        sw.upsert_project("ncs", phase="planned")
+        sw.set_panic(True, "t")
+        self.assertIsNone(self.auto())
+        sw.set_panic(False, "")
+        settings.save_settings({"steward": {"enabled": "on", "mode": "act", "drain": "on"}})
+        self.assertIsNone(self.auto())
+        settings.save_settings({"steward": {"enabled": "on", "mode": "act", "drain": "off"}})
+        with mock.patch.object(ws, "quota_blocks_target", lambda *a: True):
+            self.assertIsNone(self.auto())
+        self.assertEqual(self.sent, [])
+
+    def test_manual_verify_reaches_a_paused_project_without_reopening_it(self):
+        sw.upsert_project("ncs", phase="paused")
+        self.assertTrue(ws.http_review_verify({"project": "ncs"}, sid="rev")["ok"])
+        self.assertEqual((self.sent, sw.load_projects()["ncs"].phase), ([""], "paused"))
+
+    def test_self_mode_is_not_held(self):
+        settings.save_settings({"stewards": {"rev": {"role": "reviewer", "review_auto_verify": "on", "review_verify_mode": "self"}}})
+        sw.upsert_project("ncs", phase="paused")
+        with mock.patch.object(ws.web_review, "self_verify", lambda *a: {"ok": True, "findings": ["f1"]}):
+            self.assertEqual(self.auto(), {"project": "ncs", "findings": ["f1"]})
+
+
 if __name__ == "__main__":
     unittest.main()
