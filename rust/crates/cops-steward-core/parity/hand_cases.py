@@ -1999,6 +1999,46 @@ for run in range(70):
              "by": r4.choice(["owner_panel", "cops", "brain"]), "only_open": False, "prefix": r4.choice(["", "ön: "])}
         stateful("answer_question", a, lambda: sw.answer_question(**a))
 
+# ── 22 Ara incelemesi Parça 5: kesin silme/geçmiş/şifre, açma biçimleri, ertelenmiş DONE, slot baskısı, TODO tetiği, rakamlı oturum adı ──
+for t in ("rm -rf build/", "rm -R eski", "rm -v x", "rm --recursive x", "docker run --rm -it x", "docker rm -f x", "truncate edeyim mi?", "truncated çıktı", "DROP TABLE x", "drop off", "yok edeyim mi?", "yok edilsin",
+          "yok et", "yok etme", "yok etkisi", "yok etiketi", "yok edebiyat", "YOK EDEBİLİR miyim", "commit geçmişini yeniden yazayım mı?", "GECMISINI BASTAN yaz", "geçmiş yeniden yazılmaz", "rewrite the git history",
+          "history rewriting", "filter-repo", "ŞİFRE yaz", "şifreleri ver", "şifreleme AES", "şifreli http", "şifresiz http", "şifre çözme", "deşifre et", "kaldırayım mı?", "temizleyeyim mi?", "purge the queue"):
+    add("brain_may_answer", {"q": Q("q", "p", t, routine=True)})
+OPENS = ("Başlamadan önce bana sor", "başlamayı ertele", "Devamını sonra konuşalım", "Başlangıç maddesini sil, gerisi kalsın", "ok ama şimdi değil", "evet ama şimdi değil", "evet, paused kalsın", "Evet, bekle",
+         "Evet, bekleyen işleri yap", "evet; paused projeyi aç", "devam etmeden önce sor", "devam etmesini istemem", "start etmeden sor", "başlatmayı düşünelim", "başla", "BAŞLAT", "başlatılsın", "başlayalım", "başlayabilirsin",
+         "başlar mısın", "başlatır mısın", "Başlayın lütfen", "başladı mı?", "başlarken sor", "başlamak için aç", "devam", "devam edelim", "devamlı", "evet, önce testler bitsin sonra başla", "ok", "ok, Sonnet ile", "yes, not now",
+         "yes but not yet", "Start with tests", "Sonnet ile aç, şimdi değil yarın", "okey", "evet şimdilik dur", "evet şimdilik durum iyi", "ŞİMDİ DEĞİL", "BAŞLASIN", "Yeniden başlattım")
+for t, pre in itertools.product(OPENS, ("", "1) ", sw.ON_BEHALF_PREFIX, sw.BRAIN_ASK_PREFIX)):
+    add("is_open_answer", {"text": pre + t})
+for n in ("wifi5gppr20261010", "wifi5gppr20261010_3", "wifi5gppr_2", "wifi5gppr", "wifi5gppr20261310", "a_b20261010", "20261010", "20261010_2", "p5_1_2", "", "é5x20261010", "x20261010\n", "x5y20261010\n"):
+    add("_ask_base", {"name": n})
+OK5 = "STEWARD-DONE-CONFIRMED: abc1234 kalan açık iş 0, kanıt"
+ASKS5 = ("", "STEWARD-ASK: Hangi dergi?\n", "STEWARD-ROUTINE: Testi koşayım mı?\n", "STEWARD-ASK: Hangi dergi?\nSTEWARD-ASK: Kapak rengi?\n")
+QS5 = ([], [Q("q", "p", "Hangi dergi?")], [Q("q", "p", "a?", notified_at=5.0), Q("q2", "p", "b?"), Q("q3", "x", "c?")],
+       [Q("q", "p", "STEWARD-DONE-CONFIRMED geldi, bitti mi?", status="answered", answer="bitti", answered_at=NOW - 60, delivered_at=NOW - 50)],
+       [Q("q", "p", "STEWARD-DONE-CONFIRMED geldi, bitti mi?", status="answered", answer="devam", answered_at=NOW - 60, delivered_at=NOW - 50)])
+for ask, qs, pend, work, kw in itertools.product(ASKS5, QS5, ({}, {"p": "p"}), (None, 0, 3), ({}, {"subagent_active": True}, {"busy": True}, {"waiting_for": "input needed"})):
+    if pend and ask:
+        continue
+    views = [V("p", True, blueprint="p", tmux=True, last_activity=NOW - 100, started_at=NOW - 900, last_assistant="x" if pend else ask + OK5, **{"busy": False, **kw})]
+    state = {"done_pending": pend} if pend else {}
+    add_cb("plan_tick", {"views": views, "projects": {"p": P("p", phase="planned")}, "state": state, "cfg": C(enabled=True), "now": NOW, "questions": qs, "ideas": [], "world": None},
+           lambda live, views=views, state=state, qs=qs: sw.plan_tick(views, {"p": P("p", phase="planned")}, state, C(enabled=True), NOW, qs, [], **live), {"open_work": {"p": work}, "open_tbd": {"p": 0}})
+SLOT_VIEWS = [V(n, True, blueprint=n, busy=False, last_activity=NOW - 9000, started_at=NOW - 90000, **x) for n, x in (("a", {}), ("b", {"subagent_active": True}), ("c", {"subagent_unknown": True}))]
+for auto, drain, ms, ma in itertools.product((True, False), (True, False), (0, 1, 5), (3, 4)):
+    projects = {n: P(n, phase="planned", cadence_minutes=30) for n in ("a", "b", "c", "d", "e")}
+    add("plan_tick", {"views": SLOT_VIEWS, "projects": projects, "state": {}, "cfg": C(enabled=True, mode="act", auto_start=auto, drain=drain, max_starts_per_tick=ms, max_active=ma), "now": NOW, "questions": [], "ideas": [],
+                      "world": None})
+for auto, drain, ms, running, held in itertools.product((True, False), (True, False), (0, 1, 5), (False, True), (False, True)):
+    projects = {n: P(n, phase="planned", cadence_minutes=1440, last_visit=NOW - 60) for n in ("a", "b", "c")}
+    views = [V("a", True, blueprint="a", busy=True, last_activity=NOW - 9)] if running else []
+    cfg = C(enabled=True, mode="act", auto_start=auto, drain=drain, max_starts_per_tick=ms)
+    world = sw.World(sid="default", owners={n: "default" for n in projects}, quota_held={"b"}) if held else None
+    state = {"todo_seen": {"c": "s1", "a": "s1", "b": "s1"}, "last_tick": NOW - 30}
+    add_cb("plan_tick", {"views": views, "projects": projects, "state": state, "cfg": cfg, "now": NOW, "questions": [], "ideas": [], "world": world},
+           lambda live, views=views, projects=projects, state=state, cfg=cfg, world=world: sw.plan_tick(views, projects, state, cfg, NOW, [], [], world=world, **live),
+           {"open_work": {n: 1 for n in projects}, "open_tbd": {n: 0 for n in projects}, "todo_sha": {n: "s2" for n in projects}})
+
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)
 for old in glob.glob(os.path.join(dst, "*.jsonl.gz")):

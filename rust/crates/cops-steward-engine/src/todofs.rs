@@ -2,7 +2,7 @@
 //! `_open_tbd_of`, `_claim_check_of`, `_ready_check_of`, `_fresh_note_project`) için SALT OKUNUR dosya sistemi ucu (C8b dilim 3a).
 //!
 //! Saf kararlar `cops-steward-core`da (`todoscan`, `tickctx`, `idletext`, `markers`); burada yalnız G/Ç: proje adı -> cwd çözümü
-//! (çağıran verir), git worktree ana klasörü (`.git` dosyası okunur, süreç AÇILMAZ), 2 MB sınırı, okuma. Yazan tek işlev
+//! (çağıran verir), git worktree ana klasörü (`.git` dosyası okunur, süreç AÇILMAZ), `TODO_MAX_BYTES` sınırı, okuma. Yazan tek işlev
 //! [`write_doc`] (proje belgesi; `persist`/`realfx`/`ideaexport` çağırır).
 //! Uzak proje (`host` dolu) her yerde Python'daki gibi "bilinmiyor" döner (uzak okuma dilim 3c).
 use cops_steward_core::markers::count_open_tbd;
@@ -18,7 +18,7 @@ use std::cell::RefCell;
 use std::path::{Path, PathBuf};
 
 /// `steward_advance.TODO_MAX_BYTES`
-pub const TODO_MAX_BYTES: u64 = 2_000_000;
+pub const TODO_MAX_BYTES: u64 = cops_steward_core::advance::TODO_MAX_BYTES;
 
 pub type CwdOf<'a> = &'a dyn Fn(&str) -> String;
 
@@ -262,6 +262,22 @@ impl<'a> TodoFs<'a> {
         let all = self.open_work(proj, false);
         let tbd = self.open_tbd(proj);
         gated_open_work(real_n, all, tbd)
+    }
+
+    /// py: web_steward._open_work_close_of. "İş yok" kapatmasının sayısı: `None` YALNIZ TODO.md var ama okunamıyorsa (sınır üstü,
+    /// izin, kırık bağ); dosya hiç yoksa ya da paylaşılan dosyada bu projeye etiketli satır yoksa 0.
+    pub fn open_work_close(&self, proj: &str) -> Option<i64> {
+        if let Some(n) = self.open_work_gated(proj) {
+            return Some(n);
+        }
+        let cwd = (self.cwd_of)(proj);
+        let Some(path) = doc_path(&cwd, "TODO.md") else {
+            let there =
+                !cwd.is_empty() && std::fs::symlink_metadata(Path::new(&cwd).join("TODO.md")).is_ok();
+            return (!there).then_some(0);
+        };
+        let small = std::fs::metadata(&path).is_ok_and(|m| m.len() <= TODO_MAX_BYTES);
+        (small && std::fs::File::open(&path).is_ok()).then_some(0)
     }
 
     /// py: web_steward._oldest_open_of ("" = yok)

@@ -48,8 +48,7 @@ pub const IDLE_ALARM_WEEK_PCT: f64 = 50.0;
 /// py: steward_quota.IDLE_ALARM_EVERY_SECONDS
 pub const IDLE_ALARM_EVERY_SECONDS: i64 = 6 * 3600;
 /// py: steward_quota._WEEK_RE
-pub const WEEK_RE: &str =
-    r"Current week \(all models\):\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·\s*resets\s+([^(\n]+?)\s*\(([^)]+)\))?";
+pub const WEEK_RE: &str = r"Current week \(all models\):\s*(\d+(?:\.\d+)?)%\s*used(?:\s*·(?:[^(\n]*[\s·])?(?i:resets)\s+([^(\n]+?)\s*\(([^)]+)\))?";
 /// py: steward_quota._FABLE_RE
 pub const FABLE_RE: &str = r"Current week \(Fable\):\s*(\d+(?:\.\d+)?)%\s*used";
 /// py: steward_quota._SESSION_RE

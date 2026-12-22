@@ -40,6 +40,7 @@ impl Varaka for Fake {
 
 #[test]
 fn job_gate_and_fast_path_match_python() {
+    std::env::set_var("TZ", "UTC"); // üretici de UTC (kapanmış eski işin tarihi yerel saatle yazılır)
     std::env::set_var("TZ", "UTC");
     let g: Value = serde_json::from_str(include_str!("../fixtures/job_gate_golden.json")).unwrap();
     let dir = tempfile::tempdir().unwrap();

@@ -147,6 +147,15 @@ case("recovered_logs_once", T + 400, {"/api/jobs/11": ok({"state": "running"}), 
 case("force_ignores_interval_and_backoff", T + 401, {"/api/jobs/11": ok({"state": "done"})}, force=True)
 case("unregistered_service_only_skipped", T + 500, {}, services={}, pre_jobs=[
     {"id": 21, "service": "varaka", "project": "p1", "kind": "embed", "state": "queued", "requester": "p1", "last_polled": 0}])
+# P5-12: servisi olmayan 20 iş sınırı yemez; çalışan serviste sınır 20 deneme
+def many(service, n, start):
+    return [{"id": start + i, "service": service, "project": "p1", "kind": "embed", "state": "queued", "requester": "p1", "last_polled": 0} for i in range(n)]
+
+
+case("dead_service_does_not_use_up_the_limit", T + 5000, {"/api/jobs/99": ok({"state": "done", "requester": "p1"})},
+     pre_jobs=many("ghost", 20, 30) + many("varaka", 1, 99))
+case("limit_counts_tried_jobs", T + 6000, {f"/api/jobs/{i}": ok({"state": "running", "requester": "p1"}) for i in range(200, 225)},
+     pre_jobs=many("varaka", 25, 200))
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"cfg": cfgd, "seed": SEED, "seed_n": SEED_N, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases))

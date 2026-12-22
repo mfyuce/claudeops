@@ -1,7 +1,7 @@
 //! Projenin TODO.md taraması (C8a): `py/claudeops/commands/web_steward.py`nin `_scan_todo`, `_todo_line_tagged`,
 //! `_todo_owned_by_other`, `_oldest_open_of`, `_open_work_gated_of` ve `_claim_check_of` işlevlerinin SAF çekirdeği.
 //!
-//! G/Ç (dosya bulma `_doc_path`, realpath, 2 MB sınırı, okuma, `_cwd_resolver`, git, pid) çağıranda kalır: buradaki
+//! G/Ç (dosya bulma `_doc_path`, realpath, `TODO_MAX_BYTES` sınırı, okuma, `_cwd_resolver`, git, pid) çağıranda kalır: buradaki
 //! işlevler çözülmüş metni ve değerleri alır. Metin, dosyanın `errors="replace"` ile çözülmüş HAM içeriğidir; Python'daki
 //! metin kipi okumasının satır sonu çevirisi (`\r\n`, tek `\r` -> `\n`; satırlar yalnız `\n`de bölünür, `\x0b \x0c \x1c-\x1e
 //! \x85 U+2028 U+2029` BÖLMEZ) burada yapılır (`pyc::readlines`).

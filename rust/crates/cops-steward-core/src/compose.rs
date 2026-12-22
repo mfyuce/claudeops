@@ -61,8 +61,10 @@ pub struct ComposeCallbacks<'a> {
     pub todo_sha: TodoSha<'a>,
     /// `_ready_check_of(projects, sid)`
     pub ready_check: ReadyCheck<'a>,
-    /// `_open_work_gated_of(projects)`: Fable cila kapılı sayı (keepwarm, `iş yok`, boşta planları, "neden boşta").
+    /// `_open_work_gated_of(projects)`: Fable cila kapılı sayı (keepwarm, boşta planları, "neden boşta").
     pub open_work_gated: OpenWork<'a>,
+    /// `_open_work_close_of(projects)`: `iş yok` kapatmasının sayısı; `None` yalnız TODO.md var ama okunamıyorsa (P5-03).
+    pub open_work_close: OpenWork<'a>,
     /// `_owner_todo_of(projects)`
     pub owner_todo: OpenWork<'a>,
     /// `_oldest_open_of(projects)`
@@ -282,7 +284,8 @@ fn chain(input: &ComposeInput<'_>, logs: &mut Vec<LogLine>) -> Result<Composed, 
     if matches!(cfg.no_work_close.as_str(), "dry" | "act") {
         let (ctx, errors) = (input.close_ctx)();
         if errors.is_empty() {
-            let (nw_actions, s) = plan_no_work_close(idle_input(input, &st, &actions), gated, &ctx)?;
+            let (nw_actions, s) =
+                plan_no_work_close(idle_input(input, &st, &actions), Some(calls.open_work_close), &ctx)?;
             st = s;
             for a in nw_actions {
                 if cfg.no_work_close == "dry" {

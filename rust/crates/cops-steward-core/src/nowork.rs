@@ -128,8 +128,8 @@ fn owner_claim_blocks(
 
 #[allow(clippy::too_many_arguments)] // Python imzası birebir
 /// Bir oturum için kural denetimleri. `inactive` (done/paused projenin açık kalmış oturumu): iş ve review denetimi
-/// yapılmaz, yalnız boşta + alt ajan yok + soru yok. `open_work`in `None` dönüşü (bilinmiyor, Python istisnası dahil)
-/// 0 açık madde sayılır. KAYITLI açık soru `no_work_open_q_hours`ten eskiyse (ve iletilmemiş cevap yoksa) kapanışı
+/// yapılmaz, yalnız boşta + alt ajan yok + soru yok. `open_work`in `None` dönüşü (bilinmiyor: okunamayan TODO, Python
+/// istisnası dahil) "iş yok" DEĞİLDİR, kapanışı engeller (P5-03; işlevin hiç verilmemesi 0 madde). KAYITLI açık soru `no_work_open_q_hours`ten eskiyse (ve iletilmemiş cevap yoksa) kapanışı
 /// engellemez. Bozuk tipli `owner_claim_nudge` `BadValue` (Python `AttributeError`/`TypeError`/`ValueError`).
 ///
 /// py: steward_nowork.check_session
@@ -147,11 +147,13 @@ pub fn check_session(
     let proj_name = v.project();
     let only_task = proj.is_some_and(|p| p.only_task);
     let sn = marker_next_work(txt);
-    let n_open = open_work.and_then(|f| f(proj_name)).unwrap_or(0);
+    let counted = open_work.map_or(Some(0), |f| f(proj_name));
+    let n_open = counted.unwrap_or(0);
     let note_hint = proj.map(|p| next_work_hint(p, None, true)).unwrap_or_default();
     let none_stated = next_none_stated(txt);
     // TBD#185: TODO'da sahipsiz açık madde varsa oturum 'yok' dese de kapatma; yalnız görevde iş hep yok
-    let no_work = only_task || (sn.is_empty() && n_open <= 0 && (note_hint.is_empty() || none_stated));
+    let no_work =
+        only_task || (sn.is_empty() && counted.is_some() && n_open <= 0 && (note_hint.is_empty() || none_stated));
     let since = v.last_activity;
     let idle_min = if since > 0.0 { (now - since) / 60.0 } else { 0.0 };
     let min_idle = if cfg.no_work_close_minutes == 0 { 30.0 } else { cfg.no_work_close_minutes as f64 };
@@ -192,6 +194,9 @@ pub fn check_session(
     let failed =
         order.iter().filter(|(k, _)| !inactive || !matches!(*k, "no_work" | "no_review_item")).find(|(_, ok)| !ok);
     let mut why = failed.map_or_else(String::new, |(k, _)| (*k).to_string());
+    if why == "no_work" && counted.is_none() {
+        why = "no_work:todo_unknown".to_string();
+    }
     if why == "no_review_item" && !review_why.is_empty() {
         why = format!("no_review_item:{review_why}");
     }
@@ -452,8 +457,10 @@ pub fn plan_no_work_reopen(
         } else if let Some(sha_of) = todo_sha {
             let cur = sha_of(name.as_str()).unwrap_or_default();
             if !cur.is_empty() {
-                let Value::Object(rec) = rec else { return Err(bad(rec)) }; // Python: `rec.get` AttributeError
-                let old = rec.get("sha").filter(|s| pyc::truthy(s));
+                // Python: `rec.get` AttributeError
+                let Value::Object(rec) = rec else { return Err(bad(rec)) };
+                // "" = kapanırken TODO.md yoktu/okunamadı: sonradan gelen içerik de değişimdir (P5-13)
+                let old = rec.get("sha").filter(|s| !s.is_null());
                 if old.is_some_and(|s| s.as_str() != Some(cur.as_str())) {
                     trig = "todo_changed".to_string();
                 }

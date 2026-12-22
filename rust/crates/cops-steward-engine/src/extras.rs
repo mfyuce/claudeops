@@ -26,6 +26,19 @@ pub fn lessons(reader: &Reader, cfg: &Config, reviewers: &[String]) -> Vec<Lesso
     read_lessons(&refs)
 }
 
+/// py: steward_advance._in_main_checkout: `root` bir git worktree'si ve `real` onun ANA checkout'unun kökündeki dosya mı (dışa
+/// aktarım worktree'nin belge bağını izleyip ana kopyaya yazar, P5-07).
+fn in_main_checkout(real: &Path, root: &Path) -> bool {
+    let Ok(text) = std::fs::read_to_string(root.join(".git")) else {
+        return false;
+    };
+    let (Some(gitdir), Some(home)) = (text.trim().strip_prefix("gitdir: "), real.parent()) else {
+        return false;
+    };
+    let trees = home.join(".git/worktrees");
+    std::fs::canonicalize(gitdir).is_ok_and(|g| g.starts_with(&trees) && g != trees)
+}
+
 /// py: steward_advance.todo_status ("open" | "done" | "missing")
 pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
     if path.is_empty() || cwd.is_empty() {
@@ -37,8 +50,7 @@ pub fn todo_status(path: &str, cwd: &str, fid: &str) -> String {
     ) else {
         return "missing".into();
     };
-    let ok = real.starts_with(&root)
-        && real != root
+    let ok = ((real.starts_with(&root) && real != root) || in_main_checkout(&real, &root))
         && std::fs::metadata(&real).is_ok_and(|m| m.len() <= TODO_MAX_BYTES);
     match std::fs::read(&real) {
         Ok(b) if ok => todo_status_text(&String::from_utf8_lossy(&b), fid).into(),

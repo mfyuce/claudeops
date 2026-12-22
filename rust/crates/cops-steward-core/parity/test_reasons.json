@@ -374,5 +374,20 @@
  "test_steward_review_p4.SmallFixesTest": "`HOLD_ANSWER_RE`, `topic_tokens`, `inserts`, `count_open_tbd`: parite `parity/hand_cases.py` 22 Ara Parça 4, `tbd.rs` (`parity/c8a_tbd.py`)",
  "test_steward_review_p4.SmallFixesTest.test_manual_tour_ignores_file_questions_like_the_engine": "elle turun madde listesi Rust'ta yok (`tourrun.rs` hazır maddelerle çalışır)",
  "test_steward_review_p4.SmallFixesTest.test_removed_project_leaves_no_state_behind": "`steward.remove_project` Rust'a taşınmadı",
- "test_steward_review_p4.SmallFixesTest.test_transient_read_error_does_not_empty_the_store": "`cops-steward-engine/src/storewrite.rs`: okuma hatasında hiçbir şey yazılmaz (`Err`)"
+ "test_steward_review_p4.SmallFixesTest.test_transient_read_error_does_not_empty_the_store": "`cops-steward-engine/src/storewrite.rs`: okuma hatasında hiçbir şey yazılmaz (`Err`)",
+ "test_steward_review_p5.OwnerOnlyTest": "`gates::brain_may_answer`: parite `parity/hand_cases.py` 22 Ara Parça 5",
+ "test_steward_review_p5.UnreadableTodoTest": "`nowork::check_session`: parite `parity/c8a_nowork.py`; `cops-steward-engine/src/todofs.rs::open_work_close` (`tests/todofs.rs`)",
+ "test_steward_review_p5.BrainRestartRaceTest": "gereksiz: Rust'ta denetim zaten çağıranın kilidi altında (`cops-steward-engine/src/directive_in.rs`), yarış yok",
+ "test_steward_review_p5.DoneWithOpenQuestionTest": "`tick/marks.rs::finish_done`: parite `parity/hand_cases.py` 22 Ara Parça 5",
+ "test_steward_review_p5.WorktreeTodoTest": "`cops-steward-engine/src/extras.rs::todo_status` (`tests/todofs.rs`)",
+ "test_steward_review_p5.ResetDayPrefixTest": "`quota::{parse_usage, usage_from_entries}`: parite `parity/c8a_quota.py`",
+ "test_steward_review_p5.SlotPressureTest": "`tick/slots.rs::slot_pressure`: parite `parity/hand_cases.py` 22 Ara Parça 5",
+ "test_steward_review_p5.OpenAnswerFormsTest": "`idletext::is_open_answer`: parite `parity/hand_cases.py` 22 Ara Parça 5",
+ "test_steward_review_p5.TodoChangeWaitsTest": "`tick/slots.rs::visits`: parite `parity/hand_cases.py` 22 Ara Parça 5",
+ "test_steward_review_p5.PollLimitTest": "`cops-steward-engine/src/jobpoll.rs::poll_jobs` (`parity/jobpoll_golden.py`)",
+ "test_steward_review_p5.ReopenWithoutTodoTest": "`nowork::plan_no_work_reopen`: parite `parity/c8a_nowork.py`",
+ "test_steward_review_p5.DecisionsTailTest": "`cops-steward-engine/src/brainws.rs::decisions_section` (`parity/brainws_golden.py` uzun*)",
+ "test_steward_review_p5.AskBaseDigitsTest": "`tour::ask_base`: parite `parity/hand_cases.py` 22 Ara Parça 5",
+ "test_steward_review_p5.RoutingSyncTest": "gereksiz (bu crate dışı): `cops-providers/src/routing.rs` başka oturumun alanı",
+ "test_steward_jobs.TestDeliver.test_fast_path_repeat_of_a_closed_job_says_nothing_will_come": "`cops-steward-engine/src/realfx.rs::job_fast_path` (`parity/job_gate_golden.py` repeat_*), `cops-steward-engine/src/varaka_http.rs` (`tests/varaka_http.rs`)"
 }

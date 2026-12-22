@@ -249,6 +249,7 @@ pub fn shadow_tick_prep(
         let todo_sha = |p: &str| Some(fs.todo_sha(p));
         let ready = fs.ready_check();
         let gated = |p: &str| fs.open_work_gated(p);
+        let close = |p: &str| fs.open_work_close(p);
         let owner_todo = |p: &str| fs.owner_todo(p);
         let oldest = |p: &str| Some(fs.oldest_open(p));
         let reviewers: Vec<String> = cops_ep_steward::post::reviewer_ids(&settings)
@@ -293,6 +294,7 @@ pub fn shadow_tick_prep(
                 todo_sha: &todo_sha,
                 ready_check: &ready,
                 open_work_gated: &gated,
+                open_work_close: &close,
                 owner_todo: &owner_todo,
                 oldest_open: &oldest,
             },

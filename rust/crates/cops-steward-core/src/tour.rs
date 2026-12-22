@@ -259,12 +259,13 @@ pub fn review_items(mut input: TourInput<'_>) -> Result<Vec<Map<String, Value>>,
 
 // ── işaretlerin kaydı ─────────────────────────────────────────────────────────
 
-/// Tarih/sıra ekli oturum adından kök ad (`mecdtfl20261031_3` -> `mecdtfl`); eksiz ad olduğu gibi.
+/// Tarih/sıra ekli oturum adından kök ad (`mecdtfl20261031_3` -> `mecdtfl`, `wifi5gppr20261010` -> `wifi5gppr`: ikinci
+/// grup, adında rakam olan); eksiz ad olduğu gibi.
 ///
 /// py: _ask_base
 pub fn ask_base(name: &str) -> &str {
     let body = name.strip_suffix('\n').unwrap_or(name); // Python `$` sondaki tek satır sonunu atlar
-    P_DATED_NAME_RE.captures(body).and_then(|c| c.get(1)).map_or(name, |m| m.as_str())
+    P_DATED_NAME_RE.captures(body).and_then(|c| c.get(1).or_else(|| c.get(2))).map_or(name, |m| m.as_str())
 }
 
 /// Bu tick'in başlatma kararını tek olay verisine indirir; karar yoksa boş.

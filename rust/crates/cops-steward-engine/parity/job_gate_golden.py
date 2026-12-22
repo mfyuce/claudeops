@@ -14,6 +14,8 @@ if sys.flags.isolated:
     at = next((i for i, p in enumerate(sys.path) if p.endswith("-packages")), len(sys.path))
     sys.path.insert(at, site.getusersitepackages())
 import time as _time  # noqa: E402
+os.environ["TZ"] = "UTC"      # kapanmış eski işin tarihi yerel saatle yazılır (Rust testi de UTC)
+_time.tzset()
 from claudeops import steward as sw  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
@@ -122,6 +124,12 @@ case("kinds_back", 1700002000.0, "embed {} a.txt son", kinds=["embed"], submit=O
 case("partial_unknown_kind_passes", 1700003000.0, "render {} a.txt", services=("varaka", "exa"), kinds=["embed"], down=["exa"])
 case("partial_fast_kind_waits_for_brain", 1700004000.0, "embed {} a.txt kismi", services=("varaka", "exa"), kinds=["embed"], down=["exa"], submit=OK)
 case("both_read_unknown_kind_rejected", 1700005000.0, "render {} a.txt yine", services=("varaka", "exa"), kinds=["embed"])
+# P5-01: kapanmış eski kayıt döndü: "gönderildi, iletilecek" DENMEZ; açık/iletilecek kayıtta eski metin
+OLD = {"ok": True, "id": 42, "deduplicated": True, "job": {"id": 42, "created_at": 1699999999.5}}
+case("repeat_delivered", 1700006000.0, "sql_readonly SELECT 3;", submit=dict(OLD, state="done", will_deliver=False))
+case("repeat_cancelled_no_date", 1700007000.0, "sql_readonly SELECT 4;", submit={"ok": True, "id": 43, "state": "cancelled", "deduplicated": True,
+                                                                                  "will_deliver": False, "job": {}})
+case("repeat_still_open", 1700008000.0, "sql_readonly SELECT 5;", submit=dict(OLD, state="running", will_deliver=True))
 shutil.rmtree(CWD, ignore_errors=True)
 json.dump({"cfg": cfgd, "seed": seed, "seed_n": SEED_N, "files": FILES, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases))

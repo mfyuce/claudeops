@@ -181,6 +181,15 @@ fn submit_json_records_job_and_dedups() {
     // aynı istek: ağa gitmeden tekilleştirilir
     let again = c.submit(&req("kzm", vec![]));
     assert_eq!(again["deduplicated"], true, "{again}");
+    assert_eq!(again["will_deliver"], true, "{again}");
+    assert_eq!(seen.lock().unwrap().len(), 1);
+    // P5-01: kapanmış ve iletilmiş kayıt: yeni sonuç gelmeyecek
+    let mut old = jobs.clone();
+    old[0]["state"] = json!("done");
+    old[0]["delivered"] = json!(true);
+    std::fs::write(d.path().join("steward/jobs.json"), old.to_string()).unwrap();
+    let closed = c.submit(&req("kzm", vec![]));
+    assert_eq!(closed["will_deliver"], false, "{closed}");
     assert_eq!(seen.lock().unwrap().len(), 1);
     // farklı parametre: yeni istek (sahte sunucu 500 döner) -> ok:false
     let mut other = req("kzm", vec![]);

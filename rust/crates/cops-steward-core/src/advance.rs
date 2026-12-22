@@ -52,7 +52,7 @@ pub const SENT_KEEP: i64 = 1000;
 /// `todo_status`un okuduğu en büyük TODO dosyası (bayt; okuma çağıranda).
 ///
 /// py: steward_advance.TODO_MAX_BYTES
-pub const TODO_MAX_BYTES: u64 = 2_000_000;
+pub const TODO_MAX_BYTES: u64 = 8_000_000;
 /// Önem sırası; listede olmayan önem 9.
 ///
 /// py: steward_advance._SEV
@@ -104,7 +104,8 @@ fn checkbox(ln: &str) -> Option<char> {
 }
 
 /// `todo_status`un saf çekirdeği: metindeki ilk `(review <fid>)` satırı `- [x]`/`* [X]` ise "done", başka biçimdeyse
-/// "open"; satır yoksa "missing". Dosyayı bulmak/okumak (gerçek yol proje klasörü altında, `TODO_MAX_BYTES`) çağıranda.
+/// "open"; satır yoksa "missing". Dosyayı bulmak/okumak (gerçek yol proje klasörü altında ya da worktree'nin ana
+/// checkout'unun kökünde, `TODO_MAX_BYTES`) çağıranda.
 ///
 /// py: steward_advance.todo_status_text
 pub fn todo_status_text(text: &str, fid: &str) -> &'static str {

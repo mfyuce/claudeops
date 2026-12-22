@@ -718,11 +718,24 @@ impl Effects for RealEffects {
             );
             return None;
         }
-        let msg = format!(
-            "{kind} işi varaka'ya GÖNDERİLDİ: #{} ({}); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.",
-            py_str(&get("id")),
-            py_str(&get("state"))
-        );
+        let (id, state) = (py_str(&get("id")), py_str(&get("state")));
+        let msg = if res.get("will_deliver") == Some(&Value::Bool(false)) {
+            // kapanmış eski kayıt döndü: servise istek gitmedi, sonuç da gelmeyecek (P5-01)
+            let made = res
+                .get("job")
+                .and_then(|j| j.get("created_at"))
+                .and_then(Value::as_f64)
+                .unwrap_or(0.0);
+            let at = cops_steward_core::pyc::localtime(made).format("%Y-%m-%d %H:%M");
+            format!(
+                "{kind} isteği YENİDEN GÖNDERİLMEDİ: aynı istek {at} tarihinde #{id} olarak gönderilmişti ve kapandı ({state}). \
+                 Yeni sonuç GELMEYECEK, bekleme; eski sonuçla ilerle, yeniden koşması şartsa sahibine sor."
+            )
+        } else {
+            format!(
+                "{kind} işi varaka'ya GÖNDERİLDİ: #{id} ({state}); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma."
+            )
+        };
         self.answer_question(&q.id, &msg, "motor");
         self.log_event(
             "job_auto_submit",

@@ -506,7 +506,10 @@ impl Varaka for HttpVaraka {
             Err(e) => return err(&e),
         };
         if let Some(j) = dup {
-            return json!({"ok": true, "id": j.get("id").cloned().unwrap_or(Value::Null), "state": j.get("state").cloned().unwrap_or(Value::Null), "deduplicated": true, "job": job_view(&j)});
+            // kapanmış ve iletilmiş/iletilemeyen eski kayıt: oturuma yeni sonuç gitmeyecek (P5-01)
+            let will_deliver = cops_steward_core::jobs::is_open(&j)
+                || cops_steward_core::jobs::pending_stage(&j).is_ok_and(|s| !s.is_empty());
+            return json!({"ok": true, "id": j.get("id").cloned().unwrap_or(Value::Null), "state": j.get("state").cloned().unwrap_or(Value::Null), "deduplicated": true, "will_deliver": will_deliver, "job": job_view(&j)});
         }
         let key = if tried > 0 {
             format!("{key}:r{tried}")

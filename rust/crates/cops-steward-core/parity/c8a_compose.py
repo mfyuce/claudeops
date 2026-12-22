@@ -95,7 +95,7 @@ R = Rec()
 SCENE = {}          # sahnenin geri çağrı tabloları / girdileri; yoksa GERÇEK işlev
 ORIG = {n: getattr(sw, n) for n in ("plan_tick", "log_event", "save_state")}
 ORIG_WS = {n: getattr(ws, n) for n in ("_open_work_of", "_open_tbd_of", "_claim_check_of", "_todo_sha_of",
-                                        "_ready_check_of", "_open_work_gated_of", "_owner_todo_of", "_oldest_open_of",
+                                        "_ready_check_of", "_open_work_gated_of", "_open_work_close_of", "_owner_todo_of", "_oldest_open_of",
                                         "_lessons", "_advance_candidates", "_close_ctx", "_remember_dry")}
 ORIG_LOAD_JOBS = sj.load_jobs
 
@@ -216,7 +216,7 @@ def patches():
     for n, f in (("plan_tick", plan_tick_rec), ("log_event", log_rec), ("save_state", save_rec)):
         es.enter_context(mock.patch.object(sw, n, f))
     for n in ("_open_work_of", "_open_tbd_of", "_claim_check_of", "_todo_sha_of", "_ready_check_of",
-              "_open_work_gated_of", "_owner_todo_of", "_oldest_open_of"):
+              "_open_work_gated_of", "_open_work_close_of", "_owner_todo_of", "_oldest_open_of"):
         es.enter_context(mock.patch.object(ws, n, factory(n)))
     for n, f in (("_lessons", lessons_rec), ("_advance_candidates", advance_rec), ("_close_ctx", close_rec),
                  ("_apply", apply_rec), ("_remember_dry", dry_rec), ("maybe_pending_digest", lambda c, n: False),
@@ -360,7 +360,7 @@ def rscene(r, t):
                               "answer_pending": {"p": "s1"} if r.random() < 0.3 else {},
                               "review": {"cli": "bulgu:verified"} if r.random() < 0.3 else {},
                               "jobs": {"p"} if r.random() < 0.3 else set(), "errors": []}
-    for kind, vals in (("open_work_gated", [0, 0, 2, None]), ("open_work", [0, 2, None]),
+    for kind, vals in (("open_work_gated", [0, 0, 2, None]), ("open_work_close", [0, 0, 2, None]), ("open_work", [0, 2, None]),
                        ("open_work_real", [0, 2, None]), ("open_tbd", [0, 1]), ("owner_todo", [0, 0, 1]),
                        ("oldest_open", ["", "en eski iş"]), ("claim_check", [[], [], ["not çelişkisi"]])):
         if r.random() < 0.8:

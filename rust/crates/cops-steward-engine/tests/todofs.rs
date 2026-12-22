@@ -88,6 +88,58 @@ fn shared_todo_counts_only_tagged_lines_and_worktree_doc() {
     assert_eq!(fs.open_work("cops", false), Some(2));
 }
 
+/// P5-03: "iş yok" kapatması yalnız var ama okunamayan TODO.md'de durur (`None`); dosya yoksa 0.
+#[test]
+fn close_count_is_unknown_only_for_an_unreadable_file() {
+    let d = tempfile::tempdir().unwrap();
+    let a = d.path().join("alfa");
+    std::fs::create_dir_all(&a).unwrap();
+    let projects: IndexMap<String, Project> = [("alfa".to_string(), proj("alfa", "", ""))].into();
+    let cwd_of = |_: &str| a.to_str().unwrap().to_string();
+    let fs = TodoFs::new(&projects, &cwd_of);
+    let todo = a.join("TODO.md");
+    assert_eq!(fs.open_work_close("alfa"), Some(0));
+    put(&todo, "- [ ] bir\n");
+    assert_eq!(fs.open_work_close("alfa"), Some(1));
+    // 2 MB'ı aşan dosya hâlâ sayılır
+    put(&todo, &format!("{}\n- [ ] bir\n", "x".repeat(2_100_000)));
+    assert_eq!(fs.open_work_close("alfa"), Some(1));
+    std::fs::File::options()
+        .write(true)
+        .open(&todo)
+        .unwrap()
+        .set_len(cops_steward_engine::todofs::TODO_MAX_BYTES + 1)
+        .unwrap();
+    assert_eq!(fs.open_work_close("alfa"), None);
+    std::fs::remove_file(&todo).unwrap();
+    std::os::unix::fs::symlink("/yok/TODO.md", &todo).unwrap();
+    assert_eq!(fs.open_work_close("alfa"), None);
+}
+
+/// P5-07: worktree projesinde ana checkout'a yazılan bulgu bulunur, başka klasördeki bulunmaz.
+#[test]
+fn exported_finding_in_the_main_checkout_is_found() {
+    use cops_steward_engine::extras::todo_status;
+    let d = tempfile::tempdir().unwrap();
+    let (main, wt, other) = (
+        d.path().join("ana"),
+        d.path().join("wt"),
+        d.path().join("baska"),
+    );
+    let line = "- [ ] (review p:a:R-1) düzelt\n";
+    put(&main.join("TODO.md"), line);
+    put(&other.join("TODO.md"), line);
+    let gitdir = main.join(".git/worktrees/wt");
+    std::fs::create_dir_all(&gitdir).unwrap();
+    put(&wt.join(".git"), &format!("gitdir: {}\n", gitdir.display()));
+    let st = |p: &Path, cwd: &Path| {
+        todo_status(p.to_str().unwrap(), cwd.to_str().unwrap(), "p:a:R-1")
+    };
+    assert_eq!(st(&main.join("TODO.md"), &wt), "open");
+    assert_eq!(st(&other.join("TODO.md"), &wt), "missing");
+    assert_eq!(st(&main.join("TODO.md"), &other), "missing");
+}
+
 #[test]
 fn ready_check_and_claims() {
     let d = tempfile::tempdir().unwrap();
