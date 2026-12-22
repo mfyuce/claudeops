@@ -204,7 +204,10 @@ fn gated_fx(d: &Path, reader: &Reader, cwd: &Path, now: f64) -> RealEffects {
     .with_act(true)
     .with_gate(gate)
     .with_cwd_resolver(Box::new(move |_| cwd.clone()))
-    .with_detail_runner(std::sync::Arc::new(|_: &str| Ok(String::new())), true)
+    .with_detail_runner(
+        std::sync::Arc::new(|_: &str| -> Result<String, String> { Ok(String::new()) }),
+        true,
+    )
 }
 
 /// R1-02: açık `act_journal`/`persist_retry` devirden SONRA tick'i durdurmaz; ikisini de Rust boşaltır.
