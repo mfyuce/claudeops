@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from steward_testlib import _Tmp  # noqa: E402
-from claudeops import steward as sw, steward_advance as sa, steward_ask, steward_jobs as sj, steward_nowork as snw, steward_quota as sq  # noqa: E402
+from claudeops import routing, steward as sw, steward_advance as sa, steward_ask, steward_jobs as sj, steward_nowork as snw, steward_quota as sq  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
 
@@ -354,6 +354,49 @@ class AskBaseDigitsTest(unittest.TestCase):
         for name, base in (("wifi5gppr20261010", "wifi5gppr"), ("wifi5gppr20261010_3", "wifi5gppr"), ("wifi5gppr_2", "wifi5gppr"), ("wifi5gppr", "wifi5gppr"),
                            ("mecdtfl20261010_3", "mecdtfl"), ("hc58_2", "hc"), ("a_b20261010", "a_b"), ("20261010", "20261010"), ("", "")):
             self.assertEqual(sw._ask_base(name), base, name)
+
+
+class RoutingSyncTest(_Tmp):
+    """P5-11: yönerge eşitlemesi kullanıcının bağını, satır sonlarını ve blok dışını korur (gerçek ~/.codex, ~/.gemini YOK)."""
+
+    def _sync(self, text, on=True):
+        with mock.patch.object(routing, "routing_text", lambda: text), mock.patch.object(routing, "routing_guidance_enabled", lambda: on):
+            return routing.sync_global_files(os.path.join(self.dir.name, "yok", "AGENTS.md"), self.path)["agy"]
+
+    def _raw(self, path=None):
+        with open(path or self.path, "rb") as f:
+            return f.read().decode("utf-8")
+
+    def setUp(self):
+        super().setUp()
+        self.path = os.path.join(self.dir.name, "GEMINI.md")
+
+    def test_symlink_is_kept_when_the_block_is_removed(self):
+        target = os.path.join(self.dir.name, "dotfiles.md")
+        open(target, "w").close()
+        os.symlink(target, self.path)
+        self.assertEqual(self._sync("yönerge\n"), "written")
+        self.assertEqual(self._sync("", on=False), "removed")
+        self.assertTrue(os.path.islink(self.path))
+        self.assertEqual(self._raw(target), "")
+        self.assertEqual((self._sync("", on=False), self._sync("yönerge\n")), ("unchanged", "written"))
+        self.assertIn("yönerge", self._raw(target))
+
+    def test_markers_inside_the_text_leave_no_residue(self):
+        for text in ("a\n" + routing.BLOCK_END + "\nb\n", f"{routing.BLOCK_BEGIN}\na\nb\n{routing.BLOCK_END}\n"):
+            with open(self.path, "w", encoding="utf-8") as f:
+                f.write("kullanıcı\n")
+            self.assertEqual((self._sync(text), self._sync(text)), ("written", "unchanged"), text)
+            self.assertEqual(self._sync("", on=False), "removed")
+            self.assertEqual(self._raw(), "kullanıcı\n")
+
+    def test_crlf_file_stays_crlf(self):
+        with open(self.path, "wb") as f:
+            f.write("bir\r\niki\r\n".encode())
+        self.assertEqual((self._sync("y1\ny2\n"), self._sync("y1\ny2\n")), ("written", "unchanged"))
+        self.assertEqual(self._raw(), f"bir\r\niki\r\n\r\n{routing.BLOCK_BEGIN}\r\ny1\r\ny2\r\n{routing.BLOCK_END}\r\n")
+        self.assertEqual(self._sync("", on=False), "removed")
+        self.assertEqual(self._raw(), "bir\r\niki\r\n")
 
 
 if __name__ == "__main__":
