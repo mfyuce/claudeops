@@ -167,7 +167,7 @@ const OFF: [&str; 10] = [
     "off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", "",
 ];
 
-const NUM_FIELDS: [(&str, bool); 10] = [
+const NUM_FIELDS: [(&str, bool); 11] = [
     ("interval_hours", false),
     ("timeout_s", false),
     ("max_file_mb", false),
@@ -176,6 +176,7 @@ const NUM_FIELDS: [(&str, bool); 10] = [
     ("remote_tgz_keep", true),
     ("cargo_idle_days", false),
     ("scratch_idle_days", false),
+    ("scratch_cargo_idle_days", false),
     ("hot_pct", false),
     ("hot_interval_hours", false),
 ];
@@ -368,6 +369,9 @@ pub fn set_config(raw: &mut Map, owners: &Owners, name: &str, patch: &Map) -> R<
         }
     }
     validate(&merged)?;
+    if !builtin {
+        check_payload(&merged)?; // add_custom ile aynı zorunluluk (S6-5)
+    }
     bucket.insert(name.to_string(), Json::Object(cur));
     raw.insert(bucket_key.to_string(), Json::Object(bucket));
     Ok(owner_enabled)
@@ -377,32 +381,16 @@ fn builtin_map(name: &str) -> &'static Map {
     builtin(name).expect("yerleşik iş")
 }
 
-/// Python `add_custom`: eklenen yapılandırmayı döndürür (`load_config()[cid]`).
-pub fn add_custom(raw: &mut Map, cid: &str, fields: &Map) -> R<Map> {
-    let d = defaults();
+/// Python `add_custom` kimlik kuralı (ayar dosyasından ÖNCE denetlenir).
+pub fn check_new_id(cid: &str) -> R<()> {
     if !id_ok(cid) || builtin(cid).is_some() {
         return Err(bad("geçersiz ya da çakışan iş kimliği"));
     }
-    let mut custom = dict(raw.get("custom"));
-    if custom.contains_key(cid) {
-        return Err(bad("bu kimlik zaten var"));
-    }
-    let mut cfg = Map::new();
-    for (k, v) in fields {
-        if d.custom.contains_key(k) {
-            cfg.insert(k.clone(), v.clone());
-        }
-    }
-    let unknown: Vec<&str> = fields
-        .keys()
-        .filter(|k| !d.custom.contains_key(*k))
-        .map(String::as_str)
-        .collect();
-    if !unknown.is_empty() {
-        return Err(Fail::Key(format!("bilinmeyen alan: {}", unknown.join(","))));
-    }
-    cfg.insert("enabled".into(), Json::Str("off".into()));
-    validate(&cfg)?;
+    Ok(())
+}
+
+/// Kullanıcı tanımlı işin zorunlu alanı: boş komut her koşuda hata, boş prompt boşuna kota harcardı.
+fn check_payload(cfg: &Map) -> R<()> {
     let kind = match cfg.get("kind") {
         None => "command".to_string(),
         Some(Json::Str(s)) => s.clone(),
@@ -424,6 +412,34 @@ pub fn add_custom(raw: &mut Map, cid: &str, fields: &Map) -> R<Map> {
     if kind == "prompt" && blank("prompt")? {
         return Err(bad("prompt işi için prompt gerekli"));
     }
+    Ok(())
+}
+
+/// Python `add_custom`: eklenen yapılandırmayı döndürür (`load_config()[cid]`).
+pub fn add_custom(raw: &mut Map, cid: &str, fields: &Map) -> R<Map> {
+    let d = defaults();
+    check_new_id(cid)?;
+    let mut custom = dict(raw.get("custom"));
+    if custom.contains_key(cid) {
+        return Err(bad("bu kimlik zaten var"));
+    }
+    let mut cfg = Map::new();
+    for (k, v) in fields {
+        if d.custom.contains_key(k) {
+            cfg.insert(k.clone(), v.clone());
+        }
+    }
+    let unknown: Vec<&str> = fields
+        .keys()
+        .filter(|k| !d.custom.contains_key(*k))
+        .map(String::as_str)
+        .collect();
+    if !unknown.is_empty() {
+        return Err(Fail::Key(format!("bilinmeyen alan: {}", unknown.join(","))));
+    }
+    cfg.insert("enabled".into(), Json::Str("off".into()));
+    validate(&cfg)?;
+    check_payload(&cfg)?;
     custom.insert(cid.to_string(), Json::Object(cfg));
     raw.insert("custom".into(), Json::Object(custom));
     Ok(load_config(raw, &Owners::new())

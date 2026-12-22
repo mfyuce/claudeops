@@ -2,6 +2,7 @@
 use crate::docs::py_len;
 use crate::topkeys;
 use crate::{load_json, object, StatusError};
+use cops_state::statedocs::{read_file, Read};
 use cops_state::{pycompat, Json, StateDocs};
 use std::os::unix::fs::MetadataExt;
 use std::path::Path;
@@ -114,6 +115,45 @@ pub fn orphan_summary(docs: &StateDocs) -> Result<Json, StatusError> {
     ]))
 }
 
+/// `periodic.JOBS` adları (ayar girdisi sözlük olmalı; parite testi denetler).
+const JOBS: [&str; 7] = [
+    "disk_clean",
+    "chat_backup",
+    "memory_prv",
+    "usage_refresh",
+    "model_watch",
+    "host_probe",
+    "orphan_watch",
+];
+
+/// `load_config()["disk_clean"]`in dosyadaki hali; `None` = `_ConfigError` (dosya var ama okunamıyor/biçimi bozuk: hiçbir iş koşmaz).
+fn disk_clean_config(path: &Path) -> Option<Json> {
+    let doc = match read_file(path) {
+        Read::Value(v) | Read::Lossy(v) => v,
+        // `read_file` okuma hatasını da `Missing` sayar: yalnız gerçekten yoksa boş ayar
+        Read::Missing => {
+            let e = std::fs::metadata(path).err()?;
+            return (e.kind() == std::io::ErrorKind::NotFound).then(Json::object);
+        }
+        Read::Corrupt => return None,
+    };
+    let doc = doc.as_object()?;
+    if let Some(c) = doc.get("custom") {
+        c.as_object()?;
+    }
+    let Some(jobs) = doc.get("jobs") else {
+        return Some(Json::object());
+    };
+    let jobs = jobs.as_object()?;
+    if JOBS
+        .iter()
+        .any(|n| jobs.get(*n).is_some_and(|v| v.as_object().is_none()))
+    {
+        return None;
+    }
+    Some(jobs.get("disk_clean").cloned().unwrap_or_else(Json::object))
+}
+
 /// `disk_summary()`; `disk` = [`root_disk_usage`].
 pub fn disk_summary(docs: &StateDocs, disk: Option<DiskUsage>) -> Result<Json, StatusError> {
     // int(round(_used_pct(u))): `df` yüzdesi used/(used+free) (`total` ayrılmış blokları da sayar); yarım değer çifte
@@ -126,15 +166,12 @@ pub fn disk_summary(docs: &StateDocs, disk: Option<DiskUsage>) -> Result<Json, S
         ),
         None => (Json::Null, Json::Null),
     };
-    let stored = load_json(&docs.dir().join("periodic.json"))
-        .and_then(|raw| raw.get("jobs")?.get("disk_clean").cloned());
-    // `DEFAULT_DISK_CLEAN`in özetteki üç alanı (parite testi denetler)
-    let cfg = |key: &str, default: &str| {
-        stored
-            .as_ref()
-            .and_then(|s| s.get(key))
-            .cloned()
-            .unwrap_or_else(|| default.into())
+    let stored = disk_clean_config(&docs.dir().join("periodic.json"));
+    // `DEFAULT_DISK_CLEAN`in özetteki üç alanı (parite testi denetler). Ayar bozuksa hiçbir iş koşmuyor: "açık" gösterme, kip bilinmiyor
+    let cfg = |key: &str, default: &str| match &stored {
+        Some(s) => s.get(key).cloned().unwrap_or_else(|| default.into()),
+        None if key == "enabled" => "off".into(),
+        None => Json::Null,
     };
     let enabled = pycompat::str_of(&cfg("enabled", "on"));
     let enabled = !OFF_WORDS.contains(&pycompat::lower(pycompat::strip(&enabled)).as_str());

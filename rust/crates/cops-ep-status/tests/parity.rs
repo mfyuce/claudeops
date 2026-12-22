@@ -278,6 +278,35 @@ fn tolerated_broken_inputs() {
     }
 }
 
+/// B5: bozuk/okunamayan `periodic.json` varsayılana düşmez: `disk_clean` "açık" görünmez.
+#[test]
+fn broken_periodic_config_is_not_shown_as_enabled() {
+    let bad = [
+        &br#"{"jobs": {"disk_clean": {"enabled": "off"}"#[..],
+        b"",
+        b"[]",
+        b"null",
+        br#"{"jobs": []}"#,
+        br#"{"jobs": null}"#,
+        br#"{"custom": 3}"#,
+        br#"{"jobs": {"disk_clean": "off"}}"#,
+        br#"{"jobs": {"orphan_watch": 1}}"#,
+        b"\xff\xfe{}",
+    ];
+    let ok = [
+        &b"{}"[..],
+        br#"{"jobs": {"bilinmeyen": 1}}"#,
+        br#"{"jobs": {"disk_clean": {"mode": "dry"}}, "custom": {"x": 1}}"#,
+    ];
+    for (body, on) in bad.iter().map(|b| (*b, false)).chain(ok.iter().map(|b| (*b, true))) {
+        let e = Env::new();
+        e.write("periodic.json", body);
+        let out = assert_same(&e, Backend::Files);
+        let enabled = out.get("disk_clean").and_then(|d| d.get("enabled"));
+        assert_eq!(enabled, Some(&Json::Bool(on)), "{}", String::from_utf8_lossy(body));
+    }
+}
+
 #[test]
 fn legacy_snapshot_not_migrated_on_disk() {
     let e = Env::new();

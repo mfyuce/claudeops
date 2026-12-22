@@ -130,9 +130,6 @@ fn existing_file_variants_strict() {
     for init in [
         r#"{"jobs":{"host_probe":{"interval_hours":1}},"custom":{"eski":{"kind":"command","command":"ls"}},"diger":[1,2]}"#,
         "{}",
-        "[1]",
-        "",
-        r#"{"custom":"x","jobs":5}"#,
         r#"{"custom":{"Bad":{"command":"x"},"ok":{"command":"x","bilinmeyen":1}}}"#,
     ] {
         chain(
@@ -187,15 +184,30 @@ fn delegated_forms_match_python() {
         ],
         false,
     );
-    chain(
-        Some("{bozuk"),
-        &[
-            &["add", "yeni", "command=x"],
-            &["rm", "yeni"],
-            &["set", "chat_backup", "enabled=on"],
-        ],
-        false,
-    );
+}
+
+/// Bozuk/okunamayan ayar: ne Rust ne Python üstüne yazar (hata metnini Python verir; metin dizin yolu içerdiğinden bayt karşılaştırılmaz).
+#[test]
+fn broken_config_is_refused_and_kept() {
+    for init in ["{bozuk", "[1]", "", r#"{"custom":"x","jobs":5}"#] {
+        let sb = Sandbox::new();
+        let f = sb.state().join("periodic.json");
+        std::fs::write(&f, init).unwrap();
+        for args in [
+            &["periodic", "add", "yeni", "command=x"][..],
+            &["periodic", "rm", "yeni"],
+            &["periodic", "set", "chat_backup", "enabled=on"],
+            &["periodic"],
+        ] {
+            let o = sb.run(&bin(), args);
+            assert_eq!(o.status.code(), Some(1), "{init:?} {args:?} {o:?}");
+            assert!(
+                String::from_utf8_lossy(&o.stdout).starts_with("hata: periyodik iş ayarı"),
+                "{init:?} {args:?} {o:?}"
+            );
+            assert_eq!(std::fs::read_to_string(&f).unwrap(), init, "{args:?}");
+        }
+    }
 }
 
 #[test]

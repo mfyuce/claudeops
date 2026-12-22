@@ -37,9 +37,10 @@ for c in cases:
         res = periodic.api_action(data if isinstance(data, dict) else {})
         status = 200 if res.get("ok") else 400
     else:
-        res, status = periodic.overview(), 200
+        res = periodic.overview()
+        status = 200 if res["ok"] else 500
     f = open(periodic.CONFIG_JSON).read() if os.path.exists(periodic.CONFIG_JSON) else None
-    out.append({"status": status, "body": json.dumps(res), "file": f})
+    out.append({"status": status, "body": json.dumps(res).replace(d, "@D@"), "file": f})
 json.dump(out, sys.stdout)
 "#;
 
@@ -105,6 +106,16 @@ const SEED: &str = r#"{
   "other": [1, 2]
 }"#;
 
+/// B5: JSON ama biçimi bozuk ayar.
+const BAD_SHAPES: [&str; 6] = [
+    "[]",
+    "null",
+    r#"{"jobs": null}"#,
+    r#"{"custom": 3}"#,
+    r#"{"jobs": {"disk_clean": "off"}}"#,
+    r#"{"jobs": {"yabanci": 1, "orphan_watch": []}}"#,
+];
+
 fn post_case(file: Option<&str>, body: &str) -> Json {
     let mut m = cops_state::json::Map::new();
     m.insert("kind".into(), "post".into());
@@ -120,7 +131,7 @@ fn cases() -> Vec<(Option<&'static str>, String, bool)> {
         None,
         Some("{}"),
         Some(SEED),
-        Some(r#"{"jobs": 5, "custom": []}"#),
+        Some(r#"{"jobs": 5, "custom": []}"#), // bozuk biçim: her yazım reddedilir, dosya aynen kalır
     ];
     let bodies = [
         r#"{"action":"set","id":"chat_backup","fields":{"enabled":"off"}}"#,
@@ -150,6 +161,10 @@ fn cases() -> Vec<(Option<&'static str>, String, bool)> {
         r#"{"action":"set","id":"disk_clean","fields":{"cargo_roots":["~/a","~/b"]}}"#,
         r#"{"action":"set","id":"disk_clean","fields":{"cargo_roots":""}}"#,
         r#"{"action":"set","id":"mine","fields":{"command":"ls","timeout_s":"30"}}"#,
+        r#"{"action":"set","id":"mine","fields":{"command":" "}}"#,
+        r#"{"action":"set","id":"mine","fields":{"kind":"prompt"}}"#,
+        r#"{"action":"set","id":"disk_clean","fields":{"scratch_cargo_idle_days":"x"}}"#,
+        r#"{"action":"set","id":"disk_clean","fields":{"scratch_cargo_idle_days":0}}"#,
         r#"{"action":"set","id":"mine","fields":{"cli":"codex"}}"#,
         r#"{"action":"set","id":"mine","fields":{"kind":"weird"}}"#,
         r#"{"action":"set","id":"orphan_watch","fields":{"enabled":"off","start":"01:02"}}"#,
@@ -186,13 +201,34 @@ fn cases() -> Vec<(Option<&'static str>, String, bool)> {
     ] {
         v.push((Some(SEED), b.to_string(), true));
     }
-    // bozuk dosya: Python üzerine yazar, Rust dokunmaz
+    for f in BAD_SHAPES {
+        for b in [
+            r#"{"action":"set","id":"host_probe","fields":{"enabled":"off"}}"#,
+            r#"{"action":"add","id":"yeni","fields":{"command":"true"}}"#,
+            r#"{"action":"add","id":"Kötü","fields":{"command":"true"}}"#,
+            r#"{"action":"remove","id":"yeni"}"#,
+        ] {
+            v.push((Some(f), b.to_string(), false));
+        }
+    }
+    // ayrıştırılamayan dosya: ikisi de yazmaz; yanıtı Python verir
     v.push((
         Some("{bozuk"),
         r#"{"action":"set","id":"host_probe","fields":{"enabled":"off"}}"#.into(),
         true,
     ));
     v
+}
+
+/// Hata metnindeki geçici dizin yolu Python'unkiyle aynı imle değiştirilir.
+fn no_path(r: Reply, d: &Path) -> Reply {
+    match r {
+        Reply::Json { status, body } => Reply::Json {
+            status,
+            body: body.replace(d.to_str().unwrap(), "@D@"),
+        },
+        p => p,
+    }
 }
 
 fn rust_post(file: Option<&str>, body: &str) -> (Reply, Option<String>) {
@@ -210,7 +246,7 @@ fn rust_post(file: Option<&str>, body: &str) -> (Reply, Option<String>) {
             disk_used_pct: None,
         },
     };
-    let r = post(&c, body.as_bytes());
+    let r = no_path(post(&c, body.as_bytes()), d.path());
     let after = std::fs::read_to_string(dir.join("periodic.json")).ok();
     (r, after)
 }
@@ -260,6 +296,7 @@ fn overview_matches_python() {
     files.push(Some(
         r#"{"jobs":{"host_probe":{"enabled":"off"},"model_watch":{"schedule":"*/10 * * * *"}}}"#,
     ));
+    files.extend(BAD_SHAPES.iter().copied().map(Some));
     for f in files {
         for st in [None, Some(state)] {
             let mut m = cops_state::json::Map::new();
@@ -267,6 +304,7 @@ fn overview_matches_python() {
             m.insert("file".into(), f.map_or(Json::Null, Json::from));
             m.insert("state".into(), st.map_or(Json::Null, Json::from));
             let py = python("run", &Json::Array(vec![Json::Object(m)]));
+            let ps = py.as_array().unwrap()[0].get("status").and_then(Json::as_i64);
             let pb = py.as_array().unwrap()[0]
                 .get("body")
                 .and_then(Json::as_str)
@@ -289,9 +327,10 @@ fn overview_matches_python() {
                     disk_used_pct: cops_periodic::api::disk_used_pct(),
                 },
             };
-            let Reply::Json { body, .. } = overview(&c) else {
+            let Reply::Json { status, body } = no_path(overview(&c), d.path()) else {
                 panic!("overview Pass: {f:?}")
             };
+            assert_eq!(Some(i64::from(status)), ps, "durum {f:?}");
             // `due` zamana bağlı: iki taraf aynı saniyede koşar; yine de yalnız `due` farkını tolere et.
             let (a, b) = (Json::parse(&body).unwrap(), Json::parse(&pb).unwrap());
             assert_eq!(strip_due(&a), strip_due(&b), "overview {f:?} {st:?}");

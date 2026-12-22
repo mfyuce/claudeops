@@ -277,6 +277,33 @@ fn disk_clean_deletes_only_inside_the_injected_scratch_root_and_logs_to_state_di
     assert_eq!(w.sys_calls(), 0);
 }
 
+/// B5: devredilmiş `disk_clean` varken ayar bozulursa varsayılana (AÇIK) düşülmez: iş koşmaz, dosya ezilmez.
+#[test]
+fn broken_config_runs_nothing_and_is_not_overwritten() {
+    let w = world();
+    handover(&w.dir, &w.st, "disk_clean").unwrap();
+    for bad in [
+        "{bozuk",
+        "",
+        "[]",
+        r#"{"jobs": null}"#,
+        r#"{"jobs": {"disk_clean": "off"}}"#,
+    ] {
+        std::fs::write(w.dir.join("periodic.json"), bad).unwrap();
+        assert!(tick_with(&w.dir, &w.st, 1_700_000_000.0, &w.hooks()).is_empty());
+        assert!(matches!(w.run("disk_clean", true), Err(ExecError::Io(m)) if m.contains("periodic.json")));
+        assert!(matches!(
+            handback(&w.dir, &w.st, "disk_clean"),
+            Err(HandoverError::Io(_))
+        ));
+        assert_eq!(
+            std::fs::read_to_string(w.dir.join("periodic.json")).unwrap(),
+            bad
+        );
+    }
+    assert!(!w.dir.join("disk_cleanup.jsonl").exists());
+}
+
 #[test]
 fn disk_clean_unreadable_disk_pct_falls_to_python_without_writing() {
     let w = world();

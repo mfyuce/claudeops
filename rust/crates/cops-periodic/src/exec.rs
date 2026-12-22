@@ -318,7 +318,7 @@ pub fn run_job_hooks(
 
 /// Python `load_config()[job]` + `_name` (periodic.json + varsayılanlar + Rust sahip kaydı).
 fn job_cfg(dir: &StateDir, owners: &crate::config::Owners, job: &str) -> Result<Json, ExecError> {
-    let raw = crate::handover::read_raw(dir).map_err(ExecError::Io)?;
+    let raw = crate::handover::read_raw(dir).map_err(|e| ExecError::Io(e.to_string()))?;
     let mut cfg = crate::config::load_config(&raw, owners)
         .get(job)
         .cloned()

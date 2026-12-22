@@ -2,7 +2,7 @@
 //! Kesin bilinmeyen her biçim [`Reply::Pass`] (hiçbir şey yazılmaz, Python baştan işler).
 //! Bilinen fark: `running_since` Rust'ta hep `null` (Python süreç içi `_RUNNING` tablosu Rust'tan görünmez).
 use crate::config::{self, defaults, load_config, Fail, Owners};
-use crate::handover::{read_raw, write_raw};
+use crate::handover::{read_raw, write_raw, RawError};
 use crate::schedule::{is_due, Env};
 use crate::state::State;
 use cops_state::fsutil::FileLock;
@@ -64,8 +64,21 @@ pub struct Ctx<'a> {
 }
 
 pub fn overview(c: &Ctx) -> Reply {
-    let Ok(raw) = read_raw(c.dir) else {
-        return Reply::Pass;
+    let raw = match read_raw(c.dir) {
+        Ok(r) => r,
+        // ayar bozuk: panel boş liste değil hata gösterir
+        Err(RawError::Shape(m)) => {
+            return reply(
+                500,
+                obj(vec![
+                    ("ok", Json::Bool(false)),
+                    ("error", Json::Str(m)),
+                    ("jobs", Json::object()),
+                    ("defaults_custom", Json::Object(defaults().custom.clone())),
+                ]),
+            )
+        }
+        Err(RawError::Unreadable(_)) => return Reply::Pass,
     };
     let Ok(owners) = c.state.owners() else {
         return Reply::Pass;
@@ -193,8 +206,16 @@ pub fn post(c: &Ctx, body: &[u8]) -> Reply {
     let Ok(_lock) = FileLock::acquire(&crate::handover::config_path(c.dir)) else {
         return Reply::Pass;
     };
-    let Ok(mut raw) = read_raw(c.dir) else {
-        return Reply::Pass;
+    let mut raw = match read_raw(c.dir) {
+        Ok(r) => r,
+        // üstüne yazılmaz; Python `add_custom` kimliği dosyadan önce denetler
+        Err(RawError::Shape(m)) => {
+            let id_err = (act == "add")
+                .then(|| config::check_new_id(&cid).err())
+                .flatten();
+            return err_reply(&id_err.unwrap_or(Fail::Value(m)));
+        }
+        Err(RawError::Unreadable(_)) => return Reply::Pass,
     };
     let Ok(owners) = c.state.owners() else {
         return Reply::Pass;
