@@ -113,6 +113,10 @@ pub fn live_tick(
         }
     }
     let gate = match owner.holds(sid) {
+        // olgu kaynağı bağlı değilse görünümler varsayılanda kalır (token yok, alt ajan yok): kör eylem uygulanmaz (R1-06)
+        true if live && !src.facts_wired() => {
+            Err("yerel oturum olguları okunmuyor (--live-facts)".to_string())
+        }
         true => tick_gate(reader, sid),
         false => Ok(()),
     };

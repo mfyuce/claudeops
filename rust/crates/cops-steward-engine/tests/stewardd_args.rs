@@ -1,0 +1,37 @@
+//! `cops-stewardd` argüman denetimi: güvensiz `--apply` birleşimleri açılışta reddedilir (çıkış 2), hiçbir şey yazılmaz.
+use std::process::Command;
+
+/// (çıkış kodu, stderr); `extra` = zorunlu yolların yanına eklenenler.
+fn run(extra: &[&str]) -> (Option<i32>, String) {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let state = d.join("state");
+    std::fs::create_dir_all(&state).unwrap();
+    let out = Command::new(env!("CARGO_BIN_EXE_cops-stewardd"))
+        .env("HOME", d)
+        .env("CLAUDEOPS_DIR", &state)
+        .arg("--state-dir")
+        .arg(&state)
+        .arg("--status-file")
+        .arg(d.join("status.json"))
+        .args(extra)
+        .output()
+        .unwrap();
+    assert_eq!(
+        std::fs::read_dir(&state).unwrap().count(),
+        0,
+        "reddedilen açılış durum dizinine yazdı"
+    );
+    (
+        out.status.code(),
+        String::from_utf8_lossy(&out.stderr).into_owned(),
+    )
+}
+
+/// R1-06: olgusuz görünümle eylem uygulanmaz.
+#[test]
+fn apply_needs_live_facts() {
+    let (code, err) = run(&["--own-engine", "--apply", "--interval", "60"]);
+    assert_eq!(code, Some(2), "{err}");
+    assert!(err.contains("--apply needs --live-facts"), "{err}");
+}

@@ -77,7 +77,7 @@ struct Args {
     live_facts: bool,
     /// C8c: bayrağı `rust` olan kimliklerin `.engine.lock` kilidini tut (devir; tick yine gölge)
     own_engine: bool,
-    /// C8d: kilidi tutulan, kip `act` kimlikte eylemleri GERÇEKTEN uygula (`--own-engine` ister; varsayılan KAPALI = gölge)
+    /// C8d: kilidi tutulan, kip `act` kimlikte eylemleri GERÇEKTEN uygula (`--own-engine` + `--live-facts` ister; varsayılan KAPALI = gölge)
     apply: bool,
     /// C8d: salt okuma HTTP yüzü (yalnız loopback, `--secret-file` ister)
     listen: Option<String>,
@@ -131,6 +131,10 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     }
     if apply && !own_engine {
         return Err("--apply needs --own-engine".into());
+    }
+    if apply && !live_facts {
+        // olgusuz görünümde token/alt ajan/başlama anı bilinmez: motor oturumlara kör eylem uygulardı (R1-06)
+        return Err("--apply needs --live-facts".into());
     }
     if wire_sess && (!apply || repo_dir.is_none()) {
         return Err("--wire-sess needs --apply and --repo-dir".into());
@@ -569,7 +573,7 @@ fn main() -> ExitCode {
             if !e.is_empty() {
                 eprintln!("cops-stewardd: {e}");
             }
-            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply]] [--wire-sess --repo-dir DIR] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
+            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply (needs --live-facts)]] [--wire-sess --repo-dir DIR] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
             return ExitCode::from(2);
         }
     };

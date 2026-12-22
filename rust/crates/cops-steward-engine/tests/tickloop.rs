@@ -352,3 +352,41 @@ fn panic_still_records_questions() {
         assert!(!touch.contains(&x["kind"].as_str().unwrap()), "{x}");
     }
 }
+
+/// R1-06: olgu kaynağı bağlı değilse kilit + uygulayıcı olsa da hiçbir şey uygulanmaz.
+#[test]
+fn unwired_facts_never_apply() {
+    struct Blind;
+    impl Sources for Blind {
+        fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
+            Ok(vec![])
+        }
+        fn local_facts(
+            &mut self,
+            _r: &[Doc],
+        ) -> indexmap::IndexMap<String, cops_steward_engine::views::LocalFacts> {
+            Default::default()
+        }
+        fn facts_wired(&self) -> bool {
+            false
+        }
+    }
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let (reader, db, owner) = owned_setup(d);
+    let now = 1700000120.0;
+    let mut fx = gated_fx(d, &reader, d, now).with_notifier(Box::new(|_| true));
+    let (_, r) = live_tick(
+        &reader,
+        &db,
+        &mut Blind,
+        &owner,
+        "default",
+        now,
+        None,
+        true,
+        Some(&mut fx),
+    );
+    assert!(r.state.contains("--live-facts"), "{}", r.state);
+    assert!(r.results.is_empty());
+}
