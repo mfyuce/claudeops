@@ -194,5 +194,26 @@ class SyntheticUsageTest(unittest.TestCase):
         self.assertEqual(ws._context_from_tail("\n".join([real, cut, zero])), ("boundary", 20270))
 
 
+class FreshStartFlagTest(_Local):
+    """P1-06: `fresh_start` bayrağı yalnız başlatma GERÇEKTEN olunca tüketilir."""
+
+    def test_failed_start_keeps_the_flag(self):
+        sw.save_state({"fresh_start": {"hcr": 1.0}})
+        seen = []
+
+        def ensure(name, **k):
+            seen.append(k["fresh"])
+            if len(seen) == 1:
+                return {"ok": False, "code": "start_backoff", "error": "start backoff"}
+            self.run_session("hcr")
+            return {"ok": True, "started": True}
+        p, cfg = sw.load_projects()["hcr"], ws.steward_config()
+        with mock.patch.object(ws, "_ensure_running", ensure):
+            self.assertFalse(ws._give_directive(p, "x", cfg=cfg, host="")["ok"])
+            self.assertTrue(ws._give_directive(p, "x", cfg=cfg, host="")["ok"])
+        self.assertEqual(seen, [True, True])
+        self.assertNotIn("fresh_start", sw.load_state())
+
+
 if __name__ == "__main__":
     unittest.main()

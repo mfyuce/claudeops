@@ -2846,9 +2846,11 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
                 return {"ok": False, "error": "not running"}
             model, effort = _main_model_effort(project, cfg, target, "", req_model, req_effort)
             res = _ensure_running(target, model=model, effort=effort, lang=lang, sid=cfg.sid,
-                                  fresh=_consume_fresh_start(project.name, cfg.sid) or force_fresh)     # `iş yok` kapanışından sonraki açılış: --new (devir notu CLAUDE.md'de)
+                                  fresh=_fresh_start_wanted(project.name, cfg.sid) or force_fresh)     # `iş yok` kapanışından sonraki açılış: --new (devir notu CLAUDE.md'de)
             if not res.get("ok"):
                 return res
+            if res.get("started"):      # bayrak yalnız GERÇEK başlatmada tüketilir: başarısız denemeden sonraki de `--new` ister
+                _consume_fresh_start(project.name, cfg.sid)
             if res.get("ho_on_open"):    # açılışta devir gitti: direktif/cevap devirden sonraki TAZE oturuma (respawn) gider
                 if text and not _hold_directive(project.name, text, cfg.sid):
                     return {"ok": False, "name": target, "code": "directive_not_saved", "started": True,
@@ -4741,8 +4743,16 @@ def _no_work_directive_reopen(p: sw.Project, sid: str) -> bool:
         return False
 
 
+def _fresh_start_wanted(project: str, sid: str) -> bool:
+    """`no_work_reopen` bayrağı duruyor mu (okur, silmez)."""
+    try:
+        return project in (sw.load_state(sw.paths_for(sid)).get("fresh_start") or {})
+    except Exception:
+        return False
+
+
 def _consume_fresh_start(project: str, sid: str) -> bool:
-    """`no_work_reopen` bayrağı: bir SONRAKİ yerel başlatma `--new` olsun (bir kez tüketilir)."""
+    """`no_work_reopen` bayrağı: bir SONRAKİ yerel başlatma `--new` olsun (başlatma başarılı olunca bir kez tüketilir)."""
     paths = sw.paths_for(sid)
     try:
         with sw.steward_lock(paths):
