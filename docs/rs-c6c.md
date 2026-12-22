@@ -128,6 +128,6 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
 - Python farkı (bilinen): tek vekil kod birimli ya da 512'den derin JSON Rust'ta ayrışmaz ve Python'a gider; `start` orada koşu açabilir.
 - Geri dönüş: açık koşu yokken (`guards::open_runs`) `front_orch` sil + restart.
 - copsd restart'ı: port alındıktan sonra `orch_hook::recover_at_boot` yarım koşuları `failed` yapar, YALNIZ `runs/<id>/copsd.owner` işaretli
-  (copsd'nin başlattığı) olanları; Python'a düşen koşulara dokunmaz. AÇIK: Python'un kendi `recover_at_boot`ı işarete bakmaz, `front_orch`
-  açıkken web restart'ı copsd'nin canlı koşusunu `failed` yazar; `front_orch` açılmadan önce Python tarafı işaretli koşuyu atlamalı.
+  (copsd'nin başlattığı) olanları; Python'a düşen koşulara dokunmaz. Python'un kendi `recover_at_boot`ı da
+  işaretli koşuyu atlar: web restart'ı copsd'nin canlı koşusunu `failed` yazmaz.
 - Açmadan önce: derleme + `tests/orch_route.rs`, sonra gerçek tmux'ta yalıtılmış bir `start` denemesi (rota testi koşu BAŞLATMAZ).
