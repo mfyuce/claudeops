@@ -89,5 +89,58 @@ class UnreadableTodoTest(_Tmp):
             self.assertEqual(ws._open_work_of({"p": sw.Project(name="p")})("p"), 1)
 
 
+class BrainRestartRaceTest(_Tmp):
+    """P5-02: kilit beklenirken oturuma cevap iletildiyse beynin restart'ı oturumu durdurmaz; durdurduysa direktif reddedilmez."""
+
+    def _restart(self, before_stop=None, on_stop=None):
+        sw.upsert_project("p", phase="planned", goal="g")
+        ops, live = [], [mock.Mock(cwd="/w", sid="s", cli="claude")]
+        live[0].name = "p"
+
+        def act(kind, *a, **k):
+            if kind == "status_payload":
+                return {"sessions": [{"name": "p", "running": bool(live), "busy": False}]}
+            if kind == "stop":
+                ops.append("stop")
+                live.clear()
+                if on_stop:
+                    on_stop()
+                return {"ok": True}
+            return {}
+
+        def give(*a, **k):
+            ops.append("directive")
+            return {"ok": True, "name": "p"}
+        with mock.patch.object(ws, "_act", act), mock.patch.object(ws, "_live_sessions", lambda *a: list(live)), \
+                mock.patch.object(ws, "_gate", lambda *a, **k: None), \
+                mock.patch.object(ws, "_give_directive", give), mock.patch.object(ws, "_todo_record_directive", lambda *a: "skipped:system"), \
+                mock.patch.object(ws, "subagent_active_for", lambda *a, **k: False), mock.patch.object(ws, "_name_host", lambda n: ""), \
+                mock.patch.object(ws, "_restart_dialog_refusal", lambda *a: before_stop() if before_stop else None):
+            return ws.http_restart({"name": "p", "text": "sürdür", "actor": "brain", "reason": "takıldı"}), ops
+
+    @staticmethod
+    def _answer_delivered():
+        with sw.steward_lock():
+            st = sw.load_state()
+            st["last_directive_at"] = {"p": time.time()}
+            sw.save_state(st)
+
+    def test_answer_delivered_while_waiting_for_the_lock(self):
+        res, ops = self._restart(before_stop=self._answer_delivered)
+        self.assertEqual((res["ok"], res.get("code"), ops), (False, "session_busy", []))
+
+    def test_directive_is_not_refused_after_the_stop(self):
+        res, ops = self._restart(on_stop=self._answer_delivered)
+        self.assertEqual((res["ok"], ops), (True, ["stop", "directive"]))
+
+    def test_request_body_cannot_skip_the_check(self):
+        self._answer_delivered()
+        with mock.patch.object(ws, "_act", lambda *a, **k: {}), mock.patch.object(ws, "_live_sessions", lambda *a: []), \
+                mock.patch.object(ws, "_gate", lambda *a, **k: None), \
+                mock.patch.object(ws, "_give_directive") as give:
+            res = ws.http_directive({"name": "p", "text": "x", "actor": "brain", "_checked": True})
+        self.assertEqual((res["ok"], give.called), (False, False))
+
+
 if __name__ == "__main__":
     unittest.main()

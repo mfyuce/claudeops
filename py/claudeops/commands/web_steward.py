@@ -8433,12 +8433,14 @@ _DID_DONE: "collections.OrderedDict[str, Dict[str, Any]]" = collections.OrderedD
 _DID_DONE_MAX = 256
 
 
-def http_directive(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
+def http_directive(data: Dict[str, Any], sid: str = "default", _checked: bool = False) -> Dict[str, Any]:
+    """`_checked` (istek gövdesinden OKUNMAZ): `http_restart` beyin denetimlerini kilit altında yaptı ve oturumu durdurdu; burada
+    yeniden reddedilirse oturum kapalı kalırdı."""
     name = str(data.get("name") or "").strip()
     text = str(data.get("text") or "").strip()
     if not sw.valid_name(name):
         return {"ok": False, "error": "invalid name"}
-    if str(data.get("actor") or "") in ("brain", "extension") and (steward_config(sid).drain or quota_blocks_target(name, steward_config(sid)) or sw.panic_active()):
+    if not _checked and str(data.get("actor") or "") in ("brain", "extension") and (steward_config(sid).drain or quota_blocks_target(name, steward_config(sid)) or sw.panic_active()):
         return {"ok": False, "error": "draining: the steward takes no new work (human turned 'drain' on)", "code": "draining"}
     gated = _gate(name, data, "directive", sid)
     if gated is not None:
@@ -8447,7 +8449,7 @@ def http_directive(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]
                               str(data.get("actor") or ""))
     if upper is not None:
         return upper
-    blocked = _brain_directive_blocks(name, data, sid)
+    blocked = None if _checked else _brain_directive_blocks(name, data, sid)
     if blocked is not None:
         return blocked
     if (not data.get("actor") and data.get("queue") is True and data.get("start_if_stopped", True)
@@ -8565,6 +8567,9 @@ def http_restart(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         asking = _restart_dialog_refusal(name, host, data, sid)
         if asking is not None:
             return asking
+        blocked = _brain_directive_blocks(name, data, sid)      # kilit beklenirken tick bu oturuma cevap iletmiş olabilir (P5-02)
+        if blocked is not None:
+            return blocked
         if host:
             # Uzak restart = durdurma (`_remote_stop` koşulları + kapanma beklemesi) + yönerge (kapalıysa uzak başlatma).
             # Durdurma doğrulanmadıysa yönerge GÖNDERİLMEZ: kapanmakta olan oturuma yazılır ya da ikinci oturum açılırdı.
@@ -8574,14 +8579,14 @@ def http_restart(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                              error=str(stopped.get("error") or ""), reason=str(data.get("reason") or ""))
                 return stopped
             sw.log_event("restart", paths=sid, name=name, host=host, reason=str(data.get("reason") or ""))
-            return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid)
+            return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid, _checked=True)
         live = _live_sessions(name, sid)
         if live:
             res = _act("stop", live[0].name if len(live) == 1 else name, lang=cfg.lang)
             if not res.get("ok"):
                 return res
         sw.log_event("restart", paths=sid, name=name, reason=str(data.get("reason") or ""))
-        return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid)
+        return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid, _checked=True)
 
 
 def _record_stop_handover(res: Dict[str, Any], session: str, project: str, sid: str) -> Dict[str, Any]:
