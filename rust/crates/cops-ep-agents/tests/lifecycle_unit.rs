@@ -232,10 +232,15 @@ fn tick_respects_enabled_and_mode() {
         life.tick(30.0, &env, &ops).is_some(),
         "ayar kapalı ama canlı çocuk var: süpürülür"
     );
+    assert_eq!(*ops.stops.lock().unwrap(), vec!["p_aj1"], "tavanı aşan durduruldu");
     env.enabled = true;
     assert!(life.tick(40.0, &env, &ops).is_none(), "sonraki vakit 60");
     life.set_mode(ReapMode::Off);
     assert!(life.tick(60.0, &env, &ops).is_none());
+    // Gölge kipi temiz defterde: yukarıdaki etkin süpürme p_aj1'i kapattı.
+    let f = fx(LEDGER);
+    let env = Env::new(&f, &["p", "p_aj1", "p_aj2"]);
+    let ops = Ops::default();
     life.set_mode(ReapMode::Shadow);
     let out = life.tick(90.0, &env, &ops).unwrap();
     assert!(out.closed.is_empty());
