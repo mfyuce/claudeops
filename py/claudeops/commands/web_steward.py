@@ -8485,6 +8485,22 @@ def http_restart(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid)
 
 
+def _record_stop_handover(res: Dict[str, Any], session: str, project: str, sid: str) -> Dict[str, Any]:
+    """`http_stop`: devir mesajı GİTTİ; bitince motorun kapatması için izleri yaz. Yazılamazsa (kilit zaman aşımı, disk dolu)
+    `handover_failed`: motor kapatmaz, oturum açık kalır; çağıran başarı sanmasın, düz öldürmeye de düşmesin."""
+    def mark() -> None:
+        with sw.steward_lock(sid):
+            state = sw.load_state(sid)
+            state.setdefault("ho_pending", {})[session] = time.time()
+            state.setdefault("ho_close", {})[session] = project
+            sw.save_state(state, sid)
+    if _mark_after_send(mark, sid, "stop_handover", session):
+        return dict(res, note="devir gönderildi; devir bitince oturum kapanır (anında öldürülmedi)")
+    _SENT_UNMARKED.discard((sid, "stop_handover", session))      # sahip yeniden denerse devir yeniden istenir
+    return dict(res, ok=False, code="handover_failed", suggest="force",
+                error="devir gönderildi ama kapatma kaydı yazılamadı; oturum açık kaldı. Devir bitince yeniden deneyin ya da zorla kapatın")
+
+
 def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     name = str(data.get("name") or "").strip()
     cfg = steward_config(sid)
@@ -8518,12 +8534,7 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                 # gelince motor kapatır (`ho_close`). Zorla kapatmak için `force` (yalnız insan).
                 res = _local_handover(name, sid, cfg.lang)
                 if res.get("ok"):
-                    with sw.steward_lock(sid):
-                        state = sw.load_state(sid)
-                        state.setdefault("ho_pending", {})[real] = time.time()
-                        state.setdefault("ho_close", {})[real] = proj.name
-                        sw.save_state(state, sid)
-                    res = dict(res, note="devir gönderildi; devir bitince oturum kapanır (anında öldürülmedi)")
+                    res = _record_stop_handover(res, real, proj.name, sid)
             else:
                 res = _act("stop", real, lang=cfg.lang)
     sw.log_event("stop", paths=sid, name=name, reason=str(data.get("reason") or ""), ok=bool(res.get("ok")),
@@ -8543,7 +8554,8 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
 def human_stop_with_ho(name: str, sid: str = "default") -> Optional[Dict[str, Any]]:
     """Panel Durdur (`/api/stop`, insan): değnekçi AÇIK (act) ve oturum kayıtlı yerel proje oturumuysa GÜM diye öldürme
     YOK, önce devir (`http_stop` yolu: ho_pending + ho_close). Uygulanmazsa (kapalı/observe, kayıtsız ya da uzak oturum,
-    beyin) None: çağıran düz `_stop`a düşer. Ho'suz zorla kapatma: istekte `force` (çağıran bu fonksiyonu hiç çağırmaz)."""
+    beyin) None: çağıran düz `_stop`a düşer. Ho'suz zorla kapatma: istekte `force` (çağıran bu fonksiyonu hiç çağırmaz).
+    `http_stop` başladıktan sonraki hata None DEĞİL `handover_failed`dir: devir gitmiş olabilir, oturum öldürülmez."""
     try:
         cfg = steward_config(sid)
         if not (cfg.enabled and cfg.mode == "act") or _name_host(name):
@@ -8554,9 +8566,13 @@ def human_stop_with_ho(name: str, sid: str = "default") -> Optional[Dict[str, An
         proj = _project_for_session(real, sw.load_projects(sid), _world(sid))
         if proj is None:
             return None
-        return http_stop({"name": name, "actor": "human", "reason": "panel"}, sid)
     except Exception:
         return None
+    try:
+        return http_stop({"name": name, "actor": "human", "reason": "panel"}, sid)
+    except Exception as e:
+        diag_log("human_stop_ho_failed", name=name, error=repr(e))
+        return {"ok": False, "error": f"{type(e).__name__}: {e}", "code": "handover_failed", "suggest": "force"}
 
 
 def http_handover(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
