@@ -7795,10 +7795,13 @@ def _claim_ask_gate(sid: str, qid: str) -> bool:
     return True
 
 
+_ALREADY_ANSWERED = {"ok": False, "code": "already_answered", "error": "question already answered"}
+
+
 def _brain_ask_answer(q0: "sw.Question", answer: str, sid: str, cfg: sw.Config) -> Dict[str, Any]:
     """Beynin SAHİP sorusuna cevabı (`ask_gate` shadow|on). Sahibe ait sınıf kapıya gitmez; kanca yoksa/hata verirse kapalı
     düşer; `shadow` (ve PANIC) yalnız kayıt; `on` + üç koşul = cevap yalnız soru hâlâ açıksa yazılır."""
-    closed = {"ok": False, "code": "already_answered", "error": "question already answered"}
+    closed = dict(_ALREADY_ANSWERED)
     if q0.status != "open":
         return closed
     why = steward_ask.blocked_reason(q0, sw.load_projects(sid), cfg)
@@ -7878,6 +7881,8 @@ def http_answer(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
             cfg = steward_config(sid)
             if cfg.ask_gate != "off":
                 return _brain_ask_answer(q0, str(data.get("answer") or "").strip(), sid, cfg)
+        if q0 is not None and q0.status != "open":      # sahip (ya da motor) beyinden önce cevapladı: ezilmez, RED de yeni soru açmaz
+            return dict(_ALREADY_ANSWERED)
         if q0 is not None:
             ok, why = sw.brain_may_answer(q0)
             if not ok:
@@ -7903,10 +7908,12 @@ def http_answer(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                                                  f"→ {sw.ask_hint(nq.id, sid)}")      # kaydedilen soru telefona da gitsin
                 sw.log_event("job_request_red", paths=sid, id=q0.id, project=q0.project, reason=red[:200], repeat=repeat)
     try:
-        q = sw.answer_question(str(data.get("id") or ""), str(data.get("answer") or ""), sid, by=by)
+        q = sw.answer_question(str(data.get("id") or ""), str(data.get("answer") or ""), sid, by=by, only_open=by == "brain")
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     if q is None:
+        if by == "brain" and q0 is not None:            # denetimle yazım arasında cevaplandı
+            return dict(_ALREADY_ANSWERED)
         return {"ok": False, "error": "unknown question id"}
     sw.log_event("answer", paths=sid, id=q.id, project=q.project, answered_by=q.answered_by)
     persisted = _persist_if_due(q, sid)       # sahip cevabı HER ZAMAN projenin TBD/TODO dosyasına (oturuma iletimden bağımsız)
