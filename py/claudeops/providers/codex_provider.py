@@ -152,6 +152,15 @@ def _session_meta(path: str) -> Optional[dict]:
     return None
 
 
+def _resumable(meta: dict) -> bool:
+    """Rollout bir oturumun kendi (etkileşimli) konuşması olabilir mi: `codex exec`, MCP ve alt ajan / iç koşular olamaz.
+    Tanınmayan ve kaynaksız kayıt elenmez (`cli`, `vscode`, `custom`, eski sürümler)."""
+    source = meta.get("source")
+    if isinstance(source, dict):
+        return "subagent" not in source and "internal" not in source
+    return source not in ("exec", "mcp") and meta.get("thread_source") != "subagent"
+
+
 def _rollout_sid_matches(path: str, sid: str) -> bool:
     """Dosya adının sonundaki konuşma kimliği TAM `sid` mi (kimliksiz adda `{sid}.jsonl` ya da `-{sid}.jsonl`). Eskiden
     `*{sid}.jsonl` glob'uydu: kısmi kimlik ya da joker başka konuşmanın dosyasını veriyordu."""
@@ -215,7 +224,7 @@ class CodexProvider(CliProvider):
         files.sort(key=_safe_mtime, reverse=True)
         for path in files[:_MAX_ROLLOUT_SCAN]:
             payload = _session_meta(path)
-            if not payload:
+            if not payload or not _resumable(payload):
                 continue
             raw_cwd = payload.get("cwd")
             if not raw_cwd or os.path.normpath(os.path.abspath(str(raw_cwd))) != target:
@@ -412,7 +421,7 @@ class CodexProvider(CliProvider):
         files.sort(key=_safe_mtime, reverse=True)
         for path in files[:_MAX_ROLLOUT_SCAN]:
             payload = _session_meta(path)
-            raw_cwd = payload.get("cwd") if payload else None
+            raw_cwd = payload.get("cwd") if payload and _resumable(payload) else None
             if raw_cwd and os.path.normpath(os.path.abspath(str(raw_cwd))) == target:
                 return path
         return None
