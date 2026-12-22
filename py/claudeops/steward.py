@@ -6210,9 +6210,16 @@ def is_negative_answer(text: str) -> bool:
     return bool(t) and len(t) <= NEG_ANSWER_MAX_CHARS and bool(_NEG_ANSWER_RE.search(t))
 
 
-_OPEN_LEAD_RE = re.compile(r"^[\s\"'`*_\-\[(]*(?:a[çc][ıi]ls[ıi]n|a[çc]|ba[şs]la\w*|evet|planned|devam\w*|yes|start|ok)\b", re.IGNORECASE)
-_OPEN_ANY_RE = re.compile(r"\b(?:a[çc][ıi]ls[ıi]n|a[çc]|ba[şs]la\w*|evet|planned|yes|start)\b", re.IGNORECASE)
-_HOLD_ANY_RE = re.compile(r"kals[ıi]n|bekle|yapma|istenmesin|gelene\s+(?:dek|kadar)|\btbd\b|hay[ıi]r|a[çc]ma|\bsonra\b|\bpaused\b|\bdur\b|olmas[ıi]n|gerek\s+yok|\bno\b", re.IGNORECASE)
+# Yalnız emir/istek biçimleri (P5-09): "başlamadan önce sor", "başlamayı ertele", "başlangıç ...", "devamını sonra" açma isteği değildir
+_OPEN_BEGIN = (r"ba[şs]la(?:t[ıi]l|t|n)?(?:s[ıi]n(?:lar)?|y?[ıi]n(?:[ıi]z)?|y?al[ıi]m|y?ay[ıi]m|mal[ıi]\w*|y?abilir\w*|y?acak\w*|sana|sak"
+               r"|[ıi]?r\s+m[ıi]\w*)?")
+_OPEN_GO = r"(?:devam|start)\b(?!\s+etme(?:den|y[ie]|k|s[ie]n[ie])\b)"
+_YES_BUT_HOLD = (r"[\s,;:.!]*(?:(?:ama|fakat|ancak|but)\s+)?(?:[şs]imdilik\s+)?(?:paused\s+kal|kals[ıi]n|bekle(?:sin|yin|t|tin|yelim)?\b|[şs]imdi\s+de[ğg]il"
+                 r"|hen[üu]z\s+de[ğg]il|not\s+(?:now|yet)\b|a[çc]ma\b|yapma\b|dur\b)")
+_OPEN_LEAD_RE = re.compile(r"^[\s\"'`*_\-\[(]*(?:a[çc][ıi]ls[ıi]n|a[çc]|" + _OPEN_BEGIN + r"|planned|" + _OPEN_GO
+                           + r"|(?:evet|yes|ok)\b(?!" + _YES_BUT_HOLD + r"))\b", re.IGNORECASE)
+_OPEN_ANY_RE = re.compile(r"\b(?:a[çc][ıi]ls[ıi]n|a[çc]|" + _OPEN_BEGIN + r"|evet|planned|yes|start)\b", re.IGNORECASE)
+_HOLD_ANY_RE = re.compile(r"kals[ıi]n|bekle|[şs]imdi\s+de[ğg]il|yapma|istenmesin|gelene\s+(?:dek|kadar)|\btbd\b|hay[ıi]r|a[çc]ma|\bsonra\b|\bpaused\b|\bdur\b|olmas[ıi]n|gerek\s+yok|\bno\b", re.IGNORECASE)
 _OPT_NUM_RE = re.compile(r"^\s*\d+\s*[).:\-]\s*")
 # olumsuzlanmış açma isteği ("başlamasın", "başlatma", "devam etme", "start etme", "don't start"); TBD#387/1
 _NEG_OPEN = (r"(?:\bba[şs]la(?:t[ıi]l|t|n)?m(?:a(?:s[ıi]n(?:lar)?|y[ıi]n(?:[ıi]z)?|yal[ıi]m|mal[ıi]\w*|yacak\w*|sa)?|[ıi]yor\w*)\b"
