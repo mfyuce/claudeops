@@ -318,21 +318,15 @@ impl RealEffects {
         if cops_state::fsutil::atomic_write_text(&real, &new, None).is_err() {
             return "failed".into();
         }
-        let git = |args: &[&str]| {
-            std::process::Command::new("git")
-                .arg("-C")
-                .arg(&cwd)
-                .args(args)
-                .stdout(std::process::Stdio::null())
-                .stderr(std::process::Stdio::null())
-                .status()
-                .map(|s| s.success())
+        // Python ile aynı süreler (20/30 sn): takılan commit kancası tick'i asmaz
+        let git = |args: &[&str], secs: u64| {
+            crate::persist::run_git(&cwd, args, std::time::Duration::from_secs(secs))
                 .unwrap_or(false)
         };
         let rp = real.to_string_lossy().into_owned();
-        if git(&["add", "--", &rp]) {
+        if git(&["add", "--", &rp], 20) {
             let msg = format!("TOBEDECIDED: sahip cevabı [{}] (değnekçi iletemedi)", q.id);
-            git(&["commit", "-q", "-m", &msg, "--", &rp]);
+            git(&["commit", "-q", "-m", &msg, "--", &rp], 30);
         }
         "written".into()
     }

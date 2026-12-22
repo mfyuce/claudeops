@@ -107,14 +107,14 @@ pub fn pid_alive(pid: i64) -> Option<bool> {
 
 /// py: web_steward._gate_ahead (`git rev-list --count main..HEAD`; salt okuma)
 pub fn gate_ahead(cwd: &str) -> Option<i64> {
-    let out = std::process::Command::new("git")
-        .args(["-C", cwd, "rev-list", "--count", "main..HEAD"])
-        .output()
-        .ok()?;
-    if !out.status.success() {
-        return None;
-    }
-    String::from_utf8_lossy(&out.stdout).trim().parse().ok()
+    crate::persist::git_line(
+        cwd,
+        &["rev-list", "--count", "main..HEAD"],
+        std::time::Duration::from_secs(10),
+    )?
+    .trim()
+    .parse()
+    .ok()
 }
 
 impl<'a> TodoFs<'a> {

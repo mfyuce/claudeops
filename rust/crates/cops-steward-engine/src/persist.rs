@@ -67,8 +67,7 @@ pub trait GitPort {
 /// Gerçek git: çıktı atılır, zaman aşımında çocuk sonlandırılır.
 pub struct GitCli;
 
-#[allow(clippy::disallowed_methods)] // yalnız bu işlevin kendi başlattığı git çocuğu (zaman aşımı)
-fn run_git(cwd: &str, args: &[&str], timeout: Duration) -> Result<bool, String> {
+pub(crate) fn run_git(cwd: &str, args: &[&str], timeout: Duration) -> Result<bool, String> {
     let mut child = Command::new("git")
         .arg("-C")
         .arg(cwd)
@@ -78,6 +77,31 @@ fn run_git(cwd: &str, args: &[&str], timeout: Duration) -> Result<bool, String> 
         .stderr(Stdio::null())
         .spawn()
         .map_err(|e| e.to_string())?;
+    wait_git(&mut child, timeout)
+}
+
+/// Kısa çıktılı (tek satır) salt okuma git komutu: stdout; hata, çıkış kodu != 0 ya da zaman aşımı `None`.
+pub(crate) fn git_line(cwd: &str, args: &[&str], timeout: Duration) -> Option<String> {
+    use std::io::Read;
+    let mut child = Command::new("git")
+        .arg("-C")
+        .arg(cwd)
+        .args(args)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::null())
+        .spawn()
+        .ok()?;
+    if !wait_git(&mut child, timeout).ok()? {
+        return None;
+    }
+    let mut out = String::new();
+    child.stdout.take()?.read_to_string(&mut out).ok()?;
+    Some(out)
+}
+
+#[allow(clippy::disallowed_methods)] // yalnız çağıranın kendi başlattığı git çocuğu (zaman aşımı)
+fn wait_git(child: &mut std::process::Child, timeout: Duration) -> Result<bool, String> {
     let t0 = Instant::now();
     loop {
         match child.try_wait() {
