@@ -198,6 +198,30 @@ def _write_private(path: str, text: str) -> None:
             os.close(fd)
 
 
+class _Dispatch(str):
+    """Yerel pane'e gidecek (dosya işaretçili) istem; `.full` tam metin (uzak katılımcı yerel dosyayı okuyamaz)."""
+    full: str
+
+    def __new__(cls, text: str, full: str) -> "_Dispatch":
+        obj = super().__new__(cls, text)
+        obj.full = full
+        return obj
+
+
+def _deliverable(host: str, cli: str, prompt: str) -> Optional[str]:
+    """`host`taki katılımcıya gönderilecek metin. Uzakta tam metin satır içi gider; sınırı aşıyorsa yalnız claude'a
+    (uzun yapıştırmayı kaldırdığı biliniyor), diğerlerine None (codex ~4150 karakterde çöküyor)."""
+    if host == "local":
+        return prompt
+    full = getattr(prompt, "full", prompt)
+    if len(full) > INLINE_LIMIT_CHARS and cli != "claude":
+        return None
+    return full
+
+
+_TOO_LONG_REMOTE = "prompt too long for a remote participant with this CLI (it cannot read the local run file); not sent"
+
+
 def _inline_or_file(run_id: str, full_prompt: str, head_source: str, contract_tail: str, filename: str) -> str:
     """`full_prompt` boyu `INLINE_LIMIT_CHARS`'ı aşarsa TAMAMI run dizinine
     dosya olarak yazılır + `head_source`'un kısaltılmış başı + İŞARETÇİ +
@@ -213,10 +237,11 @@ def _inline_or_file(run_id: str, full_prompt: str, head_source: str, contract_ta
     fpath = os.path.join(d, filename)
     _write_private(fpath, full_prompt)
     head = head_source.strip()[:INLINE_HEAD_CHARS]
-    return (
+    return _Dispatch(
         f"{head}\n\n[... truncated for delivery size (a large paste has been observed to crash "
         f"one of this fleet's CLIs) — the complete text is at {fpath}, read it if you need the rest "
-        f"before answering ...]\n\n{contract_tail}"
+        f"before answering ...]\n\n{contract_tail}",
+        full_prompt,
     )
 
 
@@ -242,11 +267,14 @@ def _build_decider_dispatch(run_id: str, task: str, verdict_hint: str, bundle: s
     fpath = os.path.join(d, "decider_bundle.md")
     _write_private(fpath, bundle)
     hint = f"\n\nVerdict format hint: {verdict_hint.strip()}" if verdict_hint.strip() else ""
-    return (
+    out = (
         f"You are the decider for a team task. Task:\n{task.strip()}{hint}\n\n"
         f"[... worker answers too large to inline (a large paste has been observed to crash one of "
         f"this fleet's CLIs) — read them from {fpath} before answering ...]\n\n{orch.verdict_contract()}"
     )
+    if len(out) > INLINE_LIMIT_CHARS:      # görev metninin kendisi uzun: tamamı tek dosyada
+        return _inline_or_file(run_id, full, task, orch.verdict_contract(), "decider_prompt.md")
+    return _Dispatch(out, full)
 
 
 def _push_result(run_id: str, name: str, verdict: str, text: str, host: Optional[str] = None) -> bool:
@@ -448,8 +476,13 @@ def _run_turn(p: orch.Participant, seq: int, kind: str, index: Dict[Tuple[str, s
         if cancel_event.is_set():     # 860: iptal edilmiş run'a yeni prompt ENJEKTE edilmez
             return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
                                    cli=p.cli, created_at=created_at, status="cancelled")
-        diag_log("orch_turn_dispatch", name=s.name, host=p.host, seq=seq, kind=kind, chars=len(prompt))
-        if not _send_prompt(p.host, s.name, s.cli, prompt, session=s):
+        text = _deliverable(p.host, s.cli, prompt)
+        if text is None:
+            diag_log("orch_turn_too_long_remote", name=s.name, host=p.host, seq=seq, kind=kind)
+            return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
+                                   cli=p.cli, created_at=created_at, status="send_failed", text=_TOO_LONG_REMOTE)
+        diag_log("orch_turn_dispatch", name=s.name, host=p.host, seq=seq, kind=kind, chars=len(text))
+        if not _send_prompt(p.host, s.name, s.cli, text, session=s):
             return orch.RunResult(seq=seq, kind=kind, role=p.role, host=p.host, name=p.name,
                                    cli=p.cli, created_at=created_at, status="send_failed")
 
@@ -641,8 +674,10 @@ def _run_thread(run_id: str, workers: List[orch.Participant], controller: Option
 
         if controller is not None and not cancel_event.is_set():
             handoff_msg = orch.build_handoff_message(task, outcome)
-            sent = _send_prompt(controller.host, controller.name, controller.cli, handoff_msg,
-                                session=index.get((controller.host, controller.name)))
+            wire = _deliverable(controller.host, controller.cli,
+                                _inline_or_file(run_id, handoff_msg, handoff_msg, "", "handoff.md"))
+            sent = wire is not None and _send_prompt(controller.host, controller.name, controller.cli, wire,
+                                                     session=index.get((controller.host, controller.name)))
             results.append(orch.RunResult(
                 seq=next(seq_counter), kind="final", role="controller", host=controller.host,
                 name=controller.name, cli=controller.cli, created_at=time.time(),
