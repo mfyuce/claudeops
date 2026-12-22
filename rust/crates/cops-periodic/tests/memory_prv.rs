@@ -15,6 +15,14 @@ struct Fake {
     glab_vis: std::sync::atomic::AtomicBool,
     home: PathBuf,
     calls: Mutex<Vec<Vec<String>>>,
+    /// Doğru dönen komut `(1, "")` ile düşer.
+    broken: Mutex<fn(&[&str]) -> bool>,
+    /// Doluysa `git remote -v` çıktısı (yerel yol uzaklar şirket içi sayılmasın).
+    remote_v: Mutex<Option<String>>,
+}
+
+fn never(_: &[&str]) -> bool {
+    false
 }
 
 fn git_env(c: &mut Command, home: &Path) {
@@ -59,6 +67,15 @@ impl Sys for Fake {
     fn run(&self, argv: &[String], cwd: Option<&Path>, _t: u64) -> (i32, String) {
         self.calls.lock().unwrap().push(argv.to_vec());
         let a: Vec<&str> = argv.iter().map(String::as_str).collect();
+        let broken = *self.broken.lock().unwrap();
+        if broken(&a) {
+            return (1, String::new());
+        }
+        if a == ["git", "remote", "-v"] {
+            if let Some(t) = self.remote_v.lock().unwrap().clone() {
+                return (0, t);
+            }
+        }
         if a[0] == "gh" || a[0] == "glab" {
             if a[1..3] == ["repo", "view"] {
                 if a.contains(&"visibility")
@@ -141,6 +158,8 @@ impl Env {
             glab_vis: false.into(),
             home: home.clone(),
             calls: Mutex::new(vec![]),
+            broken: Mutex::new(never as fn(&[&str]) -> bool),
+            remote_v: Mutex::new(None),
         };
         Env {
             _t: t,
@@ -181,8 +200,8 @@ impl Env {
         }
         if tracked {
             std::fs::create_dir_all(cwd.join("memory")).unwrap();
-            std::fs::write(cwd.join("memory/old.md"), "old").unwrap();
-            git(&["add", "memory/old.md"], &cwd, &self.home);
+            std::fs::write(cwd.join("memory/a.md"), "old").unwrap();
+            git(&["add", "memory/a.md"], &cwd, &self.home);
             git(&["commit", "-qm", "old"], &cwd, &self.home);
         }
         let pd = self
@@ -401,7 +420,7 @@ fn private_remote_untouched_not_flagged() {
     assert!(env.fake.created.lock().unwrap().is_empty());
     assert_eq!(
         git(&["ls-files", "memory"], &cwd, &env.home).trim(),
-        "memory/old.md"
+        "memory/a.md"
     );
     assert!(!env.cx().gitdir_of("priv").exists());
 }
@@ -493,7 +512,6 @@ fn apply_creates_repos_untracks_and_pushes_both() {
         let files = env.remote_files(kind, "alpha-prv");
         assert!(files.contains(&"memory/a.md".to_string()));
         assert!(files.contains(&"memory/README.md".to_string()));
-        assert!(!files.contains(&"memory/old.md".to_string()));
     }
     assert!(env.cx().created_log().is_file());
     let readme = std::fs::read_to_string(cwd.join("memory/README.md")).unwrap();
@@ -616,6 +634,247 @@ fn staged_changes_block_untrack() {
         .starts_with("HATA: ana repoda hazırlanmış"));
 }
 
+// ---------------------------------------------------------------- B2: projenin kendi `memory/` klasörü
+
+fn commit_files(env: &Env, cwd: &Path, files: &[(&str, &str)]) {
+    for (f, t) in files {
+        let p = cwd.join(f);
+        std::fs::create_dir_all(p.parent().unwrap()).unwrap();
+        std::fs::write(p, t).unwrap();
+        git(&["add", f], cwd, &env.home);
+    }
+    git(&["commit", "-qm", "dosyalar"], cwd, &env.home);
+}
+
+#[test]
+fn projects_own_memory_dir_is_untouched() {
+    for files in [
+        &[("memory/pool.py", "x = 1"), ("memory/a.md", "old")][..],
+        &[("memory/tasarım.md", "belge")],
+        &[("memory/a.md", "old"), ("memory/sub/a.md", "x")],
+        &[("memory/README.md", "# Bellek modülü")],
+    ] {
+        let env = Env::new();
+        let cwd = env.project("src", &[], None, false);
+        commit_files(&env, &cwd, files);
+        let head = git(&["rev-parse", "HEAD"], &cwd, &env.home);
+        let (ents, failed) = plan(&env, &env.roster(&[&cwd]), &env.marks(&[&cwd]), true);
+        assert_eq!((ents[0].status, failed), (Status::Skip, 0), "{files:?}");
+        assert!(
+            ents[0].reason.contains("yabancı dosya") && ents[0].reason.contains("sahibe bildir"),
+            "{}",
+            ents[0].reason
+        );
+        assert_eq!(git(&["rev-parse", "HEAD"], &cwd, &env.home), head);
+        assert_eq!(git(&["status", "--porcelain"], &cwd, &env.home), "");
+        let exc = std::fs::read_to_string(cwd.join(".git/info/exclude")).unwrap_or_default();
+        assert!(!exc.contains("memory"));
+        assert!(env.fake.created.lock().unwrap().is_empty());
+        assert!(!env.cx().gitdir_of("src").exists());
+    }
+}
+
+#[test]
+fn copy_with_our_readme_is_still_moved() {
+    let env = Env::new();
+    let cwd = env.project("copy", &[], None, false);
+    let readme = "# Claude hafıza yedeği (copy)\n\nmetin\n";
+    commit_files(
+        &env,
+        &cwd,
+        &[("memory/a.md", "old"), ("memory/README.md", readme)],
+    );
+    let (ents, failed) = plan(&env, &env.roster(&[&cwd]), &env.marks(&[&cwd]), true);
+    assert_eq!(failed, 0, "{:?} {}", ents[0].result, ents[0].reason);
+    assert_eq!(git(&["ls-files", "memory"], &cwd, &env.home), "");
+}
+
+// ---------------------------------------------------------------- B3: -prv commit/push hatası sonraki koşuda unutulmaz
+
+fn prv_text(env: &Env, kind: &str) -> String {
+    let d = env.fake.remotes.join(kind).join("alpha-prv.git");
+    git(
+        &["--git-dir", d.to_str().unwrap(), "show", "main:memory/a.md"],
+        &env.root,
+        &env.home,
+    )
+}
+
+#[test]
+fn prv_failure_is_reported_every_run_then_retried() {
+    let steps: [(&str, bool, fn(&[&str]) -> bool); 4] = [
+        ("push", false, |a| a.get(2) == Some(&"push")),
+        ("push gitlab", false, |a| a.get(2..4) == Some(&["push", "gitlab"][..])),
+        ("commit", false, |a| a[1].starts_with("--git-dir") && a[2] == "commit"),
+        ("ilk koşuda add", true, |a| a[1].starts_with("--git-dir") && a[2] == "add"),
+    ];
+    for (name, first, broken) in steps {
+        let env = Env::new();
+        let cwd = env.project("alpha", &[], None, false);
+        let (r, m) = (env.roster(&[&cwd]), env.marks(&[&cwd]));
+        if !first {
+            assert_eq!(plan(&env, &r, &m, true).1, 0);
+        }
+        let src = env
+            .proj_root
+            .join(cwd.display().to_string().replace('/', "-"))
+            .join("memory/a.md");
+        std::fs::write(src, "yeni bilgi").unwrap();
+        *env.fake.broken.lock().unwrap() = broken;
+        for _ in 0..2 {
+            let (ents, failed) = plan(&env, &r, &m, true);
+            assert_eq!(failed, 1, "{name}: {:?}", ents[0].result);
+        }
+        *env.fake.broken.lock().unwrap() = |_| false;
+        let (ents, _) = plan(&env, &r, &m, false);
+        assert!(
+            ents[0].actions.iter().any(|a| a.contains("önceki koşudan")),
+            "{name}: {:?}",
+            ents[0].actions
+        );
+        let (ents, failed) = plan(&env, &r, &m, true);
+        assert_eq!(failed, 0, "{name}: {:?}", ents[0].result);
+        assert!(ents[0].result.as_deref().unwrap().contains("yedeklendi ("));
+        for kind in ["github", "gitlab"] {
+            assert_eq!(prv_text(&env, kind), "yeni bilgi", "{name}");
+        }
+        let (ents, _) = plan(&env, &r, &m, true);
+        assert_eq!(ents[0].result.as_deref(), Some("değişiklik yok"), "{name}");
+    }
+}
+
+#[test]
+fn prv_remote_ahead_and_foreign_staged_files_are_fine() {
+    let env = Env::new();
+    let cwd = env.project("alpha", &[], None, false);
+    let (r, m) = (env.roster(&[&cwd]), env.marks(&[&cwd]));
+    plan(&env, &r, &m, true);
+    for kind in ["github", "gitlab"] {
+        let seed = env.root.join(format!("seed_{kind}"));
+        let bare = env.fake.remotes.join(kind).join("alpha-prv.git");
+        let (b, s) = (bare.display().to_string(), seed.display().to_string());
+        git(&["clone", "-q", &b, &s], &env.root, &env.home);
+        git(&["commit", "-q", "--allow-empty", "-m", "x"], &seed, &env.home);
+        git(&["push", "-q", "origin", "HEAD:main"], &seed, &env.home);
+    }
+    // paylaşılan gitdir'de hazırlanmış başka dosya bu aracın commit'ine girmez
+    let gd = env.cx().gitdir_of("alpha").display().to_string();
+    std::fs::write(cwd.join("TODO.md"), "not").unwrap();
+    git(&["--git-dir", &gd, "add", "TODO.md"], &cwd, &env.home);
+    let (ents, failed) = plan(&env, &r, &m, true);
+    assert_eq!(
+        (failed, ents[0].result.as_deref()),
+        (0, Some("değişiklik yok"))
+    );
+    let ls = git(
+        &["--git-dir", &gd, "ls-tree", "-r", "--name-only", "HEAD"],
+        &cwd,
+        &env.home,
+    );
+    assert_eq!(
+        ls.split_whitespace().collect::<Vec<_>>(),
+        ["memory/README.md", "memory/a.md"]
+    );
+}
+
+// ---------------------------------------------------------------- B4: hafızayı public repodan kaldıran push
+
+/// `a.md`si izlenen ve iki uzağa itilmiş "pub" projesi.
+fn public_project(env: &Env) -> PathBuf {
+    let cwd = env.project("pub", &[], None, true);
+    for rn in ["origin", "gl"] {
+        let d = env.fake.bare("main", rn).display().to_string();
+        git(&["remote", "add", rn, &d], &cwd, &env.home);
+        git(&["push", "-q", rn, "main"], &cwd, &env.home);
+    }
+    *env.fake.remote_v.lock().unwrap() = Some(
+        ["origin", "gl"]
+            .map(|n| format!("{n}\tgit@github.com:mfyuce/pub.git (push)\n"))
+            .concat(),
+    );
+    cwd
+}
+
+#[test]
+fn failed_untrack_push_is_reported_every_run_then_retried() {
+    let env = Env::new();
+    let cwd = public_project(&env);
+    let (r, m) = (env.roster(&[&cwd]), env.marks(&[&cwd]));
+    *env.fake.broken.lock().unwrap() = |a| a.get(..3) == Some(&["git", "push", "gl"][..]);
+    for _ in 0..2 {
+        let (ents, failed) = plan(&env, &r, &m, true);
+        let res = ents[0].result.clone().unwrap();
+        assert_eq!(failed, 1, "{res}");
+        assert!(res.contains("uzakta hâlâ görünüyor (gl: push)"), "{res}");
+    }
+    assert!(env.remote_files("main", "origin").is_empty());
+    assert_eq!(env.remote_files("main", "gl"), ["memory/a.md"]);
+    assert!(env
+        .remote_files("github", "pub-prv")
+        .contains(&"memory/a.md".to_string()));
+    // sahibin itmediği işi bu araç yayımlamaz
+    commit_files(&env, &cwd, &[("yerel.txt", "x")]);
+    *env.fake.broken.lock().unwrap() = |_| false;
+    let (ents, _) = plan(&env, &r, &m, false);
+    assert!(ents[0].untrack_unpushed, "{:?}", ents[0].actions);
+    let (ents, failed) = plan(&env, &r, &m, true);
+    assert_eq!(failed, 0, "{:?}", ents[0].result);
+    assert!(env.remote_files("main", "gl").is_empty());
+    let (ents, failed) = plan(&env, &r, &m, true);
+    assert_eq!(
+        (failed, ents[0].result.as_deref()),
+        (0, Some("değişiklik yok"))
+    );
+    assert!(ents[0].actions.is_empty(), "{:?}", ents[0].actions);
+}
+
+#[test]
+fn failed_untrack_commit_is_rolled_back_and_retried() {
+    let env = Env::new();
+    let cwd = public_project(&env);
+    let (r, m) = (env.roster(&[&cwd]), env.marks(&[&cwd]));
+    *env.fake.broken.lock().unwrap() = |a| a.get(..2) == Some(&["git", "commit"][..]);
+    for _ in 0..2 {
+        let (ents, _) = plan(&env, &r, &m, true);
+        assert_eq!(ents[0].result.as_deref(), Some("HATA: untrack commit"));
+        let st = git(
+            &["status", "--porcelain", "--untracked-files=no"],
+            &cwd,
+            &env.home,
+        );
+        assert_eq!(st, "");
+    }
+    *env.fake.broken.lock().unwrap() = |_| false;
+    let (ents, failed) = plan(&env, &r, &m, true);
+    assert_eq!(failed, 0, "{:?}", ents[0].result);
+    assert!(env.remote_files("main", "origin").is_empty());
+}
+
+#[test]
+fn unpublished_branch_is_not_pushed_and_detached_head_refuses() {
+    let env = Env::new();
+    let cwd = public_project(&env);
+    let (r, m) = (env.roster(&[&cwd]), env.marks(&[&cwd]));
+    git(&["checkout", "-q", "-b", "yerel-dal"], &cwd, &env.home);
+    assert_eq!(plan(&env, &r, &m, true).1, 0);
+    let gl = env.fake.remotes.join("main/gl.git").display().to_string();
+    let br = git(
+        &["--git-dir", &gl, "branch", "--format=%(refname:short)"],
+        &env.root,
+        &env.home,
+    );
+    assert_eq!(br.trim(), "main");
+    git(&["checkout", "-q", "main"], &cwd, &env.home);
+    git(&["checkout", "-q", "--detach"], &cwd, &env.home);
+    let (ents, failed) = plan(&env, &r, &m, true);
+    assert_eq!(failed, 1);
+    assert!(ents[0].result.as_deref().unwrap().contains("detached HEAD"));
+    assert_eq!(
+        git(&["ls-files", "memory"], &cwd, &env.home).trim(),
+        "memory/a.md"
+    );
+}
+
 #[test]
 fn job_summary_matches_python() {
     let env = Env::new();
@@ -641,6 +900,16 @@ fn job_summary_matches_python() {
         "1 proje, oluşturulan: alpha-prv, SIR TARAMASINDA TAKILAN: gam"
     );
     assert_eq!(r.secret, vec!["gam"]);
+    // projenin kendi memory/ klasörü özet iletisinde adıyla görünür
+    std::fs::write(a.join("memory/pool.py"), "x = 1").unwrap();
+    git(&["add", "-f", "memory/pool.py"], &a, &env.home);
+    let r = run_memory_prv(&env.cx(), false, &marks).unwrap();
+    assert!(
+        r.msg
+            .ends_with(", memory/ KAYNAK KLASÖRÜ (yedeklenmedi): alpha (plan)"),
+        "{}",
+        r.msg
+    );
 }
 
 #[test]

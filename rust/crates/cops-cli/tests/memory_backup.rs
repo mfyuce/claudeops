@@ -104,8 +104,8 @@ impl World {
                 g(&["remote", "add", "origin", r], &cwd);
             }
             std::fs::create_dir_all(cwd.join("memory")).unwrap();
-            std::fs::write(cwd.join("memory/old.md"), "old").unwrap();
-            g(&["add", "memory/old.md"], &cwd);
+            std::fs::write(cwd.join("memory/a.md"), "old").unwrap();
+            g(&["add", "memory/a.md"], &cwd);
             g(&["commit", "-qm", "old"], &cwd);
             let pd = w
                 .home()
