@@ -51,8 +51,12 @@ pub fn realpath(p: &str) -> Option<PathBuf> {
     Some(out)
 }
 
-/// `_resolve_within_roots`: gerçek yol, köklerden birinin altında (ya da kendisi) ise.
+/// `_resolve_within_roots`: gerçek yol, köklerden birinin altında (ya da kendisi) ise. Göreli (ve boş) `path` = `None`:
+/// Python göreli yolu KENDİ süreç dizinine göre çözer, copsd'nin dizini başka olabilir; kancalar `None`da Python'a bırakır.
 pub fn within_roots(path: &str, roots: &[(String, String)]) -> Option<PathBuf> {
+    if !Path::new(path).is_absolute() {
+        return None;
+    }
     let real = realpath(path)?;
     roots.iter().find_map(|(_, r)| {
         let rr = realpath(r)?;
@@ -77,6 +81,20 @@ pub fn resolve_download(path: &str, roots: &[(String, String)]) -> Result<PathBu
 mod tests {
     use super::*;
     use std::os::unix::fs::symlink;
+
+    #[test]
+    fn relative_path_is_never_resolved_against_our_cwd() {
+        let cwd = std::env::current_dir()
+            .unwrap()
+            .to_string_lossy()
+            .into_owned();
+        let roots = vec![("project".to_string(), cwd.clone())];
+        assert!(within_roots(&format!("{cwd}/Cargo.toml"), &roots).is_some());
+        for rel in ["Cargo.toml", "./Cargo.toml", "src/../Cargo.toml", ".", ""] {
+            assert_eq!(within_roots(rel, &roots), None, "{rel:?}");
+            assert_eq!(resolve_download(rel, &roots), Err("forbidden"), "{rel:?}");
+        }
+    }
 
     #[test]
     fn roots_symlinks_and_limits() {

@@ -197,8 +197,8 @@ impl RouteHook for BrowseHook {
 }
 
 /// `files_mod.validate_candidates` + `_files_validate` başarı yolu. `paths` Python'daki gibi yorumlanır: liste değilse
-/// `valid: []`; yalnız metin öğeler, ilk [`MAX_VALIDATE_CANDIDATES`]. `None` = Python'a bırak (oturum canlı-tekil değil ya da
-/// NUL içeren aday: Python `realpath` ValueError ile 500 verir).
+/// `valid: []`; yalnız metin öğeler, ilk [`MAX_VALIDATE_CANDIDATES`]. `None` = Python'a bırak (oturum canlı-tekil değil,
+/// NUL içeren aday: Python `realpath` ValueError ile 500 verir; ya da göreli aday: Python onu kendi süreç dizinine göre çözer).
 pub fn validate(cfg: &FilesCfg, name: &str, paths: Option<&Json>) -> Option<Json> {
     let f = cfg.find(name)?;
     let mut valid: Vec<Json> = Vec::new();
@@ -214,6 +214,10 @@ pub fn validate(cfg: &FilesCfg, name: &str, paths: Option<&Json>) -> Option<Json
         let roots = cfg.roots(&f);
         let mut seen: Vec<std::path::PathBuf> = Vec::new();
         if !roots.is_empty() {
+            // boş aday Python'da da dosya değildir (süreç dizini): elenir
+            if cands.iter().any(|c| !c.is_empty() && !c.starts_with('/')) {
+                return None;
+            }
             for c in cands {
                 let Some(real) = within_roots(c, &roots) else {
                     continue;

@@ -236,6 +236,8 @@ async fn browse_matches_python() {
         ("read", "name=s&path=".to_string() + &enc(&p("Zdir"))),
         ("read", "name=s&path=".to_string() + &enc(&p("yok.txt"))),
         ("read", "name=s&path=a.txt&host=uzak".into()),
+        ("list", "name=s&path=Zdir".into()),
+        ("read", "name=s&path=a.txt".into()),
     ];
     for (kind, qs) in &pass {
         assert!(
@@ -317,6 +319,7 @@ async fn validate_matches_python() {
         r#"{"name": "s", "host": "uzak", "paths": []}"#,
         r#"{"name": 5, "paths": []}"#,
         r#"{"name": "s", "paths": ["a\u0000b"]}"#,
+        r#"{"name": "s", "paths": ["a.txt"]}"#,
         r#"[1]"#,
         "{bozuk",
     ] {

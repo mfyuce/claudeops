@@ -3,9 +3,10 @@
 //! `Content-Type`, `Content-Disposition` ve gövde BAYT BAYT eşit olmalı. Rust'ın Python'a bıraktığı durumlar ayrıca doğrulanır.
 use cops_auth::authz::RequestView;
 use cops_auth::Token;
-use cops_ep_files::download::{DownloadHook, DOWNLOAD_PATH};
+use cops_ep_files::download::{DownloadHook, CHUNK, DOWNLOAD_PATH};
 use cops_ep_files::hooks::{quote, FilesCfg};
-use cops_proxy::gate::RouteHook;
+use cops_proxy::gate::{StreamGetHook, StreamGetStart, StreamResponse};
+use http_body_util::BodyExt;
 use std::os::unix::fs::symlink;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
@@ -142,6 +143,14 @@ fn view(qs: &str) -> RequestView {
     }
 }
 
+async fn open(hook: &DownloadHook, q: &str) -> Option<StreamResponse> {
+    match hook.open(view(q)).await {
+        StreamGetStart::Stream(r) => Some(r),
+        StreamGetStart::Pass => None,
+        StreamGetStart::Respond(r) => panic!("beklenmeyen tamponlu yanıt: {}", r.status),
+    }
+}
+
 fn hdr(py: &serde_json::Value, k: &str) -> Option<String> {
     py["hdrs"]
         .as_array()
@@ -176,9 +185,8 @@ async fn download_matches_python() {
     let want = py(&t, &reqs);
     let hook = DownloadHook(cfg(&t));
     for (i, q) in reqs.iter().enumerate() {
-        assert_eq!(hook.route(&view(q)), Some(0));
-        let r = hook
-            .handle_or_pass(view(q))
+        assert!(hook.route(&view(q)));
+        let r = open(&hook, q)
             .await
             .unwrap_or_else(|| panic!("Rust Python'a bıraktı: {q}"));
         let w = &want[i];
@@ -196,7 +204,9 @@ async fn download_matches_python() {
             hdr(w, "Content-Disposition"),
             "#{i} {q} disposition"
         );
-        let b: String = r.body.iter().map(|x| format!("{x:02x}")).collect();
+        assert_eq!(get("Content-Length"), hdr(w, "Content-Length"), "#{i} {q} uzunluk");
+        let body = r.body.collect().await.unwrap().to_bytes();
+        let b: String = body.iter().map(|x| format!("{x:02x}")).collect();
         assert_eq!(w["body"].as_str().unwrap(), b, "#{i} {q} gövde");
     }
     // Python'a bırakılanlar
@@ -217,14 +227,53 @@ async fn download_matches_python() {
         format!("name=s&host=uzak&path={}", quote(&p("a.txt"))),
     ];
     for q in &pass {
-        assert!(
-            hook.handle_or_pass(view(q)).await.is_none(),
-            "Rust cevapladı: {q}"
-        );
+        assert!(open(&hook, q).await.is_none(), "Rust cevapladı: {q}");
     }
     // imzalı iletim Python'a
     let mut v = view(&qs("a.txt"));
     v.headers.push(("X-Cops-Fwd-Sig".into(), "x".into()));
-    assert!(hook.handle_or_pass(v).await.is_none());
+    assert!(!hook.route(&v));
+    assert!(matches!(hook.open(v).await, StreamGetStart::Pass));
+    // uzak host aday değil (sıradaki kayıt sorulsun)
+    assert!(!hook.route(&view(&format!("host=uzak&{}", qs("a.txt")))));
     let _ = std::fs::remove_dir_all(&t.root);
+}
+
+/// Parçalar en çok [`CHUNK`]; dosya akarken büyürse ilan edilen uzunluk aşılmaz, kısalırsa gövde eksik biter.
+#[tokio::test(flavor = "multi_thread")]
+async fn streams_in_chunks_with_fixed_length() {
+    let d = tempfile::tempdir().unwrap();
+    let cwd = d.path().canonicalize().unwrap();
+    let f = cwd.join("big.txt");
+    let size = 8 * CHUNK + 17;
+    let c = cwd.to_string_lossy().into_owned();
+    let hook = DownloadHook(Arc::new(FilesCfg {
+        token: Token::new("dl-NOT-REAL"),
+        projects_dir: cwd.join("nope"),
+        lookup: Arc::new(move |n: &str| (n == "s").then(|| (c.clone(), "codex".to_string()))),
+    }));
+    let q = format!("name=s&path={}", quote(&f.to_string_lossy()));
+    for (new_len, grow) in [(size + CHUNK, true), (0, false)] {
+        std::fs::write(&f, vec![b'a'; size]).unwrap();
+        let mut body = open(&hook, &q).await.unwrap().body;
+        let first = body.frame().await.unwrap().unwrap().into_data().unwrap();
+        assert!(first.len() <= CHUNK);
+        std::fs::OpenOptions::new()
+            .write(true)
+            .open(&f)
+            .unwrap()
+            .set_len(new_len as u64)
+            .unwrap();
+        let mut got = first.len();
+        while let Some(frame) = body.frame().await {
+            let data = frame.unwrap().into_data().unwrap();
+            assert!(data.len() <= CHUNK);
+            got += data.len();
+        }
+        if grow {
+            assert_eq!(got, size);
+        } else {
+            assert!(got < size, "{got}");
+        }
+    }
 }

@@ -17,7 +17,7 @@ pub const READFILE_PATTERN: &str = "/readfile/*";
 /// Python gövde sınırı 8192 (aşan 400); Rust bundan büyüğü Python'a bırakır.
 const BODY_PASS_ABOVE: usize = 8192;
 const BODY_READ_LIMIT: usize = 64 * 1024;
-/// Rust'ın tamponlayıp döndüreceği en büyük dosya; fazlası Python'a (200 MiB'a dek Python okur).
+/// Rust'ın sunacağı en büyük dosya (bilet yolu tamponlar, `download` parça parça akıtır); fazlası Python'a (200 MiB'a dek).
 pub const SERVE_MAX: u64 = 16 * 1024 * 1024;
 
 /// Ad -> tam bir canlı oturumun `(cwd, cli)`'si (aynı adlı 2+ ya da hiç yoksa `None` = Python karar verir).
