@@ -180,19 +180,21 @@ Dev bağımlılık `serde_json` artık `preserve_order` + `float_roundtrip` iste
 - **Testler (yalnız geçici dizin):** `cops-periodic/tests/chat_backup_dry.rs`, `cops-cli/tests/periodic_chat_dry.rs`; clippy temiz. READY bayrağı DEĞİŞMEDİ (`WIRED_NOT_READY`).
 - **Hâlâ açık:** 10 GiB/push reddi davranışı bu dilimde değiştirilmedi; (b) `ChatHooks.repo_dir` yalnız `dist` bağından türer, (c) Python `_RUNNING` görünürlüğü.
 
-## Python düzeltmeleri, Rust eşi bekleyenler (22 Ara, `rs/proc-pyfix`; Rust tarafı DEĞİŞMEDİ)
-| Python testi | Sınanan davranış | Rust karşılığı |
-|---|---|---|
-| `test_backup_db_snapshot.py` (7) | canlı SQLite `-wal` dahil planlanır (`_db_stamp`, `db_sig`) ve sqlite `backup()` kopyası yüklenir (`_db_snapshot`) | YOK: `chat_backup.rs` `plan_with_sources`, `chat_dump.rs` `upload_files` |
-| `test_disk_clean_safety.py` `PreservedTimestampTest` (2) | yaş = max(mtime, ctime) (`_stamp`) | YOK: `disk_clean.rs` `tree_info` |
-| `test_disk_clean_safety.py` `ProtectedTest` (4) | `ulaksec`, `huggingface`, `~/.cache` silinmez | VAR: `is_protected`/`Guard` (`guard_protected_names`); yalnız bağ üzerinden gelen yol (realpath) yok |
-| `test_disk_clean_safety.py` `RunningBinaryTest` (6), `test_disk_clean.py` `Held` (4), `test_disk_clean_sweep.py` tutulan birim (2) | `/proc/<pid>` exe + maps (` (deleted)` dahil), okunamayan süreçte silmeme, cargo ve süpürme adaylarında süreç denetimi (`_held_paths`, `_drop_held`) | YOK: `held_by_process`, `cargo_candidates`, `cargo_sweep_candidates` |
-| `test_disk_clean_safety.py` `SwitchTest` (7) | tek anahtar normalleştiricisi (`_switch`), bilinmeyen değer silmez | YOK: `cfg_lower`/`is_off`, `run` |
-| `test_disk_clean.py` `Scratch` canlı oturum (3), `LiveSessions` (2) | canlı claude oturumunun scratch'i silinmez, bilinmiyorsa hiçbiri (`live_session_ids`, `_session_block`) | YOK: `scratch_candidates` |
-| `test_disk_clean.py` `test_process_or_compiler_started_after_scan`, `test_session_resumed_after_scan_kept`; sweep `test_compiler_started_during_scan_deletes_nothing` | silmeden hemen önce yeniden denetim (`_late_block`) | YOK: `run` |
-| `test_disk_clean.py` `test_percent_counts_reserved_blocks_like_df` | doluluk = used/(used+free) (`_used_pct`: `disk_pct`, `_hot_hours`, `disk_summary`) | YOK: `disk_clean.rs` `disk_pct`, `api.rs` `disk_used_pct`, `cops-ep-status` `periodic.rs` (used/total) |
-| `test_backup_missing_files.py` (7) | kaybolan yedek dosyası silme olarak gönderilmez (`_own_removal`), eski biçim yeni yazılınca kaldırılır | YOK: `chat_backup_run.rs` leftover döngüsü, `write_changed` |
+## Dilim 19: Python düzeltmelerinin Rust eşleri (22 Ara, `rs/proc-ports`; DERLENMEDİ, testler koşmadı; anahtarlar ve READY değişmedi)
+| Bulgu | Davranış | Rust | Test |
+|---|---|---|---|
+| B7 | yaş = max(mtime, ctime) | `disk_clean::stamp_of`, `Ctx.stamp` | `preserved_timestamp_is_not_old` |
+| B8, M8-4 | cwd/exe/fd/maps taraması (` (deleted)` dahil), okunamayan süreç = silme; cargo ve süpürme adaylarında da; canlı claude oturumunun scratch'i; silmeden hemen önce yeniden denetim; bağ üzerinden korunan yol | `held_paths`, `drop_held`, `live_session_ids`, `session_block`, `Ctx::late_block`, `is_protected` | `running_binary_*`, `uncertain_*`, `late_checks_*`, `live_session_ids_*`, `parity_live_sessions` |
+| B9 | tek anahtar normalleştiricisi; tanınmayan değer silmez (`enabled` dahil); tür başına `dry` | `schedule::switch`, `run` | `parity_switch_words` |
+| disk yüzdesi | used/(used+free) | `api::disk_used_pct`, `cops-ep-status` `disk_summary` | `cops-ep-status/tests/parity.rs` |
+| B1 | END'siz özel anahtar dosyanın kalanını maskelemez; `MASK_VER` | `chat_backup::pem_pattern` | `redact_matches_python` (kesik anahtar korpusu) |
+| B6 | canlı SQLite `-wal` ile planlanır ve `backup()` kopyası yüklenir | `chat_backup::db_stamp`, `chat_dump::db_snapshot` | `plan_and_prepare_*`, `upload_includes_wal_rows` |
+| B10 | kaybolan yedek dosyası silme olarak gönderilmez | `chat_backup_run::own_removal`, `write_changed` | `lost_backup_file_*`, `own_removal_rules` |
+| B5 | bozuk `periodic.json` varsayılana düşmez, ezilmez | `handover::read_raw` (`RawError`), `api`, `disk_summary` | `config_parity`, `broken_config_*`, `broken_periodic_config_*` |
+| B2, B3, B4 | projenin kendi `memory/` klasörü; `-prv` ve untrack push'larının yeniden denenmesi | `memory_prv::{foreign_tracked, prv_dirty, prv_behind, push_untrack, untrack_unpushed}` | `tests/memory_prv.rs`, `cops-cli/tests/memory_backup.rs` |
 
-`tests/disk_clean.rs` Python'u eski mtime'lı dosyalarla koşturur: Rust eşi gelene dek `PY` betiğinde `dc._stamp = lambda st: st.st_mtime` ve
-`dc._held_paths = lambda proc="/proc": set()`, `dc.live_session_ids = lambda *a, **k: set()` yaması gerekir, yoksa parite düşer.
-`cops-ep-status/tests/parity.rs` (`total 1000, used 905, free 50`) de Rust yüzdesi güncellenene dek düşer (Python 95, Rust 90).
+- **Bilinçli farklar:** cwd'si okunamayan CLI süreci varsa `live_session_ids` belirsiz sayar (Python satırı sessizce düşürür); `sessions/*.json` `pid`i
+  tam sayı değilse belirsiz; `backup()` meşgul DB'yi en çok 30 sn bekler (Python sınırsız); PEM kalıbında `(?>...)` (eşleşme aynı, `fancy-regex` yığın
+  sınırı 1M dal); JSON olarak ayrıştırılamayan `periodic.json` için uç `Pass` verir (hata metnini Python yazar), biçimi bozuk olanı Rust kendisi cevaplar.
+- **Taşınmadı:** Python `_report_bad_config` (bozuk ayarda günlük + telefon uyarısı): iki zamanlayıcı birlikte çalıştığı sürece Python uyarır, Rust
+  da uyarsa bildirim iki kez giderdi. Python zamanlayıcı kalkarken `exec::tick_with`e eklenmeli.
