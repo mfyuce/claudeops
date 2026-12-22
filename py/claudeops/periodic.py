@@ -118,17 +118,32 @@ CUSTOM_DEFAULTS: Dict[str, Any] = {
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
 
 
+class _ConfigError(ValueError):
+    """`periodic.json` var ama okunamıyor/bozuk: varsayılanlara düşülmez (bazı işler öntanımlı AÇIK), üstüne de yazılmaz."""
+
+
 def _read_raw() -> Dict[str, Any]:
+    """Ham ayar. Yalnız "dosya yok" boş sözlüktür; okunamayan ya da biçimi bozuk dosya `_ConfigError`."""
     try:
         with open(CONFIG_JSON, encoding="utf-8") as f:
             d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as e:
+        raise _ConfigError(f"periyodik iş ayarı okunamadı, iş koşmaz ve ayar yazılmaz: {CONFIG_JSON} ({type(e).__name__})") from e
+    if not isinstance(d, dict):
+        raise _ConfigError(f"periyodik iş ayarı bozuk (sözlük değil): {CONFIG_JSON}")
+    for key in ("jobs", "custom"):
+        if not isinstance(d.get(key, {}), dict):
+            raise _ConfigError(f"periyodik iş ayarı bozuk ({key} sözlük değil): {CONFIG_JSON}")
+    for name, v in (d.get("jobs") or {}).items():
+        if name in JOBS and not isinstance(v, dict):
+            raise _ConfigError(f"periyodik iş ayarı bozuk (jobs.{name} sözlük değil): {CONFIG_JSON}")
+    return d
 
 
 def load_config() -> Dict[str, Dict[str, Any]]:
-    """Her iş için varsayılanlarla birleşmiş tam ayar (yerleşik + kullanıcı tanımlı). Bozuk/eksik dosya = varsayılanlar (KAPALI)."""
+    """Her iş için varsayılanlarla birleşmiş tam ayar (yerleşik + kullanıcı tanımlı). Dosya yoksa varsayılanlar; bozuksa `_ConfigError`."""
     raw = _read_raw()
     stored = raw.get("jobs") if isinstance(raw.get("jobs"), dict) else {}
     out: Dict[str, Dict[str, Any]] = {}
@@ -1426,7 +1441,11 @@ def _save_job_state(name: str, entry: Dict[str, Any]) -> None:
 
 def run_job(name: str, apply: bool = True) -> Dict[str, Any]:
     """Tek işi çalıştırır, durumu yazar. Aynı sınıfta (hafif/ağır) aynı anda tek iş (kilit); asla fırlatmaz."""
-    if name not in load_config():
+    try:
+        cfgs = load_config()
+    except _ConfigError as e:
+        return {"ok": False, "msg": str(e)}
+    if name not in cfgs:
         return {"ok": False, "msg": f"bilinmeyen iş: {name}"}
     light = _is_light(name)
     lock = _LIGHT_LOCK if light else _LOCK
@@ -1439,7 +1458,7 @@ def run_job(name: str, apply: bool = True) -> Dict[str, Any]:
     _RUNNING[name] = time.time()
     try:
         state = load_state()
-        cfg = load_config()[name]
+        cfg = cfgs[name]
         cfg["_name"] = name
         if apply:
             state.setdefault(name, {})["last_start"] = time.time()
@@ -1497,10 +1516,26 @@ def _notify_failure(name: str, res: Dict[str, Any], st: Dict[str, Any], now: Opt
     return sent
 
 
+_CONFIG_ALERT: Dict[str, Any] = {}        # bozuk ayar uyarısı (bellekte): aynı hata her dakika günlüğe/telefona gitmesin
+
+
+def _report_bad_config(e: Exception) -> None:
+    """Zamanlayıcı ayarı okuyamadığı için hiçbir iş koşmuyor: günlüğe hata değişince bir kez, telefona `NOTIFY_COOLDOWN_S`de bir."""
+    if _CONFIG_ALERT.get("msg") != str(e):
+        _CONFIG_ALERT["msg"] = str(e)
+        diag_log(f"periodic: {e}")
+    _notify_failure("ayar", {"ok": False, "msg": str(e)}, _CONFIG_ALERT)
+
+
 def tick(now: Optional[datetime.datetime] = None, kind: str = "all") -> List[str]:
     """Zamanı gelen işleri çalıştırır; çalıştırılan iş adları döner. `kind`: "light" | "heavy" | "all"."""
     ran: List[str] = []
-    cfgs = load_config()
+    try:
+        cfgs = load_config()
+    except _ConfigError as e:
+        _report_bad_config(e)
+        return ran
+    _CONFIG_ALERT.clear()
     state = load_state()
     for name in list(cfgs):
         if kind != "all" and _is_light(name) != (kind == "light"):
@@ -1556,7 +1591,10 @@ def start() -> None:
 # ------------------------------------------------------------------ API / CLI ortak katmanı
 def overview() -> Dict[str, Any]:
     """Panel/CLI için: her iş ayarı + son durum (manifest hariç). Salt okur."""
-    cfgs = load_config()
+    try:
+        cfgs = load_config()
+    except _ConfigError as e:
+        return {"ok": False, "error": str(e), "jobs": {}, "defaults_custom": CUSTOM_DEFAULTS}
     state = load_state()
     jobs: Dict[str, Any] = {}
     for name, cfg in cfgs.items():
@@ -1573,9 +1611,12 @@ def disk_summary() -> Dict[str, Any]:
         pct, free = int(round(u.used * 100 / u.total)), u.free
     except (OSError, ZeroDivisionError):
         pct, free = None, None
-    cfg = _dict_of(load_config().get("disk_clean"))
+    try:
+        cfg = _dict_of(load_config().get("disk_clean"))
+    except _ConfigError:
+        cfg = {}                       # ayar bozuk: hiçbir iş koşmuyor, "açık" gösterme
     st = _dict_of(load_state().get("disk_clean"))
-    return {"pct": pct, "free_bytes": free, "enabled": _is_on(cfg.get("enabled")), "mode": cfg.get("mode"), "docker": cfg.get("docker"),
+    return {"pct": pct, "free_bytes": free, "enabled": _is_on(cfg.get("enabled", "off")), "mode": cfg.get("mode"), "docker": cfg.get("docker"),
             "last_end": st.get("last_end"), "last_ok": st.get("last_ok"), "last_msg": st.get("last_msg"), "detail": st.get("detail")}
 
 

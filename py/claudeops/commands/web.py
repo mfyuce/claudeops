@@ -5926,7 +5926,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/diag/log":
             self._json({"lines": diag_log_tail(30)})
         elif path == "/api/periodic":
-            self._json(periodic.overview())
+            ov = periodic.overview()
+            self._json(ov, status=200 if ov["ok"] else 500)     # ayar bozuk: panel boş liste değil hata gösterir
         elif path == "/api/ucli/service-models":
             from .. import ucli_session_opts as _uso
             from ..settings import byok_env_for as _byok

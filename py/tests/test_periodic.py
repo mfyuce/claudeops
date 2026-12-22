@@ -711,6 +711,80 @@ def test_maske_surumu_degisince_imzalar_duser():
     assert "/x/a.jsonl" not in seen and P._DEST_PFX + "d/a" in seen
 
 
+class BrokenConfigTest(_Tmp):
+    """Bozuk `periodic.json` varsayılana düşüyordu: `disk_clean` (öntanımlı AÇIK) koşuyor, ilk ayar yazımı dosyayı eziyordu."""
+
+    def setUp(self):
+        super().setUp()
+        self.sent, self.ran = [], []
+        fake = types.SimpleNamespace(notify_phone=lambda m, **k: self.sent.append(m) or True)
+        for p in (mock.patch.dict("sys.modules", {"claudeops.commands.web_steward": fake}),
+                  mock.patch("claudeops.commands.web_steward", fake, create=True),
+                  mock.patch.dict(P.JOBS, {n: P.Job(n, j.defaults, self._runner(n)) for n, j in P.JOBS.items()}),
+                  mock.patch.object(P._metrics_push, "push_job", lambda *a, **k: None)):
+            p.start()
+            self.addCleanup(p.stop)
+        getattr(P, "_CONFIG_ALERT", {}).clear()
+
+    def _runner(self, name):
+        return lambda cfg, apply, state: self.ran.append(name) or {"ok": True, "msg": "x"}
+
+    BAD = (b'{"jobs": {"disk_clean": {"enabled": "off"}', b"", b"[]", b"null", b'{"jobs": []}', b'{"jobs": null}', b'{"custom": 3}',
+           b'{"jobs": {"disk_clean": "off"}}', b"\xff\xfe{}")
+
+    def each(self):
+        for raw in self.BAD:
+            with open(P.CONFIG_JSON, "wb") as f:
+                f.write(raw)
+            with self.subTest(raw=raw):
+                yield raw
+
+    def test_no_job_runs(self):
+        for _ in self.each():
+            self.assertEqual(P.tick(D(2026, 12, 22, 12, 0)), [])
+            r = P.run_job("disk_clean")
+            self.assertFalse(r["ok"])
+            self.assertEqual(self.ran, [])
+        self.assertEqual(len(self.sent), 1)                                # bir uyarı, dakikada bir değil
+
+    def test_writes_refused_file_untouched(self):
+        for raw in self.each():
+            for act in ({"action": "set", "id": "chat_backup", "fields": {"enabled": "on"}},
+                        {"action": "add", "id": "yeni", "fields": {"command": "true"}}, {"action": "remove", "id": "yeni"}):
+                r = P.api_action(act)
+                self.assertFalse(r["ok"])
+                self.assertIn("periodic.json", r["error"])
+            with open(P.CONFIG_JSON, "rb") as f:
+                self.assertEqual(f.read(), raw)
+
+    def test_unreadable_is_not_missing(self):
+        real = open
+
+        def denied(path, *a, **k):
+            if path == P.CONFIG_JSON:
+                raise PermissionError(13, "izin yok")
+            return real(path, *a, **k)
+        with mock.patch("builtins.open", denied):
+            self.assertEqual(P.tick(D(2026, 12, 22, 12, 0)), [])
+            self.assertFalse(P.api_action({"action": "set", "id": "chat_backup", "fields": {"enabled": "on"}})["ok"])
+        self.assertEqual(self.ran, [])
+
+    def test_status_views_survive_and_cli_reports(self):
+        from claudeops.commands import periodic_cmd
+        for _ in self.each():
+            ov = P.overview()
+            self.assertEqual((ov["ok"], ov["jobs"]), (False, {}))
+            self.assertFalse(P.disk_summary()["enabled"])
+            with mock.patch("builtins.print") as pr:
+                self.assertEqual(periodic_cmd.run(types.SimpleNamespace(pcmd="list")), 1)
+            self.assertIn("periodic.json", pr.call_args[0][0])
+
+    def test_missing_file_still_means_defaults(self):
+        os.remove(P.CONFIG_JSON)
+        self.assertTrue(P._is_on(P.load_config()["disk_clean"]["enabled"]))
+        self.assertTrue(P.api_action({"action": "set", "id": "disk_clean", "fields": {"enabled": "off"}})["ok"])
+
+
 class TmpCleanupRegressionTest(unittest.TestCase):
     """21 Kas: _Tmp.setUp mkdtemp dizinini silmiyordu (2 günde 23.466 dizin, 5,8 GB /tmp). Temizlik tamamlanınca dizin kalmamalı."""
 
