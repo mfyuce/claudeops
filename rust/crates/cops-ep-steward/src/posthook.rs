@@ -14,6 +14,7 @@ use cops_procscan::{find_sessions, Config, CpuMode};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_state::{pytime, Json, StateDocs};
 use std::sync::Arc;
+use std::time::Duration;
 
 /// Durum dizinindeki etkinleştirme dosyası (içeriği önemsiz; varlığına bakılır).
 pub const ACTIVATION_FILE: &str = "front_steward_post_local";
@@ -21,6 +22,10 @@ pub const ACTIVATION_FILE: &str = "front_steward_post_local";
 /// web.py `MAX_JSON_BODY_BYTES`. Bunu aşan gövde Python'a YENİDEN İLETİLEMEZ (vekil okumadı): vekil 413 verir, Python da öyle.
 /// Daha küçük tutulursa Python'un kabul ettiği istek (ör. 200.000 karakterlik `spec_text`) reddedilir.
 pub const BODY_LIMIT: usize = 2 * 1024 * 1024;
+
+/// Ayar ve denetim kancalarının rota süre sınırı. Beyin açılışı (`brain`, `up`) spawn kilidi 60 sn + hazır bekleme 60 sn + bir kez
+/// yeniden başlatma sürebilir, `tick`/`tour` daha uzun; varsayılan 60 sn iş sürerken 503 verirdi. Python'da süre sınırı yok.
+pub(crate) const LONG_TIMEOUT: Duration = Duration::from_secs(30 * 60);
 
 /// `skip` yolu (canlı oturum çözücüsü ister: süreç taraması olmadan kaydedilmez).
 const SKIP: &str = "/api/steward/skip";

@@ -1387,6 +1387,8 @@ fn hook_routes_only_local_post_set_paths() {
         .route(&view("POST", "/api/steward/config", &[]))
         .is_none());
     assert!(hook.may_pass_body());
+    // R2-04: `brain` açılışı varsayılan 60 sn rota sınırını aşabilir
+    assert!(hook.timeout() >= std::time::Duration::from_secs(600));
     // mevcut D/D+ POST yollarıyla çakışma yok
     for p in cops_ep_steward::post::D_PATHS
         .iter()
