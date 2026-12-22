@@ -7706,17 +7706,18 @@ def _persist_owner_answer(q: "sw.Question", sid: str, retry: bool = False) -> Di
                 host = ""
         date = time.strftime("%Y-%m-%d")
         want_todo = sw.answer_has_action(q.answer)
-        seen: List[bool] = []       # TBD'de bu sorunun önceki cevabı var: sahip cevabını değiştirmiş olabilir
+        changed: List[bool] = []    # TBD'de bu sorunun ÖNCEKİ cevabı vardı, sahip değiştirdi (yeniden denemede TBD çoktan güncel olabilir)
 
         def edit_tbd(t: str) -> Optional[str]:
-            seen.append(f"[{q.id}]" in t)
-            return sw.tbd_insert_answer(t, q.id, q.text, q.answer, date)
+            new = sw.tbd_insert_answer(t, q.id, q.text, q.answer, date)
+            changed.append(f"[{q.id}]" in t and (new is not None or retry))
+            return new
 
         def edit_todo(t: str) -> Optional[str]:     # kısa yeni cevap ("B") satır AÇMAZ ama eski cevabın satırını günceller
             return sw.todo_insert_answer(t, q.id, q.answer, date) if want_todo or f"(sahip cevabı {q.id}," in t else None
 
         for key, fname, edit in (("tbd", "TOBEDECIDED.md", edit_tbd), ("todo", "TODO.md", edit_todo)):
-            if key == "todo" and not want_todo and True not in seen:
+            if key == "todo" and not want_todo and True not in changed:
                 continue
             if host:
                 out[key] = _remote_edit_doc(host, q.project, fname, edit, sid)

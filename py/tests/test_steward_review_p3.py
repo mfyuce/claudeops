@@ -362,6 +362,11 @@ class ChangedAnswerTest(_Local):
         self.assertNotIn(self.A, self.doc("TODO.md"))
         self.assertIn("B olsun", self.doc("TODO.md"))
 
+    def test_repeated_short_answer_does_not_touch_the_todo(self):
+        q = self.ask()
+        self.answer(q, "B olsun")
+        self.assertEqual(self.answer(q, "B olsun"), {"tbd": "already", "todo": "skipped"})
+
     def test_short_answer_alone_still_opens_no_todo(self):
         q = self.ask()
         self.answer(q, "B olsun")
