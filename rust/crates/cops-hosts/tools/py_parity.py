@@ -61,7 +61,7 @@ def main() -> int:
     v = sys.version_info
     sys.path.insert(1, os.path.join(real_home, ".local", "lib", f"python{v.major}.{v.minor}", "site-packages"))
 
-    from claudeops import authz, hosts, settings, term_dedup
+    from claudeops import authz, host_probe, hosts, settings, term_dedup
     from claudeops.commands import web_grpc, web_hosts, web_steward
     from claudeops.proto import host_bridge_pb2 as pb2
 
@@ -90,6 +90,13 @@ def main() -> int:
 
     each("reach", reach)
     each("candidate_allowed", lambda x: web_hosts._candidate_allowed(x[0], x[1]))
+    def choose(x):
+        host_probe._last_switch.clear()
+        if x.get("last") is not None:
+            host_probe.note_switch(x["rec"]["name"], x["last"])
+        return host_probe.choose_for(x["rec"], now=x["now"], store=x["store"])
+
+    each("choose_for", choose)
     each("is_private_lan_http", web_hosts._is_private_lan_http)
     each("secret_safe_url", web_hosts._secret_safe_url)
     each("ip_is_blocked", hosts.ip_is_blocked)

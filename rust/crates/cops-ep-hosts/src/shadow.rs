@@ -6,16 +6,16 @@ use crate::HostsSource;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_hosts::events::Events;
 use cops_hosts::federation::{Federation, HostSource, Running};
-use cops_hosts::{HostClient, HostRecord};
+use cops_hosts::{guard, probe_choice, HostClient, HostRecord};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
 use cops_state::fsutil::FileLock;
 use cops_state::statedocs::Read;
 use cops_state::{Json, StateDocs};
 use serde_json::{json, Value};
-use std::collections::{BTreeSet, HashSet};
+use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
-use std::time::Duration;
+use std::sync::{Arc, Mutex};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 pub const SHADOW_FILE: &str = "front_poller_shadow";
 /// B3b-2: yazıcı kipi. `front_poller_shadow` ile BİRLİKTE varsa copsd adres terfisini (`promote_base_url`) `hosts.json`a kendisi
@@ -103,6 +103,15 @@ impl WritingSource {
     }
 }
 
+/// Host başına son adres geçişi (epoch sn): histerezis. Python `host_probe._last_switch` gibi süreç belleğinde.
+static LAST_SWITCH: Mutex<BTreeMap<String, f64>> = Mutex::new(BTreeMap::new());
+
+fn epoch_now() -> f64 {
+    SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map_or(0.0, |d| d.as_secs_f64())
+}
+
 impl HostSource for WritingSource {
     fn load(&self) -> Vec<HostRecord> {
         let Some(j) = self.read() else {
@@ -118,6 +127,35 @@ impl HostSource for WritingSource {
             .parent()
             .and_then(crate::hosts_save::reach_ports)
             .unwrap_or_default()
+    }
+    /// Python `host_probe.choose_for`: Python poller kapalıyken seçimi yapan TEK yer burası.
+    fn probe_choice(&self, host: &HostRecord) -> Option<String> {
+        if host.extra_urls.is_empty() {
+            return None;
+        }
+        let path = self.path.parent()?.join("host_probe.json");
+        let store: Value = serde_json::from_slice(&std::fs::read(path).ok()?).ok()?;
+        let ports = self.reach_ports();
+        let base = guard::downgrade_base(&host.base_url, &host.extra_urls);
+        let last = LAST_SWITCH
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&host.name)
+            .copied();
+        probe_choice::choose_for(
+            &store,
+            &host.name,
+            &host.base_url,
+            epoch_now(),
+            last,
+            &|u| guard::candidate_allowed(base, u, &ports),
+        )
+    }
+    fn note_switch(&self, name: &str) {
+        LAST_SWITCH
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .insert(name.to_string(), epoch_now());
     }
     fn promote(&self, name: &str, new_base_url: &str) {
         if self.promote_inner(name, new_base_url) {

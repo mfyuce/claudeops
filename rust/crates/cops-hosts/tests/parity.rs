@@ -1487,3 +1487,63 @@ fn steward_client_parts_match_python() {
         &[],
     );
 }
+
+/// Adres seçimi (`host_probe.choose_for`): aynı depo, aynı an, aynı son geçiş.
+#[test]
+fn choose_for_matches_python() {
+    let base = "https://x.example";
+    let lan = "http://10.20.4.31:8765";
+    let public = "http://8.8.8.8:8765";
+    let win = |med: u64, fails: usize| {
+        let mut w: Vec<Value> = (0..15).map(|i| json!(med + [0, 20, 40][i % 3])).collect();
+        w.extend((0..fails).map(|_| Value::Null));
+        json!({"window": w, "at": 10000.0})
+    };
+    let mut cases = Vec::new();
+    for base_rec in [
+        win(380, 0),
+        win(60, 0),
+        win(600, 6),
+        win(900, 20),
+        json!({"window": [5], "at": 10000.0}),
+    ] {
+        for (url, rec) in [
+            (lan, win(40, 0)),
+            (lan, win(300, 0)),
+            (lan, win(40, 10)),
+            (public, win(1, 0)),
+        ] {
+            for last in [Value::Null, json!(9999.0), json!(9000.0)] {
+                cases.push(json!({
+                    "rec": {"name": "h", "base_url": base, "token": "t", "extra_urls": [url]},
+                    "store": {"hosts": {"h": {"urls": {base: base_rec.clone(), url: rec.clone()}}}},
+                    "now": 10000.0, "last": last,
+                }));
+            }
+        }
+    }
+    let py = oracle(json!({ "choose_for": cases }));
+    let ports = guard::reach_loopback_ports(None);
+    let rust: Vec<Value> = cases
+        .iter()
+        .map(|c| {
+            let extra: Vec<String> = vec![c["rec"]["extra_urls"][0].as_str().unwrap().into()];
+            let guard_base = guard::downgrade_base(base, &extra);
+            json!(cops_hosts::probe_choice::choose_for(
+                &c["store"],
+                "h",
+                base,
+                10000.0,
+                c["last"].as_f64(),
+                &|u| guard::candidate_allowed(guard_base, u, &ports),
+            ))
+        })
+        .collect();
+    compare(
+        "choose_for",
+        &cases,
+        py["choose_for"].as_array().unwrap(),
+        &rust,
+        &[],
+    );
+}
