@@ -1704,7 +1704,8 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
                     save_questions(questions, paths)
                     return q
                 q.deferred_until = 0.0
-                q.answer = _mask_credentials(resolve_answer(q, answer))[:_MAX_QUESTION_CHARS]
+                resolved = resolve_answer(q, answer)
+                q.answer = _mask_credentials(resolved)[:_MAX_QUESTION_CHARS]
                 if by == "cops" and q.source != review_remote.ASK_SOURCE and not q.answer.startswith(ON_BEHALF_PREFIX):
                     q.answer = (ON_BEHALF_PREFIX + q.answer)[:_MAX_QUESTION_CHARS]
                 if prefix:
@@ -1713,8 +1714,8 @@ def answer_question(question_id: str, answer: str, paths: Any = None, by: str = 
                 q.status = "answered"
                 q.answered_at = _now()
                 q.delivered_at = 0.0
-                if q.extra_texts and not q.routine and _BARE_CHOICE_RE.match(answer):
-                    # Tek seçenek harfi yalnız ana metni cevaplar: ekler ayrı açık soru olur (aynı harf onlara da uyardı).
+                if q.extra_texts and not q.routine and (_BARE_CHOICE_RE.match(answer) or resolved in q.options):
+                    # Tek seçenek harfi, numarası ya da düğmesi yalnız ana metni cevaplar: ekler ayrı açık soru olur (aynı harf onlara da uyardı).
                     # Eski kayıtta ek olarak duran izleme sorusu kendi kaynağıyla tek başına açılır.
                     adopt = [t for t in q.extra_texts if any(m in t for m in MANUAL_ASK_MARKS)]
                     rest = [t for t in q.extra_texts if t not in adopt]
