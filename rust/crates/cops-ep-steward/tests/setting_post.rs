@@ -1317,7 +1317,12 @@ fn hook_routes_only_local_post_set_paths() {
     assert_eq!(ACTIVATION_FILE, "front_steward_set_local");
     assert_eq!(hook.paths().len(), SET_PATHS.len());
     for p in SET_PATHS {
-        assert!(hook.route(&view("POST", p, &[])).is_some(), "{p}");
+        // R2-03: sınır Python'un `MAX_JSON_BODY_BYTES`ı (aşan gövde Python'a gidemez, 413 olur)
+        assert_eq!(
+            hook.route(&view("POST", p, &[])),
+            Some(2 * 1024 * 1024),
+            "{p}"
+        );
         assert!(hook.route(&view("GET", p, &[])).is_none(), "{p}");
         assert!(
             hook.route(&view("POST", p, &[("X-Cops-Fwd-User", "u")]))

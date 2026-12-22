@@ -547,6 +547,47 @@ fn review_bulk_failed_write_leaves_nothing_decided() {
     );
 }
 
+/// R2-03: gövde sınırı Python'un `MAX_JSON_BODY_BYTES`ı; 100 KB'lık istek vekilde 413 olmaz, uçta işlenir.
+#[test]
+fn hook_accepts_bodies_python_accepts() {
+    use cops_auth::authz::RequestView;
+    use cops_ep_steward::posthook::StewardPostHook;
+    use cops_proxy::gate::{RouteHook, RouteRequest, WakeSink};
+    use std::sync::Arc;
+    struct NoWake;
+    impl WakeSink for NoWake {
+        fn wake(&self) {}
+    }
+    let e = env(Backend::Files);
+    e.write("settings.json", SETTINGS);
+    let docs = Arc::new(StateDocs::isolated(e.dir(), Some(Backend::Files), ""));
+    let hook = StewardPostHook::new(docs, Arc::new(NoWake), false, None);
+    let view = RequestView {
+        method: "POST".into(),
+        path: "/api/steward/idea".into(),
+        raw_query: String::new(),
+        headers: vec![],
+        client_ip: "127.0.0.1".parse().unwrap(),
+        peer_loopback: true,
+    };
+    let body = format!(r#"{{"text": "{}"}}"#, "x".repeat(100_000));
+    let limit = hook.route(&view).unwrap();
+    assert_eq!(limit, 2 * 1024 * 1024);
+    assert!(body.len() < limit);
+    let rt = tokio::runtime::Builder::new_current_thread()
+        .build()
+        .unwrap();
+    let resp = rt
+        .block_on(hook.handle_or_pass_body(RouteRequest {
+            view,
+            body: Ok(body.into()),
+            https: false,
+        }))
+        .expect("Rust cevaplamalı");
+    assert_eq!(resp.status, 200);
+    assert!(String::from_utf8_lossy(&resp.body).starts_with(r#"{"ok": true"#));
+}
+
 /// Python'a bırakma sözleşmesi: bilinmeyen kimlik `unknown steward` yanıtını Python verir (Rust `None`), hiçbir şey yazılmaz.
 #[test]
 fn unknown_steward_passes_without_writing() {

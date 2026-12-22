@@ -1029,7 +1029,12 @@ fn hook_routes_only_local_post_ctl_paths() {
     assert_eq!(hook.paths().len(), CTL_PATHS.len());
     assert_eq!(CTL_PATHS.len(), 6);
     for p in CTL_PATHS {
-        assert!(hook.route(&view("POST", p, &[])).is_some(), "{p}");
+        // R2-03: sınır Python'un `MAX_JSON_BODY_BYTES`ı (`spec_text` 200.000 karaktere dek geçerli)
+        assert_eq!(
+            hook.route(&view("POST", p, &[])),
+            Some(2 * 1024 * 1024),
+            "{p}"
+        );
         assert!(hook.route(&view("GET", p, &[])).is_none(), "{p}");
         assert!(
             hook.route(&view("POST", p, &[("X-Cops-Fwd-User", "u")]))

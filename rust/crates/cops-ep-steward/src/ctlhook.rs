@@ -6,7 +6,7 @@
 //! (docs/rs-stew.md B13). Yazan her yanıttan (`ok: true`) SONRA `/ws` yayını uyandırılır.
 use crate::ctlports::CtlPorts;
 use crate::post::{handle_ctl, CTL_PATHS};
-use crate::posthook::clock_now;
+use crate::posthook::{clock_now, BODY_LIMIT};
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse, WakeSink};
 use cops_state::{Json, StateDocs};
@@ -14,9 +14,6 @@ use std::sync::Arc;
 
 /// Durum dizinindeki etkinleştirme dosyası (içeriği önemsiz; varlığına bakılır).
 pub const ACTIVATION_FILE: &str = "front_steward_ctl_local";
-
-/// Python `MAX_JSON_BODY_BYTES` (2 MiB) altında: daha büyük gövde Python'a gider.
-const BODY_LIMIT: usize = 64 * 1024;
 
 pub struct StewardCtlHook {
     docs: Arc<StateDocs>,
