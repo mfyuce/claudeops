@@ -4708,14 +4708,15 @@ def _ask_is_status_line(q: str) -> bool:
     return bool(t) and "?" not in t and len(t) <= 70 and bool(_ASK_STATUS_RE.match(t))
 
 
-_DATED_NAME_RE = re.compile(r"^([A-Za-z][A-Za-z-]*?)\d*(?:_\d+)*$")
+_DATED_NAME_RE = re.compile(r"^([A-Za-z][A-Za-z-]*?)\d*(?:_\d+)*$"
+                            r"|^(.+?)(?:20\d\d(?:0[1-9]|1[0-2])(?:0[1-9]|[12]\d|3[01]))?(?:_\d+)*$")      # adında rakam olan (`wifi5gppr20261010`, P5-15)
 
 
 def _ask_base(name: str) -> str:
     """SAF (D18). Kayıtlı proje bulunamayınca soru `project`ü oturum adıdır; tarihli ad (`mecdtfl20261031_3`) her açılışta
     değişip aynı konunun sorularını bölüyordu: tarih/sıra eki atılır (`mecdtfl`). Eksiz adlar olduğu gibi kalır."""
     m = _DATED_NAME_RE.match(name or "")
-    return m.group(1) if m else name
+    return (m.group(1) or m.group(2)) if m else name
 
 
 def start_decision_event(actions: Sequence["Action"], state: Dict[str, Any]) -> Dict[str, Any]:

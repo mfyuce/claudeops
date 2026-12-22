@@ -347,5 +347,14 @@ class DecisionsTailTest(_Tmp):
         self.assertEqual(section("- kısa\n").splitlines()[1:], ["## Sahibin güncel kalıcı kararları (owner_decisions.md)", "- kısa"])
 
 
+class AskBaseDigitsTest(unittest.TestCase):
+    """P5-15: adında rakam olan kayıtsız oturumun soruları da tarih eki atılmış tek projede toplanır."""
+
+    def test_date_suffix_is_dropped(self):
+        for name, base in (("wifi5gppr20261010", "wifi5gppr"), ("wifi5gppr20261010_3", "wifi5gppr"), ("wifi5gppr_2", "wifi5gppr"), ("wifi5gppr", "wifi5gppr"),
+                           ("mecdtfl20261010_3", "mecdtfl"), ("hc58_2", "hc"), ("a_b20261010", "a_b"), ("20261010", "20261010"), ("", "")):
+            self.assertEqual(sw._ask_base(name), base, name)
+
+
 if __name__ == "__main__":
     unittest.main()
