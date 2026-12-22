@@ -184,5 +184,39 @@ class RegisterExistingRemoteTest(_Destructive):
         self.assertEqual(sw.load_projects()["yrl"].host, "")
 
 
+class PanicBrainTest(_Local):
+    """P3-04: PANIC açıkken beynin devir/durdurma/kayıt/iş çağrısı uygulanmaz; insanınki uygulanır."""
+
+    def setUp(self):
+        super().setUp()
+        self.fleet = {"ncs": {"cwd": self.cwd}}
+        tok = os.path.join(self.dir.name, "tok")
+        with open(tok, "w") as f:
+            f.write("t")
+        os.chmod(tok, 0o600)
+        sj.add_service("varaka", "http://127.0.0.1:9", tok)
+        sw.upsert_project("bitti", phase="done")
+        sw.set_panic(True, "t")
+
+    def test_brain_calls_are_dry(self):
+        new = os.path.join(self.dir.name, "yeni")
+        with mock.patch.object(sj, "submit_job", side_effect=AssertionError("servise gidilmemeli")):
+            for fn, body in ((ws.http_handover, {"name": "ncs"}), (ws.http_stop, {"name": "bitti"}),
+                             (ws.http_register, {"name": "yeni", "cwd": new}),
+                             (ws.http_job_submit, {"project": "ncs", "kind": "embed"})):
+                r = fn(dict(body, actor="brain"))
+                self.assertTrue(r.get("dry"), (fn.__name__, r))
+                self.assertIn("PANIC", r["note"])
+        self.assertEqual([a for a in self.acts if a[0] != "fleet_status"], [])
+        self.assertFalse(os.path.exists(new))
+        self.assertEqual(sw.load_state().get("ho_pending"), None)
+
+    def test_human_is_not_blocked_and_off_restores_the_brain(self):
+        self.assertTrue(ws.http_handover({"name": "ncs"})["ok"])
+        sw.set_panic(False, "")
+        self.assertNotIn("dry", ws.http_handover({"name": "ncs", "actor": "brain"}))
+        self.assertEqual([a[0] for a in self.acts if a[0] != "fleet_status"], ["handover", "handover"])
+
+
 if __name__ == "__main__":
     unittest.main()
