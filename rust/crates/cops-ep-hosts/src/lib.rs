@@ -10,6 +10,7 @@
 //!   reddedebilir), host listesi okunamadı, süre aşımı. Hepsi GET: Python aynı isteği baştan işler, yan etki yok.
 //! - Yazım YOK (R2): hosts belgesi salt okuma, Rust kendi durumuna dokunmaz. Python'un bellek durumundan (R3) hiçbir şey
 //!   taşınmaz: bağlantı havuzu ve dedup önbelleği ayrı, poller/kademe/devre kesici Python'da.
+pub mod hosts_remove;
 pub mod hosts_test;
 pub mod plan;
 pub mod probe_view;

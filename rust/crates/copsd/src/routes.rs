@@ -1082,6 +1082,35 @@ fn register_hosts_test(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: POST /api/hosts/test (W91) Rust'ta");
 }
 
+/// rsremote: `POST /api/hosts/remove` Rust'ta (`cops_ep_hosts::hosts_remove`). `front_hosts_remove` dosyası varsa (açılışta;
+/// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Yazım `hosts.json.lock` altında; poller yazıcı kipi GEREKMEZ
+/// (Python da yalnız belgeyi yazar, poller her turda yeniden okur). Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_hosts_remove(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !cops_ep_hosts::hosts_remove::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/hosts/remove Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let dir = StateDir::at(&ctx.state_dir);
+    let docs = StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    let docs = if ctx.db != dir.db() {
+        docs.with_db_path(&ctx.db)
+    } else {
+        docs
+    };
+    table.post(
+        cops_ep_hosts::hosts_remove::PATH,
+        Arc::new(cops_ep_hosts::hosts_remove::HostsRemoveHook::new(
+            Arc::new(docs),
+            ctx.state_dir.join("hosts.json"),
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/hosts/remove (rsremote) Rust'ta");
+}
+
 /// W93: `POST /api/snapshot/list` Rust'ta (`cops_ep_status::snaplist`, salt okuma). `front_snapshot_list` dosyası varsa (açılışta;
 /// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
 fn register_snapshot_list(table: &mut RouteTable, ctx: &RouteCtx) {
@@ -1203,6 +1232,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_poller_shadow(table, ctx);
     register_hosts_list(table, ctx);
     register_hosts_test(table, ctx);
+    register_hosts_remove(table, ctx);
     register_snapshot_list(table, ctx);
     register_registry(table, ctx);
     let ho_front = crate::ho_stop::active(ctx);
