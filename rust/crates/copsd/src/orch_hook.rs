@@ -490,7 +490,8 @@ pub(crate) struct ActiveSource {
 }
 
 impl ActiveSource {
-    /// Python status diliminde `orch_active`ı Rust koşu durumuyla ezer; anlaşılmayan gövde aynen döner.
+    /// Python status diliminde `orch_active`ı Rust koşu durumuyla ezer; anlaşılmayan gövde aynen döner. Belge okur
+    /// (engelleyici iş parçacığından çağrılır).
     pub(crate) fn apply(&self, body: Vec<u8>) -> Vec<u8> {
         let parsed = std::str::from_utf8(&body)
             .ok()

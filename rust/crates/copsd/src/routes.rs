@@ -391,13 +391,17 @@ impl cops_ep_status::SliceSource for PySlice {
 }
 
 /// C6c dilim 6: orch Rust'tayken Python dilimindeki `orch_active` Rust durumundan yazılır.
-struct OrchSlice(PySlice, crate::orch_hook::ActiveSource);
+struct OrchSlice(PySlice, Arc<crate::orch_hook::ActiveSource>);
 
 impl cops_ep_status::SliceSource for OrchSlice {
     fn fetch(&self, path_and_query: String) -> BoxFut<'_, Option<Vec<u8>>> {
         Box::pin(async move {
             let body = self.0.fetch(path_and_query).await?;
-            Some(self.1.apply(body))
+            // belge okuması (db kipinde SQLite, 5 sn'ye dek bekler) tokio iş parçacığını tutmasın; panik = dilim yok
+            let orch = self.1.clone();
+            tokio::task::spawn_blocking(move || orch.apply(body))
+                .await
+                .ok()
         })
     }
 }
@@ -671,7 +675,7 @@ fn register_status(table: &mut RouteTable, ctx: &RouteCtx) {
             std::env::var_os("CLAUDEOPS_DIAG_LOG"),
         ),
         slice: match crate::orch_hook::active_source(ctx) {
-            Some(orch) => Arc::new(OrchSlice(PySlice(w.clone()), orch)),
+            Some(orch) => Arc::new(OrchSlice(PySlice(w.clone()), Arc::new(orch))),
             None => Arc::new(PySlice(w.clone())),
         },
         remote,
