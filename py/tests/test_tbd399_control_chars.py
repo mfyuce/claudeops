@@ -43,7 +43,8 @@ class SendText(unittest.TestCase):
     def test_empty_text_is_still_a_deliberate_enter(self):
         ok, calls = self._send("")
         self.assertTrue(ok)
-        self.assertEqual([c[0][-1] for c in calls], ["Enter"])
+        # copy-mode'dan çıkış (tek if-shell, modda değilse etkisiz) + Enter
+        self.assertEqual([c[0][-1] for c in calls], ["send-keys -t =s: -X cancel", "Enter"])
 
     def test_ucli_folding_never_turns_newlines_into_an_empty_enter(self):
         for text in ("\n", "\r\n \t\n"):

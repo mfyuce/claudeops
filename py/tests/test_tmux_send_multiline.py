@@ -14,7 +14,7 @@ def _run(text, fail_on=None):
     calls = []
 
     def fake_run(argv, capture_output=True, timeout=None, input=None):
-        sub = next((a for a in argv if a in ("load-buffer", "paste-buffer", "send-keys", "delete-buffer")), "")
+        sub = next((a for a in argv if a in ("load-buffer", "paste-buffer", "if-shell", "send-keys", "delete-buffer")), "")
         calls.append((sub, argv, input))
         return subprocess.CompletedProcess(argv, 1 if sub == fail_on else 0)
 
@@ -30,18 +30,18 @@ class MultilineSendTest(unittest.TestCase):
     def test_multiline_uses_bracketed_paste_then_single_enter(self):
         ok, calls = _run("satır1\nsatır2\n- madde")
         self.assertTrue(ok)
-        self.assertEqual([c[0] for c in calls], ["load-buffer", "paste-buffer", "send-keys"])
+        self.assertEqual([c[0] for c in calls], ["load-buffer", "paste-buffer", "if-shell", "send-keys"])
         self.assertEqual(calls[0][2], "satır1\nsatır2\n- madde".encode("utf-8"))
         self.assertIn("-p", calls[1][1])
-        self.assertIn("Enter", calls[2][1])
-        self.assertNotIn("-l", calls[2][1])
+        self.assertIn("Enter", calls[3][1])
+        self.assertNotIn("-l", calls[3][1])
 
     def test_single_line_uses_the_same_buffer_path(self):
         ok, calls = _run("merhaba")
         self.assertTrue(ok)
-        self.assertEqual([c[0] for c in calls], ["load-buffer", "paste-buffer", "send-keys"])
+        self.assertEqual([c[0] for c in calls], ["load-buffer", "paste-buffer", "if-shell", "send-keys"])
         self.assertEqual(calls[0][2], b"merhaba")
-        self.assertNotIn("merhaba", calls[0][1] + calls[1][1] + calls[2][1])
+        self.assertNotIn("merhaba", calls[0][1] + calls[1][1] + calls[3][1])
 
     def test_paste_failure_returns_false_and_cleans_buffer(self):
         ok, calls = _run("a\nb", fail_on="paste-buffer")

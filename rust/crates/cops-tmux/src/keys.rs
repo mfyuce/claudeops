@@ -62,7 +62,18 @@ impl Tmux {
         }
     }
 
+    /// Pane copy-mode/view-mode'dayken `send-keys Enter` modun kendi Enter bağını çalıştırır ve tuş uygulamaya HİÇ
+    /// gitmez (22 Ara, buweb: metin kutuda kaldı, uç ok döndü). Tek tmux çağrısı: modda DEĞİLSE hiçbir şey yapmaz ve
+    /// 0 döner (`send-keys -X` modda değilken hata verirdi), moddaysa kapatır. Uzak pane'i copy-mode'a SOKMAZ.
+    /// Kapatılamazsa hata döner: Enter gönderilmez, uç `Ok` demez. Python `_leave_copy_mode` eşi.
+    fn leave_copy_mode(&self, target: &str) -> Result<(), TmuxError> {
+        let cancel = format!("send-keys -t {target} -X cancel");
+        self.run(&["if-shell", "-F", "-t", target, "#{pane_in_mode}", &cancel])
+            .map(drop)
+    }
+
     fn enter(&self, target: &str) -> Result<(), TmuxError> {
+        self.leave_copy_mode(target)?;
         self.run(&["send-keys", "-t", target, "Enter"]).map(drop)
     }
 
