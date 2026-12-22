@@ -193,6 +193,7 @@ fn decision_keeps_verdict_fields() {
         "s",
         20.0,
         "",
+        "",
     );
     assert_eq!(applied.len(), 2);
     st.save_findings(data).unwrap();

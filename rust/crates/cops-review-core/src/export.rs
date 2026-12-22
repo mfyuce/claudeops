@@ -133,9 +133,31 @@ fn mtime(p: &str) -> Option<f64> {
     })
 }
 
+/// `git -C <yol>`u başka bir depoya yönlendiren değişkenler (Python `review_remote.GIT_REDIRECT_ENV`).
+pub const GIT_REDIRECT_ENV: [&str; 14] = [
+    "GIT_DIR",
+    "GIT_WORK_TREE",
+    "GIT_INDEX_FILE",
+    "GIT_COMMON_DIR",
+    "GIT_OBJECT_DIRECTORY",
+    "GIT_ALTERNATE_OBJECT_DIRECTORIES",
+    "GIT_NAMESPACE",
+    "GIT_PREFIX",
+    "GIT_IMPLICIT_WORK_TREE",
+    "GIT_GRAFT_FILE",
+    "GIT_SHALLOW_FILE",
+    "GIT_REPLACE_REF_BASE",
+    "GIT_NO_REPLACE_OBJECTS",
+    "GIT_CONFIG",
+];
+
 /// `git log -1 --format=%ct`; hata ya da 10 sn zaman aşımında `Err`.
 fn git_commit_time(cwd: &str, path: &str) -> std::io::Result<String> {
-    let mut child = Command::new("git")
+    let mut cmd = Command::new("git");
+    for k in GIT_REDIRECT_ENV {
+        cmd.env_remove(k);
+    }
+    let mut child = cmd
         .args([
             "-C",
             cwd,
@@ -190,22 +212,44 @@ pub fn changed_after_review(row: &Map, cwd: &str) -> bool {
     mtime(&report).is_some_and(|r| t > r)
 }
 
-/// `path` bir git worktree'siyse ana deponun kökü, değilse "".
+/// `path` bir git worktree'siyse (`.git` DOSYASI `gitdir: <ana>/.git/worktrees/<ad>` VE o dizinin `gitdir` dosyası bu
+/// `.git`i geri gösteriyor) ana deponun kökü, değilse "". Geri işaret şartı: elle yazılmış `.git` dosyası dışa aktarımı
+/// başka bir depoya yönlendiremesin.
 pub fn worktree_main(path: &str) -> Result<String> {
     static GITDIR: LazyLock<Regex> = LazyLock::new(|| {
-        Regex::new(&format!(r"^gitdir:[{S}]*(.+)/\.git/worktrees/[^/]+\n?$")).unwrap()
+        Regex::new(&format!(r"^gitdir:[{S}]*(.+/\.git/worktrees/[^/]+)\n?$")).unwrap()
     });
-    let Ok(bytes) = std::fs::read(py::path_join(path, &[".git"])) else {
-        return Ok(String::new());
+    // `open(..).read(4096).strip()`: okunamayan ya da UTF-8 olmayan dosya `None`
+    let read = |p: &str| -> Option<String> {
+        let text = String::from_utf8(std::fs::read(p).ok()?).ok()?;
+        let line = py::head(&text, 4096)
+            .replace("\r\n", "\n")
+            .replace('\r', "\n");
+        Some(py::strip(&line).to_string())
     };
-    let text =
-        String::from_utf8(bytes).map_err(|_| Error::Value(format!("{path}/.git: utf-8 değil")))?;
-    let line = py::head(&text, 4096)
-        .replace("\r\n", "\n")
-        .replace('\r', "\n");
-    Ok(match GITDIR.captures(py::strip(&line)) {
-        Some(m) if is_dir(&py::path_join(&m[1], &[".git"])) => m[1].to_string(),
-        _ => String::new(),
+    let none = || Ok(String::new());
+    let dot = py::path_join(path, &[".git"]);
+    let Some(line) = read(&dot) else {
+        return none();
+    };
+    let Some(m) = GITDIR.captures(&line) else {
+        return none();
+    };
+    let admin = py::path_join(path, &[&m[1]]); // göreli yol worktree'ye göre
+    let Some(back) = read(&py::path_join(&admin, &["gitdir"])) else {
+        return none();
+    };
+    if back.is_empty() || py::realpath(&py::path_join(&admin, &[&back])) != py::realpath(&dot) {
+        return none();
+    }
+    let mut main = py::dirname(py::dirname(py::dirname(&admin))).to_string();
+    if !m[1].starts_with('/') {
+        main = py::realpath(&main);
+    }
+    Ok(if is_dir(&py::path_join(&main, &[".git"])) {
+        main
+    } else {
+        String::new()
     })
 }
 

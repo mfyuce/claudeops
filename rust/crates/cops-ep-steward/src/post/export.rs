@@ -126,10 +126,17 @@ fn kind_of(kind: &str) -> Option<Kind> {
     }
 }
 
-/// Tek hedef için hazırlık.
-struct Plan {
-    target: String,
-    staged: Option<exportio::Staged>,
+/// Tek hedef grubunun hazırlığı (grup sırası korunur: uyarı ve çözülemeyen listesi Python sırasıyla kurulur).
+enum Plan {
+    /// Beklenmeyen sembolik bağ: yazılmaz.
+    Refused { root: String, ids: Vec<String> },
+    Write {
+        root: String,
+        target: String,
+        ids: Vec<String>,
+        grp: Vec<Map>,
+        prepared: exportio::Prepared,
+    },
 }
 
 impl Cx<'_> {
@@ -365,27 +372,20 @@ impl Cx<'_> {
         }
         let reviews = self.file("reviews").to_string_lossy().into_owned();
         // her grup için hedef yol, metin ve geçici dosya (diske görünür değişiklik YOK: yalnız hazırlık)
-        let mut refused: Vec<(String, Vec<String>)> = Vec::new(); // (kök, bulgu kimlikleri)
+        let build = |grp: &[Map], text: &str| -> exportio::Built {
+            rx::appended_export(text, grp, &reviews, &stamp).ok()
+        };
         let mut plans: Vec<Plan> = Vec::new();
-        let mut written: Vec<String> = Vec::new();
-        let mut already: Vec<String> = Vec::new();
         let mut seen: HashSet<(std::path::PathBuf, String)> = HashSet::new();
-        for (root, grp) in &groups {
+        for (root, grp) in groups {
             let ids: Vec<String> = grp
                 .iter()
                 .map(|r| r.get("id").map(py::to_str))
                 .collect::<Option<_>>()?;
-            let target = match exportio::write_path(root, fname) {
+            let target = match exportio::write_path(&root, fname) {
                 WritePath::Defer => return None,
                 WritePath::Refused => {
-                    warn = format!(
-                        "{}{}{} beklenmeyen bir sembolik bağ, yazılmadı",
-                        warn,
-                        if warn.is_empty() { "" } else { "; " },
-                        py::path_join(root, &[fname])
-                    );
-                    unresolved.extend(ids.iter().cloned());
-                    refused.push((root.clone(), ids));
+                    plans.push(Plan::Refused { root, ids });
                     continue;
                 }
                 WritePath::Path(p) => p,
@@ -395,45 +395,90 @@ impl Cx<'_> {
             if !seen.insert((parent, py::basename(&target).to_string())) {
                 return None;
             }
-            let text = exportio::read_target(&target)?;
-            let (new, w) = rx::appended_export(&text, grp, &reviews, &stamp).ok()?;
-            let staged = match new {
-                Some(new) => Some(exportio::stage(&target, &new)?),
-                None => None,
-            };
-            for id in &ids {
-                if !w.contains(id) {
-                    already.push(id.clone());
-                }
-                let Some(Json::Object(rec)) = data.get_mut(id) else {
-                    return None;
-                };
-                keep_verdict_state(rec);
-                rec.insert("state".into(), s("exported"));
-                rec.insert("exported_to".into(), s(&target));
-                rec.insert("exported_at".into(), Json::Float(t));
-                if !by.is_empty() {
-                    rec.insert("exported_by".into(), s(by));
-                }
+            if ids.iter().any(|id| !data.get(id).is_some_and(|r| r.is_object())) {
+                return None;
             }
-            written.extend(w);
-            plans.push(Plan { target, staged });
+            let prepared = exportio::prepare(&target, &mut |text| build(&grp, text))?;
+            plans.push(Plan::Write {
+                root,
+                target,
+                ids,
+                grp,
+                prepared,
+            });
         }
 
         // ── yazım: önce hedef dosyalar, sonra bulgu durumu, sonra günlük ──────────────────────────────────────────
-        for p in &mut plans {
-            if let Some(st) = p.staged.take() {
-                if !st.commit() {
-                    return None; // yeniden denemede dosyada olan bulgu `already` sayılır
+        let mut targets: Vec<String> = Vec::new();
+        let mut written: Vec<String> = Vec::new();
+        let mut already: Vec<String> = Vec::new();
+        let mut refused: Vec<(&str, String, Vec<String>)> = Vec::new(); // (olay, kök, bulgu kimlikleri)
+        for plan in plans {
+            let add_warn = |warn: &mut String, text: String| {
+                if !warn.is_empty() {
+                    warn.push_str("; ");
+                }
+                warn.push_str(&text);
+            };
+            match plan {
+                Plan::Refused { root, ids } => {
+                    add_warn(
+                        &mut warn,
+                        format!(
+                            "{} beklenmeyen bir sembolik bağ, yazılmadı",
+                            py::path_join(&root, &[fname])
+                        ),
+                    );
+                    unresolved.extend(ids.iter().cloned());
+                    refused.push(("review_export_symlink_refused", root, ids));
+                }
+                Plan::Write {
+                    root,
+                    target,
+                    ids,
+                    grp,
+                    prepared,
+                } => {
+                    let w = match prepared.commit(&mut |text| build(&grp, text)) {
+                        exportio::Commit::Done(w) => w,
+                        // yeniden denemede dosyada olan bulgu `already` sayılır
+                        exportio::Commit::Failed => return None,
+                        exportio::Commit::Conflict => {
+                            add_warn(
+                                &mut warn,
+                                format!("{target} yazılırken sürekli değişti, yazılmadı"),
+                            );
+                            unresolved.extend(ids.iter().cloned());
+                            refused.push(("review_export_conflict", root, ids));
+                            continue;
+                        }
+                    };
+                    for id in &ids {
+                        if !w.contains(id) {
+                            already.push(id.clone());
+                        }
+                        let Some(Json::Object(rec)) = data.get_mut(id) else {
+                            return None;
+                        };
+                        keep_verdict_state(rec);
+                        rec.insert("state".into(), s("exported"));
+                        rec.insert("exported_to".into(), s(&target));
+                        rec.insert("exported_at".into(), Json::Float(t));
+                        if !by.is_empty() {
+                            rec.insert("exported_by".into(), s(by));
+                        }
+                    }
+                    written.extend(w);
+                    targets.push(target);
                 }
             }
         }
         self.save(&path, &Json::Object(data))?;
         log_no_target();
-        for (root, ids) in &refused {
+        for (event, root, ids) in &refused {
             self.log(
                 &self.root,
-                "review_export_symlink_refused",
+                event,
                 vec![
                     ("project", s(&project)),
                     ("file", s(fname)),
@@ -442,7 +487,7 @@ impl Cx<'_> {
                 ],
             );
         }
-        if plans.is_empty() {
+        if targets.is_empty() {
             return Some(obj(vec![
                 ("ok", Json::Bool(false)),
                 ("error", s("no writable target for findings")),
@@ -461,7 +506,6 @@ impl Cx<'_> {
             ev.push(("by", s(by)));
         }
         self.log(&self.root, "review_export", ev);
-        let targets: Vec<String> = plans.into_iter().map(|p| p.target).collect();
         let mut res = obj(vec![
             ("ok", Json::Bool(true)),
             ("project", s(&project)),
