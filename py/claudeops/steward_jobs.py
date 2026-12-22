@@ -558,24 +558,32 @@ def poll_jobs(sid: str = "default", now: Optional[float] = None, force: bool = F
     fetch = fetch or (lambda svc, path: request_json(svc, "GET", path, timeout=HTTP_TIMEOUT))
     paths = sw.paths_for(sid)
     jobs = load_jobs(paths)
-    todo = due_jobs(jobs, now, force=force)[:POLL_MAX_PER_RUN]
+    due = due_jobs(jobs, now, force=force)
     res = {"polled": 0, "changed": 0, "errors": 0, "skipped": 0, "finished": 0}
-    if not todo:
+    if not due:
         return res
     svcs = load_services()
+
+    def _ready(j: Dict[str, Any]) -> bool:
+        name = str(j.get("service") or "")
+        return svcs.get(name) is not None and (force or now >= float((_BACKOFF.get((sid, name)) or {}).get("next") or 0.0))
+    # Sınır yalnız gerçekten denenen işleri sayar: servisi olmayan/düşmüş işin `last_polled`ı ilerlemez, 20 tanesi ötekileri durdururdu (P5-12)
+    ready = [j for j in due if _ready(j)]
+    res["skipped"] = len(due) - len(ready)
+    tried = 0
     updates: Dict[Tuple[str, str], Dict[str, Any]] = {}
     down: Dict[str, bool] = {}
-    for j in todo:
+    for j in ready:
+        if tried >= POLL_MAX_PER_RUN:
+            break
         name = str(j.get("service") or "")
-        svc = svcs.get(name)
+        svc = svcs[name]
         key = (sid, name)
-        if svc is None or down.get(name):
+        if down.get(name):
             res["skipped"] += 1
             continue
+        tried += 1
         bo = _BACKOFF.get(key)
-        if bo and now < bo["next"] and not force:
-            res["skipped"] += 1
-            continue
         try:
             status, body = fetch(svc, f"/api/jobs/{urllib.parse.quote(str(j.get('id')), safe='')}")
         except ServiceError as e:
