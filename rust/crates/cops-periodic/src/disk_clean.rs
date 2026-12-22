@@ -8,12 +8,16 @@
 //! kökün KENDİSİ olmayan (`.cargo-target*` kökleri hariç), ev/tmp kökü/üstleri olmayan, `ulaksec`/`huggingface`/`~/.cache` dışında ve
 //! izinli kökün (cargo kökleri, `<tmp>/claude-<uid>`) içinde olmalı. Python'un bu denetimlerden geçmeyecek yolu silmesi mümkün değil
 //! (keşif zaten kök içinde kalır); Rust ek olarak göreli/`..`'li cargo köklerini ve korunan adları reddeder.
+//! Silme güvenliği (Python ile aynı): yaş = max(mtime, ctime); süreç taraması cwd/exe/fd/maps ve belirsizlikte "tutuluyor"; canlı claude
+//! oturumunun scratch'i silinmez; derleyici/süreç/oturum denetimi silmeden hemen önce YİNELENİR ([`Ctx::late_block`]); tanınmayan ayar silmez.
 //! Python'un istisna fırlatacağı ya da Rust'ın bilmediği kenarlar [`Unsupported`] verir (çağıran işi Python'a bırakır).
 //! Bu modül hiçbir işe/READY listesine bağlı DEĞİL (copsd bağı sonra).
 use crate::memory_prv::realpath;
-use crate::schedule::Unsupported;
-use cops_state::json::{py_float_repr, Json, Map};
+use crate::schedule::{switch, Unsupported};
+use cops_state::json::{Json, Map};
+use cops_state::pycompat;
 use std::collections::BTreeSet;
+use std::ffi::OsStr;
 use std::io::Read;
 use std::os::unix::ffi::OsStrExt;
 use std::os::unix::fs::MetadataExt;
@@ -32,11 +36,16 @@ const SKIP_DIRS: [&str; 7] = [
     "__pycache__",
     ".cache",
 ];
-/// Korunan ad bileşenleri (CLAUDE.md "Güvenlik": `ulaksec` + `~/.cache/huggingface`). Python'da AÇIK liste yoktu, bu ek korumadır.
+/// Korunan ad bileşenleri (CLAUDE.md "Güvenlik": `ulaksec` + `~/.cache/huggingface`); Python `_PROTECTED_NAMES` ile aynı.
 const PROTECTED_NAMES: [&str; 2] = ["ulaksec", "huggingface"];
 const DAY: f64 = 86400.0;
 
+/// Kendi uid'imizde olup /proc bağları bilerek okunamayan sistem süreçleri (Python `_OPAQUE_OK`): target/scratch tutmazlar.
+const OPAQUE_OK: [&str; 3] = ["(sd-pam)", "ssh-agent", "gpg-agent"];
+
 type R<T> = Result<T, Unsupported>;
+/// Süreçlerin tuttuğu yollar.
+pub type Refs = BTreeSet<PathBuf>;
 
 /// Dış süreç sonucu (Python `subprocess.run(capture_output=True, text=True)`).
 pub struct Out {
@@ -146,6 +155,11 @@ pub struct Ctx<'a> {
     pub compilers: Option<&'a dyn Fn() -> bool>,
     /// Python `held=`; `None` = `proc_root` taraması.
     pub held: Option<&'a dyn Fn(&Path) -> bool>,
+    /// Python `_stamp` (dosyanın yaş damgası); `None` = [`stamp_of`]. ctime elle eskitilemediği için testler mtime verir.
+    pub stamp: Option<&'a dyn Fn(&std::fs::Metadata) -> f64>,
+    /// Python `live_session_ids()`: canlı claude oturum kimlikleri (küçük harf); `None` dönerse belirsiz = scratch silinmez.
+    /// Gerçek bağ [`live_session_ids`].
+    pub live: &'a dyn Fn() -> Option<BTreeSet<String>>,
 }
 
 impl Ctx<'_> {
@@ -159,6 +173,48 @@ impl Ctx<'_> {
         match self.held {
             Some(f) => f(p),
             None => held_by_process(p, &self.proc_root, self.uid),
+        }
+    }
+    fn held_paths(&self) -> Option<Refs> {
+        held_paths(&self.proc_root, self.uid)
+    }
+    fn stamp(&self, m: &std::fs::Metadata) -> f64 {
+        match self.stamp {
+            Some(f) => f(m),
+            None => stamp_of(m),
+        }
+    }
+    fn tree_info(&self, p: &Path, newer_than: Option<f64>) -> (i64, f64, bool) {
+        tree_info(p, newer_than, self.uid, &|m: &std::fs::Metadata| self.stamp(m))
+    }
+    /// Python `_late_block`: silmeden HEMEN önceki son denetim (tarama uzun sürer; arada derleme/süreç/oturum başlamış olabilir).
+    /// Engel nedeni ya da boş dize. `cargo_sweep`te tutulan birimler `paths`ten düşer.
+    fn late_block(&self, it: &mut Item) -> String {
+        if it.kind != "scratch" && self.compilers_running() {
+            return "cargo/rustc tarama sırasında başladı".into();
+        }
+        if it.kind == "cargo_sweep" {
+            let left = drop_held(it.paths.clone(), self.held_paths().as_ref());
+            if left.len() != it.paths.len() {
+                it.bytes = left.iter().map(|p| path_bytes(p, self.uid)).sum();
+                it.paths = left;
+            }
+            return if it.paths.is_empty() {
+                HELD_WHY.into()
+            } else {
+                String::new()
+            };
+        }
+        if it.kind == "scratch" {
+            let why = session_block(&file_name(&it.path), (self.live)().as_ref());
+            if !why.is_empty() {
+                return why.into();
+            }
+        }
+        if self.held(&it.path) {
+            HELD_WHY.into()
+        } else {
+            String::new()
         }
     }
     fn scratch_root(&self) -> PathBuf {
@@ -181,7 +237,7 @@ pub fn real_uid() -> u32 {
     unsafe { libc::getuid() }
 }
 
-/// Python `disk_pct("/")`: `int(round(used*100/total))` (yarım çift yuvarlama).
+/// Python `disk_pct("/")`: `int(round(used*100/(used+free)))` (yarım çift yuvarlama).
 pub fn real_disk_pct() -> Option<i64> {
     crate::api::disk_used_pct().map(|p| p.round_ties_even() as i64)
 }
@@ -210,39 +266,184 @@ pub fn compilers_running(proc: &Path) -> bool {
     false
 }
 
-/// Python `_held_by_process`: kendi uid'imizin bir süreci cwd'si ya da açık dosyasıyla `path` altında mı; `proc` okunamazsa güvenli taraf.
-pub fn held_by_process(path: &Path, proc: &Path, uid: u32) -> bool {
-    let real = realpath(path);
-    let pre = format!("{}/", real.to_string_lossy());
-    let Ok(rd) = std::fs::read_dir(proc) else {
-        return true;
-    };
-    for e in rd.flatten() {
+const HELD_WHY: &str = "bir süreç kullanıyor";
+
+/// Bu arada ölen sürecin hatası (Python `FileNotFoundError`/`ProcessLookupError`).
+fn gone(e: &std::io::Error) -> bool {
+    e.kind() == std::io::ErrorKind::NotFound || e.raw_os_error() == Some(libc::ESRCH)
+}
+
+/// Python `_add_path`: silinmiş/yeniden derlenmiş ikiliye çekirdek " (deleted)" ekler; ekli ve eksiz hali birlikte tutulur.
+fn add_path(out: &mut Refs, p: PathBuf) {
+    let bare = p
+        .as_os_str()
+        .as_bytes()
+        .strip_suffix(b" (deleted)")
+        .map(|b| PathBuf::from(OsStr::from_bytes(b)));
+    out.extend(bare);
+    out.insert(p);
+}
+
+fn add_link(out: &mut Refs, link: &Path) -> std::io::Result<()> {
+    match std::fs::read_link(link) {
+        Ok(t) => {
+            add_path(out, t);
+            Ok(())
+        }
+        Err(e) if gone(&e) => Ok(()),
+        Err(e) => Err(e),
+    }
+}
+
+/// `maps` satırının dosya yolu (6. alan, `/` ile başlıyorsa).
+fn maps_path(line: &[u8]) -> Option<&[u8]> {
+    let mut rest = line.trim_ascii_start();
+    for _ in 0..5 {
+        let end = rest.iter().position(u8::is_ascii_whitespace)?;
+        rest = rest[end..].trim_ascii_start();
+    }
+    rest.starts_with(b"/").then_some(rest)
+}
+
+/// Tek sürecin cwd, exe, açık dosya ve mmap yolları. Hata = okunamadı (ölmüş süreç hata değildir).
+fn proc_refs(d: &Path, out: &mut Refs) -> std::io::Result<()> {
+    for name in ["cwd", "exe"] {
+        add_link(out, &d.join(name))?;
+    }
+    match std::fs::read_dir(d.join("fd")) {
+        Ok(rd) => {
+            for f in rd {
+                match f {
+                    Ok(f) => add_link(out, &f.path())?,
+                    Err(e) if gone(&e) => break,
+                    Err(e) => return Err(e),
+                }
+            }
+        }
+        Err(e) if gone(&e) => {}
+        Err(e) => return Err(e),
+    }
+    match std::fs::read(d.join("maps")) {
+        Ok(b) => {
+            for p in b.split(|c| *c == b'\n').filter_map(maps_path) {
+                add_path(out, PathBuf::from(OsStr::from_bytes(p)));
+            }
+        }
+        Err(e) if gone(&e) => {}
+        Err(e) => return Err(e),
+    }
+    Ok(())
+}
+
+/// Python `_held_paths`: kendi uid'imizin süreçlerinin tuttuğu yollar (cwd, exe, açık dosyalar, mmap). `None` = belirsiz (`/proc` ya da
+/// bir sürecimiz okunamadı): çağıran SİLMEMELİ.
+pub fn held_paths(proc: &Path, uid: u32) -> Option<Refs> {
+    let mut out = Refs::new();
+    for e in std::fs::read_dir(proc).ok()? {
+        let e = e.ok()?;
         let n = e.file_name();
-        let Some(s) = n.to_str() else { continue };
-        if s.is_empty() || !s.bytes().all(|b| b.is_ascii_digit()) {
+        if n.is_empty() || !n.as_bytes().iter().all(u8::is_ascii_digit) {
             continue;
         }
-        let pdir = e.path();
-        match std::fs::metadata(&pdir) {
+        let d = e.path();
+        match std::fs::metadata(&d) {
             Ok(m) if m.uid() == uid => {}
             _ => continue,
         }
-        let mut links = vec![pdir.join("cwd")];
-        if let Ok(fds) = std::fs::read_dir(pdir.join("fd")) {
-            links.extend(fds.flatten().map(|f| f.path()));
+        if proc_refs(&d, &mut out).is_ok() {
+            continue;
         }
-        for l in links {
-            let Ok(t) = std::fs::read_link(&l) else {
-                continue;
-            };
-            let t = t.to_string_lossy().into_owned();
-            if format!("{t}/").starts_with(&pre) || t == pre.trim_end_matches('/') {
-                return true;
-            }
+        match std::fs::read(d.join("comm")) {
+            Ok(b) if OPAQUE_OK.contains(&String::from_utf8_lossy(&b).trim()) => {}
+            Err(e) if gone(&e) => {} // bu arada öldü
+            _ => return None,
         }
     }
-    false
+    Some(out)
+}
+
+/// Python `_under`: tutulan yollardan biri `path`in kendisi ya da altında mı.
+fn under(path: &Path, refs: &Refs) -> bool {
+    let real = realpath(path);
+    refs.iter().any(|t| t.starts_with(&real))
+}
+
+/// Python `_held_by_process`: kendi uid'imizin bir süreci cwd/exe/açık dosya/mmap ile `path` altında mı. Belirsizse `true`.
+pub fn held_by_process(path: &Path, proc: &Path, uid: u32) -> bool {
+    held_paths(proc, uid).is_none_or(|refs| under(path, &refs))
+}
+
+// ---------------------------------------------------------------- canlı oturumlar
+
+/// Python `live_session_ids`: canlı claude oturumlarının kimlikleri (küçük harf). `None` = belirsiz (tarama düştü, kayıt okunamadı ya da
+/// oturumun kimliği bilinmiyor). Tarama bg oturumunu ön yüze katlarken ön yüzün kendi kimliğini bırakır ve adsız kaydı atlar: pid
+/// kayıtları da okunur. Python'dan daha tutucu: cwd'si okunamayan CLI süreci de belirsizdir (satır sessizce düşerdi).
+pub fn live_session_ids(cfg: &cops_procscan::Config) -> Option<BTreeSet<String>> {
+    let scan = cops_procscan::find_sessions(cfg, cops_procscan::CpuMode::Skip);
+    if scan.diag.proc_root_error.is_some() || scan.diag.cwd_unreadable > 0 {
+        return None;
+    }
+    let mut out = BTreeSet::new();
+    for s in scan.sessions.iter().filter(|s| s.cli == "claude") {
+        out.insert(known_id(s.sid.as_deref())?);
+    }
+    let rd = match std::fs::read_dir(cfg.claude_dir.join("sessions")) {
+        Ok(rd) => rd,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Some(out),
+        Err(_) => return None,
+    };
+    for e in rd {
+        let e = e.ok()?;
+        if !e.file_name().as_bytes().ends_with(b".json") {
+            continue;
+        }
+        let text = match std::fs::read_to_string(e.path()) {
+            Ok(t) => t,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => continue, // oturum bu arada kapandı
+            Err(_) => return None,
+        };
+        let rec = Json::parse(&text).ok()?;
+        let Some(Json::Int(pid)) = rec.get("pid") else {
+            return None;
+        };
+        if cfg.proc_root.join(pid.to_string()).exists() {
+            out.insert(known_id(rec.get("sessionId").and_then(Json::as_str))?);
+        }
+    }
+    Some(out)
+}
+
+fn known_id(sid: Option<&str>) -> Option<String> {
+    sid.filter(|s| !s.is_empty()).map(pycompat::lower)
+}
+
+/// Python `_SID_RE.fullmatch`: 8-4-4-4-12 onaltılık oturum kimliği.
+fn is_sid(name: &str) -> bool {
+    let b = name.as_bytes();
+    b.len() == 36
+        && b.iter().enumerate().all(|(i, c)| match i {
+            8 | 13 | 18 | 23 => *c == b'-',
+            _ => c.is_ascii_hexdigit(),
+        })
+}
+
+/// Python `_session_block`: scratch dizini `name` canlı bir oturumun olabilir mi; engel nedeni ya da boş dize. Adı oturum kimliği olmayan
+/// dizin (Claude Code'un yeni `s/<12 hane>` düzeni...) sahibine bağlanamaz: canlı claude varken silinmez.
+fn session_block(name: &str, live: Option<&BTreeSet<String>>) -> &'static str {
+    match live {
+        None => "canlı oturumlar belirlenemedi",
+        Some(l) if l.contains(&pycompat::lower(name)) => "canlı claude oturumunun dizini",
+        Some(l) if !l.is_empty() && !is_sid(name) => {
+            "sahibi olan oturum bilinmiyor, canlı claude var"
+        }
+        Some(_) => "",
+    }
+}
+
+fn file_name(p: &Path) -> String {
+    p.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 // ---------------------------------------------------------------- ağaç ölçümü
@@ -251,9 +452,19 @@ fn mtime_of(m: &std::fs::Metadata) -> f64 {
     m.mtime() as f64 + m.mtime_nsec() as f64 / 1e9
 }
 
-/// Python `tree_info`: `(toplam bayt, en yeni dosya mtime, sahip_hepsi_bizim)`. `newer_than` aşılınca erken çıkar. Sembolik bağ izlenmez;
-/// dizin mtime'ı yaş ölçüsü DEĞİL. Hiç dosya yoksa kökün kendi mtime'ı.
-pub fn tree_info(path: &Path, newer_than: Option<f64>, uid: u32) -> (i64, f64, bool) {
+/// Python `_stamp`: dosyanın buraya geldiği ya da son değiştiği an. mtime tek başına yetmez: `cp -p`, `tar x`, `rsync -a` eski mtime'ı korur.
+pub fn stamp_of(m: &std::fs::Metadata) -> f64 {
+    mtime_of(m).max(m.ctime() as f64 + m.ctime_nsec() as f64 / 1e9)
+}
+
+/// Python `tree_info`: `(toplam bayt, en yeni dosya damgası, sahip_hepsi_bizim)`. `newer_than` aşılınca erken çıkar. Sembolik bağ izlenmez;
+/// dizin damgası yaş ölçüsü DEĞİL. Hiç dosya yoksa kökün kendi damgası.
+pub fn tree_info(
+    path: &Path,
+    newer_than: Option<f64>,
+    uid: u32,
+    stamp: &dyn Fn(&std::fs::Metadata) -> f64,
+) -> (i64, f64, bool) {
     let (mut total, mut newest, mut ours) = (0i64, 0.0f64, true);
     let mut stack = vec![path.to_path_buf()];
     while let Some(d) = stack.pop() {
@@ -272,7 +483,7 @@ pub fn tree_info(path: &Path, newer_than: Option<f64>, uid: u32) -> (i64, f64, b
                 stack.push(e.path());
                 continue;
             }
-            newest = newest.max(mtime_of(&st));
+            newest = newest.max(stamp(&st));
             if let Some(nt) = newer_than {
                 if newest > nt {
                     return (total, newest, ours);
@@ -282,7 +493,7 @@ pub fn tree_info(path: &Path, newer_than: Option<f64>, uid: u32) -> (i64, f64, b
     }
     if newest == 0.0 {
         if let Ok(m) = std::fs::symlink_metadata(path) {
-            newest = mtime_of(&m);
+            newest = stamp(&m);
         }
     }
     (total, newest, ours)
@@ -290,7 +501,7 @@ pub fn tree_info(path: &Path, newer_than: Option<f64>, uid: u32) -> (i64, f64, b
 
 fn path_bytes(p: &Path, uid: u32) -> i64 {
     match std::fs::symlink_metadata(p) {
-        Ok(m) if m.is_dir() => tree_info(p, None, uid).0,
+        Ok(m) if m.is_dir() => tree_info(p, None, uid, &stamp_of).0,
         Ok(m) => m.size() as i64,
         Err(_) => 0,
     }
@@ -298,8 +509,15 @@ fn path_bytes(p: &Path, uid: u32) -> i64 {
 
 // ---------------------------------------------------------------- korunma
 
+/// Python `_protected`: `~/.cache` altı ya da adında korunan bir bileşen olan yol (bağ üzerinden gelinse de).
 fn is_protected(p: &Path, home: &Path) -> bool {
-    p.starts_with(home.join(".cache"))
+    in_protected(p, &home.join(".cache"))
+        || in_protected(&realpath(p), &realpath(&home.join(".cache")))
+}
+
+/// Yolun yazılışına göre (bağ çözülmeden).
+fn in_protected(p: &Path, cache: &Path) -> bool {
+    p.starts_with(cache)
         || p.components().any(|c| {
             c.as_os_str()
                 .to_str()
@@ -460,6 +678,7 @@ fn is_real_dir(p: &Path) -> bool {
 /// Python `_find_targets`: `.cargo-target*` kökleri ve kök altında (derinlik <= 5) `target/` (yanında Cargo.toml ya da CACHEDIR.TAG).
 pub fn find_targets(roots: &[PathBuf], home: &Path) -> Vec<PathBuf> {
     let mut found: Vec<PathBuf> = Vec::new();
+    let cache = home.join(".cache");
     for r in roots {
         if !is_real_dir(r) || is_protected(r, home) {
             continue;
@@ -500,7 +719,7 @@ pub fn find_targets(roots: &[PathBuf], home: &Path) -> Vec<PathBuf> {
                 }
             }
             for (n, p, link) in subs {
-                if !SKIP_DIRS.contains(&n.as_str()) && !link && !is_protected(&p, home) {
+                if !SKIP_DIRS.contains(&n.as_str()) && !link && !in_protected(&p, &cache) {
                     stack.push((p, depth + 1));
                 }
             }
@@ -511,36 +730,10 @@ pub fn find_targets(roots: &[PathBuf], home: &Path) -> Vec<PathBuf> {
 }
 
 /// Python `cargo_candidates`.
-pub fn cargo_candidates(
-    roots: &[PathBuf],
-    idle_days: f64,
-    now: f64,
-    home: &Path,
-    uid: u32,
-) -> Vec<Item> {
-    let cutoff = now - idle_days * DAY;
-    find_targets(roots, home)
+pub fn cargo_candidates(ctx: &Ctx, roots: &[PathBuf], idle_days: f64, now: f64) -> Vec<Item> {
+    find_targets(roots, &ctx.home)
         .into_iter()
-        .map(|d| {
-            let (size, newest, ours) = tree_info(&d, Some(cutoff), uid);
-            let elig = newest <= cutoff && ours;
-            let why = if elig {
-                String::new()
-            } else if !ours {
-                "başkasının dosyası var".into()
-            } else {
-                format!("son {} günde değişmiş", fmt_g(idle_days))
-            };
-            Item {
-                kind: "cargo",
-                path: d,
-                bytes: size,
-                idle_days: Some(round1((now - newest) / DAY)),
-                eligible: elig,
-                why,
-                ..Default::default()
-            }
-        })
+        .map(|d| judge(ctx, "cargo", &d, idle_days, now, ""))
         .collect()
 }
 
@@ -597,17 +790,57 @@ fn profile_dirs(target: &Path) -> Vec<PathBuf> {
     out
 }
 
-/// Python `cargo_sweep_candidates` (artifact düzeyi; profil başına tek aday).
+/// Python `_unit_keys`: çıktı dosyasının ait olabileceği birim adları.
+fn unit_keys(path: &Path) -> Vec<String> {
+    let name = file_name(path);
+    let base = name.split('.').next().unwrap_or("");
+    let mut keys = vec![norm(base)];
+    keys.extend(base.strip_prefix("lib").map(norm));
+    keys
+}
+
+/// Python `_drop_held`: bir sürecin tuttuğu yolu, aynı birimin öteki çıktıları ve parmak iziyle birlikte listeden çıkarır.
+/// `refs` yoksa (belirsiz) hiçbiri silinmez.
+fn drop_held(paths: Vec<PathBuf>, refs: Option<&Refs>) -> Vec<PathBuf> {
+    let Some(refs) = refs else {
+        return Vec::new();
+    };
+    // binlerce yol: önce ilgisiz başvurular elenir
+    let dirs: BTreeSet<&Path> = paths.iter().filter_map(|p| p.parent()).collect();
+    let parents: Vec<PathBuf> = dirs.into_iter().map(realpath).collect();
+    let near: Refs = refs
+        .iter()
+        .filter(|t| parents.iter().any(|d| t.starts_with(d)))
+        .cloned()
+        .collect();
+    if near.is_empty() {
+        return paths;
+    }
+    let busy: BTreeSet<String> = paths
+        .iter()
+        .filter(|p| under(p, &near))
+        .flat_map(|p| unit_keys(p))
+        .collect();
+    paths
+        .into_iter()
+        .filter(|p| !unit_keys(p).iter().any(|k| busy.contains(k)))
+        .collect()
+}
+
+/// Python `cargo_sweep_candidates` (artifact düzeyi; profil başına tek aday). Bir süreç birimin çıktısını kullanıyorsa yalnız o birim kalır.
 pub fn cargo_sweep_candidates(
+    ctx: &Ctx,
     roots: &[PathBuf],
     idle_days: f64,
     now: f64,
-    home: &Path,
-    uid: u32,
 ) -> Vec<Item> {
-    let cutoff = now - idle_days * DAY;
+    let (cutoff, uid) = (now - idle_days * DAY, ctx.uid);
     let mut out = Vec::new();
-    for t in find_targets(roots, home) {
+    let refs = ctx.held_paths(); // binlerce dosya için süreçler bir kez taranır
+    for t in find_targets(roots, &ctx.home) {
+        if is_protected(&t, &ctx.home) {
+            continue;
+        }
         for prof in profile_dirs(&t) {
             let fp = prof.join(".fingerprint");
             let Ok(rd) = std::fs::read_dir(&fp) else {
@@ -654,11 +887,16 @@ pub fn cargo_sweep_candidates(
                     }
                 }
             }
+            let paths = drop_held(paths, refs.as_ref());
+            if paths.is_empty() {
+                continue;
+            }
+            let units = paths.iter().filter(|p| p.parent() == Some(&*fp)).count();
             let bytes = paths.iter().map(|p| path_bytes(p, uid)).sum();
             out.push(Item {
                 kind: "cargo_sweep",
                 path: prof,
-                units: Some(stale.len() as i64),
+                units: Some(units as i64),
                 bytes,
                 eligible: true,
                 paths,
@@ -684,31 +922,36 @@ fn scratch_root_ok(root: &Path, uid: u32) -> bool {
     }
 }
 
+/// Aday kararı (Python `_verdict` + öğe sözlüğü). `block`: çağıranın kendi engel nedeni (boş = yok).
 fn judge(
     ctx: &Ctx,
     kind: &'static str,
     d: &Path,
-    cutoff: f64,
     idle_days: f64,
     now: f64,
-    with_held: bool,
+    block: &str,
 ) -> Item {
-    let (size, newest, ours) = tree_info(d, Some(cutoff), ctx.uid);
-    let (mut elig, mut why) = (newest <= cutoff && ours, String::new());
-    if !ours {
-        why = "başkasının dosyası var".into();
+    let cutoff = now - idle_days * DAY;
+    let (size, newest, ours) = ctx.tree_info(d, Some(cutoff));
+    let why = if !ours {
+        "başkasının dosyası var".into()
     } else if newest > cutoff {
-        why = format!("son {} günde değişmiş", fmt_g(idle_days));
-    } else if with_held && ctx.held(d) {
-        elig = false;
-        why = "bir süreç içinde çalışıyor".into();
-    }
+        format!("son {} günde değişmiş", fmt_g(idle_days))
+    } else if is_protected(d, &ctx.home) {
+        "korunan yol".into()
+    } else if !block.is_empty() {
+        block.to_string()
+    } else if ctx.held(d) {
+        HELD_WHY.into()
+    } else {
+        String::new()
+    };
     Item {
         kind,
         path: d.to_path_buf(),
         bytes: size,
         idle_days: Some(round1((now - newest) / DAY)),
-        eligible: elig,
+        eligible: why.is_empty(),
         why,
         ..Default::default()
     }
@@ -716,8 +959,8 @@ fn judge(
 
 /// Python `scratch_candidates`: `<tmp>/claude-<uid>/<proje>/<oturum>`.
 pub fn scratch_candidates(ctx: &Ctx, idle_days: f64, now: f64) -> R<Vec<Item>> {
+    let live = (ctx.live)();
     let root = ctx.scratch_root();
-    let cutoff = now - idle_days * DAY;
     let mut out = Vec::new();
     if !scratch_root_ok(&root, ctx.uid) {
         return Ok(out);
@@ -730,7 +973,8 @@ pub fn scratch_candidates(ctx: &Ctx, idle_days: f64, now: f64) -> R<Vec<Item>> {
             if !is_real_dir(&sdir) {
                 continue;
             }
-            out.push(judge(ctx, "scratch", &sdir, cutoff, idle_days, now, true));
+            let block = session_block(&file_name(&sdir), live.as_ref());
+            out.push(judge(ctx, "scratch", &sdir, idle_days, now, block));
         }
     }
     Ok(out)
@@ -782,7 +1026,6 @@ fn walk_tagged(sp: &Path) -> Vec<PathBuf> {
 /// Python `scratch_cargo_candidates`: `<tmp>/claude-<uid>/<proje>/<oturum>/scratchpad/**` içinde CACHEDIR.TAG'li dizinler.
 pub fn scratch_cargo_candidates(ctx: &Ctx, idle_days: f64, now: f64) -> R<Vec<Item>> {
     let root = ctx.scratch_root();
-    let cutoff = now - idle_days * DAY;
     let mut out = Vec::new();
     if !scratch_root_ok(&root, ctx.uid) {
         return Ok(out);
@@ -797,15 +1040,7 @@ pub fn scratch_cargo_candidates(ctx: &Ctx, idle_days: f64, now: f64) -> R<Vec<It
                 continue;
             }
             for d in walk_tagged(&sp) {
-                out.push(judge(
-                    ctx,
-                    "scratch_cargo",
-                    &d,
-                    cutoff,
-                    idle_days,
-                    now,
-                    true,
-                ));
+                out.push(judge(ctx, "scratch_cargo", &d, idle_days, now, ""));
             }
         }
     }
@@ -952,25 +1187,6 @@ pub fn fmt_bytes(n: i64) -> String {
 
 // ---------------------------------------------------------------- yapılandırma
 
-fn py_str(v: &Json) -> R<String> {
-    Ok(match v {
-        Json::Null => "None".into(),
-        Json::Bool(b) => if *b { "True" } else { "False" }.into(),
-        Json::Int(i) => i.to_string(),
-        Json::Float(f) => py_float_repr(*f),
-        Json::Str(s) => s.clone(),
-        _ => return Err(Unsupported),
-    })
-}
-
-/// `str(cfg.get(key, default)).lower()`.
-fn cfg_lower(cfg: &Json, key: &str, default: &str) -> R<String> {
-    match cfg.get(key) {
-        None => Ok(default.to_string()),
-        Some(v) => Ok(py_str(v)?.to_lowercase()),
-    }
-}
-
 /// `float(cfg.get(key) or default)`.
 fn num_or(cfg: &Json, key: &str, default: f64) -> R<f64> {
     match cfg.get(key) {
@@ -983,10 +1199,6 @@ fn num_or(cfg: &Json, key: &str, default: f64) -> R<f64> {
         },
         _ => Ok(default),
     }
-}
-
-fn is_off(s: &str) -> bool {
-    matches!(s, "off" | "0" | "false")
 }
 
 // ---------------------------------------------------------------- glob
@@ -1164,11 +1376,32 @@ impl RunResult {
     }
 }
 
-/// Python `run(cfg, apply, now, tmp_root=, compilers=)`. `apply` yanlış ya da `cfg.mode=dry` iken hiçbir şey silinmez.
+/// Python `run(cfg, apply, now, tmp_root=, compilers=)`. `apply` yanlışsa ya da `cfg.mode` açıkça "on" değilse hiçbir şey silinmez; tür
+/// anahtarı (cargo, cargo_sweep, scratch, docker) "dry" ise o tür yalnız ölçülür, tanınmayan değer "off" sayılır.
 pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
-    let do_ = apply && cfg_lower(cfg, "mode", "on")? != "dry";
     let mut items: Vec<Item> = Vec::new();
     let mut notes: Vec<String> = Vec::new();
+    let mut sw = |key: &str, default: &'static str| match cfg.get(key) {
+        None => default,
+        Some(v) => {
+            let s = switch(v);
+            if s.is_empty() {
+                notes.push(format!(
+                    "{key} değeri tanınmadı ({}): silinmedi",
+                    pycompat::repr(v)
+                ));
+            }
+            s
+        }
+    };
+    // Python sözlük sırası: tanınmayan değer notları bu sırayla
+    let mode = sw("mode", "on");
+    let cargo = sw("cargo", "on");
+    let sweep = sw("cargo_sweep", "dry");
+    let scratch = sw("scratch", "on");
+    let docker = sw("docker", "off");
+    let active = |s: &str| s == "on" || s == "dry";
+    let do_ = apply && mode == "on";
     let roots = roots_of(ctx, cfg)?;
     let guard = Guard {
         home: ctx.home.clone(),
@@ -1177,45 +1410,41 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
         cargo_roots: roots.clone(),
     };
     let idle = num_or(cfg, "cargo_idle_days", 14.0)?;
-    if !is_off(&cfg_lower(cfg, "cargo", "on")?) {
+    if active(cargo) {
         if ctx.compilers_running() {
             notes.push("cargo/rustc çalışıyor: cargo target atlandı".into());
         } else {
-            items.extend(cargo_candidates(&roots, idle, now, &ctx.home, ctx.uid));
+            items.extend(dry(cargo, cargo_candidates(ctx, &roots, idle, now)));
         }
     }
-    let sweep = cfg_lower(cfg, "cargo_sweep", "dry")?;
-    if !is_off(&sweep) && !ctx.compilers_running() {
-        for mut it in cargo_sweep_candidates(&roots, idle, now, &ctx.home, ctx.uid) {
-            if sweep == "dry" {
-                it.eligible_dry = true;
-                it.dry_only = true;
-            }
+    if active(sweep) && !ctx.compilers_running() {
+        for mut it in dry(sweep, cargo_sweep_candidates(ctx, &roots, idle, now)) {
+            it.eligible_dry = it.dry_only;
             items.push(it);
         }
     }
-    if !is_off(&sweep) && !ctx.compilers_running() {
-        for mut it in
-            scratch_cargo_candidates(ctx, num_or(cfg, "scratch_cargo_idle_days", 1.0)?, now)?
-        {
-            if sweep == "dry" {
-                it.dry_only = true;
-            }
-            items.push(it);
-        }
+    if active(sweep) && !ctx.compilers_running() {
+        let days = num_or(cfg, "scratch_cargo_idle_days", 1.0)?;
+        items.extend(dry(sweep, scratch_cargo_candidates(ctx, days, now)?));
     }
-    if !is_off(&cfg_lower(cfg, "scratch", "on")?) {
-        items.extend(scratch_candidates(
-            ctx,
-            num_or(cfg, "scratch_idle_days", 3.0)?,
-            now,
-        )?);
+    if active(scratch) {
+        let days = num_or(cfg, "scratch_idle_days", 3.0)?;
+        items.extend(dry(scratch, scratch_candidates(ctx, days, now)?));
     }
     let (mut freed, mut removed) = (0i64, 0i64);
     for it in items.iter_mut() {
         it.removed = false;
         if it.dry_only {
             continue;
+        }
+        if it.eligible && do_ {
+            let why = ctx.late_block(it);
+            if !why.is_empty() {
+                notes.push(format!("{} silinmedi: {why}", it.kind));
+                it.eligible = false;
+                it.why = why;
+                continue;
+            }
         }
         if it.eligible && do_ && it.kind == "cargo_sweep" {
             let mut n_ok = 0;
@@ -1253,14 +1482,13 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
             }
         }
     }
-    if matches!(
-        cfg_lower(cfg, "docker", "off")?.as_str(),
-        "on" | "1" | "true"
-    ) {
-        let d = docker_prune(ctx.sys, do_, "72h");
+    if active(docker) {
+        let d = docker_prune(ctx.sys, do_ && docker == "on", "72h");
         freed += d.bytes;
         items.push(d);
     }
+    let mut seen = BTreeSet::new();
+    notes.retain(|n| seen.insert(n.clone()));
     let elig: Vec<&Item> = items.iter().filter(|i| i.eligible).collect();
     let (candidates, candidate_bytes) = (elig.len() as i64, elig.iter().map(|i| i.bytes).sum());
     let disk_pct = (ctx.disk_pct)().ok_or(Unsupported)?;
@@ -1277,6 +1505,16 @@ pub fn run(ctx: &Ctx, cfg: &Json, apply: bool, now: f64) -> R<RunResult> {
     };
     write_log(ctx, &res);
     Ok(res)
+}
+
+/// Python `_dry`: tür anahtarı "dry" ise adaylar yalnız ölçülür (günlüğe ve toplama girer, silinmez).
+fn dry(switch: &str, mut items: Vec<Item>) -> Vec<Item> {
+    if switch == "dry" {
+        for it in &mut items {
+            it.dry_only = true;
+        }
+    }
+    items
 }
 
 fn write_log(ctx: &Ctx, res: &RunResult) {
@@ -1296,7 +1534,15 @@ fn write_log(ctx: &Ctx, res: &RunResult) {
 
 /// Python `periodic.run_disk_clean`: `{ok, msg, applied}`; `state[<_name|disk_clean>].detail` YERİNDE yazılır.
 pub fn run_disk_clean(ctx: &Ctx, cfg: &Json, apply: bool, now: f64, state: &mut Json) -> R<Json> {
-    let r = run(ctx, cfg, apply, now)?;
+    // `enabled` tanınmazsa zamanlayıcı işi açık sayar; silen iş bu durumda kuru koşar
+    let unknown = cfg.get("enabled").filter(|v| switch(v).is_empty());
+    let mut r = run(ctx, cfg, apply && unknown.is_none(), now)?;
+    if let Some(v) = unknown {
+        r.notes.push(format!(
+            "enabled değeri tanınmadı ({}): silinmedi",
+            pycompat::repr(v)
+        ));
+    }
     let name = match cfg.get("_name") {
         None => "disk_clean".to_string(),
         Some(Json::Str(s)) => s.clone(),
@@ -1426,6 +1672,54 @@ mod tests {
             std::fs::create_dir_all(d.join(p)).unwrap();
             assert_eq!(gd.check(Kind::Cargo, &d.join(p)), Err("korunan yol"), "{p}");
         }
+    }
+
+    #[test]
+    fn guard_protects_through_symlinked_parent() {
+        let td = tempfile::tempdir().unwrap();
+        let d = td.path();
+        std::fs::create_dir_all(d.join("home/work/ulaksec/x/target")).unwrap();
+        std::fs::create_dir_all(d.join("home/proj")).unwrap();
+        symlink(d.join("home/work/ulaksec"), d.join("home/proj/kisa")).unwrap();
+        assert_eq!(
+            g(d).check(Kind::Cargo, &d.join("home/proj/kisa/x/target")),
+            Err("korunan yol")
+        );
+    }
+
+    #[test]
+    fn maps_line_paths() {
+        let p = |s: &'static str| maps_path(s.as_bytes()).map(|b| std::str::from_utf8(b).unwrap());
+        assert_eq!(
+            p("7f01-7f02 r-xp 00000000 08:01 42                 /a b/c.so"),
+            Some("/a b/c.so")
+        );
+        assert_eq!(p("7f00-7f01 rw-p 00000000 00:00 0 "), None);
+        assert_eq!(p("7f00-7f01 rw-p 00000000 00:00 0      [heap]"), None);
+        assert_eq!(p(""), None);
+    }
+
+    #[test]
+    fn session_block_rules() {
+        let sid = "0a1b2c3d-1111-2222-3333-444455556666";
+        let live = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<BTreeSet<String>>();
+        assert!(!session_block(sid, None).is_empty(), "belirsiz = silme");
+        assert_eq!(session_block("s", Some(&live(&[]))), "");
+        assert!(!session_block(&sid.to_uppercase(), Some(&live(&[sid]))).is_empty());
+        assert_eq!(session_block(sid, Some(&live(&["baska"]))), "");
+        assert!(!session_block("320543550427", Some(&live(&["baska"]))).is_empty());
+    }
+
+    #[test]
+    fn drop_held_keeps_whole_unit() {
+        let td = tempfile::tempdir().unwrap();
+        let d = td.path().canonicalize().unwrap();
+        let v = |xs: &[&str]| xs.iter().map(|x| d.join(x)).collect::<Vec<PathBuf>>();
+        let paths = v(&[".fingerprint/a-b-1", "deps/liba_b-1.rlib", "deps/c-2"]);
+        let refs = Refs::from([d.join("deps/liba_b-1.rlib"), PathBuf::from("/baska")]);
+        assert_eq!(drop_held(paths.clone(), Some(&refs)), v(&["deps/c-2"]));
+        assert_eq!(drop_held(paths.clone(), Some(&Refs::new())), paths);
+        assert!(drop_held(paths, None).is_empty(), "belirsiz = silme");
     }
 
     #[test]

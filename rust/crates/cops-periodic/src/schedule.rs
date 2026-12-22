@@ -260,11 +260,27 @@ fn float_or(v: Option<&Json>, default: f64) -> R<f64> {
     }
 }
 
+/// `periodic._OFF_WORDS`.
+const OFF_WORDS: [&str; 10] = [
+    "off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", "",
+];
+/// `periodic._ON_WORDS`.
+const ON_WORDS: [&str; 7] = ["on", "1", "true", "yes", "evet", "acik", "açık"];
+
+/// `periodic._switch(v)`: silen işlerin anahtarı `"on"` | `"off"` | `"dry"`; tanınmayan değer `""` (çağıran silmez).
+pub(crate) fn switch(v: &Json) -> &'static str {
+    let s = cops_state::pycompat::str_of(v);
+    let s = cops_state::pycompat::lower(cops_state::pycompat::strip(&s));
+    match s.as_str() {
+        x if ON_WORDS.contains(&x) => "on",
+        x if OFF_WORDS.contains(&x) => "off",
+        "dry" => "dry",
+        _ => "",
+    }
+}
+
 /// `periodic._is_on(v)`: `str(v).strip().lower()` kapalı sözcüklerde değilse açık.
 pub(crate) fn is_on(v: Option<&Json>) -> R<bool> {
-    const OFF: [&str; 10] = [
-        "off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", "",
-    ];
     let s = match v {
         None | Some(Json::Null) => "None".to_string(),
         Some(Json::Bool(true)) => "True".into(),
@@ -273,10 +289,10 @@ pub(crate) fn is_on(v: Option<&Json>) -> R<bool> {
         Some(Json::Str(s)) => s.clone(),
         _ => return Err(Unsupported),
     };
-    Ok(!OFF.contains(&cops_state::pycompat::strip(&s).to_lowercase().as_str()))
+    Ok(!OFF_WORDS.contains(&cops_state::pycompat::strip(&s).to_lowercase().as_str()))
 }
 
-/// `is_due` girdileri dışında kalan disk bilgisi: `disk_used_pct` (`shutil.disk_usage("/")` yüzdesi, okunamazsa `None`).
+/// `is_due` girdileri dışında kalan disk bilgisi: `disk_used_pct` (`df` yüzdesi [`crate::api::disk_used_pct`], okunamazsa `None`).
 pub struct Env {
     pub disk_used_pct: Option<f64>,
 }

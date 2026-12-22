@@ -382,6 +382,10 @@ fn exec_disk_clean(
     apply: bool,
     now: f64,
 ) -> Result<JobResult, ExecError> {
+    // canlı oturum taraması aynı ev ve `/proc` köklerini kullanır (testte geçici dizinler)
+    let mut scan = cops_procscan::Config::for_dirs(&h.home, dir.root());
+    scan.proc_root.clone_from(&h.proc_root);
+    let live = || crate::disk_clean::live_session_ids(&scan);
     let ctx = crate::disk_clean::Ctx {
         sys: &*h.disk_sys,
         home: h.home.clone(),
@@ -392,6 +396,8 @@ fn exec_disk_clean(
         disk_pct: &*h.disk_pct,
         compilers: None,
         held: None,
+        stamp: None,
+        live: &live,
     };
     let name = crate::disk_clean::NAME;
     let mut slot = Map::new();

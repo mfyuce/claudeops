@@ -218,8 +218,21 @@ fn disk_clean_deletes_only_inside_the_injected_scratch_root_and_logs_to_state_di
     let w = world();
     let uid = disk_clean::real_uid();
     let scratch = w.root.join(format!("tmp/claude-{uid}"));
+    // Yaş = max(mtime, ctime), ctime elle eskitilemez: eşik ~0,1 sn, "yeni" dosyanın mtime'ı yarın.
+    std::fs::write(
+        w.dir.join("periodic.json"),
+        r#"{"jobs": {"disk_clean": {"scratch_idle_days": 0.000001, "cargo": "off", "cargo_sweep": "off"}}}"#,
+    )
+    .unwrap();
     put(&scratch.join("p/old/scratchpad/a"), 10.0);
-    put(&scratch.join("p/new/scratchpad/a"), 0.1);
+    put(&scratch.join("p/new/scratchpad/a"), 0.0);
+    std::fs::File::options()
+        .write(true)
+        .open(scratch.join("p/new/scratchpad/a"))
+        .unwrap()
+        .set_modified(SystemTime::now() + Duration::from_secs(86_400))
+        .unwrap();
+    std::thread::sleep(Duration::from_millis(400));
     let outside = w.root.join("tmp/baska/dosya");
     put(&outside, 30.0);
     let home_file = w.root.join("home/.cache/ulaksec/x");
