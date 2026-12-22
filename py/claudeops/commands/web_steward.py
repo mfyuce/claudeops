@@ -842,7 +842,11 @@ def _remote_views(world: sw.World, now: Optional[float] = None, rt: Optional[_Re
         else:
             fallback.append((v.host, v.name))
     left = deadline - time.monotonic()
-    texts = _remote_last_assistant(fallback, budget=left, failed=read_failed) if fallback and left > 0 else {}
+    text_failed: set = set()
+    texts = _remote_last_assistant(fallback, budget=left, failed=text_failed) if fallback and left > 0 else {}
+    # facts'i bu tick'te temiz dönen host ulaşılabilirdir: yavaş kalan TEK oturumun metni host'u düşürmesin (tek fallback varken
+    # `_remote_last_assistant` içindeki `good` kümesi boş kalıyordu; öteki oturumlara giden eylemler `host_down` alıyordu)
+    read_failed |= {h for h in text_failed if not enriched.get(h)}
     if rt is not None and read_failed:
         rt.failed |= read_failed       # yavaş/yanıtsız okuma da devre kesiciyi besler (eskiden yalnız eylem POST'u sayılırdı)
     for v in views:
