@@ -44,7 +44,8 @@ def set_all(providers: Dict[str, Any], now: Optional[float] = None, source: str 
             if res.get("available"):
                 provs[name] = {**res, "at": t}
             else:
-                keep = {k: old[k] for k in ("entries", "checked_via") if old.get("available") and k in old}
+                had_good = bool(old.get("available") or old.get("stale_data"))      # art arda ikinci hatada da sakla
+                keep = {k: old[k] for k in ("entries", "checked_via") if had_good and k in old}
                 provs[name] = {**res, **keep, "at": t, "ok_at": old.get("ok_at") or (old.get("at") if old.get("available") else None),
                                "stale_data": bool(keep)}
             if res.get("available"):
