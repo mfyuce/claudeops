@@ -451,5 +451,35 @@ class PersistWriteErrorTest(_Local):
         self.assertTrue(os.path.islink(link))
 
 
+class SameDirectiveIdTest(_Local):
+    """P3-10: aynı `_did` ile bekleyen yeniden deneme direktifi ikinci kez göndermez."""
+
+    def test_retry_waiting_on_the_lock_is_a_duplicate(self):
+        sent, seen = [], []
+        lock = ws._ctx("default").lock
+
+        class Lock:
+            """Kilit tam bırakıldığı anda (ilk istek dönmeden) sıradaki istek girer: yarışın kesin hali."""
+            depth = 0
+
+            def __enter__(s):
+                lock.acquire()
+                s.depth += 1
+
+            def __exit__(s, *a):
+                s.depth -= 1
+                lock.release()
+                if not s.depth and not seen:
+                    seen.append(None)
+                    seen[0] = ws.http_directive(dict(body))
+        body = {"name": "ncs", "text": "yap", "_did": "0123456789ab"}
+        self.addCleanup(ws._DID_DONE.clear)
+        with mock.patch.object(ws, "_give_directive", lambda p, text, **k: sent.append(text) or {"ok": True, "name": "ncs"}), \
+                mock.patch.object(ws._ctx("default"), "lock", Lock()):
+            self.assertTrue(ws.http_directive(dict(body))["ok"])
+        self.assertEqual(sent, ["yap"])
+        self.assertTrue(seen[0].get("duplicate"), seen)
+
+
 if __name__ == "__main__":
     unittest.main()
