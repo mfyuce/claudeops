@@ -7576,19 +7576,18 @@ def _preserve_undelivered_answer(q: "sw.Question", cfg: "sw.Config", paths: Any,
         cwd = "" if host else _cwd_resolver()(q.project)
         out = "remote" if host else ("no_folder" if not cwd or not os.path.isdir(cwd) else "")
         if not out:
-            real = _doc_path(cwd, "TOBEDECIDED.md") or os.path.join(cwd, "TOBEDECIDED.md")
+            real = _doc_write_path(cwd, "TOBEDECIDED.md")
             try:
-                with open(real, encoding="utf-8", errors="replace") as f:
-                    before = f.read()
-            except FileNotFoundError:
-                before = ""
-            new = sw.tbd_insert_answer(before, q.id, q.text, q.answer, time.strftime("%Y-%m-%d"))
-            if new is None:
-                out = "already"
-            else:
-                from ..atomic_json import atomic_write_text
-                atomic_write_text(real, new)
-                out = "written"
+                if not real:
+                    raise OSError("document link leaves the project")
+                new = sw.tbd_insert_answer(_read_doc(real), q.id, q.text, q.answer, time.strftime("%Y-%m-%d"))
+                if new is not None:
+                    _write_doc(real, new)
+                out = "already" if new is None else "written"
+            except OSError as e:
+                diag_log("answer_preserve_failed", id=q.id, error=repr(e))
+                out = "failed"
+            if out == "written":
                 try:       # yalnız bu dosya, açık yolla; izlenmiyorsa/dışlanmışsa add başarısız olur ve commit atlanır
                     if subprocess.run(["git", "-C", cwd, "add", "--", real], capture_output=True, timeout=20).returncode == 0:
                         subprocess.run(["git", "-C", cwd, "commit", "-q", "-m", f"TOBEDECIDED: sahip cevabı [{q.id}] (değnekçi iletemedi)", "--", real],
@@ -7597,7 +7596,7 @@ def _preserve_undelivered_answer(q: "sw.Question", cfg: "sw.Config", paths: Any,
                     pass
         sw.log_event("answer_preserved", paths=paths, id=q.id, project=q.project, result=out)
         if out in ("remote", "no_folder", "failed"):
-            reason = "uzak proje" if out == "remote" else "proje klasörü bilinmiyor"
+            reason = {"remote": "uzak proje", "failed": "dosya yazılamadı"}.get(out, "proje klasörü bilinmiyor")
             _notify(cfg, (f"[{cfg.sid}] Cevabın {q.project} projesine İLETİLEMEDİ ve hiçbir dosyaya YAZILMADI ({reason}): [{q.id}] {q.answer[:200]}"
                           if cfg.lang != "en" else
                           f"[{cfg.sid}] Your answer to {q.project} could NOT be delivered and was NOT written anywhere ({reason}): [{q.id}] {q.answer[:200]}"))
@@ -7613,8 +7612,11 @@ _PERSIST_TRANSIENT = ("remote_unreadable", "remote_denied", "remote_conflict", "
 
 
 def _persist_retryable(out: Dict[str, str], host: str, sid: str) -> bool:
-    """Uzak yazım geçici bir nedenle mi kaldı (zaman aşımı, bayat host, çakışma): ayar/kayıt eksikliği kalıcıdır."""
-    if not host or hosts_mod.get_host(host) is None or not steward_config(sid).remote_actions:
+    """Yazım geçici bir nedenle mi kaldı (uzak: zaman aşımı, bayat host, çakışma; yerel: disk dolu/izin): ayar/kayıt
+    eksikliği kalıcıdır."""
+    if not host:
+        return "failed" in out.values()
+    if hosts_mod.get_host(host) is None or not steward_config(sid).remote_actions:
         return False
     return any(v in _PERSIST_TRANSIENT for v in out.values())
 
@@ -7646,7 +7648,7 @@ def _persist_failed_notify(q: "sw.Question", sid: str, why: str, retrying: bool)
 
 
 def _persist_retry_step(sid: str, now: Optional[float] = None) -> None:
-    """Kuyruktaki EN ESKİ vadesi gelmiş uzak cevap yazımını bir kez dener (iş döngüsünden; tick kilidi tutulmaz).
+    """Kuyruktaki EN ESKİ vadesi gelmiş cevap yazımını bir kez dener (iş döngüsünden; tick kilidi tutulmaz).
     Yazım aynı soru kimliğini iki kez eklemez."""
     with python_gate(sid) as ok:
         if ok:
@@ -7723,18 +7725,20 @@ def _persist_owner_answer(q: "sw.Question", sid: str, retry: bool = False) -> Di
             if not cwd or not os.path.isdir(cwd):
                 out[key] = "no_folder"
                 continue
-            real = _doc_path(cwd, fname) or os.path.join(cwd, fname)
-            try:
-                with open(real, encoding="utf-8", errors="replace") as f:
-                    before = f.read()
-            except FileNotFoundError:
-                before = ""
-            new = edit(before)
+            real = _doc_write_path(cwd, fname)
+            try:       # biri yazılamazsa öteki yine denenir; sonuç aşağıda bildirim/yeniden denemeye girer
+                if not real:
+                    raise OSError("document link leaves the project")
+                new = edit(_read_doc(real))
+                if new is not None:
+                    _write_doc(real, new)
+            except OSError as e:
+                diag_log("answer_persist_failed", id=q.id, project=q.project, file=fname, error=repr(e))
+                out[key] = "failed"
+                continue
             if new is None:
                 out[key] = "already"
                 continue
-            from ..atomic_json import atomic_write_text
-            atomic_write_text(real, new)
             out[key] = "written"
             try:       # yalnız bu dosya, açık yolla; izlenmiyorsa/dışlanmışsa add başarısız olur ve commit atlanır
                 if subprocess.run(["git", "-C", cwd, "add", "--", real], capture_output=True, timeout=20).returncode == 0:
@@ -7744,12 +7748,17 @@ def _persist_owner_answer(q: "sw.Question", sid: str, retry: bool = False) -> Di
                 pass
         sw.log_event("answer_persisted", paths=sid, id=q.id, project=q.project, tbd=out["tbd"], todo=out["todo"])
         if not retry:
+            queued = False
             if _persist_retryable(out, host, sid):
                 t = time.time()
-                _persist_queue(sid, q.id, {"first": t, "next": t + 60.0, "tries": 0})
-                out["retry"] = "queued"
-            elif out["tbd"] not in ("written", "already"):
-                _persist_failed_notify(q, sid, out["tbd"], False)
+                try:
+                    _persist_queue(sid, q.id, {"first": t, "next": t + 60.0, "tries": 0})
+                    queued, out["retry"] = True, "queued"
+                except (OSError, sw.LockTimeout) as e:       # disk dolu: kuyruk da yazılamadı, sahip hemen bilsin
+                    diag_log("answer_persist_queue_failed", id=q.id, error=repr(e))
+            why = out["tbd"] if out["tbd"] not in ("written", "already") else ("TODO.md failed" if out["todo"] == "failed" else "")
+            if why and not queued:
+                _persist_failed_notify(q, sid, why, False)
     except Exception as e:
         diag_log("answer_persist_failed", id=getattr(q, "id", ""), error=repr(e))
     return out
