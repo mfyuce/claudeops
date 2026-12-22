@@ -560,6 +560,71 @@ fn identity_transfer_parity_with_python() {
     assert!(moved_n >= 20 && refused_n >= 15);
 }
 
+/// R2-08: hedef kimliğin belgeleri yokken taşıma yarıda düşerse `dual`/`db` kipte de yoktan yaratılan satır ve dosya silinir;
+/// proje iki kimlikte kalmaz, yeniden deneme başarılı olur.
+#[test]
+fn failed_transfer_removes_created_docs_in_db_modes() {
+    const ISO: &str = "steward/stewards/iso/projects";
+    let sc = sc("geri alma db", r#"{"project": "isop", "to": "oth"}"#)
+        .with(&[("steward/stewards/oth/projects.json", "<yok>")]);
+    for b in BACKENDS {
+        let e = fresh(b, &sc);
+        for r in ["steward", "steward/stewards/iso", "steward/stewards/oth"] {
+            e.write(&format!("{r}/.lock"), "");
+        }
+        e.write("steward/.ownership.lock", "");
+        let db = |sql: &str| {
+            if b != Backend::Files {
+                rusqlite::Connection::open(e.state.join("claudeops.db"))
+                    .unwrap()
+                    .execute_batch(sql)
+                    .unwrap();
+            }
+        };
+        if b == Backend::Db {
+            // `db` kipte dosya yalnız aynadır: kaynak satırının yazımı da düşmeli
+            db(&format!(
+                "CREATE TRIGGER dur BEFORE UPDATE ON docs WHEN NEW.name = '{ISO}' BEGIN SELECT RAISE(ABORT, 'dur'); END;"
+            ));
+        }
+        let before = content(&e);
+        let iso = e.state.join("steward/stewards/iso");
+        set_mode(&iso, 0o555);
+        let got = rust(&e, b, &sc);
+        set_mode(&iso, 0o755);
+        assert_eq!(got, vec![None], "{b:?}: Python'a düşmeli");
+        let after = content(&e);
+        assert_eq!(
+            after.keys().collect::<Vec<_>>(),
+            before.keys().collect::<Vec<_>>(),
+            "{b:?}: dosya kümesi"
+        );
+        if b != Backend::Files {
+            let rows = state_of(&e, b);
+            assert!(
+                !rows
+                    .iter()
+                    .any(|(k, _)| k.starts_with("db:steward/stewards/oth/")),
+                "{b:?}: hedefte satır kaldı"
+            );
+            // düşen adımın satırı da eski halinde (`dual`: satır dosyadan önce yazılır)
+            let row = rows.iter().find(|(k, _)| k == &format!("db:{ISO}"));
+            let row = Json::parse(std::str::from_utf8(&row.expect("kaynak satırı").1).unwrap());
+            assert_eq!(row.ok(), Json::parse(ISO_PROJECTS).ok(), "{b:?}");
+        }
+        let diag = std::fs::read_to_string(e.state.join("diag.log")).unwrap_or_default();
+        assert!(!diag.contains("rollback_failed"), "{b:?}: {diag}");
+        if b == Backend::Db {
+            db("DROP TRIGGER dur;");
+        }
+        assert_eq!(
+            rust(&e, b, &sc)[0].as_deref(),
+            Some(r#"{"ok": true, "project": "isop", "from": "iso", "to": "oth"}"#),
+            "{b:?}: yeniden deneme"
+        );
+    }
+}
+
 /// Python tarafı belirlenimli: aynı senaryo iki kez aynı sonucu verir (karşılaştırmanın kendisi sağlam).
 #[test]
 fn python_side_is_deterministic() {

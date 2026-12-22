@@ -398,7 +398,7 @@ impl Cx<'_> {
 
         for i in 0..steps.len() {
             if self.save(&steps[i].path, &steps[i].new).is_none() {
-                self.transfer_rollback(&steps[..i]);
+                self.transfer_rollback(&steps[..i], &steps[i]);
                 return None;
             }
         }
@@ -430,19 +430,61 @@ impl Cx<'_> {
         ]))
     }
 
-    /// Yazılmış adımları ters sırayla eski gövdelerine döndürür (en iyi çaba). Yoktan yaratılan dosya yalnız `files` kipinde silinir.
-    fn transfer_rollback(&self, done: &[Step]) {
-        for st in done.iter().rev() {
-            match &st.old {
-                Some(old) => {
-                    let _ = self.save(&st.path, old);
-                }
-                None if self.docs.backend() == Backend::Files => {
-                    let _ = std::fs::remove_file(&st.path);
-                }
-                None => {}
-            }
+    /// Yazılmış adımları (`done`) ters sırayla eski hallerine döndürür: eski gövde geri yazılır, yoktan yaratılan belge silinir (DB
+    /// satırı + dosya). `failed` = yazımı düşen adım: `dual` kipte satırı dosyadan önce yazıldığı için o da eski haline alınır.
+    /// Geri alınamayan adım `diag.log`a yazılır.
+    fn transfer_rollback(&self, done: &[Step], failed: &Step) {
+        if self
+            .docs
+            .effective_backend(&self.docs.name_for(&failed.path))
+            == Backend::Dual
+        {
+            self.rollback_result(failed, self.restore_row(failed));
         }
+        for st in done.iter().rev() {
+            self.rollback_result(st, self.restore(st));
+        }
+    }
+
+    fn rollback_result(&self, st: &Step, r: Result<(), String>) {
+        if let Err(e) = r {
+            let mut m = Map::new();
+            m.insert("path".into(), s(&st.path.to_string_lossy()));
+            m.insert("error".into(), s(&e));
+            self.docs
+                .diag_log_with("steward_transfer_rollback_failed", m);
+        }
+    }
+
+    fn restore(&self, st: &Step) -> Result<(), String> {
+        let name = self.docs.name_for(&st.path);
+        if let Some(old) = &st.old {
+            return self
+                .docs
+                .write(&name, &st.path, old, Some(0o600))
+                .map(|_| ())
+                .map_err(|e| e.to_string());
+        }
+        // önce dosya: satır silinip dosya kalırsa `db` kipinde sonraki okuma onu yeniden içe alır
+        let file = match std::fs::remove_file(&st.path) {
+            Err(e) if e.kind() != std::io::ErrorKind::NotFound => Err(e.to_string()),
+            _ => Ok(()),
+        };
+        if self.docs.effective_backend(&name) != Backend::Files {
+            self.restore_row(st)?;
+        }
+        file
+    }
+
+    /// Yalnız DB satırı: eski gövde ya da (yoktuysa) silme.
+    fn restore_row(&self, st: &Step) -> Result<(), String> {
+        let name = self.docs.name_for(&st.path);
+        let store = self.docs.store().map_err(|e| e.to_string())?;
+        match &st.old {
+            Some(old) => store.set_doc(&name, old).map(|_| ()),
+            None => store.delete_doc(&name).map(|_| ()),
+        }
+        .map_err(|e| e.to_string())
     }
 }
 
