@@ -481,6 +481,44 @@ def _prv_behind(gitdir: str, repo: str, remotes, head: str) -> List[str]:
     return out
 
 
+UNTRACK_MSG = "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)"
+
+
+def _untrack_commit(repo: str, rng: str) -> str:
+    """`rng` içindeki en yeni "hafıza repodan çıkarıldı" commit'i; yoksa ya da aralık çözülemezse ""."""
+    rc, out = _run(["git", "log", "-1", "--format=%H", "--fixed-strings", f"--grep={UNTRACK_MSG}", rng, "--"], cwd=repo)
+    return out.strip() if rc == 0 else ""
+
+
+def _untrack_unpushed(repo: str, remotes) -> bool:
+    """Çıkarma commit'i yerelde olup bir uzağın (yerel izleme ref'ine göre) almadığı durum var mı. Ağsız; kesin karar itmeden önce."""
+    rc, br = _run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo)
+    if rc != 0 or not _untrack_commit(repo, "HEAD"):
+        return False
+    return any(_run(["git", "rev-parse", "-q", "--verify", f"refs/remotes/{rn}/{br.strip()}"], cwd=repo)[0] != 0
+               or _untrack_commit(repo, f"refs/remotes/{rn}/{br.strip()}..HEAD") for rn in remotes)
+
+
+def _push_untrack(repo: str, remotes) -> List[str]:
+    """Çıkarma commit'ini (daha sonraki yerel commit'leri DEĞİL) almamış uzaklara iter. Dönüş: hâlâ hafızayı gösteren uzaklar."""
+    rc, br = _run(["git", "symbolic-ref", "--short", "-q", "HEAD"], cwd=repo)
+    if rc != 0:
+        return ["detached HEAD"]
+    ref = f"refs/heads/{br.strip()}"
+    bad: List[str] = []
+    for rn in remotes:
+        rc, ls = _run(["git", "ls-remote", rn, ref], cwd=repo, timeout=60)
+        if rc == 0 and not ls.split():                  # dal uzakta hiç yok: orada hafıza da yok, yerel dalı yayımlama
+            continue
+        if rc != 0 or _run(["git", "fetch", "-q", rn, ref], cwd=repo, timeout=120)[0] != 0:
+            bad.append(f"{rn}: okunamadı")
+            continue
+        sha = _untrack_commit(repo, "FETCH_HEAD..HEAD")
+        if sha and _run(["git", "push", rn, f"{sha}:{ref}"], cwd=repo, timeout=120)[0] != 0:
+            bad.append(f"{rn}: push")
+    return bad
+
+
 def _remote_repo_exists(kind: str, name: str) -> Optional[bool]:
     """True/False; sorgu başarısızsa None (belirsiz: oluşturma denemez, rapor edilir)."""
     if kind == "github":
@@ -598,6 +636,9 @@ def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]
             return ent
         if ent["tracked"]:
             acts.append(f"git rm --cached memory ({len(ent['tracked'])} dosya; geçmiş kalır" + (", ŞİRKET repo: itme YOK" if company else ", push") + ")")
+        elif not company and _untrack_unpushed(rcwd, rems):
+            ent["untrack_unpushed"] = True
+            acts.append("önceki koşuda itilememiş untrack commit'i -> push")
     gd = ent["gitdir"]
     if os.path.isdir(gd):
         rc, wt = _g(gd, "config", "core.worktree")
@@ -638,8 +679,9 @@ def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]
 
 def apply_prv(ent: Dict[str, Any]) -> str:
     """Planı uygular. Sonuç metni; hata `HATA:` ile başlar. Yalnız açık yollar `add` edilir (asla -A)."""
-    repo, gd, name = ent["repo"], ent["gitdir"], ent["name"]
+    repo = ent["repo"]
     msgs: List[str] = []
+    main_bad: List[str] = []        # hafızayı hâlâ gösteren ana repo uzakları: yedek yine alınır, sonuç HATA olur
     if ent.get("has_repo"):
         exc_dir = os.path.join(repo, ".git", "info")
         if "exclude /memory/" in ent["actions"]:
@@ -647,21 +689,31 @@ def apply_prv(ent: Dict[str, Any]) -> str:
             with open(os.path.join(exc_dir, "exclude"), "a", encoding="utf-8") as f:
                 f.write("\n/memory/\n")
         if ent.get("tracked"):
+            if not ent.get("company") and _run(["git", "symbolic-ref", "-q", "HEAD"], cwd=repo)[0] != 0:
+                return "HATA: ana repo dal üzerinde değil (detached HEAD), untrack yapılmadı (sahibe bildir)"
             rc, staged = _run(["git", "diff", "--cached", "--name-only"], cwd=repo)
             if rc != 0 or staged.strip():       # başkasının hazırladığı değişiklik bu commit'e karışmasın
                 return "HATA: ana repoda hazırlanmış (staged) değişiklik var, untrack yapılmadı (sahibe bildir)"
             rc, _ = _run(["git", "rm", "-r", "--cached", "-q", "--", "memory"], cwd=repo)
             if rc != 0:
                 return "HATA: git rm --cached"
-            rc, _ = _run(["git", "commit", "-m", "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)"], cwd=repo)
-            if rc != 0:
+            rc, _ = _run(["git", "commit", "-m", UNTRACK_MSG], cwd=repo)
+            if rc != 0:             # indekste bırakma: sonraki koşu "izlenmiyor" sanıp vazgeçer
+                _run(["git", "reset", "-q", "--", "memory"], cwd=repo)
                 return "HATA: untrack commit"
-            if not ent.get("company"):
-                rc, br = _run(["git", "rev-parse", "--abbrev-ref", "HEAD"], cwd=repo)
-                for rn in ent.get("remotes", {}):
-                    _run(["git", "push", rn, f"HEAD:refs/heads/{br.strip()}"], cwd=repo, timeout=120)
-            else:
+            if ent.get("company"):
                 msgs.append("şirket repo: untrack commit YEREL, itilmedi (sahibe bildir)")
+        if (ent.get("tracked") or ent.get("untrack_unpushed")) and not ent.get("company"):
+            main_bad = _push_untrack(repo, ent.get("remotes", {}))
+    res = _apply_prv_repo(ent, msgs)
+    if main_bad:
+        return f"HATA: hafıza ana repodan kaldırıldı ama itilemedi, uzakta hâlâ görünüyor ({', '.join(main_bad)}); -prv: {res}"
+    return res
+
+
+def _apply_prv_repo(ent: Dict[str, Any], msgs: List[str]) -> str:
+    """`apply_prv`nin -prv ayağı: gerekirse repo/gitdir oluştur, kopyala, commit, it, doğrula."""
+    repo, gd, name = ent["repo"], ent["gitdir"], ent["name"]
     if ent["prv_state"] == "yeni":
         for kind, rname, exists in ent.get("creates", []):
             if not exists:

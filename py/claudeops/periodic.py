@@ -1224,7 +1224,7 @@ def run_memory_prv(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> D
     from .commands import memory_backup as mb
     ents, failed = mb.run_prv(mb.PROJECTS_ROOT, apply, [])
     ok = [e for e in ents if e["status"] == "ok"]
-    created = sorted({n for e in ok if apply and str(e.get("result", "")).startswith("yedeklendi") for (_k, n, ex) in e.get("creates", []) if not ex})
+    created = sorted({n for e in ok if apply and "yedeklendi (" in str(e.get("result", "")) for (_k, n, ex) in e.get("creates", []) if not ex})
     skipped = [e for e in ents if e["status"] != "ok" and "sahibe bildir" in e.get("reason", "")]
     secret = [e.get("roster_name") or e["proj"] for e in ents if e.get("reason", "").startswith("sır taraması")]
     foreign = [e.get("roster_name") or e["proj"] for e in ents if e.get("foreign")]

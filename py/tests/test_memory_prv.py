@@ -306,11 +306,11 @@ class PrvRetry(Env):
 
     def setUp(self):
         super().setUp()
-        self.fail = lambda argv: False
+        self.broken = lambda argv: False
         base = self.fake_run
 
         def run(argv, cwd=None, timeout=60):
-            return (1, "") if self.fail(argv) else base(argv, cwd, timeout)
+            return (1, "") if self.broken(argv) else base(argv, cwd, timeout)
         p = mock.patch.object(mb, "_run", run)
         p.start(); self.addCleanup(p.stop)
         self.cwd, _ = self.project("alpha")
@@ -329,11 +329,11 @@ class PrvRetry(Env):
         if not first_run:
             self.go()
         self.edit("yeni bilgi")
-        self.fail = lambda argv: argv[0] == "git" and argv[1].startswith("--git-dir") and step(argv)
+        self.broken = lambda argv: argv[0] == "git" and argv[1].startswith("--git-dir") and step(argv)
         for _ in range(2):                                   # ikinci koşu da hatayı söyler
             ent, failed = self.go()
             self.assertEqual(failed, 1, ent["result"])
-        self.fail = lambda argv: False
+        self.broken = lambda argv: False
         ent, _ = self.go(apply=False)
         self.assertTrue(any("önceki koşudan" in a for a in ent["actions"]), ent["actions"])
         ent, failed = self.go()
@@ -373,6 +373,90 @@ class PrvRetry(Env):
         git("--git-dir", gd, "add", "TODO.md", cwd=self.cwd)
         self.assertEqual(self.go()[0]["result"], "değişiklik yok")
         self.assertEqual(git("--git-dir", gd, "ls-tree", "-r", "--name-only", "HEAD", cwd=self.cwd).split(), ["memory/README.md", "memory/a.md"])
+
+
+class UntrackPush(Env):
+    """Hafızayı public repodan kaldıran push'un sonucu yok sayılıyor, düşerse bir daha denenmiyordu."""
+
+    def setUp(self):
+        super().setUp()
+        self.broken = lambda argv: False
+        self.cwd, _ = self.project("pub", tracked_memory=True)
+        for rn in ("origin", "gl"):
+            d = self.bare("main", rn)
+            git("remote", "add", rn, d, cwd=self.cwd)
+            git("push", "-q", rn, "main", cwd=self.cwd)
+        base = self.fake_run
+
+        def run(argv, cwd=None, timeout=60):
+            if self.broken(argv):
+                return 1, ""
+            if argv == ["git", "remote", "-v"]:              # yerel yol uzaklar şirket içi sayılmasın
+                return 0, "".join(f"{n}\tgit@github.com:mfyuce/pub.git (push)\n" for n in ("origin", "gl"))
+            return base(argv, cwd, timeout)
+        p = mock.patch.object(mb, "_run", run)
+        p.start(); self.addCleanup(p.stop)
+
+    def go(self, apply=True):
+        ents, failed = mb.run_prv(self.proj_root, apply, [], self.roster(self.cwd), self.marks(self.cwd))
+        return ents[0], failed
+
+    def public_files(self, rn):
+        return git("--git-dir", os.path.join(self.remotes, "main", rn + ".git"), "ls-tree", "-r", "--name-only", "main").split()
+
+    def commit(self, name):
+        open(os.path.join(self.cwd, name), "w").write("x")
+        git("add", name, cwd=self.cwd)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", name, cwd=self.cwd)
+
+    def test_failed_push_reported_every_run_then_retried(self):
+        self.broken = lambda a: a[:3] == ["git", "push", "gl"]
+        for _ in range(2):
+            ent, failed = self.go()
+            self.assertEqual(failed, 1, ent["result"])
+            self.assertIn("gl: push", ent["result"])
+        self.assertEqual(self.public_files("origin"), [])
+        self.assertEqual(self.public_files("gl"), ["memory/a.md"])
+        self.assertIn("a.md", git("--git-dir", mb.gitdir_of("pub"), "ls-tree", "-r", "--name-only", "HEAD"))    # yedek yine alındı
+        self.commit("yerel.txt")                             # sahibin itmediği işi bu araç yayımlamaz
+        self.broken = lambda a: False
+        self.assertTrue(any("itilememiş untrack" in x for x in self.go(apply=False)[0]["actions"]))
+        ent, failed = self.go()
+        self.assertEqual(failed, 0, ent["result"])
+        self.assertEqual(self.public_files("gl"), [])
+        ent, failed = self.go()
+        self.assertEqual((failed, ent["result"], ent["actions"]), (0, "değişiklik yok", []))
+
+    def test_diverged_remote_stays_an_error(self):
+        seed = os.path.join(self.t, "seed")
+        git("clone", "-q", os.path.join(self.remotes, "main", "gl.git"), seed)
+        git("-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "baska", cwd=seed)
+        git("push", "-q", "origin", "main", cwd=seed)
+        for _ in range(2):
+            ent, failed = self.go()
+            self.assertEqual(failed, 1, ent["result"])
+            self.assertIn("uzakta hâlâ görünüyor (gl: push)", ent["result"])
+
+    def test_failed_untrack_commit_is_retried(self):
+        self.broken = lambda a: a[:2] == ["git", "commit"]
+        for _ in range(2):
+            self.assertEqual(self.go()[0]["result"], "HATA: untrack commit")
+            self.assertEqual(git("status", "--porcelain", "--untracked-files=no", cwd=self.cwd), "")
+        self.broken = lambda a: False
+        ent, failed = self.go()
+        self.assertEqual(failed, 0, ent["result"])
+        self.assertEqual(self.public_files("origin") + self.public_files("gl"), [])
+
+    def test_unpublished_branch_and_detached_head(self):
+        git("checkout", "-q", "-b", "yerel-dal", cwd=self.cwd)
+        self.assertEqual(self.go()[1], 0)
+        self.assertEqual(git("--git-dir", os.path.join(self.remotes, "main", "gl.git"), "branch", "--format=%(refname:short)").split(), ["main"])
+        git("checkout", "-q", "main", cwd=self.cwd)
+        git("checkout", "-q", "--detach", cwd=self.cwd)
+        ent, failed = self.go()
+        self.assertEqual(failed, 1)
+        self.assertIn("detached HEAD", ent["result"])
+        self.assertEqual(git("ls-files", "memory", cwd=self.cwd).strip(), "memory/a.md")
 
 
 class Cli(Env):
