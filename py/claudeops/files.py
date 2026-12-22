@@ -489,7 +489,7 @@ def write_text(s: Session, path: str, content: str, create: bool = False) -> dic
         return {"ok": False, "error": "too_large"}
     tmp = _tmp_name(real, "save")
     try:
-        mode = stat.S_IMODE(os.stat(real).st_mode)      # os.replace izinleri KAYNAKTAN alır: 0600/+x korunsun
+        mode = stat.S_IMODE(os.stat(real).st_mode) & 0o777      # os.replace izinleri KAYNAKTAN alır: 0600/+x korunsun; setuid/setgid/sticky TAŞINMAZ (yükleme ile aynı)
         fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL, mode)
         with os.fdopen(fd, "w", encoding="utf-8") as f:
             f.write(content)
