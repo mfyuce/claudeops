@@ -12,7 +12,7 @@
 use crate::brainlife::{BrainCfg, BrainPorts};
 use crate::mcpsteward::BrainSpec;
 use crate::realports_brain::{BrainControl, BrainEnv, BrainHooks, RealBrainPorts};
-use cops_ep_session::kill::{kill_session_and_parent, LibcOs};
+use cops_ep_session::kill::{kill_scanned, LibcOs};
 use cops_ep_session::real_env::RealEnv;
 use cops_ep_steward::ctlports::{CtlPorts, JobSubmit};
 use cops_ep_steward::setports::SetPorts;
@@ -89,7 +89,8 @@ pub fn kill_path_stop(cfg: Config, tmux: Tmux) -> StopArc {
             return json!({"ok": false, "error": format!("{} eşleşme", rows.len())});
         }
         let env = RealEnv::new(tmux.clone(), Some(cfg.clone()));
-        let r = kill_session_and_parent(&LibcOs, &env, rows[0].pid, 10.0, n);
+        let scanned = rows[0].proc_id.map(|id| id.start_time as f64);
+        let r = kill_scanned(&LibcOs, &env, rows[0].pid, 10.0, n, scanned);
         json!({"ok": true, "name": n, "result": [cops_ep_session::kill_word(r)]})
     })
 }

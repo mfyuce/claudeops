@@ -18,7 +18,7 @@ pub trait Os {
     fn kill9(&self, pid: u32, ct: f64) -> Result<(), ProcErr>;
     /// `proc.wait(timeout)`: süreç `secs` içinde çıktıysa true.
     fn wait(&self, pid: u32, secs: f64) -> bool;
-    /// Üst süreç adı `bash` ise (pid, create_time).
+    /// Üst süreç `spawn_session`ın pencere kabuğuysa ([`is_window_wrapper`]) (pid, create_time); başka bir bash ise `None`.
     fn parent_bash(&self, pid: u32) -> Option<(u32, f64)>;
 }
 
@@ -32,6 +32,19 @@ pub trait Env {
     /// `tmux kill-session -t =name` (en iyi çaba, idempotent).
     fn tmux_kill_session(&self, name: &str);
     fn step(&self, name: &str, pid: u32, step: &str);
+}
+
+/// `kill.is_window_wrapper`: tmux'suz açılışta pencereye verilen kabuk mu (tam `bash -c <betik>`; betik `cd ... && ` ile başlar,
+/// `WINDOW_TAIL` ya da eski `; exec bash` ile biter). Yalnız `-c` yetmez (sahibin kendi betiği). Emin değilse `false`.
+pub fn is_window_wrapper(argv: &[String]) -> bool {
+    let [shell, flag, script] = argv else {
+        return false;
+    };
+    shell.rsplit('/').next() == Some("bash")
+        && flag == "-c"
+        && script.starts_with("cd ")
+        && script.contains(" && ")
+        && (script.ends_with(cops_providers::spawn::WINDOW_TAIL) || script.ends_with("; exec bash"))
 }
 
 /// `kill_session`. `Err(Denied)` yalnız Python'daki `AccessDenied` kaçışı için değil, çağıranın temizlik sonrası görmesi için
@@ -62,8 +75,18 @@ fn kill_if_same(os: &dyn Os, pid: u32, ct: f64) {
     }
 }
 
-fn front_and_parent(os: &dyn Os, env: &dyn Env, pid: u32, grace: f64, name: &str) -> KillResult {
+fn front_and_parent(
+    os: &dyn Os,
+    env: &dyn Env,
+    pid: u32,
+    grace: f64,
+    name: &str,
+    scanned: Option<f64>,
+) -> KillResult {
     let pid_ct = os.create_time(pid).ok();
+    if scanned.is_some() && pid_ct != scanned {
+        return KillResult::AlreadyDead; // taranan süreç gitmiş, pid başkasının olabilir: üstüne/tmux'una da dokunma
+    }
     if env.tmux_backed(pid) {
         env.step(name, pid, "find_outer_bash_pids");
         let outer = if name.is_empty() {
@@ -91,7 +114,7 @@ fn front_and_parent(os: &dyn Os, env: &dyn Env, pid: u32, grace: f64, name: &str
     result
 }
 
-/// `kill_session_and_parent(pid, grace, name)`: YALNIZ çağıranın tam çözdüğü `pid`; sonra katlanmış arka plan süreci.
+/// `kill_session_and_parent(pid, grace, name)` taranan kimlik olmadan (denetimsiz; mümkünse [`kill_scanned`]).
 pub fn kill_session_and_parent(
     os: &dyn Os,
     env: &dyn Env,
@@ -99,10 +122,24 @@ pub fn kill_session_and_parent(
     grace: f64,
     name: &str,
 ) -> KillResult {
+    kill_scanned(os, env, pid, grace, name, None)
+}
+
+/// `kill_session_and_parent(pid, grace, name, create_time)`: `scanned` = taramada okunan başlangıç zamanı
+/// (`Session.proc_id.start_time`, [`Os::create_time`] ile aynı birim); tutmazsa hiçbir ön yüz sürecine sinyal gitmez.
+/// YALNIZ çağıranın tam çözdüğü `pid`; sonra katlanmış arka plan süreci.
+pub fn kill_scanned(
+    os: &dyn Os,
+    env: &dyn Env,
+    pid: u32,
+    grace: f64,
+    name: &str,
+    scanned: Option<f64>,
+) -> KillResult {
     let bg = env.bg_pid(pid);
     let bg_ct = bg.and_then(|b| os.create_time(b).ok());
     let bg = bg.filter(|_| bg_ct.is_some());
-    let result = front_and_parent(os, env, pid, grace, name);
+    let result = front_and_parent(os, env, pid, grace, name, scanned);
     if let (Some(b), Some(ct)) = (bg, bg_ct) {
         kill_session(os, b, grace, Some(ct));
     }
@@ -180,6 +217,15 @@ impl Os for LibcOs {
     fn parent_bash(&self, pid: u32) -> Option<(u32, f64)> {
         let (_, _, ppid, _) = stat_fields(pid)?;
         let (comm, _, _, start) = stat_fields(ppid)?;
-        (comm == "bash").then_some((ppid, start as f64))
+        if comm != "bash" {
+            return None;
+        }
+        // SAFETY: getuid argümansız ve her zaman başarılıdır.
+        let uid = unsafe { libc::getuid() };
+        let argv = cops_procscan::procfs::ProcFs::new(std::path::Path::new("/proc"), uid)
+            .own(ppid)?
+            .try_cmdline()
+            .ok()?;
+        is_window_wrapper(&argv).then_some((ppid, start as f64))
     }
 }

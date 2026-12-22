@@ -8,7 +8,7 @@
 //! roster satırı geri alma) enjekte kapanışlardır: kurucuda verilmezse işlem YAPILMAZ ve `diag` günlüğüne
 //! `real_host_unwired` düşer (sessiz varsayım yok, yeni kalıcı durum biçimi yok).
 use crate::exec::{Host, KillResult as HostKill, Opened, SpawnErr};
-use crate::kill::{kill_session_and_parent, LibcOs};
+use crate::kill::{kill_scanned, LibcOs};
 use crate::real_env::RealEnv;
 use crate::trust::{self, TrustIo};
 use crate::Proc;
@@ -25,6 +25,7 @@ use cops_state::instances::{Instances, Launch};
 use cops_state::{Json, StateDocs};
 use cops_tmux::{MaskGuard, Tmux};
 use serde_json::Value;
+use std::collections::HashMap;
 use std::path::PathBuf;
 use std::sync::Mutex;
 use std::time::Duration;
@@ -163,6 +164,8 @@ pub struct RealHost<'a> {
     send_settle: Duration,
     /// `set_cli_opts` ile verilen doğrulanmış `cli_opts` (spawn + mark_started tüketir, `None` ile temizlenir).
     cli_opts: Mutex<Option<serde_json::Map<String, Value>>>,
+    /// Son `scan`ın kimlikleri: (pid, ad) -> başlangıç zamanı. `kill` bununla pid yeniden kullanımını yakalar.
+    scanned: Mutex<HashMap<(u32, String), f64>>,
 }
 
 impl<'a> RealHost<'a> {
@@ -193,6 +196,7 @@ impl<'a> RealHost<'a> {
             watchdogs: Mutex::new(vec![]),
             send_settle: Duration::ZERO,
             cli_opts: Mutex::new(None),
+            scanned: Mutex::new(HashMap::new()),
         }
     }
 
@@ -374,8 +378,12 @@ impl Host for RealHost<'_> {
     }
 
     fn scan(&self) -> Vec<Proc> {
-        find_sessions(&self.scan_cfg, CpuMode::Skip)
-            .sessions
+        let sessions = find_sessions(&self.scan_cfg, CpuMode::Skip).sessions;
+        *self.scanned.lock().unwrap_or_else(|e| e.into_inner()) = sessions
+            .iter()
+            .filter_map(|s| Some(((s.pid, s.name.clone()), s.proc_id?.start_time as f64)))
+            .collect();
+        sessions
             .into_iter()
             .map(|s| Proc {
                 base: cops_procscan::session::base_name(&s.name).to_string(),
@@ -472,7 +480,13 @@ impl Host for RealHost<'_> {
     }
 
     fn kill(&self, pid: u32, name: &str) -> HostKill {
-        kill_session_and_parent(&LibcOs, &self.env, pid, KILL_GRACE_SECS, name)
+        let scanned = self
+            .scanned
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .get(&(pid, name.to_string()))
+            .copied();
+        kill_scanned(&LibcOs, &self.env, pid, KILL_GRACE_SECS, name, scanned)
     }
 
     fn parent_closed(&self, name: &str) {
