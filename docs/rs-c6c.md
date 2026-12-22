@@ -98,3 +98,12 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
    NESNESİ olmalı (değilse Python 400 verir: kanca `None`); `checks`/`checks-mode`te gövdede `host` uzaksa ya da metin olmayan doğru değerse Python
    (`proxy`); imzalı iletim Python. Çağıran `uid="panel"` (tek kullanıcı, Python `p is None`), `ip` = istemci adresi. `approvals` POST, `io/ask` bağlı DEĞİL
    (§2 dilim 2-4: sürdürme koşucusu + `with_scan` önce). Test: `copsd/tests/ucli_read_route.rs` `post_*` (kapalıyken aynı davranış dahil).
+3. **`POST /api/ucli/approvals` + `ucli-resume` + açılış kurtarması** (AYRI anahtar `front_ucli_approvals`, KAPALI; `ucli_hook::register_approvals`):
+   `plan_approvals_post` cevabı yazar, `RealUcliEnv::start_resume` `ResumeRunner`ı arka plan iş parçacığında koşar (1800 sn, kendi süreç grubu).
+   Kayıt koşulları: tek kullanıcı, oturum çekirdeği kurulabilir ve `ResumeOwner::claim` (durum dizininde beklemesiz `flock`, süreç ömrü boyunca)
+   alınabilir; alınamazsa (başka süreç tutuyor) Python cevaplar. Kayıtta `recover_approvals_at_boot` bir kez koşar (canlı sürdürme ya da `/proc` okunamazsa koşmaz).
+   **KillMode ölçümü (22 Ara):** `claudeops-front.service` `KillMode=control-group` (Python web birimindeki `process` DEĞİL): front restart'ı sürdürme
+   çocuğunu öldürür; kayıt `resuming`de kalır, sonraki açılışta kurtarma `suspended`a geri alır, cevap diskte durur (yeniden cevaplanabilir). Birimi
+   değiştirmedim (canlı). Açma ön koşulları (copsdev): `guards::open_resumes` boş olmalı; Python web restart'ı `resuming` satırı yazılmışken ama
+   çocuk henüz başlamamışken denk gelirse Python kurtarması aynı onayı geri alabilir (pencere milisaniye; Rust tarafı `ResumeOwner` ile tek).
+   Test: `copsd/tests/ucli_read_route.rs` `approvals_*` (kapalıyken Python, okuma anahtarından bağımsız, 409 `run is not suspended`, sahiplik çakışması).

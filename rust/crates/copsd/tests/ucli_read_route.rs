@@ -317,3 +317,100 @@ async fn post_on_answers_in_rust_and_defers_what_python_must_decide() {
         "PYTHON"
     );
 }
+
+fn approvals_on(w: &World) {
+    std::fs::write(
+        w.ctx
+            .state_dir
+            .join(copsd::ucli_hook::APPROVALS_ACTIVATION_FILE),
+        "on\n",
+    )
+    .unwrap();
+}
+
+#[tokio::test]
+async fn approvals_post_is_off_by_default_and_independent_of_the_read_key() {
+    // okuma anahtarı AÇIK, approvals anahtarı yok: approvals Python'da
+    let w = world(true, false, true).await;
+    let a = serve(&w).await;
+    assert_eq!(
+        post(a, "/api/ucli/approvals", "{}", true, "").await.1,
+        "PYTHON"
+    );
+    // hiç anahtar yok
+    let w = world(false, false, true).await;
+    let a = serve(&w).await;
+    assert_eq!(
+        post(a, "/api/ucli/approvals", "{}", true, "").await.1,
+        "PYTHON"
+    );
+    // approvals anahtarı tek başına: okuma ve ask Python'da
+    let w = world(false, false, true).await;
+    approvals_on(&w);
+    let a = serve(&w).await;
+    assert_eq!(
+        post(a, "/api/ucli/ask", r#"{"name":"zz"}"#, true, "")
+            .await
+            .1,
+        "PYTHON"
+    );
+    assert_eq!(get(a, "/api/io/providers", true, "").await.1, "PYTHON");
+}
+
+#[tokio::test]
+async fn approvals_post_answers_in_rust_when_on() {
+    let w = world(false, false, true).await;
+    approvals_on(&w);
+    let a = serve(&w).await;
+    // kayıt yok: 409 (Python `run is not suspended`), sürdürme BAŞLAMAZ
+    let (h, b) = post(
+        a,
+        "/api/ucli/approvals",
+        r#"{"run_key":"nope","id":"x","decision":"approve"}"#,
+        true,
+        "",
+    )
+    .await;
+    assert!(h.contains(" 409"), "{h} {b}");
+    assert_eq!(b, r#"{"ok": false, "error": "run is not suspended"}"#);
+    // nesne olmayan gövde Python'a; imzalı iletim Python'a; kimliksiz 401
+    assert_eq!(
+        post(a, "/api/ucli/approvals", "[]", true, "").await.1,
+        "PYTHON"
+    );
+    assert_eq!(
+        post(
+            a,
+            "/api/ucli/approvals",
+            "{}",
+            true,
+            "X-Cops-Fwd-Sig: x\r\n"
+        )
+        .await
+        .1,
+        "PYTHON"
+    );
+    assert!(post(a, "/api/ucli/approvals", "{}", false, "")
+        .await
+        .0
+        .contains(" 401"));
+    // sürdürme sahipliği tutuluyor: aynı durum dizininde ikinci kayıt (başka süreç taklidi) Python'da kalır
+    let mut t = RouteTable::new();
+    copsd::routes::register(&mut t, &w.ctx);
+    let px = Proxy::new(w.py).with_route_table(t, cops_auth::Token::new(TOKEN));
+    let ln = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let a2 = ln.local_addr().unwrap();
+    tokio::spawn(cops_proxy::serve_on(ln, px));
+    assert_eq!(
+        post(a2, "/api/ucli/approvals", "{}", true, "").await.1,
+        "PYTHON"
+    );
+    // çok kullanıcı: kayıtlı değil
+    let w = world(false, true, true).await;
+    approvals_on(&w);
+    let a = serve(&w).await;
+    assert_eq!(
+        post(a, "/api/ucli/approvals", "{}", true, "").await.1,
+        "PYTHON"
+    );
+}

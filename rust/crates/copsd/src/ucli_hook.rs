@@ -110,6 +110,10 @@ impl RouteHook for UcliReadHook {
 /// Dilim 2: kaydedilen POST yolları (`cops_ep_ucli::post::POST_PATHS`in `approvals` ve `io/ask` dışı alt kümesi).
 pub const POST_PATHS: [&str; 3] = ["/api/ucli/ask", "/api/ucli/checks-mode", "/api/ucli/checks"];
 
+/// Dilim 3 etkinleştirme dosyası (sürdürme koşucusu + açılış kurtarması; AYRI anahtar).
+pub const APPROVALS_ACTIVATION_FILE: &str = "front_ucli_approvals";
+const APPROVALS_PATH: [&str; 1] = ["/api/ucli/approvals"];
+
 /// Python `web_hosts.HOST_ROUTED_PATHS`te olan POST yolları (gövdede `host` uzaksa Python proxy'ler).
 const POST_HOST_ROUTED: [&str; 2] = ["/api/ucli/checks", "/api/ucli/checks-mode"];
 
@@ -132,11 +136,30 @@ fn body_host_local(m: &cops_state::Map) -> bool {
 /// `POST /api/ucli/{ask,checks,checks-mode}`. Gövde JSON nesnesi değilse ya da `host` uzaksa Python (400 / `proxy`).
 pub struct UcliWriteHook {
     env: Arc<RealUcliEnv>,
+    paths: &'static [&'static str],
+    /// Sürdürme sahipliği (`approvals` kancasında): süreç ömrü boyunca tutulur, düşünce kilit bırakılır.
+    _owner: Option<Arc<cops_providers::real::boot::ResumeOwner>>,
 }
 
 impl UcliWriteHook {
     pub fn new(env: Arc<RealUcliEnv>) -> UcliWriteHook {
-        UcliWriteHook { env }
+        UcliWriteHook {
+            env,
+            paths: &POST_PATHS,
+            _owner: None,
+        }
+    }
+
+    /// Dilim 3: `POST /api/ucli/approvals` (cevabı yazar, sürdürmeyi arka planda başlatır).
+    pub fn approvals(
+        env: Arc<RealUcliEnv>,
+        owner: Arc<cops_providers::real::boot::ResumeOwner>,
+    ) -> UcliWriteHook {
+        UcliWriteHook {
+            env,
+            paths: &APPROVALS_PATH,
+            _owner: Some(owner),
+        }
     }
 
     fn serve(&self, view: &RequestView, body: &[u8]) -> Option<RouteResponse> {
@@ -161,7 +184,7 @@ impl UcliWriteHook {
 
 impl RouteHook for UcliWriteHook {
     fn route(&self, view: &RequestView) -> Option<usize> {
-        (view.method == "POST" && POST_PATHS.contains(&view.path.as_str())).then_some(BODY_LIMIT)
+        (view.method == "POST" && self.paths.contains(&view.path.as_str())).then_some(BODY_LIMIT)
     }
     fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
         Box::pin(async { RouteResponse::error(500, "internal error") }) // may_pass_body: çağrılmaz
@@ -172,6 +195,8 @@ impl RouteHook for UcliWriteHook {
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         let me = UcliWriteHook {
             env: self.env.clone(),
+            paths: self.paths,
+            _owner: None,
         };
         Box::pin(async move {
             let b = match req.body {
@@ -204,33 +229,75 @@ pub fn build_env(ctx: &RouteCtx) -> Result<Arc<RealUcliEnv>, &'static str> {
 }
 
 /// Rotaları kaydeder; ön koşul eksikse hiçbir şey kaydetmez (neden stderr'e).
+///
+/// `front_ucli_read`: GET okumaları + POST `ask|checks|checks-mode`. `front_ucli_approvals` (AYRI): POST `approvals` + sürdürme
+/// koşucusu + açılış kurtarması. Sürdürme sahipliği ([`ResumeOwner::claim`]) alınamazsa (başka süreç tutuyor) `approvals`
+/// kaydedilmez, Python cevaplar. KillMode notu: `claudeops-front.service` `KillMode=control-group` (22 Ara ölçüldü), front restart'ı
+/// 1800 sn'lik sürdürme çocuğunu öldürür; açılış kurtarması kaydı `resuming`den `suspended`a geri alır (cevap diskte durur).
 pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
-    if !enabled(&ctx.state_dir) {
+    let read = enabled(&ctx.state_dir);
+    let approvals = ctx.state_dir.join(APPROVALS_ACTIVATION_FILE).is_file();
+    if !read && !approvals {
         return;
     }
     if ctx.multi_user {
-        eprintln!("copsd: /api/ucli + /api/io okumaları Python'da: yerel uç yetki kancası takılı");
+        eprintln!("copsd: /api/ucli + /api/io Python'da: yerel uç yetki kancası takılı");
         return;
     }
     let env = match build_env(ctx) {
         Ok(e) => e,
         Err(why) => {
-            eprintln!("copsd: /api/ucli + /api/io okumaları Python'da: {why}");
+            eprintln!("copsd: /api/ucli + /api/io Python'da: {why}");
             return;
         }
     };
-    let wr: Arc<dyn RouteHook> = Arc::new(UcliWriteHook::new(env.clone()));
-    for p in POST_PATHS {
-        table.post(p, wr.clone());
+    if read {
+        let wr: Arc<dyn RouteHook> = Arc::new(UcliWriteHook::new(env.clone()));
+        for p in POST_PATHS {
+            table.post(p, wr.clone());
+        }
+        let hook: Arc<dyn RouteHook> = Arc::new(UcliReadHook::new(env.clone()));
+        for p in paths() {
+            table.get(p, hook.clone());
+        }
+        eprintln!(
+            "copsd: /api/ucli + /api/io okumaları ({} yol) + POST ask|checks|checks-mode (C6c dilim 1-2) Rust'ta",
+            paths().len()
+        );
     }
-    let hook: Arc<dyn RouteHook> = Arc::new(UcliReadHook::new(env));
-    for p in paths() {
-        table.get(p, hook.clone());
+    if approvals {
+        register_approvals(table, ctx, env);
     }
-    eprintln!(
-        "copsd: /api/ucli + /api/io okumaları ({} yol) + POST ask|checks|checks-mode (C6c dilim 1-2) Rust'ta",
-        paths().len()
+}
+
+fn register_approvals(table: &mut RouteTable, ctx: &RouteCtx, env: Arc<RealUcliEnv>) {
+    use cops_providers::real::boot::{BootRecovery, ResumeOwner};
+    let (paths, svc) = match (crate::session_hook::paths_of(ctx), ctx.shared_session_svc()) {
+        (Ok(p), Ok(s)) => (p, s),
+        _ => {
+            eprintln!("copsd: POST /api/ucli/approvals Python'da: oturum çekirdeği kurulamadı");
+            return;
+        }
+    };
+    let owner = match ResumeOwner::claim(&paths) {
+        Ok(o) => Arc::new(o),
+        Err(e) => {
+            eprintln!(
+                "copsd: POST /api/ucli/approvals Python'da: sürdürme sahipliği alınamadı ({e})"
+            );
+            return;
+        }
+    };
+    // Açılış kurtarması (canlı sürdürme varsa ya da /proc okunamazsa koşmaz; sonuç tanı günlüğünde).
+    match svc.rt.recover_approvals_at_boot(&owner) {
+        BootRecovery::Recovered(n) => eprintln!("copsd: onay kurtarma: {n} kayıt geri alındı"),
+        other => eprintln!("copsd: onay kurtarma: {other:?}"),
+    }
+    table.post(
+        "/api/ucli/approvals",
+        Arc::new(UcliWriteHook::approvals(env, owner)),
     );
+    eprintln!("copsd: POST /api/ucli/approvals + ucli-resume (C6c dilim 3) Rust'ta");
 }
 
 #[cfg(test)]
