@@ -18,6 +18,8 @@ use cops_state::{pycompat, Json, StateDocs};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
 
+pub mod handover_io;
+
 pub const START_PATH: &str = "/api/start";
 pub const NEW_CHAT_PATH: &str = "/api/new-chat";
 pub const ADOPT_PATH: &str = "/api/adopt";
@@ -25,6 +27,8 @@ pub const STOP_PATH: &str = "/api/stop";
 pub const RETIRE_PATH: &str = "/api/retire";
 pub const CLOSE_PATH: &str = "/api/close";
 pub const REACTIVATE_PATH: &str = "/api/reactivate";
+pub const HANDOVER_PATH: &str = "/api/handover";
+pub const COMPACT_PATH: &str = "/api/compact";
 
 /// Oturum çekirdeği durumu (eski `session_hook::Inner`ın wake/started DIŞINDAKİ alanları).
 pub struct SessionSvc {
@@ -53,6 +57,10 @@ pub enum Kind {
     Close,
     /// `/api/reactivate` (`_reactivate_and_start`): iki TSV `#` kalkar, sonra `_start`.
     Reactivate,
+    /// `/api/handover` (`_handover`): model/effort düşürme + devir mesajı (`front_session_handover`).
+    Handover,
+    /// `/api/compact` (`_compact`): `/compact` gönder + tamamlanmayı bekle (`front_session_handover`).
+    Compact,
 }
 
 impl Kind {
@@ -72,6 +80,8 @@ impl Kind {
             RETIRE_PATH => Kind::Retire,
             CLOSE_PATH => Kind::Close,
             REACTIVATE_PATH => Kind::Reactivate,
+            HANDOVER_PATH => Kind::Handover,
+            COMPACT_PATH => Kind::Compact,
             _ => return None,
         })
     }
@@ -271,6 +281,8 @@ impl SessionSvc {
             | Kind::Retire
             | Kind::Close
             | Kind::Reactivate
+            | Kind::Handover
+            | Kind::Compact
                 if stripped(body, "name").is_empty() =>
             {
                 return Some((400, err(lang, "name_required", &[])))
@@ -505,6 +517,47 @@ impl SessionSvc {
                     }
                 }
                 plan.reply
+            }
+            Kind::Handover | Kind::Compact => {
+                let name = stripped(body, "name");
+                let mut b = pick(body, &[("lang", "lang"), ("exact", "exact")]);
+                if let Json::Object(m) = &mut b {
+                    m.insert("name".into(), Json::from(name.clone()));
+                    // Python dispatch: `exact=data.get("exact") is True`
+                    m.insert("exact".into(), Json::Bool(is_true(body, "exact")));
+                }
+                let settings = self.settings();
+                let probe = self.rt.probe();
+                let paths = self.rt.paths();
+                let pane = cops_providers::real::pane::TmuxPane::new(self.tmux.clone());
+                let sessions =
+                    cops_procscan::find_sessions(&scan_config(paths), cops_procscan::CpuMode::Skip)
+                        .sessions;
+                let io = handover_io::RealHandoverIo::new(
+                    handover_io::LiveRefs {
+                        paths,
+                        settings: &settings,
+                        probe: &probe,
+                    },
+                    &pane,
+                    self.rt.diag.clone(),
+                    sessions,
+                );
+                let r = if kind == Kind::Handover {
+                    cops_ep_session::handover_apply::apply_handover(ctx, &io, &b, "")
+                } else {
+                    cops_ep_session::handover_apply::apply_compact(ctx, &io, &b)
+                };
+                match r {
+                    Ok(v) => v,
+                    // Python istisnası (500): gövde `ok:false` + istisna metni; devir durumu yarım kalmış olabilir
+                    Err(e) => {
+                        let mut m = cops_state::Map::new();
+                        m.insert("ok".into(), Json::Bool(false));
+                        m.insert("error".into(), Json::from(e.repr()));
+                        Json::Object(m)
+                    }
+                }
             }
             Kind::Reactivate => {
                 let name = stripped(body, "name");

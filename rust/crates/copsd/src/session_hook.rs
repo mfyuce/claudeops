@@ -33,7 +33,8 @@ use cops_proxy::gate::{BodyError, RouteEvent, RouteHook, RouteRequest, RouteResp
 use cops_session_svc::{agent_related, has_cli_opts, local_today, stripped};
 use cops_session_svc::{is_true, Kind, SessionSvc};
 pub use cops_session_svc::{
-    ADOPT_PATH, CLOSE_PATH, NEW_CHAT_PATH, REACTIVATE_PATH, RETIRE_PATH, START_PATH, STOP_PATH,
+    ADOPT_PATH, CLOSE_PATH, COMPACT_PATH, HANDOVER_PATH, NEW_CHAT_PATH, REACTIVATE_PATH,
+    RETIRE_PATH, START_PATH, STOP_PATH,
 };
 use cops_state::{pycompat, Json, StateDir, StateDocs};
 use std::path::Path;
@@ -47,6 +48,8 @@ pub const CLOSE_ACTIVATION_FILE: &str = "front_session_close";
 /// Durum dizininde bu dosya varsa `POST /api/retire|close` (süreç kolu dahil) ve `/api/reactivate` Rust'ta (`front_session_lifecycle`).
 /// `reactivate` oturum AÇAR: K14 oturum MCP'si Rust'ta kurulamıyorsa o uç Python'da kalır.
 pub const LIFECYCLE_ACTIVATION_FILE: &str = "front_session_lifecycle";
+/// Durum dizininde bu dosya varsa `POST /api/handover` ve `/api/compact` (canlı oturuma devir mesajı / `/compact` yazar) Rust'ta.
+pub const HANDOVER_ACTIVATION_FILE: &str = "front_session_handover";
 /// Durum dizininde bu dosya varsa `POST /api/snapshot/resume` (W99) Rust'ta ([`SnapshotResumeHook`]).
 pub const RESUME_ACTIVATION_FILE: &str = "front_snapshot_resume";
 pub const RESUME_PATH: &str = "/api/snapshot/resume";
@@ -65,6 +68,8 @@ pub struct SessionHook {
     close: bool,
     /// retire/close ([`LIFECYCLE_ACTIVATION_FILE`]).
     lifecycle: bool,
+    /// handover + compact ([`HANDOVER_ACTIVATION_FILE`]).
+    handover: bool,
     /// reactivate (lifecycle anahtarı VE oturum açılabiliyor).
     reactivate: bool,
     /// W99 snapshot resume (kendi etkinleştirme dosyası; açılış ön koşulları [`open_enabled`] ile aynı).
@@ -185,11 +190,12 @@ impl SessionHook {
         let open = open_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let close = ctx.state_dir.join(CLOSE_ACTIVATION_FILE).is_file();
         let lifecycle = ctx.state_dir.join(LIFECYCLE_ACTIVATION_FILE).is_file();
+        let handover = ctx.state_dir.join(HANDOVER_ACTIVATION_FILE).is_file();
         let reactivate = lifecycle && ctx.session_open_block.is_none();
         let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let save = ctx.state_dir.join(SAVE_ACTIVATION_FILE).is_file();
         let diag_ask = diag_ask_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
-        if !open && !close && !lifecycle && !resume && !save && !diag_ask {
+        if !open && !close && !lifecycle && !handover && !resume && !save && !diag_ask {
             return None;
         }
         let refuse = |why: &str| {
@@ -212,6 +218,7 @@ impl SessionHook {
             open,
             close,
             lifecycle,
+            handover,
             reactivate,
             resume,
             save,
@@ -255,6 +262,9 @@ impl SessionHook {
         if self.reactivate {
             v.push(REACTIVATE_PATH);
         }
+        if self.handover {
+            v.extend([HANDOVER_PATH, COMPACT_PATH]);
+        }
         v
     }
 
@@ -263,6 +273,7 @@ impl SessionHook {
             Kind::Stop => self.close,
             Kind::Retire | Kind::Close => self.lifecycle,
             Kind::Reactivate => self.reactivate,
+            Kind::Handover | Kind::Compact => self.handover,
             _ => self.open,
         }
     }
