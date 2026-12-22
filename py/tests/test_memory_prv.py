@@ -24,6 +24,7 @@ class Env(unittest.TestCase):
         self.proj_root = os.path.join(self.home, ".claude", "projects")
         self.created = []
         self.existing = set()
+        self.vis = {}                    # tür -> görünürlük; None = okunamaz
         p = mock.patch.object(mb, "_run", self.fake_run)
         p.start(); self.addCleanup(p.stop)
         p = mock.patch.object(mb, "CREATED_LOG", os.path.join(self.t, "created.log"))
@@ -38,10 +39,11 @@ class Env(unittest.TestCase):
         return d
 
     def fake_run(self, argv, cwd=None, timeout=60):
-        if argv[0] == "gh" and argv[1:3] == ["repo", "view"]:
-            return (0, "{}") if argv[3] in self.existing else (1, "")
-        if argv[0] == "glab" and argv[1:3] == ["repo", "view"]:
-            return (0, "{}") if argv[3] in self.existing else (1, "")
+        if argv[0] in ("gh", "glab") and argv[1:3] == ["repo", "view"]:
+            kind = "github" if argv[0] == "gh" else "gitlab"
+            known = argv[3] in self.existing or os.path.isdir(os.path.join(self.remotes, kind, argv[3].split("/")[-1] + ".git"))
+            vis = self.vis.get(kind, "PRIVATE" if kind == "github" else "private")
+            return (0, json.dumps({"name": "x", **({"visibility": vis} if vis else {})})) if known else (1, "")
         if argv[0] in ("gh", "glab") and argv[1] == "api":
             return 0, "mfyuce"
         if argv[0] in ("gh", "glab") and argv[1:3] == ["repo", "create"]:
@@ -55,7 +57,11 @@ class Env(unittest.TestCase):
         try:
             p = subprocess.run(argv, cwd=cwd, capture_output=True, text=True, timeout=timeout,
                                env={**os.environ, "GIT_AUTHOR_NAME": "t", "GIT_AUTHOR_EMAIL": "t@t", "GIT_COMMITTER_NAME": "t", "GIT_COMMITTER_EMAIL": "t@t"})
-            return p.returncode, p.stdout or ""
+            out = p.stdout or ""
+            if "get-url" in argv:
+                for kind, host in (("github", "github.com"), ("gitlab", "gitlab.com")):
+                    out = out.replace("file://" + os.path.join(self.remotes, kind) + "/", f"git@{host}:mfyuce/")
+            return p.returncode, out
         except (OSError, subprocess.SubprocessError):
             return 127, ""
 
@@ -142,7 +148,8 @@ class Visibility(Env):
         base = self.fake_run
 
         def run(argv, cwd=None, timeout=60):
-            if argv[0] == "gh" and argv[1:3] == ["repo", "view"] and "--json" in argv and "visibility" in argv:
+            if argv[0] == "gh" and argv[1:3] == ["repo", "view"] and "--json" in argv and "visibility" in argv \
+                    and not argv[3].endswith("-prv"):
                 return (0, json.dumps({"visibility": vis})) if vis else (1, "")
             return base(argv, cwd, timeout)
         return mock.patch.object(mb, "_run", run)
@@ -241,6 +248,26 @@ class Apply(Env):
         files = git("--git-dir", os.path.join(self.remotes, "github", "delta-prv.git"), "ls-tree", "-r", "--name-only", "main").split()
         self.assertIn("keep.txt", files)                      # eski geçmiş korundu
         self.assertIn("memory/a.md", files)
+
+    def test_existing_prv_not_private_is_never_pushed(self):
+        cwd, _ = self.project("acik")
+        for kind in ("github", "gitlab"):
+            self.bare(kind, "acik-prv")
+        self.existing = {"mfyuce/acik-prv"}
+        head = lambda kind: subprocess.run(["git", "--git-dir", os.path.join(self.remotes, kind, "acik-prv.git"), "rev-parse", "-q", "--verify",
+                                            "main"], capture_output=True, text=True).stdout.strip()
+        for vis in ({"github": "PUBLIC", "gitlab": "public"}, {"github": "INTERNAL", "gitlab": "internal"}, {"github": None, "gitlab": None}):
+            self.vis = vis                                    # ilk tur yeni gitdir, sonrakiler var olan gitdir
+            ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+            self.assertEqual(failed, 1, ents[0])
+            self.assertIn("private doğrulanamadı", ents[0]["result"])
+            self.assertEqual((head("github"), head("gitlab")), ("", ""))
+        self.vis = {"github": "PUBLIC"}                       # yalnız biri private: ona gider, sonuç yine HATA
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        self.assertEqual((failed, head("github"), bool(head("gitlab"))), (1, "", True))
+        self.vis = {}
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        self.assertEqual((failed, bool(head("github"))), (0, True), ents[0])
 
     def test_company_repo_untrack_not_pushed(self):
         corp = os.path.join(self.t, "corp_remote.git")
