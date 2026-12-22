@@ -22,13 +22,15 @@ class TunnelLogRedactionTest(unittest.TestCase):
         self.assertEqual(len(lines), 2, lines)
         with tempfile.TemporaryDirectory() as d:
             log = os.path.join(d, "t.log")
-            body = "\n".join(lines) + "\necho 'ERR dest=https://x.trycloudflare.com/api/status?token=SECRET123&a=1'\necho 'ok line'\n"
+            body = "\n".join(lines) + "\necho 'ERR dest=https://x.trycloudflare.com/api/status?token=SECRET123&a=1'\necho '[run-tunnel] bildirim gonderildi (ntfy.sh/gizlikonu123)'\necho 'ok line'\n"
             subprocess.run(["bash", "-c", body], stdout=open(log, "a"), stderr=subprocess.STDOUT, check=True)
             import time
             time.sleep(0.3)  # sed alt süreci son satırı yazsın
             out = open(log).read()
         self.assertNotIn("SECRET123", out)
         self.assertIn("token=REDACTED&a=1", out)
+        self.assertNotIn("gizlikonu123", out)      # ntfy konusu bildirim kanalının tek gizlisi: günlüğe düşmez (S10)
+        self.assertIn("ntfy.sh/REDACTED", out)
         self.assertIn("ok line", out)
 
 

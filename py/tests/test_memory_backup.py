@@ -140,6 +140,27 @@ class Tests(Base):
         self.assertTrue(any(c[:2] == ["git", "push"] for c in f.calls))
         self.assertTrue(any(c[:2] == ["git", "ls-remote"] for c in f.calls))
 
+    def test_commit_failure_rolls_back_copies_so_next_run_retries(self):
+        self.proj(files={"MEMORY.md": "a"})
+
+        class FailCommit(Fake):
+            def __call__(self, argv, cwd=None, timeout=60):
+                if argv[:2] == ["git", "commit"]:
+                    self.calls.append(list(argv))
+                    return 1, ""
+                if argv[:2] == ["git", "checkout"]:      # takipsiz yol: gerçek git de rc!=0 verir
+                    self.calls.append(list(argv))
+                    return 1, ""
+                return super().__call__(argv, cwd, timeout)
+
+        ents, failed = self.run_bk(FailCommit(self.repo, self.GH, vis={"me/wifi": "private"}), apply=True)
+        self.assertEqual(failed, 1)
+        self.assertFalse(os.path.exists(os.path.join(self.repo, "memory", "MEMORY.md")))   # geri alındı
+        f2 = Fake(self.repo, self.GH, vis={"me/wifi": "private"})
+        ents, failed = self.run_bk(f2, apply=True)                                          # sonraki koşu yeniden dener
+        self.assertEqual(failed, 0, ents)
+        self.assertTrue(any(c[:2] == ["git", "commit"] for c in f2.calls))
+
     def test_only_unchanged_files_and_second_run_noop(self):
         self.proj(files={"MEMORY.md": "a"})
         f = Fake(self.repo, self.GH, vis={"me/wifi": "private"})

@@ -175,7 +175,8 @@ def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     try:
         proc = psutil.Process(pid)
         parent = proc.parent()
-        if parent and parent.name() == "bash":
+        # Yalnız spawn.py'nin `bash -c "...; exec bash"` sarmalayıcısı: elle açılmış etkileşimli bash'e (adopt) dokunulmaz.
+        if parent and parent.name() == "bash" and "-c" in parent.cmdline()[1:3]:
             parent_pid = parent.pid
             parent_create_time = parent.create_time()
     except (psutil.NoSuchProcess, psutil.AccessDenied):
