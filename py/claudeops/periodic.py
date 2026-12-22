@@ -30,7 +30,7 @@ import threading
 import time
 from typing import Any, Callable, Dict, List, Optional, Tuple
 
-from .atomic_json import atomic_write_json
+from .atomic_json import atomic_write_json, atomic_write_text
 from . import metrics_push as _metrics_push
 from .diaglog import diag_log
 from .paths import CLAUDEOPS_DIR, REPO_DIR
@@ -326,7 +326,8 @@ def _split_manifest(entry: Dict[str, Any]) -> Dict[str, Any]:
     if "manifest" not in entry:
         return entry
     try:
-        atomic_write_json(MANIFEST_JSON, entry["manifest"], mode=0o600)
+        # ASCII kaçışlı: UTF-8 olmayan kaynak adı (vekil karakter) yazımı düşürmesin, okununca aynı ad geri gelsin
+        atomic_write_text(MANIFEST_JSON, json.dumps(entry["manifest"], indent=2), mode=0o600)
     except OSError as e:
         diag_log(f"periodic manifest yazılamadı, durumda kalıyor: {e}")
         return entry
@@ -475,10 +476,11 @@ def _gh_cred(url: str) -> Tuple[str, ...]:
 
 
 def _git(repo: str, *args: str, timeout: int = 300, env: Optional[Dict[str, str]] = None) -> Tuple[int, str]:
-    """Tek git çıkış kapısı (testlerde yamalanır)."""
+    """Tek git çıkış kapısı (testlerde yamalanır). UTF-8 olmayan dosya adı vekil karakterle gelir, git'e aynı baytla döner."""
     env = dict(env if env is not None else os.environ, GIT_TERMINAL_PROMPT="0")    # parola/hostkey sorusunda askıda kalma yok
     try:
-        p = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, timeout=timeout, env=env)
+        p = subprocess.run(["git", "-C", repo, *args], capture_output=True, text=True, encoding="utf-8",
+                           errors="surrogateescape", timeout=timeout, env=env)
         return p.returncode, (p.stdout or "") + (p.stderr or "")
     except (OSError, subprocess.SubprocessError) as e:
         return 127, str(e)
@@ -660,7 +662,7 @@ def _brain_sources(home: str, mir: str) -> List[Tuple[str, ...]]:
 
 
 def _safe_rel(rel: str) -> str:
-    """Ham kaynak yolu -> git'in kabul edeceği yol: `.git`/`.gitmodules` bileşeni yeniden adlandırılır, UTF-8 dışı bayt kaçışlanır."""
+    """Kaynak yolu -> git'in kabul edeceği yol: `.git`/`.gitmodules` bileşeni yeniden adlandırılır, UTF-8 dışı bayt kaçışlanır."""
     parts = rel.encode("utf-8", "backslashreplace").decode("utf-8").split(os.sep)
     return os.sep.join("_" + p if p.lower() in (".git", ".gitmodules") else p for p in parts)
 
@@ -722,7 +724,7 @@ def plan_chat_backup(cfg: Dict[str, Any], manifest: Dict[str, str]) -> Dict[str,
                 continue
             sig, mt = stamp
             rel = os.path.relpath(f, src) if os.path.isdir(src) else os.path.basename(f)
-            dest = os.path.join(prefix, _safe_rel(rel) if kind == "raw" else rel)
+            dest = _safe_rel(os.path.join(prefix, rel))
             cur = best.get(dest)
             if cur is not None and (cur["mt"], cur["size"]) >= (mt, stt.st_size):
                 continue
@@ -730,7 +732,13 @@ def plan_chat_backup(cfg: Dict[str, Any], manifest: Dict[str, str]) -> Dict[str,
                           "size": stt.st_size, "kind": kind,
                           "group": _group_of(prefix),
                           "day": _day_of(mt)}
+    mirror = os.path.join(CLAUDEOPS_DIR, "backups", "chat-mirror") + os.sep
+
     def _regress(e: Dict[str, Any]) -> bool:
+        # Daha önce yedeklenen CANLI dosyanın mtime'ı geri gitmiş olabilir (`cp -p`, `rsync -t`, saat kayması): imza farkı yeter.
+        # Hiç yedeklenmemiş kaynak (aynı hedefe düşen eski kopya) ve ayna, repodaki yeni sürümü ezmesin.
+        if e["src"] in manifest and not e["src"].startswith(mirror):
+            return False
         try:
             return int(e["mt"]) < int(manifest.get(_DEST_PFX + e["dest"], "0"))
         except ValueError:
@@ -787,7 +795,8 @@ def _write_changed(plan: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[str]
     chunk = CHUNK_MB * 1024 * 1024
     written: List[str] = []
     sigs: Dict[str, str] = {}
-    stats: Dict[str, Any] = {"redacted": 0, "skipped_big": [], "unchanged": 0, "days": {}, "skipped_group": {}, "db": [], "write_err": []}
+    stats: Dict[str, Any] = {"redacted": 0, "skipped_big": [], "unchanged": 0, "days": {}, "skipped_group": {}, "db": [], "write_err": [],
+                             "read_err": []}
     for ent in plan["changed"]:
         group = ent.get("group", "claude")
         repo = _group_repo(cfg, group)
@@ -797,7 +806,10 @@ def _write_changed(plan: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[str]
         try:
             with open(ent["src"], "rb") as f:
                 raw = f.read()
-        except OSError:
+        except FileNotFoundError:         # taramadan sonra silinmiş
+            continue
+        except OSError as e:
+            stats["read_err"].append(f"{ent['src']}: {type(e).__name__}")
             continue
         if _is_db(ent["src"], raw[:16]):
             stats["db"].append(ent)       # sig burada KAYDEDİLMEZ: yalnız yükleme başarılıysa (yoksa sonraki koşuda yeniden)
@@ -1076,6 +1088,8 @@ def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> 
         wcfg["repo_dir"] = ""             # doğrulanmamış (public olabilir) repo_dir'e ASLA yazma
     written, sigs, stats = _write_changed(plan, wcfg)
     res.update(applied=True, written=len(written), redacted=stats["redacted"], skipped_big=stats["skipped_big"], missing=missing)
+    if stats["read_err"]:
+        warns.append(f"{len(stats['read_err'])} kaynak dosya okunamadı, YEDEKLENMEDİ: {stats['read_err'][0][-100:]}")
     if stats["write_err"]:
         warns.append(f"{len(stats['write_err'])} dosya yazılamadı: {stats['write_err'][0]}"[:160])
     if stats["db"]:                      # repoya girmeyen veritabanları ve büyük ham ikililer: ham yedek
@@ -1491,6 +1505,11 @@ def _acquire_proc_lock(light: bool = False) -> Optional[int]:
         return None
 
 
+def _printable(v: Any) -> str:
+    """UTF-8'e yazılabilir metin: çözülemeyen dosya adı baytı (vekil karakter) kaçışlanır; durum/bildirim yazımı düşmesin."""
+    return str(v).encode("utf-8", "backslashreplace").decode("utf-8")
+
+
 def _save_job_state(name: str, entry: Dict[str, Any]) -> None:
     """Yalnız bu işin girdisini taze durum dosyasına işler (hafif+ağır işler eşzamanlı: bayat bütün-dosya yazımı diğerini ezmesin)."""
     with _STATE_LOCK:                                    # thread kilidi; süreçler arası için ayrıca flock (servis + CLI)
@@ -1540,6 +1559,10 @@ def run_job(name: str, apply: bool = True) -> Dict[str, Any]:
                 res = runner(cfg, apply, state)
         except Exception as e:  # noqa: BLE001 — servis thread'i hiçbir hatada ölmemeli
             res = {"ok": False, "msg": f"istisna: {type(e).__name__}: {e}"}
+        if res.get("msg"):
+            res["msg"] = _printable(res["msg"])
+        if res.get("warnings"):
+            res["warnings"] = [_printable(w) for w in res["warnings"]]
         if apply:
             st = state.setdefault(name, {})
             st["last_end"] = time.time()
