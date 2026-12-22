@@ -190,6 +190,42 @@ mod tests {
         assert!(sb.env().outer_windows("").is_empty());
     }
 
+    /// 22 Ara: Rust kapatma yolu dış pencereyi HİÇ kapatamıyordu (RealEnv epoch saniye, LibcOs ham starttime tick verdi,
+    /// `kill_if_same` `==` ile karşılaştırınca hiç tutmadı). Sahte Env birim hatasını gizlerdi: GERÇEK RealEnv + LibcOs.
+    #[test]
+    fn real_kill_path_closes_the_outer_window() {
+        use crate::kill::{kill_session_and_parent, LibcOs};
+        let sb = Sandbox::new("closewin");
+        sb.new_session("win");
+        let out = sb.cli(&["list-panes", "-t", "=win", "-F", "#{pane_pid}"]);
+        let pane: u32 = String::from_utf8_lossy(&out.stdout).trim().parse().unwrap();
+        let mut window = Command::new("bash")
+            .args(["-c", "sleep 60; true # attach-session -t =win:;"])
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn()
+            .unwrap();
+        std::thread::sleep(Duration::from_millis(300));
+        let env = sb.env();
+        assert!(env.outer_windows("win").iter().any(|(p, _)| *p == window.id()));
+        kill_session_and_parent(&LibcOs, &env, pane, 3.0, "win");
+        let t0 = Instant::now();
+        let mut gone = false;
+        while t0.elapsed() < Duration::from_secs(5) {
+            if window.try_wait().unwrap().is_some() {
+                gone = true;
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(50));
+        }
+        if !gone {
+            let _ = window.kill();
+        }
+        let _ = window.wait();
+        assert!(gone, "dış pencere (bash) kapatılmadı");
+    }
+
     #[test]
     fn bg_pid_none_without_config_or_unknown_pid() {
         let sb = Sandbox::new("bg");
