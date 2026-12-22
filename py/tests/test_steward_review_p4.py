@@ -348,5 +348,48 @@ class LongAnswerTest(_Tmp):
         self.assertNotIn("tamamı", sw.todo_insert_answer("", "q1", "kısa", "d"))
 
 
+class ScanMarkersTest(unittest.TestCase):
+    """P4-07: seçenekler, kod çiti ve satırda birden çok işaret."""
+
+    def asks(self, text):
+        return sw.scan_markers(text)["asks"]
+
+    def test_choices_after_a_blank_line_or_a_question_mark(self):
+        for text, want in (
+                ("STEWARD-ASK: Hangisini seçelim:\n\n- (a) sil\n- (b) arşivle\n\nSTEWARD-NEXT: yok", "Hangisini seçelim: (a) sil (b) arşivle"),
+                ("STEWARD-ASK: Hangisi olsun?\n(a) sil\n(b) arşivle", "Hangisi olsun? (a) sil (b) arşivle"),
+                ("STEWARD-ASK: Hangisi olsun?\n\n1. sil\n\n2. arşivle\n\nBu kadar.", "Hangisi olsun? 1. sil 2. arşivle"),
+                ("STEWARD-ASK: Seçenekler:\n\n- sil\n- arşivle", "Seçenekler: sil arşivle"),
+                ("STEWARD-ASK: Hangisi?\n- **(a)** sil\n- **b)** arşivle", "Hangisi? (a)** sil b)** arşivle")):
+            with self.subTest(text):
+                self.assertEqual(self.asks(text), [want])
+
+    def test_following_prose_is_not_swallowed(self):
+        for text in ("STEWARD-ASK: Hangisi olsun?\n- TODO güncellendi\nTestler geçti.", "STEWARD-ASK: Hangisi olsun?\nTestler geçti (a) ve (b).",
+                     "STEWARD-ASK: Hangisi olsun?\n\nTestler geçti.\n(a) x", "STEWARD-ASK: Hangisi olsun?\n---\n(a) x"):
+            with self.subTest(text):
+                self.assertEqual(self.asks(text), ["Hangisi olsun?"])
+        self.assertEqual(self.asks("STEWARD-ASK: Şunu soruyorum:\n\nTestler geçti."), ["Şunu soruyorum:"])
+
+    def test_detail_still_ends_at_a_blank_line(self):
+        m = sw.scan_markers("STEWARD-ASK: x?\nSTEWARD-DETAIL: Durum\n- (a) sil\n\n- (b) y")
+        self.assertEqual((m["asks"], m["details"]), (["x?"], ["Durum\n- (a) sil"]))
+
+    def test_fences(self):
+        for text in ("```tek satır```\nSTEWARD-ASK: x?", "````md\n```\nSTEWARD-ASK: örnek?\n```\n````\nSTEWARD-ASK: x?",
+                     "```bash\nSTEWARD-ASK: örnek?\n```\nSTEWARD-ASK: x?", "```\n```bash\nSTEWARD-ASK: örnek?\n```\nSTEWARD-ASK: x?"):
+            with self.subTest(text):
+                self.assertEqual(self.asks(text), ["x?"])
+        self.assertTrue(sw.scan_markers("```a```\nSTEWARD-DONE")["done"])
+        self.assertEqual(self.asks("```STEWARD-ASK: örnek?```"), [])
+
+    def test_leftmost_marker_wins(self):
+        m = sw.scan_markers("STEWARD-ASK: size mi, yoksa STEWARD-ROUTINE: ile beyne mi sorayım?")
+        self.assertEqual((m["asks"], m["routines"]), (["size mi, yoksa STEWARD-ROUTINE: ile beyne mi sorayım?"], []))
+        m = sw.scan_markers("STEWARD-ROUTINE: sahibe STEWARD-ASK: ile mi sorayım?")
+        self.assertEqual((m["asks"], len(m["routines"])), ([], 1))
+        self.assertEqual(self.asks("STEWARD-NEXT: yok. STEWARD-ASK: hangisi?"), ["hangisi?"])
+
+
 if __name__ == "__main__":
     unittest.main()
