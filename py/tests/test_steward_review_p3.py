@@ -634,5 +634,28 @@ class TransferTest(_Destructive):
             "owned": {"kalan": "kalan"}, "ho_pending": {"kalan": 6.0}, "ho_close": {}})
 
 
+class QuestionKeyTest(_Local):
+    """P3-13: soru cevaplama anahtarı beynin yanıtlarına girmez."""
+
+    def setUp(self):
+        super().setUp()
+        with open(ws.TUNNEL_URL_FILE, "w", encoding="utf-8") as f:
+            f.write("https://tun.example.com")
+
+    def test_ask_and_answer_replies_have_no_key(self):
+        q = sw.add_question("ncs", "A mi B mi?", source="ncs")
+        sent = []
+        with mock.patch.object(mcp_steward, "_api", lambda port, m, path, body: sent.append(body) or ws.http_post(path, body)):
+            for text in ("A mi B mi?", "yeni soru?"):
+                r = mcp_steward._ask(1, {"project": "ncs", "question": text})
+                self.assertTrue(r["ok"], r)
+                self.assertNotIn("link", r)
+        self.assertIn("/q/", ws.http_ask({"project": "ncs", "text": "A mi B mi?"})["link"])      # insan çağrısı aynen
+        r = ws.http_answer({"id": q.id, "answer": "A"})
+        self.assertNotIn("key", r["question"])
+        rq = sw.add_question("ncs", "sira?", source="ncs", routine=True)
+        self.assertNotIn(rq.key, json.dumps(ws.http_answer({"id": rq.id, "answer": "once a", "actor": "brain"})))
+
+
 if __name__ == "__main__":
     unittest.main()

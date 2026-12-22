@@ -128,7 +128,7 @@ def _ask(port: int, args: dict) -> dict:
         return {"ok": False, "error": "question is required"}
     return _api(port, "POST", "/api/steward/ask",
                           {"project": args.get("project") or "", "text": args["question"],
-                           "options": args.get("options") or [],
+                           "options": args.get("options") or [], "actor": "brain",      # yanıtta cevap bağlantısı (anahtar) olmaz
                            "source": os.environ.get("COPS_NAME") or "brain"})
 
 
