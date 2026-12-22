@@ -11,7 +11,7 @@ from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from steward_testlib import _Tmp  # noqa: E402
-from claudeops import steward as sw, steward_advance as sa, steward_nowork as snw, steward_quota as sq  # noqa: E402
+from claudeops import steward as sw, steward_advance as sa, steward_jobs as sj, steward_nowork as snw, steward_quota as sq  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
 
@@ -280,6 +280,39 @@ class TodoChangeWaitsTest(unittest.TestCase):
         self.assertEqual(len(self._tick(st, "s2", NOW + 60)[0]), 1)
         _, st = self._tick(st, "s1", NOW + 60)                       # değişiklik geri alındı: tetik de biter
         self.assertEqual(self._tick(st, "s1", NOW + 90)[0], [])
+
+
+class PollLimitTest(_Tmp):
+    """P5-12: servisi olmayan 20 açık iş, çalışan servisin yoklamasını durdurmaz; sınır denenen işleri sayar."""
+
+    def setUp(self):
+        super().setUp()
+        self.addCleanup(sj.reset_backoff)
+        token = os.path.join(self.dir.name, "t")
+        with open(token, "w") as f:
+            f.write("x")
+        os.chmod(token, 0o600)
+        for name, port in (("varaka", 9), ("bozuk", 10)):
+            sj.add_service(name, f"http://127.0.0.1:{port}", token)
+
+    def _poll(self, *services):
+        sj._save_jobs([sj.new_record(s, i, "p", "noop", "queued", f"k{i}") for i, s in enumerate(services)], sw.paths_for("default"))
+        seen = []
+
+        def fetch(svc, path):
+            seen.append(path)
+            if svc["url"].endswith(":10"):
+                raise RuntimeError("beklenmeyen")
+            return 200, {"requester": "p", "state": "running"}
+        return sj.poll_jobs("default", force=True, fetch=fetch), len(seen)
+
+    def test_dead_service_does_not_use_up_the_limit(self):
+        n = sj.POLL_MAX_PER_RUN
+        for dead, errors in (("silinmis", 0), ("bozuk", 1)):
+            res, seen = self._poll(*[dead] * n, "varaka")
+            self.assertEqual((res["polled"], res["errors"], res["skipped"], seen), (1, errors, n - errors, 1 + errors), dead)
+        res, seen = self._poll(*["varaka"] * (n + 5))
+        self.assertEqual((res["polled"], seen), (n, n))
 
 
 if __name__ == "__main__":
