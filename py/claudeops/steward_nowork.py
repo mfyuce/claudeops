@@ -239,7 +239,8 @@ def plan_no_work_reopen(projects: Dict[str, Any], state: Dict[str, Any], now: fl
                 cur = str(todo_sha(name) or "")
             except Exception:
                 cur = ""
-            if cur and rec.get("sha") and cur != rec.get("sha"):
+            # sha "" = kapanırken TODO.md yoktu/okunamadı: sonradan gelen içerik de değişimdir (P5-13); alan hiç yoksa bilinmiyor
+            if cur and rec.get("sha") is not None and cur != rec.get("sha"):
                 trig = "todo_changed"
         if trig:
             out.append(sw.Action("no_work_reopen", name, f"iş yok durdurması kalktı: {trig}", {"project": name, "trigger": trig, "question_id": qid}))

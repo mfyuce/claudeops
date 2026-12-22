@@ -315,5 +315,16 @@ class PollLimitTest(_Tmp):
         self.assertEqual((res["polled"], seen), (n, n))
 
 
+class ReopenWithoutTodoTest(unittest.TestCase):
+    """P5-13: kapanırken TODO.md'si olmayan proje, dosya sonradan yazılınca yeniden açılır."""
+
+    def test_new_todo_reopens(self):
+        projects = {"p": sw.Project(name="p", phase="paused")}
+        for rec, sha, want in (({"at": 1.0, "sha": ""}, "yeni", ["todo_changed"]), ({"at": 1.0, "sha": ""}, "", []), ({"at": 1.0}, "yeni", []),
+                               ({"at": 1.0, "sha": "a"}, "a", [])):
+            acts = snw.plan_no_work_reopen(projects, {"no_work_paused": {"p": rec}}, NOW, {}, lambda _n: sha)
+            self.assertEqual([a.payload["trigger"] for a in acts], want, (rec, sha))
+
+
 if __name__ == "__main__":
     unittest.main()
