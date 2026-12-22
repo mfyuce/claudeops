@@ -117,10 +117,12 @@ impl HandoverIo for RealHandoverIo<'_> {
         self.diag.log(event, &fields);
     }
     fn session_facts(&self, p: &Proc) -> SessionFacts {
+        // Python `procs[0].sid/.model`: hedefin KENDİ tarama kaydı (`Proc`); ikinci taramada pid yarışla kaybolursa `sid=None`
+        // `jsonl_path_for`ı cwd'nin EN YENİ transkriptine düşürürdü. Yalnız effort ikinci taramadan (aynı pid) gelir.
         let s = self.sessions.iter().find(|s| s.pid == p.pid);
         SessionFacts {
-            sid: s.and_then(|s| s.sid.clone()),
-            model: s.and_then(|s| s.model.clone()),
+            sid: Some(p.sid.clone()).filter(|v| !v.is_empty()),
+            model: Some(p.model.clone()).filter(|v| !v.is_empty()),
             effort: s.and_then(|s| s.effort.clone()),
         }
     }

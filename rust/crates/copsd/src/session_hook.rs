@@ -357,6 +357,12 @@ impl RouteHook for SessionHook {
         true
     }
 
+    /// `/api/compact` 180 sn'ye kadar bekler, retire/close 60 sn kilit + süreç başına 10 sn öldürme (varsayılan 60 sn 503 verip
+    /// işi arkada sürdürür, istemci yeniden deneyince ikinci kez uygulanır). Python `ACTION_TIMEOUT_SECONDS` (200) ile aynı.
+    fn timeout(&self) -> Duration {
+        Duration::from_secs(200)
+    }
+
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async move {
             let kind = Kind::of(&req.view.path)?;
@@ -372,10 +378,15 @@ impl RouteHook for SessionHook {
                 return None;
             }
             let inner = self.inner.clone();
-            let (status, body) = tokio::task::spawn_blocking(move || inner.run(kind, &parsed))
-                .await
-                .ok()??;
-            if body.get("ok").is_some_and(Json::truthy) {
+            // Panik = 500 (yan etki yapılmış olabilir: Python'a DÜŞÜLMEZ, yoksa devir/öldürme ikinci kez uygulanır);
+            // `None` yalnız `run`ın "hiç yan etki yok, Python yapsın" kararından gelir.
+            let (status, body) = match tokio::task::spawn_blocking(move || inner.run(kind, &parsed)).await {
+                Ok(r) => r?,
+                Err(_) => return Some(RouteResponse::error(500, "internal")),
+            };
+            // `/api/live-model|live-effort` durum yazmaz (Python `_json`, `_json_notify` değil): yayını uyandırma.
+            let reads_only = matches!(kind, Kind::LiveModel | Kind::LiveEffort);
+            if !reads_only && body.get("ok").is_some_and(Json::truthy) {
                 self.inner.wake.wake();
             }
             Some(json_reply(status, &body))
