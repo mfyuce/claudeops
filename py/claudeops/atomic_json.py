@@ -55,10 +55,10 @@ def _fsync_dir(path: str) -> None:
         os.close(dfd)
 
 
-def _open_tmp(tmp: str, mode: Optional[int]):
+def _open_tmp(tmp: str, mode: Optional[int], errors: Optional[str] = None):
     fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o666 if mode is None else mode)   # None: umask uygular
     try:
-        f = os.fdopen(fd, "w", encoding="utf-8")
+        f = os.fdopen(fd, "w", encoding="utf-8", errors=errors)
     except BaseException:
         os.close(fd)            # fdopen düşerse tanıtıcı sızmasın
         raise
@@ -98,9 +98,10 @@ def atomic_write_json(path: str, obj: Any, *, mode: Optional[int] = None) -> Non
         raise
 
 
-def atomic_write_text(path: str, text: str, *, mode: Optional[int] = None) -> None:
+def atomic_write_text(path: str, text: str, *, mode: Optional[int] = None, errors: Optional[str] = None) -> None:
     """`atomic_write_json`'un düz-metin karşılığı: pid+thread'e özel tmp (sabit `<path>.tmp` yarışı yok), O_EXCL|O_NOFOLLOW,
-    `fsync`, `os.replace`. Yazım düşerse tmp silinir. `mode=None` → umask varsayılanı."""
+    `fsync`, `os.replace`. Yazım düşerse tmp silinir. `mode=None` → umask varsayılanı. `errors="surrogateescape"`: aynı
+    kipte okunmuş metnin UTF-8 olmayan baytları olduğu gibi geri yazılır."""
     d = os.path.dirname(path)
     if d:
         os.makedirs(d, exist_ok=True)
@@ -109,7 +110,7 @@ def atomic_write_text(path: str, text: str, *, mode: Optional[int] = None) -> No
     try:
         with contextlib.suppress(OSError):
             os.remove(tmp)
-        with _open_tmp(tmp, mode) as f:
+        with _open_tmp(tmp, mode, errors) as f:
             f.write(text)
             f.flush()
             os.fsync(f.fileno())

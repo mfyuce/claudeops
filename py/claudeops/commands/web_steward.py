@@ -4641,6 +4641,30 @@ def _doc_path(cwd: str, fname: str) -> str:
     return ""
 
 
+def _doc_write_path(cwd: str, fname: str) -> str:
+    """`fname`nin YAZILACAK gerçek yolu: symlink (worktree belge bağı) çözülür ki atomik yazım bağı kopyayla değiştirmesin.
+    Dosya hiçbir yerde yoksa klasördeki yeni yol; var ama proje kökü dışına çıkıyorsa (ya da kırık bağ) "" = yazma."""
+    real = _doc_path(cwd, fname)
+    if real:
+        return real
+    path = os.path.join(cwd, fname)
+    return "" if os.path.lexists(path) else path
+
+
+def _read_doc(path: str) -> str:
+    """TAMAMI geri yazılacak belgenin metni (yoksa ""): UTF-8 olmayan baytlar `_write_doc`ta aynen geri yazılır."""
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def _write_doc(path: str, text: str) -> None:
+    from ..atomic_json import atomic_write_text
+    atomic_write_text(path, text, errors="surrogateescape")
+
+
 _TODO_DONE_RE = re.compile(r"YAPILDI|ÇÖZÜLDÜ|KAPANDI|TAMAM|✅|\bDONE\b", re.I)
 
 
@@ -6766,16 +6790,11 @@ def _idea_appended(text: str, idea: "sw.Idea", stamp: str) -> Optional[str]:
 
 def _append_idea_item(path: str, idea: "sw.Idea", stamp: str) -> bool:
     """Fikri `path`in sonuna `- [ ]` maddesi olarak ekler (aynı fikir kimliği varsa dokunmaz). True = yazıldı."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-    except FileNotFoundError:
-        text = ""
+    text = _read_doc(path)
     new = _idea_appended(text, idea, stamp)
     if new is None:
         return False
-    from ..atomic_json import atomic_write_text
-    atomic_write_text(path, new)        # pid+thread'e özel tmp (yalnız pid aynı süreçteki thread'leri çakıştırırdı)
+    _write_doc(path, new)
     return True
 
 
@@ -6872,9 +6891,13 @@ def http_idea_export(data: Dict[str, Any], sid: str = "default") -> Dict[str, An
         if not cwd or not os.path.isdir(cwd):
             skipped.append(n)
             continue
+        path = _doc_write_path(cwd, fname)
+        if not path:
+            skipped.append(n)
+            continue
         try:
-            (written if _append_idea_item(os.path.join(cwd, fname), idea, stamp) else present).append(n)
-        except OSError as e:
+            (written if _append_idea_item(path, idea, stamp) else present).append(n)
+        except (OSError, UnicodeError) as e:
             diag_log("steward_idea_export_failed", project=n, error=repr(e))
             skipped.append(n)
     if would and not written and not present:     # observe + beyin: hiçbir şey yazılmadı, fikir `exported` OLMAZ
