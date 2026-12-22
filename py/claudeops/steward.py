@@ -4511,8 +4511,7 @@ def directive_defer_reason(busy: Optional[bool], last_directive_at: float, now: 
 # Sahip 28 Kas 2026 19:2x (KALICI, "artık varsayılan sonnet medium"): aynı gün 00:3x'teki Opus kararı (1c33cb3b) geri alındı;
 # Opus yeniden ana oturum için ÜST sayılır (upper_main hatırlatması + generic onay kapısı).
 
-# Sürüm sabitleme YOK (sahip 22 Ara 2026: "her zaman son Sonnet"): takma ad; claude CLI `--model sonnet` / `/model sonnet` en yeniyi çözer.
-GENERIC_MODEL = "sonnet"
+GENERIC_MODEL = "claude-sonnet-5-5"
 GENERIC_EFFORT = "medium"
 UPPER_MODEL_RE = re.compile(r"opus|fable", re.I)
 UPPER_EFFORTS = frozenset({"high", "xhigh", "max"})
