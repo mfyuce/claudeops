@@ -1,0 +1,72 @@
+//! B1 dilim 70: `live_wire` bağı. Yalıtılmış ortam (geçici HOME/durum dizini, özel tmux soketi; canlı filo/değnekçi/gerçek claude
+//! YOK). `RealEffects::session_kind` bağsızken `unbound` döner; `LiveWire::wire` sonrası oturum kapıları bağlıdır: var olmayan
+//! oturum için `stop` eylemi `unbound` DEĞİL, hiçbir şey öldürmeden döner.
+use cops_providers::real::Env;
+use cops_steward_core::types::Action;
+use cops_steward_engine::apply::Effects;
+use cops_steward_engine::live_wire::{LiveWire, LiveWireIn};
+use cops_steward_engine::realfx::RealEffects;
+use indexmap::IndexMap;
+use serde_json::Value;
+
+fn fx(dir: &std::path::Path) -> RealEffects {
+    let cfg = cops_steward_core::types::Config::default();
+    let gate = cops_steward_engine::gate::GateOwned {
+        sid: "default".into(),
+        role: cfg.role.clone(),
+        cfg,
+        world: Default::default(),
+        known_hosts: Default::default(),
+        fresh_auto: Default::default(),
+        fresh_human: Default::default(),
+        blueprints: Default::default(),
+    };
+    RealEffects::new(dir, "default", "", IndexMap::new(), Box::new(|| 1000.0), Box::new(|_| "ab".into())).with_gate(gate)
+}
+
+fn stop(name: &str) -> Action {
+    Action { kind: "stop".into(), name: name.into(), reason: "test".into(), ..Action::default() }
+}
+
+fn err_of(v: &Value) -> String {
+    v.get("error").and_then(Value::as_str).unwrap_or("").to_string()
+}
+
+#[test]
+fn unwired_is_unbound_wired_is_not() {
+    let d = tempfile::tempdir().unwrap();
+    let (home, state) = (d.path().join("home"), d.path().join("state"));
+    std::fs::create_dir_all(&home).unwrap();
+    std::fs::create_dir_all(&state).unwrap();
+    let sock = format!("lwire{}", std::process::id());
+    let tmux = cops_tmux::Tmux::with_socket(sock).tmpdir(d.path().join("tmux"));
+    std::fs::create_dir_all(d.path().join("tmux")).unwrap();
+
+    let mut bare = fx(&state);
+    assert!(err_of(&bare.session_kind(&stop("yok-oturum"))).starts_with("unbound"));
+
+    let w = LiveWire::build(LiveWireIn {
+        state_dir: state.clone(),
+        home: home.to_string_lossy().into_owned(),
+        repo_dir: d.path().to_string_lossy().into_owned(),
+        env: Env::fixed([("HOME", home.to_str().unwrap()), ("CLAUDEOPS_DIR", state.to_str().unwrap()), ("PATH", "/usr/bin:/bin")]),
+        tmux,
+    })
+    .expect("build");
+    let mut wired = w.wire(fx(&state), "default", "tr");
+    let out = wired.session_kind(&stop("yok-oturum"));
+    assert!(!err_of(&out).starts_with("unbound"), "bagli olmali: {out}");
+}
+
+#[test]
+fn build_refuses_without_home() {
+    let d = tempfile::tempdir().unwrap();
+    let r = LiveWire::build(LiveWireIn {
+        state_dir: d.path().to_path_buf(),
+        home: String::new(),
+        repo_dir: String::new(),
+        env: Env::fixed([("PATH", "/usr/bin")]),
+        tmux: cops_tmux::Tmux::with_socket("x"),
+    });
+    assert!(r.is_err());
+}

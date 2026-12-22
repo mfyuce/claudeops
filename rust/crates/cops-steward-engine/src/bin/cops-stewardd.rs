@@ -82,7 +82,13 @@ struct Args {
     /// C8d: salt okuma HTTP yüzü (yalnız loopback, `--secret-file` ister)
     listen: Option<String>,
     secret_file: Option<PathBuf>,
+    /// B1 (dilim 70): yerel oturum kapılarını (`with_sess`/`with_directive`) `live_wire` ile bağla; `--apply` + `--repo-dir` ister.
+    wire_sess: bool,
+    repo_dir: Option<String>,
 }
+
+/// `--wire-sess` kurucusu (süreç başına bir kez; `effects_for` her turda kimlik başına bunu kullanır).
+static WIRE: std::sync::OnceLock<cops_steward_engine::live_wire::LiveWire> = std::sync::OnceLock::new();
 
 fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     let (
@@ -95,6 +101,7 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         mut own_engine,
     ) = (None, None, None, None, false, false, false);
     let (mut apply, mut listen, mut secret_file) = (false, None, None);
+    let (mut wire_sess, mut repo_dir) = (false, None);
     let mut sids = Vec::new();
     while let Some(a) = it.next() {
         let mut val = || it.next().ok_or_else(|| format!("{a}: value required"));
@@ -113,6 +120,8 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
             "--live-facts" => live_facts = true,
             "--own-engine" => own_engine = true,
             "--apply" => apply = true,
+            "--wire-sess" => wire_sess = true,
+            "--repo-dir" => repo_dir = Some(val()?),
             "--listen" => listen = Some(val()?),
             "--secret-file" => secret_file = Some(PathBuf::from(val()?)),
             "-h" | "--help" => return Err(String::new()),
@@ -121,6 +130,9 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     }
     if apply && !own_engine {
         return Err("--apply needs --own-engine".into());
+    }
+    if wire_sess && (!apply || repo_dir.is_none()) {
+        return Err("--wire-sess needs --apply and --repo-dir".into());
     }
     if listen.is_some() != secret_file.is_some() {
         return Err("--listen and --secret-file go together".into());
@@ -142,6 +154,8 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
         apply,
         listen,
         secret_file,
+        wire_sess,
+        repo_dir,
     })
 }
 
@@ -220,6 +234,10 @@ fn effects_for(
     );
     let fx = match (fx, local) {
         (Some(f), Some(l)) => Some(f.with_local(Box::new(l))),
+        (f, _) => f,
+    };
+    let fx = match (fx, WIRE.get()) {
+        (Some(f), Some(w)) => Some(w.wire(f, sid, &cfg.lang)),
         (f, _) => f,
     };
     // kimlik/uzak kapılar (dilim 26): host tazeliği durum dosyasının `hosts[]`ından (poller/geri çekilme bilgisi yok: yaklaşık)
@@ -548,7 +566,7 @@ fn main() -> ExitCode {
             if !e.is_empty() {
                 eprintln!("cops-stewardd: {e}");
             }
-            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply]] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
+            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply]] [--wire-sess --repo-dir DIR] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
             return ExitCode::from(2);
         }
     };
@@ -564,6 +582,27 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
+    if args.wire_sess {
+        let Some(home) = cops_state::paths::home_env().filter(|h| !h.is_empty()) else {
+            eprintln!("cops-stewardd: --wire-sess needs HOME");
+            return ExitCode::FAILURE;
+        };
+        match cops_steward_engine::live_wire::LiveWire::build(cops_steward_engine::live_wire::LiveWireIn {
+            state_dir: args.state_dir.clone(),
+            home: home.to_string_lossy().into_owned(),
+            repo_dir: args.repo_dir.clone().unwrap_or_default(),
+            env: cops_providers::real::env::Env::process(),
+            tmux: cops_tmux::Tmux::cops(),
+        }) {
+            Ok(w) => {
+                let _ = WIRE.set(w);
+            }
+            Err(e) => {
+                eprintln!("cops-stewardd: --wire-sess: {e}");
+                return ExitCode::FAILURE;
+            }
+        }
+    }
     let live = if args.live_facts {
         let Some(home) = cops_state::paths::home_env().filter(|h| !h.is_empty()) else {
             eprintln!("cops-stewardd: --live-facts needs HOME");
