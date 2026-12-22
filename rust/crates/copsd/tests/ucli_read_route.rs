@@ -414,3 +414,94 @@ async fn approvals_post_answers_in_rust_when_on() {
         "PYTHON"
     );
 }
+
+fn ask_on(w: &World) {
+    std::fs::write(
+        w.ctx.state_dir.join(copsd::ucli_hook::ASK_ACTIVATION_FILE),
+        "on\n",
+    )
+    .unwrap();
+}
+
+#[tokio::test]
+async fn io_ask_is_off_by_default_and_has_its_own_key() {
+    // başka iki anahtar açık, `front_ucli_ask` yok: Python
+    let w = world(true, false, true).await;
+    approvals_on(&w);
+    let a = serve(&w).await;
+    assert_eq!(post(a, "/api/io/ask", "{}", true, "").await.1, "PYTHON");
+    // yalnız ask anahtarı: okuma ve ask/approvals Python'da
+    let w = world(false, false, true).await;
+    ask_on(&w);
+    let a = serve(&w).await;
+    assert_eq!(get(a, "/api/io/providers", true, "").await.1, "PYTHON");
+    assert_eq!(
+        post(a, "/api/ucli/approvals", "{}", true, "").await.1,
+        "PYTHON"
+    );
+    // çok kullanıcı ve `--dist` yok: Python
+    let w = world(false, true, true).await;
+    ask_on(&w);
+    let a = serve(&w).await;
+    assert_eq!(post(a, "/api/io/ask", "{}", true, "").await.1, "PYTHON");
+    let w = world(false, false, false).await;
+    ask_on(&w);
+    let a = serve(&w).await;
+    assert_eq!(post(a, "/api/io/ask", "{}", true, "").await.1, "PYTHON");
+}
+
+#[tokio::test]
+async fn io_ask_validates_in_rust_without_running_anything_and_never_echoes_the_key() {
+    let w = world(false, false, true).await;
+    ask_on(&w);
+    let a = serve(&w).await;
+    // bilinmeyen provider / geçersiz dizin / boş prompt: alt süreç AÇILMAZ, 200 + ok:false (Python `_io_ask`)
+    let (h, b) = post(
+        a,
+        "/api/io/ask",
+        r#"{"provider":"nope","cwd":"/tmp","prompt":"x"}"#,
+        true,
+        "",
+    )
+    .await;
+    assert!(h.contains(" 200"), "{h}");
+    assert!(
+        b.contains(r#""ok": false"#) && b.contains("bilinmeyen provider"),
+        "{b}"
+    );
+    let dir = w._env.root().to_string_lossy().into_owned();
+    let (_, b) = post(
+        a,
+        "/api/io/ask",
+        &format!(r#"{{"provider":"ucli","cwd":"{dir}","prompt":"  ","fields":{{"api_key":"sk-SECRET-123"}}}}"#),
+        true,
+        "",
+    )
+    .await;
+    assert!(b.contains(r"prompt bo\u015f olamaz"), "{b}");
+    assert!(!b.contains("sk-SECRET-123"), "{b}");
+    let (_, b) = post(
+        a,
+        "/api/io/ask",
+        r#"{"provider":"ucli","cwd":"/yok/yok","prompt":"x","fields":{"api_key":"sk-SECRET-123"}}"#,
+        true,
+        "",
+    )
+    .await;
+    assert!(
+        b.contains(r"ge\u00e7ersiz dizin") && !b.contains("sk-SECRET-123"),
+        "{b}"
+    );
+    // nesne olmayan gövde / imzalı iletim Python'a; kimliksiz 401
+    assert_eq!(post(a, "/api/io/ask", "[]", true, "").await.1, "PYTHON");
+    assert_eq!(
+        post(a, "/api/io/ask", "{}", true, "X-Cops-Fwd-Sig: x\r\n")
+            .await
+            .1,
+        "PYTHON"
+    );
+    assert!(post(a, "/api/io/ask", "{}", false, "")
+        .await
+        .0
+        .contains(" 401"));
+}

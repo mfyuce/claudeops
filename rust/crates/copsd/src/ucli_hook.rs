@@ -9,8 +9,8 @@
 //! - `host=<uzak>` (`checks`, `checks-mode`, `metrics*`, `compare`: Python `web_hosts.proxy_get` yapar);
 //! - hesaplama paniği ya da `spawn_blocking` hatası.
 //!
-//! Yazan uçlardan YALNIZ `POST /api/ucli/{ask,checks,checks-mode}` (dilim 2, aynı anahtar, [`UcliWriteHook`]); `approvals` POST ve `io/ask`
-//! henüz yok: kayıtlı değildir, Python cevaplar.
+//! Yazan uçlar: `POST /api/ucli/{ask,checks,checks-mode}` (dilim 2, aynı anahtar, [`UcliWriteHook`]); `approvals` (dilim 3, `front_ucli_approvals`) ve `io/ask` (dilim 4, `front_ucli_ask`)
+//! AYRI anahtarlarla; anahtarı yoksa kayıtlı değildir, Python cevaplar.
 //! Geri dönüş: dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
 
 use crate::routes::RouteCtx;
@@ -114,6 +114,10 @@ pub const POST_PATHS: [&str; 3] = ["/api/ucli/ask", "/api/ucli/checks-mode", "/a
 pub const APPROVALS_ACTIVATION_FILE: &str = "front_ucli_approvals";
 const APPROVALS_PATH: [&str; 1] = ["/api/ucli/approvals"];
 
+/// Dilim 4 etkinleştirme dosyası (`POST /api/io/ask`; AYRI anahtar: alt süreç koşturur, anahtar gövdede gelir).
+pub const ASK_ACTIVATION_FILE: &str = "front_ucli_ask";
+const IO_ASK_PATH: [&str; 1] = ["/api/io/ask"];
+
 /// Python `web_hosts.HOST_ROUTED_PATHS`te olan POST yolları (gövdede `host` uzaksa Python proxy'ler).
 const POST_HOST_ROUTED: [&str; 2] = ["/api/ucli/checks", "/api/ucli/checks-mode"];
 
@@ -146,6 +150,15 @@ impl UcliWriteHook {
         UcliWriteHook {
             env,
             paths: &POST_PATHS,
+            _owner: None,
+        }
+    }
+
+    /// Dilim 4: `POST /api/io/ask` (tmux'suz tek atımlık soru; alt süreç en çok 90 sn).
+    pub fn io_ask(env: Arc<RealUcliEnv>) -> UcliWriteHook {
+        UcliWriteHook {
+            env,
+            paths: &IO_ASK_PATH,
             _owner: None,
         }
     }
@@ -192,6 +205,10 @@ impl RouteHook for UcliWriteHook {
     fn may_pass_body(&self) -> bool {
         true
     }
+    /// `io/ask` alt süreci 90 sn'ye dek sürer (vekil varsayılanı 60 sn).
+    fn timeout(&self) -> std::time::Duration {
+        std::time::Duration::from_secs(120)
+    }
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         let me = UcliWriteHook {
             env: self.env.clone(),
@@ -220,12 +237,17 @@ pub fn enabled(state_dir: &Path) -> bool {
 pub fn build_env(ctx: &RouteCtx) -> Result<Arc<RealUcliEnv>, &'static str> {
     let paths = crate::session_hook::paths_of(ctx)?;
     let svc = ctx.shared_session_svc()?;
-    Ok(Arc::new(RealUcliEnv::new(
-        paths,
-        Arc::new(svc.rt.probe()),
-        svc.rt.models.clone(),
-        svc.docs.clone(),
-    )))
+    // PROC-07 (`io/ask`: aynı adlı canlı filo oturumu reddi) `/proc` taramasını ister; `with_scan` olmadan hiç canlı oturum görülmez.
+    let scan = cops_procscan::Config::for_dirs(Path::new(&paths.home), &ctx.state_dir);
+    Ok(Arc::new(
+        RealUcliEnv::new(
+            paths,
+            Arc::new(svc.rt.probe()),
+            svc.rt.models.clone(),
+            svc.docs.clone(),
+        )
+        .with_scan(scan),
+    ))
 }
 
 /// Rotaları kaydeder; ön koşul eksikse hiçbir şey kaydetmez (neden stderr'e).
@@ -237,7 +259,8 @@ pub fn build_env(ctx: &RouteCtx) -> Result<Arc<RealUcliEnv>, &'static str> {
 pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     let read = enabled(&ctx.state_dir);
     let approvals = ctx.state_dir.join(APPROVALS_ACTIVATION_FILE).is_file();
-    if !read && !approvals {
+    let ask = ctx.state_dir.join(ASK_ACTIVATION_FILE).is_file();
+    if !read && !approvals && !ask {
         return;
     }
     if ctx.multi_user {
@@ -264,6 +287,10 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             "copsd: /api/ucli + /api/io okumaları ({} yol) + POST ask|checks|checks-mode (C6c dilim 1-2) Rust'ta",
             paths().len()
         );
+    }
+    if ask {
+        table.post("/api/io/ask", Arc::new(UcliWriteHook::io_ask(env.clone())));
+        eprintln!("copsd: POST /api/io/ask (C6c dilim 4) Rust'ta");
     }
     if approvals {
         register_approvals(table, ctx, env);

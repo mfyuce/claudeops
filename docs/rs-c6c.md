@@ -107,3 +107,9 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
    değiştirmedim (canlı). Açma ön koşulları (copsdev): `guards::open_resumes` boş olmalı; Python web restart'ı `resuming` satırı yazılmışken ama
    çocuk henüz başlamamışken denk gelirse Python kurtarması aynı onayı geri alabilir (pencere milisaniye; Rust tarafı `ResumeOwner` ile tek).
    Test: `copsd/tests/ucli_read_route.rs` `approvals_*` (kapalıyken Python, okuma anahtarından bağımsız, 409 `run is not suspended`, sahiplik çakışması).
+4. **`POST /api/io/ask`** (AYRI anahtar `front_ucli_ask`, KAPALI; `UcliWriteHook::io_ask`): `RealUcliEnv::build_env` artık `with_scan(cops_procscan::Config::for_dirs(home, durum))`
+   verir (PROC-07: aynı adlı canlı filo oturumu reddi `/proc` taramasıyla; verilmezse hiç canlı oturum görülmezdi). Doğrulama (provider/cwd/prompt/PROC-07) alt süreçten ÖNCE ve
+   200 + `ok:false`; `api_key` gövdeden hemen `ApiKey`e sarılır, hiçbir yanıtta geçmez (testle doğrulandı). Alt süreç en çok 90 sn: kanca `timeout()` 120 sn (vekil varsayılanı 60).
+   Python'a bırakılanlar dilim 2 ile aynı (nesne olmayan gövde, imzalı iletim, çok kullanıcı, `--dist` yok). Gerçek `ucli` ile uçtan uca deneme YAPILMADI (anahtar/ağ gerektirir;
+   `OneShot::chat_once` parite testleri `cops-providers`te); canlıya almadan önce sahte `ucli` ile kuru koşu önerilir.
+   Test: `ucli_read_route.rs` `io_ask_*` (kapalıyken Python, kendi anahtarı, doğrulama alt süreçsiz, anahtar sızmaz).
