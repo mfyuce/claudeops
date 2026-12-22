@@ -1,4 +1,5 @@
 import datetime
+import json
 import os
 import shutil
 import sys
@@ -621,6 +622,77 @@ def test_redact_cli_anahtar_siniflari():
     for tok in ("github_pat_" + "a1B2" * 8, "sk-proj-" + "x" * 30, g, "xoxb-1234567890-abc", "hf_" + "a" * 34, "npm_" + "a" * 36):
         out, n = P.redact("anahtar " + tok + " son")
         assert tok not in out and n >= 1, tok
+
+
+class RedactPrivateKeyTest(unittest.TestCase):
+    """END'i olmayan `BEGIN PRIVATE KEY` dosyanın sonuna kadar her şeyi siliyordu: kesik anahtar gövdesi maskelenir, sonrası korunur."""
+
+    BEGIN = "-----BEGIN RSA PRIVATE KEY-----"
+    END = "-----END RSA PRIVATE KEY-----"
+    B = ["MIIEowIBAAKCAQEA" + c * 48 for c in "QRST"]          # 64 karakterlik gövde satırları
+
+    def check(self, text, keep=(), body=None):
+        out, n = P.redact(text)
+        self.assertGreaterEqual(n, 1, text[:200])
+        self.assertNotIn(self.BEGIN, out)
+        for b in self.B if body is None else body:
+            self.assertNotIn(b[:20], out)
+            self.assertNotIn(b[-20:], out)
+        for k in keep:
+            self.assertIn(k, out)
+        return out
+
+    def test_mention_keeps_rest_of_file(self):
+        rest = "\nkural: anahtar yazma\n" + "".join(f'{{"n": {i}, "text": "normal satir"}}\n' for i in range(500))
+        out = self.check("grep '" + self.BEGIN + "' bulursa dur" + rest, keep=["bulursa dur", rest], body=[])
+        self.assertLess(len(out), len(rest) + 200)
+
+    def test_truncated_key_body_masked_and_text_kept(self):
+        self.check(self.BEGIN + "\n" + "\n".join(self.B) + "\nMIIkisa9\nsonraki paragraf duruyor\n", keep=["\nsonraki paragraf duruyor\n"], body=self.B + ["MIIkisa9"])
+        self.check(self.BEGIN + "\r\n" + "\r\n".join(self.B) + "\r\n\r\nsonraki paragraf", keep=["sonraki paragraf"])
+        self.check(self.BEGIN + "\n" + self.B[0] + "\n" + self.B[1][:30], body=[self.B[0], self.B[1][:30]])
+        self.check(self.BEGIN + "\n" + self.B[0] + "...", body=self.B[:1])
+
+    def test_truncated_encrypted_key_headers(self):
+        self.check(self.BEGIN + "\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,ABCDEF0123456789\n\n" + "\n".join(self.B) + "\nson not", keep=["son not"])
+
+    def test_truncated_key_in_jsonl_records(self):
+        for level in (1, 2):                                   # tek ve iç içe JSON kaçışı
+            body = self.BEGIN + "\n" + "\n".join(self.B)
+            for _ in range(level - 1):
+                body = json.dumps({"stdout": body})
+            rec = json.dumps({"content": body, "sourceToolAssistantUUID": "x1", "timestamp": "2026-12-22"})
+            nxt = json.dumps({"type": "user", "text": "sonraki kayit"})
+            out = self.check(rec + "\n" + nxt + "\n", keep=["\n" + nxt + "\n", '"sourceToolAssistantUUID": "x1", "timestamp": "2026-12-22"}'])
+            json.loads(out.splitlines()[0])                    # kayıt hâlâ geçerli JSON
+
+    def test_truncated_key_with_line_prefixes_and_escapes(self):
+        lines = [self.BEGIN] + self.B
+        for text in ("\n".join(f"{i:6d}\t{x}" for i, x in enumerate(lines, 1)),
+                     "\n".join(f"{i:6d}→{x}" for i, x in enumerate(lines, 1)),
+                     "\n".join("> " + x for x in lines), "\n".join("-" + x for x in lines),
+                     "\n".join("    " + x for x in lines), "\n".join("\x1b[0m# " + x for x in lines),
+                     "\n".join(f'"{x}\\n"' for x in lines), "\n".join(f'    "{x}",' for x in lines),
+                     " ".join(lines)):
+            for t in (text, json.dumps({"c": text}), json.dumps({"c": json.dumps({"d": text})})):
+                self.check(t + "\nnormal metin", keep=["normal metin"])
+        slashed = [x[:20] + "\\/ab\\u003d" + x[20:] for x in self.B]
+        self.check("\\n".join([self.BEGIN] + slashed) + '", "k": 1}', keep=['"k": 1}'], body=slashed)
+
+    def test_complete_key_masked_as_before(self):
+        for sep in ("\n", "\\n", "\\\\n"):
+            out, n = P.redact("a " + sep.join([self.BEGIN, *self.B, "garip satir!", self.END]) + " z")
+            self.assertEqual((out, n), ("a " + P._REDACT + " z", 1))
+
+    def test_end_in_another_record_does_not_swallow_records_between(self):
+        mid = '{"text": "arada kalan kayit"}'
+        self.check('{"t": "' + self.BEGIN + '"}\n' + mid + '\n{"t": "' + self.END + '"}\n', keep=[mid], body=[])
+
+    def test_many_mentions_stay_fast(self):
+        import time
+        t0 = time.time()
+        P.redact(("x" * 3000 + self.BEGIN + " y\n") * 300 + ("\\\\" * 50 + "n" + "A" * 16) * 500)
+        self.assertLess(time.time() - t0, 10)
 
 
 def test_maske_surumu_degisince_imzalar_duser():

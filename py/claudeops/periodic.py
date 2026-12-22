@@ -42,9 +42,25 @@ _OFF_WORDS = {"off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı",
 _WAKE_SECONDS = 60
 _REDACT = "[GİZLİ-MASKELENDİ]"
 
+# Özel anahtar. END yakındaysa (32 KiB içinde, araya yeni bir JSONL kaydı girmeden) BEGIN..END bütünüyle maskelenir. END yoksa
+# (kesik anahtar ya da yalnız başlığın adı geçen metin) dosyanın sonuna kadar DEĞİL, yalnız PEM gövdesine benzeyen satırlar boyunca:
+# ayraç (satır sonu, JSON kaçışı, tırnak, satır numarası, alıntı/diff/yorum imi, renk kodu) + en az 16 base64 karakteri, ya da en çok 48 karakterlik
+# tanınmayan ön ek (ör. dosya adı) + en az 40; en sonda tek kısa artık satır. Gövde döngüsünden sonraki her şey
+# isteğe bağlı: döngü geri izlenmez.
+_PEM_SEP = (r"""(?:\\[nrt]|\\u2192|(?:\\u001b|\x1b)\[[0-9;]{0,12}m|\\(?![nrt])|[\s"'`+>|│→:#\-]"""
+            r"""|,(?=[ \t\\"']*(?:\\[nr]|[\r\n]))|\d{1,6}(?=\\{1,8}(?:t|u2192)|[\s:→|\-]))""")
+_PEM_B64 = r"(?:[A-Za-z0-9+/=]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]|3[dD]))"
+_PEM_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:"
+    r"(?:(?!\n\{)[\s\S]){0,32768}?-----END [A-Z ]*PRIVATE KEY-----"
+    r"|(?:" + _PEM_SEP + r"{0,200}(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+)*"
+    r"(?:" + _PEM_SEP + r"{0,200}" + _PEM_B64 + r"{16,}|(?:(?!\n\{)[\s\S]){0,48}?" + _PEM_B64 + r"{40,})+"
+    r"(?:(?:\\{1,8}r)?(?:\\{1,8}n|\r?\n)" + _PEM_B64 + r"{1,63}(?=[ \t]*(?:[\"'\\\r\n]|$)))?"
+    r"|)")
+
 # memory_backup.SECRET_PATTERNS ile AYNI sınıflar (tek kaynak değil: o modül komut katmanında, bu servis katmanında).
 SECRET_RES = [
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
+    _PEM_RE,
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-or-[A-Za-z0-9_\-]{12,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
