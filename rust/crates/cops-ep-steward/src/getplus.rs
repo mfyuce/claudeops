@@ -8,6 +8,9 @@ use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
 use cops_state::{Json, StateDocs};
 use std::sync::Arc;
 
+/// Durum dizininde bu adlı dosya = [`PlusEndpoint::DOCS_ONLY`] uçları Rust'ta (açılışta bakılır; VARSAYILAN KAPALI).
+pub const ACTIVATION_FILE: &str = "front_steward_get_local";
+
 const BODY_LIMIT: usize = 64 * 1024;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -37,6 +40,14 @@ impl PlusEndpoint {
         PlusEndpoint::Context,
         PlusEndpoint::Cards,
         PlusEndpoint::Lessons,
+    ];
+
+    /// Salt `docs` ile cevaplanan uçlar (kapı çağırmaz): `copsd` bağı yalnız bunları kaydeder, gerisi süreç belleği ister
+    /// (`GetPorts::runtime/live/...`) ve motor bağlanana dek Python'da kalır. `review/lessons` `cops-review-run` HTTP yüzüne aittir.
+    pub const DOCS_ONLY: [PlusEndpoint; 3] = [
+        PlusEndpoint::Projects,
+        PlusEndpoint::Jobs,
+        PlusEndpoint::Services,
     ];
 
     pub fn path(self) -> &'static str {

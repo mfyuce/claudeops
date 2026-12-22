@@ -62,3 +62,49 @@ pub trait GetPorts: Send + Sync {
     /// `time.strftime("%Y-%m-%d")` (yerel gün); `summary` ucunda tarih verilmezse.
     fn today(&self) -> String;
 }
+
+/// Salt dosyadan cevaplanabilen `PlusEndpoint` uçları için kapılar: süreç belleği/tarama gerektiren her yöntem "bilinmiyor"
+/// (`None`) der, o uçlar Python'da kalır. Yalnız [`crate::getplus::PlusEndpoint::DOCS_ONLY`] ile kullanılır (orada kapı çağrılmaz).
+pub struct DocsOnlyPorts;
+
+impl GetPorts for DocsOnlyPorts {
+    fn live(&self) -> Option<Vec<LiveSession>> {
+        None
+    }
+    fn remote_running(&self, _sid: &str) -> Option<Vec<Json>> {
+        None
+    }
+    fn open_tbd(&self, _sid: &str, _project: &str) -> Option<i64> {
+        None
+    }
+    fn open_work(&self, _sid: &str, _project: &str) -> Option<i64> {
+        None
+    }
+    fn remote_health(&self, _hosts: &[String]) -> Option<Json> {
+        None
+    }
+    fn brain_running(&self, _brain: &str) -> Option<bool> {
+        None
+    }
+    fn runtime(&self, _sid: &str) -> Option<Runtime> {
+        None
+    }
+    fn cards_busy(&self) -> bool {
+        false
+    }
+    fn git_short(&self, _cwd: &str) -> Option<String> {
+        None
+    }
+    fn last_exchange(&self, _cli: &str, _cwd: &str, _sid: Option<&str>) -> Option<Json> {
+        None
+    }
+    fn summary_text(&self, _sid: &str, _date: &str, _lang: &str) -> Option<String> {
+        None
+    }
+    fn today(&self) -> String {
+        let now = self.now();
+        cops_state::pytime::local_isoformat_seconds(now)
+            .map(|s| s.chars().take(10).collect())
+            .unwrap_or_default()
+    }
+}

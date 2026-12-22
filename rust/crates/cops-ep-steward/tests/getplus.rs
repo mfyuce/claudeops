@@ -588,3 +588,23 @@ fn hook_routes_only_local_get_and_answers() {
         assert!(ep.path().starts_with("/api/steward/"));
     }
 }
+
+/// `DOCS_ONLY` uçları gerçek bağda (`DocsOnlyPorts`) sahte kapıyla AYNI baytları verir ve dizine yazmaz: kapı çağrılmaz.
+#[test]
+fn docs_only_endpoints_do_not_need_ports() {
+    use cops_ep_steward::getplus::PlusEndpoint;
+    use cops_ep_steward::getports::DocsOnlyPorts;
+    all_backends(|e, b| {
+        let s = scn(e, EMPTY);
+        for ep in PlusEndpoint::DOCS_ONLY {
+            for q in ["", "steward=iso", "state=all", "state=done&project=p1"] {
+                let fake = common::plus::rust_plus(e, b, ep, q, &s);
+                let real = ep
+                    .answer(&e.ro(b), &DocsOnlyPorts, q)
+                    .map(|v| cops_ep_state::pyjson::dumps(&v));
+                assert!(real.is_some(), "{b:?} {} ?{q}: Python'a düştü", ep.path());
+                assert_eq!(real, fake, "{b:?} {} ?{q}", ep.path());
+            }
+        }
+    });
+}
