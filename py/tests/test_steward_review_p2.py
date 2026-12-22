@@ -546,5 +546,20 @@ class BrainWaitingNoticeTest(_Tmp):
         self.assertIn("hâlâ bağlanmadı", self.start("", retry=True)[0])
 
 
+class CloseNoteTest(_Tick):
+    """P2-15: "iş yok" kapanışı sahibin tick sırasında yazdığı notu ve paused kararını ezmez."""
+
+    def test_note_and_owner_pause_written_during_the_tick_survive(self):
+        sw.upsert_project("pa", phase="planned", cadence_minutes=0, notes="eski")
+        stale = sw.load_projects()
+        sw.upsert_project("pa", phase="paused", notes="sahibin yeni notu")
+        act = sw.Action("stop", "pa", "x", {"pause": {"project": "pa", "reason": ws.snw.NO_WORK_REASON}})
+        with mock.patch.object(ws, "_target", lambda *a, **k: None), mock.patch.object(ws, "_running", lambda n: None):
+            self.assertTrue(ws._apply(act, ws.steward_config(), stale)["ok"])
+        notes = sw.load_projects()["pa"].notes
+        self.assertTrue(notes.startswith("sahibin yeni notu\n[paused "), notes)
+        self.assertNotIn("pa", sw.load_state().get("no_work_paused") or {})       # sahip durdurdu: motor kendiliğinden açmaz
+
+
 if __name__ == "__main__":
     unittest.main()
