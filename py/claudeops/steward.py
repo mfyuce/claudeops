@@ -1601,9 +1601,16 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         if sim is not None and newer:
             # L7: AYNI KONU, farklı anlatım: en yeni sürüm görünsün (oturum ilerledi), eskisi kaybolmasın (yanlış
             # birleştirmede sahip iki içeriği de görür). Cevap yeni soranın oturumuna gitsin. Süpürme sorusunda eski sayı saklanmaz.
+            # Seçenek ve detay da yeni metninkidir (boş da olsa): "1" eski metnin seçeneğini cevap yapmasın.
+            choices, detail = normalize_options(options), detail[:_MAX_DETAIL_CHARS]
             if not _PAUSED_SWEEP_RE.match(text):
-                sim.prev_texts = ([sim.text] + list(sim.prev_texts or []))[:TOPIC_PREV_KEEP]
-            sim.text = text
+                old = sim.text
+                if sim.options and sim.options != choices:
+                    old += "\nSeçenekler: " + " | ".join(sim.options)
+                if sim.detail and sim.detail != detail:
+                    old += "\nDetay: " + sim.detail
+                sim.prev_texts = ([old] + list(sim.prev_texts or []))[:TOPIC_PREV_KEEP]
+            sim.text, sim.options, sim.detail = text, choices, detail
             if source:
                 sim.source = source
         if sim is None and not solo and not routine:

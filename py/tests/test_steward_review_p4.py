@@ -200,5 +200,27 @@ class AnsweredDuplicateTest(_Tmp):
         self.assertEqual(sw.add_question_ex("p", asks[1]["text"], source=sw.OWNED_ADOPT_SOURCE)[1], "new")
 
 
+class MergedQuestionTest(_Tmp):
+    """P4-03/04/05: konuyla birleşen açık soru."""
+
+    A = "`plan.md` ve `run.py` için hangi yöntem olsun?"
+    B = "`run.py` bitti; `plan.md` silinsin mi, yoksa arşive mi taşınsın?"
+
+    def test_options_and_detail_follow_the_new_text(self):
+        q = sw.add_question("p", self.A, source="p", options=["Yöntem A", "Yöntem B"], detail="eski detay")
+        q2, how = sw.add_question_ex("p", self.B, source="p", options=["Sil", "Arşivle"], detail="yeni detay")
+        self.assertEqual((q2.id, how), (q.id, "merged"))
+        got = sw.find_question(q.id)
+        self.assertEqual((got.text, got.options, got.detail), (self.B, ["Sil", "Arşivle"], "yeni detay"))
+        self.assertEqual(got.prev_texts, [self.A + "\nSeçenekler: Yöntem A | Yöntem B\nDetay: eski detay"])
+        self.assertEqual(sw.answer_question(q.id, "1").answer, "Sil")
+
+    def test_free_text_rewording_drops_the_old_buttons(self):
+        q = sw.add_question("p", self.A, source="p", options=["Yöntem A", "Yöntem B"])
+        sw.add_question("p", self.B, source="p")
+        self.assertEqual(sw.find_question(q.id).options, [])
+        self.assertEqual(sw.answer_question(q.id, "1").answer, "1")
+
+
 if __name__ == "__main__":
     unittest.main()
