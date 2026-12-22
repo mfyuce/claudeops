@@ -4161,7 +4161,8 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         if isinstance(pz, dict) and pz.get("project") and isinstance(res, dict) and res.get("ok"):
             # keepwarm zinciri: devir BİTTİ ve oturum kapandı; şimdi paused + gerekçe (notlara eklenir, ntfy YOK)
             reason = str(pz.get("reason") or "")
-            cur = projects.get(str(pz["project"]))
+            # tick başındaki kopya bayat olabilir (önceki eylemler dakikalar sürer; sahip bu arada not/faz yazmış olabilir)
+            cur = sw.load_projects(paths).get(str(pz["project"]))
             # `paused` SAHİBİN kararıdır (değnekçi bir daha açmaz): keepwarm zinciri projeyi `planned` bırakır (oturum kapalı, TODO/cadence
             # ile yeniden açılır; 17 Kas: ysf/zlkrn 3 gün sessiz kaldı). Yalnız cadence'sız (0 = elle) projede "iş yok" kapatması (kendi yeniden
             # açılış tetikleyicileri var) paused yapar; cadence'lı VE `periodic` etiketli projede periyodik tur sürer (28 Kas, buweb: 12 saatlik tur
