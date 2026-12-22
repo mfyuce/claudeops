@@ -218,5 +218,49 @@ class PanicBrainTest(_Local):
         self.assertEqual([a[0] for a in self.acts if a[0] != "fleet_status"], ["handover", "handover"])
 
 
+class BrainRemoteStopTest(_Destructive):
+    """P3-05: beyin uzak projeyi yereldeki kurallarla kapatır: işi varsa hiç, done/paused ise önce devir."""
+
+    def stop(self):
+        return ws.http_post("/api/steward/stop", {"name": "oiso", "actor": "brain"})
+
+    def test_project_with_work_is_refused(self):
+        self.act()
+        self.fake.set(HOST, [_row("oiso")])
+        r = self.stop()
+        self.assertFalse(r["ok"], r)
+        self.assertIn("işi var", r["error"])
+        self.assertEqual(self.posts(), [])
+
+    def test_done_project_gets_a_handover_then_the_engine_closes_it(self):
+        self.act()
+        self.fake.set(HOST, [_row("oiso20261017", blueprint="oiso")])
+        sw.upsert_project("oiso", phase="done")
+        r = self.stop()
+        self.assertTrue(r["ok"], r)
+        self.assertEqual(self.paths_posted(), ["/api/handover"])
+        st = sw.load_state()
+        self.assertEqual((list(st["ho_pending"]), st["ho_close"]), (["oiso20261017"], {"oiso20261017": "oiso"}))
+        self.fake.facts["oiso20261017"] = _facts("not yazildi\n## READY FOR HANDOVER")
+        ws.tick_once("manual")
+        self.assertEqual(self.paths_posted(), ["/api/handover", "/api/stop"])
+
+    def test_failed_handover_leaves_no_trace_and_does_not_stop(self):
+        self.act()
+        self.fake.set(HOST, [_row("oiso")])
+        sw.upsert_project("oiso", phase="done")
+        self.fake.responses["/api/handover"] = [({"ok": False, "error": "question_open", "code": "question_open"}, 200)]
+        self.assertFalse(self.stop()["ok"])
+        self.assertEqual(self.paths_posted(), ["/api/handover"])
+        self.assertFalse(sw.load_state().get("ho_close"))
+
+    def test_waiting_session_is_untouched(self):
+        self.act()
+        self.fake.set(HOST, [_row("oiso", waiting_for="permission")])
+        sw.upsert_project("oiso", phase="done")
+        self.assertEqual(self.stop().get("code"), "waiting_for")
+        self.assertEqual(self.posts(), [])
+
+
 if __name__ == "__main__":
     unittest.main()
