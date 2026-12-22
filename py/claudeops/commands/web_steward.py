@@ -3969,9 +3969,9 @@ def _undo_failed_tour(action: sw.Action, prev: Dict[str, Any], paths: Any) -> No
     try:
         with sw.steward_lock(paths):
             state = sw.load_state(paths)
-            for field, names in keys:
+            for field, names in keys:      # sıralı: yazılan belge küme sırasına bağlı kalmasın
                 old, cur = prev.get(field) or {}, dict(state.get(field) or {})
-                for n in names:
+                for n in sorted(names):
                     cur.pop(n, None)
                     if n in old:
                         cur[n] = old[n]
