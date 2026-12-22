@@ -206,7 +206,8 @@ def handle_get(path: str, query: Dict[str, List[str]], caller: Optional[Caller],
 
 
 def handle_post(path: str, data: Dict[str, Any], caller: Optional[Caller], ops) -> Reply:
-    if not ag.enabled():
+    # `stop` yalnız daraltır: ayar kapatılınca çalışan çocuk kendi üstünce durdurulabilmeli (kimlik + `_child_for` aynen geçerli)
+    if path != "/api/agents/stop" and not ag.enabled():
         return _err("agents are disabled (settings ucli_agents=off)", 403)
     if path == "/api/agents/start":
         return _start(data, caller, ops)

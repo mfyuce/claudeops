@@ -233,6 +233,19 @@ class StartTests(WaBase):
             self.assertEqual(self.start()[1], 403)
             self.assertEqual(wa.handle_get("/api/agents/models", {}, self.AGENT, self.ops)[1], 403)
 
+    def test_disabled_still_lets_the_parent_stop_its_own_child(self):
+        """Ayar kapatıldığında çalışan çocuk durdurulabilmeli (daraltıcı eylem); sahiplik kapısı ve öteki uçlar aynı kalır."""
+        self.start()
+        stop = lambda name, caller: wa.handle_post("/api/agents/stop", {"name": name}, caller, self.ops)     # noqa: E731
+        with mock.patch.object(ag, "enabled", lambda: False):
+            self.assertEqual(stop("p_aj1", ("agent", "other"))[1], 404)
+            self.assertEqual(stop("p", self.AGENT)[1], 404, "kayıtlı çocuk olmayan oturum durdurulamaz")
+            self.assertIn("p_aj1", self.ops.live)
+            self.assertEqual(wa.handle_post("/api/agents/send", {"name": "p_aj1", "text": "x"}, self.AGENT, self.ops)[1], 403)
+            self.assertEqual(stop("p_aj1", self.AGENT), ({"ok": True}, 200))
+        self.assertNotIn("p_aj1", self.ops.live)
+        self.assertEqual(ag.get_child("p_aj1")["status"], "stopped")
+
 
 class QueryTests(WaBase):
     def setUp(self):
