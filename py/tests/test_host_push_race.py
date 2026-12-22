@@ -39,7 +39,7 @@ class PushDuringRestTest(unittest.TestCase):
         self.push = lambda: captured["on_item"]({"ok": True, "sessions": [_row("fresh")]})
 
     def _fetch_with_push(self, result):
-        def fetch(host):
+        def fetch(host, **_kw):
             self.push()
             return result
         return mock.patch.object(wh, "fetch_remote_status", fetch)
