@@ -272,6 +272,8 @@ DEFS["providers/__init__.py"] = [
 ]
 
 DEFS["providers/base.py"] = [
+    oos("CliProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
+    oos("CliProvider.remember_live_sid", "tur sırasında bulunan kimliği ada yazma", T4),
     ok("cmd_arg", "providers.rs::arg", f"{G_INFO} U:providers.rs::claude_info"),
     oos("_open_private_target", "sır/damga dosyasını 0600 ve bloklamadan yazma (açılış ortamı)", SAG),
     oos("_path_part_ok", "oturum adı/kimlik dosya yoluna tek parça olarak eklenebilir mi (sağlayıcı dosya yolları)", SAG),
@@ -316,6 +318,7 @@ DEFS["providers/base.py"] = [
 
 C = "ClaudeProvider."
 DEFS["providers/claude_provider.py"] = [
+    oos("ClaudeProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
     ok("_encode_cwd _encode_cwd::re1", "transcript.rs::encode_cwd",
        "U:transcript.rs::encodes_non_ascii_per_char G:names_paths_and_token_format"),
     ok("jsonl_path_for", "transcript.rs::jsonl_path_for", "I:fake_proc.rs::transcript_requires_exact_sid "
@@ -377,6 +380,7 @@ DEFS["providers/claude_provider.py"] = [
 
 X = "CodexProvider."
 DEFS["providers/codex_provider.py"] = [
+    oos("CodexProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
     ok("_NON_SESSION_SUBCOMMANDS", "providers.rs::CODEX_NON_SESSION", f"{G_INFO} U:providers.rs::detect",
        "iki liste 25 öğeyle eşit (elle karşılaştırıldı); testler yalnız birkaç öğeyi sınar"),
     ok("_PERMISSION_FLAGS", "providers.rs::codex_mode", f"{G_INFO} U:providers.rs::codex_info",
@@ -405,6 +409,7 @@ DEFS["providers/codex_provider.py"] = [
 
 P_ = "CopilotProvider."
 DEFS["providers/copilot_provider.py"] = [
+    oos("CopilotProvider.reply_marker", "son asistan mesajının kimliği", CHAT),
     ok("CopilotProvider", "providers.rs::Cli", DISC, "yalnız tanıma/ayrıştırma"),
     ok(P_ + "name", "providers.rs::Cli::as_str", G_INFO),
     ok(P_ + "matches_proc", "providers.rs::Cli::detect", f"{G_INFO} U:providers.rs::detect"),
@@ -447,10 +452,15 @@ DEFS["providers/agy_provider.py"] = [
     oos("_conversation_db_exists", "agy konuşma veritabanı duruyor mu (devam ve durmuş oturum)", RESUME),
     ok("AgyProvider", "providers.rs::Cli", DISC, "yalnız tanıma/ayrıştırma"),
     ok(A + "name", "providers.rs::Cli::as_str", G_INFO),
-    ok(A + "matches_proc", "providers.rs::Cli::detect", DISC),
+    gap("_NON_SESSION_SUBCOMMANDS _PRINT_FLAGS _VALUE_FLAGS " + A + "matches_proc",
+        "Rust adı `agy` olan her süreci oturum sayar: `agy --print` ve alt komutlar (`agy models`) elenmez",
+        "providers.rs::Cli::detect"),
     ok(A + "extract_name", "providers.rs::Cli::extract_name", "I:fake_proc.rs::discovers_each_cli_and_names"),
-    ok(A + "extract_info", "providers.rs::Cli::extract_info providers.rs::AgyState::resolve",
-       f"{G_INFO} U:providers.rs::agy_sid_rules I:fake_proc.rs::broken_agy_files"),
+    gap("_written_since " + A + "needs_process_start " + A + "extract_info",
+        "Rust süreç açılışından önce yazılmış önbellek kimliğini de alır, adın kendi kaydına bakmaz, argv'de `--resume`/`-r` tanımaz",
+        "providers.rs::Cli::extract_info providers.rs::AgyState::resolve", "U:providers.rs::agy_sid_rules"),
+    oos(A + "remember_live_sid", "tur sırasında bulunan kimliği ada yazma", T4),
+    oos(A + "reply_marker", "son asistan mesajının kimliği", CHAT),
     oos("PERMISSION_MODES EFFORT_LEVELS _PERMISSION_FLAGS _MODELS_TTL _MODELS_FETCH_TIMEOUT "
         + " ".join(A + n for n in "__init__ build_inner_command env_overrides mcp_setup_command _fetch_models "
                    "model_choices model_choices._bg permission_modes effort_levels model_effort_levels".split()),
@@ -995,6 +1005,24 @@ _BUILD = "açılış argv/env/model kuralları"
 _HIST = "sohbet geçmişi"
 _STEW = "değnekçi mantığı (crate işlevleri yalnız sahte/fikstür)"
 _PATHS = "durum dosyası/DB deposu ve durum dizini"
+CASES["test_agy_live_sid.py"] = [
+    t_gap(cls("ExtractInfoTest", "test_conversation_older_than_process_is_not_adopted test_own_fresh_sid_wins_over_cache "
+              "test_own_stale_sid_is_not_given_to_fresh_process test_resume_aliases_in_argv"),
+          "Rust `AgyState::resolve` süreç açılış anına, adın kendi kaydına ve `--resume`/`-r` bayrağına bakmaz"),
+    t_ok("ExtractInfoTest.test_conversation_written_after_start_is_adopted", "U:providers.rs::agy_sid_rules"),
+    t_gap("MatchesProcTest.test_one_shot_and_subcommands_are_not_sessions", "Rust `Cli::detect` bunları oturum sayar"),
+    t_ok("MatchesProcTest.test_interactive_session_still_matches", "I:fake_proc.rs::discovers_each_cli_and_names"),
+    t_oos(cls("TurnRemembersSidTest", "test_sid_discovered_during_turn_is_saved_for_name "
+              "test_sid_of_another_name_is_not_taken"), "tur sırasında bulunan kimliği ada yazma", T4),
+]
+CASES["test_review2212_fixes.py"] = [
+    t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed"),
+          "sarmalayıcı bash'i kapatma", T4),
+    t_oos("CopyModeQuoteTests.test_target_with_semicolon_is_quoted TermInputLimitTests."
+          "test_oversized_text_refused_before_any_tmux_call", "tmux'a yazma", T2),
+    t_oos("DedupKeyTests.test_key_differs_per_principal_when_signing", "uzak istek önbelleği", T5),
+]
+
 FILES = {
     "status_corrupt_data": ("bozuk durum verisi `/api/status`u düşürmez (Rust eşi `cops-ep-status` parite testleri)", T7),
     "agy_binary_resolution": ("agy ikili yolu ve alıntılama", SAG),
@@ -1018,6 +1046,8 @@ FILES = {
     "extensions_mcp": ("eklenti MCP kaydı", f"{SAG}; {T9}"),
     "files_resolve_exact_first": ("dosya uçlarında oturum adı çözümü", T3),
     "guard_lock_safety": ("guard kilidi", T4),
+    "disk_clean": ("periyodik disk temizliği (Rust eşi cops-periodic `disk_clean.rs`; açık farklar `docs/rs-periodic.md`)", T7),
+    "turns_same_answer": ("aynı cevabın ikinci kez gelmesini tanıma (`reply_marker`)", CHAT),
     "handover_session_wait": ("diyalogda bekleyen oturuma devir yazılmaz (süreç kaydı ve transkript)", f"{T4}; {T10}"),
     "handover_cache_policy": ("devirde model/effort düşürme ve önbellek yaşı", f"{T4}; {T1}"),
     "input_box_typed": ("giriş kutusu ekran okuma", T2),
@@ -1561,7 +1591,7 @@ files_resolve_exact_first:5:c3607abfa1
 guard_lock_safety:4:60456de9ae
 guidance_bad_utf8:3:c29b28cce3
 handover_cache_policy:53:a50c7e2062
-handover_session_wait:13:5a3e9ebf0d
+handover_session_wait:16:e5fbf064a5
 input_box_typed:13:ae087dd291
 kill_access_denied:1:916993d907
 live_model_effort:17:c5a05da63a
@@ -1690,6 +1720,8 @@ rsproc_base_fallback_registered:8:411e0ec3d3
 rsproc_rc_verifies_open:6:2a95aea23e
 rsproc_reopen_preflight:10:87acd079d3
 rsproc_stuck_fresh_decision:5:96a923dbfd
+disk_clean:23:0d47f6317c
+turns_same_answer:11:1fb1880755
 """
 
 

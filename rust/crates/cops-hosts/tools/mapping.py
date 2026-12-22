@@ -131,6 +131,8 @@ DEFS["hosts.py"] = [
     ok("_clean_url", "record.rs::Draft::new",
        f"U:record.rs::trailing_slashes_and_whitespace_are_all_removed {P_SAVE}"),
     ok("save_host::re1", "record.rs::Draft::new", f"{P_SAVE}", "`[,\\n]+` bölme"),
+    gap("_url_usable", "Rust yalnız ayrıştırılabilirliği denetler: boş etiketli ad (`http://a..b`) kayıtta kabul edilir",
+        "endpoint.rs::Endpoint::parse", "U:endpoint.rs::rejects_ambiguous_forms"),
     ok("promote_base_url", "record.rs::promote_base_url",
        f"U:record.rs::promote_and_remove {FP}extra_urls_fallback_runs_on_threshold_and_every_twentieth_failure"),
     ok("remove_host", "record.rs::remove", "U:record.rs::promote_and_remove"),
@@ -240,6 +242,10 @@ DEFS["commands/web_hosts.py"] = [
     ok("_signed_headers", "proxy.rs::HostClient::sign",
        f"{FX}user_caller_is_signed_over_path_and_body_without_query {FX}unbound_caller_is_never_signed",
        "host adı kayıttan (Python base_url eşleşmesinden; belgeli fark)"),
+    ok("_err_text", "proxy.rs::CallError", f"{FX}error_texts_carry_no_url_port_or_token"),
+    gap("_bearer", "Rust REST ve WS'te token'ı hâlâ sorgu dizesinde gönderir (yalnız gRPC başlıkta); uzak panel ikisini de kabul eder",
+        "proxy.rs::remote_query"),
+    ok("_dedup_key", "proxy.rs::HostClient::flight_key", f"{FX}dedup_key_includes_identity"),
     ok("_http_json", "proxy.rs::HostClient::json proxy.rs::HostClient::exchange http.rs::Pool::attempt",
        f"{_STALE_GET} {_STALE_POST} {FT}non_json_non_object_and_error_statuses {_DEDUP}"),
     ok("_CLI_OPTIONS_FIELDS", "status.rs::CLI_OPTION_FIELDS", P_RED),
@@ -277,6 +283,8 @@ DEFS["commands/web_hosts.py"] = [
     ok("_poll_once", "federation.rs::Federation::poll_once federation.rs::Federation::poll_host",
        f"{_TOL} {FP}extra_urls_fallback_runs_on_threshold_and_every_twentieth_failure {_PUSH}",
        "host'lar eşzamanlı (belgeli fark)"),
+    ok("_poll_host", "federation.rs::Federation::poll_host",
+       f"{FP}extra_urls_fallback_runs_on_threshold_and_every_twentieth_failure {_PUSH}"),
     ok("POLLER_STALL_SECONDS", "consts.rs::POLLER_STALL", f"{P_CONST} {_STALL}"),
     ok("WATCHDOG_INTERVAL_SECONDS", "consts.rs::WATCHDOG_INTERVAL", P_CONST,
        "Rust'ta ayrı bekçi döngüsü yok: tur zaman aşımı (POLLER_STALL) aynı işi görür, sabit eşitlik için tutulur"),
@@ -835,6 +843,42 @@ CASES["test_chat_remote_panel_transport.py"] = [
     t_ok(cls("PanelTransportTest", "test_download_rejects_non_200 test_download_ok"),
          f"{FX}download_passes_raw_body_and_only_two_headers", "uzak durum aynen döner; 200 dışı reddi çağıranın"),
 ]
+CASES["test_hosts_review.py"] = [
+    t_ok(cls("TokenNeverInErrorTest", "test_http_json_does_not_echo_the_request_path "
+             "test_http_raw_does_not_echo_the_request_path test_malformed_addresses_return_an_error_instead_of_raising"),
+         f"{FX}error_texts_carry_no_url_port_or_token"),
+    t_ok("TokenNeverInErrorTest.test_token_is_url_encoded", "U:endpoint.rs::quote_matches_python"),
+    t_gap("SaveValidationTest.test_unusable_addresses_are_rejected", "Rust `http://a..b` adresini kabul eder"),
+    t_gap("SaveValidationTest.test_token_with_space_or_non_ascii_is_rejected",
+          "Rust yalnız denetim karakterini reddeder; içteki boşluk ve ASCII dışı kabul edilir"),
+    t_gap("SaveValidationTest.test_reach_base_url_stays_editable_but_cannot_be_introduced",
+          "Rust reach tabanlı kaydın düzenlenmesini de reddeder (`BlockedHost`)"),
+    t_gap("PromoteTest.test_removed_candidate_is_not_promoted",
+          "Rust `promote_base_url` adayın hâlâ kayıtlı olup olmadığına bakmaz"),
+    t_gap("DowngradeAfterSwitchTest.test_public_http_stays_refused_after_base_moves_to_lan",
+          "Rust `candidate_allowed` yalnız tabanın https olmasına bakar, ek adreslere bakmaz"),
+    t_oos("DowngradeAfterSwitchTest.test_probe_does_not_send_the_token_to_public_http", "adres yoklama deposu (`host_probe`)", T7),
+    t_ok("PollIsolationTest.test_one_failing_host_does_not_skip_the_rest",
+         f"{FP}non_finite_orphan_count_fails_only_that_host {_PANIC}", "host başına ayrı görev"),
+    t_gap("FreshProbeTest.test_explicit_test_does_not_reuse_an_in_flight_answer",
+          "Rust `test_now` uçuştaki isteğin son iyi yanıtını alabilir (`dedup: true`)"),
+    t_gap(cls("TokenInHeaderTest", "test_rest_calls test_websocket_handshake"), "Rust token'ı sorgu dizesinde gönderir"),
+    t_ok("TermRelayEndpointTest.test_edited_host_record_rebuilds_the_open_relay",
+         f"{FW}relay_is_rebuilt_when_the_host_record_changes"),
+    t_oos("NonObjectInstanceRecordTest.test_rename_and_model_marks_skip_non_objects", "instance kaydı (yerel)", T1),
+    t_oos("RenameOrderTest.test_failed_instance_rename_leaves_the_roster_untouched", "roster yeniden adlandırma (yerel)", T4),
+]
+CASES["test_grpc_empty_token.py"] = [
+    t_oos(cls("GrpcEmptyTokenTest", "test_empty_token_rejects_empty_bearer test_valid_token_still_works"),
+          "sunucu tarafı kimlik denetimi", SRV),
+]
+CASES["test_review2212_fixes.py"] = [
+    t_ok("DedupKeyTests.test_key_differs_per_principal_when_signing", f"{FX}dedup_key_includes_identity"),
+    t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed"),
+          "süreç kapatma (yerel)", T4),
+    t_oos(cls("CopyModeQuoteTests", "test_target_with_semicolon_is_quoted"), "yerel tmux", T2),
+    t_oos(cls("TermInputLimitTests", "test_oversized_text_refused_before_any_tmux_call"), "yerel terminal girdisi", T2),
+]
 
 _LABEL = f"{FW}relay_death_label_names_lite_interval_and_viewport"
 CASES["test_term_poll_interval.py"] = [
@@ -856,7 +900,7 @@ CASES["test_term_viewport.py"] = [
 _STEW_POL = "uzak değnekçi politikası (yalnız sahte `_remote`/`web_hosts` ile)"
 FILES = {
     "cache_info": ("`/api/status` önbellek bilgisi alanı", T1),
-    "chat_remote_panel_transport": ("panel taşıma yardımcısı (ANSI süzme)", T2),
+    "chat_remote_panel_transport": ("panel taşıma yardımcısı (ANSI süzme, boşta kabuk istemi tanıma)", T2),
     "graphical_session": ("uzak grafik oturum ucu", T7),
     "host_pick_fastest": ("adres yoklama deposu ve seçimi (`host_probe` periyodik işi); Rust yalnız seçimi uygular "
                           "(`probe_choice_only_promotes_registered_allowed_candidates`)", T7),
@@ -1270,7 +1314,7 @@ def load_pins():
 PIN_DATA = """
 front_status_slice:9:2f345f663e
 cache_info:12:9f2b8b4e3c
-chat_remote_panel_transport:1:615e199771
+chat_remote_panel_transport:2:2b5ecad94e
 graphical_session:15:f6a11d4c9a
 host_pick_fastest:20:f855ab596d
 labels:17:6c43bbff65

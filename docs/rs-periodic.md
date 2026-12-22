@@ -186,9 +186,13 @@ Dev bağımlılık `serde_json` artık `preserve_order` + `float_roundtrip` iste
 | `test_backup_db_snapshot.py` (7) | canlı SQLite `-wal` dahil planlanır (`_db_stamp`, `db_sig`) ve sqlite `backup()` kopyası yüklenir (`_db_snapshot`) | YOK: `chat_backup.rs` `plan_with_sources`, `chat_dump.rs` `upload_files` |
 | `test_disk_clean_safety.py` `PreservedTimestampTest` (2) | yaş = max(mtime, ctime) (`_stamp`) | YOK: `disk_clean.rs` `tree_info` |
 | `test_disk_clean_safety.py` `ProtectedTest` (4) | `ulaksec`, `huggingface`, `~/.cache` silinmez | VAR: `is_protected`/`Guard` (`guard_protected_names`); yalnız bağ üzerinden gelen yol (realpath) yok |
-| `test_disk_clean_safety.py` `RunningBinaryTest` (5) | `/proc/<pid>/exe`, cargo ve süpürme adaylarında süreç denetimi | YOK: `held_by_process`, `cargo_candidates`, `cargo_sweep_candidates` |
+| `test_disk_clean_safety.py` `RunningBinaryTest` (6), `test_disk_clean.py` `Held` (4), `test_disk_clean_sweep.py` tutulan birim (2) | `/proc/<pid>` exe + maps (` (deleted)` dahil), okunamayan süreçte silmeme, cargo ve süpürme adaylarında süreç denetimi (`_held_paths`, `_drop_held`) | YOK: `held_by_process`, `cargo_candidates`, `cargo_sweep_candidates` |
 | `test_disk_clean_safety.py` `SwitchTest` (7) | tek anahtar normalleştiricisi (`_switch`), bilinmeyen değer silmez | YOK: `cfg_lower`/`is_off`, `run` |
+| `test_disk_clean.py` `Scratch` canlı oturum (3), `LiveSessions` (2) | canlı claude oturumunun scratch'i silinmez, bilinmiyorsa hiçbiri (`live_session_ids`, `_session_block`) | YOK: `scratch_candidates` |
+| `test_disk_clean.py` `test_process_or_compiler_started_after_scan`, `test_session_resumed_after_scan_kept`; sweep `test_compiler_started_during_scan_deletes_nothing` | silmeden hemen önce yeniden denetim (`_late_block`) | YOK: `run` |
+| `test_disk_clean.py` `test_percent_counts_reserved_blocks_like_df` | doluluk = used/(used+free) (`_used_pct`: `disk_pct`, `_hot_hours`, `disk_summary`) | YOK: `disk_clean.rs` `disk_pct`, `api.rs` `disk_used_pct`, `cops-ep-status` `periodic.rs` (used/total) |
 | `test_backup_missing_files.py` (7) | kaybolan yedek dosyası silme olarak gönderilmez (`_own_removal`), eski biçim yeni yazılınca kaldırılır | YOK: `chat_backup_run.rs` leftover döngüsü, `write_changed` |
 
 `tests/disk_clean.rs` Python'u eski mtime'lı dosyalarla koşturur: Rust eşi gelene dek `PY` betiğinde `dc._stamp = lambda st: st.st_mtime` ve
-`dc._process_paths = lambda proc="/proc": []` yaması gerekir, yoksa parite düşer.
+`dc._held_paths = lambda proc="/proc": set()`, `dc.live_session_ids = lambda *a, **k: set()` yaması gerekir, yoksa parite düşer.
+`cops-ep-status/tests/parity.rs` (`total 1000, used 905, free 50`) de Rust yüzdesi güncellenene dek düşer (Python 95, Rust 90).
