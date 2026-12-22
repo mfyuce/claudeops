@@ -525,11 +525,11 @@ pub fn disk_notify_body(head: &str, top: &[(i64, String)]) -> String {
     s
 }
 
-/// `disk_top_dirs`in baktığı kökler (sıralı): `/tmp/claude-1000` + `<home>/{.claude,work,Downloads,backups,Android}`.
+/// `disk_top_dirs`in baktığı kökler (sıralı): `/tmp/claude-<uid>` + `<home>/{.claude,work,Downloads,backups,Android}`.
 ///
 /// py: web_steward.disk_top_dirs
-pub fn disk_roots(home: &str) -> Vec<String> {
-    let mut v = vec!["/tmp/claude-1000".to_string()];
+pub fn disk_roots(home: &str, uid: u32) -> Vec<String> {
+    let mut v = vec![format!("/tmp/claude-{uid}")];
     for d in [".claude", "work", "Downloads", "backups", "Android"] {
         v.push(format!("{home}/{d}"));
     }

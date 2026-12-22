@@ -110,10 +110,13 @@ fn neg_max() -> usize {
     usize::try_from(NEG_ANSWER_MAX_CHARS).unwrap_or(0)
 }
 
-/// Cevabın `ON_BEHALF_PREFIX`siz hâli.
-pub(crate) fn bare_answer(text: &str) -> &str {
+/// Cevabın motorun koyduğu "sahip adına ..." önekleri (cops, beyin) atılmış hâli.
+///
+/// py: _bare_answer
+pub fn bare_answer(text: &str) -> &str {
     let t = pyc::strip(text);
-    t.strip_prefix(ON_BEHALF_PREFIX).unwrap_or(t)
+    let t = t.strip_prefix(ON_BEHALF_PREFIX).unwrap_or(t);
+    t.strip_prefix(BRAIN_ASK_PREFIX).unwrap_or(t)
 }
 
 /// Sahip cevabı KISA ve olumsuz/bekle mi.

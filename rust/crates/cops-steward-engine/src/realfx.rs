@@ -362,7 +362,9 @@ impl RealEffects {
         let mut last = String::new();
         for _ in 0..attempts.max(1) {
             let r = match mark {
-                SentMark::Lesson { hashes } => self.w.lesson_mark_sent(hashes, now),
+                SentMark::Lesson { hashes, lines } => {
+                    self.w.lesson_mark_sent_lines(hashes, lines, now)
+                }
                 SentMark::Job { id, service, stage } => self
                     .w
                     .job_mark_delivered(id, service, stage, now)

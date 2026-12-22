@@ -4,12 +4,13 @@ use super::Tick;
 use crate::cards::BadValue;
 use crate::closing::{confirm_action, done_conflict_answer};
 use crate::consts_gen::{P_CONFIRM_HASH_RE, P_CONFIRM_ZERO_RE};
-use crate::markers::{done_blocked, lang_fix_action, marker_texts, scan_markers};
+use crate::markers::{done_blocked, lang_fix_action, marker_texts, rfh_marker_in, scan_markers};
 use crate::prompts::bad;
 use crate::pyc;
 use crate::tour::{marker_record_actions, note_project_next};
 use crate::types::SessionView;
 use serde_json::Value;
+use std::collections::BTreeSet;
 use std::sync::LazyLock;
 
 type Fancy = LazyLock<Option<fancy_regex::Regex>>;
@@ -20,6 +21,8 @@ impl<'a> Tick<'a> {
     /// Aşama 3: Değişmiş son yanıtların işaretleri: kayıt eylemleri, `project_next`, dil düzeltmesi, PLAN-READY, DONE.
     pub(super) fn markers(&mut self) -> Result<(), BadValue> {
         let (cfg, now) = (self.cfg, self.now);
+        let respawned: BTreeSet<String> =
+            self.actions.iter().filter(|a| a.kind == "respawn").map(|a| a.name.clone()).collect();
         for v in self.inp.views {
             if !v.running || v.last_assistant.is_empty() || v.name == cfg.brain_name {
                 continue;
@@ -53,6 +56,8 @@ impl<'a> Tick<'a> {
                 // sürekli geliştirme projesi: iş paketinin bitişi projeyi `done` yapmaz
             } else if let Some(body) = &m.confirmed {
                 self.confirmed(v, proj, body);
+            } else if m.done && (rfh_marker_in(&v.last_assistant) || respawned.contains(&v.name)) {
+                // devir özeti: teyit isteği bağlamı olmayan yeni oturuma düşerdi (ncs, sahte DONE)
             } else if m.done && !self.done_confirm.contains_key(proj) {
                 self.done_confirm.insert(proj.to_string(), Value::from(now));
                 let a = confirm_action(&v.name, proj, cfg, "STEWARD-DONE iddiası: teyit istendi");

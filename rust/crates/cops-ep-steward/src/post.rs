@@ -1614,6 +1614,11 @@ impl Cx<'_> {
             d.shift_remove(hid);
             st.insert(k.into(), Json::Object(d));
         }
+        if let Some(Json::Object(m)) = st.get("lessons_sent_sig") {
+            let mut d = m.clone();
+            d.shift_remove(hid);
+            st.insert("lessons_sent_sig".into(), Json::Object(d));
+        }
         self.save(&path, &Json::Object(st))?;
         Some(true)
     }

@@ -326,7 +326,7 @@ fn disk_notify_vectors() {
 #[test]
 fn disk_top_dirs_vectors() {
     run_c8a("web_steward.disk_top_dirs", |c| {
-        let roots = disk_roots("/home/x");
+        let roots = disk_roots("/home/x", 1000);
         let stdouts: Vec<Value> = c.arg("stdouts");
         let outputs: Vec<(String, Option<String>)> = roots
             .iter()

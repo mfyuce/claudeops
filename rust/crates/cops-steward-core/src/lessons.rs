@@ -192,6 +192,11 @@ fn str_set(v: Option<&Value>) -> Result<BTreeSet<String>, BadValue> {
     Ok(out)
 }
 
+/// `state.lessons_sent_sig` değerleri: gönderilmiş derslerin imzaları.
+fn sent_signatures(state: &Doc) -> Result<Vec<String>, BadValue> {
+    Ok(dict_of(state.get("lessons_sent_sig"))?.values().filter_map(Value::as_str).map(String::from).collect())
+}
+
 /// İletilmemiş dersler: gönderilmemiş, yinelenen imzalı değil, gönderilmiş bir dersle aynı imzalı değil ve
 /// `FAIL_MAX` kez başarısız olmamış. Bozuk tipli `lessons_sent` hemen, `lessons_fail` (ya da kaydı) Python'daki gibi
 /// yalnız sayacı okunan ders için `BadValue`.
@@ -201,8 +206,9 @@ pub fn pending(lessons: &[Lesson], state: &Doc) -> Result<Vec<Lesson>, BadValue>
     let sent = str_set(state.get("lessons_sent"))?;
     let fails = state.get("lessons_fail").filter(|v| pyc::truthy(v));
     let dups = duplicate_ids(lessons);
-    let told: BTreeSet<String> =
+    let mut told: BTreeSet<String> =
         lessons.iter().filter(|(h, _)| sent.contains(h)).map(|(_, ln)| signature(ln)).collect();
+    told.extend(sent_signatures(state)?); // satır dosyadan budanmış olabilir
     let mut out = Vec::new();
     for (h, ln) in lessons {
         if sent.contains(h) || dups.contains(h) || told.contains(&signature(ln)) {
@@ -344,7 +350,9 @@ pub fn lesson_rows(lessons: &[Lesson], states: &[Doc], now: f64) -> Result<Vec<D
     let mut sent_at = Doc::new();
     let mut fails: IndexMap<String, i64> = IndexMap::new();
     let mut done = Doc::new();
+    let mut told = BTreeSet::new();
     for st in states {
+        told.extend(sent_signatures(st)?);
         sent.extend(str_set(st.get("lessons_sent"))?);
         sent_at.extend(dict_of(st.get("lessons_sent_at"))?);
         for (h, n) in dict_of(st.get("lessons_fail"))? {
@@ -358,7 +366,7 @@ pub fn lesson_rows(lessons: &[Lesson], states: &[Doc], now: f64) -> Result<Vec<D
     let mut out = Vec::new();
     for (h, ln) in lessons {
         let mut d = done.get(h).cloned().unwrap_or(Value::Null);
-        if !pyc::truthy(&d) && !sent.contains(h) && dups.contains(h) {
+        if !pyc::truthy(&d) && !sent.contains(h) && (dups.contains(h) || told.contains(&signature(ln))) {
             d = json!({"status": "duplicate", "note": "aynı imzalı ders daha önce üretilmişti", "at": null, "session": ""});
         }
         let n_fail = fails.get(h).copied().unwrap_or(0);

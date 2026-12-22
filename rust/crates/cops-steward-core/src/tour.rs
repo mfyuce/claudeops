@@ -4,7 +4,7 @@
 use crate::ask::tour_eligible;
 use crate::cards::BadValue;
 use crate::consts_gen::*;
-use crate::gates::ask_is_status_line;
+use crate::gates::{ask_is_status_line, strip_engine_prefix};
 use crate::markers::{self, awaited_markers, clip_words, marker_next_work, scan_markers, Markers};
 use crate::prompts::{bad, clip, is_project_session, item_signature, items_of, object_of, stale_answers};
 use crate::pyc;
@@ -318,10 +318,11 @@ pub fn marker_record_actions(name: &str, proj: &str, m: &Markers) -> Vec<Action>
         a
     };
     for (i, q) in m.asks.iter().enumerate() {
-        if ask_is_status_line(q) {
+        let q = strip_engine_prefix(q);
+        if q.is_empty() || ask_is_status_line(q) {
             continue; // soru işareti taşımayan durum cümlesi kayıt açmaz
         }
-        let mut a = record("ask_user", name, "STEWARD-ASK", Some(project), q.clone());
+        let mut a = record("ask_user", name, "STEWARD-ASK", Some(project), q.to_string());
         // STEWARD-DETAIL: aynı sayıdaysa sırayla, değilse son soruya
         let detail = if m.details.len() == m.asks.len() {
             m.details.get(i)
@@ -335,8 +336,8 @@ pub fn marker_record_actions(name: &str, proj: &str, m: &Markers) -> Vec<Action>
         }
         out.push(a);
     }
-    for q in m.routines.iter().filter(|q| q.contains('?')) {
-        out.push(routine("STEWARD-ROUTINE", q.clone()));
+    for q in m.routines.iter().map(|q| strip_engine_prefix(q)).filter(|q| q.contains('?')) {
+        out.push(routine("STEWARD-ROUTINE", q.to_string()));
     }
     for j in &m.jobs {
         out.push(routine("STEWARD-JOB", format!("{JOB_REQUEST_PREFIX}{j}")));

@@ -25,6 +25,7 @@ parity!("ucli_idle_threshold", ucli_idle_threshold_vectors, |c| ucli_idle_thresh
     &text(c, "cache_ttl")
 ));
 parity!("is_negative_answer", is_negative_answer_vectors, |c| is_negative_answer(&text(c, "text")));
+parity!("_bare_answer", p_bare_answer, |c| bare_answer(&text(c, "text")).to_string());
 parity!("is_open_answer", is_open_answer_vectors, |c| is_open_answer(&text(c, "text")));
 parity!("_held_instruction_item", p_held_instruction_item, |c| held_instruction_item(&c.arg::<Question>("q")));
 parity!("expired_handover_note", expired_handover_note_vectors, |c| expired_handover_note(

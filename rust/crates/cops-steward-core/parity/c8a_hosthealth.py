@@ -637,7 +637,8 @@ def top_dirs(n, stdouts):
         if spec == "timeout":
             raise subprocess.TimeoutExpired(cmd, timeout)
         return types.SimpleNamespace(stdout=spec)
-    with mock.patch.object(ws.os.path, "expanduser", lambda p: HOME if p == "~" else p), mock.patch.object(subprocess, "run", run):
+    with mock.patch.object(ws.os.path, "expanduser", lambda p: HOME if p == "~" else p), mock.patch.object(ws.os, "getuid", lambda: 1000), \
+            mock.patch.object(subprocess, "run", run):
         try:
             got = [list(x) for x in ws.disk_top_dirs(n)]
         except ValueError:

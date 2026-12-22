@@ -311,5 +311,19 @@
  "test_steward_engine_gate.EngineGateTest": "Python yarısı (`steward_engine.engine_of/python_gate`) Python'da kalır; Rust yarısı (bayrak, `.engine.lock` EX/SH, devir iki yön, Rust ölünce Python devralmaz) `cops-steward-engine/tests/engine.rs`: flag_roundtrip_touches_only_engine_key, handover_both_directions_never_both_engines, rust_death_python_does_not_take_over, python_busy_blocks_rust_then_timeout_reverts_flag, exclusive_lock_alone_stops_python",
  "test_steward_cli.TestNtfy.test_default_ask_notification_has_no_link": "TAMAM (cops-steward-engine): ntfy gövdesinde/Click'te `/q/` bağlantısı YOK (14 Ara güvenlik): `qa_in::http_ask` bildirim metni + `link` alanı (`tests/qa_in_parity.rs`), `ntfy::plan` Click süzgeci (`ntfy.rs` birim testi `question_link_never_becomes_click_other_links_do`)",
  "test_steward_cli.TestNtfy.test_notify_phone_never_sends_a_question_link_as_click": "TAMAM (cops-steward-engine): `ntfy::plan` soru bağlantısını Click'e koymaz, başka bağlantı serbest (`ntfy.rs` `question_link_never_becomes_click_other_links_do`); `notify_phone` HTTP çağrısı kendisi `curl` yapılandırması (`curl_config` testi)",
- "test_steward_http.HttpTest.test_ask_with_options_notifies_without_link_once": "TAMAM (cops-steward-engine): `qa_in::http_ask` seçenekli soru: bildirim bağlantısız, ikinci aynı soru `dup`/bildirimsiz, `link` yalnız yanıtta (`tests/qa_in_parity.rs`); `/answer` seçenek numarası çözümü `http_answer` aynı dosyada"
+ "test_steward_http.HttpTest.test_ask_with_options_notifies_without_link_once": "TAMAM (cops-steward-engine): `qa_in::http_ask` seçenekli soru: bildirim bağlantısız, ikinci aynı soru `dup`/bildirimsiz, `link` yalnız yanıtta (`tests/qa_in_parity.rs`); `/answer` seçenek numarası çözümü `http_answer` aynı dosyada",
+ "test_steward_review_20261222.ForgedEnginePrefixTest": "`gates::{strip_engine_prefix, brain_may_answer}` + `tour::marker_record_actions`: parite `parity/hand_cases.py` 22 Ara bölümü; `close_negative_answer` kaynağı uygulama katmanı (`apply.rs`)",
+ "test_steward_review_20261222.EngineApprovalQuestionsStayWithOwnerTest": "`ask::owner_class`: parite `parity/hand_cases.py` 22 Ara bölümü",
+ "test_steward_review_20261222.BrainPrefixedAnswerTest": "`idletext::{bare_answer, is_open_answer, is_negative_answer}`: parite `parity/hand_cases.py` 22 Ara bölümü",
+ "test_steward_review_20261222.TourPromptUntrustedTextTest": "`prompts::{quote_lines, build_tour_prompt}`: parite `parity/hand_cases.py` 22 Ara bölümü",
+ "test_steward_review_20261222.SharedTbdFileStillClosesTest": "`tbd::{split_docs, close_shared}`: parite `fixtures/c8a/tbd_questions.sync` (paylaşılan belge vakaları)",
+ "test_steward_review_20261222.NtfyBodyMaskTest": "`ntfy::plan` gövdesi `cops_review_core::redact::redact_secrets` (cops-steward-engine)",
+ "test_steward_review_20261222.DoneInHandoverTest": "`tick/marks.rs`: parite `parity/hand_cases.py` 22 Ara `plan_tick` vakaları",
+ "test_steward_review_20261222.BrainPauseRemoteTest": "AÇIK: `web_steward.http_project_upsert` beyin paused kolu Rust'ta Python'a bırakılıyor (`cops-ep-steward/src/post/project.rs`)",
+ "test_steward_review_20261222.QuotaCliRangeTest": "AÇIK: `cops-cli/src/steward_cmd_quota.rs` aralık denetimi yok (cops-cli izi)",
+ "test_steward_review_20261222.PrunedLessonNotResentTest": "`lessons::{pending, lesson_rows}` `lessons_sent_sig` okur; yazım `storewrite::lesson_mark_sent_lines`, silme `cops-ep-steward/src/post.rs::resend`",
+ "test_steward_review_20261222.ExtraTextsOverflowTest": "`store::add_question_ex`: parite `parity/hand_cases.py` 22 Ara bölümü",
+ "test_steward_review_20261222.DirectiveTodoFullTextTest": "`cops-steward-engine/src/tododoc.rs::todo_record_directive`",
+ "test_steward_review_20261222.DiskTopDirsUidTest": "`hosthealth::disk_roots(home, uid)`",
+ "test_steward_review_20261222.AutoApprovedFindingLabelTest": "`advance::{candidates, build_advance_message}` `auto` satırı: parite `parity/c8a_advance.py`"
 }

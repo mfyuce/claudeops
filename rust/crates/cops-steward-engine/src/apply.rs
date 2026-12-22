@@ -137,6 +137,7 @@ pub enum SentMark {
     },
     Lesson {
         hashes: Vec<String>,
+        lines: Vec<String>,
     },
     Advance {
         ids: Vec<String>,
@@ -619,6 +620,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             let mut ident = hashes.join(",");
             let mut mark = SentMark::Lesson {
                 hashes: hashes.clone(),
+                lines: lines.clone(),
             };
             if fx.already_sent(&mark, "lesson", &ident) {
                 return json!({"ok": true, "skipped": "already sent"});
@@ -639,6 +641,7 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
                 ident = hashes.join(",");
                 mark = SentMark::Lesson {
                     hashes: hashes.clone(),
+                    lines: lines.clone(),
                 };
             }
             let text = lessons::build_lesson_message(&lines, &cfg.lang, Some(&hashes));

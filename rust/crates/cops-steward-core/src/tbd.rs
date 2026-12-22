@@ -223,6 +223,14 @@ pub struct Synced {
 ///
 /// py: tbd_questions.sync
 pub fn sync_docs(projects: &[String], read: &dyn Fn(&str) -> String, first: &[Question]) -> Vec<(String, String)> {
+    split_docs(projects, read, first).0
+}
+
+/// (proje, dosya metni) çiftleri.
+pub type Docs = Vec<(String, String)>;
+
+/// [`sync_docs`] + içeriği alınanlardan biriyle aynı olan projeler (`close_shared` için).
+pub fn split_docs(projects: &[String], read: &dyn Fn(&str) -> String, first: &[Question]) -> (Docs, Docs) {
     let mine_first: BTreeSet<&str> = first.iter().filter(|q| is_tbd_file(q)).map(|q| q.project.as_str()).collect();
     let mut order: Vec<&String> = projects.iter().collect();
     // `key=lambda n: (n not in mine_first, n)`: dosya sorusu olan projeler önce, sonra ada göre (kararlı)
@@ -231,10 +239,13 @@ pub fn sync_docs(projects: &[String], read: &dyn Fn(&str) -> String, first: &[Qu
         fb.cmp(&fa).then_with(|| a.cmp(b))
     });
     let mut seen = BTreeSet::new();
-    let mut docs: Vec<(String, String)> = Vec::new();
+    let mut docs: Docs = Vec::new();
+    let mut shared: Docs = Vec::new();
     for name in order {
         let text = read(name);
-        if !text.is_empty() && !seen.contains(&text) {
+        if seen.contains(&text) {
+            shared.push((name.clone(), text));
+        } else if !text.is_empty() {
             seen.insert(text.clone());
             match docs.iter_mut().find(|d| &d.0 == name) {
                 Some(d) => d.1 = text,
@@ -243,7 +254,34 @@ pub fn sync_docs(projects: &[String], read: &dyn Fn(&str) -> String, first: &[Qu
         }
     }
     docs.sort();
-    docs
+    (docs, shared)
+}
+
+/// İçeriği başka projeyle aynı olan dosyalar: yeni soru açılmaz, ama önceden açılmış sorunun maddesi dosyada artık açık
+/// değilse kapanır (yoksa sahibin listesinde donardı). Dönen: depo değişti mi.
+///
+/// py: tbd_questions.sync
+pub fn close_shared(shared: &[(String, String)], questions: &mut [Question], now: f64) -> Result<bool, BadValue> {
+    let mut changed = false;
+    for (name, text) in shared {
+        let items = open_items(text)?;
+        for q in questions.iter_mut().filter(|q| &q.project == name && is_tbd_file(q) && q.status == "open") {
+            let r = q.source.strip_prefix(SOURCE_PREFIX).unwrap_or_default();
+            if !items.iter().any(|it| it.r#ref == r) {
+                close_by_engine(q, now);
+                changed = true;
+            }
+        }
+    }
+    Ok(changed)
+}
+
+fn close_by_engine(q: &mut Question, now: f64) {
+    q.status = "answered".into();
+    q.answer = CLOSED_ANSWER.into();
+    q.answered_by = "motor".into();
+    q.answered_at = now;
+    q.delivered_at = now; // iletilecek bir şey yok
 }
 
 /// `sync`in kilit altındaki adımı (`questions` = ikinci okuma, yerinde değişir): her belgede dosyada artık açık
@@ -282,11 +320,7 @@ pub fn sync_apply(
                 n_open += 1;
                 continue;
             }
-            q.status = "answered".into();
-            q.answer = CLOSED_ANSWER.into();
-            q.answered_by = "motor".into();
-            q.answered_at = now;
-            q.delivered_at = now; // iletilecek bir şey yok
+            close_by_engine(q, now);
             res.changed = true;
         }
         let mut fresh: Vec<&Item> = items.iter().filter(|it| !known.contains(&it.r#ref)).collect();

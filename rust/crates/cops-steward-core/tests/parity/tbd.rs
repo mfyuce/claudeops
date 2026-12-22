@@ -80,7 +80,7 @@ fn sync_vectors() {
         let docs: Map<String, Value> = c.arg("docs");
         let read = |n: &str| docs.get(n).and_then(Value::as_str).unwrap_or_default().to_string();
         let mut questions: Vec<Question> = c.arg("questions");
-        let found = sync_docs(&projects, &read, &questions);
+        let (found, shared) = split_docs(&projects, &read, &questions);
         if found.is_empty() {
             return json!({"added": 0, "saved": null});
         }
@@ -90,7 +90,10 @@ fn sync_vectors() {
             let k = n.replace(n.get() + 1);
             Minted { id: format!("q_{k}"), key: format!("key_{sid}_{k}") }
         };
-        let got = sync_apply(&found, &mut questions, c.now, &mut mint);
+        let got = sync_apply(&found, &mut questions, c.now, &mut mint).and_then(|mut s| {
+            s.changed |= close_shared(&shared, &mut questions, c.now)?;
+            Ok(s)
+        });
         outcome(c, got, |s| json!({"added": s.added, "saved": if s.changed { json!(questions) } else { Value::Null }}))
     });
 }

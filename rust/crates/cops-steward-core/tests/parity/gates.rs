@@ -25,6 +25,7 @@ parity!("job_request_gate", job_request_gate_vectors, |c| job_request_gate(
 
 parity!("is_readonly_job_request", is_readonly_job_request_vectors, |c| is_readonly_job_request(&text(c, "text")));
 
+parity!("_strip_engine_prefix", p_strip_engine_prefix, |c| strip_engine_prefix(&c.arg::<String>("text")).to_string());
 parity!("brain_may_answer", brain_may_answer_vectors, |c| brain_may_answer(&c.arg::<Question>("q")));
 
 parity!("owner_pending_block", owner_pending_block_vectors, |c| owner_pending_block(

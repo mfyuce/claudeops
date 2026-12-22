@@ -173,12 +173,15 @@ pub fn add_question_ex(
                     _ => Some((i, q.created_at)),
                 })
                 .map(|(i, _)| i);
-            sim = newest;
-            if let Some(q) = newest.and_then(|i| questions.get_mut(i)) {
+            // ek listesi doluysa en eski ek sessizce düşmesin: yeni soru açılır (sonraki ekler ona gider)
+            sim = newest.filter(|&i| {
+                questions
+                    .get(i)
+                    .is_some_and(|q| q.extra_texts.contains(&text) || q.extra_texts.len() < EXTRA_TEXTS_KEEP as usize)
+            });
+            if let Some(q) = sim.and_then(|i| questions.get_mut(i)) {
                 if !q.extra_texts.contains(&text) {
                     q.extra_texts.push(text.clone());
-                    let drop = q.extra_texts.len().saturating_sub(EXTRA_TEXTS_KEEP as usize);
-                    q.extra_texts.drain(..drop);
                 }
                 if !source.is_empty() {
                     q.source = source.to_string();

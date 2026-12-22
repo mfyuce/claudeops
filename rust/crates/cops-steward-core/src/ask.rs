@@ -18,7 +18,9 @@ pub const SEEN_MAX_TOURS: i64 = 2;
 /// `steward_ask.SEEN_GAP_SECONDS`
 pub const SEEN_GAP_SECONDS: f64 = 1800.0;
 /// Sahibe kalan kaynaklar (`steward_ask.OWNER_SOURCES`).
-pub const OWNER_SOURCES: &[&str] = &["reviewer-where", "upper_model", "dry-report", "job-red"];
+pub const OWNER_SOURCES: &[&str] = &["reviewer-where", "upper_model", "dry-report", "job-red", OWNED_ADOPT_SOURCE];
+/// "gerçekten bitti mi" sorusu metninden tanınır (`steward_ask.DONE_CONFLICT_MARK`; `source` oturum adıdır).
+pub const DONE_CONFLICT_MARK: &str = "STEWARD-DONE-CONFIRMED";
 
 /// `steward_ask._CLASSES`: sıra önemlidir, ilk eşleşen sınıf döner.
 const CLASSES: [(&str, &str); 5] = [
@@ -66,7 +68,7 @@ pub fn owner_class(q: &Question, owner_projects: &str, note: &str, now: f64) -> 
     if q.project.is_empty() {
         return "no_project";
     }
-    if OWNER_SOURCES.contains(&q.source.as_str()) {
+    if OWNER_SOURCES.contains(&q.source.as_str()) || q.text.contains(DONE_CONFLICT_MARK) {
         return "source";
     }
     if q.text.starts_with(JOB_REQUEST_PREFIX) {

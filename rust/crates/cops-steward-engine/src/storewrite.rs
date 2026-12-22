@@ -311,6 +311,16 @@ impl StoreWriter {
 
     /// `steward_lessons.mark_sent`.
     pub fn lesson_mark_sent(&self, hashes: &[String], now: f64) -> Result<(), String> {
+        self.lesson_mark_sent_lines(hashes, &[], now)
+    }
+
+    /// `mark_sent(..., lines=...)`: `lines` (özetlerle aynı sırada) verilirse imzaları da saklanır (`lessons_sent_sig`).
+    pub fn lesson_mark_sent_lines(
+        &self,
+        hashes: &[String],
+        lines: &[String],
+        now: f64,
+    ) -> Result<(), String> {
         self.with_state(|st| {
             let cur: Vec<String> = st
                 .get("lessons_sent")
@@ -338,6 +348,19 @@ impl StoreWriter {
             }
             at.retain(|k, _| sent.contains(k));
             st.insert("lessons_sent_at".into(), Value::Object(at));
+            let mut sig: Map<String, Value> = st
+                .get("lessons_sent_sig")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            for (h, ln) in hashes.iter().zip(lines) {
+                let g = cops_steward_core::lessons::signature(ln);
+                sig.insert(h.clone(), Value::from(g));
+            }
+            if !sig.is_empty() {
+                sig.retain(|k, _| sent.contains(k));
+                st.insert("lessons_sent_sig".into(), Value::Object(sig));
+            }
             let mut fails: Map<String, Value> = st
                 .get("lessons_fail")
                 .and_then(Value::as_object)
@@ -627,7 +650,14 @@ impl StoreWriter {
     }
 
     /// py `tbd_questions.sync` kilit altındaki yarı: proje TOBEDECIDED belgelerinden soru aç/kapat. Dönen: açılan soru sayısı.
-    pub fn sync_tbd(&self, docs: &[(String, String)], now: f64, hex: Hex) -> Result<usize, String> {
+    /// `shared`: içeriği `docs`takiyle aynı projeler (`tbd::split_docs`): yeni soru açılmaz, kapanan maddesinin sorusu kapanır.
+    pub fn sync_tbd(
+        &self,
+        docs: &[(String, String)],
+        shared: &[(String, String)],
+        now: f64,
+        hex: Hex,
+    ) -> Result<usize, String> {
         if docs.is_empty() {
             return Ok(0);
         }
@@ -641,7 +671,9 @@ impl StoreWriter {
                 String::new()
             }),
         };
-        let res = cops_steward_core::tbd::sync_apply(docs, &mut qs, now, &mut mint)
+        let mut res = cops_steward_core::tbd::sync_apply(docs, &mut qs, now, &mut mint)
+            .map_err(|e| e.to_string())?;
+        res.changed |= cops_steward_core::tbd::close_shared(shared, &mut qs, now)
             .map_err(|e| e.to_string())?;
         if let Some(e) = no_key {
             return Err(e);

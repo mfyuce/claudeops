@@ -237,9 +237,9 @@ pub fn run_pre_steps(
     let fs = TodoFs::new(ctx.projects, ctx.cwd_of);
     let first = store.reader().questions(&ctx.cfg.sid).unwrap_or_default();
     let names: Vec<String> = ctx.projects.keys().cloned().collect();
-    let docs =
-        cops_steward_core::tbd::sync_docs(&names, &|n| fs.doc_text(n, "TOBEDECIDED.md"), &first);
-    if let Ok(n) = store.sync_tbd(&docs, ctx.now, hex) {
+    let (docs, shared) =
+        cops_steward_core::tbd::split_docs(&names, &|n| fs.doc_text(n, "TOBEDECIDED.md"), &first);
+    if let Ok(n) = store.sync_tbd(&docs, &shared, ctx.now, hex) {
         if n > 0 {
             dirty = true;
             store.log(
