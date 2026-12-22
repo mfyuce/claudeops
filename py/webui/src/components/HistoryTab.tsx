@@ -6,7 +6,7 @@
  * group is effectively one blueprint.
  */
 
-import { Fragment, useCallback, useEffect, useState } from "react";
+import { Fragment, useCallback, useEffect, useRef, useState } from "react";
 import { apiForgetInstance, apiStart, getInstances, getReviewRuns } from "../api/client";
 import { describeApiError } from "../api/errors";
 import { showToast } from "../state/toast";
@@ -154,7 +154,9 @@ export function HistoryTab({ search, onView }: { search: string; onView: (host: 
     .sort()
     .join("\n");
 
+  const loadSeq = useRef(0);
   const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     const hosts = hostsKey.split("\n");
     const results = await Promise.allSettled(hosts.map((h) => getInstances(lang, h)));
     const merged: InstanceRecord[] = [];
@@ -164,6 +166,7 @@ export function HistoryTab({ search, onView }: { search: string; onView: (host: 
       else if (!r.value.ok) errors.push(t.historyHostError(hosts[i], r.value.error));
       else merged.push(...r.value.instances);
     });
+    if (seq !== loadSeq.current) return; // daha yeni bir yükleme başladı: eski yanıt ezmesin
     setItems(merged);
     setHostErrors(errors);
   }, [hostsKey, lang, t]);
