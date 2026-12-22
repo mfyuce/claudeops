@@ -569,3 +569,14 @@ Anahtar `<durum dizini>/front_agents_reaper` (varsayılan KAPALI). Python `ucli-
 - **Karşılaştırma:** Python `ucli_agents_parent_closed` / `ucli_agent_cost_cap` olaylarıyla. Python bir çocuğu önce "stopped" işaretlerse Rust onu görmez (eksik `shadow_*` hata değil); Python'da karşılığı olmayan `shadow_*` incelenir.
 - **Geri dönüş:** dosyayı sil + `copsd` yeniden başlat.
 
+
+## Dalga 4 dilim 3 tasarımı (henüz kod yok): `POST /api/agents/send|stop|start`
+
+**Sıra: `send` + `stop` önce, `start` sonra.**
+
+- **`start` engeli:** ucli oturum açılışı `session_hook`ta bilerek Python'da: maliyet payı (`ucli_cost._RESERVED`) süreç belleğinde, iki defter günlük tavanı aşabilir. Ajan `start` aynı açılışı yapar; ucli defterinin tek sahibi belli olmadan (#529, rsprov izi) Rust'a bağlanmaz. O zamana dek 501 yerine isteğin Python'a geçmesi gerekir (`may_pass_body`).
+- **`send`:** `plan_send` + `RealAgentOps`. Gerekenler hazır: `open_dialog_reason` (`cops-procscan`), `Cli::input_settle_delay`, maske denetimi (`MaskGuard::RefuseMasked`). `prepare_input` gerekmez: `fold_text` satır sonu ve sekmeyi zaten boşluğa indirir. Bağda eklenecek: `with_open_dialog`, `with_settle`, `with_notify` (`WakeSink`), tanı günlüğü (`send_refused_mask|dialog` olayları `RealAgentOps`ta yok; eklenmeli).
+- **`stop`:** `RealAgentOps::stop` (tam ad, `apply_stop(exact)`). `RealHost` `SessionSvc::with_ctx` içinden alınır ki spawn/ad kilidi ve maliyet payı iadesi tek kopya kalsın.
+- **Kimlik:** `agents_hook::serve` ile aynı `resolve_caller`; gövde sınırı `session_hook::MAX_JSON_BODY_BYTES`. Çok kullanıcıda kaydedilmez. Anahtar AYRI: `front_agents_write` (okuma anahtarından bağımsız).
+- **Kapının kaldırılması (`agent_related`, C5c):** `send|stop` bunu gerektirmez. Üst oturumu Rust'ta kapatmak için `parent_closed_hook` ETKİN kipte bağlanmalı (#526 (a)); Python reaper açık kalabilir (defter `flock`lu, `parent_closed` olay güdümlü). İki reaper'ın devri ayrı adım: Python reaper yalnız `ucli_agents=off` ile kapanıyor, Rust reaper etkin olacaksa o zaman sahibe sorulur.
+- **Sınama:** planlayıcı paritesi var (`cops-ep-agents`); bağ için geçici durum dizini + özel tmux soketi (canlıya dokunmadan).
