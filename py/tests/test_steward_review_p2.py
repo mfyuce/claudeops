@@ -3,6 +3,7 @@
 import json
 import os
 import sys
+import threading
 import types
 import unittest
 from unittest import mock
@@ -461,6 +462,25 @@ class UnsentTourTest(_Tick):
             self._run({"ok": True}, self.view("degnekci", **kw))
         self.assertEqual(self.tours, 0)
         self.assertNotIn("blocked_tours", sw.load_state())
+
+
+class ShutdownStartRaceTest(_Tick):
+    """P2-11: kapatma durumu yazıldı, ayar henüz yazılmadı penceresinde döngü kapatmayı iptal etmez."""
+
+    def test_tick_in_the_window_does_not_cancel(self):
+        real, threads = settings.save_settings, []
+
+        def slow(patch):
+            t = threading.Thread(target=lambda: ws._shutdown_tick_inner("default", []))
+            threads.append(t)
+            t.start()
+            t.join(0.5)
+            return real(patch)
+        with mock.patch.object(settings, "save_settings", slow):
+            ws.shutdown_start()
+        threads[0].join(10)
+        self.assertFalse(sw.load_state()["shutdown"].get("cancelled"))
+        self.assertFalse(settings.steward_config().enabled)
 
 
 if __name__ == "__main__":

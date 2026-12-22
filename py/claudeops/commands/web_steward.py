@@ -5684,40 +5684,41 @@ def shutdown_start(sid: str = "default", *, stop_loop: bool = True, modes: Optio
     kapatma (`only`) ise yeni istek yutulmaz: tam istek onu tama yükseltir (süren adımlar korunur), yeni `only` listesi eklenir."""
     from ..settings import save_settings
     ctx = _ctx(sid)
-    with ctx.lock, sw.steward_lock(ctx.paths):
-        state = sw.load_state(ctx.paths)
-        cur = state.get("shutdown")
-        cur = cur if cur and not cur.get("done") else None
-        if cur and (not cur.get("only") or (only and set(only) <= set(cur["only"]))):
-            if stop_loop and not only and steward_config(sid).enabled:      # kapanırken `steward up` denmiş: yeni istek yutulmasın
-                save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
-            return {"ok": True, "already": True, "shutdown": cur}
-        sd: Dict[str, Any] = dict(cur) if cur else {"started": time.time(), "items": {}}
-        sd.pop("init", None)      # süren kısmi kapatma genişliyor: yeni kapsamın oturumları da listeye girsin
-        keep = {str(n): "keep" for n, m in (modes or {}).items() if m == "keep"}     # yalnız "keep" anlamlı; gerisi "stop"
-        if keep:
-            sd["modes"] = dict(sd.get("modes") or {}, **keep)
-        if only:
-            # Kısmi kapatma: döngü AÇIK kalır, diğer projeler sürer; seçilen projeler `paused` (yeni iş/başlatma/teslim yok).
-            projs = sw.load_projects(ctx.paths)
-            bad = [n for n in only if n not in projs]
-            if bad:
-                return {"ok": False, "error": f"unknown project(s): {', '.join(bad)}"}
-            sd["only"] = sorted(set(sd.get("only") or []) | set(only))
-            sd["prev_phase"] = dict({n: projs[n].phase for n in only}, **(sd.get("prev_phase") or {}))
-            stop_loop = False
-        elif cur:
-            sd.pop("only", None)
-            sd.pop("prev_phase", None)
-            sd["items"] = {n: i for n, i in sd["items"].items() if i.get("stage") not in ("busy_left", "ho_timeout")}
-        if cur:
-            sd["started"] = time.time()      # bekleme üst sınırı yeni istekten işler (yeni oturumlar hemen `busy_left` olmasın)
-        state["shutdown"] = sd
-        sw.save_state(state, ctx.paths)
-    for n in (only or []):
-        sw.upsert_project(n, paths=ctx.paths, phase="paused")
-    if stop_loop:
-        save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
+    with ctx.lock:      # ayar da bu kilitte: `shutdown_tick` araya girip açık görünen kimlikte kapatmayı iptal etmesin
+        with sw.steward_lock(ctx.paths):
+            state = sw.load_state(ctx.paths)
+            cur = state.get("shutdown")
+            cur = cur if cur and not cur.get("done") else None
+            if cur and (not cur.get("only") or (only and set(only) <= set(cur["only"]))):
+                if stop_loop and not only and steward_config(sid).enabled:      # kapanırken `steward up` denmiş: yeni istek yutulmasın
+                    save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
+                return {"ok": True, "already": True, "shutdown": cur}
+            sd: Dict[str, Any] = dict(cur) if cur else {"started": time.time(), "items": {}}
+            sd.pop("init", None)      # süren kısmi kapatma genişliyor: yeni kapsamın oturumları da listeye girsin
+            keep = {str(n): "keep" for n, m in (modes or {}).items() if m == "keep"}     # yalnız "keep" anlamlı; gerisi "stop"
+            if keep:
+                sd["modes"] = dict(sd.get("modes") or {}, **keep)
+            if only:
+                # Kısmi kapatma: döngü AÇIK kalır, diğer projeler sürer; seçilen projeler `paused` (yeni iş/başlatma/teslim yok).
+                projs = sw.load_projects(ctx.paths)
+                bad = [n for n in only if n not in projs]
+                if bad:
+                    return {"ok": False, "error": f"unknown project(s): {', '.join(bad)}"}
+                sd["only"] = sorted(set(sd.get("only") or []) | set(only))
+                sd["prev_phase"] = dict({n: projs[n].phase for n in only}, **(sd.get("prev_phase") or {}))
+                stop_loop = False
+            elif cur:
+                sd.pop("only", None)
+                sd.pop("prev_phase", None)
+                sd["items"] = {n: i for n, i in sd["items"].items() if i.get("stage") not in ("busy_left", "ho_timeout")}
+            if cur:
+                sd["started"] = time.time()      # bekleme üst sınırı yeni istekten işler (yeni oturumlar hemen `busy_left` olmasın)
+            state["shutdown"] = sd
+            sw.save_state(state, ctx.paths)
+        for n in (only or []):
+            sw.upsert_project(n, paths=ctx.paths, phase="paused")
+        if stop_loop:
+            save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
     sw.log_event("shutdown_start", paths=ctx.paths)
     return {"ok": True, "started": True}
 
