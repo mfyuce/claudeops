@@ -5987,9 +5987,13 @@ def _quota_save() -> None:
         pass
 
 
+QUOTA_RESTORE_SECONDS = 3600.0      # servis açılışında bu kadar taze kayıtlı karar (ya da iki yoklama aralığı) geçerli sayılır
+
+
 def _quota_restore() -> None:
     """Servis açılışında `quota.json`daki son karar seviyesini belleğe al: restart sonrası ilk yoklama aynı seviyeyi YENİ yükseliş
     sanıp kapatma/ntfy'yi yinelemesin (sahip tavanda `steward up` ile açmışsa restart oturumları yeniden kapatırdı).
+    Taze kaydın kararı da yüklenir: drain ilk yoklamaya (kullanım okunamıyorsa daha uzun) kadar kalkmasın.
     Dosya yoksa/bozuksa seviye 0 (eski davranış). Yalnız bir kez."""
     if _QUOTA.get("loaded"):
         return
@@ -5999,11 +6003,15 @@ def _quota_restore() -> None:
         saved = statedocs.read_json("steward/quota", QUOTA_FILE, None)
         if saved is None:
             raise ValueError("quota yok")
-        act = str(((saved or {}).get("decision") or {}).get("action") or "ok")
+        dec = (saved or {}).get("decision") or {}
+        act = str(dec.get("action") or "ok")
         _QUOTA["level"] = {"shutdown": 1, "stop": 2}.get(act, 0)
         _QUOTA["stopped"] = _QUOTA["level"] > 0
         _QUOTA["closed"] = [str(x) for x in (saved or {}).get("closed") or []]
         _QUOTA["closed_at"] = float((saved or {}).get("closed_at") or 0.0)
+        fresh = max(QUOTA_RESTORE_SECONDS, 120 * float(quota_config().get("poll_minutes") or 0))
+        if _QUOTA.get("decision") is None and dec and 0 <= time.time() - float((saved or {}).get("at") or 0.0) < fresh:
+            _QUOTA["decision"] = sq.Decision(action=act, cap=dec.get("cap"), reason=str(dec.get("reason") or ""))
     except (OSError, ValueError, AttributeError):
         pass
 

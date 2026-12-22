@@ -4,6 +4,7 @@ import json
 import os
 import sys
 import threading
+import time
 import types
 import unittest
 from unittest import mock
@@ -481,6 +482,24 @@ class ShutdownStartRaceTest(_Tick):
         threads[0].join(10)
         self.assertFalse(sw.load_state()["shutdown"].get("cancelled"))
         self.assertFalse(settings.steward_config().enabled)
+
+
+class QuotaDecisionRestoreTest(_Quota):
+    """P2-12: servis yeniden başlayınca drain kararı ilk yoklamaya kadar kalkmaz."""
+
+    def _boot(self, age, action="drain"):
+        settings.save_settings({"steward_quota": {"mode": "manual"}})
+        self.saved_file(at=time.time() - age, decision={"action": action, "cap": 80, "reason": "limit"})
+        self.restart()
+        with mock.patch.object(ws, "_quota_poll", lambda: None):       # kullanım okunamıyor
+            ws.quota_tick()
+        return ws.quota_blocking()
+
+    def test_fresh_drain_is_restored_stale_is_not(self):
+        self.assertTrue(self._boot(600))
+        self.assertEqual(ws._QUOTA["decision"].reason, "limit")
+        self.assertFalse(self._boot(600, "ok"))
+        self.assertFalse(self._boot(3 * 86400))
 
 
 if __name__ == "__main__":
