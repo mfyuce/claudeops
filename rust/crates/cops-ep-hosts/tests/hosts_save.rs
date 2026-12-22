@@ -112,7 +112,6 @@ async fn save_matches_python() {
             None,
             json!({"name": "c", "base_url": "http://10.0.0.3", "token": "t", "extra_urls": "http://10.0.0.4, nope"}),
         ),
-        (None, None, u("c", "http://127.0.0.1:18765", "t")),
         (None, None, u("c", "http://localhost:1", "t")),
         (None, None, u("c", "http://169.254.169.254", "t")),
         (None, None, u("c", "http://[::ffff:127.0.0.1]", "t")),
@@ -157,6 +156,12 @@ async fn uncertain_requests_pass_and_write_nothing() {
         (None, None, "{bozuk"),
         (None, None, "[1]"),
         (None, None, r#"{"name":5}"#),
+        // loopback reach `base_url`: karar mevcut kayda bakar (Python `reach_kept`), Rust üstlenmez
+        (
+            None,
+            None,
+            r#"{"name":"c","base_url":"http://127.0.0.1:18765","token":"t"}"#,
+        ),
         (
             None,
             None,

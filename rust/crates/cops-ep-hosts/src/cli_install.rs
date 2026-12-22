@@ -495,6 +495,11 @@ pub fn install(
     if !settings_writable(&env.state_dir) {
         return None;
     }
+    let status = all_status(
+        &read_settings(&env.state_dir),
+        env.path.as_deref(),
+        Some(&env.home),
+    )?;
     // Aynı anda TEK kurulum (Python `install_cli` ile aynı kilit dosyası); ikinci istek beklemez.
     let _lock = match install_lock(&env.install_dir()) {
         Ok(Some(f)) => f,
@@ -507,11 +512,6 @@ pub fn install(
         }
         Err(e) => return Some(fail(&e.to_string())),
     };
-    let status = all_status(
-        &read_settings(&env.state_dir),
-        env.path.as_deref(),
-        Some(&env.home),
-    )?;
     let st = &status["clis"][cli];
     if st["found"] == true && st["managed_by_claudeops"] != true {
         return Some(fail(say(

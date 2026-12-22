@@ -114,7 +114,7 @@ mod tests {
     const LAN: &str = "http://10.20.4.31:8765";
 
     fn rec(med: u64, n_fail: usize) -> Value {
-        let mut w: Vec<Value> = [med, med + 20, med - 20]
+        let mut w: Vec<Value> = [med, med + 20, med.saturating_sub(20)]
             .iter()
             .cycle()
             .take(WARMUP + 3)
