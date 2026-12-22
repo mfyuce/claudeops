@@ -459,6 +459,24 @@ class SmallFixesTest(_Tmp):
                                            "manual_block": {"p": ["p1"]}, "last_tour": 5.0})
         self.assertEqual(([x.id for x in sw.open_questions()], list(sw.load_projects())), ([q.id], ["p2"]))
 
+    def test_transient_read_error_does_not_empty_the_store(self):
+        path = sw.paths_for("default").questions
+        for t in ("Kapak rengi mavi olsun mu?", "Dergi seçimi yapılsın mı?"):
+            sw.add_question("p", t)
+        real = open
+
+        def flaky(f, *a, **k):
+            if f == path and not (a and "w" in a[0]):
+                raise OSError(24, "EMFILE")
+            return real(f, *a, **k)
+        with mock.patch.object(sw, "open", flaky, create=True):
+            self.assertEqual(sw.load_questions(), [])               # yalnız okuyan yol eskisi gibi
+            with self.assertRaises(OSError):
+                sw.add_question("p", "Yazar sırası nasıl olacak?")
+        self.assertEqual(len(sw.load_questions()), 2)
+        os.unlink(path)
+        self.assertEqual(sw.add_question_ex("p", "Yazar sırası nasıl olacak?")[1], "new")
+
 
 if __name__ == "__main__":
     unittest.main()

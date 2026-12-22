@@ -552,7 +552,11 @@ def _load_json(path: str, default: Any) -> Any:
     except json.JSONDecodeError:
         _corrupt_backup(path)
         return default
-    except (FileNotFoundError, OSError):
+    except (FileNotFoundError, NotADirectoryError):
+        return default
+    except OSError:
+        if getattr(_HELD, "held", None):    # kilit altında oku-değiştir-yaz: geçici okuma hatası boş depo sayılırsa kayıtlar silinirdi
+            raise
         return default
 
 
