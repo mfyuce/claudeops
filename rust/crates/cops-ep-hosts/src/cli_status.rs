@@ -1,6 +1,6 @@
 //! `GET /api/cli/status` YEREL dalı (rsremote, TODO "Rust dalga 4"; anahtar `front_cli_status_local`, varsayılan KAPALI): Python
 //! `web.py` + `cli_install.all_cli_status`. `claude`/`codex`/`copilot`/`agy` için PATH'te/`provider_bin` geçersiz kılmasında var mı,
-//! claudeops mu kurdu. Salt okuma (`settings.json`); kurulum (`POST /api/cli/install`) Python'da KALIR. Uzak `host` isteği
+//! claudeops mu kurdu. Salt okuma (`settings.json`); kurulum ayrı modülde ([`crate::cli_install`], ayrı anahtar). Uzak `host` isteği
 //! B3a vekilinin (`get_also` ikinci aday) işidir; bu kanca yalnız yerel istekleri üstlenir.
 //!
 //! `shutil.which` birebir taklit edilir (Python 3.10 sözleşmesi): yol ayırıcılı ad doğrudan denetlenir; aksi halde `PATH` (yoksa

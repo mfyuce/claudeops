@@ -96,7 +96,7 @@ Bölüm 6'daki 1-4 maddesi aynen (`rsh.py run yuhem shell_yuhem20261206`; ortak 
 - `claudeops-front` + `claudeops-web` active (14 Ara 03:34'ten beri kesintisiz), `NRestarts` 0; anonim 8765 = 401, token'lı 8765 ve 28765 `/api/status` = 200; copsd RSS 10,7 MB (kurulumda 10,3, büyüme yok); Python RSS 254 MB (asılma işareti yok); 24 sa `claudeops-front` günlüğünde `reddedildi|panic|error` 0 ve `502` 0; yerel `hosts[]` yuhem ok, 18 oturum.
 - Yapılmadı (dürüst not): `/ws/term` ve dosya indirme elle denenmedi (terminal girdisi/çıktısı panel kanalından çalışıyor). Rollback gerekmedi. C10 (ulak_31 + yuhem) tamam.
 
-## 8. Dalga 4 (22 Ara 2026, rsremote; TODO.md "Rust dalga 4"): `hosts/remove`, `instances/forget`, `cli/status`
+## 8. Dalga 4 (22 Ara 2026, rsremote; TODO.md "Rust dalga 4"): `hosts/remove`, `instances/forget`, `cli/status`, `cli/install`
 Ölçüm (main `65cfb192`): `cops-hosts::record::remove` kütüphane olarak vardı ama HTTP bağı yoktu; `instances/forget` ve `/api/cli/*` yerel dalı Rust'ta HİÇ yoktu (yalnız `cli/status` uzak vekili B3a'da var). C10: ulak_31 (`copsd 9d588d151422`) ve yuhem (`6c75857a94fb`) 22 Ara'da canlı, `claudeops-front` active, NRestarts 0, anonim 401 / token'lı 200; uzak kuruluma DOKUNULMADI (yeni sürüm = `scripts/remote-front-install.sh`, önce cops'a yazılır).
 
 | Uç | Dilim | Anahtar (durum dizini, varsayılan KAPALI) | Parite |
@@ -104,6 +104,9 @@ Bölüm 6'daki 1-4 maddesi aynen (`rsh.py run yuhem shell_yuhem20261206`; ortak 
 | `POST /api/hosts/remove` | `cops-ep-hosts::hosts_remove` `8f80296b` | `front_hosts_remove` | Python `hosts.remove_host` ile sonuç belgesi eşit; bozuk/düzensiz belge Python'a |
 | `POST /api/instances/forget` | `cops-ep-registry::instance_forget` + `copsd::forget_hook` `098ff4e6` | `front_instances_forget` | Python `web._instance_forget` (tarama yamalı), 9 vektör, yanıt + `instances.json` |
 | `GET /api/cli/status` (yerel) | `cops-ep-hosts::cli_status` `24e6154d` | `front_cli_status_local` | Python `cli_install.all_cli_status`, `shutil.which` birebir, kontrollü PATH |
+| `POST /api/cli/install` (yerel) | `cops-ep-hosts::cli_install` | `front_cli_install` | Python `cli_install.install_cli`; iki tarafta yalnız komut çalıştırıcı sahte: komut dizisi + süre sınırları, yanıt, `settings.json`, `~/.claude/settings.json`, geçici dosya |
 
-Notlar: üçü de çok kullanıcıda kaydedilmez. `cli/status` PATH'i copsd sürecinin ortamından okur (Python panel süreciyle aynı oturum ortamı olmalı; canlıya almadan önce `systemctl --user show claudeops-front -p Environment` ile karşılaştır). `hosts/remove` poller yazıcı kipine bağlı DEĞİL (Python da yalnız belgeyi yazar).
-KALAN: `POST /api/cli/install` (npm/nvm/`curl | bash` kurulumu, 120-300 sn, ağ ve sha256 sabitlemesi, `cli_managed` yazımı) Python'da KALDI: ağsız parite kehaneti kurulamıyor, sahte kurulucu ile yarım test olur. Önerim: sahibe sorulmadan yalnız sahte kurulucu (`Installer` trait) + Python kehanetli sıfırlanmış ortam testiyle sonraki dilimde yazılır. `POST /api/hosts` (save_host) de dilim dışı kaldı (DNS denetimi `Draft::new` hazır, bağ yok).
+Notlar: dördü de çok kullanıcıda kaydedilmez. `cli/status` PATH'i copsd sürecinin ortamından okur (Python panel süreciyle aynı oturum ortamı olmalı; canlıya almadan önce `systemctl --user show claudeops-front -p Environment` ile karşılaştır). `hosts/remove` poller yazıcı kipine bağlı DEĞİL (Python da yalnız belgeyi yazar).
+
+`cli/install` notları: kurulum komutları yalnız `Runner` üzerinden (gerçek: `ProcessRunner`, stdin kapalı, süre aşımında yalnız kendi çocuğu). "Python'a bırak" kararlarının hepsi ilk komuttan önce (uzak `host`, metin olmayan `cli`, birleştirilemeyen `settings.json`). Ayar yazımı C6a birleştiricisi (`cops_ep_settings::merge::save_patch`). Farklar: UTF-8 olmayan çıktı kayıplı çözülür; arka planda süreç bırakan betik beklenmez; beklenmeyen hata 500 `{"ok": false}`. **Gerçek kurulumla (ağ) HİÇ denenmedi**: canlıda açmadan önce ayrı `CLAUDEOPS_DIR` + `HOME` ile elle bir kurulum gerekir; `PATH`/`HOME` copsd birimininkidir.
+KALAN: `POST /api/hosts` (save_host) dilim dışı (DNS denetimi `Draft::new` hazır, bağ yok).

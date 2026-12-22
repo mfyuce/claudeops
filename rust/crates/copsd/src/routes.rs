@@ -1153,6 +1153,50 @@ fn register_hosts_remove(table: &mut RouteTable, ctx: &RouteCtx) {
     eprintln!("copsd: POST /api/hosts/remove (rsremote) Rust'ta");
 }
 
+/// rsremote: `POST /api/cli/install` YEREL dalı (`cops_ep_hosts::cli_install`; npm/nvm/betik çalıştırır). `front_cli_install`
+/// dosyası varsa (açılışta; varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir; uzak `host` Python'a geçer. Komutlar
+/// copsd'nin ortamını (`PATH`, `HOME`) görür. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+fn register_cli_install(table: &mut RouteTable, ctx: &RouteCtx) {
+    use cops_ep_hosts::cli_install as ci;
+    if !ci::enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: POST /api/cli/install Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let Some(home) = ctx.env.home.clone().filter(|h| !h.is_empty()) else {
+        eprintln!("copsd: POST /api/cli/install Python'da: HOME yok");
+        return;
+    };
+    let dir = StateDir::at(&ctx.state_dir);
+    let docs = StateDocs::new(dir.clone()).with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    let docs = if ctx.db != dir.db() {
+        docs.with_db_path(&ctx.db)
+    } else {
+        docs
+    };
+    let env = ci::Env {
+        state_dir: ctx.state_dir.clone(),
+        home,
+        path: std::env::var("PATH").ok(),
+        nvm_sha256: ci::NVM_INSTALL_SCRIPT_SHA256.to_string(),
+    };
+    let runner = ci::ProcessRunner {
+        scratch: ctx.state_dir.join("bin"),
+    };
+    table.post(
+        ci::PATH,
+        Arc::new(ci::CliInstallHook::new(
+            env,
+            Arc::new(docs),
+            Arc::new(runner),
+            ctx.wake.clone(),
+        )),
+    );
+    eprintln!("copsd: POST /api/cli/install (rsremote) Rust'ta");
+}
+
 /// W93: `POST /api/snapshot/list` Rust'ta (`cops_ep_status::snaplist`, salt okuma). `front_snapshot_list` dosyası varsa (açılışta;
 /// varsayılan KAPALI) ve çok kullanıcıda DEĞİLKEN kaydedilir. Geri dönüş dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
 fn register_snapshot_list(table: &mut RouteTable, ctx: &RouteCtx) {
@@ -1276,6 +1320,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_hosts_list(table, ctx);
     register_hosts_test(table, ctx);
     register_hosts_remove(table, ctx);
+    register_cli_install(table, ctx);
     register_instances_forget(table, ctx);
     register_snapshot_list(table, ctx);
     register_registry(table, ctx);

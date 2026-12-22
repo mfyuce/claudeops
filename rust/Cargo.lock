@@ -329,6 +329,7 @@ version = "0.1.0"
 dependencies = [
  "bytes",
  "cops-auth",
+ "cops-ep-settings",
  "cops-ep-state",
  "cops-ep-term",
  "cops-hosts",
@@ -337,6 +338,7 @@ dependencies = [
  "http-body-util",
  "libc",
  "serde_json",
+ "sha2",
  "tempfile",
  "tokio",
 ]
