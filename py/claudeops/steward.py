@@ -5425,13 +5425,14 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
     tour_gap = (cfg.tour_retry_minutes if st.get("tour_deferred") else cfg.tour_minutes) * 60
     fresh_q = {q.id for q in questions if q.status == "open" and q.created_at > last_tour}   # yalnız YENİ soru maddesi acil
     if any((it.get("kind") in ("routine", "ask") and it.get("id") in fresh_q)
-           or (it.get("kind") == "blocked" and not blocked_tours.get(str(it.get("id"))))
+           or (it.get("kind") == "blocked" and str(it.get("id")) not in blocked_tours)      # 0 = turu denendi, gönderilemedi: acil değil
            for it in items):
         tour_gap = min(tour_gap, 60)      # YENİ acil madde (işleyiş sorusu/iletilemeyen cevap): tur aralığını beklemeden bir sonraki tick'te
     blocked_now = {str(it.get("id")) for it in items if it.get("kind") == "blocked"}   # kesmeden ÖNCE: 8. sıradan sonrası sayaçtan düşmesin
     all_items = list(items)
     total_items = len(items)             # panel sayısı: tur gönderilsin ya da gönderilmesin KESİLMEMİŞ liste (eskiden ≤8 ile tam arasında zıplardı)
-    if items and (now - last_tour) >= tour_gap and brain is not None and brain.running and brain.busy is False:
+    if items and (now - last_tour) >= tour_gap and brain is not None and brain.running and brain.busy is False \
+            and not brain.waiting_for and not brain.question_open:      # kutuda bekleyen beyne tur gidemez: maddeler sayılmaz
         items = cut_tour_items(items, cfg.ask_gate)
         mark_ask_seen(st, items, now)
         st.pop("tour_deferred", None)

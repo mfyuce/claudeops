@@ -3952,6 +3952,34 @@ def _defer_destructive(action: sw.Action, paths: Any, world: Optional[sw.World],
     return True
 
 
+def _undo_failed_tour(action: sw.Action, prev: Dict[str, Any], paths: Any) -> None:
+    """Tur beyne GİTMEDİ: `plan_tick`in gönderimden önce yazdığı sayaçlar (`blocked_tours`, `ask_seen`, `reviewed_at`) bu turun
+    maddeleri için `prev`e (tick öncesi) döner; yoksa beynin hiç görmediği madde "beyin çözemedi" diye kapanırdı. `last_tour`
+    kalır: yeniden deneme aralığı odur."""
+    items = action.payload.get("items") or []
+    keys = (("blocked_tours", {str(it.get("id")) for it in items if it.get("kind") == "blocked"}),
+            ("ask_seen", {str(it.get("id")) for it in items if it.get("id")}),
+            ("reviewed_at", {str(it.get("name")) for it in items if it.get("kind") == "review"}))
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            for field, names in keys:
+                old, cur = prev.get(field) or {}, dict(state.get(field) or {})
+                for n in names:
+                    cur.pop(n, None)
+                    if n in old:
+                        cur[n] = old[n]
+                    elif field == "blocked_tours":
+                        cur[n] = 0      # denendi ama gitmedi: dakikada bir "acil" tur (ve beyin yeniden açması) üretmesin
+                if cur or field == "reviewed_at":
+                    state[field] = cur
+                else:
+                    state.pop(field, None)
+            sw.save_state(state, paths)
+    except (sw.LockTimeout, OSError) as e:
+        diag_log("steward_undo_tour_failed", error=repr(e))
+
+
 def _requeue_waiting(action: sw.Action, prev: Dict[str, Any], world: Optional[sw.World], paths: Any) -> None:
     """`_apply` son anda `waiting_for` ile reddettiği stop/respawn'ın izini geri yaz (`plan_tick` onu planlarken silmişti):
     devir bekleyen kayıt (`ho_pending` ve varsa `ho_close`/`ho_pause`; süre baştan) ya da, devirsiz kapanışta, kutu
@@ -5538,6 +5566,8 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                     _journal_settle(paths, a, _journal_id(a), failed)       # 'tamamlandı' ya da geçici hatada sonraki tick'e
                 if isinstance(res, dict) and res.get("code") == "destructive_budget":
                     _defer_destructive(a, paths, world, prev_state)     # host'un bu tick'lik yıkıcı hakkı doldu: sonraki tick'e
+                if a.kind == "tour" and isinstance(res, dict) and not res.get("ok"):
+                    _undo_failed_tour(a, prev_state, paths)
                 if isinstance(res, dict) and res.get("code") == "waiting_for":
                     _requeue_waiting(a, prev_state, world, paths)     # plandan sonra kutu açıldı: iz korunur
                 try:
