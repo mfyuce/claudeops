@@ -9,6 +9,8 @@ from unittest import mock
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from steward_testlib import _Tmp  # noqa: E402
+from test_steward_remote import HOST, _row  # noqa: E402
+from test_steward_remote_destructive import _Destructive, _facts  # noqa: E402
 from claudeops import settings, steward as sw, steward_quota as sq  # noqa: E402
 from claudeops.commands import steward as cli, web_steward as ws  # noqa: E402
 
@@ -208,6 +210,63 @@ class ShutdownWidenTest(_Tick):
         self.assertTrue(settings.steward_config().enabled)
         self.assertEqual(sw.load_state()["shutdown"]["prev_phase"], {"pa": "planned", "pb": "planned"})
         self.assertTrue(ws.http_shutdown({"only": ["pa"]})["already"])
+
+
+class RemoteHandoverLostTest(_Destructive):
+    """P2-01: ulaşmayan uzak devir isteği yüzünden oturum notsuz durdurulup taze açılmaz."""
+
+    def setUp(self):
+        super().setUp()
+        self.act()
+        self.fake.set(HOST, [_row("oiso", context={"tokens": 400000})])
+
+    def drop(self, error):
+        self.fake.responses["/api/handover"] = [({"ok": False, "error": f"{HOST} unreachable: {error}", "code": "host_unreachable"}, 200)]
+
+    def later(self, minutes=16):
+        """`minutes` dk geçti: devir damgası geriye alınır, host yeniden erişilir."""
+        ws._reset_contexts()
+        with mock.patch.object(ws, "_backing_off", lambda h, now: False):
+            st = sw.load_state()
+            st["ho_pending"] = {n: t - minutes * 60 for n, t in (st.get("ho_pending") or {}).items()}
+            sw.save_state(st)
+            return [(a["kind"], a["name"]) for a in ws.tick_once("t")["actions"]]
+
+    def test_refused_connection_undoes_and_asks_again(self):
+        self.drop("<urlopen error [Errno 111] Connection refused>")
+        ws.tick_once("t")
+        self.assertEqual(sw.load_state().get("ho_pending"), {})
+        self.assertEqual(self.later(), [("handover", "oiso")])
+        self.assertEqual(self.paths_posted(), ["/api/handover"] * 2)
+
+    def test_timeout_is_asked_once_more_then_grace_applies(self):
+        self.drop("timed out")
+        ws.tick_once("t")
+        self.assertIn("oiso", sw.load_state()["ho_pending"])        # ulaşmış olabilir: READY beklenir
+        self.assertEqual(self.later(), [("handover", "oiso")])
+        self.assertNotIn("/api/stop", self.paths_posted())
+        self.assertEqual(self.later(), [("respawn", "oiso")])       # ikinci istek ulaştı, süre doldu: eski kural
+        self.assertFalse({"ho_unsure", "ho_reasked"} & set(sw.load_state()))
+
+    def test_ready_after_a_lost_reply_respawns(self):
+        self.drop("timed out")
+        ws.tick_once("t")
+        self.fake.facts["oiso"] = _facts("not yazıldı\nREADY FOR HANDOVER")
+        self.assertEqual(self.later(1), [("respawn", "oiso")])
+
+    def test_gate_refusal_undoes(self):
+        for code in ("host_down", "manual_session_running"):
+            sw.save_state({"ho_pending": {"oiso": 5.0}, "ho_close": {"oiso": "oiso"}})
+            with mock.patch.object(ws, "_target", lambda *a, **k: {"ok": False, "error": "target denied", "code": code}):
+                self.assertFalse(self.apply("handover")["ok"])
+            st = sw.load_state()
+            self.assertEqual((st["ho_pending"], st["ho_close"], list(st["pause_close"])), ({}, {}, ["oiso"]))
+
+    def test_crash_while_sending_is_unsure(self):
+        sw.save_state({"ho_pending": {"oiso": 5.0}})
+        with mock.patch.object(ws, "_remote_handover", side_effect=RuntimeError("x")), self.assertRaises(RuntimeError):
+            self.apply("handover")
+        self.assertIn("oiso", sw.load_state()["ho_unsure"])
 
 
 if __name__ == "__main__":
