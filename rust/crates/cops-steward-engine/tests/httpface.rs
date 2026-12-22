@@ -133,3 +133,45 @@ fn socket_serves_json_and_rejects_non_loopback() {
     assert!(out.starts_with("HTTP/1.1 404"), "{out}");
     assert!(out.contains("x-cops-stewardd: pass"), "{out}");
 }
+
+/// R1-12: kimliksiz bağlantılar bütün yerleri tutsa da istek yanıtsız düşmez (503 + "Python'a") ve yerler toplam süre dolunca boşalır.
+#[test]
+fn full_house_answers_busy_and_slow_senders_are_cut_off() {
+    use std::time::{Duration, Instant};
+    let tmp = tempfile::tempdir().unwrap();
+    let c = ctx(tmp.path(), "k");
+    let l = bind("127.0.0.1:0").unwrap();
+    let addr = l.local_addr().unwrap();
+    std::thread::spawn(move || serve(l, c));
+    let start = Instant::now();
+    let mut slow: Vec<TcpStream> = (0..16).map(|_| TcpStream::connect(addr).unwrap()).collect();
+    let ask = || {
+        let mut s = TcpStream::connect(addr).unwrap();
+        write!(
+            s,
+            "POST /api/steward/answer HTTP/1.1\r\nHost: x\r\nX-Cops-Front-Secret: k\r\nContent-Length: 2\r\n\r\n{{}}"
+        )
+        .unwrap();
+        let mut out = String::new();
+        let _ = s.read_to_string(&mut out);
+        out
+    };
+    let busy = ask();
+    assert!(busy.starts_with("HTTP/1.1 503"), "{busy}");
+    assert!(busy.contains("x-cops-stewardd: pass"), "{busy}");
+    // yavaş gönderenler: sık sık birer bayt; okuma başına süre hiç dolmaz
+    let freed = loop {
+        for s in &mut slow {
+            let _ = s.write_all(b"G");
+        }
+        std::thread::sleep(Duration::from_millis(500));
+        if ask().starts_with("HTTP/1.1 404") {
+            break start.elapsed();
+        }
+        assert!(
+            start.elapsed() < Duration::from_secs(30),
+            "yavaş bağlantılar yer tutmayı sürdürüyor"
+        );
+    };
+    assert!(freed >= Duration::from_secs(4), "{freed:?}");
+}
