@@ -8540,6 +8540,33 @@ def _record_stop_handover(res: Dict[str, Any], session: str, project: str, sid: 
                 error="devir gönderildi ama kapatma kaydı yazılamadı; oturum açık kaldı. Devir bitince yeniden deneyin ya da zorla kapatın")
 
 
+def _brain_stop_has_work(proj: "sw.Project") -> Dict[str, Any]:
+    """İŞİ VAR (planned/planning/idea): beyin kapatamaz. Bitti ise faz done/paused yapılır; kalan iş sahip kararıysa
+    steward_ask_user ile sahibe SORULUR (sorusuz "sahipte" demek kapatma gerekçesi değil)."""
+    return {"ok": False, "error": f"{proj.name} faz '{proj.phase}': işi var, kapatılamaz. Bitti ise önce "
+            "steward_set_project phase=done|paused; kalan iş sahip kararıysa steward_ask_user ile sor."}
+
+
+def _brain_remote_stop(name: str, host: str, sid: str) -> Dict[str, Any]:
+    """Beynin UZAK proje oturumunu durdurması yereldeki kurallarla: işi olan proje kapatılmaz; done/paused projede önce devir,
+    bitince motor kapatır (`ho_close`). Kutuda bekleyen oturuma dokunulmaz (`_remote_stop` ile aynı ret)."""
+    world = _world(sid)
+    proj = _project_for_session(name, sw.load_projects(sid), world)
+    if proj is None:
+        return _remote_stop(name, host, world, sid, "brain")
+    _fresh, row, err = _remote_session(host, name, None, world, sid=sid, actor="brain", kind="stop")
+    if err is None and row is not None:
+        real = str(row.get("name") or name)
+        waiting = _remote_waiting(row, _probe_facts(host, [real], 5.0)[1].get(real))
+        if waiting:
+            sw.log_event("close_refused_waiting", paths=sid, name=real, host=host, reason=waiting, kind="stop")
+            return _waiting_error(real, waiting, host=host)
+    if proj.phase not in ("done", "paused"):
+        return _brain_stop_has_work(proj)
+    res = _remote_handover(name, host, sid=sid, actor="brain")
+    return _record_stop_handover(res, str(res.get("name") or name), proj.name, sid) if res.get("ok") else res
+
+
 def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     name = str(data.get("name") or "").strip()
     cfg = steward_config(sid)
@@ -8548,7 +8575,9 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         return gated
     host = _name_host(name)      # `_gate` istekteki host'u projeninkiyle zaten eşledi
     with _ctx(sid).lock:
-        if host:     # uzak: yalnız `_remote_stop`un koşullarıyla (exact_target, tam ad, "own"); yerel `_act` ASLA
+        if host and str(data.get("actor") or "") == "brain":
+            res = _brain_remote_stop(name, host, sid)
+        elif host:     # uzak: yalnız `_remote_stop`un koşullarıyla (exact_target, tam ad, "own"); yerel `_act` ASLA
             res = _remote_stop(name, host, _world(sid), sid, str(data.get("actor") or ""))
         else:
             real = _resolved_local_name(name, sid)
@@ -8564,10 +8593,7 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
             if held is not None:      # beyin kutuda bekleyen oturumu kapatamaz
                 res = held
             elif proj is not None and actor == "brain" and str(getattr(proj, "phase", "")) not in ("done", "paused"):
-                # İŞİ VAR (planned/planning/idea): beyin kapatamaz. Bitti ise faz done/paused yapılır; kalan iş sahip
-                # kararıysa steward_ask_user ile sahibe SORULUR (sorusuz "sahipte" demek kapatma gerekçesi değil).
-                res = {"ok": False, "error": f"{proj.name} faz '{proj.phase}': işi var, kapatılamaz. Bitti ise önce "
-                       "steward_set_project phase=done|paused; kalan iş sahip kararıysa steward_ask_user ile sor."}
+                res = _brain_stop_has_work(proj)
             elif proj is not None:
                 # Kayıtlı proje oturumu: GÜM diye öldürme YOK (beyin ya da insan fark etmez). Önce devir, READY FOR HANDOVER
                 # gelince motor kapatır (`ho_close`). Zorla kapatmak için `force` (yalnız insan).
