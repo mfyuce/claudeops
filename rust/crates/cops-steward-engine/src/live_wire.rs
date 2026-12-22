@@ -36,6 +36,9 @@ pub struct LiveWireIn {
     pub repo_dir: String,
     pub env: Env,
     pub tmux: cops_tmux::Tmux,
+    /// Eklentinin oturum MCP fabrikası (copsd `ctx.session_mcp` karşılığı; çekirdek üretemez, ikiliyi kuran verir). `None` = motorun
+    /// açtığı oturumlarda eklenti araçları YOK ([`LiveWire::session_mcp_gap`]).
+    pub session_mcp: Option<cops_providers::hooks::SessionMcpFactory>,
 }
 
 /// `hosts.json` SALT OKUMA kaynağı (db kipinde DB doğruluk kaynağı, `StateDocs::read`); `promote` bilerek no-op: gölge/okuma
@@ -103,7 +106,7 @@ impl LiveWire {
             tmux: i.tmux.clone(),
             state_dir: i.state_dir.clone(),
             new_chat: Mutex::new(()),
-            session_mcp: None,
+            session_mcp: i.session_mcp.clone(),
         });
         let scan = cops_procscan::Config::for_dirs(std::path::Path::new(&i.home), &i.state_dir);
         // `SessionSvc::rt` sahipli; beyin yaşam döngüsü `Arc<SpawnRuntime>` ister: ikinci örnek (yalnız bellek içi maliyet defteri
@@ -153,6 +156,13 @@ impl LiveWire {
 
     pub fn svc(&self) -> Arc<SessionSvc> {
         self.svc.clone()
+    }
+
+    /// Eklenti oturum MCP'si bağlı değilse açılış uyarısı (R1-09): panelden açılan oturumda olan araçlar motorun açtığında olmaz.
+    pub fn session_mcp_gap(&self) -> Option<&'static str> {
+        self.svc.session_mcp.is_none().then_some(
+            "eklenti oturum MCP'si bağlı değil: motorun açtığı oturumlarda eklenti araçları (ör. notes) olmaz",
+        )
     }
 
     pub fn brain(&self) -> Arc<crate::realports_brain::BrainControl> {

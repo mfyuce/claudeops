@@ -606,9 +606,13 @@ fn main() -> ExitCode {
                 repo_dir: args.repo_dir.clone().unwrap_or_default(),
                 env: cops_providers::real::env::Env::process(),
                 tmux: cops_tmux::Tmux::cops(),
+                session_mcp: None, // çekirdek ikili enterprise'ı tanımaz
             },
         ) {
             Ok(w) => {
+                if let Some(gap) = w.session_mcp_gap() {
+                    eprintln!("cops-stewardd: UYARI: {gap}");
+                }
                 let _ = WIRE.set(w);
             }
             Err(e) => {

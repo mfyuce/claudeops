@@ -71,8 +71,10 @@ fn unwired_is_unbound_wired_is_not() {
             ("PATH", "/usr/bin:/bin"),
         ]),
         tmux,
+        session_mcp: None,
     })
     .expect("build");
+    assert!(w.session_mcp_gap().is_some());
     let mut wired = w.wire(fx(&state), "default", "tr");
     let out = wired.session_kind(&stop("yok-oturum"));
     assert!(!err_of(&out).starts_with("unbound"), "bagli olmali: {out}");
@@ -107,8 +109,10 @@ fn tour_under_tick_lock_does_not_deadlock() {
             ]),
             tmux: cops_tmux::Tmux::with_socket(format!("lwlock{}", std::process::id()))
                 .tmpdir(d.path().join("tmux")),
+            session_mcp: Some(cops_providers::hooks::SessionMcpFactory::new(Vec::new)),
         })
         .expect("build");
+        assert!(w.svc().session_mcp.is_some() && w.session_mcp_gap().is_none());
         let local = cops_steward_engine::live::LiveFacts::new(
             cops_procscan::Config::for_dirs(&home, &state),
             &home.to_string_lossy(),
@@ -140,6 +144,7 @@ fn build_refuses_without_home() {
         repo_dir: String::new(),
         env: Env::fixed([("PATH", "/usr/bin")]),
         tmux: cops_tmux::Tmux::with_socket("x"),
+        session_mcp: None,
     });
     assert!(r.is_err());
 }
