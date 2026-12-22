@@ -123,11 +123,13 @@ function UrlRow({ url }: { url: string }) {
 }
 
 function FileMentionRow({
-  path, name, lang, onView,
+  path, name, lang, host, onView,
 }: {
   path: string;
   name: string;
   lang: "tr" | "en";
+  /** Uzak host: yol uzakta doğrulandı, indirme de oraya gitmeli (yoksa yerelde aynı adlı oturumun dosyası iner). */
+  host?: string;
   onView: (path: string) => void;
 }) {
   const { t } = useLang();
@@ -152,7 +154,7 @@ function FileMentionRow({
           {t.filesView}
         </button>
       )}
-      <a href={filesDownloadUrl(name, lang, path)} download={filename} style={{ whiteSpace: "nowrap" }}>
+      <a href={filesDownloadUrl(name, lang, path, host)} download={filename} style={{ whiteSpace: "nowrap" }}>
         {t.filesDownload}
       </a>
     </div>
@@ -219,7 +221,7 @@ export function UrlBanner({ rawText, urls: urlsProp, paths: pathsProp, name, hos
         <UrlRow key={u} url={u} />
       ))}
       {validFiles.map((p) => (
-        <FileMentionRow key={p} path={p} name={name} lang={lang} onView={onView} />
+        <FileMentionRow key={p} path={p} name={name} lang={lang} host={host} onView={onView} />
       ))}
     </div>
   );

@@ -283,6 +283,13 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
   }, [name, host, lang]);
 
   const [inputText, setInputText] = useState("");
+  // Masked (password) prompt ended: the box becomes a plain <textarea>, so whatever was typed/restored there must not
+  // survive as clear text.
+  const prevMaskedRef = useRef(false);
+  useEffect(() => {
+    if (prevMaskedRef.current && !masked) setInputText("");
+    prevMaskedRef.current = masked;
+  }, [masked]);
   const [copyLabel, setCopyLabel] = useState<string | null>(null);
   const copyResetTimer = useRef<number | null>(null);
 
@@ -934,8 +941,14 @@ export function TerminalView({ name, host, activeSubTab, onView }: TerminalViewP
     const text = inputText;
     setSendBusy(true);
     setSendErr("");
-    // Put the text back only if the user has not typed something new meanwhile.
-    const restore = () => setInputText((cur) => (cur ? `${text}\n${cur}` : text));
+    // Put the text back only if the user has not typed something new meanwhile. NEVER for a masked (password) prompt:
+    // when the next frame reports `masked=false` the box turns into a plain <textarea> and would show the password
+    // in clear text (same class as the 2026-09-08 leak); the user retypes it instead.
+    const wasMasked = masked;
+    const restore = () => {
+      if (wasMasked) return;
+      setInputText((cur) => (cur ? `${text}\n${cur}` : text));
+    };
     apiTermInput({ name, host, text, lang })
       .then((res) => {
         if (res.ok) {

@@ -81,6 +81,9 @@ export function openReconnectingWs(opts: ReconnectingWsOptions): () => void {
       })
       .catch(() => {
         connecting = false;
+        // Bilet/URL alınamadı (ör. 401): soket hiç açılmadı ama bu İLK kapanışla aynı durum: hızlı REST yoklaması
+        // "yetkisiz" hatasını hemen göstersin (yoksa en geç backstop aralığında görünürdü).
+        if (alive && attempt === 0) opts.onFirstClose?.();
         scheduleReconnect();
       });
   }
