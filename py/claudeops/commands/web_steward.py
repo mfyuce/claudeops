@@ -7436,7 +7436,8 @@ def http_question_page(qid: str, key: str, token_ok: bool, form: Optional[Dict[s
     try:
         answered = sw.answer_question(q.id, str(form.get("answer") or ""), found_sid, by="owner_phone")
     except ValueError:
-        return 400, sw.question_page_html(q, lang, "ask", error=sw._QPAGE_TXT["en" if lang == "en" else "tr"]["empty"],
+        why = "long" if str(form.get("answer") or "").strip() else "empty"
+        return 400, sw.question_page_html(q, lang, "ask", error=sw._QPAGE_TXT["en" if lang == "en" else "tr"][why],
                                           action=action)
     sw.log_event("answer", paths=found_sid, id=q.id, project=q.project, source="phone")
     _persist_if_due(answered, found_sid)
