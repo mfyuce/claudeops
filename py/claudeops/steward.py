@@ -784,7 +784,7 @@ class HostChangeRefused(ValueError):
 # Host değişince o projenin oturum adlarıyla tutulan devir/iletim izleri silinir (eski host'taki oturumun izi yeni host'taki
 # aynı adlı oturuma taşınmasın: bekleyen devir yanlış oturumu yeniden açar, önsöz "gitti" sanılır, yanıt özeti tutmaz).
 HO_OWNER_MARGIN_SECONDS = 120     # devir isteğinden bu kadar sonraki kullanıcı yazısı "sahip konuşmayı sürdürdü" sayılır
-_HOST_STATE_KEYS = ("ho_pending", "ho_close", "ho_pause", "ho_dialog", "ho_reasked", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred")
+_HOST_STATE_KEYS = ("ho_pending", "ho_close", "ho_pause", "ho_dialog", "ho_reasked", "ho_unsure", "done_pending", "preamble_sent", "seen_assistant", "ho_deferred")
 
 
 def _clear_project_state(name: str, projects: Dict[str, Project], paths: Any = None) -> List[str]:
@@ -4080,7 +4080,7 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
     if not sd.get("init"):
         sd["init"] = True
         for v in views:
-            if _is_own(v):
+            if _is_own(v) and v.name not in items:      # kapsamı genişleyen kapatmada süren adım (devir istenmiş) baştan başlamaz
                 items[v.name] = {"stage": "wait", "at": now}
     brain = by_name.get(cfg.brain_name)
     actions: List[Action] = []
@@ -4938,9 +4938,12 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         expired = (now - max(float(sent_at), v.owner_input_at)) >= cfg.ho_grace_minutes * 60
         # Sahip devir isteğinden SONRA konuşmayı sürdürdü: eldeki not eksik; kapatma yerine BİR kez yeni devir notu istenir.
         # İsteğin kendisi de transkriptte kullanıcı yazısıdır: `HO_OWNER_MARGIN_SECONDS` içindeki girdi sayılmaz.
+        # Aynı tek tekrar, isteğin ulaştığı bilinmiyorsa da (`ho_unsure`: uzak istek yolda düştü): notsuz kapatılmaz.
+        unsure = name in (st.get("ho_unsure") or {})
         if (expired and not ready and v.busy is not True and (name in ho_close or not halted) and name not in (st.get("ho_reasked") or {})
-                and v.owner_input_at > float(sent_at) + HO_OWNER_MARGIN_SECONDS):
-            actions.append(Action("handover", name, "owner talked after the handover request"))
+                and (unsure or v.owner_input_at > float(sent_at) + HO_OWNER_MARGIN_SECONDS)):
+            actions.append(Action("handover", name, "handover request may not have arrived" if unsure else
+                                  "owner talked after the handover request"))
             st["ho_reasked"] = {**(st.get("ho_reasked") or {}), name: now}
             ho_pending[name] = now
             busy_names.add(name)
@@ -5422,13 +5425,14 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
     tour_gap = (cfg.tour_retry_minutes if st.get("tour_deferred") else cfg.tour_minutes) * 60
     fresh_q = {q.id for q in questions if q.status == "open" and q.created_at > last_tour}   # yalnız YENİ soru maddesi acil
     if any((it.get("kind") in ("routine", "ask") and it.get("id") in fresh_q)
-           or (it.get("kind") == "blocked" and not blocked_tours.get(str(it.get("id"))))
+           or (it.get("kind") == "blocked" and str(it.get("id")) not in blocked_tours)      # 0 = turu denendi, gönderilemedi: acil değil
            for it in items):
         tour_gap = min(tour_gap, 60)      # YENİ acil madde (işleyiş sorusu/iletilemeyen cevap): tur aralığını beklemeden bir sonraki tick'te
     blocked_now = {str(it.get("id")) for it in items if it.get("kind") == "blocked"}   # kesmeden ÖNCE: 8. sıradan sonrası sayaçtan düşmesin
     all_items = list(items)
     total_items = len(items)             # panel sayısı: tur gönderilsin ya da gönderilmesin KESİLMEMİŞ liste (eskiden ≤8 ile tam arasında zıplardı)
-    if items and (now - last_tour) >= tour_gap and brain is not None and brain.running and brain.busy is False:
+    if items and (now - last_tour) >= tour_gap and brain is not None and brain.running and brain.busy is False \
+            and not brain.waiting_for and not brain.question_open:      # kutuda bekleyen beyne tur gidemez: maddeler sayılmaz
         items = cut_tour_items(items, cfg.ask_gate)
         mark_ask_seen(st, items, now)
         st.pop("tour_deferred", None)
@@ -5467,6 +5471,12 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         st["ho_reasked"] = ho_reasked
     else:
         st.pop("ho_reasked", None)
+    if "ho_unsure" in st:
+        ho_unsure = {n: t for n, t in (st.get("ho_unsure") or {}).items() if n in ho_pending}
+        if ho_unsure:
+            st["ho_unsure"] = ho_unsure
+        else:
+            st.pop("ho_unsure")
     ho_dialog = {n: t for n, t in ho_dialog.items() if n in ho_pending}
     if ho_dialog:
         st["ho_dialog"] = ho_dialog

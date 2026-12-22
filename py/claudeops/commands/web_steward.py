@@ -1555,11 +1555,42 @@ def _remote_waiting(row: Dict[str, Any], facts: Any) -> str:
     return str(row.get("waiting_for") or "")
 
 
-def _undo_refused_handover(name: str, res: Dict[str, Any], sid: str) -> Dict[str, Any]:
-    """Motorun devri REDDEDİLDİ (açık diyalog ya da model/effort geçişi bitmedi; mesaj gitmedi): planlayıcının yazdığı bekleme
-    izi silinir; yoksa süre dolunca devir notu hiç istenmemiş oturum yeniden açılırdı. Eşik sonraki tick'te yeniden devir planlar
-    (taslak/diyalog sürerken canlı geçiş hiç komut göndermez, TBD#399)."""
-    if res.get("code") in ("question_open", "handover_switch_blocked"):
+# Devir mesajının oturuma ULAŞMADIĞI kesin olan retler. Oturumun hiç bulunamadığı ret burada YOK: iz kalır, sonraki tick
+# "oturum gitti" kolundan (`plan_tick`) yeniden açar. `handover_send_failed` da yok (metin kutuda kalmış olabilir).
+_HANDOVER_NOT_SENT = frozenset({"question_open", "handover_switch_blocked", "not_tmux_backed", "no_conversation", "ambiguous_name",
+                                "remote_not_found", "ambiguous_sessions", "manual_session_running",
+                                "other_session_running"})
+_NO_CONNECT_RE = re.compile(r"Connection refused|No route to host|Network is unreachable|Name or service not known|name resolution", re.I)
+
+
+def _handover_delivery(res: Dict[str, Any]) -> str:
+    """Başarısız devrin mesajı: `not_sent` (kesin gitmedi), `unsure` (istek yolda düştü: ulaşmış olabilir), "" (diğer)."""
+    if res.get("ok"):
+        return ""
+    err = str(res.get("error") or "")
+    if res.get("code") in _HANDOVER_NOT_SENT or err == "host_down" or _NO_CONNECT_RE.search(err):
+        return "not_sent"
+    return "unsure" if res.get("code") == "host_down" else ""
+
+
+def _mark_handover_unsure(name: str, sid: str) -> None:
+    """İstek ulaşmış da olabilir: iz durur (READY gelirse normal devir), süre dolunca `plan_tick` oturumu yeniden açmadan
+    önce devri BİR kez yeniden ister (`state.ho_unsure`)."""
+    with sw.steward_lock(sid):
+        state = sw.load_state(sid)
+        if name in (state.get("ho_pending") or {}):
+            state["ho_unsure"] = dict(state.get("ho_unsure") or {}, **{name: time.time()})
+            sw.save_state(state, sid)
+
+
+def _undo_refused_handover(name: str, res: Dict[str, Any], sid: str, denied: bool = False) -> Dict[str, Any]:
+    """Motorun devri REDDEDİLDİ (`denied`: `_target` kapısı; ya da açık diyalog, erişilemeyen host..., `_HANDOVER_NOT_SENT`;
+    mesaj gitmedi): planlayıcının yazdığı bekleme izi silinir; yoksa süre dolunca devir notu hiç istenmemiş oturum yeniden
+    açılırdı. Eşik sonraki tick'te yeniden devir planlar (taslak/diyalog sürerken canlı geçiş hiç komut göndermez, TBD#399)."""
+    kind = "not_sent" if denied else _handover_delivery(res)
+    if kind == "unsure":
+        _mark_handover_unsure(name, sid)
+    if kind == "not_sent":
         with sw.steward_lock(sid):
             state = sw.load_state(sid)
             closing = (state.get("ho_close") or {}).get(name)
@@ -3366,7 +3397,8 @@ def brain_start(cfg: Optional[sw.Config] = None, fresh: bool = True, _mcp_retry:
             brain_stop(cfg)
             time.sleep(3)
             return dict(brain_start(cfg, fresh=fresh, _mcp_retry=True), mcp_retried=True)
-        _notify(cfg, f"[{cfg.sid}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.")
+        else:
+            _notify(cfg, f"[{cfg.sid}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.")
     return {"ok": True, "started": True, "name": cfg.brain_name, "kind": kind, "ready": ready}
 
 
@@ -3502,7 +3534,7 @@ def _brain_notools_recover(cfg: sw.Config, now: Optional[float] = None) -> Optio
         return None
     paths = sw.paths_for(cfg.sid)
     state = sw.load_state(paths)
-    prev = float(state.get("last_tour") or 0.0)
+    prev = float(state.get("last_tour_sent") or 0.0)      # `last_tour` DEĞİL: onu `plan_tick` bu tur gönderilmeden `now` yapar
     nocall, why = sw.brain_notools_verdict(prev, sw.read_brain_mcp(paths), _brain_last_text(cfg) if prev else "",
                                            int(state.get("tour_nocall") or 0), cfg, t)
     last_restart = float(state.get("brain_mcp_restart_at") or 0.0)
@@ -3582,7 +3614,7 @@ def run_tour(items: Optional[List[Dict[str, Any]]] = None, force: bool = False,
         return {"ok": False, "error": "send failed"}
     with sw.steward_lock(paths):
         state = sw.load_state(paths)
-        state["last_tour"] = time.time()
+        state["last_tour"] = state["last_tour_sent"] = time.time()
         if manual:      # zamanlayıcı turu `plan_tick`te sayıldı
             sw.mark_ask_seen(state, enriched, time.time())
         sw.save_state(state, paths)
@@ -3597,16 +3629,26 @@ NTFY_SUMMARY_CHARS = 1500
 
 def _write_summary(date: str, cfg: sw.Config, late: bool = False) -> str:
     """Bir günün özetini yaz + telefona gönder + logla; ardından o günün `tick` satırlarını tek toplama katla
-    (`compact_log`; özet sayıları aynı kalır) ve dosya büyüdüyse devir (`rotate_log`)."""
+    (`compact_log`; özet sayıları aynı kalır) ve dosya büyüdüyse devir (`rotate_log`). Bugünün özeti `summary_date`e
+    GÖNDERMEDEN önce işaretlenir ve günlük bakımı hatası yutulur: yoksa dolu diskte aynı özet her tick telefona giderdi."""
     text = sw.summary_text(date, cfg.lang, cfg.sid)
     path = sw.write_daily(date, text, cfg.sid)
+    if not late:
+        with sw.steward_lock(cfg.sid):
+            state = sw.load_state(cfg.sid)
+            state["summary_date"] = date
+            sw.save_state(state, cfg.sid)
     note = ("(gecikmiş özet) " if cfg.lang != "en" else "(late summary) ") if late else ""
     paths = sw.paths_for(cfg.sid)
     body = (note + text)[:NTFY_SUMMARY_CHARS]
     notified = _notify(cfg, body if cfg.sid == "default" else f"[{cfg.sid}] {body}"[:NTFY_SUMMARY_CHARS])
     sw.log_event("summary", paths=paths, date=date, path=path, notified=notified, chars=len(text), late=late)
-    folded = sw.compact_log(date, paths)
-    rotated = sw.rotate_log(paths=paths)
+    try:
+        folded = sw.compact_log(date, paths)
+        rotated = sw.rotate_log(paths=paths)
+    except (OSError, sw.LockTimeout) as e:
+        diag_log("steward_log_compact_failed", sid=cfg.sid, date=date, error=repr(e))
+        return path
     if folded or rotated:
         sw.log_event("log_compact", paths=paths, date=date, ticks=folded, rotated=rotated)
     return path
@@ -3625,12 +3667,7 @@ def maybe_daily_summary(cfg: sw.Config, now: float) -> Optional[str]:
     date = sw.summary_due(state, now, cfg.summary_hour)
     if not date:
         return path
-    path = _write_summary(date, cfg)
-    with sw.steward_lock(paths):
-        state = sw.load_state(paths)
-        state["summary_date"] = date
-        sw.save_state(state, paths)
-    return path
+    return _write_summary(date, cfg)
 
 
 def maybe_pending_digest(cfg: sw.Config, now: float) -> bool:
@@ -3860,7 +3897,7 @@ def _remote_respawn(name: str, host: str, project: Optional[sw.Project], cfg: sw
     konuşmayla başlat (`_ensure_running_remote`, `fresh=True`) → yönerge (`_give_directive`, `start_if_stopped=False`:
     ikinci bir başlatma asla gitmez). Bir adım başarısızsa sonrakine GEÇİLMEZ, `remote_respawn` olayı adımı söyler.
     Yarım kalan yeniden açmada oturum kapalı kalırsa proje sonraki tick'lerde normal `start` yolundan açılır (proje
-    aktif fazdaysa). Kart işaretlenmez (uzak projenin kartı yok, A1)."""
+    aktif fazdaysa); oturum durdurulamadıysa `_note_remote_respawn` izi geri yazar. Kart işaretlenmez (uzak projenin kartı yok, A1)."""
     paths = sw.paths_for(cfg.sid)
     if project is None:
         return {"ok": False, "error": "not a steward project", "host": host}
@@ -3891,17 +3928,23 @@ def _remote_respawn(name: str, host: str, project: Optional[sw.Project], cfg: sw
     return dict(res, host=host)
 
 
-def _defer_destructive(action: sw.Action, paths: Any, world: Optional[sw.World]) -> bool:
+def _defer_destructive(action: sw.Action, paths: Any, world: Optional[sw.World], prev: Optional[Dict[str, Any]] = None) -> bool:
     """Host'un tick bütçesine takılan (`destructive_budget`) uzak eylemi bir SONRAKİ tick'e bırak: `plan_tick` onu
     planlarken izini (`ho_pending` / `done_pending`) silmişti, yeniden yazılmazsa eylem kaybolurdu. Karar yine saf
     çekirdekte: yeniden açma `ho_pending`e süresi dolmuş damgayla döner (READY/süre kuralı yeniden değerlendirilir),
-    STEWARD-DONE durdurması `done_pending`e. Diğer durdurmalar (boşta durdurma) zaten kendiliğinden yeniden planlanır;
+    devri bitmiş kapanış (`prev`: tick öncesi durumda `ho_close`) aynı izlerle geri döner (faza dokunulmaz, ikinci devir
+    istenmez), devirsiz STEWARD-DONE durdurması `done_pending`e. Diğer durdurmalar (boşta durdurma) zaten kendiliğinden yeniden planlanır;
     kapatma (`shutdown`) durdurması geri yazılmaz. Dönen: iz yeniden yazıldı mı."""
     try:
         with sw.steward_lock(paths):
             state = sw.load_state(paths)
             if action.kind == "respawn":
                 state.setdefault("ho_pending", {})[action.name] = 0.0      # 0 = süre çoktan doldu
+            elif action.kind == "stop" and action.name in ((prev or {}).get("ho_close") or {}):
+                state.setdefault("ho_pending", {})[action.name] = 0.0
+                for key in ("ho_close", "ho_pause"):
+                    if action.name in (prev.get(key) or {}):
+                        state.setdefault(key, {})[action.name] = prev[key][action.name]
             elif action.kind == "stop" and action.reason.startswith("STEWARD-DONE"):
                 proj = (world.project_key(action.name) if world is not None else "") or action.name
                 state.setdefault("done_pending", {})[action.name] = proj
@@ -3913,6 +3956,34 @@ def _defer_destructive(action: sw.Action, paths: Any, world: Optional[sw.World])
         return False
     sw.log_event("remote_deferred", paths=paths, kind=action.kind, name=action.name, requeued=True)
     return True
+
+
+def _undo_failed_tour(action: sw.Action, prev: Dict[str, Any], paths: Any) -> None:
+    """Tur beyne GİTMEDİ: `plan_tick`in gönderimden önce yazdığı sayaçlar (`blocked_tours`, `ask_seen`, `reviewed_at`) bu turun
+    maddeleri için `prev`e (tick öncesi) döner; yoksa beynin hiç görmediği madde "beyin çözemedi" diye kapanırdı. `last_tour`
+    kalır: yeniden deneme aralığı odur."""
+    items = action.payload.get("items") or []
+    keys = (("blocked_tours", {str(it.get("id")) for it in items if it.get("kind") == "blocked"}),
+            ("ask_seen", {str(it.get("id")) for it in items if it.get("id")}),
+            ("reviewed_at", {str(it.get("name")) for it in items if it.get("kind") == "review"}))
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            for field, names in keys:      # sıralı: yazılan belge küme sırasına bağlı kalmasın
+                old, cur = prev.get(field) or {}, dict(state.get(field) or {})
+                for n in sorted(names):
+                    cur.pop(n, None)
+                    if n in old:
+                        cur[n] = old[n]
+                    elif field == "blocked_tours":
+                        cur[n] = 0      # denendi ama gitmedi: dakikada bir "acil" tur (ve beyin yeniden açması) üretmesin
+                if cur or field == "reviewed_at":
+                    state[field] = cur
+                else:
+                    state.pop(field, None)
+            sw.save_state(state, paths)
+    except (sw.LockTimeout, OSError) as e:
+        diag_log("steward_undo_tour_failed", error=repr(e))
 
 
 def _requeue_waiting(action: sw.Action, prev: Dict[str, Any], world: Optional[sw.World], paths: Any) -> None:
@@ -3999,6 +4070,38 @@ def _note_respawn(name: str, res: Dict[str, Any], cfg: sw.Config) -> None:
                       f"[{cfg.sid}] {name} could NOT be reopened after {tries} tries ({error}); still retrying."))
 
 
+# Durdurma adımının yeniden denemeyle düzelmeyen retleri (iz geri yazılmaz) ve izini tick'in kendisi koruyanlar.
+_REMOTE_RESPAWN_NO_RETRY = frozenset({"remote_too_old", "remote_not_found", "not_own", "ambiguous_sessions", "manual_session_running",
+                                      "other_session_running", "destructive_budget", "waiting_for"})
+
+
+def _note_remote_respawn(name: str, res: Dict[str, Any], cfg: sw.Config) -> None:
+    """`_note_respawn`in uzak eşi: durdurma adımı geçici hatada (ağ, yetenek yoklaması, kapanma onaylanmadı) düştüyse notunu
+    yazmış oturum açık ve işsiz UNUTULMASIN: iz süresi dolmuş damgayla geri yazılır, üçüncü denemede TEK bildirim."""
+    retry = not res.get("ok") and res.get("step") == "stop" and res.get("code") not in _REMOTE_RESPAWN_NO_RETRY
+    paths = sw.paths_for(cfg.sid)
+    tries = 0
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            fails = dict(state.get("respawn_fail") or {})
+            if retry:
+                state.setdefault("ho_pending", {})[name] = 0.0      # 0 = süre çoktan doldu
+                tries = fails[name] = int(fails.get(name) or 0) + 1
+            elif fails.pop(name, None) is None:
+                return
+            state["respawn_fail"] = fails
+            sw.save_state(state, paths)
+    except sw.LockTimeout as e:
+        diag_log("steward_respawn_requeue_failed", name=name, error=str(e))
+        return
+    if tries == RESPAWN_FAIL_ALERT:
+        error = str(res.get("error") or "")[:200]
+        _notify(cfg, (f"[{cfg.sid}] {name}@{res.get('host')} {tries} denemedir yeniden AÇILAMIYOR ({error}); denemeye devam ediliyor."
+                      if cfg.lang != "en" else
+                      f"[{cfg.sid}] {name}@{res.get('host')} could NOT be reopened after {tries} tries ({error}); still retrying."))
+
+
 def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
            world: Optional[sw.World] = None, rt: Optional[_RemoteTick] = None) -> Dict[str, Any]:
     """Tek eylemi uygula. Kayıtlar `cfg.sid`'in deposuna; oturuma dokunan eylemler `_target` kapısından (kimlikli).
@@ -4014,24 +4117,30 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         if host:
             denied = _target(name, "engine", projects, k, sid=cfg.sid, world=world, host=host, rt=rt)
             if denied is not None:
-                return denied
+                return _undo_refused_handover(name, denied, cfg.sid, denied=True) if k == "handover" else denied
     if k in ("handover", "respawn", "stop") and not host:   # deliver_answer kayıtsız oturuma da gider (cevap kaynağına); start zaten projects'e bağlı
         denied = _target(name, "engine", projects, k, sid=cfg.sid, world=world)
         if denied is not None:
-            return denied
+            return _undo_refused_handover(name, denied, cfg.sid, denied=True) if k == "handover" else denied
     if k in ("stop", "respawn") and not host:
         held = _waiting_refusal([_running(name)], paths, k)
         if held is not None:
             return held
     if k == "handover":
-        res = _remote_handover(name, host, rt, sid=cfg.sid, actor="engine") if host else _local_handover(name, cfg.sid, cfg.lang)
+        try:
+            res = _remote_handover(name, host, rt, sid=cfg.sid, actor="engine") if host else _local_handover(name, cfg.sid, cfg.lang)
+        except Exception:      # nerede düştüğü bilinmiyor: mesaj gitmiş olabilir
+            _mark_handover_unsure(name, cfg.sid)
+            raise
         return _undo_refused_handover(name, res, cfg.sid)
     if host and k in ("stop", "respawn"):      # uzak yıkıcı: yerel yola (yerel adaşı öldüren `_act("stop")`) düşmez
         w = world or _world(cfg.sid, cfg)
         if k == "stop":
             return _remote_stop(name, host, w, cfg.sid, "engine", rt)
-        return _remote_respawn(name, host, _project_for_session(name, projects, w), cfg, w, rt,
-                               note=str((action.payload or {}).get("card_note") or ""))
+        res = _remote_respawn(name, host, _project_for_session(name, projects, w), cfg, w, rt,
+                              note=str((action.payload or {}).get("card_note") or ""))
+        _note_remote_respawn(name, res, cfg)
+        return res
     if k == "respawn":
         res = _respawn_local(name, cfg, projects, world, str((action.payload or {}).get("card_note") or ""))
         _note_respawn(name, res, cfg)
@@ -4052,7 +4161,8 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         if isinstance(pz, dict) and pz.get("project") and isinstance(res, dict) and res.get("ok"):
             # keepwarm zinciri: devir BİTTİ ve oturum kapandı; şimdi paused + gerekçe (notlara eklenir, ntfy YOK)
             reason = str(pz.get("reason") or "")
-            cur = projects.get(str(pz["project"]))
+            # tick başındaki kopya bayat olabilir (önceki eylemler dakikalar sürer; sahip bu arada not/faz yazmış olabilir)
+            cur = sw.load_projects(paths).get(str(pz["project"]))
             # `paused` SAHİBİN kararıdır (değnekçi bir daha açmaz): keepwarm zinciri projeyi `planned` bırakır (oturum kapalı, TODO/cadence
             # ile yeniden açılır; 17 Kas: ysf/zlkrn 3 gün sessiz kaldı). Yalnız cadence'sız (0 = elle) projede "iş yok" kapatması (kendi yeniden
             # açılış tetikleyicileri var) paused yapar; cadence'lı VE `periodic` etiketli projede periyodik tur sürer (28 Kas, buweb: 12 saatlik tur
@@ -5094,7 +5204,7 @@ def _kick_delivery(cfg: sw.Config, now: Optional[float] = None) -> bool:
     st["last"] = now
     for k in keys:
         st["n"][k] = st["n"].get(k, 0) + 1
-    tick_once("jobs", cfg.sid, cards=False)
+    tick_once("jobs", cfg.sid, starts_left=0, cards=False)      # amaç yalnız teslim: makine geneli başlatma bütçesi döngü turunun
     return True
 
 
@@ -5207,7 +5317,7 @@ def _audit_upper_main(cfg: sw.Config, views: List[sw.SessionView], projects: Dic
         diag_log("steward_upper_main_state_failed", sid=cfg.sid, error=str(e))
 
 
-_JOURNAL_KINDS = ("ask_user", "idea", "set_phase", "close_stale_answer", "close_negative_answer")   # kaydı sessizce kaybolan tür: tetikleyici (yanıt özeti) tick'te tüketilir
+_JOURNAL_KINDS: Tuple[str, ...] = ("ask_user", "idea", "set_phase", "close_stale_answer", "close_negative_answer")   # kaydı sessizce kaybolan tür: tetikleyici (yanıt özeti) tick'te tüketilir
 
 
 def _journal_id(a: sw.Action) -> str:
@@ -5238,12 +5348,46 @@ def _journal_done(paths: Any, jid: str) -> None:
         pass
 
 
-def _replay_journal(cfg: sw.Config, projects: Dict[str, sw.Project], world: Any, paths: Any, sid: str) -> int:
-    """Önceki tick eylemleri bitirmeden kesildiyse ('bekliyor' girdileri kaldı) onları bir kez uygula. Dönen: uygulanan sayısı."""
-    entries = [e for e in (sw.load_state(paths).get("act_journal") or []) if isinstance(e, dict) and e.get("kind") in _JOURNAL_KINDS]
+JOURNAL_MAX_TRIES = 5        # geçici hatada (kilit, disk) kayıt eylemi bu kadar kez denenir
+
+
+def _journal_settle(paths: Any, a: sw.Action, jid: str, error: Optional[BaseException]) -> None:
+    """Kayıt eyleminin sonucu: başarı ya da kalıcı hata = girdi silinir (hata her tick'te tekrarlanmasın). Geçici hatada
+    (`LockTimeout`/`OSError`) girdi KALIR, sonraki tick yeniden dener (`JOURNAL_MAX_TRIES`): tetikleyici yanıt tüketildi,
+    girdi silinirse oturumun sorusu sahibe hiç ulaşmazdı."""
+    if not isinstance(error, (sw.LockTimeout, OSError)):
+        _journal_done(paths, jid)
+        return
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            left = []
+            for e in state.get("act_journal") or []:
+                if e.get("id") == jid:
+                    e = dict(e, tries=int(e.get("tries") or 0) + 1)
+                    if e["tries"] >= JOURNAL_MAX_TRIES:
+                        sw.log_event("action_journal_dropped", paths=paths, kind=a.kind, name=a.name, tries=e["tries"],
+                                     error=repr(error)[:200], payload=a.payload)
+                        continue
+                left.append(e)
+            if left:
+                state["act_journal"] = left
+            else:
+                state.pop("act_journal", None)
+            sw.save_state(state, paths)
+    except (sw.LockTimeout, OSError) as e:      # sayaç yazılamadı: girdi olduğu gibi durur
+        diag_log("steward_journal_settle_failed", kind=a.kind, name=a.name, error=repr(e))
+
+
+def _replay_journal(cfg: sw.Config, projects: Dict[str, sw.Project], world: Any, paths: Any, sid: str,
+                    kinds: Tuple[str, ...] = _JOURNAL_KINDS) -> int:
+    """Önceki tick eylemleri bitirmeden kesildiyse ('bekliyor' girdileri kaldı) ya da kayıt geçici hatayla düştüyse onları bir
+    kez uygula. `kinds`: kapalı kimliğin taraması yalnız soru/fikir yazar. Dönen: uygulanan sayısı."""
+    entries = [e for e in (sw.load_state(paths).get("act_journal") or []) if isinstance(e, dict) and e.get("kind") in kinds]
     n = 0
     for e in entries:
         a = sw.Action(str(e["kind"]), str(e.get("name") or ""), str(e.get("reason") or ""), dict(e.get("payload") or {}))
+        failed: Optional[BaseException] = None
         try:
             if a.kind == "idea" and any(i.text == str(a.payload.get("text") or "").strip()[:2000] and i.source == a.name
                                         for i in sw.load_ideas(paths)):
@@ -5251,10 +5395,11 @@ def _replay_journal(cfg: sw.Config, projects: Dict[str, sw.Project], world: Any,
             else:
                 res = _apply(a, cfg, projects, world)
         except Exception as ex:
+            failed = ex
             res = {"ok": False, "error": repr(ex)}
             diag_log("steward_action_crashed", sid=sid, kind=a.kind, name=a.name, error=repr(ex))
         sw.log_event("action_replayed", paths=paths, kind=a.kind, name=a.name, ok=bool(res.get("ok")))
-        _journal_done(paths, str(e.get("id")))
+        _journal_settle(paths, a, str(e.get("id")), failed)
         n += 1
     return n
 
@@ -5373,7 +5518,8 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                                              **{k: a.payload.get(k) for k in ("project", "idle_secs", "threshold", "mode", "marker", "pause_reason", "checks")})
                             else:
                                 actions = actions + [a]
-                        actions = actions + snw.plan_no_work_reopen(projects, new_state, t0, nw_ctx, _todo_sha_of(projects))
+                        actions = actions + snw.plan_no_work_reopen(projects, new_state, t0, nw_ctx, _todo_sha_of(projects),
+                                                                       cfg=cfg, views=views, actions=actions, world=world)
                 adv_actions, planned_state = sa.plan_advance_deliveries(views, projects, _advance_candidates(cfg), new_state, t0,
                                                                         actions, world)
                 if cfg.mode != "observe":
@@ -5414,17 +5560,21 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                 dry_applied.append(dict({"kind": a.kind, "name": a.name, "reason": a.reason, "dry": True},
                                         **({"host": host} if host else {})))
             for a in actions:
+                failed: Optional[BaseException] = None
                 try:
                     res = _apply(a, cfg, projects, world, **rkw)
                 except Exception as e:  # tek eylem tick'i düşürmesin
+                    failed = e
                     res = {"ok": False, "error": repr(e)}
                     diag_log("steward_action_crashed", sid=sid, kind=a.kind, name=a.name, error=repr(e))
-                if a.kind == "start" and not (isinstance(res, dict) and res.get("started") is False):
+                if a.kind in ("start", "no_work_reopen") and not (isinstance(res, dict) and res.get("started") is False):
                     started += 1      # deneme sayılır (başarısız açılış da bir spawn dalgası olabilir); VAR OLAN oturuma yönlenen start (started=False) sayılmaz
                 if a.kind in _JOURNAL_KINDS:
-                    _journal_done(paths, _journal_id(a))       # 'tamamlandı' (süreç ölmedi: istisna olsa da yeniden denenmez, hata her tick'te tekrarlanmasın)
+                    _journal_settle(paths, a, _journal_id(a), failed)       # 'tamamlandı' ya da geçici hatada sonraki tick'e
                 if isinstance(res, dict) and res.get("code") == "destructive_budget":
-                    _defer_destructive(a, paths, world)     # host'un bu tick'lik yıkıcı hakkı doldu: sonraki tick'e
+                    _defer_destructive(a, paths, world, prev_state)     # host'un bu tick'lik yıkıcı hakkı doldu: sonraki tick'e
+                if a.kind == "tour" and isinstance(res, dict) and not res.get("ok"):
+                    _undo_failed_tour(a, prev_state, paths)
                 if isinstance(res, dict) and res.get("code") == "waiting_for":
                     _requeue_waiting(a, prev_state, world, paths)     # plandan sonra kutu açıldı: iz korunur
                 try:
@@ -5502,16 +5652,25 @@ def _passive_scan_inner(sid: str, *, views: Optional[List[sw.SessionView]] = Non
                 return {"ok": True, "recorded": 0}
             world = _world(sid, cfg, 0, index if index is not None else _ownership_index())
             vs = views if views is not None else _collect_views(cfg)
+            if sw.load_state(paths).get("act_journal"):
+                _replay_journal(cfg, projects, world, paths, sid, kinds=("ask_user", "idea"))
             with sw.steward_lock(paths):
                 actions, new_state = sw.plan_markers(vs, projects, sw.load_state(paths), cfg, world=world)
+                journal = _journal_entries(actions, time.time())
+                if journal:
+                    new_state["act_journal"] = list(new_state.get("act_journal") or []) + journal   # 'bekliyor': state ile aynı yazım
                 sw.save_state(new_state, paths)
             recorded = 0
             for a in actions:
+                failed: Optional[BaseException] = None
                 try:
                     res = _apply(a, cfg, projects, world)
                 except Exception as e:
+                    failed = e
                     res = {"ok": False, "error": repr(e)}
                     diag_log("steward_action_crashed", sid=sid, kind=a.kind, name=a.name, error=repr(e))
+                if a.kind in _JOURNAL_KINDS:
+                    _journal_settle(paths, a, _journal_id(a), failed)
                 _remember(a, res, ctx)
                 recorded += 1 if res.get("ok") else 0
             if recorded:
@@ -5528,32 +5687,45 @@ def _passive_scan_inner(sid: str, *, views: Optional[List[sw.SessionView]] = Non
 def shutdown_start(sid: str = "default", *, stop_loop: bool = True, modes: Optional[Dict[str, str]] = None,
                    only: Optional[List[str]] = None) -> Dict[str, Any]:
     """Kapatmayı başlat: döngüyü kapat (yeni iş/direktif/açılış olmasın) ve `state["shutdown"]` yaz. Adımları döngü her
-    tick'te `shutdown_tick` ile ilerletir (kapalı kimlikte de çalışır). Zaten sürüyorsa yeniden başlatmaz."""
+    tick'te `shutdown_tick` ile ilerletir (kapalı kimlikte de çalışır). Zaten sürüyorsa yeniden başlatmaz; süren KISMİ
+    kapatma (`only`) ise yeni istek yutulmaz: tam istek onu tama yükseltir (süren adımlar korunur), yeni `only` listesi eklenir."""
     from ..settings import save_settings
     ctx = _ctx(sid)
-    with ctx.lock, sw.steward_lock(ctx.paths):
-        state = sw.load_state(ctx.paths)
-        if state.get("shutdown") and not state["shutdown"].get("done"):
-            return {"ok": True, "already": True, "shutdown": state["shutdown"]}
-        state["shutdown"] = {"started": time.time(), "items": {}}
-        keep = {str(n): "keep" for n, m in (modes or {}).items() if m == "keep"}     # yalnız "keep" anlamlı; gerisi "stop"
-        if keep:
-            state["shutdown"]["modes"] = keep
-        if only:
-            # Kısmi kapatma: döngü AÇIK kalır, diğer projeler sürer; seçilen projeler `paused` (yeni iş/başlatma/teslim yok).
-            projs = sw.load_projects(ctx.paths)
-            bad = [n for n in only if n not in projs]
-            if bad:
-                state.pop("shutdown", None)
-                return {"ok": False, "error": f"unknown project(s): {', '.join(bad)}"}
-            state["shutdown"]["only"] = sorted(only)
-            state["shutdown"]["prev_phase"] = {n: projs[n].phase for n in only}
-            stop_loop = False
-        sw.save_state(state, ctx.paths)
-    for n in (only or []):
-        sw.upsert_project(n, paths=ctx.paths, phase="paused")
-    if stop_loop:
-        save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
+    with ctx.lock:      # ayar da bu kilitte: `shutdown_tick` araya girip açık görünen kimlikte kapatmayı iptal etmesin
+        with sw.steward_lock(ctx.paths):
+            state = sw.load_state(ctx.paths)
+            cur = state.get("shutdown")
+            cur = cur if cur and not cur.get("done") else None
+            if cur and (not cur.get("only") or (only and set(only) <= set(cur["only"]))):
+                if stop_loop and not only and steward_config(sid).enabled:      # kapanırken `steward up` denmiş: yeni istek yutulmasın
+                    save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
+                return {"ok": True, "already": True, "shutdown": cur}
+            sd: Dict[str, Any] = dict(cur) if cur else {"started": time.time(), "items": {}}
+            sd.pop("init", None)      # süren kısmi kapatma genişliyor: yeni kapsamın oturumları da listeye girsin
+            keep = {str(n): "keep" for n, m in (modes or {}).items() if m == "keep"}     # yalnız "keep" anlamlı; gerisi "stop"
+            if keep:
+                sd["modes"] = dict(sd.get("modes") or {}, **keep)
+            if only:
+                # Kısmi kapatma: döngü AÇIK kalır, diğer projeler sürer; seçilen projeler `paused` (yeni iş/başlatma/teslim yok).
+                projs = sw.load_projects(ctx.paths)
+                bad = [n for n in only if n not in projs]
+                if bad:
+                    return {"ok": False, "error": f"unknown project(s): {', '.join(bad)}"}
+                sd["only"] = sorted(set(sd.get("only") or []) | set(only))
+                sd["prev_phase"] = dict({n: projs[n].phase for n in only}, **(sd.get("prev_phase") or {}))
+                stop_loop = False
+            elif cur:
+                sd.pop("only", None)
+                sd.pop("prev_phase", None)
+                sd["items"] = {n: i for n, i in sd["items"].items() if i.get("stage") not in ("busy_left", "ho_timeout")}
+            if cur:
+                sd["started"] = time.time()      # bekleme üst sınırı yeni istekten işler (yeni oturumlar hemen `busy_left` olmasın)
+            state["shutdown"] = sd
+            sw.save_state(state, ctx.paths)
+        for n in (only or []):
+            sw.upsert_project(n, paths=ctx.paths, phase="paused")
+        if stop_loop:
+            save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
     sw.log_event("shutdown_start", paths=ctx.paths)
     return {"ok": True, "started": True}
 
@@ -5717,7 +5889,10 @@ def http_shutdown(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                 "done": bool(sd.get("done"))}
     raw = data.get("modes")
     only = [str(n).strip() for n in (data.get("only") or []) if str(n).strip()]
-    return shutdown_start(sid, modes=raw if isinstance(raw, dict) else None, only=only or None)
+    res = shutdown_start(sid, modes=raw if isinstance(raw, dict) else None, only=only or None)
+    if res.get("ok") and not only:
+        _mark_human_off(sid)
+    return res
 
 
 # ── kota bekçisi (TBD#116) ───────────────────────────────────────────────────────────────────────────────────────────
@@ -5819,9 +5994,13 @@ def _quota_save() -> None:
         pass
 
 
+QUOTA_RESTORE_SECONDS = 3600.0      # servis açılışında bu kadar taze kayıtlı karar (ya da iki yoklama aralığı) geçerli sayılır
+
+
 def _quota_restore() -> None:
     """Servis açılışında `quota.json`daki son karar seviyesini belleğe al: restart sonrası ilk yoklama aynı seviyeyi YENİ yükseliş
     sanıp kapatma/ntfy'yi yinelemesin (sahip tavanda `steward up` ile açmışsa restart oturumları yeniden kapatırdı).
+    Taze kaydın kararı da yüklenir: drain ilk yoklamaya (kullanım okunamıyorsa daha uzun) kadar kalkmasın.
     Dosya yoksa/bozuksa seviye 0 (eski davranış). Yalnız bir kez."""
     if _QUOTA.get("loaded"):
         return
@@ -5831,13 +6010,33 @@ def _quota_restore() -> None:
         saved = statedocs.read_json("steward/quota", QUOTA_FILE, None)
         if saved is None:
             raise ValueError("quota yok")
-        act = str(((saved or {}).get("decision") or {}).get("action") or "ok")
+        dec = (saved or {}).get("decision") or {}
+        act = str(dec.get("action") or "ok")
         _QUOTA["level"] = {"shutdown": 1, "stop": 2}.get(act, 0)
         _QUOTA["stopped"] = _QUOTA["level"] > 0
         _QUOTA["closed"] = [str(x) for x in (saved or {}).get("closed") or []]
         _QUOTA["closed_at"] = float((saved or {}).get("closed_at") or 0.0)
+        fresh = max(QUOTA_RESTORE_SECONDS, 120 * float(quota_config().get("poll_minutes") or 0))
+        if _QUOTA.get("decision") is None and dec and 0 <= time.time() - float((saved or {}).get("at") or 0.0) < fresh:
+            _QUOTA["decision"] = sq.Decision(action=act, cap=dec.get("cap"), reason=str(dec.get("reason") or ""))
     except (OSError, ValueError, AttributeError):
         pass
+
+
+def _mark_human_off(sid: str, off: bool = True) -> None:
+    """İnsan değnekçiyi KAPALI istedi (`steward off`, panel, `steward shutdown`): `state.human_off`. Kota bekçisi yalnız kendi
+    kapattığını açar; bu iz varsa `closed` listesindeki kimliği açmaz, listeden düşürür. CLI ayrı süreçtir: iz bellekte değil
+    durumda. Bekçi kimliği KENDİSİ kapatınca silinir (`off=False`). Fırlatmaz."""
+    try:
+        with sw.steward_lock(sid):
+            st = sw.load_state(sid)
+            if off:
+                st["human_off"] = time.time()
+            elif st.pop("human_off", None) is None:
+                return
+            sw.save_state(st, sid)
+    except Exception as e:
+        diag_log("steward_human_off_failed", sid=sid, off=off, error=repr(e))
 
 
 def _quota_skip_waiting(sid: str, v: sw.SessionView) -> None:
@@ -5878,6 +6077,7 @@ def _quota_stop(reason: str, hard: bool = False) -> None:
                 sw.log_event("quota_scoped", paths=sid, hard=hard, reason=reason)
                 continue
             shutdown_start(sid)
+            _mark_human_off(sid, off=False)
             with _QUOTA_LOCK:      # geri açma listesi: yalnız BİZİM kapattığımız (açıkken kapanan) kimlikler
                 if sid not in _QUOTA["closed"]:
                     _QUOTA["closed"].append(sid)
@@ -5918,10 +6118,15 @@ def _quota_reopen_check(d: Any, u: Any, now: Optional[float] = None) -> List[str
         gap_s = max(0.0, t - float(_QUOTA.get("closed_at") or 0))
     from ..settings import save_settings
     reopened: List[str] = []
+    dropped: List[str] = []
     for sid in closed:
         try:
             if steward_config(sid).enabled:
                 reopened.append(sid)        # zaten açık (elle açılmış): listeden düşer
+                continue
+            if sw.load_state(sid).get("human_off"):
+                dropped.append(sid)         # kota kapattıktan sonra insan da kapattı: açılmaz, listeden düşer
+                sw.log_event("quota_reopen_skipped", paths="default", sid=sid, reason="human_off")
                 continue
             save_settings({"steward": {"enabled": "on"}} if sid == "default" else {"stewards": {sid: {"enabled": "on"}}})
             reopened.append(sid)
@@ -5933,7 +6138,7 @@ def _quota_reopen_check(d: Any, u: Any, now: Optional[float] = None) -> List[str
         # D17 (2 Kas döngüsü): kapanışla açılış arası kısa; önbellek soğur, tek özet bildirimi (sid başına ayrı bildirim yok)
         notify_phone(f"Kota bekçisi: {len(reopened)} kimlik {int(gap_s // 60)} dk sonra yeniden açıldı (soğuk açılış, önbellek yeniden yazılır). Kapanış/açılış döngüsü olabilir: eşik/budget_pct'e bak.")
     with _QUOTA_LOCK:
-        _QUOTA["closed"] = [s for s in _QUOTA["closed"] if s not in reopened]
+        _QUOTA["closed"] = [s for s in _QUOTA["closed"] if s not in reopened + dropped]
         if not _QUOTA["closed"]:
             _QUOTA["closed_at"] = 0.0
     _quota_save()
@@ -6022,11 +6227,24 @@ def usage_tick(now: Optional[float] = None) -> None:
         diag_log("steward_usage_tick_failed", error=repr(e))
 
 
+def _quota_forget_closed() -> None:
+    """Kip kapandı: `closed` listesi ve seviye unutulur; haftalar sonra kip yeniden açılınca bayat listedeki kimlik (sahibin
+    kapalı tuttuğu) kendiliğinden AÇILMASIN. Dosyaya yalnız silinecek bir şey varsa yazılır."""
+    _quota_restore()
+    _QUOTA["decision"] = None      # açılış yüklemesi taze drain kararını da getirir; kip kapalıyken hiçbir karar geçerli değil
+    with _QUOTA_LOCK:
+        if not (_QUOTA.get("closed") or _QUOTA.get("closed_at") or _QUOTA.get("level")):
+            return
+        _QUOTA.update(closed=[], closed_at=0.0, level=0, stopped=False, ok_polls=0)
+    _quota_save()
+
+
 def quota_tick(now: Optional[float] = None) -> None:
     """Tick başına çağrılır (ucuz): mod kapalıysa hiçbir şey; açıksa aralıkta bir arka plan thread'inde kullanımı okur."""
     cfg = quota_config()
     if str(cfg.get("mode") or "off") not in ("manual", "auto"):
         _QUOTA["decision"] = None
+        _quota_forget_closed()
         return
     _quota_restore()
     now = now if now is not None else time.time()
@@ -6107,6 +6325,7 @@ def ucli_cost_watch(base: Optional[sw.Config] = None) -> Dict[str, Any]:
 
 
 DISK_WARN_PCT = 95.0
+DISK_REARM_PCT = 2.0      # eşik çevresinde salınan doluluk aynı gün yeniden uyarmasın
 _DISK_WATCH: Dict[str, Any] = {"day": "", "notified": False}
 
 
@@ -6139,12 +6358,14 @@ def _disk_notify(head: str) -> None:
 
 def disk_watch(path: str = "/", threshold: float = DISK_WARN_PCT) -> Dict[str, Any]:
     """Yerel disk doluluğu eşiği aşarsa (varsayılan %95) günde BİR kez telefona uyarı; SİLME YOK (yalnız ölçüm + bildirim).
-    Doluluk eşiğin altına inerse bayrak sıfırlanır. Dönüş: {pct, free_gb, warned}."""
+    Doluluk `df` gibi hesaplanır: root'a ayrılan bloklar kullanıcıya açık değildir, `total`e katılırsa oran ~5 puan düşük
+    çıkar ve uyarı disk dolmaya birkaç GB kala gelirdi. Doluluk eşiğin `DISK_REARM_PCT` altına inerse bayrak sıfırlanır. Dönüş: {pct, free_gb, warned}."""
     import shutil
     u = shutil.disk_usage(path)
-    pct = 100.0 * u.used / u.total if u.total else 0.0
+    usable = u.used + u.free
+    pct = 100.0 * u.used / usable if usable else 0.0
     day = time.strftime("%Y-%m-%d")
-    if _DISK_WATCH["day"] != day or pct < threshold:
+    if _DISK_WATCH["day"] != day or pct < threshold - DISK_REARM_PCT:
         _DISK_WATCH.update(day=day, notified=False)
     warned = False
     if pct >= threshold and not _DISK_WATCH["notified"]:
@@ -8593,6 +8814,8 @@ def http_enable(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     on = bool(data.get("enabled"))
     save_settings({"steward": {"enabled": "on" if on else "off"}} if sid == "default"
                   else {"stewards": {sid: {"enabled": "on" if on else "off"}}})
+    if not on:
+        _mark_human_off(sid)
     sw.log_event("enable" if on else "disable", paths=sid, source="ui")
     return {"ok": True, "enabled": on}
 
