@@ -394,7 +394,9 @@ fn orch_local_dry_run_on_private_tmux() {
         "ilerleme bildirimi gitmeli"
     );
     assert!(
-        state_o.reserve(&store, &|| "next".into()).is_ok(),
+        state_o
+            .reserve(&store, &|| "next".into(), 1_700_000_000.0)
+            .is_ok(),
         "etkin koşu serbest"
     );
 }

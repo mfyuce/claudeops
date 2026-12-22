@@ -5,7 +5,7 @@
 //! başlattığı koşu dizinine [`OWNER_FILE`] konur ve copsd yalnız onları kapatır; Python kendi koşularını kendi açılışında kapatır.
 
 use crate::dispatch::write_private;
-use crate::guards::OPEN_RUN_STATUSES;
+use crate::guards::is_open;
 use crate::runner::{outcome_none, set_fields};
 use crate::OrchState;
 use cops_orch_store::OrchStore;
@@ -14,7 +14,7 @@ use cops_state::Json;
 /// Koşu dizininde (`runs/<id>/`) "bu koşunun iş parçacığı copsd'de" işareti (boş dosya, 0600).
 pub const OWNER_FILE: &str = "copsd.owner";
 /// Python `list_runs(100)`.
-const SCAN_LIMIT: usize = 100;
+pub(crate) const SCAN_LIMIT: usize = 100;
 
 /// Koşuyu Rust'ın başlattığını işaretler (iş parçacığı açılmadan ÖNCE çağrılır).
 pub fn mark_owned(store: &OrchStore<'_>, run_id: &str) -> Result<(), String> {
@@ -41,11 +41,10 @@ pub fn recover_at_boot(
 ) -> Result<(), String> {
     let active = state.active_run();
     for mut run in store.list_runs(SCAN_LIMIT) {
-        let open = matches!(run.get("status"), Some(Json::Str(s)) if OPEN_RUN_STATUSES.contains(&s.as_str()));
         let Some(id) = run.get("id").and_then(Json::as_str).map(String::from) else {
             continue;
         };
-        if !open || active.as_deref() == Some(id.as_str()) || !owned(&id) {
+        if !is_open(&run) || active.as_deref() == Some(id.as_str()) || !owned(&id) {
             continue;
         }
         set_fields(

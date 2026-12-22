@@ -120,33 +120,39 @@ impl OrchState {
     }
 
     /// `_LOCK` altında etkin koşu rezervasyonu: başka koşu etkinse (`briefing|working|deciding` ya da diske henüz yazılmamış
-    /// ama iptal olayı kayıtlı) hata; değilse yeni kimlik etkin olur ve iptal bayrağı kaydedilir.
+    /// ama iptal olayı kayıtlı) hata; değilse yeni kimlik etkin olur ve iptal bayrağı kaydedilir. Bu süreçte etkin olmasa da
+    /// diskte canlı görünen koşu ([`guards::live_run`]: Python'un başlattığı) da engeldir, iki koşu aynı pane'lere yazmasın.
+    ///
+    /// Belge okuması kilit DIŞINDA yapılır (`/api/status` aynı kilidi bekler); bu arada etkin koşu değiştiyse baştan bakılır.
     pub fn reserve(
         &self,
         store: &OrchStore<'_>,
         new_id: &dyn Fn() -> String,
+        now: f64,
     ) -> Result<String, String> {
-        let mut g = self.lock();
-        if let Some(active) = g.active.clone() {
-            let loaded = store.load_run(&active);
-            let pending = loaded.is_none() && g.cancels.contains_key(&active);
-            let live = loaded.as_ref().is_some_and(|r| {
-                matches!(
-                    r.get("status"),
-                    Some(Json::Str(s)) if matches!(s.as_str(), "briefing" | "working" | "deciding")
-                )
+        loop {
+            let active = self.active_run();
+            let loaded = active.as_deref().and_then(|id| store.load_run(id));
+            let elsewhere = guards::live_run(store, active.as_deref(), now);
+            let mut g = self.lock();
+            if g.active != active {
+                continue;
+            }
+            let ours = active.filter(|id| match &loaded {
+                None => g.cancels.contains_key(id),
+                Some(run) => guards::is_open(run),
             });
-            if pending || live {
+            if let Some(id) = ours.or(elsewhere) {
                 return Err(format!(
-                    "a run is already active ({active}) — cancel it or wait for it to finish"
+                    "a run is already active ({id}) — cancel it or wait for it to finish"
                 ));
             }
+            let id = new_id();
+            g.active = Some(id.clone());
+            g.cancels
+                .insert(id.clone(), Arc::new(AtomicBool::new(false)));
+            return Ok(id);
         }
-        let id = new_id();
-        g.active = Some(id.clone());
-        g.cancels
-            .insert(id.clone(), Arc::new(AtomicBool::new(false)));
-        Ok(id)
     }
 
     /// Kurulum hatasında rezervasyonu geri al (Python `except BaseException`).
