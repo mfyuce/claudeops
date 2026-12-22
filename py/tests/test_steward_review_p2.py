@@ -376,5 +376,51 @@ class NoToolsVerdictTest(_Tick):
         self.assertEqual(self.restarts, [])
 
 
+class JournalRetryTest(_Tick):
+    """P2-09: kayıt anındaki geçici hata ya da yarıda kesilen pasif tarama oturumun sorusunu kaybettirmez."""
+
+    def setUp(self):
+        super().setUp()
+        sw.upsert_project("pa", phase="planned", cadence_minutes=0)
+        self.views = [self.view("pa", last_assistant="STEWARD-ASK: hangi dergiye gidelim?")]
+
+    def test_lock_timeout_is_retried_next_tick(self):
+        for error in (sw.LockTimeout("x"), OSError(28, "No space left on device")):
+            sw.save_state({})
+            before = len(sw.load_questions())
+            with mock.patch.object(sw, "add_question_ex", side_effect=error):
+                ws.tick_once("t")
+            self.assertEqual([e["tries"] for e in sw.load_state()["act_journal"]], [1])
+            ws.tick_once("t")
+            self.assertGreaterEqual(len(sw.load_questions()), max(1, before))
+            self.assertNotIn("act_journal", sw.load_state())
+
+    def test_retry_is_bounded_and_other_errors_are_not_retried(self):
+        with mock.patch.object(sw, "add_question_ex", side_effect=sw.LockTimeout("x")):
+            for _ in range(ws.JOURNAL_MAX_TRIES if hasattr(ws, "JOURNAL_MAX_TRIES") else 5):
+                self.assertFalse([e for e in sw.tail_log(200) if e["event"] == "action_journal_dropped"])
+                ws.tick_once("t")
+        self.assertNotIn("act_journal", sw.load_state())
+        self.assertEqual(len([e for e in sw.tail_log(200) if e["event"] == "action_journal_dropped"]), 1)
+        sw.save_state({})
+        with mock.patch.object(sw, "add_question_ex", side_effect=ValueError("x")):
+            ws.tick_once("t")
+        self.assertNotIn("act_journal", sw.load_state())
+
+    def test_passive_scan_survives_a_crash_and_a_lock_timeout(self):
+        self.settings(enabled="off")
+        for error in (KeyboardInterrupt(), sw.LockTimeout("x")):
+            sw.save_state({})
+            with mock.patch.object(ws, "_apply", side_effect=error):
+                try:
+                    ws.passive_scan(views=self.views)
+                except KeyboardInterrupt:      # servis durdu
+                    pass
+            self.assertIn("act_journal", sw.load_state())
+            ws.passive_scan(views=self.views)
+            self.assertEqual([q.project for q in sw.open_questions()], ["pa"])
+            self.assertNotIn("act_journal", sw.load_state())
+
+
 if __name__ == "__main__":
     unittest.main()
