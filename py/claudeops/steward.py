@@ -5961,10 +5961,15 @@ _NEG_ANSWER_RE = re.compile(
 NEG_ANSWER_MAX_CHARS = 60      # bundan uzun cevap ("Hayır, şunu yap: ...") yönerge sayılır, kapı açma kararı yine açıktır
 
 
+def _bare_answer(text: str) -> str:
+    """Cevaptan motorun koyduğu "sahip adına ..." öneklerini (cops, beyin) atar: çapalı desenler cevabın başını görsün. SAF."""
+    return str(text or "").strip().removeprefix(ON_BEHALF_PREFIX).removeprefix(BRAIN_ASK_PREFIX)
+
+
 def is_negative_answer(text: str) -> bool:
     """Sahip cevabı olumsuz/bekle mi ("Hayır, paused kalsın", "açma", "no", "sonra")? KISA (<=NEG_ANSWER_MAX_CHARS) ve olumsuz sözcükle
     başlıyorsa True: done/paused proje planned'a çekilip AÇILMAZ (21 Kas, wifi5gppr/fotocizimppr). Uzun cevap yönergedir, False. SAF."""
-    t = (text or "").strip().removeprefix(ON_BEHALF_PREFIX)    # cops'un sahip adına cevabı sahibinki gibi sınıflanır
+    t = _bare_answer(text)    # cops'un/beynin sahip adına cevabı sahibinki gibi sınıflanır
     return bool(t) and len(t) <= NEG_ANSWER_MAX_CHARS and bool(_NEG_ANSWER_RE.search(t))
 
 
@@ -5986,7 +5991,7 @@ def is_open_answer(text: str) -> bool:
     yoksa herhangi bir tutma kalıbı ("paused kalsın", "TBD'de kalsın", "yapma", "yuhem gelene dek", "sonra") TUTAR; hiçbiri yoksa
     olumlu sözcük aranır; belirsiz cevap AÇMAZ (False). Olumsuzlanmış istek ("başlamasın", "devam etme") baştaysa AÇMAZ;
     sonradaysa olumlu sözcük sayılmaz ("Aç, eski oturuma devam etme" açar). SAF."""
-    t = _OPT_NUM_RE.sub("", " ".join(str(text or "").strip().removeprefix(ON_BEHALF_PREFIX).split()))
+    t = _OPT_NUM_RE.sub("", " ".join(_bare_answer(text).split()))
     if not t or _NEG_OPEN_LEAD_RE.search(t):
         return False
     t = _NEG_OPEN_RE.sub(" ", t)
