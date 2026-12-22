@@ -107,6 +107,19 @@ pub fn is_private_lan_http(url: &str) -> bool {
     }
 }
 
+/// [`candidate_allowed`]a verilecek taban: `base_url` LAN adresine terfi edince https adresi `extra_urls`e taşınır; koruma
+/// kaybolmasın diye kayıtlı adreslerden biri https ise o taban sayılır (Python `_candidate_allowed(..., extras)`).
+pub fn downgrade_base<'a>(base_url: &'a str, extra_urls: &'a [String]) -> &'a str {
+    let https = |u: &str| {
+        u.get(..8)
+            .is_some_and(|h| h.eq_ignore_ascii_case("https://"))
+    };
+    std::iter::once(base_url)
+        .chain(extra_urls.iter().map(String::as_str))
+        .find(|u| https(u))
+        .unwrap_or(base_url)
+}
+
 /// TBD#53 (b): `base_url` https ise token'ı şifresiz gönderecek http aday DENENMEZ (istisna: özel ağ literali, reach loopback).
 pub fn candidate_allowed(base_url: &str, candidate: &str, ports: &BTreeSet<u16>) -> bool {
     let is = |u: &str, s: &str| u.get(..s.len()).is_some_and(|h| h.eq_ignore_ascii_case(s));
@@ -128,6 +141,18 @@ mod tests {
 
     fn blocked(s: &str) -> bool {
         ip_is_blocked(s.parse().unwrap())
+    }
+
+    #[test]
+    fn https_in_extra_urls_keeps_the_downgrade_guard() {
+        let ports = reach_loopback_ports(None);
+        let extra = vec![
+            "https://tunnel.example".to_string(),
+            "http://public.example".to_string(),
+        ];
+        let base = downgrade_base("http://192.168.1.5:8765", &extra);
+        assert!(!candidate_allowed(base, "http://public.example", &ports));
+        assert!(candidate_allowed(base, "http://10.0.0.2", &ports));
     }
 
     #[test]

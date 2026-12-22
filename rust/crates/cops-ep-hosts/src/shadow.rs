@@ -12,7 +12,7 @@ use cops_state::fsutil::FileLock;
 use cops_state::statedocs::Read;
 use cops_state::{Json, StateDocs};
 use serde_json::{json, Value};
-use std::collections::HashSet;
+use std::collections::{BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 use std::time::Duration;
@@ -74,10 +74,29 @@ impl WritingSource {
         let Some(next) = cops_hosts::record::promote_base_url(&parsed, name, new_base_url) else {
             return false;
         };
-        let doc = cops_hosts::record::to_document(&next).to_string();
-        let Ok((obj, false)) = Json::parse_lossy(&doc) else {
+        let Some(target) = next.iter().find(|h| h.name == name) else {
             return false;
         };
+        // Ham belgede yalnız hedef kaydın iki alanı değişir: modelden yeniden kurmak ÖTEKİ kayıtların tanınmayan
+        // tipteki alanlarını silerdi.
+        let Json::Array(mut list) = cur else {
+            return false;
+        };
+        for h in list.iter_mut() {
+            let Json::Object(o) = h else { continue };
+            if !matches!(o.get("name"), Some(Json::Str(s)) if s == name) {
+                continue;
+            }
+            o.insert("base_url".into(), Json::Str(target.base_url.clone()));
+            if target.extra_urls.is_empty() {
+                o.shift_remove("extra_urls");
+            } else {
+                let urls = target.extra_urls.iter().cloned().map(Json::Str).collect();
+                o.insert("extra_urls".into(), Json::Array(urls));
+            }
+            break;
+        }
+        let obj = Json::Array(list);
         self.docs
             .write("hosts", &self.path, &obj, Some(0o600))
             .is_ok()
@@ -91,6 +110,13 @@ impl HostSource for WritingSource {
         };
         serde_json::to_value(&j)
             .map(|v| cops_hosts::record::parse_value(&v).hosts)
+            .unwrap_or_default()
+    }
+    /// Ayar `host_loopback_ports` (`settings.json`, `hosts.json`ın yanında). Okunamazsa istisna YOK.
+    fn reach_ports(&self) -> BTreeSet<u16> {
+        self.path
+            .parent()
+            .and_then(crate::hosts_save::reach_ports)
             .unwrap_or_default()
     }
     fn promote(&self, name: &str, new_base_url: &str) {

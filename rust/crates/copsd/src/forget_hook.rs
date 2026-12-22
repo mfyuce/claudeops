@@ -76,7 +76,9 @@ impl ForgetHook {
 
 impl RouteHook for ForgetHook {
     fn route(&self, view: &RequestView) -> Option<usize> {
-        (view.method == "POST" && view.path == PATH).then_some(MAX_JSON_BODY_BYTES)
+        // İmzalı iletilen istek (`X-Cops-Fwd*`) doğrulaması Python/enterprise'ta: kardeş kancalar gibi bırakılır.
+        (view.method == "POST" && view.path == PATH && !cops_ep_hosts::has_fwd_header(view))
+            .then_some(MAX_JSON_BODY_BYTES)
     }
 
     fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {

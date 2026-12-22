@@ -233,6 +233,7 @@ impl HostClient {
                     let idempotent = c.method == Method::GET || c.method == Method::HEAD;
                     if f.from_pool && (!f.sent || idempotent) {
                         last = f.message;
+                        self.pool.drop_idle(&ep.pool_key());
                         continue;
                     }
                     return Err(CallError::Transport(f.message));

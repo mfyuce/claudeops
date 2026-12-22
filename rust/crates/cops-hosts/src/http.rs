@@ -109,6 +109,11 @@ impl Pool {
         }
     }
 
+    /// Ölü çıkan bir havuz bağlantısından sonra: aynı adresin öteki boştakileri de ölü olabilir, yeniden deneme taze açsın.
+    pub fn drop_idle(&self, key: &str) {
+        self.lock().remove(key);
+    }
+
     pub fn idle_count(&self, key: &str) -> usize {
         self.lock().get(key).map_or(0, Vec::len)
     }

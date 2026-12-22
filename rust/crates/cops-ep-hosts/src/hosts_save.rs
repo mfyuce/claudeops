@@ -64,9 +64,20 @@ pub fn parse(bytes: &[u8]) -> Option<Request> {
     })
 }
 
+/// Python `hostname.encode("idna")` ASCII adda yalnız boş ya da 63'ü aşan etikette düşer.
+fn idna_ok(host: &str) -> bool {
+    host.parse::<std::net::IpAddr>().is_ok()
+        || host
+            .strip_suffix('.')
+            .unwrap_or(host)
+            .split('.')
+            .all(|l| !l.is_empty() && l.len() <= 63)
+}
+
 /// Rust'ın hükmü Python'unkiyle kesin aynı mı.
 pub fn certain(req: &Request) -> bool {
-    if py_strip(&req.token).chars().any(char::is_control) {
+    // Görünür ASCII dışı token: Python reddeder, iletiyi o yazar.
+    if !py_strip(&req.token).bytes().all(|b| b.is_ascii_graphic()) {
         return false;
     }
     let urls = [req.base_url.as_str(), req.grpc_url.as_str()]
@@ -81,7 +92,7 @@ pub fn certain(req: &Request) -> bool {
         if !(u.starts_with("http://") || u.starts_with("https://")) {
             return true;
         }
-        u.is_ascii() && Endpoint::parse(u).is_some()
+        u.is_ascii() && Endpoint::parse(u).is_some_and(|e| idna_ok(&e.host))
     })
 }
 
@@ -215,6 +226,13 @@ impl HostsSaveHook {
             return None;
         }
         let ports = reach_ports(&self.state_dir)?;
+        // Poller bir reach adresini `base_url` yapabilir; aynı adresle yeniden kayıt Python'da izinli (mevcut kayda bakar).
+        if cops_hosts::guard::is_reach_loopback(
+            py_strip(&req.base_url).trim_end_matches('/'),
+            &ports,
+        ) {
+            return None;
+        }
         let draft = match Draft::new(
             &req.name,
             &req.base_url,
