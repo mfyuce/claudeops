@@ -103,5 +103,24 @@ class NtfyBodyMaskTest(unittest.TestCase):
         self.assertTrue(sent[0].endswith("→ panel: q20261222_1"))
 
 
+class DoneInHandoverTest(unittest.TestCase):
+    """TODO (ncs 19:05:12): devir özetindeki `STEWARD-DONE` yeni açılan oturuma teyit isteği düşürmesin."""
+
+    def _tick(self, text, state, now=5000.0):
+        v = sw.SessionView(name="p1", running=True, cwd="/w", cli="claude", busy=False, tmux=True, started_at=1.0,
+                           last_activity=now - 600, last_assistant=text)
+        cfg = sw.Config(enabled=True, mode="act", auto_start=False)
+        acts, _ = sw.plan_tick([v], {"p1": sw.Project(name="p1", phase="planned")}, state, cfg, now, [], [])
+        return [a.kind for a in acts if a.kind in ("respawn", "nudge")]
+
+    def test_no_confirm_with_respawn(self):
+        self.assertEqual(self._tick("Özet.\nSTEWARD-DONE\n" + sw.READY_FOR_HANDOVER, {"ho_pending": {"p1": 4900.0}}), ["respawn"])
+        self.assertEqual(self._tick("Özet.\nSTEWARD-DONE", {"ho_pending": {"p1": 1.0}}), ["respawn"])      # devir süresi doldu
+        self.assertEqual(self._tick("Özet.\nSTEWARD-DONE\n" + sw.READY_FOR_HANDOVER, {}), [])
+
+    def test_plain_done_still_confirmed(self):
+        self.assertEqual(self._tick("bitti\nSTEWARD-DONE", {}), ["nudge"])
+
+
 if __name__ == "__main__":
     unittest.main()

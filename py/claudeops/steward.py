@@ -5026,6 +5026,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             st["pause_close"] = pc
 
     # 3) İşaret taraması — yalnız DEĞİŞMİŞ yanıtlarda (aynı yanıtı her tick yeniden işleme)
+    respawned = {a.name for a in actions if a.kind == "respawn"}
     for v in views:
         if not v.running or not v.last_assistant or v.name == cfg.brain_name:
             continue
@@ -5096,6 +5097,8 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
                         actions.append(Action("set_phase", proj, "STEWARD-DONE", {"phase": "done"}))
                         if v.name not in busy_names:
                             _close_done(v, proj, "STEWARD-DONE")
+        elif m["done"] and (rfh_marker_in(v.last_assistant) or v.name in respawned):
+            pass    # devir özeti: oturum kapanıyor/yeni açılıyor, teyit isteği bağlamı olmayan yeni oturuma düşer (ncs, sahte DONE)
         elif proj and m["done"] and proj not in done_confirm:
             done_confirm[proj] = now
             actions.append(_confirm_action(v.name, proj, cfg, "STEWARD-DONE iddiası: teyit istendi"))
