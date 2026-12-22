@@ -163,5 +163,21 @@ class QuotaCliRangeTest(_Tmp):
             self.assertEqual(self.run_quota(act, v), 0, (act, v))
 
 
+class PrunedLessonNotResentTest(_Tmp):
+    """Gönderilmiş ders satırı dosyadan budanınca aynı imzalı yeni satır yeniden gitmez."""
+
+    def test_signature_survives_prune(self):
+        def row(ts):
+            ln = f"{sl.AUTO_TAG}{ts} proje=ncs model=glm-5.3 durum=error hata=zaman aşımı 12 s"
+            return sl.line_hash(ln), ln
+        old, new = row("2026-11-08 10:00"), row("2026-12-08 11:30")
+        sl.mark_sent([old[0]], lines=[old[1]])
+        st = sw.load_state()
+        self.assertEqual(sl.pending([new], st), [])                 # eski satır artık dosyada yok
+        self.assertEqual(sl.lesson_rows([new], [st], time.time())[0]["ack"], "duplicate")
+        self.assertTrue(sl.resend(old[0]))
+        self.assertEqual(sl.pending([new], sw.load_state()), [new])
+
+
 if __name__ == "__main__":
     unittest.main()

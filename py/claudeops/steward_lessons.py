@@ -95,7 +95,7 @@ def pending(lessons: List[Tuple[str, str]], state: Dict[str, Any]) -> List[Tuple
     sent = set(state.get("lessons_sent") or [])
     fails = state.get("lessons_fail") or {}
     dups = duplicate_ids(lessons)
-    told = {signature(ln) for h, ln in lessons if h in sent}
+    told = {signature(ln) for h, ln in lessons if h in sent} | set((state.get("lessons_sent_sig") or {}).values())   # satır dosyadan budanmış olabilir
     return [(h, ln) for h, ln in lessons if h not in sent and h not in dups and signature(ln) not in told and int(fails.get(h) or 0) < FAIL_MAX]
 
 
@@ -196,6 +196,8 @@ def resend(hid: str, paths: Any = None) -> bool:
             d = dict(st.get(k) or {})
             d.pop(hid, None)
             st[k] = d
+        if st.get("lessons_sent_sig"):
+            st["lessons_sent_sig"] = {h: g for h, g in st["lessons_sent_sig"].items() if h != hid}
         sw.save_state(st, paths)
     return had
 
@@ -204,8 +206,9 @@ def lesson_rows(lessons: List[Tuple[str, str]], states: List[Dict[str, Any]], no
     """UI satırları: durum = pending (hiç gitmedi) | failed (iletim FAIL_MAX kez başarısız) | sent (iletildi, onay yok) |
     stale (iletildi, STALE_HOURS saattir onay yok) | done (oturum onayladı: `ack` = durum). `states`: alıcı kimliklerin
     state sözlükleri (ders yalnız birinde gönderilmiş olur). `sent_at` yalnız bu sürümden sonra gönderilenlerde var (eskiler hiç `stale` olmaz)."""
-    sent, fails, done, sent_at = set(), {}, {}, {}
+    sent, fails, done, sent_at, told = set(), {}, {}, {}, set()
     for st in states:
+        told |= set((st.get("lessons_sent_sig") or {}).values())
         sent |= set(st.get("lessons_sent") or [])
         sent_at.update(st.get("lessons_sent_at") or {})
         for h, n in (st.get("lessons_fail") or {}).items():
@@ -215,7 +218,7 @@ def lesson_rows(lessons: List[Tuple[str, str]], states: List[Dict[str, Any]], no
     dups = duplicate_ids(lessons)
     for h, ln in lessons:
         d = done.get(h)
-        if not d and h not in sent and h in dups:
+        if not d and h not in sent and (h in dups or signature(ln) in told):
             d = {"status": "duplicate", "note": "aynı imzalı ders daha önce üretilmişti", "at": None, "session": ""}
         if d:
             status = "done"
@@ -232,8 +235,9 @@ def lesson_rows(lessons: List[Tuple[str, str]], states: List[Dict[str, Any]], no
     return out
 
 
-def mark_sent(hashes: List[str], paths: Any = None) -> None:
-    """İletim BAŞARILI: özetler `lessons_sent`e eklenir (üst sınır SENT_MAX), başarısızlık sayaçları temizlenir."""
+def mark_sent(hashes: List[str], paths: Any = None, lines: Optional[List[str]] = None) -> None:
+    """İletim BAŞARILI: özetler `lessons_sent`e eklenir (üst sınır SENT_MAX), başarısızlık sayaçları temizlenir. `lines`
+    (özetlerle aynı sırada): imzaları da saklanır; satır dosyadan budansa da aynı ders yeniden gitmez."""
     with sw.steward_lock(paths):
         st = sw.load_state(paths)
         sent = [h for h in (st.get("lessons_sent") or []) if h not in hashes] + list(hashes)
@@ -243,6 +247,9 @@ def mark_sent(hashes: List[str], paths: Any = None) -> None:
         for h in hashes:
             at[h] = now
         st["lessons_sent_at"] = {h: t for h, t in at.items() if h in st["lessons_sent"]}
+        sig = {**(st.get("lessons_sent_sig") or {}), **{h: signature(ln) for h, ln in zip(hashes, lines or [])}}
+        if sig:
+            st["lessons_sent_sig"] = {h: g for h, g in sig.items() if h in st["lessons_sent"]}
         fails = dict(st.get("lessons_fail") or {})
         for h in hashes:
             fails.pop(h, None)

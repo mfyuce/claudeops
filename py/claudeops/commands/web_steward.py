@@ -4378,7 +4378,7 @@ def _deliver_lesson(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Pr
     p = projects.get(str(action.payload.get("project") or ""))
     if p is None or not hashes or not lines:
         return {"ok": False, "error": "not a steward project"}
-    mark = lambda: sl.mark_sent(hashes, paths)   # noqa: E731
+    mark = lambda: sl.mark_sent(hashes, paths, lines)   # noqa: E731
     ident = ",".join(hashes)
     if _already_sent(mark, cfg.sid, "lesson", ident):
         return {"ok": True, "skipped": "already sent"}
@@ -4394,7 +4394,7 @@ def _deliver_lesson(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Pr
     if len(keep) != len(hashes):
         hashes, lines = [h for h, _ in keep], [ln for _, ln in keep]
         ident = ",".join(hashes)
-        mark = lambda: sl.mark_sent(hashes, paths)   # noqa: E731
+        mark = lambda: sl.mark_sent(hashes, paths, lines)   # noqa: E731
     res = _give_directive(p, sl.build_lesson_message(lines, cfg.lang, ids=hashes), start_if_stopped=False, reason="lesson",
                           session_name=action.name, cfg=cfg, host=host or None, rt=rt, actor="engine")
     if res.get("ok"):
