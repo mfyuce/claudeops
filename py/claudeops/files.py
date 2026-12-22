@@ -53,7 +53,7 @@ def _resolve_within_roots(path: str, roots: List[Tuple[str, str]]) -> Optional[s
     403/404 kararını kendi verir."""
     try:
         real = os.path.realpath(path)
-    except OSError:
+    except (OSError, ValueError):       # ValueError: yolda NUL (Python 3.10) -> yanıtsız bağlantı kopması yerine reddet
         return None
     for _key, root in roots:
         real_root = os.path.realpath(root)
@@ -160,7 +160,7 @@ def resolve_upload_target(s: Session, dir_path: Optional[str], filename: str,
     if not os.path.isdir(real_dir):
         return None, "not_found"
     safe_name = os.path.basename((filename or "").strip())
-    if not safe_name or safe_name in (".", ".."):
+    if not safe_name or safe_name in (".", "..") or "\x00" in safe_name:    # NUL: os.stat ValueError verip geçici dosyayı diskte bırakırdı
         return None, "bad_filename"
     dest = os.path.join(real_dir, safe_name)
     if os.path.islink(dest):
@@ -271,6 +271,12 @@ def write_upload(dest: str, rfile, length: int, chunk_size: int, overwrite: bool
                     return "exists"
                 os.replace(tmp, dest)
     except OSError as e:
+        try:
+            os.unlink(tmp)
+        except OSError:
+            pass
+        return f"io_error: {e}"
+    except ValueError as e:         # beklenmeyen biçim hatası (NUL vb.): 200 MiB'a kadar geçici dosya diskte kalmasın
         try:
             os.unlink(tmp)
         except OSError:
