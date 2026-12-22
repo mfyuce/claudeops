@@ -5608,7 +5608,10 @@ class _Handler(BaseHTTPRequestHandler):
                 limit_mb = files_mod.MAX_DOWNLOAD_BYTES / (1024 * 1024)
                 self._json(_err(lang, f"files_{code}", name=name, limit_mb=limit_mb), status=403 if code == "forbidden" else 404)
                 return
-        tk = read_ticket.issue(self.token, name, fpath, host)
+        from .. import authz as _az
+        pr = getattr(self, "_cur_principal", None)
+        tk = read_ticket.issue(self.token, name, fpath, host,
+                               principal=pr if _az.has_authorizer() or _az.has_outbound_signer() else None)
         body = json.dumps({"ok": True, "url": f"/readfile/{tk}/{quote(os.path.basename(fpath), safe='')}",
                            "ttl": read_ticket.TTL_SECONDS}).encode("utf-8")
         try:
@@ -5616,8 +5619,6 @@ class _Handler(BaseHTTPRequestHandler):
             self.send_header("Content-Type", "application/json; charset=utf-8")
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
-            from .. import authz as _az
-            pr = getattr(self, "_cur_principal", None)
             if not _az.has_authenticator() or (pr is not None and pr.has_role("admin")):
                 self.send_header("Set-Cookie", extensions.set_cookie_header(self.token, self.headers))
             self.end_headers()
@@ -5773,6 +5774,14 @@ class _Handler(BaseHTTPRequestHandler):
             if target is None:
                 self._json({"error": "not found"}, status=404)
                 return
+            pr = tk.pop("principal", None)
+            if pr is not None:      # çok kullanıcılı kip: bileti alanın yetkisi yeniden sorulur, uzak istek onun kimliğiyle imzalanır
+                from .. import authz as _az_r
+                self._cur_principal = pr
+                _az_r.bind_principal(pr)      # `do_GET` sonunda çözülür
+                if not self._gate("GET", web_hosts.FILE_DOWNLOAD_PATH, {
+                        "name": tk["name"], "host": "" if tk["host"] == LOCAL_HOST_NAME else tk["host"]}):
+                    return
             self._handle_files_download(params=dict(tk, path=target, **({"img": "1"} if target != tk["path"] else {})))
             return
         if path.startswith("/api/agents/"):
