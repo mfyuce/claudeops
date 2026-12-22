@@ -215,6 +215,7 @@ fn v1_dry_run_on_private_tmux() {
         live: &live,
         locks: &locks,
         lock_dir: Some(&lock_dir),
+        send_deadline: std::time::Instant::now() + cops_ep_v1::real_host::LOCK_WAIT,
         new_id: &new_id,
         now: &now,
     };
@@ -230,6 +231,16 @@ fn v1_dry_run_on_private_tmux() {
     assert_eq!(s, 404, "{t}");
     assert!(t.contains("plain shell"), "{t}");
     assert!(!sb.screen("vsh").contains("typed-in-shell"));
+
+    // süresi dolmuş istek: 429, mesaj pane'e GİTMEZ (istemci cevabı artık beklemiyor olabilir)
+    let late = RealV1Host {
+        send_deadline: std::time::Instant::now(),
+        ..host
+    };
+    std::thread::sleep(std::time::Duration::from_millis(5));
+    let (s, t) = status_and_text(&chat_completion(&late, &body("vcl", "typed-too-late")));
+    assert_eq!(s, 429, "{t}");
+    assert!(!sb.screen("vcl").contains("typed-too-late"));
 
     // V4: transkript okunamaz (ucli, sid yok): 404, mesaj GÖNDERİLMEZ
     let (s, t) = status_and_text(&chat_completion(&host, &body("vuc", "typed-in-ucli")));

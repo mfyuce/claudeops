@@ -94,8 +94,11 @@ impl V1Host for H<'_> {
         ));
         self.c["reply"].as_str().map(String::from)
     }
-    fn lock(&self, _: &str) -> Box<dyn std::any::Any> {
-        Box::new(())
+    fn lock(&self, _: &str) -> Option<Box<dyn std::any::Any>> {
+        (self.c["locked"] != true).then(|| Box::new(()) as Box<dyn std::any::Any>)
+    }
+    fn too_late(&self) -> bool {
+        self.c["late"] == true
     }
     fn new_id(&self) -> String {
         format!("chatcmpl-{}", "cd".repeat(12))
@@ -296,6 +299,28 @@ fn chat_completion_matches_python() {
     assert!(bad.is_empty(), "{}", bad.join("\n"));
 }
 
+/// Kilit süresinde alınamazsa ya da istek geciktiyse 429 döner ve hiçbir şey gönderilmez (Rust'a özgü).
+#[test]
+fn a_late_request_is_refused_before_send() {
+    for case in [
+        json!({"has": true, "base": true, "sid": "s", "locked": true}),
+        json!({"has": true, "base": true, "sid": "s", "late": true}),
+    ] {
+        let host = H {
+            c: &case,
+            calls: RefCell::new(Vec::new()),
+        };
+        let data =
+            Py::parse(r#"{"model":"m","messages":[{"role":"user","content":"hi"}]}"#).unwrap();
+        let Out::Json(reply) = chat_completion(&host, &data) else {
+            panic!("akış beklenmiyordu")
+        };
+        assert_eq!(reply.status, 429, "{case}");
+        let calls = host.calls.borrow();
+        assert!(!calls.iter().any(|c| c.starts_with("send:")), "{calls:?}");
+    }
+}
+
 /// Açık diyalogda (ya da denetlenemiyorsa) 409 döner ve hiçbir şey gönderilmez.
 #[test]
 fn open_dialog_refuses_before_send() {
@@ -327,7 +352,7 @@ fn open_dialog_refuses_before_send() {
         fn wait(&self, _: &Sess, _: &(), _: Option<&()>, _: Option<String>) -> Option<String> {
             panic!("gönderilmeden beklendi")
         }
-        fn lock(&self, n: &str) -> Box<dyn std::any::Any> {
+        fn lock(&self, n: &str) -> Option<Box<dyn std::any::Any>> {
             self.0.lock(n)
         }
         fn new_id(&self) -> String {

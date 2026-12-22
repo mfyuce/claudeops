@@ -16,7 +16,8 @@
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_v1::chat::{chat_completion, Out};
-use cops_ep_v1::real_host::{NameLocks, RealV1Host, V1Env};
+use cops_ep_v1::real_host::{NameLocks, RealV1Host, V1Env, LOCK_WAIT};
+use cops_ep_v1::TIMEOUT_SECS;
 use cops_providers::pyjson::Py;
 use cops_providers::real::pane::TmuxPane;
 use cops_providers::settings::Settings;
@@ -26,7 +27,8 @@ use cops_proxy::routes::RouteTable;
 use cops_state::StateDocs;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
-use std::time::Duration;
+use std::time::{Duration, Instant};
+use tokio::sync::Semaphore;
 
 /// Etkinleştirme dosyası (durum dizininde).
 pub const ACTIVATION_FILE: &str = "front_v1_local";
@@ -35,8 +37,14 @@ pub const MODELS_PATH: &str = "/v1/models";
 
 /// Python `MAX_JSON_BODY_BYTES`.
 const BODY_LIMIT: usize = 2 * 1024 * 1024;
-/// Tur en çok `TIMEOUT_SECS` (180) + aynı ada bekleyen bir önceki tur (kilit bekleme 210): vekil varsayılanı (60) yetmez.
+/// Tur en çok `TIMEOUT_SECS` (180) + aynı ada bekleyen bir önceki tur ([`LOCK_WAIT`], 210): vekil varsayılanı (60) yetmez.
+/// Vekil bu sürede 503 verir ama süren engelleyici işi DURDURAMAZ; bu yüzden gönderim süresi (`send_deadline`) bundan bir tam
+/// tur önce dolar: istemciye hata döndükten sonra mesaj yazılmaz.
 const HOOK_TIMEOUT: Duration = Duration::from_secs(420);
+const _: () = assert!(HOOK_TIMEOUT.as_secs() > LOCK_WAIT.as_secs() + TIMEOUT_SECS as u64);
+/// Aynı anda iş parçacığı tutan sohbet isteği tavanı: engelleyici havuz (tokio varsayılanı 512) öteki panel kancalarıyla ortak.
+/// Fazlası iş parçacığı tutmadan, aynı süre sınırıyla bekler.
+const MAX_CHATS: usize = 128;
 
 /// Gerçek [`V1Env`]: tarama `cops-procscan`, kayıt `Instances`, tmux olguları `cops-tmux` (aynı `SysProbe` kuralı).
 pub struct CopsdV1Env {
@@ -114,11 +122,17 @@ struct Inner {
     paths: cops_providers::Paths,
     locks: NameLocks,
     lock_dir: PathBuf,
+    /// [`MAX_CHATS`].
+    slots: Arc<Semaphore>,
 }
 
 impl Inner {
-    /// `RealV1Host`u (ödünç alan yapılarla) kurup `f`e verir.
-    fn with_host<R>(&self, f: impl FnOnce(&RealV1Host<'_, TmuxPane>) -> R) -> R {
+    /// `RealV1Host`u (ödünç alan yapılarla) kurup `f`e verir. `send_deadline`: bu andan sonra mesaj gönderilmez.
+    fn with_host<R>(
+        &self,
+        send_deadline: Instant,
+        f: impl FnOnce(&RealV1Host<'_, TmuxPane>) -> R,
+    ) -> R {
         let settings = Settings::from_json(
             &std::fs::read_to_string(self.paths.settings_json()).unwrap_or_default(),
         );
@@ -137,6 +151,7 @@ impl Inner {
             live: &live,
             locks: &self.locks,
             lock_dir: Some(&lock_dir),
+            send_deadline,
             new_id: &|| format!("chatcmpl-{}", token_hex12()),
             now: &unix_now,
         };
@@ -180,14 +195,16 @@ pub struct V1Hook {
 }
 
 impl V1Hook {
-    fn serve_chat(inner: &Inner, body: &[u8]) -> Option<RouteResponse> {
+    fn serve_chat(inner: &Inner, body: &[u8], send_deadline: Instant) -> Option<RouteResponse> {
         let text = std::str::from_utf8(body).ok()?;
         let text = if text.is_empty() { "{}" } else { text };
         let data = Py::parse(text)?;
         if !matches!(data, Py::Object(_)) {
             return None; // Python `_v1_error` 400
         }
-        Some(inner.with_host(|h| out_response(&chat_completion(h, &data))))
+        Some(inner.with_host(send_deadline, |h| {
+            out_response(&chat_completion(h, &data))
+        }))
     }
 }
 
@@ -218,7 +235,7 @@ impl RouteHook for V1Hook {
         let inner = self.inner.clone();
         Box::pin(async move {
             tokio::task::spawn_blocking(move || {
-                let models = inner.with_host(|h| h.models());
+                let models = inner.with_host(Instant::now(), |h| h.models());
                 Some(cops_ep_state::json_response(&models))
             })
             .await
@@ -228,6 +245,8 @@ impl RouteHook for V1Hook {
     }
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         let inner = self.inner.clone();
+        // isteğin gelişinden sayılır: sırada geçen süre de paydan düşer
+        let send_deadline = Instant::now() + LOCK_WAIT;
         Box::pin(async move {
             if signed_forward(&req.view) {
                 return None;
@@ -236,7 +255,14 @@ impl RouteHook for V1Hook {
                 Ok(b) => b,
                 Err(BodyError::TooLarge) | Err(BodyError::Read) => return None,
             };
-            tokio::task::spawn_blocking(move || V1Hook::serve_chat(&inner, &b))
+            let slot = inner.slots.clone().acquire_owned();
+            let Ok(Ok(slot)) = tokio::time::timeout_at(send_deadline.into(), slot).await else {
+                return Some(out_response(&Out::Json(cops_ep_v1::overloaded())));
+            };
+            tokio::task::spawn_blocking(move || {
+                let _slot = slot; // istek kesilse de iş bitene kadar tutulur
+                V1Hook::serve_chat(&inner, &b, send_deadline)
+            })
                 .await
                 .ok()
                 .flatten()
@@ -275,6 +301,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         },
         lock_dir: ctx.state_dir.join("v1_locks"),
         locks: NameLocks::default(),
+        slots: Arc::new(Semaphore::new(MAX_CHATS)),
         paths,
         svc,
     });

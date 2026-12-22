@@ -3,7 +3,7 @@
 
 use crate::{
     completion, dialog_open, no_conversation, parse_request, reply_timeout, resolve_failed,
-    send_failed, stream_chunks, transcript_unreadable, Reply,
+    send_failed, session_busy, stream_chunks, transcript_unreadable, Reply,
 };
 use cops_providers::pyjson::Py;
 use cops_state::Json;
@@ -44,8 +44,13 @@ pub trait V1Host {
         snap: Option<&Self::Snap>,
         baseline_marker: Option<String>,
     ) -> Option<String>;
-    /// Oturum başına kilit (düşünce bırakılır).
-    fn lock(&self, name: &str) -> Box<dyn std::any::Any>;
+    /// Oturum başına kilit (düşünce bırakılır). `None` = süresi içinde alınamadı: mesaj GÖNDERİLMEZ (Python sınırsız
+    /// bekler; copsd'de vekil isteği süreyle keser, kesilen istek mesajını sonradan yazmamalı).
+    fn lock(&self, name: &str) -> Option<Box<dyn std::any::Any>>;
+    /// Gönderimden hemen önce: isteğin cevabını bekleyen kalmayacak kadar geç mi (`true` = gönderme).
+    fn too_late(&self) -> bool {
+        false
+    }
     /// `"chatcmpl-" + secrets.token_hex(12)`.
     fn new_id(&self) -> String;
     /// `int(time.time())`.
@@ -72,7 +77,9 @@ pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
     if !host.has_conversation(&s) {
         return Out::Json(no_conversation(&model));
     }
-    let _guard = host.lock(&s.name);
+    let Some(_guard) = host.lock(&s.name) else {
+        return Out::Json(session_busy(&s.name));
+    };
     let Some(baseline) = host.baseline(&s) else {
         return Out::Json(transcript_unreadable(&model));
     };
@@ -82,6 +89,9 @@ pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
         return Out::Json(dialog_open(&s.name, &blocked));
     }
     let marker = host.reply_marker(&s);
+    if host.too_late() {
+        return Out::Json(session_busy(&s.name));
+    }
     if !host.send(&s, &req.user_text) {
         return Out::Json(send_failed(&s.name));
     }

@@ -12,6 +12,7 @@ use cops_state::{Json, Map};
 use cops_turns::{wait_for_reply, WaitOpts};
 use std::collections::BTreeSet;
 use std::sync::{Arc, Condvar, Mutex};
+use std::time::{Duration, Instant};
 
 /// `find_sessions(measure_cpu=False)` + `/proc` bağımsız olgular. `scan` her çağrıda taze tarama (Python gibi).
 pub trait V1Env: Send + Sync {
@@ -82,17 +83,26 @@ pub struct NameGuard {
 }
 
 impl NameLocks {
-    pub fn acquire(&self, name: &str) -> NameGuard {
+    /// `None` = `deadline`e kadar alınamadı.
+    pub fn acquire(&self, name: &str, deadline: Instant) -> Option<NameGuard> {
         let st = &self.0;
         let mut held = st.held.lock().unwrap_or_else(|p| p.into_inner());
         while held.contains(name) {
-            held = st.cv.wait(held).unwrap_or_else(|p| p.into_inner());
+            let left = deadline.saturating_duration_since(Instant::now());
+            if left.is_zero() {
+                return None;
+            }
+            held = st
+                .cv
+                .wait_timeout(held, left)
+                .unwrap_or_else(|p| p.into_inner())
+                .0;
         }
         held.insert(name.to_string());
-        NameGuard {
+        Some(NameGuard {
             state: Arc::clone(st),
             name: name.to_string(),
-        }
+        })
     }
 }
 
@@ -106,17 +116,32 @@ impl Drop for NameGuard {
 
 /// Süreçler arası yarım: `<dir>/<sha256(ad) hex>.lock` üzerinde `flock` (0600, `O_NOFOLLOW`, kendi uid'imize ait dosya).
 /// Python `/v1` turu bu kilidi ALMAZ (TBD#529 (a)); iki Rust süreci (copsd + ikinci örnek) aynı pane'e birlikte yazmaz.
-/// Alınamazsa (zaman aşımı, bağlantı, sahip uyuşmazlığı) yalnız süreç içi kilitle sürülür (açık yönde kalır: kilit
-/// dizini yazılamaz diye `/v1` kapanmasın); `None` döner.
-pub fn cross_process_lock(dir: &str, name: &str) -> Option<cops_providers::real::lock::FileLock> {
+/// Kurulamazsa (dizin yazılamıyor, bağlantı, sahip uyuşmazlığı) yalnız süreç içi kilitle sürülür (açık yönde kalır: kilit
+/// dizini yazılamaz diye `/v1` kapanmasın): `Ok(None)`. `Err(LockBusy)` = öteki süreç `deadline`e kadar bırakmadı.
+pub fn cross_process_lock(
+    dir: &str,
+    name: &str,
+    deadline: Instant,
+) -> Result<Option<cops_providers::real::lock::FileLock>, LockBusy> {
     use sha2::{Digest, Sha256};
     let digest = Sha256::digest(name.as_bytes());
     let hex: String = digest.iter().map(|b| format!("{b:02x}")).collect();
     let path = format!("{dir}/{hex}");
-    // tur 180 sn sürebilir: bekleyen ikinci istek bir tam turu bekleyebilmeli
-    let wait = std::time::Duration::from_secs(u64::from(TIMEOUT_SECS) + 30);
-    cops_providers::real::lock::FileLock::acquire(&path, "/", wait).ok()
+    let wait = deadline.saturating_duration_since(Instant::now());
+    match cops_providers::real::lock::FileLock::acquire(&path, "/", wait) {
+        Ok(lock) => Ok(Some(lock)),
+        Err(e) if e.kind() == std::io::ErrorKind::TimedOut => Err(LockBusy),
+        Err(_) => Ok(None),
+    }
 }
+
+/// Süreçler arası kilit süresinde boşalmadı.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LockBusy;
+
+/// İsteğin gelişinden başlayarak kilit bekleme payı: önceki bir tam tur + 30 sn. Çağıranın yanıt süresi bundan en az bir tam
+/// tur (`TIMEOUT_SECS`) uzun olmalı.
+pub const LOCK_WAIT: Duration = Duration::from_secs(TIMEOUT_SECS as u64 + 30);
 
 pub struct RealV1Host<'a, P: Pane> {
     pub env: &'a dyn V1Env,
@@ -125,6 +150,8 @@ pub struct RealV1Host<'a, P: Pane> {
     pub locks: &'a NameLocks,
     /// Süreçler arası kilit dizini (`<CLAUDEOPS_DIR>/v1_locks`); `None` = yalnız süreç içi kilit.
     pub lock_dir: Option<&'a str>,
+    /// Bu andan sonra kilit beklenmez ve mesaj gönderilmez (istek gelişi + [`LOCK_WAIT`]).
+    pub send_deadline: Instant,
     /// `secrets.token_hex(12)` ve `time.time()` çağıranda (gerçek rastgelelik/saat).
     pub new_id: &'a dyn Fn() -> String,
     pub now: &'a dyn Fn() -> i64,
@@ -255,11 +282,18 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
         wait_for_reply(&io, baseline, &opts)
     }
 
-    fn lock(&self, name: &str) -> Box<dyn std::any::Any> {
+    fn lock(&self, name: &str) -> Option<Box<dyn std::any::Any>> {
         // önce süreç içi (aynı süreçteki iş parçacıkları flock'ta boşuna beklemesin), sonra dosya kilidi
-        let local = self.locks.acquire(name);
-        let file = self.lock_dir.and_then(|d| cross_process_lock(d, name));
-        Box::new((local, file))
+        let local = self.locks.acquire(name, self.send_deadline)?;
+        let file = match self.lock_dir {
+            Some(d) => cross_process_lock(d, name, self.send_deadline).ok()?,
+            None => None,
+        };
+        Some(Box::new((local, file)))
+    }
+
+    fn too_late(&self) -> bool {
+        Instant::now() > self.send_deadline
     }
 
     fn new_id(&self) -> String {
@@ -276,7 +310,10 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicU32, Ordering};
     use std::thread;
-    use std::time::Duration;
+
+    fn soon() -> Instant {
+        Instant::now() + Duration::from_secs(20)
+    }
 
     #[test]
     fn cross_process_lock_serialises_same_name_only() {
@@ -284,15 +321,26 @@ mod tests {
         let d = dir.to_str().unwrap().to_string();
         // iki AYRI `NameLocks` = iki süreç; yalnız dosya kilidi onları dışlar
         let a = NameLocks::default();
-        let g = (a.acquire("s"), cross_process_lock(&d, "s"));
+        let g = (
+            a.acquire("s", soon()).unwrap(),
+            cross_process_lock(&d, "s", soon()).unwrap(),
+        );
         assert!(g.1.is_some());
-        let other = cross_process_lock(&d, "t"); // farklı ad beklemez
+        let other = cross_process_lock(&d, "t", soon()).unwrap(); // farklı ad beklemez
         assert!(other.is_some());
+        // süresi dolan bekleyen kilitsiz SÜRMEZ (kurulamayan kilitten farklı)
+        let late = cross_process_lock(&d, "s", Instant::now());
+        assert_eq!(late.map(|l| l.is_some()), Err(LockBusy));
+        let broken = cross_process_lock("/dev/null/yok", "s", soon());
+        assert_eq!(broken.map(|l| l.is_some()), Ok(false));
         let n = Arc::new(AtomicU32::new(0));
         let (n2, d2) = (Arc::clone(&n), d.clone());
         let t = thread::spawn(move || {
             let b = NameLocks::default();
-            let _g = (b.acquire("s"), cross_process_lock(&d2, "s"));
+            let _g = (
+                b.acquire("s", soon()).unwrap(),
+                cross_process_lock(&d2, "s", soon()).unwrap(),
+            );
             n2.store(1, Ordering::SeqCst);
         });
         thread::sleep(Duration::from_millis(300));
@@ -309,12 +357,14 @@ mod tests {
     #[test]
     fn same_name_serialises_other_names_do_not() {
         let locks = NameLocks::default();
-        let g = locks.acquire("a");
-        let _other = locks.acquire("b"); // farklı ad beklemez
+        let g = locks.acquire("a", soon()).unwrap();
+        let _other = locks.acquire("b", soon()).unwrap(); // farklı ad beklemez
+        let short = Instant::now() + Duration::from_millis(30);
+        assert!(locks.acquire("a", short).is_none(), "süre dolunca vazgeçer");
         let n = Arc::new(AtomicU32::new(0));
         let (l2, n2) = (locks.clone(), Arc::clone(&n));
         let t = thread::spawn(move || {
-            let _g = l2.acquire("a");
+            let _g = l2.acquire("a", soon()).unwrap();
             n2.store(1, Ordering::SeqCst);
         });
         thread::sleep(Duration::from_millis(80));
