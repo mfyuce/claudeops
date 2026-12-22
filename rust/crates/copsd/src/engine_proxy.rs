@@ -7,6 +7,8 @@
 //! - Rust kimlikleri bellekte tutulur (`settings.json`, saniyede bir tazelenir; `route` G/Ç yapamaz).
 //! - stewardd [`PASS_HEADER`] derse istek Python'a. Bağlantı KURULAMAZSA da Python'a (hiç bayt gitmedi). POST bağlandıktan
 //!   sonra düşerse 503: yazım yapılmış olabilir, Python'a yinelenmez.
+//! - stewardd 401 derse (gizli uyuşmuyor; istek İŞLENMEDİ) istemciye taşınmaz, panel onu kendi token'ı sanırdı: GET Python'a,
+//!   POST 502.
 use crate::routes::RouteCtx;
 use bytes::Bytes;
 use cops_auth::authz::RequestView;
@@ -121,11 +123,16 @@ fn without_token(raw: &str) -> String {
         .join("&")
 }
 
+const SECRET_MISMATCH: &str =
+    "gizli uyuşmuyor (401): gizli dosyası yenilendiyse copsd ve cops-stewardd birlikte yeniden başlatılmalı";
+
 enum Fail {
     /// Bağlantı kurulamadı: hiç bayt gitmedi.
     Connect(String),
     /// İstek gitmiş olabilir.
     Sent(String),
+    /// stewardd gizliyi reddetti (401): istek işlenmedi.
+    Secret,
 }
 
 impl EngineProxy {
@@ -181,6 +188,9 @@ impl EngineProxy {
             return Ok(None);
         }
         let status = resp.status().as_u16();
+        if status == 401 {
+            return Err(Fail::Secret);
+        }
         let headers = ["content-type", "cache-control", "content-disposition"]
             .iter()
             .filter_map(|n| {
@@ -245,6 +255,10 @@ impl RouteHook for EngineProxy {
                     eprintln!("copsd: {}: cops-stewardd: {e}", view.path);
                     None
                 }
+                Err(Fail::Secret) => {
+                    eprintln!("copsd: {}: cops-stewardd: {SECRET_MISMATCH}", view.path);
+                    None
+                }
             }
         })
     }
@@ -273,6 +287,13 @@ impl RouteHook for EngineProxy {
                 Err(Fail::Connect(e)) => {
                     eprintln!("copsd: {}: cops-stewardd: {e}", req.view.path);
                     None
+                }
+                Err(Fail::Secret) => {
+                    eprintln!("copsd: {}: cops-stewardd: {SECRET_MISMATCH}", req.view.path);
+                    Some(RouteResponse::error(
+                        502,
+                        "steward engine rejected the proxy secret",
+                    ))
                 }
                 Err(Fail::Sent(e)) => {
                     eprintln!("copsd: {}: cops-stewardd: {e}", req.view.path);

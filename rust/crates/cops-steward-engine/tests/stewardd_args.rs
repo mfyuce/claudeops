@@ -35,3 +35,19 @@ fn apply_needs_live_facts() {
     assert_eq!(code, Some(2), "{err}");
     assert!(err.contains("--apply needs --live-facts"), "{err}");
 }
+
+/// R1-10: okunamayan/boş gizliyle açılmaz.
+#[test]
+fn empty_or_missing_secret_refuses_to_start() {
+    let tmp = tempfile::tempdir().unwrap();
+    let f = tmp.path().join("secret");
+    let args = |p: &str| run(&["--once", "--listen", "127.0.0.1:0", "--secret-file", p]);
+    let p = f.to_string_lossy().into_owned();
+    let (code, err) = args(&p);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(err.contains("--secret-file"), "{err}");
+    std::fs::write(&f, "\n").unwrap();
+    let (code, err) = args(&p);
+    assert_eq!(code, Some(1), "{err}");
+    assert!(err.contains("boş gizli"), "{err}");
+}

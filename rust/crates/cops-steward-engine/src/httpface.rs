@@ -240,6 +240,18 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
         .and_then(|()| s.write_all(&body));
 }
 
+/// `--secret-file` içeriği. Okunamayan ya da boş gizli HATA: boş gizliyle açılan süreç bütün uçlara 401 der ve panel bunu "token yanlış"
+/// diye gösterirdi (R1-10).
+pub fn read_secret(file: &std::path::Path) -> Result<String, String> {
+    let s = std::fs::read_to_string(file)
+        .map_err(|e| format!("--secret-file {}: {e}", file.display()))?;
+    let s = s.trim().to_string();
+    if s.is_empty() {
+        return Err(format!("--secret-file {}: boş gizli", file.display()));
+    }
+    Ok(s)
+}
+
 /// Yalnız loopback adresine bağlanır (`0.0.0.0`/harici ARAYÜZ reddedilir).
 pub fn bind(addr: &str) -> Result<TcpListener, String> {
     let l = TcpListener::bind(addr).map_err(|e| format!("bind {addr}: {e}"))?;

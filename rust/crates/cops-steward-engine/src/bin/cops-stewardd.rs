@@ -582,6 +582,18 @@ fn main() -> ExitCode {
             return ExitCode::from(2);
         }
     };
+    let secret = match args
+        .secret_file
+        .as_deref()
+        .map(httpface::read_secret)
+        .transpose()
+    {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cops-stewardd: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
     let reader = Reader::new(&args.state_dir);
     let db_path = args
         .db
@@ -641,11 +653,7 @@ fn main() -> ExitCode {
         max_age: statusfile::max_age(args.interval),
         live,
     };
-    if let (Some(addr), Some(sf)) = (args.listen.as_deref(), args.secret_file.as_ref()) {
-        let secret = std::fs::read_to_string(sf)
-            .unwrap_or_default()
-            .trim()
-            .to_string();
+    if let (Some(addr), Some(secret)) = (args.listen.as_deref(), secret) {
         let l = match httpface::bind(addr) {
             Ok(l) => l,
             Err(e) => {
