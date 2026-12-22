@@ -179,3 +179,16 @@ Dev bağımlılık `serde_json` artık `preserve_order` + `float_roundtrip` iste
 - **Sayaç (Dilim 16 a):** `periodic.db` göç 3 `unsupported(job,n,first_at,last_at,last_msg)`; kuru koşu `Unsupported` verirse artar, hata metni "(tekrar N)" içerir; `cops-rs periodic unsupported` salt okur listeler. READY'ye alınırsa gerçek koşu da aynı sarmalayıcıdan geçmeli (`chat_backup_dry` yalnız kuru).
 - **Testler (yalnız geçici dizin):** `cops-periodic/tests/chat_backup_dry.rs`, `cops-cli/tests/periodic_chat_dry.rs`; clippy temiz. READY bayrağı DEĞİŞMEDİ (`WIRED_NOT_READY`).
 - **Hâlâ açık:** 10 GiB/push reddi davranışı bu dilimde değiştirilmedi; (b) `ChatHooks.repo_dir` yalnız `dist` bağından türer, (c) Python `_RUNNING` görünürlüğü.
+
+## Python düzeltmeleri, Rust eşi bekleyenler (22 Ara, `rs/proc-pyfix`; Rust tarafı DEĞİŞMEDİ)
+| Python testi | Sınanan davranış | Rust karşılığı |
+|---|---|---|
+| `test_backup_db_snapshot.py` (7) | canlı SQLite `-wal` dahil planlanır (`_db_stamp`, `db_sig`) ve sqlite `backup()` kopyası yüklenir (`_db_snapshot`) | YOK: `chat_backup.rs` `plan_with_sources`, `chat_dump.rs` `upload_files` |
+| `test_disk_clean_safety.py` `PreservedTimestampTest` (2) | yaş = max(mtime, ctime) (`_stamp`) | YOK: `disk_clean.rs` `tree_info` |
+| `test_disk_clean_safety.py` `ProtectedTest` (4) | `ulaksec`, `huggingface`, `~/.cache` silinmez | VAR: `is_protected`/`Guard` (`guard_protected_names`); yalnız bağ üzerinden gelen yol (realpath) yok |
+| `test_disk_clean_safety.py` `RunningBinaryTest` (5) | `/proc/<pid>/exe`, cargo ve süpürme adaylarında süreç denetimi | YOK: `held_by_process`, `cargo_candidates`, `cargo_sweep_candidates` |
+| `test_disk_clean_safety.py` `SwitchTest` (7) | tek anahtar normalleştiricisi (`_switch`), bilinmeyen değer silmez | YOK: `cfg_lower`/`is_off`, `run` |
+| `test_backup_missing_files.py` (7) | kaybolan yedek dosyası silme olarak gönderilmez (`_own_removal`), eski biçim yeni yazılınca kaldırılır | YOK: `chat_backup_run.rs` leftover döngüsü, `write_changed` |
+
+`tests/disk_clean.rs` Python'u eski mtime'lı dosyalarla koşturur: Rust eşi gelene dek `PY` betiğinde `dc._stamp = lambda st: st.st_mtime` ve
+`dc._process_paths = lambda proc="/proc": []` yaması gerekir, yoksa parite düşer.
