@@ -4283,7 +4283,8 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             return {"ok": True, "id": q.id, "notified": False, "reasked": True}
         if outcome in ("same", "merged"):   # zaten açık (sahibe bir kez bildirildi): mükerrer bildirim yok
             return {"ok": True, "id": q.id, "notified": False, "merged": True}
-        notified = _notify(cfg, f"{_ask_prefix(q.project, cfg.sid)} {q.text}\n→ {sw.ask_hint(q.id, cfg.sid)}")
+        extra = f"\n+ {q.extra_texts[-1]}" if q.extra_texts else ""      # ertelenmiş soruya yeni ek: bildirimde yeni metin görünsün
+        notified = _notify(cfg, f"{_ask_prefix(q.project, cfg.sid)} {q.text}{extra}\n→ {sw.ask_hint(q.id, cfg.sid)}")
         return {"ok": True, "id": q.id, "notified": notified}
     if k == "close_negative_answer":      # olumsuz/bekle cevabı: proje açılmaz, cevap teslim edildi sayılır (21 Kas)
         held = str(action.payload.get("held") or "")
@@ -7357,15 +7358,15 @@ def http_ask(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     Bağlantı sahip-cevabı anahtarını taşır (WS-1): beynin yanıtında (`actor: brain`) YOK."""
     cfg = steward_config(sid)
     try:
-        q = sw.add_question(str(data.get("project") or ""), str(data.get("text") or ""),
-                            source=str(data.get("source") or "api"), options=data.get("options"), paths=sid,
-                            detail=str(data.get("detail") or ""))
+        q, how = sw.add_question_ex(str(data.get("project") or ""), str(data.get("text") or ""),
+                                    source=str(data.get("source") or "api"), options=data.get("options"), paths=sid,
+                                    detail=str(data.get("detail") or ""))
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     if not q.notified_at:
         _auto_detail(q, sid)
     link = {} if data.get("actor") == "brain" else {"link": sw.question_link(q, public_base(), cfg.sid)}
-    if q.notified_at:
+    if q.notified_at and how != "promoted":
         return {"ok": True, "id": q.id, "notified": False, **link, "dup": True}
     # 14 Ara (sahip kararı, güvenlik): ntfy'ye `/q/<id>?k=<anahtar>` bağlantısı VERİLMEZ (ne gövde ne `Click`): anahtar herkese açık
     # topic'ten sızar ve soruyu cevaplatır. Bildirim yalnız soru metni + CLI ipucu; cevap panelden. `link` yalnız yetkili API yanıtında kalır.

@@ -237,6 +237,50 @@ class MergedQuestionTest(_Tmp):
         got = sw.find_question(q.id)
         self.assertEqual((how, got.text, got.routine), ("promoted", self.B, False))
 
+    def _ask(self, text, **payload):
+        """`ask_user` eylemi, gerçek uygulayıcıyla; giden telefon bildirimleri."""
+        sent = []
+        with mock.patch.object(ws, "_notify", lambda cfg, body: sent.append(body) or True):
+            r = ws._apply(sw.Action("ask_user", "p", "STEWARD-ASK", {"text": text, "project": "p", **payload}), sw.Config(), {})
+        return r, sent
+
+    def test_new_text_wakes_a_deferred_question_once(self):
+        q = sw.add_question("p", self.A, source="p")
+        sw.answer_question(q.id, "sonra")
+        now = time.time()
+        self.assertEqual(sw.pending_digest_text(sw.load_questions(), now), "")
+        r, sent = self._ask(self.B + " ACİL, yarın son gün")
+        self.assertEqual((r["id"], r["notified"], len(sent)), (q.id, True, 1))
+        self.assertIn("ACİL", sent[0])
+        self.assertEqual(sw.find_question(q.id).deferred_until, 0.0)
+        self.assertNotEqual(sw.pending_digest_text(sw.load_questions(), now), "")
+        self.assertEqual(self._ask("`plan.md` ile `run.py` hâlâ karar bekliyor, ne yapayım?")[1], [])      # ikinci kez bildirilmez
+
+    def test_same_question_or_routine_item_keeps_the_deferral(self):
+        q = sw.add_question("p", "Hazır. `plan.md` ve `run.py` arşive taşınsın mı?", source="p")
+        sw.answer_question(q.id, "sonra")
+        for text, routine in (("Bekliyor. `plan.md` ve `run.py` arşive taşınsın mı?", False),
+                              ("Takıldım: `plan.md` ile `run.py` için cevap yok", True)):
+            _, sent = self._ask(text, routine=routine)
+            self.assertEqual(sent, [], text)
+            self.assertGreater(sw.find_question(q.id).deferred_until, time.time())
+
+    def test_extra_wakes_a_deferred_question(self):
+        q = _fill()
+        sw.answer_question(q.id, "sonra")
+        r, sent = self._ask("Yazar sırası bugün belirlensin mi?")
+        self.assertEqual((r["id"], len(sent)), (q.id, 1))
+        self.assertIn("+ Yazar sırası", sent[0])
+        self.assertEqual(sw.find_question(q.id).deferred_until, 0.0)
+
+    def test_panel_ask_notifies_when_a_deferred_question_wakes(self):
+        q = sw.add_question("p", self.A, source="p")
+        sw.mark_notified(q.id)
+        sw.answer_question(q.id, "sonra")
+        with mock.patch.object(ws, "_notify", lambda *a, **k: True):
+            self.assertTrue(ws.http_ask({"project": "p", "text": self.B})["notified"])
+            self.assertFalse(ws.http_ask({"project": "p", "text": self.B})["notified"])
+
 
 if __name__ == "__main__":
     unittest.main()
