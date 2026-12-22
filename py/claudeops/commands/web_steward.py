@@ -3397,7 +3397,8 @@ def brain_start(cfg: Optional[sw.Config] = None, fresh: bool = True, _mcp_retry:
             brain_stop(cfg)
             time.sleep(3)
             return dict(brain_start(cfg, fresh=fresh, _mcp_retry=True), mcp_retried=True)
-        _notify(cfg, f"[{cfg.sid}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.")
+        else:
+            _notify(cfg, f"[{cfg.sid}] Beyin yeniden açıldı ama cops-steward araçları hâlâ bağlanmadı; elle bakmak gerek.")
     return {"ok": True, "started": True, "name": cfg.brain_name, "kind": kind, "ready": ready}
 
 
