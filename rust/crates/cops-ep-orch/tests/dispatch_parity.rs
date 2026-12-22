@@ -16,10 +16,13 @@ sc = json.loads(sys.argv[2])
 out = []
 for c in sc:
     kind, rid, task, hint, bundle = c
+    more = None
     try:
         if kind == "w": r = w._build_dispatch_prompt(rid, task, hint)
         elif kind == "b": r = w._build_brief_dispatch(rid, task)
+        elif kind == "h": r = w._inline_or_file(rid, task, task, "", "handoff.md")
         else: r = w._build_decider_dispatch(rid, task, hint, bundle)
+        more = [w._deliverable(h, cli, r) for h, cli in (("local", "codex"), ("h2", "claude"), ("h2", "codex"))]
     except Exception as e:
         r = "raised:" + type(e).__name__
     files = {}
@@ -28,7 +31,7 @@ for c in sc:
         for f in sorted(os.listdir(d)):
             p = os.path.join(d, f)
             files[f] = [open(p).read(), oct(os.stat(p).st_mode & 0o777)]
-    out.append([r, files])
+    out.append([r, files, more])
 print(json.dumps(out))
 "#;
 
@@ -49,6 +52,11 @@ fn dispatch_matches_python() {
         json!(["w", "../x", big, "", ""]),
         json!(["w", "", big, "", ""]),
         json!(["d", "a/b", "g", "", "z".repeat(5000)]),
+        // görevin kendisi uzun: `decider_prompt.md` yedeği
+        json!(["d", "r10", big, " ipucu ", "cevaplar"]),
+        json!(["d", "r11", "t".repeat(3900), "", "B"]),
+        json!(["h", "r12", "kısa devir", "", ""]),
+        json!(["h", "r13", big, "", ""]),
     ];
     let t = std::env::temp_dir().join(format!("orch-dispatch-parity-{}", std::process::id()));
     let pyroot = Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -89,6 +97,7 @@ fn dispatch_matches_python() {
         let r = match a(0) {
             "w" => build_dispatch_prompt(&store, a(1), a(2), a(3)),
             "b" => build_brief_dispatch(&store, a(1), a(2)),
+            "h" => inline_or_file(&store, a(1), a(2), a(2), "", "handoff.md"),
             _ => build_decider_dispatch(&store, a(1), a(2), a(3), a(4)),
         };
         let w0 = want[i][0].as_str().unwrap();
@@ -100,7 +109,17 @@ fn dispatch_matches_python() {
             Ok(s) => {
                 // yol öneki farklı (geçici dizin): kendi köküne göre normalle
                 let norm = |x: &str, root: &Path| x.replace(root.to_str().unwrap(), "<ROOT>");
-                assert_eq!(norm(&s, &drs), norm(w0, &dpy), "case {i}");
+                assert_eq!(norm(&s.text, &drs), norm(w0, &dpy), "case {i}");
+                for (k, (host, cli)) in [("local", "codex"), ("h2", "claude"), ("h2", "codex")]
+                    .into_iter()
+                    .enumerate()
+                {
+                    assert_eq!(
+                        deliverable(host, cli, &s).map(|x| norm(x, &drs)),
+                        want[i][2][k].as_str().map(|x| norm(x, &dpy)),
+                        "case {i}: {host}/{cli}"
+                    );
+                }
             }
         }
         let mut files = serde_json::Map::new();
@@ -123,4 +142,35 @@ fn dispatch_matches_python() {
         assert_eq!(Value::Object(files), want[i][1], "dosyalar case {i}");
     }
     let _ = std::fs::remove_dir_all(&t);
+}
+
+#[test]
+fn remote_participant_never_gets_a_local_path() {
+    let t = tempfile::tempdir().unwrap();
+    let dir = StateDir::at(t.path());
+    let docs = StateDocs::isolated(dir.clone(), Some(Backend::Files), "");
+    let store = OrchStore {
+        docs: &docs,
+        dir: &dir,
+    };
+    let long = "soru ".repeat(2000);
+    let root = t.path().to_str().unwrap();
+    for d in [
+        build_dispatch_prompt(&store, "r1", &long, "").unwrap(),
+        build_brief_dispatch(&store, "r1", &long).unwrap(),
+        build_decider_dispatch(&store, "r1", &long, "", "cevap").unwrap(),
+        build_decider_dispatch(&store, "r1", "g", "", &long).unwrap(),
+        inline_or_file(&store, "r1", &long, &long, "", "handoff.md").unwrap(),
+    ] {
+        let local = deliverable("local", "codex", &d).unwrap();
+        assert!(local.contains(root) && local.chars().count() <= INLINE_LIMIT_CHARS);
+        let remote = deliverable("h2", "claude", &d).unwrap();
+        assert!(!remote.contains(root) && remote.chars().count() > INLINE_LIMIT_CHARS);
+        assert_eq!(deliverable("h2", "codex", &d), None);
+    }
+    let short = build_dispatch_prompt(&store, "r2", "kısa", "").unwrap();
+    assert_eq!(
+        deliverable("h2", "codex", &short),
+        Some(short.text.as_str())
+    );
 }

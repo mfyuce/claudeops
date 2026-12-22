@@ -262,7 +262,12 @@ pub fn resolve_outcome(results: &[RunResult], has_decider: bool) -> Outcome {
     let abstained_of = |responders: &[&RunResult]| -> Vec<(String, String)> {
         results
             .iter()
-            .filter(|r| !responders.iter().any(|x| x.name == r.name))
+            // aynı ad başka host'ta ayrı katılımcı
+            .filter(|r| {
+                !responders
+                    .iter()
+                    .any(|x| x.host == r.host && x.name == r.name)
+            })
             .map(|r| (r.name.clone(), r.status.clone()))
             .collect()
     };

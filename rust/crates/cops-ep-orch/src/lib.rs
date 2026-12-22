@@ -5,6 +5,7 @@
 pub mod dispatch;
 pub mod guards;
 pub mod host;
+pub mod recover;
 pub mod remote_wait;
 pub mod runner;
 pub mod start;

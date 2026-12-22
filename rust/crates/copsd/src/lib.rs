@@ -568,5 +568,7 @@ where
         Some(r) => proxy.with_routes(r),
         None => proxy,
     };
-    cops_proxy::serve(listen, proxy).await
+    let listener = tokio::net::TcpListener::bind(listen).await?;
+    orch_hook::recover_at_boot(&rctx); // port bizim olduktan sonra: başka canlı copsd'nin koşusu ezilmesin
+    cops_proxy::serve_on(listener, proxy).await
 }

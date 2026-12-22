@@ -553,6 +553,68 @@ fn runner_matches_python() {
         vec![w("a"), w("b")],
         "g",
     );
+    // 21 uzun görev: uzak claude tam metni alır, uzak codex reddedilir, yerel dosya işaretçisi alır
+    let long = "soru ".repeat(2000);
+    let remote = |role: &str, n: &str| json!({"role":role,"host":"h2","name":n});
+    add(
+        r(
+            r(
+                r(
+                    base(&["a", "b", "l"]),
+                    "a",
+                    vec![("host", json!("h2")), ("reply", verdict("A"))],
+                ),
+                "b",
+                vec![
+                    ("host", json!("h2")),
+                    ("cli", json!("codex")),
+                    ("reply", verdict("A")),
+                ],
+            ),
+            "l",
+            vec![("reply", verdict("A"))],
+        ),
+        vec![remote("worker", "a"), remote("worker", "b"), w("l")],
+        &long,
+    );
+    // 22 uzun görev, uzak codex controller: brief ve devir gönderilmez
+    add(
+        r(
+            r(base(&["a", "c"]), "a", vec![("reply", verdict("Z"))]),
+            "c",
+            vec![("host", json!("h2")), ("cli", json!("codex"))],
+        ),
+        vec![w("a"), remote("controller", "c")],
+        &long,
+    );
+    // 23 uzun görev, uzak claude controller: devir tam metin
+    add(
+        r(
+            r(base(&["a", "c"]), "a", vec![("reply", verdict("Z"))]),
+            "c",
+            vec![("host", json!("h2")), ("reply", json!("br\nCOPS-BRIEF-END"))],
+        ),
+        vec![w("a"), remote("controller", "c")],
+        &long,
+    );
+    // 24 uzun görev yerelde: `decider_prompt.md` yedeği + sınırlı devir (`handoff.md`)
+    add(
+        r(
+            r(
+                r(base(&["a", "c", "d"]), "a", vec![("reply", verdict("Z"))]),
+                "c",
+                vec![("reply", json!("br\nCOPS-BRIEF-END"))],
+            ),
+            "d",
+            vec![("reply", verdict("Karar"))],
+        ),
+        vec![
+            w("a"),
+            json!({"role":"controller","name":"c"}),
+            json!({"role":"decider","name":"d"}),
+        ],
+        &long,
+    );
 
     let pyroot = Path::new(env!("CARGO_MANIFEST_DIR"))
         .join("../../../py")

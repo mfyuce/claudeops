@@ -5,6 +5,7 @@
 //! (`OrchEnv::cached_hosts` boş; uzak bekleme `remote_wait_parity`de). Python kehaneti yok: karşılaştırılan, gerçek tmux ve
 //! transkriptle gözlenen davranıştır (çağrı günlüğü eşitliği `runner_parity`de).
 
+use cops_ep_orch::dispatch::Dispatch;
 use cops_ep_orch::guards::open_runs;
 use cops_ep_orch::host::{OrchEnv, RealOrchHost, RemoteRow};
 use cops_ep_orch::runner::{run_thread, run_turn, Index, OrchHost, RunSpec};
@@ -260,7 +261,7 @@ fn orch_local_dry_run_on_private_tmux() {
         1,
         "work",
         &index,
-        "never-typed-prompt",
+        &Dispatch::inline("never-typed-prompt"),
         5.0,
         &cancel,
         "",
@@ -293,7 +294,7 @@ fn orch_local_dry_run_on_private_tmux() {
             2,
             "work",
             &index,
-            "push-prompt",
+            &Dispatch::inline("push-prompt"),
             30.0,
             &cancel,
             "",
@@ -326,7 +327,7 @@ fn orch_local_dry_run_on_private_tmux() {
             3,
             "work",
             &index,
-            "mid-prompt",
+            &Dispatch::inline("mid-prompt"),
             30.0,
             &cancel,
             "",

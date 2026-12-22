@@ -19,6 +19,7 @@ use crate::v1_hook::CopsdV1Env;
 use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_agents::Reply;
 use cops_ep_orch::host::{OrchEnv, RealOrchHost, RemoteRow};
+use cops_ep_orch::recover;
 use cops_ep_orch::runner::{run_thread, Index, OrchHost, RunSpec};
 use cops_ep_orch::start::{http_start, Eligible, Plan};
 use cops_ep_orch::{
@@ -310,6 +311,12 @@ fn start(inner: &Arc<Inner>, data: &Json) -> Out {
     }
     if let Some(plan) = plan {
         let run_id = plan.run_id.clone();
+        // İşaretsiz koşu yalnız restart sonrası kapatılamaz: koşu yine de başlar.
+        if let Err(e) = recover::mark_owned(&inner.store(), &run_id) {
+            inner
+                .env
+                .diag("orch_owner_mark_failed", vec![("error", Json::Str(e))]);
+        }
         let worker = inner.clone();
         let spawned = std::thread::Builder::new()
             .name(format!("orch-{run_id}"))
@@ -499,6 +506,35 @@ impl ActiveSource {
         };
         m.insert("orch_active".into(), active_summary(&self.state, &store));
         Json::Object(m).to_compact().into_bytes()
+    }
+}
+
+/// Önceki copsd sürecinde yarım kalan koşuları `failed` yapar (Python `web.run` -> `recover_at_boot`). Port ALINDIKTAN sonra ve
+/// istek kabulünden önce çağrılır: başka canlı copsd'nin koşusu ezilmesin. Orch Rust'ta değilse hiçbir şey yapmaz; açıkken de
+/// yalnız copsd'nin başlattığı koşulara dokunur ([`recover`]).
+pub fn recover_at_boot(ctx: &RouteCtx) {
+    let Ok(Some((paths, svc, _))) = ready(ctx) else {
+        return;
+    };
+    let dir = StateDir::at(&paths.claudeops_dir);
+    let store = OrchStore {
+        docs: &svc.docs,
+        dir: &dir,
+    };
+    let diag = |event: &str, key: &str, value: &str| {
+        svc.rt
+            .diag
+            .log(event, &[(key, serde_json::Value::from(value))]);
+    };
+    let done = recover::recover_at_boot(
+        &store,
+        &ctx.orch_state,
+        cops_state::now(),
+        &|id| recover::is_owned(&store, id),
+        &|id| diag("orch_run_interrupted", "run_id", id),
+    );
+    if let Err(e) = done {
+        diag("orch_recover_failed", "error", &e);
     }
 }
 

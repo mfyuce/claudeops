@@ -198,3 +198,23 @@ async fn bad_body_signed_forward_multi_user_and_unauthorized_stay_with_python() 
     let a = serve(&w).await;
     assert_eq!(get(a, "/api/orch/runs", true, "").await.1, "PYTHON");
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn boot_recovery_closes_only_runs_started_by_copsd() {
+    for active in [true, false] {
+        let w = world(active, true, false).await;
+        let runs = w.ctx.state_dir.join("orchestration/runs");
+        std::fs::create_dir_all(runs.join("r1")).unwrap();
+        for id in ["r1", "r2"] {
+            let doc = format!(r#"{{"id": "{id}", "status": "working", "results": []}}"#);
+            std::fs::write(runs.join(format!("{id}.json")), doc).unwrap();
+        }
+        std::fs::write(runs.join("r1").join(cops_ep_orch::recover::OWNER_FILE), "").unwrap();
+        copsd::orch_hook::recover_at_boot(&w.ctx);
+        let text = |id: &str| std::fs::read_to_string(runs.join(format!("{id}.json"))).unwrap();
+        let r1 = text("r1");
+        assert_eq!(r1.contains("interrupted by restart"), active, "{r1}");
+        assert_eq!(r1.contains(r#""working""#), !active, "{r1}");
+        assert!(text("r2").contains(r#""working""#), "Python'un koşusu");
+    }
+}
