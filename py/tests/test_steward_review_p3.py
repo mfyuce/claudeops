@@ -121,5 +121,68 @@ class BrainLateAnswerTest(_Local):
         self.assertEqual(sw.find_question(q.id).answered_by, "brain")
 
 
+class RegisterExistingTest(_Local):
+    """P3-03: kayıtlı projeye yeniden `register` verilmeyen alanları ezmez, beynin faz kapısını aşmaz."""
+
+    def reg(self, **kw):
+        return ws.http_register(dict({"name": "ncs", "cwd": self.cwd}, **kw))
+
+    def shown(self):
+        p = sw.load_projects()["ncs"]
+        return p.phase, p.kind, p.goal
+
+    def test_brain_cannot_set_an_owner_phase(self):
+        for phase in ("done", "idea", "paused"):
+            r = self.reg(phase=phase, goal="YENI", actor="brain")
+            self.assertFalse(r["ok"], r)
+            self.assertIn("brain cannot set phase", r["error"])
+        self.assertEqual(self.shown(), ("planned", "article", "ESKI AMAC"))
+        self.assertFalse(os.path.exists(os.path.join(self.cwd, "GOAL.md")))      # yan etkiden ÖNCE
+
+    def test_omitted_fields_survive_for_brain_and_human(self):
+        for actor in ("brain", ""):
+            sw.upsert_project("ncs", phase="paused")
+            self.assertTrue(self.reg(actor=actor, priority=2)["ok"])
+            self.assertEqual(self.shown(), ("paused", "article", "ESKI AMAC"))
+
+    def test_human_explicit_fields_are_written(self):
+        self.assertTrue(self.reg(phase="done", goal="YENI")["ok"])
+        self.assertEqual(self.shown(), ("done", "article", "YENI"))
+
+    def test_same_register_twice_adds_the_goal_once(self):
+        self.reg(goal="YENI")
+        self.reg(goal="YENI")
+        self.assertEqual(self.doc("GOAL.md").count("YENI"), 1)
+        self.reg(goal="BASKA")
+        self.assertIn("BASKA", self.doc("GOAL.md"))
+
+    def test_new_project_defaults_are_unchanged(self):
+        self.assertTrue(ws.http_register({"name": "yeni", "cwd": os.path.join(self.dir.name, "yeni"), "actor": "brain"})["ok"])
+        p = sw.load_projects()["yeni"]
+        self.assertEqual((p.phase, p.kind, p.goal), ("planning", "", ""))
+
+
+class RegisterExistingRemoteTest(_Destructive):
+    def test_remote_adoption_keeps_phase_and_goal(self):
+        self.act()
+        self.fake.set(HOST, [_row("oiso", registered=True)])
+        sw.upsert_project("oiso", phase="paused", goal="ESKI", kind="software")
+        r = ws.http_register({"name": "oiso", "host": HOST})
+        self.assertTrue(r["ok"], r)
+        p = sw.load_projects()["oiso"]
+        self.assertEqual((p.phase, p.goal, p.kind), ("paused", "ESKI", "software"))
+        sw.upsert_project("oiso", phase="planned")
+        self.assertFalse(ws.http_register({"name": "oiso", "phase": "done", "actor": "brain"})["ok"])
+        self.assertEqual(sw.load_projects()["oiso"].phase, "planned")
+
+    def test_brain_cannot_move_a_local_project_to_a_host(self):
+        self.act()
+        sw.upsert_project("yrl", phase="planned")
+        self.fake.set(HOST, [_row("yrl", registered=True, running=False)])
+        r = ws.http_register({"name": "yrl", "host": HOST, "actor": "brain"})
+        self.assertFalse(r["ok"])
+        self.assertEqual(sw.load_projects()["yrl"].host, "")
+
+
 if __name__ == "__main__":
     unittest.main()
