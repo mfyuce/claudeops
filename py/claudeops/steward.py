@@ -34,6 +34,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import threading
 import time
@@ -530,7 +531,6 @@ def valid_name(name: str) -> bool:
 
 def _corrupt_backup(path: str) -> None:
     try:        # bozuk dosya: kanıt yedeği (sonraki yazım üstüne yazıp bulguları/soruları sessizce silmesin)
-        import shutil
         st = os.stat(path)
         for old in glob.glob(glob.escape(path) + ".corrupt-*"):     # aynı içerik zaten yedekli (copy2 mtime korur): her okumada yeni kopya yok
             o = os.stat(old)
@@ -933,6 +933,42 @@ def remove_project(name: str, paths: Any = None) -> bool:
         del projects[name]
         save_projects(projects, paths)
         return True
+
+
+def _retire_identity_dir(root: str) -> str:
+    """Silinen kimliğin dizinini `.removed/`a taşır (çağıran `ownership_lock` altında). Belgelerin DB satırları da silinir: yoksa
+    aynı adla yaratılan kimlik eski soru/durum/fikirlerle açılırdı. Satırlar silinmeden ÖNCE dosyaya yazılır (db kipinde
+    doğruluk kaynağı DB'dir). Dönen: yeni yer ("" = dizin yoktu)."""
+    from . import statedocs
+    docs = _identity_docs(root)
+    if docs:
+        os.makedirs(root, exist_ok=True)
+    if not os.path.isdir(root):
+        return ""
+    with _flock(os.path.join(root, ".lock")):
+        if docs:
+            from .store import default_store
+            st = default_store()
+            for doc in docs:
+                path = os.path.join(root, os.path.relpath(doc, statedocs.name_for(root)) + ".json")
+                if not os.path.exists(path) or (statedocs._effective(doc) == "db" and doc not in statedocs._DIRTY):
+                    atomic_write_json(path, st.get_doc(doc), mode=0o600)
+            for doc in docs:
+                st.delete_doc(doc)
+                statedocs._DIRTY.discard(doc)
+                statedocs._SYNCED.pop(doc, None)
+        dest = os.path.join(os.path.dirname(root), ".removed", f"{os.path.basename(root)}-{time.strftime('%Y%m%d_%H%M%S')}")
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.move(root, dest)
+    return dest
+
+
+def _identity_docs(root: str) -> List[str]:
+    from . import statedocs
+    if statedocs.backend() == "files" or not statedocs._db_ok(root):
+        return []
+    from .store import default_store
+    return default_store().list_docs(statedocs.name_for(root) + "/")
 
 
 def transfer_project(name: str, to_sid: str) -> str:

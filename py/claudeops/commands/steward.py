@@ -37,7 +37,6 @@ import json
 import time
 import types
 import os
-import shutil
 import sys
 from typing import Any, Callable, Dict, List
 
@@ -790,12 +789,7 @@ def cmd_remove(args) -> int:
             print(f"hata: '{sid}' kimliğinin projesi var ({', '.join(names[:8])}{'…' if len(names) > 8 else ''}): "
                   f"önce devredin (py/cops steward transfer PROJE <başka-kimlik>)")
             return 1
-        root = sw.paths_for(sid).root
-        dest = ""
-        if os.path.isdir(root):
-            dest = os.path.join(os.path.dirname(root), ".removed", f"{sid}-{time.strftime('%Y%m%d_%H%M%S')}")
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.move(root, dest)
+        dest = sw._retire_identity_dir(sw.paths_for(sid).root)
         save_settings({"stewards": {sid: None}})      # D11: kilit İÇİNDE; dizin taşındı ama kayıt duruyorsa panel/talep arada boş bir kimliğe yazabilirdi
     print(f"✓ değnekçi '{sid}' silindi" + (f" (dizin: {dest})" if dest else "")
           + f"; beyin oturumu '{sw.brain_name_for(sid)}' çalışıyorsa panel Durdur ile kapatın")
