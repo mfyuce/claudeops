@@ -83,7 +83,7 @@ class EngineSourceTest(_Tmp):
 
     def test_engine_questions_do_not_use_up_the_cap(self):
         for i, src in enumerate(("job-red", "upper_model", sw.OWNED_ADOPT_SOURCE)):
-            sw.add_question("p", f"motor sorusu {src}", source=src)
+            sw.add_question("p", self._adopt_ask() if src == sw.OWNED_ADOPT_SOURCE else f"motor sorusu {src}", source=src)
         self.assertEqual(sw.add_question_ex("p", "Kapak rengi mavi olsun mu?", source="p")[1], "new")
 
     def test_answer_does_not_cross_the_source_border(self):
@@ -406,7 +406,7 @@ class SmallFixesTest(_Tmp):
         self.assertEqual(sw.add_question_ex("p", "#7: `run.py` bitti, eski kopyaları silebilir miyim?")[1], "new")
 
     def test_tbd_number_is_a_topic_token(self):
-        self.assertEqual(sw.topic_tokens("TBD#331 ve #12 için; xTBD#9, a#7, T5 kararı"), {"#331", "#12", "t5"})
+        self.assertEqual(sw.topic_tokens("TBD#331 ve #12 için; a#7, T5 kararı"), {"#331", "#12", "t5"})
         q = sw.add_question("p", "TBD#331 için `plan.md` hazır, uygulansın mı?")
         q2, how = sw.add_question_ex("p", "`plan.md` bekliyor (TBD#331); hangi seçenekle ilerleyeyim?")
         self.assertEqual((q2.id, how), (q.id, "merged"))

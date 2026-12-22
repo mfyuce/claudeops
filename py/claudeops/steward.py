@@ -1292,7 +1292,7 @@ def _ident_tokens(text: str) -> frozenset:
 # L7 (10 Kas): KONU jetonları. Uzun, her seferinde yeniden yazılan sorularda kelime Jaccard'ı düşük kalır (vesuviusppr T5
 # kararı 3 açık soru, oiso Q-2/Q-3 engeli 6 kez, anomaly STR-19 F2 20 dk'da 4 kez); ortak dosya adları ve iş kodları kalır.
 _TOPIC_BT_RE = re.compile(r"`([^`\n]{2,80})`")
-_TOPIC_CODE_RE = re.compile(r"(?:(?<![\w#])[A-Z]{1,4}-?\d+[a-z]?|(?:(?<![\w#])|(?<=\bTBD))#\d+)(?![\w])")
+_TOPIC_CODE_RE = re.compile(r"(?:(?<![\w#])[A-Z]{1,4}-?\d+[a-z]?|(?:(?<![\w#])|(?<=TBD))#\d+)(?![\w])")
 _TOPIC_CAP_RE = re.compile(r"(?<=[a-zçğıöşü0-9,;:)] )([A-ZÇĞİÖŞÜ][a-zçğıöşü]{2,}|[A-Z][A-Za-z]*[A-Z][A-Za-z]*)")
 _TOPIC_CAP_STOP = frozenset({"Seçenekler", "Önerim", "Gerekçe", "Karar", "Neden", "Takıldım", "Sahip", "Sahibin",
                              "Türkçe", "İngilizce", "Options", "Reason", "Decision", "Owner", "Yes", "No"})
