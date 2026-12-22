@@ -477,6 +477,17 @@ class SmallFixesTest(_Tmp):
         os.unlink(path)
         self.assertEqual(sw.add_question_ex("p", "Yazar sırası nasıl olacak?")[1], "new")
 
+    def test_mention_of_the_question_id_is_not_a_changed_answer(self):
+        cwd = os.path.join(self.dir.name, "p")
+        os.makedirs(cwd)
+        for name, text in (("TOBEDECIDED.md", "## #7 Kapak\nSoru kimliği: [q1]\n"), ("TODO.md", "- [ ] öteki\n")):
+            with open(os.path.join(cwd, name), "w", encoding="utf-8") as f:
+                f.write(text)
+        sw.upsert_project("p", phase="planned", goal="g")
+        q = sw.Question(id="q1", project="p", text="t", created_at=1.0, status="answered", answer="evet", answered_by="owner_panel")
+        with mock.patch.object(ws, "_cwd_resolver", lambda: (lambda n: cwd)):
+            self.assertEqual(ws._persist_owner_answer(q, "default"), {"tbd": "written", "todo": "skipped"})
+
 
 if __name__ == "__main__":
     unittest.main()
