@@ -1016,6 +1016,19 @@ def _remote_denied(name: str, actor: str, kind: str, sid: str, want: str, proj_h
     return {"ok": False, "error": err, "code": code, "host": host}
 
 
+def _manual_namesake(name: str, actor: str, kind: str, sid: str, world: sw.World) -> Optional[Dict[str, Any]]:
+    """L2: `_project_for_session` PROJE ADINI proje tanımlayıcısı sayıp manual süzgecinden muaf tutar. O adla çalışan yerel
+    oturum VARSA ve sahibin elle açtığıysa (kayıttaki ad değil) `_live_sessions` tam adla ONU döndürür: beyin/motor ona
+    yazmaz, devretmez, durdurmaz. None = adaş yok ya da değnekçinin kendi oturumu."""
+    if world.owned:      # kayıt tick içinde değişebilir (az önce başlatılan oturum): bayat `world` kendi oturumunu yabancı saymasın
+        world = dataclasses.replace(world, owned=_owned_of(sid))
+    if world.session_class(name, (inst_mod.get_instance(name) or {}).get("blueprint")) != "manual" or _running(name) is None:
+        return None
+    _log_remote_denied(sid, actor, kind, name, "", "manual_session_running", event="manual_hold", sessions=[name])
+    return {"ok": False, "code": "manual_session_running", "sessions": [name],
+            "error": f"{name!r}: the owner's own session is running under the project name; steward does not touch it"}
+
+
 def _target(name: str, actor: str, projects: Optional[Dict[str, sw.Project]] = None,
             kind: str = "", sid: str = "default", world: Optional[sw.World] = None,
             host: Any = None, rt: Optional[_RemoteTick] = None) -> Optional[Dict[str, Any]]:
@@ -1056,6 +1069,8 @@ def _target(name: str, actor: str, projects: Optional[Dict[str, sw.Project]] = N
         return remote()
     if sw.valid_name(name):
         if _project_for_session(name, projects, world) is not None:
+            if actor in ("brain", "engine") and not (want or proj_host):
+                return _manual_namesake(name, actor, kind, sid, world)
             return remote()
     sw.log_event("target_denied", paths=sid, actor=actor or "human", kind=kind, name=name)
     return {"ok": False, "error": "target denied: not the brain session or a registered steward project"}
