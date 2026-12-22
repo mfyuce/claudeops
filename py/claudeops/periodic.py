@@ -1227,8 +1227,10 @@ def run_memory_prv(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> D
     created = sorted({n for e in ok if apply and str(e.get("result", "")).startswith("yedeklendi") for (_k, n, ex) in e.get("creates", []) if not ex})
     skipped = [e for e in ents if e["status"] != "ok" and "sahibe bildir" in e.get("reason", "")]
     secret = [e.get("roster_name") or e["proj"] for e in ents if e.get("reason", "").startswith("sır taraması")]
+    foreign = [e.get("roster_name") or e["proj"] for e in ents if e.get("foreign")]
     msg = (f"{len(ok)} proje" + (f", {failed} hata" if failed else "") + (f", oluşturulan: {', '.join(created)}" if created else "")
-           + (f", SIR TARAMASINDA TAKILAN: {', '.join(secret)}" if secret else "") + ("" if apply else " (plan)"))
+           + (f", SIR TARAMASINDA TAKILAN: {', '.join(secret)}" if secret else "") 
+           + (f", memory/ KAYNAK KLASÖRÜ (yedeklenmedi): {', '.join(foreign)}" if foreign else "") + ("" if apply else " (plan)"))
     return {"ok": failed == 0, "msg": msg, "applied": apply, "created": created, "secret": secret, "skipped": len(skipped)}
 
 

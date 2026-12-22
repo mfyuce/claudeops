@@ -1,6 +1,7 @@
 """memory-backup -prv kipi: hafıza ana repoya girmez, kişisel <ad>-prv'ye (yeni gitdir + iki remote) gider. Gerçek git, sahte gh/glab + yerel bare remote'lar."""
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 import unittest
@@ -16,6 +17,7 @@ def git(*a, cwd=None):
 class Env(unittest.TestCase):
     def setUp(self):
         self.t = tempfile.mkdtemp()
+        self.addCleanup(shutil.rmtree, self.t, ignore_errors=True)
         self.home = os.path.join(self.t, "home")
         self.remotes = os.path.join(self.t, "remotes")
         os.makedirs(self.remotes)
@@ -65,8 +67,10 @@ class Env(unittest.TestCase):
             git("remote", "add", "origin", remote, cwd=cwd)
         if tracked_memory:
             os.makedirs(os.path.join(cwd, "memory"))
-            open(os.path.join(cwd, "memory", "old.md"), "w").write("old")
-            git("add", "memory/old.md", cwd=cwd)
+            for f, text in (tracked_memory if isinstance(tracked_memory, dict) else {"a.md": "old"}).items():
+                os.makedirs(os.path.dirname(os.path.join(cwd, "memory", f)), exist_ok=True)
+                open(os.path.join(cwd, "memory", f), "w").write(text)
+            git("add", "memory", cwd=cwd)
             subprocess.run(["git", "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "old"], cwd=cwd, check=True)
         enc = cwd.replace("/", "-")
         pd = os.path.join(self.proj_root, enc)
@@ -149,7 +153,7 @@ class Visibility(Env):
             ents, _ = mb.run_prv(self.proj_root, True, [], self.roster(cwd), {})
         self.assertEqual(ents[0]["status"], "private")
         self.assertEqual(self.created, [])
-        self.assertEqual(git("ls-files", "memory", cwd=cwd).strip(), "memory/old.md")        # git rm --cached YAPILMADI
+        self.assertEqual(git("ls-files", "memory", cwd=cwd).strip(), "memory/a.md")        # git rm --cached YAPILMADI
         self.assertFalse(os.path.exists(mb.gitdir_of("priv")))
 
     def test_public_remote_gets_prv(self):
@@ -201,7 +205,7 @@ class Apply(Env):
         self.assertEqual(git("ls-files", "memory", cwd=cwd).strip(), "")
         self.assertIn("/memory/", open(os.path.join(cwd, ".git", "info", "exclude")).read())
         self.assertEqual(git("status", "--porcelain", cwd=cwd).strip(), "")
-        # -prv: iki remote'ta a.md + README var, old.md yok
+        # -prv: iki remote'ta a.md + README var
         for kind in ("github", "gitlab"):
             files = git("--git-dir", os.path.join(self.remotes, kind, "alpha-prv.git"), "ls-tree", "-r", "--name-only", "main").split()
             self.assertIn("memory/a.md", files)
@@ -253,6 +257,48 @@ class Apply(Env):
         self.assertEqual(failed, 0, ents[0].get("result"))
         self.assertEqual([k for k, _, _ in self.created], ["gitlab"])
         self.assertNotIn("origin", git("--git-dir", mb.gitdir_of("iggy"), "remote").split())
+
+
+class RealSourceDir(Env):
+    """Projenin KENDİ `memory/` kaynak klasörü hafıza kopyası sanılıp ana repodan çıkarılıyor ve itiliyordu."""
+
+    def untouched(self, tracked):
+        cwd, _ = self.project("src", tracked_memory=tracked)
+        head = git("rev-parse", "HEAD", cwd=cwd)
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        self.assertEqual((ents[0]["status"], failed), ("skip", 0))
+        self.assertIn("sahibe bildir", ents[0]["reason"])
+        self.assertEqual(git("rev-parse", "HEAD", cwd=cwd), head)
+        self.assertEqual(git("status", "--porcelain", cwd=cwd), "")
+        self.assertEqual(set(git("ls-files", "-z", "memory", cwd=cwd).split("\0")) - {""}, {"memory/" + f for f in tracked})
+        self.assertNotIn("memory", open(os.path.join(cwd, ".git", "info", "exclude")).read())
+        self.assertEqual(self.created, [])
+        self.assertFalse(os.path.exists(mb.gitdir_of("src")))
+        return ents[0]["reason"]
+
+    def test_source_code_dir_untouched(self):
+        self.assertIn("memory/pool.py", self.untouched({"pool.py": "x = 1", "a.md": "old"}))
+
+    def test_unknown_md_subdir_or_foreign_readme_untouched(self):
+        for t in ({"tasarım.md": "belge"}, {"a.md": "old", "sub/a.md": "x"}, {"README.md": "# Bellek modülü"}):
+            with self.subTest(t=t):
+                self.setUp()
+                self.untouched(t)
+
+    def test_copy_with_our_readme_is_still_moved(self):
+        for text in (mb.README_TEXT.format(src="/x"), mb.PRV_README.format(name="copy", src="/x")):
+            with self.subTest(text=text[:30]):
+                self.setUp()
+                cwd, _ = self.project("copy", tracked_memory={"a.md": "old", "README.md": text})
+                ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+                self.assertEqual(failed, 0, ents[0].get("result") or ents[0]["reason"])
+                self.assertEqual(git("ls-files", "memory", cwd=cwd), "")
+
+    def test_periodic_summary_names_the_project(self):
+        from claudeops import periodic as P
+        ents = [{"status": "skip", "proj": "-x", "roster_name": "src", "reason": "…, sahibe bildir", "foreign": ["memory/pool.py"]}]
+        with mock.patch.object(mb, "run_prv", return_value=(ents, 0)):
+            self.assertIn("(yedeklenmedi): src", P.run_memory_prv({}, True, {})["msg"])
 
 
 class Cli(Env):

@@ -455,6 +455,27 @@ def _remote_repo_exists(kind: str, name: str) -> Optional[bool]:
     return False if rc2 == 0 and out2.strip() else None
 
 
+def _is_our_readme(text: str) -> bool:
+    """`memory/README.md` bu aracın yazdığı mı (`README_TEXT` / `PRV_README` başlığı)."""
+    return text.lstrip().startswith("# Claude hafıza yedeği")
+
+
+def _foreign_tracked(repo: str, tracked: List[str], names) -> List[str]:
+    """Ana repoda izlenen `memory/` yollarından hafıza kopyası OLMAYANLAR: yalnız hafıza dizininde adı geçen `.md`ler ve bizim
+    README kopyadır. Biri bile yabancıysa klasör projenin kendi kaynağıdır."""
+    out: List[str] = []
+    for path in tracked:
+        rel = path[len("memory/"):]
+        if rel in names:
+            continue
+        if rel == "README.md":
+            rc, txt = _run(["git", "show", ":memory/README.md"], cwd=repo)
+            if rc == 0 and _is_our_readme(txt):
+                continue
+        out.append(path)
+    return out
+
+
 def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]] = None) -> Dict[str, Any]:
     """Salt-okunur planlama. `status`: ok | skip | remote; `actions`: yapılacaklar (sıralı, insan okunur)."""
     projdir = os.path.dirname(memdir)
@@ -529,8 +550,14 @@ def plan_prv(memdir: str, roster: Dict[str, str], marks: Optional[Dict[str, str]
             excluded = False
         if not excluded:
             acts.append("exclude /memory/")
-        rc, tracked = _run(["git", "ls-files", "--", "memory"], cwd=rcwd)
-        ent["tracked"] = [x for x in tracked.splitlines() if x] if rc == 0 else []
+        rc, tracked = _run(["git", "ls-files", "-z", "--", "memory"], cwd=rcwd)
+        ent["tracked"] = [x for x in tracked.split("\0") if x] if rc == 0 else []
+        foreign = _foreign_tracked(rcwd, ent["tracked"], texts)
+        if foreign:         # repodan çıkarma, exclude ve kopyalama projenin kendi dosyalarına zarar verir: hiçbirini yapma
+            ent["reason"] = (f"ana repodaki memory/ hafıza kopyası değil ({len(foreign)} yabancı dosya: {', '.join(foreign[:3])}): "
+                             "dokunulmadı, sahibe bildir")
+            ent["foreign"] = foreign
+            return ent
         if ent["tracked"]:
             acts.append(f"git rm --cached memory ({len(ent['tracked'])} dosya; geçmiş kalır" + (", ŞİRKET repo: itme YOK" if company else ", push") + ")")
     gd = ent["gitdir"]
