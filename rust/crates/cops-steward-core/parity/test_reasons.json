@@ -325,5 +325,12 @@
  "test_steward_review_20261222.ExtraTextsOverflowTest": "`store::add_question_ex`: parite `parity/hand_cases.py` 22 Ara bölümü",
  "test_steward_review_20261222.DirectiveTodoFullTextTest": "`cops-steward-engine/src/tododoc.rs::todo_record_directive`",
  "test_steward_review_20261222.DiskTopDirsUidTest": "`hosthealth::disk_roots(home, uid)`",
- "test_steward_review_20261222.AutoApprovedFindingLabelTest": "`advance::{candidates, build_advance_message}` `auto` satırı: parite `parity/c8a_advance.py`"
+ "test_steward_review_20261222.AutoApprovedFindingLabelTest": "`advance::{candidates, build_advance_message}` `auto` satırı: parite `parity/c8a_advance.py`",
+ "test_steward_review_p1.ManualNamesakeTest": "`cops-steward-engine/src/gate.rs::target_live`: parite `parity/gate_golden.py` manual_namesake_* durumları",
+ "test_steward_review_p1.HeldDirectiveTest": "`cops-steward-engine/src/realfx/directive.rs` + `storewrite::{hold_directive, held_directives, drop_held_directive}`: parite `parity/directive_golden.py` ho_on_open_*/held_* durumları",
+ "test_steward_review_p1.SlowTextReadTest": "`cops-steward-engine/src/remote_facts.rs::remote_views_enriched`: parite `parity/remote_facts_golden.py` clean_facts_* durumları",
+ "test_steward_review_p1.SentButUnrecordedTest": "`cops-steward-engine/src/realfx/directive.rs::mark_after_send` her yazım hatasını yutar (Python düzeltmesi eşitledi)",
+ "test_steward_review_p1.SyntheticUsageTest": "`cops-steward-engine/src/facts.rs::context_hit`: birim testi `synthetic_zero_usage_is_skipped`",
+ "test_steward_review_p1.FreshStartFlagTest": "`storewrite::{fresh_start_wanted, consume_fresh_start}`: parite `parity/directive_golden.py` fresh_flag_* durumları",
+ "test_steward_review_p1.StopIsExactTest": "`cops-steward-engine/src/realfx/sessact.rs` (`respawn_local`, `stop_arm`): parite `parity/sessact_golden.py`; `_stop_exact_and_wait` = `realports_sess.rs`"
 }

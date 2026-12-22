@@ -28,6 +28,11 @@ pub trait DirectivePorts {
     fn proc_born(&mut self, pid: u32) -> f64;
 }
 
+/// `_SENT_UNMARKED` kimliği (py `f"{project}:{_wake_sha(text)}"`).
+fn held_id(project: &str, text: &str) -> String {
+    format!("{project}:{}", crate::wake::sha(text))
+}
+
 impl RealEffects {
     /// py `_give_directive` (etiket kuralı dahil).
     pub(super) fn give_directive_impl(&mut self, req: &DirectiveReq) -> Value {
@@ -46,11 +51,33 @@ impl RealEffects {
     }
 
     fn mark_after_send_answer(&mut self, id: &str, attempts: usize, now: f64) -> bool {
-        let key = (self.sid.clone(), "answer".to_string(), id.to_string());
+        self.mark_after_send("answer", id, attempts, now, &|w| {
+            w.mark_delivered(id, now).map(|_| ())
+        })
+    }
+
+    /// Gönderilen (ya da önceki turda gitmiş) bekletilen direktifi kuyruktan düşür.
+    fn mark_held_sent(&mut self, project: &str, text: &str, attempts: usize, now: f64) -> bool {
+        let id = held_id(project, text);
+        self.mark_after_send("held_directive", &id, attempts, now, &|w| {
+            w.drop_held_directive(project, text)
+        })
+    }
+
+    /// py `_mark_after_send`.
+    fn mark_after_send(
+        &mut self,
+        what: &str,
+        id: &str,
+        attempts: usize,
+        now: f64,
+        mark: &dyn Fn(&crate::storewrite::StoreWriter) -> Result<(), String>,
+    ) -> bool {
+        let key = (self.sid.clone(), what.to_string(), id.to_string());
         let mut last = String::new();
         for _ in 0..attempts.max(1) {
-            match self.w.mark_delivered(id, now) {
-                Ok(_) => {
+            match mark(&self.w) {
+                Ok(()) => {
                     self.unmarked.remove(&key);
                     return true;
                 }
@@ -61,7 +88,7 @@ impl RealEffects {
         self.w.log(
             "delivery_unrecorded",
             vec![
-                ("what", Json::from("answer")),
+                ("what", Json::from(what)),
                 ("id", Json::from(id)),
                 ("error", Json::from(last.as_str())),
             ],
@@ -149,20 +176,43 @@ impl RealEffects {
                 return json!({"ok": false, "error": "not running"});
             }
             let (model, effort) = ports.main_model_effort(&project.name, &target);
-            let fresh = self.w.consume_fresh_start(&project.name).unwrap_or(false) || force_fresh;
+            let fresh = self.w.fresh_start_wanted(&project.name) || force_fresh;
             let res = ports.ensure_running(&target, &model, &effort, fresh);
             if !res.get("ok").is_some_and(cops_steward_core::pyc::truthy) {
                 return res;
+            }
+            started_here = res
+                .get("started")
+                .is_some_and(cops_steward_core::pyc::truthy);
+            if started_here {
+                // bayrak yalnız GERÇEK başlatmada tüketilir: başarısız denemeden sonraki de `--new` ister (P1-06)
+                let _ = self.w.consume_fresh_start(&project.name);
             }
             if res
                 .get("ho_on_open")
                 .is_some_and(cops_steward_core::pyc::truthy)
             {
+                // direktif devirden sonraki TAZE oturuma gider: metin saklanır (P1-03)
+                if !req.text.is_empty() {
+                    if self
+                        .w
+                        .hold_directive(&project.name, &req.text, now)
+                        .is_err()
+                    {
+                        return json!({"ok": false, "name": target, "code": "directive_not_saved", "started": true,
+                            "error": "session opened for a handover first and the directive could not be saved; send it again"});
+                    }
+                    self.w.log(
+                        "directive_held",
+                        vec![
+                            ("name", Json::from(project.name.as_str())),
+                            ("chars", Json::from(req.text.chars().count() as i64)),
+                        ],
+                        now,
+                    );
+                }
                 return json!({"ok": true, "name": target, "skipped": "ho_on_open", "started": true});
             }
-            started_here = res
-                .get("started")
-                .is_some_and(cops_steward_core::pyc::truthy);
             let mut live = ports.live_sessions(&target);
             s = if live.len() == 1 {
                 live.pop()
@@ -198,10 +248,28 @@ impl RealEffects {
             crate::todofs::TodoFs::new(&self.projects, cwd_of.as_ref())
                 .fresh_note(&project, &self.lang)
         };
+        let mut held = self.w.held_directives(&project.name, &sname);
+        held.retain(|t| {
+            let key = (
+                self.sid.clone(),
+                "held_directive".to_string(),
+                held_id(&project.name, t),
+            );
+            if !self.unmarked.contains(&key) {
+                return true;
+            }
+            self.mark_held_sent(&project.name, t, 1, now); // önceki turda gitti, işareti yazılamamıştı
+            false
+        });
+        let extra = std::iter::once(req.text.as_str())
+            .filter(|t| !t.is_empty())
+            .chain(held.iter().map(String::as_str).filter(|t| *t != req.text))
+            .collect::<Vec<_>>()
+            .join("\n\n");
         let message = cops_steward_core::prompts::build_directive(
             &shown,
             &self.lang,
-            &req.text,
+            &extra,
             answer.as_ref(),
             &more,
             compact,
@@ -265,6 +333,9 @@ impl RealEffects {
             for m in &more {
                 unrecorded |= !self.mark_after_send_answer(&m.id, 2, now);
             }
+        }
+        for t in &held {
+            self.mark_held_sent(&project.name, t, 2, now);
         }
         if self
             .w

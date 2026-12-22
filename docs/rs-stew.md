@@ -2151,9 +2151,9 @@ Rust'ta kaçınılmaz farklar (tipli arayüz):
 | `blocked_reason` (steward_ask.py:63) | `ask::blocked_reason` | gates::blocked_reason_vectors | tamam |
 | `tour_eligible` (steward_ask.py:73) | `ask::tour_eligible` | gates::bad_values_are_errors, gates::tour_eligible_hand | tamam |
 
-### Python testleri (2275 satır)
+### Python testleri (2286 satır)
 
-Test satırı özeti: 2275 satır; doğrudan açık (aşağıda `AÇIK`) 222; parite ile bağlı olup crate dışı çağrısı da olan 919, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 6. Python öğesi satırında `AÇIK`: 0.
+Test satırı özeti: 2286 satır; doğrudan açık (aşağıda `AÇIK`) 222; parite ile bağlı olup crate dışı çağrısı da olan 919, bunlardan Rust'ta hiç olmayan değnekçi modülünü de çağıran (`AÇIK (Rust'ta yok)`) 6. Python öğesi satırında `AÇIK`: 0.
 
 | Python testi | Rust karşılığı / gerekçe |
 |---|---|
@@ -4024,6 +4024,17 @@ Test satırı özeti: 2275 satır; doğrudan açık (aşağıda `AÇIK`) 222; pa
 | `test_steward_review_notes.DoneThenWorkTest.test_finished_without_work_stays_no_work` | markers::done_then_work_is_work, markers::p_is_no_work_value, tour::marker_next_work_vectors |
 | `test_steward_review_notes.ConfirmColonMentionTest.test_denial_is_not_confirmation` | markers::denial_with_colon_is_not_confirmation, markers::is_confirm_line_vectors, markers::scan_markers_corpus, markers::scan_markers_vectors |
 | `test_steward_review_notes.ConfirmColonMentionTest.test_claims_still_read` | markers::denial_with_colon_is_not_confirmation, markers::is_confirm_line_vectors, markers::scan_markers_corpus, markers::scan_markers_vectors |
+| `test_steward_review_p1.ManualNamesakeTest.test_brain_actions_refused_on_owner_session` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/gate.rs::target_live`: parite `parity/gate_golden.py` manual_namesake_* durumları |
+| `test_steward_review_p1.ManualNamesakeTest.test_human_and_own_session_unchanged` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/gate.rs::target_live`: parite `parity/gate_golden.py` manual_namesake_* durumları |
+| `test_steward_review_p1.HeldDirectiveTest.test_text_reaches_the_session_opened_after_handover` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/realfx/directive.rs` + `storewrite::{hold_directive, held_directives, drop_held_directive}`: parite `parity/directive_golden.py` ho_on_open_*/held_* durumları |
+| `test_steward_review_p1.HeldDirectiveTest.test_failed_send_keeps_the_text` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/realfx/directive.rs` + `storewrite::{hold_directive, held_directives, drop_held_directive}`: parite `parity/directive_golden.py` ho_on_open_*/held_* durumları |
+| `test_steward_review_p1.HeldDirectiveTest.test_unsaved_text_is_not_reported_ok` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/realfx/directive.rs` + `storewrite::{hold_directive, held_directives, drop_held_directive}`: parite `parity/directive_golden.py` ho_on_open_*/held_* durumları |
+| `test_steward_review_p1.SlowTextReadTest.test_clean_facts_host_not_blamed` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/remote_facts.rs::remote_views_enriched`: parite `parity/remote_facts_golden.py` clean_facts_* durumları |
+| `test_steward_review_p1.SlowTextReadTest.test_failed_facts_still_blames` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/remote_facts.rs::remote_views_enriched`: parite `parity/remote_facts_golden.py` clean_facts_* durumları |
+| `test_steward_review_p1.SentButUnrecordedTest.test_disk_full_does_not_resend` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/realfx/directive.rs::mark_after_send` her yazım hatasını yutar (Python düzeltmesi eşitledi) |
+| `test_steward_review_p1.SyntheticUsageTest.test_skips_to_the_last_real_turn` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/facts.rs::context_hit`: birim testi `synthetic_zero_usage_is_skipped` |
+| `test_steward_review_p1.FreshStartFlagTest.test_failed_start_keeps_the_flag` | gereksiz (bu crate'te sınanacak saf çağrı yok): `storewrite::{fresh_start_wanted, consume_fresh_start}`: parite `parity/directive_golden.py` fresh_flag_* durumları |
+| `test_steward_review_p1.StopIsExactTest.test_all_three_stops` | gereksiz (bu crate'te sınanacak saf çağrı yok): `cops-steward-engine/src/realfx/sessact.rs` (`respawn_local`, `stop_arm`): parite `parity/sessact_golden.py`; `_stop_exact_and_wait` = `realports_sess.rs` |
 | `test_steward_reviewer_gate.TestReviewerTick.test_reviewer_tick_runs_only_review_tick` | explain::explain_idle_all_vectors, explain::explain_idle_vectors, explain::p_why, gates::panic_path_is_under_default_root (+61); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): steward.tail_log, web_steward.tick_round |
 | `test_steward_reviewer_gate.TestReviewerTick.test_idle_review_tick_is_noop_and_spawns_nothing` | explain::explain_idle_all_vectors, gates::panic_path_is_under_default_root, gates::upper_main_views_vectors, identity::brain_name_for_vectors (+34); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.steward_config, web_review.review_tick, web_steward.tick_round |
 | `test_steward_reviewer_gate.TestReviewerTick.test_disabled_reviewer_is_not_passively_scanned` | explain::explain_idle_all_vectors, gates::p_ask_is_status_line, gates::panic_path_is_under_default_root, gates::upper_main_views_vectors (+70); testin bu crate dışındaki çağrıları (bu satır onları sınamaz): settings.save_settings, steward.load_questions, web_steward.tick_round |

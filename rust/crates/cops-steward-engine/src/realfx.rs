@@ -223,8 +223,22 @@ impl RealEffects {
     fn gate_call(&mut self, name: &str, kind: &str, host: Option<&str>) -> Option<Option<Value>> {
         let now = (self.clock)();
         let g = self.gate.as_ref()?;
+        // kayıt tick içinde değişebilir (az önce başlatılan oturum): kapı anlık görüntüsündeki `owned` bayat olabilir
+        let owned = self.w.reader().state(&self.sid).ok().map(|st| {
+            st.get("owned")
+                .and_then(Value::as_object)
+                .map(|m| {
+                    m.iter()
+                        .map(|(k, v)| (k.clone(), v.as_str().unwrap_or("").to_string()))
+                        .collect::<IndexMap<String, String>>()
+                })
+                .unwrap_or_default()
+        });
+        let local = &mut self.local;
         let denied = g.with_env(&self.projects, now, |env| {
-            crate::gate::target(env, name, "engine", kind, host)
+            crate::gate::target_live(env, name, "engine", kind, host, owned, &mut |n| {
+                local.as_mut().is_some_and(|l| l.session(n).is_some())
+            })
         });
         let sid = self.sid.clone();
         Some(denied.map(|d| {

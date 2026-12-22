@@ -121,7 +121,9 @@ T = 1700000000.0
 cases = []
 
 
-def case(name, now, text="yap", reason="", answer=False, more=False, start=True, session_name="", gate="dry", actor="", dlg="", verify=False, **st):
+def case(name, now, text="yap", reason="", answer=False, more=False, start=True, session_name="", gate="dry", actor="", dlg="", verify=False, prime=None, **st):
+    if prime:
+        s0 = sw.load_state(None); s0.update(prime); sw.save_state(s0, None)
     NOW[0] = now
     del SENT[:]; del CALLS[:]
     phase["after"] = False
@@ -136,7 +138,7 @@ def case(name, now, text="yap", reason="", answer=False, more=False, start=True,
                              cfg=cfg_for(gate), host="", actor=actor, verify=verify)
     cases.append({"name": name, "now": now, "text": text, "reason": reason, "answer": q1.id if answer else None,
                   "more": [q2.id] if more else [], "start": start, "session_name": session_name, "gate": gate, "actor": actor,
-                  "st": dict(st), "dlg": dlg, "verify": verify, "res": res, "sent": [list(x) for x in SENT], "calls": [list(c) for c in CALLS],
+                  "st": dict(st), "dlg": dlg, "verify": verify, "prime": prime, "res": res, "sent": [list(x) for x in SENT], "calls": [list(c) for c in CALLS],
                   "files": {k: v.replace(STEW, "<STEW>").replace(QA, "<QA>") for k, v in snap().items()},
                   "qa": open(QA + "/p1-prv/SORU-CEVAP.md").read().replace(STEW, "<STEW>").replace(QA, "<QA>")})
 
@@ -167,6 +169,16 @@ case("verify_delivered", T + 450, live=[("p1x", 101)], born=1800.0, verify=True,
 case("verify_unconfirmed_resends", T + 460, live=[("p1x", 101)], born=1800.0, verify=True, pane="blank", actor="human", reason="ho")
 case("verify_send_fails", T + 470, live=[("p1x", 101)], born=1800.0, verify=True, pane="echo", send_ok=False)
 case("session_name_target", T + 500, live=[("p1x", 101)], session_name="p1x", born=1800.0)
+# P1-03/P1-06: ho_on_open metni saklanır (`start_ho_on_open`), devir sürerken gitmez, devirden sonra bir kez gider; bayrak yalnız gerçek başlatmada tüketilir
+case("ho_on_open_same_text_held_once", T + 600, live=[], text="yap", ensure={"ok": True, "started": True, "ho_on_open": True})
+case("ho_on_open_second_text_held", T + 610, live=[], text="ikinci is", ensure={"ok": True, "started": True, "ho_on_open": True})
+case("held_not_sent_while_handover_pending", T + 620, live=[("p1x", 101)], text="ara", born=1800.0, prime={"ho_pending": {"p1x": T + 610}})
+case("held_kept_when_send_fails", T + 630, live=[("p1x", 101)], text="", born=1800.0, send_ok=False, prime={"ho_pending": {}})
+case("held_sent_with_respawn", T + 640, live=[("p1x", 101)], text="", reason="respawn", born=2100.0)
+case("held_gone_after_send", T + 650, live=[("p1x", 101)], text="son", born=2100.0)
+case("fresh_flag_kept_on_failed_start", T + 660, live=[], ensure={"ok": False, "error": "no spawn"}, prime={"fresh_start": {"p1": T}})
+case("fresh_flag_consumed_on_start", T + 670, live=[], live_after=[("p1x", 104)], born=2200.0)
+case("fresh_flag_gone", T + 680, live=[], live_after=[("p1x", 105)], born=2300.0)
 shutil.rmtree(ROOT, ignore_errors=True)
 shutil.rmtree(QA, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)

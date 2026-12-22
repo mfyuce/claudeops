@@ -10945,6 +10945,234 @@
      }
     ]
    ]
+  },
+  {
+   "name": "clean_facts_slow_chat_not_blamed",
+   "rows": [
+    {
+     "name": "rp",
+     "running": true,
+     "cwd": "/srv/x",
+     "tmux": true,
+     "cli": "claude",
+     "history_size": 20,
+     "host": "yuhem"
+    },
+    {
+     "name": "rz",
+     "running": true,
+     "cwd": "/srv/x",
+     "tmux": true,
+     "cli": "claude",
+     "history_size": 20,
+     "host": "yuhem"
+    }
+   ],
+   "fresh": [
+    "yuhem"
+   ],
+   "script": {
+    "yuhem|/api/session/facts": {
+     "r": {
+      "ok": true,
+      "api": 2,
+      "capabilities": [
+       "session_facts"
+      ],
+      "sessions": {
+       "rp": {
+        "last_assistant": ""
+       },
+       "rz": {
+        "last_assistant": "z"
+       }
+      }
+     },
+     "s": 200
+    },
+    "yuhem|/api/term/chat|rp": {
+     "r": {
+      "ok": true,
+      "supported": true,
+      "assistant": "c"
+     },
+     "s": 200,
+     "sleep": 0.8
+    }
+   },
+   "budget": 0.3,
+   "slow": true,
+   "with_hosts": true,
+   "now": 1700000000.0,
+   "views": [
+    {
+     "name": "rp",
+     "running": true,
+     "cwd": "/srv/x",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": true,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 0.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "yuhem",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    },
+    {
+     "name": "rz",
+     "running": true,
+     "cwd": "/srv/x",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": true,
+     "last_assistant": "z",
+     "last_activity": 0.0,
+     "started_at": 0.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "yuhem",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    }
+   ],
+   "read_failed": [],
+   "gets": [
+    [
+     "yuhem",
+     "/api/session/facts",
+     {
+      "names": "rp,rz"
+     }
+    ],
+    [
+     "yuhem",
+     "/api/term/chat",
+     {
+      "name": "rp",
+      "mode": "last"
+     }
+    ]
+   ]
+  },
+  {
+   "name": "clean_facts_bad_chat_not_blamed",
+   "rows": [
+    {
+     "name": "rp",
+     "running": true,
+     "cwd": "/srv/x",
+     "tmux": true,
+     "cli": "claude",
+     "history_size": 20,
+     "host": "yuhem"
+    }
+   ],
+   "fresh": [
+    "yuhem"
+   ],
+   "script": {
+    "yuhem|/api/session/facts": {
+     "r": {
+      "ok": true,
+      "api": 2,
+      "capabilities": [
+       "session_facts"
+      ],
+      "sessions": {
+       "rp": {
+        "last_assistant": ""
+       }
+      }
+     },
+     "s": 200
+    },
+    "yuhem|/api/term/chat|rp": {
+     "r": {},
+     "s": 502
+    }
+   },
+   "budget": 10.0,
+   "slow": false,
+   "with_hosts": true,
+   "now": 1700000000.0,
+   "views": [
+    {
+     "name": "rp",
+     "running": true,
+     "cwd": "/srv/x",
+     "cli": "claude",
+     "blueprint": null,
+     "busy": null,
+     "history_size": null,
+     "needs_ho": null,
+     "context_tokens": null,
+     "model": "",
+     "tmux": true,
+     "last_assistant": "",
+     "last_activity": 0.0,
+     "started_at": 0.0,
+     "stuck": false,
+     "subagent_active": false,
+     "host": "yuhem",
+     "subagent_unknown": false,
+     "live_model": "",
+     "live_effort": "",
+     "idle_since": 0.0,
+     "cache_ttl": "",
+     "shell_only_stale": false,
+     "question_open": false,
+     "owner_input_at": 0.0,
+     "waiting_for": "",
+     "waiting_since": 0.0
+    }
+   ],
+   "read_failed": [],
+   "gets": [
+    [
+     "yuhem",
+     "/api/session/facts",
+     {
+      "names": "rp"
+     }
+    ],
+    [
+     "yuhem",
+     "/api/term/chat",
+     {
+      "name": "rp",
+      "mode": "last"
+     }
+    ]
+   ]
   }
  ],
  "seed": {

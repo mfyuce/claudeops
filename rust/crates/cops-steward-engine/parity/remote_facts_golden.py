@@ -431,6 +431,12 @@ view_case("slow_facts_host_blamed_no_fallback", {"yuhem": [srow("rp")]}, {"yuhem
 view_case("slow_chat_alone_blamed", {"yuhem": [srow("rp")]}, {"yuhem"},
           {"yuhem|/api/session/facts": {"r": {}, "s": 404}, "yuhem|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)}, budget=0.3, slow=True)
 
+view_case("clean_facts_slow_chat_not_blamed", {"yuhem": [srow("rp"), srow("rz")]}, {"yuhem"},
+          {**FS({"rp": {"last_assistant": ""}, "rz": {"last_assistant": "z"}}), "yuhem|/api/term/chat|rp": dict(chat_ok("c"), sleep=0.8)},
+          budget=0.3, slow=True)
+view_case("clean_facts_bad_chat_not_blamed", {"yuhem": [srow("rp")]}, {"yuhem"},
+          {**FS({"rp": {"last_assistant": ""}}), "yuhem|/api/term/chat|rp": {"r": {}, "s": 502}})
+
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seq": SEQ, "apply": APPLY, "wait": WAIT, "last": LAST, "views": VIEWS, "seed": SEED}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok seq", len(SEQ), "apply", len(APPLY), "wait", len(WAIT), "last", len(LAST), "views", len(VIEWS))

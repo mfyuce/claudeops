@@ -563,15 +563,22 @@ pub fn remote_views_enriched(
         }
     }
     let left = deadline - mono();
+    let mut text_failed: BTreeSet<String> = BTreeSet::new();
     let texts = if !fallback.is_empty() && left > 0.0 {
         if max_par > 1 {
-            remote_last_assistant_many(io, &fallback, left, max_par, &mut read_failed)
+            remote_last_assistant_many(io, &fallback, left, max_par, &mut text_failed)
         } else {
-            remote_last_assistant(io, &fallback, left, &mut read_failed, mono)
+            remote_last_assistant(io, &fallback, left, &mut text_failed, mono)
         }
     } else {
         BTreeMap::new()
     };
+    // facts'i bu tick'te temiz dönen host ulaşılabilirdir: yavaş kalan TEK oturumun metni host'u düşürmesin (P1-01)
+    read_failed.extend(
+        text_failed
+            .into_iter()
+            .filter(|h| got.get(h).is_none_or(|f| f.is_empty())),
+    );
     for v in views.iter_mut() {
         if let Some(t) = texts.get(&(v.host.clone(), v.name.clone())) {
             if !t.is_empty() {

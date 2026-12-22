@@ -18,7 +18,7 @@ pub trait SessOps {
     fn resolved_local_name(&mut self, name: &str) -> String;
     /// `_act("handover", real, lang=, extra=)`.
     fn act_handover(&mut self, name: &str, extra: &str) -> Value;
-    /// `_act("stop", name, lang=[, exact=True])`.
+    /// `_act("stop", name, lang=, exact=True)`.
     fn act_stop(&mut self, name: &str, exact: bool) -> Value;
     /// `brain_start(cfg, fresh=True)`.
     fn brain_start_fresh(&mut self) -> Value;
@@ -242,7 +242,7 @@ impl RealEffects {
         now: f64,
     ) -> Value {
         if ops.running(name).is_some() {
-            let res = ops.act_stop(name, false);
+            let res = ops.act_stop(name, true);
             if !truthy(&res, "ok") {
                 let mut o = res.as_object().cloned().unwrap_or_default();
                 o.insert("stop_failed".into(), json!(true));
@@ -367,7 +367,8 @@ impl RealEffects {
     fn stop_arm(&mut self, ops: &mut dyn SessOps, a: &Action, now: f64) -> Value {
         let name = a.name.as_str();
         let pz = a.payload.get("pause").and_then(Value::as_object).cloned();
-        let res = ops.act_stop(name, pz.is_some());
+        // ad görünümden gelen TAM oturum adıdır: ad benzeri (`unique_base`) oturum durdurulmasın
+        let res = ops.act_stop(name, true);
         let Some(pz) = pz else {
             return res;
         };

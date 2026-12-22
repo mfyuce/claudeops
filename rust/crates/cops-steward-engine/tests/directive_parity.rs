@@ -149,6 +149,15 @@ fn give_directive_matches_python() {
         let name = c["name"].as_str().unwrap();
         let now = c["now"].as_f64().unwrap();
         let st = &c["st"];
+        if let Some(prime) = c["prime"].as_object() {
+            cops_steward_engine::storewrite::StoreWriter::new(d, "default")
+                .edit_state(|s| {
+                    for (k, v) in prime {
+                        s.insert(k.clone(), v.clone());
+                    }
+                })
+                .unwrap();
+        }
         let script = Rc::new(RefCell::new(Script {
             live: lv(&st["live"]),
             live_after: st.get("live_after").filter(|v| !v.is_null()).map(lv),

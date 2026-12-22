@@ -1048,6 +1048,101 @@ impl StoreWriter {
         self.with_state(f)
     }
 
+    /// py `_fresh_start_wanted`: bayrak duruyor mu (okur, silmez; okunamayan durum = yok).
+    pub fn fresh_start_wanted(&self, project: &str) -> bool {
+        self.reader.state(&self.sid).is_ok_and(|st| {
+            st.get("fresh_start")
+                .and_then(Value::as_object)
+                .is_some_and(|m| m.contains_key(project))
+        })
+    }
+
+    /// py `_hold_directive` yazımı: `ho_on_open`da gönderilmeyen direktif `state.held_directives[project]`e eklenir (aynı metin
+    /// ikinci kez eklenmez).
+    pub fn hold_directive(&self, project: &str, text: &str, now: f64) -> Result<(), String> {
+        self.with_state(|st| {
+            let mut all: Map<String, Value> = st
+                .get("held_directives")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let mut held: Vec<Value> = all
+                .get(project)
+                .and_then(Value::as_array)
+                .cloned()
+                .unwrap_or_default();
+            if held
+                .iter()
+                .any(|h| h.get("text").and_then(Value::as_str) == Some(text))
+            {
+                return false;
+            }
+            let mut rec = Map::new();
+            rec.insert("text".into(), Value::from(text));
+            rec.insert("at".into(), Value::from(now));
+            held.push(Value::Object(rec));
+            all.insert(project.into(), Value::Array(held));
+            st.insert("held_directives".into(), Value::Object(all));
+            true
+        })
+        .map(|_| ())
+    }
+
+    /// py `_held_directives` okuması: metinler; oturum hâlâ devir yazıyorsa (`ho_pending`) boş.
+    pub fn held_directives(&self, project: &str, session: &str) -> Vec<String> {
+        let Ok(st) = self.reader.state(&self.sid) else {
+            return Vec::new();
+        };
+        if st
+            .get("ho_pending")
+            .and_then(Value::as_object)
+            .is_some_and(|m| m.contains_key(session))
+        {
+            return Vec::new();
+        }
+        st.get("held_directives")
+            .and_then(|m| m.get(project))
+            .and_then(Value::as_array)
+            .map(|a| {
+                a.iter()
+                    .filter_map(|h| h.get("text").and_then(Value::as_str))
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    /// py `_drop_held_directive`.
+    pub fn drop_held_directive(&self, project: &str, text: &str) -> Result<(), String> {
+        self.edit_state(|st| {
+            let mut all: Map<String, Value> = st
+                .get("held_directives")
+                .and_then(Value::as_object)
+                .cloned()
+                .unwrap_or_default();
+            let left: Vec<Value> = all
+                .get(project)
+                .and_then(Value::as_array)
+                .map(|a| {
+                    a.iter()
+                        .filter(|h| h.get("text").and_then(Value::as_str) != Some(text))
+                        .cloned()
+                        .collect()
+                })
+                .unwrap_or_default();
+            if left.is_empty() {
+                all.shift_remove(project);
+            } else {
+                all.insert(project.into(), Value::Array(left));
+            }
+            if all.is_empty() {
+                st.shift_remove("held_directives");
+            } else {
+                st.insert("held_directives".into(), Value::Object(all));
+            }
+        })
+    }
+
     /// py `_consume_fresh_start`: `no_work_reopen` bayrağı (bir SONRAKİ yerel başlatma `--new`); tüketilir. Dönen: bayrak vardı mı.
     pub fn consume_fresh_start(&self, project: &str) -> Result<bool, String> {
         let _l = self.lock()?;

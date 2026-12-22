@@ -298,7 +298,15 @@ pub fn gate(
         Some(_) => Some("local".to_string()),
     };
     let denied = c.gate.with_env(&projects, c.now, |env| {
-        crate::gate::target(env, name, &actor, kind, host_arg.as_deref())
+        crate::gate::target_live(
+            env,
+            name,
+            &actor,
+            kind,
+            host_arg.as_deref(),
+            None,
+            &mut |n| p.running_exists(n),
+        )
     });
     if let Some(d) = denied {
         if let Some((ev, f)) = &d.event {

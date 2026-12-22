@@ -258,6 +258,55 @@ pub fn target(
     })
 }
 
+/// [`target`] + py `_manual_namesake` (L2): beyin/motor hedefi PROJE ADI ise ve o adla çalışan yerel oturum sahibin elle açtığıysa
+/// (kayıttaki ad değil) red; aksi hâlde `live_sessions` tam adla onu döndürüp yönergeyi/devri/durdurmayı ona götürürdü. `owned`:
+/// ŞİMDİKİ `state.owned` (tick içinde değişebilir; `None` = `env.world`deki). `running`: `_running(name)` (yalnız gerekince sorulur).
+pub fn target_live(
+    env: &GateEnv<'_>,
+    name: &str,
+    actor: &str,
+    kind: &str,
+    host: Option<&str>,
+    owned: Option<IndexMap<String, String>>,
+    running: &mut dyn FnMut(&str) -> bool,
+) -> Option<Denied> {
+    let denied = target(env, name, actor, kind, host);
+    // `target` izin verdiyse istenen host projenin host'udur: yerel hedef = projenin host'u boş
+    if denied.is_some()
+        || !matches!(actor, "brain" | "engine")
+        || name == env.cfg.brain_name
+        || !locate(name, env.projects, env.world).is_empty()
+    {
+        return denied;
+    }
+    let mut world = env.world.clone();
+    if let Some(o) = owned.filter(|_| !world.owned.is_empty()) {
+        world.owned = o;
+    }
+    if world.session_class(name, (env.blueprint_of)(name).as_deref()) != "manual" || !running(name)
+    {
+        return None;
+    }
+    let event = dedup_ok(env.sid, actor, name, "manual_session_running", env.now).then(|| {
+        (
+            "manual_hold".to_string(),
+            vec![
+                ("actor".into(), json!(actor)),
+                ("kind".into(), json!(kind)),
+                ("name".into(), json!(name)),
+                ("host".into(), json!("")),
+                ("code".into(), json!("manual_session_running")),
+                ("sessions".into(), json!([name])),
+            ],
+        )
+    });
+    Some(Denied {
+        result: json!({"ok": false, "code": "manual_session_running", "sessions": [name],
+            "error": format!("'{name}': the owner's own session is running under the project name; steward does not touch it")}),
+        event,
+    })
+}
+
 /// [`GateEnv`]in sahipli hâli (`RealEffects` tick boyunca tutar). `fresh_*`: tick başı anlık görüntü.
 pub struct GateOwned {
     pub sid: String,

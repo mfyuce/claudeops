@@ -95,7 +95,7 @@ cases = []
 
 
 def case(name, now, tname, actor="engine", kind="directive", host=None, sid="default", remote_actions=False, role="steward",
-         fresh=(), human_fresh=(), inst=None, known=("ulak_31", "yuhem")):
+         fresh=(), human_fresh=(), inst=None, known=("ulak_31", "yuhem"), owned=None, owned_now=None, running=()):
     NOW[0] = now
     KNOWN.clear(); KNOWN.update(known)
     CFG.update(remote_actions=remote_actions, role=role)
@@ -104,14 +104,16 @@ def case(name, now, tname, actor="engine", kind="directive", host=None, sid="def
     for h in human_fresh:
         STATUS[h] = {"ok": True, "last_ok_at": now}
     cfg = ws.steward_config(sid)
-    world = ws._world(sid, cfg)
+    world = dataclasses.replace(ws._world(sid, cfg), owned=dict(owned or {}))
+    ws._owned_of = lambda s: dict((owned or {}) if owned_now is None else owned_now)
+    ws._running = lambda n: {"name": n} if n in running else None
     projects = sw.load_projects(sid) if sid == "default" else None
     rt = ws._RemoteTick(now=now, fresh=frozenset(fresh))
     res = ws._target(tname, actor, projects, kind, sid=sid, world=world, host=host, rt=rt)
     loc = ws._locate(tname, projects or {}, world)[0] if sw.valid_name(tname) else ""
     cases.append({"name": name, "now": now, "tname": tname, "actor": actor, "kind": kind, "host": host, "sid": sid,
                   "remote_actions": remote_actions, "role": role, "fresh": sorted(fresh), "human_fresh": sorted(human_fresh),
-                  "inst": inst or {}, "known": sorted(known), "res": res, "locate": loc, "log": snap()["log.jsonl"]})
+                  "inst": inst or {}, "known": sorted(known), "owned": owned or {}, "owned_now": owned_now, "running": sorted(running), "res": res, "locate": loc, "log": snap()["log.jsonl"]})
 
 
 case("human_local_ok", T, "p1", actor="")
@@ -136,6 +138,14 @@ case("host_mismatch_remote_asked_for_local_project", T + 90, "p1", host="yuhem",
 case("unknown_host", T + 100, "p3", host="nohost", remote_actions=True, fresh=["ulak_31"])
 case("remote_denied_logged_again_after_1h", T + 100 + 3700, "p3", remote_actions=False, fresh=["ulak_31"])
 case("invalid_name_denied", T + 9000, "bad name!", actor="engine")
+OWN = {"p1": "p120261214"}
+case("manual_namesake_brain_denied", T + 9010, "p1", actor="brain", owned=OWN, running=["p1"])
+case("manual_namesake_dedup_no_log", T + 9020, "p1", actor="brain", kind="stop", owned=OWN, running=["p1"])
+case("manual_namesake_engine_denied", T + 9030, "p1", owned=OWN, running=["p1"])
+case("manual_namesake_not_running_ok", T + 9040, "p1", owned=OWN)
+case("manual_namesake_human_ok", T + 9050, "p1", actor="", owned=OWN, running=["p1"])
+case("manual_namesake_started_this_tick_ok", T + 9060, "p1", owned=OWN, owned_now={"p1": "p1"}, running=["p1"])
+case("manual_namesake_record_cleared_this_tick_denied", T + 9070, "p1", kind="handover", owned={"p1": "p1"}, owned_now={"p1": ""}, running=["p1"])
 shutil.rmtree(ROOT, ignore_errors=True)
 json.dump({"seed": SEED, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases), [(c["name"][:22], (c["res"] or {}).get("code") or ("deny" if c["res"] else "ok")) for c in cases])
