@@ -1117,7 +1117,9 @@ impl Proxy {
                 ));
             }
         }
-        if entry.auth == routes::Auth::Panel && method == "POST" {
+        // `own_auth("POST", ..)` kaydı da `may_pass_body` ile Python'a düşebilir (kimlik kancada; gövde bayt bayt aynen gider,
+        // panel kimliği EKLENMEZ). `may_pass_body` demeyen `own_auth` kaydı aşağıda eskisi gibi `handle` ile koşar.
+        if method == "POST" && (entry.auth == routes::Auth::Panel || hook.may_pass_body()) {
             let r = self
                 .post_entry(hook, view, limit, req, peer, entry.pattern)
                 .await?;

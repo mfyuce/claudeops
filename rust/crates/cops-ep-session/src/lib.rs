@@ -146,7 +146,7 @@ pub(crate) fn err(c: &Ctx, key: &str, args: &[(&str, &str)]) -> Json {
 }
 
 /// `_err` dil adıyla (uygulayıcı `Ctx` taşımaz).
-pub(crate) fn err_in(lang: &str, key: &str, args: &[(&str, &str)]) -> Json {
+pub fn err_in(lang: &str, key: &str, args: &[(&str, &str)]) -> Json {
     cops_ep_registry::err::err(lang, key, args).unwrap_or_else(|e| {
         obj(vec![
             ("ok", Json::Bool(false)),

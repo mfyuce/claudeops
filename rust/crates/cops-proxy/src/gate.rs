@@ -251,7 +251,8 @@ pub trait RouteHook: Send + Sync {
     fn handle_or_pass(&self, _view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async { None })
     }
-    /// C0: gövdeli (POST) panel kayıtları için [`may_pass`](RouteHook::may_pass)'in karşılığı. `true` ise vekil gövdeyi
+    /// C0: gövdeli (POST) panel ve `own_auth` kayıtları için [`may_pass`](RouteHook::may_pass)'in karşılığı (`own_auth`ta
+    /// kimliği kanca denetler; kimliksiz istek de gövdesiyle kancaya gelir). `true` ise vekil gövdeyi
     /// ([`route`](RouteHook::route) sınırıyla) TAMPONLAR, kimlik + gövde sonrası kapıyı geçirir, [`handle_or_pass_body`]'yi
     /// çağırır; `None` dönerse aynı gövde Python'a yeniden iletilir (bayt bayt). Kanca `None` yolunda hiçbir şey YAZMAMALI.
     /// Sınır aşımı ya da gövde hatası kancaya `Err` olarak gider (kanca `Some(hata)` ya da `None` seçer).

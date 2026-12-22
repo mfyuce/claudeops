@@ -3,14 +3,16 @@
 //! * `stop` = `Host::scan` ile TAM ad çözümü (`name == p.name`; ön ek/taban YOK) + `apply_stop(exact=true)`: kilit içinde
 //!   yeniden çözüm (`_recheck_targets`), belirsiz/boş ise HİÇBİR kill; yalnız yeniden çözülen pid'ler `Host::kill`
 //!   (`kill_session_and_parent`; `pkill`/süreç ağacı/`/proc` ağacı YOK); kilit sonrası `Host::parent_closed`.
-//! * `send` = Python `_term_input(exact=True, auto=True)`: tam ad, tmux destekli, oturum var, (isteğe bağlı) açık diyalog
-//!   reddi, `MaskGuard::RefuseMasked` ile `send_text` (maskeli/bilinmeyen pane'e GÖNDERME). Metin argv'ye girmez.
+//! * `send` = Python `_term_input(exact=True, auto=True)`, aynı sırada: tam ad, tmux destekli, oturum var, maske yoklaması,
+//!   (isteğe bağlı) açık diyalog reddi, `MaskGuard::RefuseMasked` ile `send_text` (gönderime en yakın ikinci yoklama; maskeli/
+//!   bilinmeyen pane'e GÖNDERME). Metin argv'ye girmez. Hata metni Python `_err("tr", ..)["error"]`. Fark (kapalı yön): aynı
+//!   tam adda iki süreç varsa Python ilkine yazar, burada reddedilir.
 
 use crate::start::{ParentSession, StartFail, StartOps};
 use crate::write::{AgentOps, StopErr};
-use cops_ep_session::{apply_start, apply_stop, Call, Host, Plan, Proc};
+use cops_ep_session::{apply_start, apply_stop, err_in, Call, Host, Plan, Proc};
 use cops_providers::settings::Settings;
-use cops_providers::ucli_opts;
+use cops_providers::{ucli_opts, Cli};
 use cops_state::instances::{Instances, Launch, NewInstance};
 use cops_state::{Json, StateDocs};
 use cops_tmux::{MaskGuard, Tmux, TmuxError};
@@ -94,7 +96,7 @@ impl<'a> RealAgentOps<'a> {
         self
     }
 
-    /// Metinle Enter arası bekleme (`provider.input_settle_delay()`).
+    /// Metinle Enter arası EN AZ bekleme (hedefin `provider.input_settle_delay()`i her durumda uygulanır).
     pub fn with_settle(mut self, settle: Duration) -> Self {
         self.settle = settle;
         self
@@ -128,30 +130,76 @@ impl<'a> RealAgentOps<'a> {
     }
 }
 
+/// `_term_input` ret metni: `_err("tr", key, name=name)["error"]` (Python `ops.send` dil vermez: varsayılan `tr`).
+fn refusal(key: &str, name: &str) -> String {
+    err_in("tr", key, &[("name", name)])
+        .get("error")
+        .and_then(Json::as_str)
+        .unwrap_or(key)
+        .to_string()
+}
+
 impl AgentOps for RealAgentOps<'_> {
     fn send(&self, name: &str, text: &str) -> Result<(), String> {
-        if name.is_empty() {
-            return Err("not_running".into());
-        }
-        let p = self.resolve_exact(name)?;
+        // `_term_resolve(exact=True)`: tam ad yoksa `no_exact_match`.
+        let p = match self.resolve_exact(name) {
+            Ok(p) if !name.is_empty() => p,
+            Err("ambiguous_name") => return Err("ambiguous_name".into()),
+            _ => return Err("no_exact_match".into()),
+        };
         if !self.tmux.is_tmux_backed(p.pid) {
-            return Err("not_tmux_backed".into());
+            return Err(refusal("not_tmux_backed", name));
         }
         if !matches!(self.tmux.has_session(&p.name), Ok(true)) {
-            return Err("term_session_gone".into());
+            return Err(refusal("term_session_gone", name));
         }
-        if let Some(f) = &self.open_dialog {
-            if !f(&p).is_empty() {
-                return Err("question_open".into());
+        let refused = |event: &str, key: &str, value: &str| {
+            StartOps::diag(
+                self,
+                event,
+                &[
+                    ("name", p.name.clone()),
+                    (key, value.to_string()),
+                    ("via", "term_input".to_string()),
+                ],
+            );
+        };
+        match self.tmux.pane_is_masked_input(&p.name) {
+            Some(false) => {}
+            masked => {
+                let state = if masked == Some(true) {
+                    "masked"
+                } else {
+                    "unknown"
+                };
+                refused("send_refused_mask", "state", state);
+                return Err(refusal("term_mask_blocked", name));
             }
         }
-        match self
-            .tmux
-            .send_text(&p.name, text, self.settle, MaskGuard::RefuseMasked)
-        {
+        if let Some(f) = &self.open_dialog {
+            let reason = f(&p);
+            if !reason.is_empty() {
+                refused("send_refused_dialog", "reason", &reason);
+                return Err(refusal("question_open", name));
+            }
+        }
+        let cli = Cli::parse(&p.cli);
+        let settle = self
+            .settle
+            .max(Duration::from_secs_f64(cli.input_settle_delay()));
+        match self.tmux.send_text(
+            &p.name,
+            &cli.prepare_input(text),
+            settle,
+            MaskGuard::RefuseMasked,
+        ) {
             Ok(()) => Ok(()),
-            Err(TmuxError::Masked | TmuxError::MaskUnknown) => Err("term_mask_blocked".into()),
-            Err(_) => Err("term_session_gone".into()),
+            Err(e) => {
+                if let TmuxError::Masked | TmuxError::MaskUnknown = e {
+                    refused("send_refused_mask", "state", "late");
+                }
+                Err(refusal("term_session_gone", name))
+            }
         }
     }
 

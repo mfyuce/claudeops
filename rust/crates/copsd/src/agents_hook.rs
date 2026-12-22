@@ -1,7 +1,7 @@
 //! C6c okuma uçları: `GET /api/agents/models|status|result` (`cops-ep-agents` A0, `docs/rs-ep-agents.md` §2.2 adım 1).
 //! AYRI etkinleştirme dosyası [`ACTIVATION_FILE`] (durum dizini; açılışta bakılır, varsayılan KAPALI), yalnız tek kullanıcıda ve
-//! `web.token` + `--dist`/`HOME` varken. Yalnız OKUR (yan etki yok): kayıt/oturum açma/durdurma/`parent_closed` bağı YOK, yazan
-//! uçlar (`send|stop|start`) Python'da kalır. Kimlik Python `_agents_caller` ile aynı sırada: panel token'ı (sorgu ya da
+//! `web.token` + `--dist`/`HOME` varken. Yalnız OKUR (yan etki yok): kayıt/oturum açma/durdurma/`parent_closed` bağı YOK;
+//! `send|stop` ayrı anahtarla [`crate::agents_write`]ta, `start` Python'da. Kimlik Python `_agents_caller` ile aynı sırada: panel token'ı (sorgu ya da
 //! `Authorization: Bearer`) -> insan; değilse `Bearer <ajan token'ı>` -> o token'ın üst oturumu; ikisi de değilse 401.
 //! Geri dönüş: `front_force_proxy` dosyasına yolları yaz + SIGHUP (ya da etkinleştirme dosyasını sil + yeniden başlat).
 use crate::routes::RouteCtx;
@@ -60,7 +60,7 @@ pub(crate) fn scan_names(paths: &cops_providers::Paths) -> Result<HashSet<String
     Ok(scan.sessions.iter().map(|s| s.name.clone()).collect())
 }
 
-/// Okuma uçları ve reaper gölgesi için ortak gerçek ortam.
+/// Okuma uçları, `send|stop` ve reaper gölgesi için ortak gerçek ortam.
 pub(crate) fn real_env(svc: Arc<SessionSvc>, sessions: NamesFn) -> RealAgentsEnv {
     let paths = svc.rt.paths().clone();
     let probe: Arc<dyn cops_providers::LiveProbe + Send + Sync> = Arc::new(svc.rt.probe());
@@ -80,7 +80,7 @@ pub(crate) fn real_env(svc: Arc<SessionSvc>, sessions: NamesFn) -> RealAgentsEnv
         })
 }
 
-fn respond(r: Reply) -> RouteResponse {
+pub(crate) fn respond(r: Reply) -> RouteResponse {
     RouteResponse {
         status: r.status,
         headers: vec![
@@ -140,7 +140,7 @@ pub fn register(table: &mut cops_proxy::routes::RouteTable, ctx: &RouteCtx) {
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use cops_providers::real::docs::StateDocStore;
     use cops_providers::real::help::HelpCache;
@@ -163,7 +163,8 @@ mod tests {
         }
     }
 
-    fn hook(dir: &std::path::Path) -> AgentsGetHook {
+    /// Geçici dizinde yalıtılmış ortam (`<dir>/state`, `<dir>/home`); tarama boş, ağ/süreç yok.
+    pub(crate) fn test_env(dir: &std::path::Path) -> RealAgentsEnv {
         let paths = Paths {
             claudeops_dir: dir.join("state").to_string_lossy().into_owned(),
             home: dir.join("home").to_string_lossy().into_owned(),
@@ -185,8 +186,11 @@ mod tests {
             cops_providers::real::Env::fixed::<String, String>([]),
             deps,
         );
-        let env = RealAgentsEnv::new(paths, Arc::new(probe), Box::new(HashSet::new));
-        AgentsGetHook::with_env(env, cops_auth::Token::new("panel-secret"))
+        RealAgentsEnv::new(paths, Arc::new(probe), Box::new(HashSet::new))
+    }
+
+    fn hook(dir: &std::path::Path) -> AgentsGetHook {
+        AgentsGetHook::with_env(test_env(dir), cops_auth::Token::new("panel-secret"))
     }
 
     fn view(path: &str, query: &str, auth: Option<&str>) -> RequestView {

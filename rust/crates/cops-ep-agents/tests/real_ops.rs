@@ -166,6 +166,12 @@ impl Host for TestHost<'_> {
     }
 }
 
+/// `_term_input` ret metni (Python `_err("tr", key, name=..)["error"]`).
+fn said(key: &str, name: &str) -> String {
+    let e = cops_ep_session::err_in("tr", key, &[("name", name)]);
+    e.get("error").and_then(|v| v.as_str()).unwrap().to_string()
+}
+
 #[test]
 fn stop_kills_only_the_exact_session() {
     let sb = Sandbox::new("stop");
@@ -256,15 +262,15 @@ fn send_goes_to_exact_session_only_and_masked_pane_is_refused() {
     // maskeli (parola istemi gibi: echo kapalı) pane: GÖNDERME
     assert_eq!(
         ops.send("secret", "parola-sizmamali"),
-        Err("term_mask_blocked".to_string())
+        Err(said("term_mask_blocked", "secret"))
     );
     std::thread::sleep(Duration::from_millis(300));
     assert!(!sb.capture("secret").contains("parola-sizmamali"));
 
     // olmayan ve ön ek adlar: reddedilir, hiçbir pane'e gitmez
-    assert_eq!(ops.send("ope", "x-onek"), Err("not_running".to_string()));
-    assert_eq!(ops.send("yok", "x-yok"), Err("not_running".to_string()));
-    assert_eq!(ops.send("", "x-bos"), Err("not_running".to_string()));
+    assert_eq!(ops.send("ope", "x-onek"), Err("no_exact_match".to_string()));
+    assert_eq!(ops.send("yok", "x-yok"), Err("no_exact_match".to_string()));
+    assert_eq!(ops.send("", "x-bos"), Err("no_exact_match".to_string()));
     std::thread::sleep(Duration::from_millis(300));
     for s in ["open", "openbar", "secret"] {
         let c = sb.capture(s);
@@ -281,11 +287,11 @@ fn send_refuses_open_dialog_and_non_tmux_pid() {
     sb.new_session("open", "cat");
     let host = TestHost::live(&sb);
     let ops = RealAgentOps::new(&host, sb.tmux()).with_open_dialog(|_| "question".into());
-    assert_eq!(ops.send("open", "x-diyalog"), Err("question_open".into()));
+    assert_eq!(ops.send("open", "x-diyalog"), Err(said("question_open", "open")));
     // tmux dışı pid (bu test süreci): not_tmux_backed
     let me = TestHost::scripted(&sb, vec![vec![proc_of("open", std::process::id())]]);
     let ops2 = RealAgentOps::new(&me, sb.tmux());
-    assert_eq!(ops2.send("open", "x-dis"), Err("not_tmux_backed".into()));
+    assert_eq!(ops2.send("open", "x-dis"), Err(said("not_tmux_backed", "open")));
     std::thread::sleep(Duration::from_millis(300));
     let c = sb.capture("open");
     assert!(!c.contains("x-diyalog") && !c.contains("x-dis"));

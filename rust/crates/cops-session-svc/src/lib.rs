@@ -144,7 +144,8 @@ pub const AGENTS_REAPER_ACTIVATION_FILE: &str = "front_agents_reaper";
 
 /// `parent_closed` kancasının GÖLGE hali: hiçbir şey durdurmaz/yazmaz. Etkinken Rust'ın kapattığı ad hâlâ ajan ilişkiliyse
 /// (kapı ile kill arasında çocuk açılmış olabilir) Python `parent_closed`ın dokunacağı canlı kayıtları günlüğe yazar.
-/// Etkinleştirme dosyası her çağrıda bakılır.
+/// Etkinleştirme dosyası her çağrıda bakılır. Çocuk adı (`/api/agents/stop`) atlanır: Python `parent_closed` çocukta yalnız
+/// kaydı "stopped" yapar, onu da `plan_stop` hemen ardından `stopped_by_request` ile yazar.
 pub fn shadow_parent_closed_hook(
     state_dir: PathBuf,
     paths: cops_providers::Paths,
@@ -152,6 +153,7 @@ pub fn shadow_parent_closed_hook(
 ) -> Box<dyn Fn(&str) + Send + Sync> {
     Box::new(move |name| {
         if !state_dir.join(AGENTS_REAPER_ACTIVATION_FILE).is_file()
+            || cops_providers::ucli::is_child_name(name)
             || !agent_related(&state_dir, name)
         {
             return;

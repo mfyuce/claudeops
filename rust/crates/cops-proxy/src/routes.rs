@@ -90,6 +90,7 @@ impl RouteTable {
     }
 
     /// Kimliği kancanın KENDİSİNİN denetlediği kayıt (yazma yöntemleri yalnız buradan: yetki kaynağı gövdede olabilir).
+    /// `POST` kancası `may_pass_body` derse isteği gövdesiyle Python'a bırakabilir ([`RouteTable::post`] gibi).
     pub fn own_auth(
         &mut self,
         method: &'static str,

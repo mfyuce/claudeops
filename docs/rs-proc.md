@@ -570,7 +570,21 @@ Anahtar `<durum dizini>/front_agents_reaper` (varsayılan KAPALI). Python `ucli-
 - **Geri dönüş:** dosyayı sil + `copsd` yeniden başlat.
 
 
-## Dalga 4 dilim 3 tasarımı (henüz kod yok): `POST /api/agents/send|stop|start`
+## Dalga 4 dilim 3: `POST /api/agents/send|stop` bağı (yazıldı, DERLENMEDİ)
+
+Kod `copsd/src/agents_write.rs`; anahtar `<durum dizini>/front_agents_write` (açılışta bakılır, varsayılan KAPALI; tek kullanıcı + `web.token` + oturum çekirdeği). `start` kaydedilmez, istek Python'a gider.
+
+- **Yetki:** kimlik gövdeden ÖNCE. Panel token'ı = insan; `Bearer <ajan token'ı>` = üst oturum, yalnız kendi çocukları (başkasınınki 404, varlık sızmaz); yoksa 401. Kimlik bilgisi hiç taşımayan isteğin gövdesi belleğe alınmaz. Çok kullanıcıda kaydedilmez.
+- **Python'a devredilenler (yan etkiden önce, gövde aynen):** nesne olarak ayrıştırılamayan gövde; süreç taraması başarısız; adı `<üst>_aj<n>` biçiminde olmayan kayıtlı çocuğun `stop`u (Python `parent_closed` onu üst sayıp ailesini de kapatır). Kanca panik ederse 500, süre aşımında (120 sn) 503: Python'a düşülmez, çift işlem olmaz.
+- **Vekil:** `own_auth("POST", ..)` kaydı `may_pass_body` ile Python'a düşebilir oldu (`cops-proxy`; eskiden yalnız panel kimlikli kayıtlar). Düşen isteğe kimlik eklenmez.
+- **`send`:** `RealAgentOps::send` Python `_term_input(exact, auto)` sırasına getirildi: tam ad, tmux, maske yoklaması, açık diyalog (`strict`: açılamayan transkript = `unreadable`), `prepare_input` + `input_settle_delay`, `RefuseMasked` ile ikinci yoklama. Hata metni Python'la aynı (`err_in`), olaylar `send_refused_mask|dialog`. `notify_term_activity` karşılığı yok (yalnız `/ws` uyandırması).
+- **`stop`:** `SessionSvc::with_ctx` içindeki `RealHost` + `apply_stop(exact)`. Yalnız doğrulanan durdurma işaretlenir.
+- **Python'dan kasıtlı farklar (kapalı yön):** `no_exact_match` sonrası yeniden tarama düşerse çocuk "gitti" sayılmaz (502); aynı tam adda iki süreç varsa `send`/`stop` reddedilir (`ambiguous_name`).
+- **Gölge `parent_closed` kancası** çocuk adını atlar (yoksa her `stop`ta boş `ucli_agents_shadow_parent_closed` yazardı).
+- **Sınama:** `copsd` `agents_write::tests` (sahte `ops`, geçici dizin), `cops-proxy` `route_table` (`own_auth` düşüşü), `parity_write` yeni vektörler (`v9-tam-ad-yok-*`, `v8-ret-metni-*`). Gerçek tmux ile uçtan uca deneme YOK; anahtar açılmadan önce yalıtılmış ikiliyle yapılmalı.
+- **Geri dönüş:** `front_force_proxy`ye iki yolu yaz + SIGHUP ya da dosyayı sil + yeniden başlat.
+
+## Dalga 4 dilim 3 tasarımı: `POST /api/agents/send|stop|start` (`send|stop` yukarıda yazıldı, `start` açık)
 
 **Sıra: `send` + `stop` önce, `start` sonra.**
 

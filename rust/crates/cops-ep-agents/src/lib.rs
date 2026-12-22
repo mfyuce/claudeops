@@ -3,7 +3,7 @@
 //! Dış olgular [`AgentsEnv`]den gelir (gerçek uygulama [`real_env::RealAgentsEnv`]); planlayıcılar yanıtı ([`Reply`]:
 //! gövde + durum) Python ile bayt eşit üretir (`cops_ep_state::pyjson::dumps`, anahtar sırası dahil).
 //!
-//! Kapsam DIŞI (A3): `parent_closed`, reaper (A1: `send/stop` [`write`]; A2: `start` [`start`]). Bağ YOK: rota/copsd yok.
+//! Kapsam DIŞI (A3): `parent_closed`, reaper (A1: `send/stop` [`write`]; A2: `start` [`start`]). Bağ copsd'de: `agents_hook` (okuma), `agents_write` (`send|stop`); `start` bağsız.
 //!
 //! Bilinen sınırlar (gizlenmez):
 //! - Python'da yakalanmayan istisna (ör. `last_input_at` listeyse `TypeError`, `created` sayısal olmayan dizgeyse

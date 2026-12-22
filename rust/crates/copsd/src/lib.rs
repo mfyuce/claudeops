@@ -23,6 +23,7 @@
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
 pub mod agents_hook;
 pub mod agents_reaper;
+pub mod agents_write;
 pub mod ho_stop;
 pub mod index;
 pub mod periodic_hooks;

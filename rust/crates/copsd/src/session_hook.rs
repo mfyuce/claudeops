@@ -253,7 +253,7 @@ pub(crate) fn json_reply(status: u16, body: &Json) -> RouteResponse {
     r
 }
 
-fn fail(status: u16, msg: &str) -> RouteResponse {
+pub(crate) fn fail(status: u16, msg: &str) -> RouteResponse {
     let mut m = cops_state::Map::new();
     m.insert("ok".into(), Json::Bool(false));
     m.insert("error".into(), Json::from(msg.to_string()));

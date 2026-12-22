@@ -169,7 +169,15 @@ fn rust_env(e: &Env, spec: &Value) -> RealAgentsEnv {
     } else {
         strings(spec.get("running")).into_iter().collect()
     };
-    RealAgentsEnv::new(paths, Arc::new(probe), Box::new(move || running.clone()))
+    let after: Option<HashSet<String>> = spec
+        .get("running_after")
+        .map(|v| strings(Some(v)).into_iter().collect());
+    let scans = std::sync::atomic::AtomicUsize::new(0);
+    let sessions = move || {
+        let n = scans.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        after.clone().filter(|_| n > 0).unwrap_or_else(|| running.clone())
+    };
+    RealAgentsEnv::new(paths, Arc::new(probe), Box::new(sessions))
         .with_clock(fixed_now)
         .with_sources(Sources {
             now: fixed_now,
@@ -600,6 +608,29 @@ fn vectors() -> Vec<V> {
                 json!({"ok": false, "error": "term_session_gone"}),
             ),
     );
+    // `no_exact_match`: tarama adı artık listelemiyorsa çocuk gitti (işaretlenir), hâlâ listeliyorsa 502 ve kayıt değişmez
+    for (tag, after) in [("gitti", json!(["p"])), ("duruyor", json!(["p", "p_aj1"]))] {
+        v.push(
+            stop(
+                &format!("v9-tam-ad-yok-{tag}"),
+                json!({"name": "p_aj1"}),
+            )
+            .set("running_after", after)
+            .set("stop_result", json!({"ok": false, "error": "no_exact_match"})),
+        );
+    }
+    // `_term_input` ret sözlükleri gerçek metinleriyle (ASCII dışı gövde kaçışı dahil)
+    for key in ["term_mask_blocked", "question_open", "not_tmux_backed", "term_session_gone"] {
+        let e = cops_ep_session::err_in("tr", key, &[("name", "p_aj1")]);
+        v.push(
+            send(
+                &format!("v8-ret-metni-{key}"),
+                json!({"name": "p_aj1", "text": "x"}),
+            )
+            .agent("p")
+            .set("send_result", serde_json::from_str(&e.to_compact()).unwrap()),
+        );
+    }
     v.push(stop("v9-defter-yok", json!({"name": "p_aj1"})).set("registry", json!(null)));
     v.push(stop("v9-bozuk-alan-korunur", json!({"name": "p_aj1"})).rec(
         "p_aj1",

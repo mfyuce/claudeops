@@ -179,6 +179,44 @@ async fn panel_entries_need_token_own_auth_entries_do_not() {
     assert_eq!(body(&r), "HOOK:open");
 }
 
+/// `own_auth` POST + `may_pass_body`: `Bearer evet` ise kendisi cevaplar, değilse Python'a bırakır.
+struct OwnPass;
+
+impl RouteHook for OwnPass {
+    fn route(&self, _view: &RequestView) -> Option<usize> {
+        Some(64)
+    }
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "çağrılmamalı") })
+    }
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        Box::pin(async move {
+            (req.view.header("authorization") == Some("Bearer evet")).then(|| RouteResponse {
+                status: 200,
+                headers: vec![],
+                body: b"HOOK:own".to_vec(),
+            })
+        })
+    }
+}
+
+#[tokio::test]
+async fn own_auth_post_may_pass_to_python_without_added_credentials() {
+    let mut t = RouteTable::new();
+    t.own_auth("POST", "/api/own", Arc::new(OwnPass));
+    let px = Proxy::with_secret(upstream().await, "onkapi")
+        .with_route_table(t, cops_auth::Token::new(TOKEN));
+    let addr = serve(px).await;
+    let r = call(addr, "POST", "/api/own", "Authorization: Bearer evet\r\n").await;
+    assert_eq!(body(&r), "HOOK:own");
+    let r = call(addr, "POST", "/api/own", "").await;
+    assert!(body(&r).starts_with("UPSTREAM:POST /api/own"), "{r}");
+    assert!(!r.contains(TOKEN), "{r}");
+}
+
 struct Verdict(LocalVerdict);
 
 impl LocalAuth for Verdict {

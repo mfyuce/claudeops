@@ -1181,6 +1181,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_files(table, ctx);
     register_files_browse(table, ctx);
     crate::agents_hook::register(table, ctx);
+    crate::agents_write::register(table, ctx);
     register_files_mutate(table, ctx);
     register_files_rest(table, ctx);
     register_upload(table, ctx);

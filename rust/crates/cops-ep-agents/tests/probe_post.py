@@ -13,12 +13,15 @@ fake_time = N(time=lambda: spec["now"])
 wa.time = fake_time
 ag.time = fake_time
 calls = []
+scans = []      # tarama sayısı: ikincisinden başlayarak `running_after` (oturum arada kapandı)
 
 
 def _sessions():
     if spec.get("sessions_error"):
         raise OSError("scan failed")
-    return [N(name=n) for n in spec.get("running") or []]
+    scans.append(1)
+    names = spec["running_after"] if len(scans) > 1 and "running_after" in spec else spec.get("running")
+    return [N(name=n) for n in names or []]
 
 
 def _send(name, text):
