@@ -14,7 +14,7 @@ use hyper::client::conn::http1::{self, SendRequest};
 use hyper_util::rt::TokioIo;
 use tokio::time::Instant;
 
-use crate::endpoint::Endpoint;
+use crate::endpoint::{take_bearer, Endpoint};
 use crate::net::Connector;
 
 pub type BoxError = Box<dyn StdError + Send + Sync>;
@@ -178,7 +178,9 @@ impl Pool {
         if a.body.is_none() && a.method == Method::POST {
             headers.push((http::header::CONTENT_LENGTH, HeaderValue::from_static("0")));
         }
-        let req = Self::request(a.endpoint, a.method, a.target, headers, full(a.body))
+        let (target, bearer) = take_bearer(a.target);
+        headers.extend(bearer.map(|v| (http::header::AUTHORIZATION, v)));
+        let req = Self::request(a.endpoint, a.method, &target, headers, full(a.body))
             .map_err(|m| fail(m, false))?;
         let resp =
             match tokio::time::timeout_at(step(a.timeout), sender.try_send_request(req)).await {
@@ -248,7 +250,9 @@ impl Pool {
             progress: progress.clone(),
         }
         .boxed_unsync();
-        let req = Self::request(ep, Method::POST, target, headers, body)?;
+        let (target, bearer) = take_bearer(target);
+        headers.extend(bearer.map(|v| (http::header::AUTHORIZATION, v)));
+        let req = Self::request(ep, Method::POST, &target, headers, body)?;
         let send = sender.send_request(req);
         tokio::pin!(send);
         let resp = loop {

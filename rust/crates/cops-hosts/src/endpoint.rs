@@ -133,9 +133,76 @@ pub fn urlencode<K: AsRef<str>, V: AsRef<str>>(q: &[(K, V)]) -> String {
         .join("&")
 }
 
+/// `quote_plus`un tersi (yalnız bizim ürettiğimiz sorgu parçaları için).
+fn unquote_plus(s: &str) -> Vec<u8> {
+    let b = s.as_bytes();
+    let mut out = Vec::with_capacity(b.len());
+    let mut i = 0;
+    while i < b.len() {
+        let hex = b
+            .get(i + 1..i + 3)
+            .and_then(|h| std::str::from_utf8(h).ok())
+            .and_then(|h| u8::from_str_radix(h, 16).ok());
+        match (b[i], hex) {
+            (b'%', Some(v)) => {
+                out.push(v);
+                i += 3;
+                continue;
+            }
+            (b'+', _) => out.push(b' '),
+            (c, _) => out.push(c),
+        }
+        i += 1;
+    }
+    out
+}
+
+/// `?token=`ı hedeften ayırıp `Authorization: Bearer` değerine taşır: sorgu dizesi uzak tarafın tünel/vekil erişim
+/// kayıtlarına düşer. Uzak ön yüz ikisini de kabul eder (Python `web_hosts._bearer`). Başlığa konamayan değer yerinde kalır.
+pub(crate) fn take_bearer(target: &str) -> (String, Option<http::HeaderValue>) {
+    let Some((head, query)) = target.split_once('?') else {
+        return (target.to_string(), None);
+    };
+    let mut token = None;
+    let keep: Vec<&str> = query
+        .split('&')
+        .filter(|part| match part.strip_prefix("token=") {
+            Some(t) => {
+                token = Some(unquote_plus(t));
+                false
+            }
+            None => true,
+        })
+        .collect();
+    let value = token.filter(|t| !t.is_empty()).and_then(|t| {
+        let mut bytes = b"Bearer ".to_vec();
+        bytes.extend(t);
+        http::HeaderValue::from_bytes(&bytes).ok()
+    });
+    let Some(mut value) = value else {
+        return (target.to_string(), None);
+    };
+    value.set_sensitive(true);
+    let rest = if keep.is_empty() {
+        head.to_string()
+    } else {
+        format!("{head}?{}", keep.join("&"))
+    };
+    (rest, Some(value))
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn token_moves_from_query_to_header() {
+        let (t, v) = take_bearer("/a?x=1&token=a%26b&y=2");
+        assert_eq!(t, "/a?x=1&y=2");
+        assert_eq!(v.unwrap().as_bytes(), b"Bearer a&b");
+        assert_eq!(take_bearer("/a?token=t").0, "/a");
+        assert_eq!(take_bearer("/a?x=1"), ("/a?x=1".to_string(), None));
+    }
 
     #[test]
     fn parses_common_forms() {
