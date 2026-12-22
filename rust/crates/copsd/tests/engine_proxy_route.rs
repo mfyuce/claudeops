@@ -231,6 +231,19 @@ async fn python_identity_remote_host_and_machine_wide_stay_python() {
     assert_eq!(hits(&w), 0);
 }
 
+/// R1-15: kimliksiz motor durumu, `default` Python'dayken de (iso Rust'ta) stewardd'den gelir.
+#[tokio::test]
+async fn engine_status_without_steward_goes_to_engine() {
+    let w = world(Some(Some("ENGINE"))).await;
+    for t in [
+        "/api/steward/engine/status",
+        "/api/steward/engine/status?steward=eski",
+    ] {
+        let (_, body) = call(&w, "GET", t, "", true).await;
+        assert_eq!(body, "ENGINE", "{t}");
+    }
+}
+
 #[tokio::test]
 async fn unauthorized_never_reaches_engine() {
     let w = world(Some(Some("ENGINE"))).await;

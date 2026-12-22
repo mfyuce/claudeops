@@ -15,6 +15,10 @@ const MACHINE_WIDE: [&str; 4] = [
     "/api/steward/panic",
 ];
 
+/// Motorun kendi durum ucu: kimliksiz biçimi TÜM kimlikleri gösterir ve yalnız `cops-stewardd`de vardır; en az bir Rust kimliği
+/// varken kimliğe bakılmadan oraya gider (karar `copsd::engine_proxy`de).
+pub const ENGINE_STATUS: &str = "/api/steward/engine/status";
+
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
     Python,

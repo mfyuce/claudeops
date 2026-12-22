@@ -141,6 +141,9 @@ impl EngineProxy {
     }
 
     fn goes_to_engine(&self, view: &RequestView, body: Option<&[u8]>) -> bool {
+        if view.method == "GET" && view.path == engine_route::ENGINE_STATUS {
+            return self.rust.read().is_ok_and(|s| !s.is_empty());
+        }
         engine_route::route(
             &view.path,
             &view.raw_query,
