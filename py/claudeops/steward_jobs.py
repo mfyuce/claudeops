@@ -660,7 +660,8 @@ def submit_job(sid: str, project: str, kind: str, params: Dict[str, Any], spec_t
                 if j.get("state") in RETRYABLE_STATES:
                     tried += 1
                     continue
-                return {"ok": True, "id": j.get("id"), "state": j.get("state"), "deduplicated": True, "job": job_view(j)}
+                return {"ok": True, "id": j.get("id"), "state": j.get("state"), "deduplicated": True,
+                        "will_deliver": is_open(j) or bool(pending_stage(j)), "job": job_view(j)}
     base_key = key
     if tried:       # varaka da aynı anahtarla ESKİ başarısız işi döndürmesin: deneme sayısı anahtara eklenir
         key = f"{base_key}:r{tried}"

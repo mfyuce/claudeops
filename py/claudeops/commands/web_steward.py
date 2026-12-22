@@ -7549,6 +7549,10 @@ def _job_fast_path(action: "sw.Action", cfg: "sw.Config", q: "sw.Question", path
         return None
     msg = (f"{req['kind']} işi varaka'ya GÖNDERİLDİ: #{res.get('id')} ({res.get('state')}); sonuç hazır olunca bu oturuma "
            "otomatik iletilir, polling/bekleme yazma.")
+    if res.get("will_deliver") is False:      # kapanmış eski kayıt döndü: servise istek gitmedi, sonuç da gelmeyecek (P5-01)
+        at = time.strftime("%Y-%m-%d %H:%M", time.localtime(float((res.get("job") or {}).get("created_at") or 0)))
+        msg = (f"{req['kind']} isteği YENİDEN GÖNDERİLMEDİ: aynı istek {at} tarihinde #{res.get('id')} olarak gönderilmişti ve kapandı "
+               f"({res.get('state')}). Yeni sonuç GELMEYECEK, bekleme; eski sonuçla ilerle, yeniden koşması şartsa sahibine sor.")
     sw.answer_question(q.id, msg, paths, by="motor")
     sw.log_event("job_auto_submit", paths=paths, project=proj, kind=req["kind"], id=res.get("id"), state=res.get("state"), question=q.id)
     return {"ok": True, "id": q.id, "notified": False, "routine": True, "auto_job": res.get("id")}
