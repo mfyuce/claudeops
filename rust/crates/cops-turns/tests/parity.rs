@@ -16,7 +16,8 @@ out = []
 for c in sc:
     clock = [0.0]
     sleeps = [0]
-    calls = {"ex": [], "cancel": 0, "push": 0, "busy": 0}
+    calls = {"ex": [], "cancel": 0, "push": 0, "busy": 0, "mk": []}
+    mk_seq = list(c.get("mk") or [None])
     ex_seq = list(c["ex"]); busy_seq = list(c.get("busy") or [False]); push_seq = list(c.get("push") or []); disc = list(c.get("disc") or [])
     class P:
         def busy_status_pattern(self): return c.get("pattern")
@@ -25,6 +26,9 @@ for c in sc:
             return ex_seq.pop(0) if len(ex_seq) > 1 else ex_seq[0]
         def discover_live_sid(self, cwd, snap):
             return disc.pop(0) if disc else None
+        def reply_marker(self, cwd, sid):
+            calls["mk"].append(sid)
+            return mk_seq.pop(0) if len(mk_seq) > 1 else mk_seq[0]
     class Cancel:
         def is_set(self):
             calls["cancel"] += 1
@@ -38,12 +42,12 @@ for c in sc:
         calls["push"] += 1
         return push_seq.pop(0) if push_seq else None
     s = types.SimpleNamespace(name="n", cwd="/w", sid=c.get("sid"))
-    kw = dict(timeout=c.get("timeout", 10), poll=c.get("poll", 1.0), stable_polls=c.get("stable", 2), require_marker=c.get("marker"))
+    kw = dict(timeout=c.get("timeout", 10), poll=c.get("poll", 1.0), stable_polls=c.get("stable", 2), require_marker=c.get("marker"), baseline_marker=c.get("bm"))
     if "cancel_at" in c: kw["cancel"] = Cancel()
     if "push" in c: kw["push_check"] = push
     with mock.patch.object(turns.time, "sleep", sleep), mock.patch.object(turns.time, "monotonic", lambda: clock[0]), mock.patch.object(turns, "is_busy_now", busy), mock.patch.object(turns, "diag_log", lambda *a, **k: None):
         r = turns.wait_for_reply(s, P(), c["baseline"], {} if c.get("live") else None, **kw)
-    out.append({"r": r, "sids": calls["ex"], "sleeps": sleeps[0], "cancel": calls["cancel"], "push": calls["push"], "busy": calls["busy"]})
+    out.append({"r": r, "sids": calls["ex"], "sleeps": sleeps[0], "cancel": calls["cancel"], "push": calls["push"], "busy": calls["busy"], "mk": calls["mk"]})
 print(json.dumps(out))
 "#;
 
@@ -55,6 +59,8 @@ struct Fake {
     push: RefCell<Vec<Option<String>>>,
     disc: RefCell<Vec<Option<String>>>,
     sids: RefCell<Vec<Option<String>>>,
+    mk: RefCell<Vec<Option<String>>>,
+    mk_sids: RefCell<Vec<Option<String>>>,
     cancel_calls: Cell<u32>,
     cancel_at: Option<u32>,
     push_calls: Cell<u32>,
@@ -110,6 +116,10 @@ impl TurnIo for Fake {
     fn last_exchange(&self, sid: Option<&str>) -> Option<Value> {
         self.sids.borrow_mut().push(sid.map(String::from));
         pop_or_last(&self.ex)
+    }
+    fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
+        self.mk_sids.borrow_mut().push(sid.map(String::from));
+        pop_or_last(&self.mk)
     }
     fn busy_now(&self, _p: &str) -> bool {
         self.busy_calls.set(self.busy_calls.get() + 1);
@@ -263,6 +273,43 @@ fn scenarios() -> Vec<(String, Value)> {
             "baseline equals after change back",
             json!({"ex": [ex("a"), ex("eski"), ex("eski"), ex("eski")], "baseline": b()}),
         ),
+        (
+            "same answer, marker moved",
+            json!({"ex": [ex("eski")], "baseline": b(), "bm": "m1", "mk": ["m1", "m1", "m2"]}),
+        ),
+        (
+            "same answer, marker moved, pattern",
+            json!({"pattern": "busy", "ex": [ex("eski")], "baseline": b(), "bm": "m1", "mk": ["m1", "m1", "m2"]}),
+        ),
+        (
+            "same answer, marker still",
+            json!({"ex": [ex("eski")], "baseline": b(), "bm": "m1", "mk": ["m1"], "timeout": 5}),
+        ),
+        (
+            "same answer, no baseline marker",
+            json!({"ex": [ex("eski")], "baseline": b(), "mk": ["m2"], "timeout": 5}),
+        ),
+        (
+            "same answer, marker unknown",
+            json!({"ex": [ex("eski")], "baseline": b(), "bm": "m1", "timeout": 5}),
+        ),
+        (
+            "marker moves during read",
+            json!({"ex": [ex("eski"), ex("yeni")], "baseline": b(), "bm": "m1", "mk": ["m1", "m2"], "pattern": "busy"}),
+        ),
+        (
+            "marker moves every poll",
+            json!({"ex": [ex("eski")], "baseline": b(), "bm": "m1", "timeout": 6,
+                   "mk": ["m2", "m2", "m3", "m3", "m4", "m4", "m5", "m5"]}),
+        ),
+        (
+            "marker with unreadable exchange",
+            json!({"ex": [null, ex("eski")], "baseline": b(), "bm": "m1", "mk": ["m2"]}),
+        ),
+        (
+            "same answer, empty text",
+            json!({"ex": [ex("")], "baseline": ex(""), "bm": "m1", "mk": ["m2"], "timeout": 5}),
+        ),
     ];
     v.drain(..).map(|(t, s)| (t.to_string(), s)).collect()
 }
@@ -295,6 +342,11 @@ fn rust_run(sc: &Value) -> Value {
         push: RefCell::new(strs("push")),
         disc: RefCell::new(strs("disc")),
         sids: RefCell::new(Vec::new()),
+        mk: RefCell::new(match strs("mk") {
+            m if m.is_empty() => vec![None],
+            m => m,
+        }),
+        mk_sids: RefCell::new(Vec::new()),
         cancel_calls: Cell::new(0),
         cancel_at: sc["cancel_at"].as_u64().map(|n| n as u32),
         push_calls: Cell::new(0),
@@ -309,10 +361,11 @@ fn rust_run(sc: &Value) -> Value {
         poll: sc["poll"].as_f64().unwrap_or(1.0),
         stable_polls: sc["stable"].as_u64().unwrap_or(2) as u32,
         require_marker: sc["marker"].as_str().map(String::from),
+        baseline_marker: sc["bm"].as_str().map(String::from),
     };
     let r = wait_for_reply(&io, &sc["baseline"], &opts);
     json!({"r": r, "sids": *io.sids.borrow(), "sleeps": io.sleeps.get(),
-           "cancel": io.cancel_calls.get(), "push": io.push_calls.get(), "busy": io.busy_calls.get()})
+           "cancel": io.cancel_calls.get(), "push": io.push_calls.get(), "busy": io.busy_calls.get(), "mk": *io.mk_sids.borrow()})
 }
 
 #[test]

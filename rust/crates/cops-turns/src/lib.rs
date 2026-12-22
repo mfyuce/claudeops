@@ -19,6 +19,10 @@ pub trait TurnIo {
     fn discover_live_sid(&self) -> Option<String>;
     /// `provider.last_exchange(cwd, sid)`; `None` = okunamadı.
     fn last_exchange(&self, sid: Option<&str>) -> Option<Self::Exchange>;
+    /// `reply_marker(provider, cwd, sid)`: son asistan mesajının işareti (opak, yalnız eşitlik); `None` = desteklenmiyor/yok.
+    fn reply_marker(&self, _sid: Option<&str>) -> Option<String> {
+        None
+    }
     /// `is_busy_now(name, pattern)`: son 8 satır, `strip_ansi`, desen arama; capture başarısızsa `false`.
     fn busy_now(&self, pattern: &str) -> bool;
     /// `exchange.get("assistant", "")`.
@@ -42,6 +46,9 @@ pub struct WaitOpts {
     pub poll: f64,
     pub stable_polls: u32,
     pub require_marker: Option<String>,
+    /// Gönderimden ÖNCEKİ [`TurnIo::reply_marker`]: aynı soruya aynı cevap gelince metin değişmez, işaretin ilerlemesi
+    /// "değişti" sayılır. `None` = yalnız metin karşılaştırılır.
+    pub baseline_marker: Option<String>,
 }
 
 impl Default for WaitOpts {
@@ -54,6 +61,7 @@ impl Default for WaitOpts {
             poll: POLL_INTERVAL_SECONDS,
             stable_polls: 2,
             require_marker: None,
+            baseline_marker: None,
         }
     }
 }
@@ -76,7 +84,7 @@ pub fn wait_for_reply<I: TurnIo>(
     opts: &WaitOpts,
 ) -> Option<String> {
     let pattern = opts.pattern.as_deref().filter(|p| !p.is_empty());
-    let mut previous: Option<I::Exchange> = None;
+    let mut previous: Option<(I::Exchange, Option<String>)> = None;
     let mut stable_count: u32 = 0;
     let mut none_streak: u32 = 0;
     let mut sid = opts.sid.clone();
@@ -98,7 +106,14 @@ pub fn wait_for_reply<I: TurnIo>(
                 sid = Some(found);
             }
         }
-        let Some(exchange) = io.last_exchange(sid.as_deref()) else {
+        // İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
+        let before = opts
+            .baseline_marker
+            .as_ref()
+            .and_then(|_| io.reply_marker(sid.as_deref()));
+        let exchange = io.last_exchange(sid.as_deref());
+        let marker = before.filter(|m| io.reply_marker(sid.as_deref()).as_ref() == Some(m));
+        let Some(exchange) = exchange else {
             none_streak += 1;
             if none_streak >= NONE_STREAK_LIMIT {
                 return None;
@@ -108,7 +123,8 @@ pub fn wait_for_reply<I: TurnIo>(
         none_streak = 0;
         let text = I::assistant(&exchange);
         // boş yanıt "bitti" sayılmaz (yeni oturumun satırı turundan önce görünür)
-        let changed = exchange != *baseline && !text.is_empty();
+        let advanced = marker.is_some() && marker != opts.baseline_marker;
+        let changed = (exchange != *baseline || advanced) && !text.is_empty();
         let marker_ok = opts
             .require_marker
             .as_deref()
@@ -119,12 +135,13 @@ pub fn wait_for_reply<I: TurnIo>(
                 return Some(text);
             }
         } else {
-            if changed && previous.as_ref() == Some(&exchange) {
+            let current = (exchange, marker);
+            if changed && previous.as_ref() == Some(&current) {
                 stable_count += 1;
             } else {
                 stable_count = u32::from(changed);
             }
-            previous = Some(exchange);
+            previous = Some(current);
             if changed && marker_ok && stable_count >= opts.stable_polls {
                 remember(io, opts, sid.as_deref());
                 return Some(text);
@@ -172,6 +189,81 @@ mod tests {
         }
         fn remember_live_sid(&self, sid: &str) {
             self.saved.borrow_mut().push(sid.to_string());
+        }
+    }
+
+    /// Her yoklamada `(metin, işaret)` dizisinin sıradaki adımı; dizi bitince sonuncusu.
+    struct Steps {
+        clock: std::cell::Cell<f64>,
+        at: std::cell::Cell<usize>,
+        steps: Vec<(&'static str, Option<&'static str>)>,
+    }
+
+    impl Steps {
+        fn new(steps: &[(&'static str, Option<&'static str>)]) -> Steps {
+            Steps {
+                clock: std::cell::Cell::new(0.0),
+                at: std::cell::Cell::new(0),
+                steps: steps.to_vec(),
+            }
+        }
+        fn step(&self) -> (&'static str, Option<&'static str>) {
+            self.steps[self.at.get().min(self.steps.len() - 1)]
+        }
+    }
+
+    impl TurnIo for Steps {
+        type Exchange = String;
+        fn now(&self) -> f64 {
+            self.clock.get()
+        }
+        fn sleep(&self, secs: f64) {
+            self.clock.set(self.clock.get() + secs);
+        }
+        fn cancelled(&self) -> bool {
+            false
+        }
+        fn push_check(&self) -> Option<String> {
+            None
+        }
+        fn discover_live_sid(&self) -> Option<String> {
+            None
+        }
+        fn last_exchange(&self, _sid: Option<&str>) -> Option<String> {
+            let text = self.step().0.to_string();
+            self.at.set(self.at.get() + 1);
+            Some(text)
+        }
+        fn reply_marker(&self, _sid: Option<&str>) -> Option<String> {
+            self.step().1.map(String::from)
+        }
+        fn busy_now(&self, _pattern: &str) -> bool {
+            false
+        }
+        fn assistant(ex: &String) -> String {
+            ex.clone()
+        }
+    }
+
+    fn same_answer(steps: &[(&'static str, Option<&'static str>)], pattern: Option<&str>, base: Option<&str>) -> Option<String> {
+        let opts = WaitOpts {
+            pattern: pattern.map(String::from),
+            sid: Some("s".into()),
+            timeout: 5.0,
+            baseline_marker: base.map(String::from),
+            ..WaitOpts::default()
+        };
+        wait_for_reply(&Steps::new(steps), &"yanit".to_string(), &opts)
+    }
+
+    #[test]
+    fn identical_answer_is_a_reply_only_when_the_marker_moved() {
+        for pattern in [None, Some("Esc")] {
+            let moved = [("yanit", Some("m1")), ("yanit", Some("m2"))];
+            assert_eq!(same_answer(&moved, pattern, Some("m1")).as_deref(), Some("yanit"));
+            assert_eq!(same_answer(&[("yanit", Some("m1"))], pattern, Some("m1")), None);
+            assert_eq!(same_answer(&[("yanit", Some("m2"))], pattern, None), None);
+            assert_eq!(same_answer(&[("yanit", None)], pattern, Some("m1")), None);
         }
     }
 

@@ -115,6 +115,9 @@ impl LocalFacts for RealLocalFacts {
             })
         }))
     }
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>> {
+        Ok(self.live.with_live(wall(), |l| l.reply_marker_text(Cli::parse(&p.cli), &p.cwd, sid)))
+    }
     fn snapshot_for_live_sid(&self, _cwd: &str, cli: &str) -> R<bool> {
         Ok(self.live.with_live(wall(), |l| l.snapshot_for_live_sid(Cli::parse(cli)).is_some()))
     }

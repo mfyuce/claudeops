@@ -34,6 +34,8 @@ pub struct WaitCall {
     pub poll: f64,
     pub stable_polls: u32,
     pub require_marker: String,
+    /// Yerel: gönderimden önceki [`OrchHost::reply_marker`]; uzakta hep yok.
+    pub baseline_marker: Option<String>,
 }
 
 pub trait OrchHost: Sync {
@@ -47,6 +49,8 @@ pub trait OrchHost: Sync {
     fn fetch_exchange(&self, host: &str, name: &str, t: &Target) -> Result<Option<Json>, String>;
     /// `provider.snapshot_for_live_sid(cwd)` (yalnız yerel ve `sid` yokken çağrılır).
     fn live_snapshot(&self, t: &Target) -> Option<Self::Snap>;
+    /// `turns.reply_marker(provider, cwd, sid)` (yalnız yerel; gönderimden ÖNCE).
+    fn reply_marker(&self, t: &Target) -> Option<String>;
     /// `_send_prompt`.
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String>;
     /// Yerel: `turns.wait_for_reply`; uzak: `_wait_for_reply_remote`. `push` her yoklamada çağrılır.
@@ -115,6 +119,11 @@ pub fn run_turn<H: OrchHost>(
     } else {
         None
     };
+    let baseline_marker = if p.host == "local" {
+        host.reply_marker(t)
+    } else {
+        None
+    };
     let key: Key = (run_id.to_string(), p.host.clone(), p.name.clone());
     state.begin_wait(key.clone());
     let t0 = host.monotonic();
@@ -154,6 +163,7 @@ pub fn run_turn<H: OrchHost>(
             poll: 1.0,
             stable_polls: 3,
             require_marker: require_marker.to_string(),
+            baseline_marker,
         };
         let push = || state.pop_pushed(&key);
         Ok(Ok(host.wait_reply(

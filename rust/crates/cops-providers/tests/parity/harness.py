@@ -698,6 +698,10 @@ def _chat_out(v):
     return v
 
 
+def _marker(m):
+    return list(m) if isinstance(m, tuple) else m
+
+
 def op_chat(a):
     p = _prov(a)
     cwd, sid = a["cwd"], a.get("sid")
@@ -706,6 +710,7 @@ def op_chat(a):
         "full_history": _safe(lambda: p.full_history(cwd, sid)),
         "last_message_role": _safe(lambda: p.last_message_role(cwd, sid)),
         "extra_file_roots": p.extra_file_roots(cwd),
+        "reply_marker": _safe(lambda: _marker(p.reply_marker(cwd, sid))),
     }
     if a["cli"] == "ucli":
         out["read_chat_history"] = _safe(lambda: ucli_client.read_chat_history(cwd, sid or ""))

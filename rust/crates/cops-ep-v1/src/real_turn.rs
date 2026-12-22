@@ -103,6 +103,9 @@ impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
     fn last_exchange(&self, sid: Option<&str>) -> Option<Self::Exchange> {
         self.live.last_exchange(self.cli, self.cwd, sid)
     }
+    fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
+        self.live.reply_marker_text(self.cli, self.cwd, sid)
+    }
     fn remember_live_sid(&self, sid: &str) {
         if let Some(env) = self.env {
             env.remember_live_sid(self.name, sid);

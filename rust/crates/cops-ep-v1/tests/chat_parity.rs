@@ -21,6 +21,7 @@ for c in sc:
         def has_conversation(self): calls.append("has"); return c["has"]
         def last_exchange(self, cwd, sid): calls.append("base"); return {"a": 1} if c["base"] else None
         def snapshot_for_live_sid(self, cwd): calls.append("snap"); return "SNAP"
+        def reply_marker(self, cwd, sid): calls.append("marker:%s:%s" % (cwd, sid)); return "M"
         def prepare_input(self, t): return "P:" + t
         def input_settle_delay(self): return 0.1
     s = types.SimpleNamespace(name="sess", cli="claude", cwd="/w", sid=c["sid"])
@@ -29,8 +30,8 @@ for c in sc:
         return (None, {"error": c["err"]}) if c["err"] is not None else (s, None)
     def send(name, text, settle_delay=None):
         calls.append("send:%s:%s:%s" % (name, text, settle_delay)); return c["send"]
-    def wait(s_, p, b, snap):
-        calls.append("wait:%s:%s" % (b, snap)); return c["reply"]
+    def wait(s_, p, b, snap, baseline_marker=None):
+        calls.append("wait:%s:%s:%s" % (b, snap, baseline_marker)); return c["reply"]
     with mock.patch.object(web, "_term_resolve", resolve), mock.patch.object(web, "get_provider", lambda cli: P()), \
          mock.patch.object(web, "tmux_send_keys", send), mock.patch.object(web, "open_dialog_reason", lambda *a, **k: ""), mock.patch.object(web.turns, "wait_for_reply", wait), \
          mock.patch.object(web, "diag_log", lambda *a, **k: None), mock.patch.object(web.secrets, "token_hex", lambda n: "cd" * n), \
@@ -74,16 +75,22 @@ impl V1Host for H<'_> {
     fn blocked(&self, _: &Sess) -> String {
         String::new() // diyalog reddi ayrı testte (`open_dialog_refuses_before_send`)
     }
+    fn reply_marker(&self, s: &Sess) -> Option<String> {
+        let sid = s.sid.as_deref().unwrap_or("None");
+        self.calls.borrow_mut().push(format!("marker:{}:{sid}", s.cwd));
+        Some("M".into())
+    }
     fn send(&self, s: &Sess, text: &str) -> bool {
         self.calls
             .borrow_mut()
             .push(format!("send:{}:P:{text}:0.1", s.name));
         self.c["send"].as_bool().unwrap()
     }
-    fn wait(&self, _: &Sess, _: &(), snap: Option<&()>) -> Option<String> {
+    fn wait(&self, _: &Sess, _: &(), snap: Option<&()>, marker: Option<String>) -> Option<String> {
         self.calls.borrow_mut().push(format!(
-            "wait:{{'a': 1}}:{}",
-            if snap.is_some() { "SNAP" } else { "None" }
+            "wait:{{'a': 1}}:{}:{}",
+            if snap.is_some() { "SNAP" } else { "None" },
+            marker.as_deref().unwrap_or("None")
         ));
         self.c["reply"].as_str().map(String::from)
     }
@@ -311,10 +318,13 @@ fn open_dialog_refuses_before_send() {
         fn blocked(&self, _: &Sess) -> String {
             "transcript".into()
         }
+        fn reply_marker(&self, s: &Sess) -> Option<String> {
+            self.0.reply_marker(s)
+        }
         fn send(&self, _: &Sess, _: &str) -> bool {
             panic!("açık diyaloğa gönderildi")
         }
-        fn wait(&self, _: &Sess, _: &(), _: Option<&()>) -> Option<String> {
+        fn wait(&self, _: &Sess, _: &(), _: Option<&()>, _: Option<String>) -> Option<String> {
             panic!("gönderilmeden beklendi")
         }
         fn lock(&self, n: &str) -> Box<dyn std::any::Any> {

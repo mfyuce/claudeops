@@ -32,14 +32,17 @@ pub trait V1Host {
     fn snapshot(&self, s: &Sess) -> Self::Snap;
     /// `open_dialog_reason(..., strict=True)`: boş değilse tuş BASILMAZ (açık diyalog ya da denetlenemedi).
     fn blocked(&self, s: &Sess) -> String;
+    /// `turns.reply_marker(provider, s.cwd, s.sid)`: gönderimden ÖNCE alınır.
+    fn reply_marker(&self, s: &Sess) -> Option<String>;
     /// `tmux_send_keys(name, prepare_input(text), settle_delay=...)`.
     fn send(&self, s: &Sess, text: &str) -> bool;
-    /// `turns.wait_for_reply(s, provider, baseline, live_snapshot)`.
+    /// `turns.wait_for_reply(s, provider, baseline, live_snapshot, baseline_marker=)`.
     fn wait(
         &self,
         s: &Sess,
         baseline: &Self::Exchange,
         snap: Option<&Self::Snap>,
+        baseline_marker: Option<String>,
     ) -> Option<String>;
     /// Oturum başına kilit (düşünce bırakılır).
     fn lock(&self, name: &str) -> Box<dyn std::any::Any>;
@@ -78,10 +81,11 @@ pub fn chat_completion<H: V1Host>(host: &H, data: &Py) -> Out {
     if !blocked.is_empty() {
         return Out::Json(dialog_open(&s.name, &blocked));
     }
+    let marker = host.reply_marker(&s);
     if !host.send(&s, &req.user_text) {
         return Out::Json(send_failed(&s.name));
     }
-    let Some(reply) = host.wait(&s, &baseline, snap.as_ref()) else {
+    let Some(reply) = host.wait(&s, &baseline, snap.as_ref(), marker) else {
         return Out::Json(reply_timeout(&model));
     };
     let (id, created) = (host.new_id(), host.now());

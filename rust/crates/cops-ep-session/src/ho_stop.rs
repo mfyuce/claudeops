@@ -124,6 +124,8 @@ pub trait HoStopIo {
     fn is_tmux_backed(&self, pid: u32) -> R<bool>;
     /// `provider.last_exchange(cwd, sid)`; `None` = okunamadı.
     fn last_exchange(&self, p: &HoProc, sid: Option<&str>) -> R<Option<Json>>;
+    /// `turns.reply_marker(provider, cwd, sid)`: son asistan mesajının işareti; `None` = desteklenmiyor/yok.
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>>;
     /// `_handover(name, lang=, exact=)` (sonuç sözlüğü).
     fn handover(&self, name: &str, lang: &str, exact: bool) -> R<Json>;
     /// `provider.snapshot_for_live_sid(cwd) is not None`.
@@ -134,7 +136,7 @@ pub trait HoStopIo {
     fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>>;
     /// `turns.is_busy_now(name, pattern)`.
     fn busy_now(&self, name: &str, pattern: &str) -> R<bool>;
-    /// `turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=, poll=, stable_polls=, require_marker=, cancel=None)`:
+    /// `turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=, poll=, stable_polls=, require_marker=, cancel=None, baseline_marker=)`:
     /// uygulayıcı [`wait_local_via_turns`]i çağırır (bağ ve test sahtesi aynı döngüyü kullanır).
     #[allow(clippy::too_many_arguments)]
     fn wait_local(
@@ -146,6 +148,7 @@ pub trait HoStopIo {
         poll: f64,
         stable_polls: u32,
         marker: &str,
+        baseline_marker: Option<&str>,
     ) -> R<Option<String>>;
     /// `_stop(name, lang=, exact=)` (bağda `plan_stop` + `apply_stop`).
     fn stop(&self, name: &str, lang: &str, exact: bool) -> R<Json>;
@@ -312,6 +315,9 @@ impl TurnIo for LocalTurns<'_> {
     fn last_exchange(&self, sid: Option<&str>) -> Option<Json> {
         self.keep(self.io.last_exchange(self.p, sid)).flatten()
     }
+    fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
+        self.keep(self.io.reply_marker(self.p, sid)).flatten()
+    }
     fn busy_now(&self, pattern: &str) -> bool {
         self.keep(self.io.busy_now(&self.p.name, pattern))
             .unwrap_or(false)
@@ -341,6 +347,7 @@ pub fn wait_local_via_turns(
     poll: f64,
     stable_polls: u32,
     marker: &str,
+    baseline_marker: Option<&str>,
 ) -> R<Option<String>> {
     let pattern = io.busy_pattern(&p.cli)?;
     let turns = LocalTurns {
@@ -356,6 +363,7 @@ pub fn wait_local_via_turns(
         poll,
         stable_polls,
         require_marker: Some(marker.to_string()),
+        baseline_marker: baseline_marker.map(String::from),
     };
     let out = wait_for_reply(&turns, baseline, &opts);
     if let Some(e) = turns.err.borrow_mut().take() {
@@ -405,6 +413,7 @@ pub fn stop_with_handover(
     let Some(baseline) = io.last_exchange(s, s.sid.as_deref())? else {
         return Ok(Some(ho_stop_fail(lang, "", Code::HandoverUnreadable)));
     };
+    let baseline_marker = io.reply_marker(s, s.sid.as_deref())?;
     let res = io.handover(&s.name, lang, true)?;
     if !flag(&res, "ok") {
         return Ok(Some(ho_stop_fail(
@@ -427,6 +436,7 @@ pub fn stop_with_handover(
         HO_STOP_POLL_SECONDS,
         2,
         READY_MARKER,
+        baseline_marker.as_deref(),
     )?;
     if reply.is_none() {
         io.diag("ho_stop_reask", vec![("name", s.name.clone())]);
@@ -440,6 +450,7 @@ pub fn stop_with_handover(
                 HO_STOP_POLL_SECONDS,
                 2,
                 READY_MARKER,
+                baseline_marker.as_deref(),
             )?;
         }
     }

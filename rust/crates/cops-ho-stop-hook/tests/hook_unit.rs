@@ -42,6 +42,9 @@ impl HoStopIo for Quick {
     fn last_exchange(&self, _p: &HoProc, _s: Option<&str>) -> R<Option<Json>> {
         unreachable!()
     }
+    fn reply_marker(&self, _p: &HoProc, _s: Option<&str>) -> R<Option<String>> {
+        unreachable!()
+    }
     fn handover(&self, _n: &str, _l: &str, _e: bool) -> R<Json> {
         unreachable!()
     }
@@ -66,6 +69,7 @@ impl HoStopIo for Quick {
         _po: f64,
         _s: u32,
         _m: &str,
+        _b0: Option<&str>,
     ) -> R<Option<String>> {
         unreachable!()
     }

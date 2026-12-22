@@ -220,6 +220,20 @@ impl HoStopIo for Fake {
         let v = val(&cur)?;
         Ok(if v.is_null() { None } else { Some(jv(&v)) })
     }
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>> {
+        if !self.waiting() {
+            self.l(format!("reply_marker|{}|{}", p.cwd, pyopt(&sid)));
+        }
+        let mut cur = &self.spec["marker"];
+        if self.waiting() {
+            for e in self.spec["markers"].as_array().into_iter().flatten() {
+                if e[0].as_f64().unwrap() <= self.t() {
+                    cur = &e[1];
+                }
+            }
+        }
+        Ok(cur.as_str().map(String::from))
+    }
     fn handover(&self, name: &str, lang: &str, exact: bool) -> R<Json> {
         self.l(format!("handover|{name}|{lang}|exact={}", pyb(exact)));
         Ok(jv(&val(&self.nxt("handover", &self.spec["handover"]))?))
@@ -248,16 +262,18 @@ impl HoStopIo for Fake {
         poll: f64,
         stable_polls: u32,
         marker: &str,
+        baseline_marker: Option<&str>,
     ) -> R<Option<String>> {
         self.l(format!(
-            "wait|{}|timeout={}|poll={}|stable={stable_polls}|marker={marker}|live={}|cancel=None",
+            "wait|{}|timeout={}|poll={}|stable={stable_polls}|marker={marker}|live={}|cancel=None|base={}",
             p.name,
             g(timeout),
             g(poll),
-            pyb(live)
+            pyb(live),
+            pyopt(&baseline_marker)
         ));
         self.set_waiting(true);
-        let r = wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker);
+        let r = wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker, baseline_marker);
         self.set_waiting(false);
         let r = r?;
         self.l(format!(

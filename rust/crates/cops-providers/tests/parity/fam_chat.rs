@@ -174,6 +174,25 @@ fn claude_cases(b: &mut Build<'_>) {
 
     let q = msg("user", json!("soru"), json!({}));
     let r = msg("assistant", json!("cevap"), json!({}));
+    // yanıt işareti: yalnız ana zincirin asistan satırı ilerletir, `uuid` metin değilse işaret yok
+    let answer = |uuid: Value, side: bool| {
+        msg("assistant", json!([{"type": "text", "text": "aynı"}]), json!({"uuid": uuid, "isSidechain": side}))
+    };
+    let rows = [
+        answer(json!("A1"), false),
+        msg("user", json!("soru"), json!({"uuid": "U1"})),
+        answer(json!("S1"), true),
+        answer(json!("A2"), false),
+        answer(json!(""), false),
+        answer(json!(7), false),
+        answer(json!("A3 ğ"), false),
+    ];
+    for n in 1..=rows.len() {
+        let c = b.claude(&format!("isaret-{n}"), lines(&rows[..n]));
+        b.push(c);
+    }
+    let c = b.claude("isaret-ayni-cevap", lines(&[&rows[..4], &rows[1..2]].concat()));
+    b.agrees(c, json!({"reply_marker": "A2"}));
     // bayrakların doğruluk değeri
     for (i, v) in [
         json!(true),
@@ -515,6 +534,19 @@ fn codex_cases(b: &mut Build<'_>) {
         ));
         // takılma kararı (TBD#425): tam eşleşen rollout yoksa son rol bilinmiyor (sohbet cwd'nin en yenisini okur)
         b.agrees(c, json!({"last_message_role": null}));
+    }
+    // yanıt işareti: `timestamp` ve/veya `payload.id`
+    for (id, ts, mid) in [
+        ("zaman", json!("t1"), Value::Null),
+        ("kimlik", Value::Null, json!("m1")),
+        ("ikisi", json!("t1"), json!("m1")),
+        ("bos", json!(""), json!("")),
+        ("sayi", json!(5), json!(0)),
+    ] {
+        let row = json!({"timestamp": ts, "type": "response_item", "payload": {
+            "type": "message", "role": "assistant", "id": mid, "content": [block("output_text", "aynı")]}});
+        let c = b.codex(&format!("isaret-{id}"), lines(&[row.to_string(), user("sonra")]));
+        b.push(c);
     }
     let q = user("soru");
     let r = ai("cevap");
@@ -1572,6 +1604,7 @@ fn rs_chat(e: &Env, c: &Case) -> RsOut {
         "full_history": history(live.full_history(cli, cwd, sid)),
         "last_message_role": live.last_message_role(cli, cwd, sid).map(|r| value(&r)),
         "extra_file_roots": roots,
+        "reply_marker": live.reply_marker(cli, cwd, sid).map(|m| value(&m)),
         "roots": [paths.codex_sessions_dir(), paths.agy_conversations_dir(), paths.copilot_session_db()],
     }));
     if cli == Cli::Ucli {

@@ -79,6 +79,10 @@ impl LocalFacts for Facts {
         self.0.l(format!("last|{}|{s:?}", p.cwd));
         Ok(None)
     }
+    fn reply_marker(&self, p: &HoProc, s: Option<&str>) -> R<Option<String>> {
+        self.0.l(format!("mark|{}|{s:?}", p.cwd));
+        Ok(Some("M".into()))
+    }
     fn snapshot_for_live_sid(&self, c: &str, _cli: &str) -> R<bool> {
         self.0.l(format!("snap|{c}"));
         Ok(true)

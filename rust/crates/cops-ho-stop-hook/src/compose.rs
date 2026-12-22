@@ -66,6 +66,8 @@ pub trait LocalFacts: Send + Sync {
     fn is_tmux_backed(&self, pid: u32) -> R<bool>;
     /// `provider.last_exchange(cwd, sid)`; `None` = okunamadı.
     fn last_exchange(&self, p: &HoProc, sid: Option<&str>) -> R<Option<Json>>;
+    /// `turns.reply_marker(provider, cwd, sid)`.
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>>;
     /// `provider.snapshot_for_live_sid(cwd) is not None`.
     fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<bool>;
     /// `provider.busy_status_pattern()`.
@@ -221,6 +223,9 @@ impl HoStopIo for ComposedHoStopIo {
     fn last_exchange(&self, p: &HoProc, sid: Option<&str>) -> R<Option<Json>> {
         self.facts.last_exchange(p, sid)
     }
+    fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>> {
+        self.facts.reply_marker(p, sid)
+    }
     fn handover(&self, name: &str, lang: &str, exact: bool) -> R<Json> {
         // Python `_handover(name, lang=, exact=)`; `extra` boş.
         let body = obj(vec![
@@ -255,8 +260,9 @@ impl HoStopIo for ComposedHoStopIo {
         poll: f64,
         stable_polls: u32,
         marker: &str,
+        baseline_marker: Option<&str>,
     ) -> R<Option<String>> {
-        wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker)
+        wait_local_via_turns(self, p, baseline, live, timeout, poll, stable_polls, marker, baseline_marker)
     }
     fn stop(&self, name: &str, lang: &str, exact: bool) -> R<Json> {
         // Python `_stop(name, lang=, exact=)` = `plan_stop` (kilit öncesi çözüm) + `apply_stop` (kilit içi yeniden çözüm + `kill.py` yolu).

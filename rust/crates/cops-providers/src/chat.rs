@@ -11,7 +11,7 @@
 
 use crate::live::{Live, SqlCell};
 use crate::provider::Cli;
-use crate::pyfmt::{is_path_part, join_path, strip};
+use crate::pyfmt::{basename, is_path_part, join_path, strip};
 use crate::pyjson::Py;
 use std::collections::BTreeSet;
 
@@ -29,6 +29,11 @@ pub const AGY_STEPS_DESC_SQL: &str = "SELECT step_type, step_payload FROM steps 
 /// copilot oturumunun turları (tek parametre: oturum kimliği).
 pub const COPILOT_TURNS_SQL: &str =
     "SELECT user_message, assistant_response FROM turns WHERE session_id = ? ORDER BY turn_index";
+
+/// agy [`Live::reply_marker`]: yeniden eskiye asistan adımları (tek parametre: adım türü).
+pub const AGY_MARKER_SQL: &str = "SELECT idx, step_payload FROM steps WHERE step_type = ? AND typeof(step_payload) = 'blob' ORDER BY idx DESC";
+/// copilot [`Live::reply_marker`]: yanıtı dolu son tur (tek parametre: oturum kimliği).
+pub const COPILOT_MARKER_SQL: &str = "SELECT turn_index FROM turns WHERE session_id = ? AND assistant_response IS NOT NULL AND assistant_response != '' ORDER BY turn_index DESC LIMIT 1";
 
 /// Bir sohbet satırı. claude/codex/agy'de ikisi de metindir; ucli dosyadaki `role`/`content` değerini, copilot SQLite
 /// hücresini olduğu gibi geçirir (Python gibi: `null`, sayı ya da liste olabilir).
@@ -214,9 +219,9 @@ fn claude_last_role(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Py> {
 /// Tavan: bu kadar baytı aşan sondan-okuma bırakılır (`None` = bilinmiyor; kapalı yön).
 const TAIL_MAX_BYTES: u64 = 256 * 1024 * 1024;
 
-/// claude'un SON asistan yanıtının metni, dosya SONUNDAN ([`claude_last_role`] penceresi: baştan ayrıştırma yok). `claude_last` ile aynı
-/// seçim (yan zincir olmayan en yeni `assistant` satırı). Pencerede yoksa dört katına çıkar; dosya hiç asistan satırı içermiyorsa "".
-fn claude_last_answer_tail(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<String> {
+/// Transkriptin SONUNDAN başa ilk `pick` sonucu ([`claude_last_role`] penceresi: baştan ayrıştırma yok; bulunmazsa pencere dört katına
+/// çıkar). Dış `None` = okunamadı ya da tavan aşıldı, iç `None` = dosyada yok.
+fn newest_row<T>(tail: impl Fn(u64) -> Option<Vec<u8>>, pick: impl Fn(&Py) -> Option<T>) -> Option<Option<T>> {
     let mut window = TAIL_BYTES;
     loop {
         let data = tail(window)?;
@@ -228,21 +233,27 @@ fn claude_last_answer_tail(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<Stri
                 .position(|b| matches!(b, b'\n' | b'\r'))
                 .map_or(&[], |i| &data[i + 1..])
         };
-        if let Some(r) = raw_lines(rows)
-            .rev()
-            .filter_map(object_line)
-            .find(|r| kind(r) == Some("assistant") && !flag(r, "isSidechain"))
-        {
-            return Some(claude_text(claude_content(&r)));
+        if let Some(found) = raw_lines(rows).rev().filter_map(object_line).find_map(|r| pick(&r)) {
+            return Some(Some(found));
         }
         if whole {
-            return Some(String::new());
+            return Some(None);
         }
         if window >= TAIL_MAX_BYTES {
             return None;
         }
         window = window.saturating_mul(4);
     }
+}
+
+fn claude_answer_row(row: &Py) -> bool {
+    kind(row) == Some("assistant") && !flag(row, "isSidechain")
+}
+
+/// claude'un SON asistan yanıtının metni; `claude_last` ile aynı seçim (yan zincir olmayan en yeni `assistant` satırı). Dosya hiç asistan
+/// satırı içermiyorsa "".
+fn claude_last_answer_tail(tail: impl Fn(u64) -> Option<Vec<u8>>) -> Option<String> {
+    newest_row(tail, |r| claude_answer_row(r).then(|| claude_text(claude_content(r)))).map(Option::unwrap_or_default)
 }
 
 fn claude_history(data: &[u8]) -> Vec<ChatTurn> {
@@ -449,6 +460,17 @@ fn agy_step(row: &[SqlCell]) -> Option<(i64, &[u8])> {
 
 // ---------------------------------------------------------------------------------------------------------- copilot
 
+/// SQLite hücresinin değeri (BLOB metin olarak, bozuk UTF-8 U+FFFD).
+fn cell_value(cell: SqlCell) -> Py {
+    match cell {
+        SqlCell::Null => Py::Null,
+        SqlCell::Int(i) => Py::Int(i),
+        SqlCell::Real(f) => Py::Float(f),
+        SqlCell::Text(s) => Py::Str(s),
+        SqlCell::Blob(b) => Py::Str(String::from_utf8_lossy(&b).into_owned()),
+    }
+}
+
 /// `hücre or ""`.
 fn cell_or_empty(cell: &SqlCell) -> Py {
     match cell {
@@ -548,6 +570,75 @@ impl Live<'_> {
             return claude_last_answer_tail(|n| self.probe.read_tail(&path, n));
         }
         self.last_exchange(cli, cwd, sid).map(|e| e.assistant.py_str())
+    }
+
+    /// [`Live::last_exchange`]teki SON asistan mesajının kimliği (opak, yalnız eşitlik): YALNIZ yeni asistan mesajı yazılınca
+    /// ilerler (kullanıcı mesajı eklenince değil), aynı cevabın ikinci kez gelmesi böyle tanınır. Transkriptin tamamı
+    /// ayrıştırılmaz. None = desteklenmiyor (ucli, shell) ya da henüz asistan mesajı yok.
+    pub fn reply_marker(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<Py> {
+        match cli {
+            Cli::Claude => {
+                let path = self.jsonl_path_for(cwd, sid)?;
+                // her içerik bloğu kendi `uuid`sini taşır
+                newest_row(
+                    |n| self.probe.read_tail(&path, n),
+                    |r| claude_answer_row(r).then(|| r.get("uuid").cloned()),
+                )??
+                .filter(|u| matches!(u, Py::Str(s) if !s.is_empty()))
+            }
+            Cli::Codex => {
+                // rollout mesajında kimlik her zaman yok: satırın `timestamp`i (+ varsa `id`) ve dosyası
+                let path = self.codex_rollout_path(cwd, sid)?;
+                let (ts, id) = newest_row(
+                    |n| self.probe.read_tail(&path, n),
+                    |r| {
+                        matches!(codex_message(r), Some(("assistant", _))).then(|| {
+                            let of = |v: Option<&Py>| v.cloned().unwrap_or(Py::Null);
+                            (of(r.get("timestamp")), of(r.get("payload").and_then(|p| p.get("id"))))
+                        })
+                    },
+                )??;
+                (ts.truthy() || id.truthy()).then(|| Py::Array(vec![Py::Str(path), ts, id]))
+            }
+            Cli::Agy => {
+                let db = self.agy_db(cwd, sid)?;
+                let mut found = None;
+                self.probe
+                    .sqlite_rows(&db, AGY_MARKER_SQL, &[SqlCell::Int(AGY_STEP_ASSISTANT)], &mut |row| {
+                        let mut cells = row.into_iter();
+                        if let (Some(idx), Some(SqlCell::Blob(payload))) = (cells.next(), cells.next()) {
+                            if !agy_assistant_text(&payload).is_empty() {
+                                found = Some(cell_value(idx));
+                            }
+                        }
+                        found.is_none()
+                    });
+                let id = basename(&db).strip_suffix(".db").unwrap_or_default().to_string();
+                found.map(|idx| Py::Array(vec![Py::Str(id), idx]))
+            }
+            Cli::Copilot => {
+                let session = self.copilot_session(cwd, sid)?;
+                let mut found = None;
+                let complete = self.probe.sqlite_rows(
+                    &self.paths.copilot_session_db(),
+                    COPILOT_MARKER_SQL,
+                    &[SqlCell::Text(session.clone())],
+                    &mut |row| {
+                        found = row.into_iter().next().map(cell_value);
+                        false
+                    },
+                );
+                found
+                    .filter(|_| complete)
+                    .map(|turn| Py::Array(vec![Py::Str(session), turn]))
+            }
+            Cli::Ucli | Cli::Shell => None,
+        }
+    }
+
+    /// [`Live::reply_marker`], bekleme döngüsünün (`cops_turns::TurnIo`) taşıdığı metin biçiminde.
+    pub fn reply_marker_text(&self, cli: Cli, cwd: &str, sid: Option<&str>) -> Option<String> {
+        self.reply_marker(cli, cwd, sid).map(|m| m.to_value().to_string())
     }
 
     /// Kronolojik olarak son satırın rolü (takılma tespiti); None = bilinmiyor. claude/codex'te son satır okunamıyorsa,
@@ -710,15 +801,19 @@ impl Live<'_> {
         }
     }
 
-    /// `(kullanıcı, asistan)` turları; veritabanı yok ya da SQLite hatasında boş.
-    fn copilot_turns(&self, cwd: &str, sid: Option<&str>) -> Vec<(Py, Py)> {
-        let session = match sid.filter(|s| !s.is_empty()) {
+    /// Okunacak copilot konuşması: `sid`, yoksa cwd'nin en yenisi.
+    fn copilot_session(&self, cwd: &str, sid: Option<&str>) -> Option<String> {
+        match sid.filter(|s| !s.is_empty()) {
             Some(s) => Some(s.to_string()),
             None => self
                 .copilot_resume_id(cwd, &BTreeSet::new())
                 .filter(|s| !s.is_empty()),
-        };
-        let Some(session) = session else {
+        }
+    }
+
+    /// `(kullanıcı, asistan)` turları; veritabanı yok ya da SQLite hatasında boş.
+    fn copilot_turns(&self, cwd: &str, sid: Option<&str>) -> Vec<(Py, Py)> {
+        let Some(session) = self.copilot_session(cwd, sid) else {
             return Vec::new();
         };
         let mut out = Vec::new();
@@ -779,6 +874,26 @@ mod tests {
         assert_eq!(read(&padded), Some((0, false)));
         assert_eq!(read(&[0x80, 0x80]), None);
         assert_eq!(read(&[]), None);
+    }
+
+    #[test]
+    fn newest_row_grows_the_window_and_tells_missing_from_unreadable() {
+        let mut data = b"{\"type\":\"assistant\",\"uuid\":\"A1\"}\n".to_vec();
+        for _ in 0..20_000 {
+            data.extend_from_slice(b"{\"type\":\"user\",\"uuid\":\"U\"}\n");
+        }
+        assert!(data.len() as u64 > TAIL_BYTES);
+        let asked = std::cell::RefCell::new(Vec::new());
+        let tail = |n: u64| {
+            asked.borrow_mut().push(n);
+            let from = data.len().saturating_sub(usize::try_from(n).unwrap());
+            Some(data[from..].to_vec())
+        };
+        let uuid = |r: &Py| claude_answer_row(r).then(|| r.get("uuid").cloned());
+        assert_eq!(newest_row(tail, uuid), Some(Some(Some(Py::Str("A1".into())))));
+        assert_eq!(*asked.borrow(), [TAIL_BYTES, TAIL_BYTES * 4]);
+        assert_eq!(newest_row(|_| Some(b"{}\n".to_vec()), uuid), Some(None));
+        assert_eq!(newest_row(|_| None, uuid), None);
     }
 
     #[test]

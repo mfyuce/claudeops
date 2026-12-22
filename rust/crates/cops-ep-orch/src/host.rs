@@ -216,6 +216,9 @@ impl<P: Pane> TurnIo for PushIo<'_, P> {
     fn discover_live_sid(&self) -> Option<String> {
         self.inner.discover_live_sid()
     }
+    fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
+        self.inner.reply_marker(sid)
+    }
     fn remember_live_sid(&self, sid: &str) {
         self.inner.remember_live_sid(sid);
     }
@@ -289,6 +292,11 @@ where
 
     fn live_snapshot(&self, t: &Target) -> Option<Self::Snap> {
         self.live().snapshot_for_live_sid(Cli::parse(&t.cli))
+    }
+
+    fn reply_marker(&self, t: &Target) -> Option<String> {
+        self.live()
+            .reply_marker_text(Cli::parse(&t.cli), &t.cwd, t.sid.as_deref())
     }
 
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String> {
@@ -367,6 +375,7 @@ where
             poll: call.poll,
             stable_polls: call.stable_polls,
             require_marker: marker,
+            baseline_marker: call.baseline_marker.clone(),
         };
         Ok(wait_for_reply(&io, &exchange_of(baseline), &opts))
     }

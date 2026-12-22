@@ -221,6 +221,11 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
         blocked_reason(self.env, &s.name)
     }
 
+    fn reply_marker(&self, s: &Sess) -> Option<String> {
+        self.live
+            .reply_marker_text(Cli::parse(&s.cli), &s.cwd, s.sid.as_deref())
+    }
+
     fn send(&self, s: &Sess, text: &str) -> bool {
         let cli = Cli::parse(&s.cli);
         self.pane
@@ -233,6 +238,7 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
         s: &Sess,
         baseline: &Self::Exchange,
         snap: Option<&Self::Snap>,
+        baseline_marker: Option<String>,
     ) -> Option<String> {
         let cli = Cli::parse(&s.cli);
         let snapshot = snap.and_then(|o| o.as_ref());
@@ -242,6 +248,7 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
             sid: s.sid.clone(),
             has_live_snapshot: snap.is_some(),
             timeout: f64::from(TIMEOUT_SECS),
+            baseline_marker,
             ..WaitOpts::default()
         };
         wait_for_reply(&io, baseline, &opts)

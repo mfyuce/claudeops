@@ -26,6 +26,7 @@ class Sess:
 
 class Prov:
     def __init__(s, cli): s.cli = cli
+    def reply_marker(s, cwd, sid): return "M:%s:%s" % (cwd, sid)
     def snapshot_for_live_sid(s, cwd): return "SNAP" if s.cli == "agy" else None
 
 class Inline:
@@ -69,7 +70,7 @@ def run_case(case):
             else:
                 host, name, provider, baseline = a
             d = P[name]
-            log["wait"].append([kind, name, kw["timeout"], kw["poll"], kw["stable_polls"], kw["require_marker"], snap if kind == "local" else None, baseline])
+            log["wait"].append([kind, name, kw["timeout"], kw["poll"], kw["stable_polls"], kw["require_marker"], snap if kind == "local" else None, baseline, kw.get("baseline_marker")])
             if d.get("cancel_during_wait"): kw["cancel"].set()
             if d.get("push_text") is not None:
                 key = [k for k in w._WAITING if k[2] == name][0]
@@ -180,6 +181,9 @@ impl OrchHost for Fake<'_> {
     fn live_snapshot(&self, t: &Target) -> Option<String> {
         (t.cli == "agy").then(|| "SNAP".to_string())
     }
+    fn reply_marker(&self, t: &Target) -> Option<String> {
+        Some(format!("M:{}:{}", t.cwd, t.sid.as_deref().unwrap_or("None")))
+    }
     fn send_prompt(&self, host: &str, name: &str, cli: &str, prompt: &str) -> Result<bool, String> {
         self.send
             .lock()
@@ -220,7 +224,8 @@ impl OrchHost for Fake<'_> {
             } else {
                 Value::Null
             },
-            sv(baseline)
+            sv(baseline),
+            c.baseline_marker
         ]));
         let _ = t;
         let d = &self.parts[name];
