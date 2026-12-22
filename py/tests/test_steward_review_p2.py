@@ -307,5 +307,32 @@ class RemoteRespawnRetryTest(_Destructive):
             self.assertFalse(sw.load_state().get("ho_pending"))
 
 
+class DeferredCloseTest(_Destructive):
+    """P2-03: host bütçesine takılan kapanış, sahibin paused yaptığı projeyi done yapmaz ve ikinci devir istemez."""
+
+    def _two_paused(self, pause):
+        self.act()
+        for n in ("oiso", "oiso2"):
+            sw.upsert_project(n, phase="paused", host=HOST)
+            self.fake.facts[n] = _facts("not yazıldı\nREADY FOR HANDOVER")
+        self.fake.set(HOST, [_row("oiso"), _row("oiso2")])
+        sw.save_state(dict({"ho_pending": {"oiso": 5.0, "oiso2": 5.0}, "ho_close": {"oiso": "oiso", "oiso2": "oiso2"}}, **pause))
+        ws.tick_once("t")
+        self.assertEqual(self.paths_posted(), ["/api/stop"])
+        st = sw.load_state()
+        ws.tick_once("t")
+        self.assertEqual([(p[0], p[2]["name"]) for p in self.posts()], [("/api/stop", "oiso"), ("/api/stop", "oiso2")])
+        self.assertEqual({p.phase for p in sw.load_projects().values()}, {"paused"})
+        self.assertFalse(sw.load_state()["ho_pending"])
+        return st
+
+    def test_second_paused_project_stays_paused(self):
+        self._two_paused({})
+
+    def test_pause_reason_survives(self):
+        st = self._two_paused({"ho_pause": {"oiso2": "iş yok"}})
+        self.assertEqual((st["ho_pending"], st["ho_close"], st["ho_pause"]), ({"oiso2": 0.0}, {"oiso2": "oiso2"}, {"oiso2": "iş yok"}))
+
+
 if __name__ == "__main__":
     unittest.main()

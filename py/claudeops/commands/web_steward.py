@@ -3922,17 +3922,23 @@ def _remote_respawn(name: str, host: str, project: Optional[sw.Project], cfg: sw
     return dict(res, host=host)
 
 
-def _defer_destructive(action: sw.Action, paths: Any, world: Optional[sw.World]) -> bool:
+def _defer_destructive(action: sw.Action, paths: Any, world: Optional[sw.World], prev: Optional[Dict[str, Any]] = None) -> bool:
     """Host'un tick bütçesine takılan (`destructive_budget`) uzak eylemi bir SONRAKİ tick'e bırak: `plan_tick` onu
     planlarken izini (`ho_pending` / `done_pending`) silmişti, yeniden yazılmazsa eylem kaybolurdu. Karar yine saf
     çekirdekte: yeniden açma `ho_pending`e süresi dolmuş damgayla döner (READY/süre kuralı yeniden değerlendirilir),
-    STEWARD-DONE durdurması `done_pending`e. Diğer durdurmalar (boşta durdurma) zaten kendiliğinden yeniden planlanır;
+    devri bitmiş kapanış (`prev`: tick öncesi durumda `ho_close`) aynı izlerle geri döner (faza dokunulmaz, ikinci devir
+    istenmez), devirsiz STEWARD-DONE durdurması `done_pending`e. Diğer durdurmalar (boşta durdurma) zaten kendiliğinden yeniden planlanır;
     kapatma (`shutdown`) durdurması geri yazılmaz. Dönen: iz yeniden yazıldı mı."""
     try:
         with sw.steward_lock(paths):
             state = sw.load_state(paths)
             if action.kind == "respawn":
                 state.setdefault("ho_pending", {})[action.name] = 0.0      # 0 = süre çoktan doldu
+            elif action.kind == "stop" and action.name in ((prev or {}).get("ho_close") or {}):
+                state.setdefault("ho_pending", {})[action.name] = 0.0
+                for key in ("ho_close", "ho_pause"):
+                    if action.name in (prev.get(key) or {}):
+                        state.setdefault(key, {})[action.name] = prev[key][action.name]
             elif action.kind == "stop" and action.reason.startswith("STEWARD-DONE"):
                 proj = (world.project_key(action.name) if world is not None else "") or action.name
                 state.setdefault("done_pending", {})[action.name] = proj
@@ -5494,7 +5500,7 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                 if a.kind in _JOURNAL_KINDS:
                     _journal_done(paths, _journal_id(a))       # 'tamamlandı' (süreç ölmedi: istisna olsa da yeniden denenmez, hata her tick'te tekrarlanmasın)
                 if isinstance(res, dict) and res.get("code") == "destructive_budget":
-                    _defer_destructive(a, paths, world)     # host'un bu tick'lik yıkıcı hakkı doldu: sonraki tick'e
+                    _defer_destructive(a, paths, world, prev_state)     # host'un bu tick'lik yıkıcı hakkı doldu: sonraki tick'e
                 if isinstance(res, dict) and res.get("code") == "waiting_for":
                     _requeue_waiting(a, prev_state, world, paths)     # plandan sonra kutu açıldı: iz korunur
                 try:
