@@ -187,7 +187,7 @@ class DeliverTest(_Tmp):
 
     def test_stop_with_pause_payload_pauses_with_reason_after_ok_only(self):
         cfg = sw.Config(enabled=True)
-        sw.upsert_project("cli", phase="planned")
+        sw.upsert_project("cli", phase="planned", notes="eski not")
         proj = {"cli": sw.Project(name="cli", phase="planned", notes="eski not")}
         act = sw.Action("stop", "cli", "x", {"pause": {"project": "cli", "reason": "keepwarm zinciri: 3 dürtmede iş yok"}})
         notes = []
