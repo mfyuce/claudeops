@@ -1,0 +1,159 @@
+"""rsstew incelemesi 22 Ara 2026, Parça 4 (steward.py 1-3550) düzeltmelerinin testleri. Canlı tmux/CLI/ağ YOK.
+Çalıştırma: python3 -m unittest discover -s py/tests"""
+import dataclasses
+import json
+import os
+import sys
+import time
+import unittest
+from unittest import mock
+
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from steward_testlib import _Tmp  # noqa: E402
+from claudeops import review_remote as rr, settings, steward as sw, steward_ask, tbd_questions  # noqa: E402
+from claudeops.commands import web_steward as ws  # noqa: E402
+
+H = sw.MANUAL_HOLD_ASK_SECONDS
+MANUAL = "p20261210"
+
+
+def _fill(project="p"):
+    """Projenin açık soru sınırını birbirine benzemeyen üç oturum sorusuyla doldurur; en yenisi döner."""
+    for t in ("Kapak rengi mavi olsun mu?", "Dergi seçimi yapılsın mı?"):
+        sw.add_question(project, t, source=project)
+    return sw.add_question(project, "Telefon bağlantısı süreli olsun mu? (a) 7 gün (b) süresiz", source=project)
+
+
+def _views():
+    return [sw.SessionView(name=MANUAL, running=True, blueprint="p", busy=False)]
+
+
+def _world(owned):
+    return sw.World(sid="default", owners={"p": "default"}, owned=owned)
+
+
+class EngineSourceTest(_Tmp):
+    """P4-01: motorun kendi sorusu oturum sorusuyla hiçbir yönde birleşmez; `source` cevabın yolunu değiştirmez."""
+
+    def setUp(self):
+        super().setUp()
+        sw.upsert_project("p", phase="planned", goal="g")
+
+    def _adopt_ask(self):
+        now = time.time()
+        hold = {"p": {"since": now - H - 1, "session": MANUAL}}
+        _, asks, _ = sw.manual_hold_step(hold, _views(), _world({"p": "p"}), sw.load_projects(), [], now)
+        return asks[0]["text"]
+
+    def _step(self):
+        """Uygulayıcı: elle açılmış `MANUAL` oturumu çalışıyor, kayıtlı `p` kapalı."""
+        now = time.time()
+        with sw.steward_lock():
+            st = sw.load_state()
+            st["manual_hold"] = {"p": {"since": now - H - 1, "session": MANUAL, "asked": True}}
+            sw.save_state(st)
+        ws._maintain_manual_hold(_views(), sw.load_projects(), _world({"p": "p"}), None, "default", now, sw.Config())
+        return (sw.load_state().get("owned") or {}).get("p")
+
+    def test_adopt_ask_is_not_appended_to_a_session_question(self):
+        main = _fill()
+        q, how = sw.add_question_ex("p", self._adopt_ask(), source=sw.OWNED_ADOPT_SOURCE, options=["evet", "hayır"])
+        self.assertEqual((how, q.source), ("new", sw.OWNED_ADOPT_SOURCE))
+        got = sw.find_question(main.id)
+        self.assertEqual((got.source, got.extra_texts), ("p", []))
+        sw.answer_question(main.id, "evet, (a) 7 gün olsun", by="owner_panel")
+        self.assertNotEqual(self._step(), MANUAL)                                   # ana soruya "evet" izleme onayı değil
+        self.assertEqual([x.id for x in sw.undelivered_answers(sw.load_questions())], [main.id])
+        sw.answer_question(q.id, "evet")
+        self.assertEqual(self._step(), MANUAL)                                      # kendi cevabı eskisi gibi
+
+    def test_session_question_is_not_appended_to_an_engine_question(self):
+        for src, text in ((sw.OWNED_ADOPT_SOURCE, self._adopt_ask()), (rr.ASK_SOURCE, rr.ask_text("p", "h1")),
+                          (sw.UPPER_MODEL_SOURCE, "p: fable high kullanılsın mı?"), ("job-red", "İş isteği gönderilmedi: tür yok"),
+                          ("dry-report", "Ölçüm raporu hazır, açalım mı?")):
+            with self.subTest(src):
+                sw.save_questions([])
+                _fill()
+                e, _ = sw.add_question_ex("p", text, source=src)
+                q, how = sw.add_question_ex("p", "Yazar sırası nasıl olacak acaba?", source="p20261212")
+                got = sw.find_question(e.id)
+                self.assertEqual((got.source, got.text, got.extra_texts), (src, text, []))
+                self.assertEqual(how, "merged")                                     # sınır yalnız oturum sorularını sayar
+                self.assertNotEqual(q.id, e.id)
+
+    def test_engine_questions_do_not_use_up_the_cap(self):
+        for i, src in enumerate(("job-red", "upper_model", sw.OWNED_ADOPT_SOURCE)):
+            sw.add_question("p", f"motor sorusu {src}", source=src)
+        self.assertEqual(sw.add_question_ex("p", "Kapak rengi mavi olsun mu?", source="p")[1], "new")
+
+    def test_answer_does_not_cross_the_source_border(self):
+        text = "p için `plan.md` ve `run.py` hazır, başlayalım mı?"
+        a = sw.add_question("p", text, source="job-red")
+        sw.answer_question(a.id, "bekle")
+        self.assertEqual(sw.add_question_ex("p", text, source="p")[1], "new")
+
+    def test_topic_match_does_not_cross_the_source_border(self):
+        q, _ = sw.add_question_ex("p", "`plan.md` ile `run.py` ne olsun?", source="p")
+        e, how = sw.add_question_ex("p", "`plan.md` ile `run.py` için iş isteği reddedildi, düzeltilsin mi?", source="job-red")
+        self.assertEqual((how, sw.find_question(q.id).source), ("new", "p"))
+
+    def test_reviewer_where_answer_reaches_the_project(self):
+        _fill()
+        q, _ = sw.add_question_ex("p", rr.ask_text("p", "h1"), source=rr.ASK_SOURCE, options=rr.OPTIONS)
+        sw.add_question("p", "Yazar sırası nasıl olacak acaba?", source="p20261212")
+        sw.answer_question(q.id, "Uzak")
+        self.assertEqual(sw.load_projects()["p"].review_where, "remote")
+
+    # eski kodun yanlış kaynakla KAYDETTİĞİ sorular (canlıda q20261208_162743_d912)
+
+    def _stored(self, src, text="Telefon bağlantısı süreli olsun mu? (a) 7 gün (b) süresiz", **kw):
+        q = sw.Question(id="q1", project="p", text=text, created_at=time.time() - 9e5, source=src, **kw)
+        with open(sw.paths_for("default").questions, "w", encoding="utf-8") as f:
+            json.dump([dataclasses.asdict(q)], f)
+        return q
+
+    def test_stored_session_question_with_adopt_source_is_a_session_question(self):
+        for answer in ("evet, (a) 7 gün olsun", "a", "hayır"):
+            with self.subTest(answer):
+                st = sw.load_state()
+                st["owned"] = {"p": "p"}
+                sw.save_state(st)
+                self._stored(sw.OWNED_ADOPT_SOURCE, extra_texts=[self._adopt_ask(), "Uygulamalar ayrı kökende mi olsun?"])
+                sw.answer_question("q1", answer, by="owner_panel")
+                self.assertEqual(self._step(), "p")                                 # elle açılmış oturum izlemeye alınmaz
+                q = sw.find_question("q1")
+                self.assertEqual((q.status, q.delivered_at, q.source), ("answered", 0.0, ""))
+                v = sw.SessionView(name="p", running=True, blueprint="p", busy=False)
+                acts, _ = sw.plan_tick([v], sw.load_projects(), {}, sw.Config(enabled=True), time.time(), [q], [])
+                self.assertEqual([(a.kind, a.name) for a in acts if a.kind == "deliver_answer"], [("deliver_answer", "p")])
+
+    def test_stored_adopt_ask_among_extras_is_split_with_its_own_source(self):
+        ask = self._adopt_ask()
+        self._stored(sw.OWNED_ADOPT_SOURCE, extra_texts=[ask, "Uygulamalar ayrı kökende mi olsun?", "Jeton yenilensin mi?"])
+        sw.answer_question("q1", "a")
+        got = {q.text: (q.source, q.extra_texts) for q in sw.open_questions()}
+        self.assertEqual(got, {ask: (sw.OWNED_ADOPT_SOURCE, []), "Uygulamalar ayrı kökende mi olsun?": ("", ["Jeton yenilensin mi?"])})
+
+    def test_stored_session_question_with_reviewer_source_is_a_session_question(self):
+        for answer in ("hayır", "Uzak", "/tmp/x olsun"):
+            with self.subTest(answer):
+                self._stored(rr.ASK_SOURCE)
+                sw.answer_question("q1", answer, by="owner_panel")
+                self.assertEqual(sw.load_projects()["p"].review_where, "")
+                self.assertEqual(sw.find_question("q1").delivered_at, 0.0)
+
+    def test_stored_engine_questions_keep_their_source(self):
+        for lang in ("tr", "en"):
+            _, asks, _ = sw.manual_hold_step({"p": {"since": 1.0, "session": MANUAL}}, _views(), _world({"p": "p"}), sw.load_projects(),
+                                             [], time.time(), lang)
+            for src, text in ((sw.OWNED_ADOPT_SOURCE, asks[0]["text"]), (rr.ASK_SOURCE, rr.ask_text("p", "h1", lang)), ("job-red", "x")):
+                self._stored(src, text)
+                self.assertEqual(sw.load_questions()[0].source, src)
+
+    def test_owner_sources_cover_the_engine_sources(self):
+        self.assertEqual(steward_ask.OWNER_SOURCES, sw.ENGINE_ASK_SOURCES)
+        self.assertLessEqual({rr.ASK_SOURCE, sw.OWNED_ADOPT_SOURCE, sw.UPPER_MODEL_SOURCE}, sw.ENGINE_ASK_SOURCES)
+
+
+if __name__ == "__main__":
+    unittest.main()

@@ -16,7 +16,7 @@ SEEN_GAP_SECONDS = 30 * 60
 DECISIONS_FILE = "owner_decisions.md"
 DECISIONS_MAX_CHARS = 8000
 # Sahibe kalan kaynaklar: uzak review yeri, üst model onayı, ölçüm raporu, gönderilemeyen iş isteği, elle açılan oturumu benimseme
-OWNER_SOURCES = frozenset({"reviewer-where", "upper_model", "dry-report", "job-red", sw.OWNED_ADOPT_SOURCE})
+OWNER_SOURCES = sw.ENGINE_ASK_SOURCES
 # "gerçekten bitti mi" sorusu: `source` oturum adıdır (cevap oraya iletilir), `done_conflict_answer` gibi metinden tanınır
 DONE_CONFLICT_MARK = "STEWARD-DONE-CONFIRMED"
 
