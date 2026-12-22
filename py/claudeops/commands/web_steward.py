@@ -1077,6 +1077,7 @@ def notify_phone(text: str, click: str = "", title: str = "claudeops degnekci", 
             return False
     if not topic:
         return False
+    text = rv.redact_secrets(text)      # metin üçüncü tarafa gider: API anahtarı/token/DSN parolası kalıpları maskelenir (S1)
 
     def _post() -> None:
         try:
