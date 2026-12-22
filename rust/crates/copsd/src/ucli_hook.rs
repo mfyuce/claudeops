@@ -9,14 +9,17 @@
 //! - `host=<uzak>` (`checks`, `checks-mode`, `metrics*`, `compare`: Python `web_hosts.proxy_get` yapar);
 //! - hesaplama paniği ya da `spawn_blocking` hatası.
 //!
-//! Yazan uçlar (`ask`, `checks`, `checks-mode` POST, `approvals` POST, `io/ask`) BU dilimde yok: kayıtlı değildir, Python cevaplar.
+//! Yazan uçlardan YALNIZ `POST /api/ucli/{ask,checks,checks-mode}` (dilim 2, aynı anahtar, [`UcliWriteHook`]); `approvals` POST ve `io/ask`
+//! henüz yok: kayıtlı değildir, Python cevaplar.
 //! Geri dönüş: dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
 
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
+use cops_ep_ucli::post::{dispatch_post, Caller};
 use cops_ep_ucli::real_env::RealUcliEnv;
 use cops_ep_ucli::{dispatch_get, Ctx, Viewer, GET_PATHS};
-use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_providers::pyjson::Py;
+use cops_proxy::gate::{BodyError, RouteHook, RouteRequest, RouteResponse};
 use cops_proxy::routes::RouteTable;
 use std::path::Path;
 use std::sync::Arc;
@@ -104,6 +107,85 @@ impl RouteHook for UcliReadHook {
     }
 }
 
+/// Dilim 2: kaydedilen POST yolları (`cops_ep_ucli::post::POST_PATHS`in `approvals` ve `io/ask` dışı alt kümesi).
+pub const POST_PATHS: [&str; 3] = ["/api/ucli/ask", "/api/ucli/checks-mode", "/api/ucli/checks"];
+
+/// Python `web_hosts.HOST_ROUTED_PATHS`te olan POST yolları (gövdede `host` uzaksa Python proxy'ler).
+const POST_HOST_ROUTED: [&str; 2] = ["/api/ucli/checks", "/api/ucli/checks-mode"];
+
+/// Python `do_POST` gövde sınırı (`MAX_JSON_BODY_BYTES`).
+const BODY_LIMIT: usize = 2 * 1024 * 1024;
+
+/// `_host_from_body` yerel mi: yok / yanlış değer / `""` / `"local"` yerel; başka her şey (uzak ad, metin olmayan doğru değer) Python'a.
+fn body_host_local(m: &cops_state::Map) -> bool {
+    match m.get("host") {
+        None => true,
+        Some(v) if !v.truthy() => true,
+        Some(cops_state::Json::Str(h)) => {
+            let h = cops_state::pycompat::strip(h);
+            h.is_empty() || h == "local"
+        }
+        Some(_) => false,
+    }
+}
+
+/// `POST /api/ucli/{ask,checks,checks-mode}`. Gövde JSON nesnesi değilse ya da `host` uzaksa Python (400 / `proxy`).
+pub struct UcliWriteHook {
+    env: Arc<RealUcliEnv>,
+}
+
+impl UcliWriteHook {
+    pub fn new(env: Arc<RealUcliEnv>) -> UcliWriteHook {
+        UcliWriteHook { env }
+    }
+
+    fn serve(&self, view: &RequestView, body: &[u8]) -> Option<RouteResponse> {
+        if signed_forward(view) {
+            return None;
+        }
+        let text = std::str::from_utf8(body).ok()?;
+        let text = if text.is_empty() { "{}" } else { text };
+        let json = cops_state::Json::parse(text).ok()?;
+        let m = json.as_object()?;
+        if POST_HOST_ROUTED.contains(&view.path.as_str()) && !body_host_local(m) {
+            return None;
+        }
+        let py = Py::parse(text)?;
+        let who = Caller {
+            uid: "panel".into(),
+            ip: view.client_ip.to_string(),
+        };
+        dispatch_post(&*self.env, &view.path, &py, &who).map(|r| response(&r))
+    }
+}
+
+impl RouteHook for UcliWriteHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        (view.method == "POST" && POST_PATHS.contains(&view.path.as_str())).then_some(BODY_LIMIT)
+    }
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal error") }) // may_pass_body: çağrılmaz
+    }
+    fn may_pass_body(&self) -> bool {
+        true
+    }
+    fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
+        let me = UcliWriteHook {
+            env: self.env.clone(),
+        };
+        Box::pin(async move {
+            let b = match req.body {
+                Ok(b) => b,
+                Err(BodyError::TooLarge) | Err(BodyError::Read) => return None,
+            };
+            tokio::task::spawn_blocking(move || me.serve(&req.view, &b))
+                .await
+                .ok()
+                .flatten()
+        })
+    }
+}
+
 /// Etkin mi (dosya var).
 pub fn enabled(state_dir: &Path) -> bool {
     state_dir.join(ACTIVATION_FILE).is_file()
@@ -137,12 +219,16 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             return;
         }
     };
+    let wr: Arc<dyn RouteHook> = Arc::new(UcliWriteHook::new(env.clone()));
+    for p in POST_PATHS {
+        table.post(p, wr.clone());
+    }
     let hook: Arc<dyn RouteHook> = Arc::new(UcliReadHook::new(env));
     for p in paths() {
         table.get(p, hook.clone());
     }
     eprintln!(
-        "copsd: /api/ucli + /api/io okumaları (C6c dilim 1, {} yol) Rust'ta",
+        "copsd: /api/ucli + /api/io okumaları ({} yol) + POST ask|checks|checks-mode (C6c dilim 1-2) Rust'ta",
         paths().len()
     );
 }

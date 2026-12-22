@@ -94,3 +94,7 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
    kişiye bağlı), `--dist`/HOME yok. Test: `copsd/tests/ucli_read_route.rs` (kapalıyken davranış aynı dahil) + `ucli_hook` birim testleri;
    planlayıcıların Python paritesi `cops-ep-ucli` testlerinde. Geri dönüş: dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
    `/api/status/{metrics,metrics/sessions,compare}` (Rust'a özgü eşler) bu kancada DEĞİL.
+2. **`POST /api/ucli/{ask,checks,checks-mode}`** (aynı `front_ucli_read` anahtarı, `ucli_hook::UcliWriteHook`, `may_pass_body`): gövde 2 MiB sınırlı JSON
+   NESNESİ olmalı (değilse Python 400 verir: kanca `None`); `checks`/`checks-mode`te gövdede `host` uzaksa ya da metin olmayan doğru değerse Python
+   (`proxy`); imzalı iletim Python. Çağıran `uid="panel"` (tek kullanıcı, Python `p is None`), `ip` = istemci adresi. `approvals` POST, `io/ask` bağlı DEĞİL
+   (§2 dilim 2-4: sürdürme koşucusu + `with_scan` önce). Test: `copsd/tests/ucli_read_route.rs` `post_*` (kapalıyken aynı davranış dahil).

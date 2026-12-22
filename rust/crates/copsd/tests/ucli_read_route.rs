@@ -181,3 +181,139 @@ async fn remote_host_signed_forward_multi_user_and_unauthorized_stay_with_python
     let a = serve(&w).await;
     assert_eq!(get(a, "/api/ucli/approvals", true, "").await.1, "PYTHON");
 }
+
+async fn post(
+    addr: SocketAddr,
+    path: &str,
+    body: &str,
+    auth: bool,
+    extra: &str,
+) -> (String, String) {
+    let a = if auth {
+        format!("Authorization: Bearer {TOKEN}\r\n")
+    } else {
+        String::new()
+    };
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(
+        format!(
+            "POST {path} HTTP/1.1\r\nHost: x\r\n{a}{extra}Content-Type: application/json\r\nContent-Length: {}\r\nConnection: close\r\n\r\n{body}",
+            body.len()
+        )
+        .as_bytes(),
+    )
+    .await
+    .unwrap();
+    let mut out = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(5), s.read_to_end(&mut out)).await;
+    let i = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    (
+        String::from_utf8_lossy(&out[..i]).to_lowercase(),
+        String::from_utf8_lossy(&out[i + 4..]).into_owned(),
+    )
+}
+
+const WRITES: [&str; 3] = ["/api/ucli/ask", "/api/ucli/checks-mode", "/api/ucli/checks"];
+
+#[tokio::test]
+async fn post_off_without_file_goes_to_python() {
+    for (active, wired) in [(false, true), (true, false)] {
+        let w = world(active, false, wired).await;
+        let a = serve(&w).await;
+        for p in WRITES {
+            assert_eq!(
+                post(a, p, r#"{"name":"zz"}"#, true, "").await.1,
+                "PYTHON",
+                "{p}"
+            );
+        }
+    }
+}
+
+#[tokio::test]
+async fn post_on_answers_in_rust_and_defers_what_python_must_decide() {
+    let w = world(true, false, true).await;
+    let a = serve(&w).await;
+    // bekleyen soru yok: `{ok, question: null}` (Python `ucli_ask.pending`)
+    let (h, b) = post(a, "/api/ucli/ask", r#"{"name":"zz"}"#, true, "").await;
+    assert!(h.contains(" 200"), "{h}");
+    assert_eq!(b, r#"{"ok": true, "question": null}"#);
+    // kayıtsız oturum: 409 (Python `oturum kontrollerle açılmadı`)
+    let (h, b) = post(
+        a,
+        "/api/ucli/checks-mode",
+        r#"{"name":"zz","mode":"x"}"#,
+        true,
+        "",
+    )
+    .await;
+    assert!(h.contains(" 409"), "{h} {b}");
+    assert!(b.contains(r#""ok": false"#), "{b}");
+    // uzak host (gövdede): Python proxy'ler; yerel `host` Rust'ta
+    for p in ["/api/ucli/checks", "/api/ucli/checks-mode"] {
+        assert_eq!(
+            post(a, p, r#"{"name":"zz","host":"yuhem"}"#, true, "")
+                .await
+                .1,
+            "PYTHON",
+            "{p}"
+        );
+        assert_eq!(
+            post(a, p, r#"{"name":"zz","host":123}"#, true, "").await.1,
+            "PYTHON",
+            "{p}"
+        );
+    }
+    assert_ne!(
+        post(
+            a,
+            "/api/ucli/checks-mode",
+            r#"{"name":"zz","host":"local"}"#,
+            true,
+            ""
+        )
+        .await
+        .1,
+        "PYTHON"
+    );
+    // nesne olmayan / bozuk gövde: Python 400 verir
+    for body in ["[]", "not json", "null"] {
+        assert_eq!(
+            post(a, "/api/ucli/ask", body, true, "").await.1,
+            "PYTHON",
+            "{body}"
+        );
+    }
+    // imzalı iletim Python'a; kimliksiz 401
+    assert_eq!(
+        post(
+            a,
+            "/api/ucli/ask",
+            r#"{"name":"zz"}"#,
+            true,
+            "X-Cops-Fwd-Sig: x\r\n"
+        )
+        .await
+        .1,
+        "PYTHON"
+    );
+    assert!(post(a, "/api/ucli/ask", r#"{"name":"zz"}"#, false, "")
+        .await
+        .0
+        .contains(" 401"));
+    // henüz bağlanmayan yazanlar Python'da
+    assert_eq!(
+        post(a, "/api/ucli/approvals", "{}", true, "").await.1,
+        "PYTHON"
+    );
+    assert_eq!(post(a, "/api/io/ask", "{}", true, "").await.1, "PYTHON");
+    // çok kullanıcı: kayıtlı değil
+    let w = world(true, true, true).await;
+    let a = serve(&w).await;
+    assert_eq!(
+        post(a, "/api/ucli/ask", r#"{"name":"zz"}"#, true, "")
+            .await
+            .1,
+        "PYTHON"
+    );
+}
