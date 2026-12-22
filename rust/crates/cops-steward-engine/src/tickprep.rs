@@ -293,22 +293,7 @@ pub fn run_pre_steps(
     dirty
 }
 
-/// `n` baytlık rastgele hex (`/dev/urandom`; okunamazsa saatten türetilir).
+/// `n` baytlık rastgele hex (`/dev/urandom`; okunamazsa boş: soru yazımı reddedilir, bkz. `storewrite::urandom_hex`).
 pub fn rand_hex(n: usize) -> String {
-    use std::io::Read;
-    let mut b = vec![0u8; n];
-    if std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut b))
-        .is_err()
-    {
-        let t = std::time::SystemTime::now()
-            .duration_since(std::time::UNIX_EPOCH)
-            .map(|d| d.as_nanos() as u64)
-            .unwrap_or(0)
-            .to_le_bytes();
-        for (i, x) in b.iter_mut().enumerate() {
-            *x = t[i % 8] ^ (i as u8);
-        }
-    }
-    b.iter().map(|x| format!("{x:02x}")).collect()
+    crate::storewrite::urandom_hex(n)
 }

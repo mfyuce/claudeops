@@ -19,12 +19,18 @@ const LOCK_WAIT: Duration = Duration::from_secs(10);
 /// Rastgele hex kaynağı (`secrets.token_hex(n)`): testte sabit dizi verilir.
 pub type Hex<'a> = &'a mut dyn FnMut(usize) -> String;
 
-/// `/dev/urandom`dan `n` bayt, hex.
+/// Rastgele kaynak okunamadı: kayıt YAZILMAZ (tahmin edilebilir kimlik/`/q/` anahtarı üretmektense).
+const NO_RANDOM: &str = "random source unavailable";
+
+/// `/dev/urandom`dan `n` bayt, hex. Okunamazsa BOŞ metin: `StoreWriter` bunu hata sayar (`NO_RANDOM`), sıfır/saat türevi değer yok.
 pub fn urandom_hex(n: usize) -> String {
     use std::io::Read;
     let mut buf = vec![0u8; n];
-    if let Ok(mut f) = std::fs::File::open("/dev/urandom") {
-        let _ = f.read_exact(&mut buf);
+    if std::fs::File::open("/dev/urandom")
+        .and_then(|mut f| f.read_exact(&mut buf))
+        .is_err()
+    {
+        return String::new();
     }
     buf.iter().map(|b| format!("{b:02x}")).collect()
 }
@@ -100,7 +106,8 @@ impl StoreWriter {
     }
 
     /// `_unique_question_key`: öteki kimliklerin anahtarlarıyla çakışmayan 16 hex.
-    fn unique_key(&self, hex: Hex) -> String {
+    /// Kaynak boş dönerse ya da hep aynı (kullanılmış) değeri verirse hata: kilit altında sonsuz dönmez.
+    fn unique_key(&self, hex: Hex) -> Result<String, String> {
         let mut taken = std::collections::HashSet::new();
         let steward_dir = self.reader.root("default");
         for other in cops_ep_steward::post::discover_ids(&steward_dir) {
@@ -110,12 +117,16 @@ impl StoreWriter {
                 }
             }
         }
-        loop {
+        for _ in 0..64 {
             let k = hex(8);
+            if k.is_empty() {
+                break;
+            }
             if !taken.contains(&k) {
-                return k;
+                return Ok(k);
             }
         }
+        Err(NO_RANDOM.into())
     }
 
     /// `_new_id(prefix)`: `<prefix><yyyymmdd_HHMMSS>_<4 hex>` (yerel saat).
@@ -147,7 +158,7 @@ impl StoreWriter {
         let Added { index, kind, dirty } =
             store::add_question_ex(&mut qs, ask, now, &mut mint).map_err(|e| e.to_string())?;
         if kind == AddKind::New && qs.len() > before {
-            qs[index].key = self.unique_key(hex);
+            qs[index].key = self.unique_key(hex)?;
         }
         if dirty {
             self.save_questions(&qs)?;
@@ -177,7 +188,7 @@ impl StoreWriter {
             Answered::Done { index, .. } => index,
         };
         if qs.len() > before {
-            let k = self.unique_key(hex);
+            let k = self.unique_key(hex)?;
             let last = qs.len() - 1;
             qs[last].key = k;
         }
@@ -622,12 +633,19 @@ impl StoreWriter {
         }
         let _l = self.lock()?;
         let mut qs = self.reader.questions(&self.sid)?;
+        let mut no_key: Option<String> = None;
         let mut mint = || Minted {
             id: Self::new_id("q", now, &mut *hex),
-            key: self.unique_key(&mut *hex),
+            key: self.unique_key(&mut *hex).unwrap_or_else(|e| {
+                no_key = Some(e);
+                String::new()
+            }),
         };
         let res = cops_steward_core::tbd::sync_apply(docs, &mut qs, now, &mut mint)
             .map_err(|e| e.to_string())?;
+        if let Some(e) = no_key {
+            return Err(e);
+        }
         if res.changed {
             self.save_questions(&qs)?;
         }
@@ -647,11 +665,18 @@ impl StoreWriter {
         }
         let _l = self.lock()?;
         let mut qs = self.reader.questions(&self.sid)?;
+        let mut no_key: Option<String> = None;
         let mut mint = || Minted {
             id: Self::new_id("q", now, &mut *hex),
-            key: self.unique_key(&mut *hex),
+            key: self.unique_key(&mut *hex).unwrap_or_else(|e| {
+                no_key = Some(e);
+                String::new()
+            }),
         };
         let res = cops_steward_core::tbd_bridge::sync_fmt(docs, &mut qs, now, &mut mint);
+        if let Some(e) = no_key {
+            return Err(e);
+        }
         if res.changed {
             self.save_questions(&qs)?;
         }
@@ -1293,4 +1318,28 @@ fn tail_log_events(path: &Path, n: usize) -> Vec<Map<String, Value>> {
 /// `str(v)` metin değerleri için (sahiplik kaydı değerleri metindir).
 fn py_str_plain(v: &Value) -> String {
     v.as_str().map(str::to_string).unwrap_or_else(|| py_str(v))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn question_is_not_saved_without_randomness() {
+        let d = tempfile::tempdir().unwrap();
+        let w = StoreWriter::new(d.path(), "default");
+        let opts = Value::Null;
+        let ask = Ask {
+            project: "p",
+            text: "Hangi biçim?",
+            source: "s",
+            options: &opts,
+            routine: false,
+            detail: "",
+        };
+        let got = w.add_question_ex(ask, 1.0, &mut |_| String::new());
+        assert_eq!(got.map(|_| ()), Err(NO_RANDOM.to_string()));
+        assert!(w.reader().questions("default").unwrap_or_default().is_empty());
+        assert_eq!(urandom_hex(8).len(), 16);
+    }
 }

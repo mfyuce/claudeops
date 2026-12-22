@@ -159,21 +159,6 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     })
 }
 
-fn rand_hex(k: usize) -> String {
-    use std::io::Read;
-    let mut b = vec![0u8; k];
-    if std::fs::File::open("/dev/urandom")
-        .and_then(|mut f| f.read_exact(&mut b))
-        .is_err()
-    {
-        let t = now().to_bits().to_le_bytes();
-        for (i, x) in b.iter_mut().enumerate() {
-            *x = t[i % 8] ^ (i as u8);
-        }
-    }
-    b.iter().map(|x| format!("{x:02x}")).collect()
-}
-
 /// `--apply`: kimlik için gerçek uygulayıcı (tmux/başlatma/uzak yöntemleri `realfx::UNBOUND`: güvenli tarafa düşer).
 fn effects_for(
     reader: &Reader,
@@ -211,7 +196,7 @@ fn effects_for(
             &cfg.ntfy_topic,
             projects,
             Box::new(now),
-            Box::new(rand_hex),
+            Box::new(cops_steward_engine::storewrite::urandom_hex),
         )
         .with_lang(&cfg.lang)
         .with_act(cfg.mode == "act")
