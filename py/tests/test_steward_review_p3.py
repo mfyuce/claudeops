@@ -82,5 +82,44 @@ class HumanStopAfterHandoverTest(_Local):
             self.assertEqual(ws.human_stop_with_ho("ncs")["code"], "handover_failed")
 
 
+class BrainLateAnswerTest(_Local):
+    """P3-02: beynin geç cevabı sahibin cevabını ezmez, oturuma ikinci cevap gitmez."""
+
+    def brain(self, qid, text="A ile devam"):
+        return ws.http_answer({"id": qid, "answer": text, "actor": "brain"})
+
+    def test_owner_answer_survives(self):
+        q = sw.add_question("ncs", "hangi sira?", source="ncs", routine=True)
+        self.assertTrue(ws.http_answer({"id": q.id, "answer": "B ile basla"})["ok"])
+        sw.mark_delivered(q.id)
+        r = self.brain(q.id)
+        self.assertEqual((r["ok"], r.get("code")), (False, "already_answered"))
+        got = sw.find_question(q.id)
+        self.assertEqual((got.answer, got.answered_by), ("B ile basla", "owner_panel"))
+        self.assertTrue(got.delivered_at)
+
+    def test_red_on_a_closed_job_request_opens_no_owner_question(self):
+        q = sw.add_question("ncs", sw.JOB_REQUEST_PREFIX + "embed x.txt", source="ncs", routine=True)
+        ws.http_answer({"id": q.id, "answer": "gerek kalmadi"})
+        self.assertEqual(self.brain(q.id, "RED: katalogda boyle bir tur yok").get("code"), "already_answered")
+        self.assertEqual([x.id for x in sw.load_questions()], [q.id])
+
+    def test_answered_between_the_check_and_the_write(self):
+        q = sw.add_question("ncs", "hangi sira?", source="ncs", routine=True)
+        gate = sw.job_request_gate
+
+        def owner_first(*a):
+            sw.answer_question(q.id, "B", by="owner_panel")
+            return gate(*a)
+        with mock.patch.object(sw, "job_request_gate", owner_first):
+            self.assertEqual(self.brain(q.id).get("code"), "already_answered")
+        self.assertEqual(sw.find_question(q.id).answer, "B")
+
+    def test_open_routine_question_is_still_answered(self):
+        q = sw.add_question("ncs", "hangi sira?", source="ncs", routine=True)
+        self.assertTrue(self.brain(q.id)["ok"])
+        self.assertEqual(sw.find_question(q.id).answered_by, "brain")
+
+
 if __name__ == "__main__":
     unittest.main()
