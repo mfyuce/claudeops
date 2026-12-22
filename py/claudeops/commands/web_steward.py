@@ -5282,7 +5282,7 @@ def _audit_upper_main(cfg: sw.Config, views: List[sw.SessionView], projects: Dic
         diag_log("steward_upper_main_state_failed", sid=cfg.sid, error=str(e))
 
 
-_JOURNAL_KINDS = ("ask_user", "idea", "set_phase", "close_stale_answer", "close_negative_answer")   # kaydı sessizce kaybolan tür: tetikleyici (yanıt özeti) tick'te tüketilir
+_JOURNAL_KINDS: Tuple[str, ...] = ("ask_user", "idea", "set_phase", "close_stale_answer", "close_negative_answer")   # kaydı sessizce kaybolan tür: tetikleyici (yanıt özeti) tick'te tüketilir
 
 
 def _journal_id(a: sw.Action) -> str:
@@ -5313,12 +5313,46 @@ def _journal_done(paths: Any, jid: str) -> None:
         pass
 
 
-def _replay_journal(cfg: sw.Config, projects: Dict[str, sw.Project], world: Any, paths: Any, sid: str) -> int:
-    """Önceki tick eylemleri bitirmeden kesildiyse ('bekliyor' girdileri kaldı) onları bir kez uygula. Dönen: uygulanan sayısı."""
-    entries = [e for e in (sw.load_state(paths).get("act_journal") or []) if isinstance(e, dict) and e.get("kind") in _JOURNAL_KINDS]
+JOURNAL_MAX_TRIES = 5        # geçici hatada (kilit, disk) kayıt eylemi bu kadar kez denenir
+
+
+def _journal_settle(paths: Any, a: sw.Action, jid: str, error: Optional[BaseException]) -> None:
+    """Kayıt eyleminin sonucu: başarı ya da kalıcı hata = girdi silinir (hata her tick'te tekrarlanmasın). Geçici hatada
+    (`LockTimeout`/`OSError`) girdi KALIR, sonraki tick yeniden dener (`JOURNAL_MAX_TRIES`): tetikleyici yanıt tüketildi,
+    girdi silinirse oturumun sorusu sahibe hiç ulaşmazdı."""
+    if not isinstance(error, (sw.LockTimeout, OSError)):
+        _journal_done(paths, jid)
+        return
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            left = []
+            for e in state.get("act_journal") or []:
+                if e.get("id") == jid:
+                    e = dict(e, tries=int(e.get("tries") or 0) + 1)
+                    if e["tries"] >= JOURNAL_MAX_TRIES:
+                        sw.log_event("action_journal_dropped", paths=paths, kind=a.kind, name=a.name, tries=e["tries"],
+                                     error=repr(error)[:200], payload=a.payload)
+                        continue
+                left.append(e)
+            if left:
+                state["act_journal"] = left
+            else:
+                state.pop("act_journal", None)
+            sw.save_state(state, paths)
+    except (sw.LockTimeout, OSError) as e:      # sayaç yazılamadı: girdi olduğu gibi durur
+        diag_log("steward_journal_settle_failed", kind=a.kind, name=a.name, error=repr(e))
+
+
+def _replay_journal(cfg: sw.Config, projects: Dict[str, sw.Project], world: Any, paths: Any, sid: str,
+                    kinds: Tuple[str, ...] = _JOURNAL_KINDS) -> int:
+    """Önceki tick eylemleri bitirmeden kesildiyse ('bekliyor' girdileri kaldı) ya da kayıt geçici hatayla düştüyse onları bir
+    kez uygula. `kinds`: kapalı kimliğin taraması yalnız soru/fikir yazar. Dönen: uygulanan sayısı."""
+    entries = [e for e in (sw.load_state(paths).get("act_journal") or []) if isinstance(e, dict) and e.get("kind") in kinds]
     n = 0
     for e in entries:
         a = sw.Action(str(e["kind"]), str(e.get("name") or ""), str(e.get("reason") or ""), dict(e.get("payload") or {}))
+        failed: Optional[BaseException] = None
         try:
             if a.kind == "idea" and any(i.text == str(a.payload.get("text") or "").strip()[:2000] and i.source == a.name
                                         for i in sw.load_ideas(paths)):
@@ -5326,10 +5360,11 @@ def _replay_journal(cfg: sw.Config, projects: Dict[str, sw.Project], world: Any,
             else:
                 res = _apply(a, cfg, projects, world)
         except Exception as ex:
+            failed = ex
             res = {"ok": False, "error": repr(ex)}
             diag_log("steward_action_crashed", sid=sid, kind=a.kind, name=a.name, error=repr(ex))
         sw.log_event("action_replayed", paths=paths, kind=a.kind, name=a.name, ok=bool(res.get("ok")))
-        _journal_done(paths, str(e.get("id")))
+        _journal_settle(paths, a, str(e.get("id")), failed)
         n += 1
     return n
 
@@ -5490,15 +5525,17 @@ def _tick_once_inner(trigger: str = "timer", sid: str = "default", *, starts_lef
                 dry_applied.append(dict({"kind": a.kind, "name": a.name, "reason": a.reason, "dry": True},
                                         **({"host": host} if host else {})))
             for a in actions:
+                failed: Optional[BaseException] = None
                 try:
                     res = _apply(a, cfg, projects, world, **rkw)
                 except Exception as e:  # tek eylem tick'i düşürmesin
+                    failed = e
                     res = {"ok": False, "error": repr(e)}
                     diag_log("steward_action_crashed", sid=sid, kind=a.kind, name=a.name, error=repr(e))
                 if a.kind in ("start", "no_work_reopen") and not (isinstance(res, dict) and res.get("started") is False):
                     started += 1      # deneme sayılır (başarısız açılış da bir spawn dalgası olabilir); VAR OLAN oturuma yönlenen start (started=False) sayılmaz
                 if a.kind in _JOURNAL_KINDS:
-                    _journal_done(paths, _journal_id(a))       # 'tamamlandı' (süreç ölmedi: istisna olsa da yeniden denenmez, hata her tick'te tekrarlanmasın)
+                    _journal_settle(paths, a, _journal_id(a), failed)       # 'tamamlandı' ya da geçici hatada sonraki tick'e
                 if isinstance(res, dict) and res.get("code") == "destructive_budget":
                     _defer_destructive(a, paths, world, prev_state)     # host'un bu tick'lik yıkıcı hakkı doldu: sonraki tick'e
                 if isinstance(res, dict) and res.get("code") == "waiting_for":
@@ -5578,16 +5615,25 @@ def _passive_scan_inner(sid: str, *, views: Optional[List[sw.SessionView]] = Non
                 return {"ok": True, "recorded": 0}
             world = _world(sid, cfg, 0, index if index is not None else _ownership_index())
             vs = views if views is not None else _collect_views(cfg)
+            if sw.load_state(paths).get("act_journal"):
+                _replay_journal(cfg, projects, world, paths, sid, kinds=("ask_user", "idea"))
             with sw.steward_lock(paths):
                 actions, new_state = sw.plan_markers(vs, projects, sw.load_state(paths), cfg, world=world)
+                journal = _journal_entries(actions, time.time())
+                if journal:
+                    new_state["act_journal"] = list(new_state.get("act_journal") or []) + journal   # 'bekliyor': state ile aynı yazım
                 sw.save_state(new_state, paths)
             recorded = 0
             for a in actions:
+                failed: Optional[BaseException] = None
                 try:
                     res = _apply(a, cfg, projects, world)
                 except Exception as e:
+                    failed = e
                     res = {"ok": False, "error": repr(e)}
                     diag_log("steward_action_crashed", sid=sid, kind=a.kind, name=a.name, error=repr(e))
+                if a.kind in _JOURNAL_KINDS:
+                    _journal_settle(paths, a, _journal_id(a), failed)
                 _remember(a, res, ctx)
                 recorded += 1 if res.get("ok") else 0
             if recorded:
