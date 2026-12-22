@@ -5,6 +5,9 @@
 use cops_ep_session::real_host::{Hooks as HostHooks, ProcfsScan, RealHost, Spawner};
 use cops_ep_session::{Call, Ctx, Host};
 use cops_providers::hooks::Hooks as SpawnHooks;
+use cops_providers::pyjson::Py;
+use cops_providers::real::agents::AgentRegistry;
+use cops_providers::real::diaglog::DiagLog;
 use cops_providers::real::launch::SystemClock;
 use cops_providers::real::probe::RealProbe;
 use cops_providers::real::runtime::SpawnRuntime;
@@ -134,6 +137,39 @@ pub fn agent_related(state_dir: &Path, name: &str) -> bool {
             c.values()
                 .any(|r| r.get("parent").and_then(|p| p.as_str()) == Some(name))
         })
+}
+
+/// Reaper gölgesinin etkinleştirme dosyası (durum dizini; varsayılan KAPALI). `copsd` `agents_reaper` de buna bakar.
+pub const AGENTS_REAPER_ACTIVATION_FILE: &str = "front_agents_reaper";
+
+/// `parent_closed` kancasının GÖLGE hali: hiçbir şey durdurmaz/yazmaz. Etkinken Rust'ın kapattığı ad hâlâ ajan ilişkiliyse
+/// (kapı ile kill arasında çocuk açılmış olabilir) Python `parent_closed`ın dokunacağı canlı kayıtları günlüğe yazar.
+/// Etkinleştirme dosyası her çağrıda bakılır.
+pub fn shadow_parent_closed_hook(
+    state_dir: PathBuf,
+    paths: cops_providers::Paths,
+    diag: DiagLog,
+) -> Box<dyn Fn(&str) + Send + Sync> {
+    Box::new(move |name| {
+        if !state_dir.join(AGENTS_REAPER_ACTIVATION_FILE).is_file()
+            || !agent_related(&state_dir, name)
+        {
+            return;
+        }
+        let children: Vec<String> = AgentRegistry::new(&paths)
+            .children_of(name)
+            .into_iter()
+            .filter(|(_, r)| r.get("status").and_then(Py::as_str) != Some("stopped"))
+            .map(|(n, _)| n)
+            .collect();
+        diag.log(
+            "ucli_agents_shadow_parent_closed",
+            &[
+                ("parent", serde_json::Value::from(name)),
+                ("children", serde_json::Value::from(children)),
+            ],
+        );
+    })
 }
 
 /// Yerel takvim günü `%Y%m%d` (`time.strftime`); okunamazsa boş (new-chat adı yine benzersizleştirilir).
@@ -290,8 +326,12 @@ impl SessionSvc {
         )
         .with_diag(&self.rt.diag)
         .with_hooks(HostHooks {
-            // ilişki önceden süzüldü (`agent_related`): Python `parent_closed` bu oturumda no-op'tur
-            parent_closed: Some(Box::new(|_| {})),
+            // ilişki önceden süzüldü (`agent_related`): Python `parent_closed` bu oturumda no-op'tur. Gölge yalnız sızıntıyı izler.
+            parent_closed: Some(shadow_parent_closed_hook(
+                self.state_dir.clone(),
+                paths.clone(),
+                self.rt.diag.clone(),
+            )),
             ..HostHooks::with_ledger(self.rt.ledger.clone())
         });
 
@@ -323,8 +363,7 @@ impl SessionSvc {
         let tmux_for_pid = self.tmux.clone();
         let tmux_backed = move |pid: u32| tmux_for_pid.is_tmux_backed(pid);
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
-        let compact_command =
-            |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
+        let compact_command = |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
         let open_dialog = |p: &cops_ep_session::Proc| {
             cops_procscan::owner_dialog::open_dialog_reason(
                 &scan_for_dialog,

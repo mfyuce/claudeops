@@ -884,6 +884,7 @@ name = "copsd"
 version = "0.1.0"
 dependencies = [
  "cops-auth",
+ "cops-ep-agents",
  "cops-ep-desktop",
  "cops-ep-files",
  "cops-ep-hosts",
