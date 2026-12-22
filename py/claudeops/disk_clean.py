@@ -16,7 +16,7 @@ import time
 from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .paths import CLAUDEOPS_DIR
-from .periodic import _switch
+from .periodic import _switch, _used_pct
 
 LOG = os.path.join(CLAUDEOPS_DIR, "disk_cleanup.jsonl")
 _COMPILERS = ("cargo", "rustc")
@@ -511,8 +511,7 @@ def _parse_size(s: str) -> int:
 
 
 def disk_pct(path: str = "/") -> int:
-    u = shutil.disk_usage(path)
-    return int(round(u.used * 100 / u.total)) if u.total else 0
+    return int(round(_used_pct(shutil.disk_usage(path)) or 0))
 
 
 def _dry(switch: str, items: List[Dict[str, Any]]) -> List[Dict[str, Any]]:

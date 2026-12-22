@@ -257,11 +257,26 @@ class Periodic(unittest.TestCase):
         cfg = dict(periodic.DEFAULT_DISK_CLEAN)
         now = periodic.datetime.datetime.now()
         st = {"last_start": (now - periodic.datetime.timedelta(minutes=90)).timestamp()}
-        full = mock.Mock(total=100, used=95)
-        ok = mock.Mock(total=100, used=50)
+        full = mock.Mock(total=100, used=95, free=5)
+        ok = mock.Mock(total=100, used=50, free=50)
         with mock.patch("shutil.disk_usage", return_value=full):
             self.assertTrue(periodic.is_due(cfg, st, now))
         with mock.patch("shutil.disk_usage", return_value=ok):
+            self.assertFalse(periodic.is_due(cfg, st, now))
+
+    def test_percent_counts_reserved_blocks_like_df(self):
+        """ext4'te ayrılmış bloklar `free`ye girmez: used/total %88 derken kullanıcıya kalan yer `df`te %93 dolu görünür."""
+        u = mock.Mock(total=1000, used=880, free=66)                # 54 ayrılmış; 880/946 = %93.02
+        cfg = dict(periodic.DEFAULT_DISK_CLEAN, hot_pct=90)
+        now = periodic.datetime.datetime.now()
+        st = {"last_start": (now - periodic.datetime.timedelta(minutes=90)).timestamp()}
+        with mock.patch("shutil.disk_usage", return_value=u):
+            self.assertEqual(dc.disk_pct(), 93)
+            self.assertEqual(periodic.disk_summary()["pct"], 93)
+            self.assertTrue(periodic.is_due(cfg, st, now))
+        with mock.patch("shutil.disk_usage", return_value=mock.Mock(total=0, used=0, free=0)):
+            self.assertEqual(dc.disk_pct(), 0)
+            self.assertIsNone(periodic.disk_summary()["pct"])
             self.assertFalse(periodic.is_due(cfg, st, now))
 
     def test_summary_shape(self):

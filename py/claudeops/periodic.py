@@ -403,13 +403,19 @@ def cron_due(expr: str, last_dt: Optional[datetime.datetime], now: datetime.date
     return False
 
 
+def _used_pct(u: Any) -> Optional[float]:
+    """`shutil.disk_usage` sonucundan `df`in yüzdesi: used/(used+free). `total` ayrılmış blokları da sayar, doluluğu düşük gösterir."""
+    room = u.used + u.free
+    return u.used * 100 / room if room else None
+
+
 def _hot_hours(cfg: Dict[str, Any]) -> Optional[float]:
     """Disk `hot_pct` ve üstündeyse `hot_interval_hours` (disk_clean); yoksa/okunamazsa None."""
     if not cfg.get("hot_pct") or not cfg.get("hot_interval_hours"):
         return None
     try:
-        u = shutil.disk_usage("/")
-        if u.total and u.used * 100 / u.total >= float(cfg["hot_pct"]):
+        pct = _used_pct(shutil.disk_usage("/"))
+        if pct is not None and pct >= float(cfg["hot_pct"]):
             return float(cfg["hot_interval_hours"])
     except (OSError, TypeError, ValueError):
         pass
@@ -1672,8 +1678,9 @@ def disk_summary() -> Dict[str, Any]:
     """/api/status için ucuz özet: disk %, açık mı, son koşu (durum dosyasından). Disk okunamazsa None."""
     try:
         u = shutil.disk_usage("/")
-        pct, free = int(round(u.used * 100 / u.total)), u.free
-    except (OSError, ZeroDivisionError):
+        used = _used_pct(u)
+        pct, free = (int(round(used)), u.free) if used is not None else (None, None)
+    except OSError:
         pct, free = None, None
     try:
         cfg = _dict_of(load_config().get("disk_clean"))
