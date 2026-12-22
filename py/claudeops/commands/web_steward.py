@@ -6231,6 +6231,7 @@ def _quota_forget_closed() -> None:
     """Kip kapandı: `closed` listesi ve seviye unutulur; haftalar sonra kip yeniden açılınca bayat listedeki kimlik (sahibin
     kapalı tuttuğu) kendiliğinden AÇILMASIN. Dosyaya yalnız silinecek bir şey varsa yazılır."""
     _quota_restore()
+    _QUOTA["decision"] = None      # açılış yüklemesi taze drain kararını da getirir; kip kapalıyken hiçbir karar geçerli değil
     with _QUOTA_LOCK:
         if not (_QUOTA.get("closed") or _QUOTA.get("closed_at") or _QUOTA.get("level")):
             return
