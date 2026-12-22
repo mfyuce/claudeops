@@ -3576,7 +3576,7 @@ def run_tour(items: Optional[List[Dict[str, Any]]] = None, force: bool = False,
     if items is None:
         state = sw.load_state(paths)
         views = _collect_views(cfg)
-        items = sw.review_items(views, projects, cfg, time.time(), sw.load_questions(paths), sw.load_ideas(paths),
+        items = sw.review_items(views, projects, cfg, time.time(), tbd_q.engine_view(sw.load_questions(paths)), sw.load_ideas(paths),
                                 skip=set(state.get("ho_pending") or {}),
                                 last_directive_at=state.get("last_directive_at") or {},
                                 reviewed_at=state.get("reviewed_at") or {}, world=world, state=state,
