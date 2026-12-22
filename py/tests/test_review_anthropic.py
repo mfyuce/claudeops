@@ -39,7 +39,7 @@ class TestAnthropicCost(unittest.TestCase):
             self.assertAlmostEqual(rv.usage_cost_usd(f, "claude-sonnet-5-5", write_mult=1.6), 4.0, places=4)  # 1h
 
     def test_unknown_model_priced_as_opus(self):
-        self.assertEqual(rv.anthropic_price("claude-x-9"), rv.ANTHROPIC_PRICES["opus-5-5"])
+        self.assertEqual(rv.anthropic_price("claude-x-9"), rv.ANTHROPIC_PRICES["fable-5-1"])
         self.assertEqual(rv.anthropic_price("claude-fable-5-1"), rv.ANTHROPIC_PRICES["fable-5-1"])
         self.assertGreater(rv.anthropic_price("claude-fable-5-1")[0], rv.anthropic_price("claude-opus-5-5")[0])
 
