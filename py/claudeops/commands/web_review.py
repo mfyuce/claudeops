@@ -3476,12 +3476,18 @@ def store_reports(cfg: Any) -> List[str]:
             dst = os.path.join(dst_root, rel)
             if os.path.exists(dst) or os.path.islink(os.path.join(dirpath, name)):
                 continue
+            if (name.endswith(".usage.jsonl") or name.endswith(".io.jsonl")) and not os.path.exists(os.path.join(dirpath, f"{ts}.md")):
+                continue      # koşu bitmedi (rapor yok): yarım günlük kopyalanıp "var" diye bir daha güncellenmesin (R4-1)
             os.makedirs(os.path.dirname(dst), exist_ok=True)
             tmp = _uniq_tmp(dst)
             if name.endswith(".io.jsonl"):
                 _copy_masked(os.path.join(dirpath, name), tmp)
             else:
                 shutil.copyfile(os.path.join(dirpath, name), tmp)
+            try:
+                os.chmod(tmp, stat.S_IMODE(os.stat(os.path.join(dirpath, name)).st_mode))   # kaynağın (bilerek 0600) izni korunur (R4-6)
+            except OSError:
+                pass
             os.replace(tmp, dst)
             copied.append(rel)
     if copied:

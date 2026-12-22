@@ -2956,6 +2956,8 @@ def _term_loop_seconds(host: str, interval: Optional[float]) -> Optional[float]:
 def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, auto: bool = False) -> dict:
     """`auto`: metni insan değil motor yolluyor (değnekçi, orkestrasyon, ajan): parola durumu "gizli girdi yok" diye
     KESİN değilse gönderilmez (TBD#367). `auto` yoksa insanın panelden yazdığı girdidir (parola yazmak meşru)."""
+    if len(text or "") > MAX_TERM_INPUT_CHARS:     # /api/term/raw gibi sınır: dev gövde tmux çağrısını ve istek thread'ini dakikalarca tutmasın
+        return {"ok": False, "error": f"text too long (max {MAX_TERM_INPUT_CHARS} chars)", "code": "too_long"}
     s, err = _term_resolve(name, lang, exact=True) if exact else _term_resolve(name, lang)
     if err:
         return err
@@ -3016,6 +3018,7 @@ def _term_key(name: str, key: str, lang: str = "tr") -> dict:
 # da gönderilebilirdi), kazara/hatalı bir istemcinin megabaytlık bir gövdeyi
 # tmux tamponuna ve pane'e akıtmasını engellemek.
 MAX_TERM_RAW_CHARS = 8192
+MAX_TERM_INPUT_CHARS = 262144   # 256 KiB: büyük yapıştırmalar serbest, MB'lık gövde değil
 
 
 def _term_raw(name: str, data: str, lang: str = "tr") -> dict:
@@ -4950,7 +4953,7 @@ def _proxy_desktop_ws(handler: "_Handler") -> None:
     try:
         request_lines = [f"{handler.command} {remote_desktop.rewrite_path_with_token(handler.path, token)} HTTP/1.1\r\n"]
         for k, v in handler.headers.items():
-            if k.lower() in ("authorization", "cookie", "origin", "host"):
+            if k.lower() in ("authorization", "cookie", "origin", "host", "x-cops-front"):
                 continue    # panel kimlik bilgisi daemon'a ulaşmasın; Origin düşer, Host aşağıda yeniden yazılır (daemon Origin/Host denetimi)
             request_lines.append(f"{k}: {v}\r\n")
         request_lines.append(f"Host: 127.0.0.1:{port}\r\n")

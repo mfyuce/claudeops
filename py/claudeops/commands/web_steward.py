@@ -6338,7 +6338,7 @@ def http_state(sid: str = "default") -> Dict[str, Any]:
     remote_running = _remote_running_listing(world)
     running_projects = _running_names_for(live, projects, world, remote=remote_running)
     cards = sw.load_cards()
-    questions = [dataclasses.asdict(q) for q in sw.open_questions(paths=paths)]
+    questions = [_question_public(q) for q in sw.open_questions(paths=paths)]
     for q in questions:       # uzak projenin sorusu host'u taşır (panel rozeti); yerelde alan HİÇ eklenmez
         if world.host_of(str(q.get("project") or "")):
             q["host"] = world.host_of(str(q["project"]))
@@ -6397,13 +6397,21 @@ def http_projects(sid: str = "default") -> Dict[str, Any]:
     return {"ok": True, "projects": [_project_dict(p, None, cards) for p in sw.load_projects(sid).values()]}
 
 
+def _question_public(q: Any) -> Dict[str, Any]:
+    """Soru sözlüğü, `/q/<id>?k=` anahtarı OLMADAN: anahtar token'sız sahip-cevabı kapısıdır; beyin (MCP) bu yanıtları okur ve
+    anahtarla `brain_may_answer`/`ask_gate`'i atlayıp sahip adına cevap verebilirdi (WS-1)."""
+    d = dataclasses.asdict(q)
+    d.pop("key", None)
+    return d
+
+
 def http_questions(status: str = "open", sid: str = "default") -> Dict[str, Any]:
     qs = sw.load_questions(sid)
     if status == "open":
         qs = [q for q in qs if q.status == "open"]
     elif status == "answered":
         qs = [q for q in qs if q.status == "answered"]
-    return {"ok": True, "questions": [dataclasses.asdict(q) for q in qs]}
+    return {"ok": True, "questions": [_question_public(q) for q in qs]}
 
 
 def http_ideas(status: str = "new", sid: str = "default") -> Dict[str, Any]:
@@ -6630,12 +6638,12 @@ def http_context(name: str, docs: bool = False, sid: str = "default") -> Dict[st
             out["docs"] = {d: _read_head(cwd, d) for d in DOCS if cwd} if cwd else {}
             out["docs"] = {k: v for k, v in out["docs"].items() if v}
         out["git"] = _git_short(cwd)
-    out["questions"] = [dataclasses.asdict(q) for q in sw.load_questions(sid) if q.project == name and q.status == "open"]
+    out["questions"] = [_question_public(q) for q in sw.load_questions(sid) if q.project == name and q.status == "open"]
     return out
 
 
 def http_file(name: str, rel: str, max_chars: int = MAX_FILE_READ_CHARS, sid: str = "default") -> Dict[str, Any]:
-    denied = _read_denied(name, sid) if sw.valid_name(name) else None
+    denied = _read_denied(name, sid)       # ad kalıbı geçersiz olsa da (rakamla başlayan roster adı) kapı atlanmaz: default dışı kimlik başkasının dosyasını okuyamaz (WS-3)
     if denied is not None:
         return denied
     remote = _name_host(name) if sw.valid_name(name) else ""
@@ -6884,6 +6892,9 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                               project_name=name)
     if upper is not None:      # yan etkiden ÖNCE: generic beyin roster'a Opus/Fable modelli proje yazamaz
         return upper
+    dry = _brain_dry("register_project", dict(data, text=f"register {name} at {cwd or '(remote)'}"), name, cfg.sid)
+    if dry is not None:        # observe kipinde beyin klasör/git/GOAL.md/roster/kaynak kopyası YAZAMAZ (WS-2)
+        return dry
     known = sw.load_projects(cfg.sid).get(name)
     want_host = sw.normalize_host(data.get("host"))
     host = want_host or (known.host if known is not None else "") or _name_host(name)
