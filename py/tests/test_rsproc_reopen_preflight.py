@@ -119,8 +119,8 @@ class StuckPreflight(unittest.TestCase):
                 raise PermissionError("x")
             return "recovered (new)"
         with mock.patch.object(stuck_cmd, "find_sessions", return_value=[i.session for i in infos]), \
-                mock.patch.object(stuck_cmd, "find_stuck", side_effect=lambda ss: [i for i in infos if i.session in ss] or infos), \
-                mock.patch.object(stuck_cmd, "guard_lock", lambda timeout: contextlib.nullcontext(), create=True), \
+                mock.patch.object(stuck_cmd, "find_stuck", side_effect=lambda ss: [i for i in infos if i.session in ss]), \
+                mock.patch.object(stuck_cmd, "guard_lock", lambda timeout: contextlib.nullcontext()), \
                 mock.patch.object(stuck_cmd, "recover_stuck", side_effect=recover), mock.patch("builtins.print"):
             self.assertEqual(stuck_cmd.run(args), 1)
         self.assertEqual(seen, ["aa", "bb"])
