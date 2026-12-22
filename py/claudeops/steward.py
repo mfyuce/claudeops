@@ -1523,9 +1523,13 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                       and not q.text.startswith(JOB_REQUEST_PREFIX)]
             if len(opened) >= MAX_OPEN_QUESTIONS_PER_PROJECT:
                 sim = max(opened, key=lambda q: q.created_at or 0.0)
-                if text not in sim.extra_texts:
-                    sim.extra_texts = (list(sim.extra_texts or []) + [text])[-EXTRA_TEXTS_KEEP:]
-                if source:
+                if text in sim.extra_texts:
+                    pass
+                elif len(sim.extra_texts) >= EXTRA_TEXTS_KEEP:
+                    sim = None      # ek listesi dolu: en eski ek sessizce düşmesin, yeni soru açılır (sonraki ekler ona gider)
+                else:
+                    sim.extra_texts = list(sim.extra_texts) + [text]
+                if source and sim is not None:
                     sim.source = source
         if sim is not None:
             if detail and not sim.detail:
