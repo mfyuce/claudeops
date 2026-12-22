@@ -29,6 +29,8 @@ pub const CLOSE_PATH: &str = "/api/close";
 pub const REACTIVATE_PATH: &str = "/api/reactivate";
 pub const HANDOVER_PATH: &str = "/api/handover";
 pub const COMPACT_PATH: &str = "/api/compact";
+pub const LIVE_MODEL_PATH: &str = "/api/live-model";
+pub const LIVE_EFFORT_PATH: &str = "/api/live-effort";
 
 /// Oturum çekirdeği durumu (eski `session_hook::Inner`ın wake/started DIŞINDAKİ alanları).
 pub struct SessionSvc {
@@ -61,6 +63,11 @@ pub enum Kind {
     Handover,
     /// `/api/compact` (`_compact`): `/compact` gönder + tamamlanmayı bekle (`front_session_handover`).
     Compact,
+    /// `/api/live-model` (`_live_model`): transkriptten çalışan sürecin GERÇEK modeli; salt okuma, pane'e HİÇBİR şey yazmaz
+    /// (bu yüzden `claude_defaults.preserved` gerekmez).
+    LiveModel,
+    /// `/api/live-effort` (`_live_effort`): aynı, effort.
+    LiveEffort,
 }
 
 impl Kind {
@@ -82,6 +89,8 @@ impl Kind {
             REACTIVATE_PATH => Kind::Reactivate,
             HANDOVER_PATH => Kind::Handover,
             COMPACT_PATH => Kind::Compact,
+            LIVE_MODEL_PATH => Kind::LiveModel,
+            LIVE_EFFORT_PATH => Kind::LiveEffort,
             _ => return None,
         })
     }
@@ -283,6 +292,8 @@ impl SessionSvc {
             | Kind::Reactivate
             | Kind::Handover
             | Kind::Compact
+            | Kind::LiveModel
+            | Kind::LiveEffort
                 if stripped(body, "name").is_empty() =>
             {
                 return Some((400, err(lang, "name_required", &[])))
@@ -294,7 +305,7 @@ impl SessionSvc {
         }
         if !matches!(
             kind,
-            Kind::Stop | Kind::Retire | Kind::Close | Kind::Reactivate
+            Kind::Stop | Kind::Retire | Kind::Close | Kind::Reactivate | Kind::LiveModel | Kind::LiveEffort
         ) && has_cli_opts(body)
         {
             return None; // `validate_cli_opts` Rust'ta yok
@@ -517,6 +528,68 @@ impl SessionSvc {
                     }
                 }
                 plan.reply
+            }
+            Kind::LiveModel | Kind::LiveEffort => {
+                let name = stripped(body, "name");
+                let s = match cops_ep_session::resolve_running(ctx, &name) {
+                    Ok(s) => s,
+                    Err(e) => return Some(e),
+                };
+                let unavailable = |reason: &str| {
+                    let mut m = cops_state::Map::new();
+                    m.insert("ok".into(), Json::Bool(true));
+                    m.insert("available".into(), Json::Bool(false));
+                    m.insert("reason".into(), Json::from(reason));
+                    Json::Object(m)
+                };
+                let info = cops_state::roster::Roster::new(&self.docs)
+                    .fleet_status()
+                    .ok()
+                    .and_then(|f| f.get(s.name.as_str()).cloned());
+                let (cli, cwd) = match &info {
+                    Some(i) => (i.cli.clone(), i.cwd.clone()),
+                    None => (s.cli.clone(), s.cwd.clone()),
+                };
+                if cli != "claude" {
+                    return Some(unavailable("unsupported"));
+                }
+                let settings = self.settings();
+                let probe = self.rt.probe();
+                let paths = self.rt.paths();
+                let refs = handover_io::LiveRefs {
+                    paths,
+                    settings: &settings,
+                    probe: &probe,
+                };
+                let now = std::time::SystemTime::now()
+                    .duration_since(std::time::UNIX_EPOCH)
+                    .map_or(0.0, |d| d.as_secs_f64());
+                // `jsonl_path_for` yalnız `<sid>.jsonl` verir (komşu oturumun transkriptine düşmez); sid boşsa yok
+                let path = if s.sid.is_empty() {
+                    None
+                } else {
+                    refs.with_live(now, |l| l.jsonl_path_for(&cwd, Some(s.sid.as_str())))
+                };
+                let Some(path) = path.as_deref() else {
+                    return Some(unavailable("no_jsonl"));
+                };
+                // Python `_process_started_at`: okunamazsa `since=None` (süzme yok)
+                let since = cops_procscan::status::Probe::new(&scan_config(paths)).started_at(s.pid);
+                let (key, value) = if kind == Kind::LiveModel {
+                    ("model", refs.with_live(now, |l| l.last_assistant_model(path, since)))
+                } else {
+                    ("effort", refs.with_live(now, |l| l.last_assistant_effort(path, since)))
+                };
+                match value.filter(|v| !v.is_empty()) {
+                    None => unavailable("no_assistant_turn"),
+                    Some(v) => {
+                        let mut m = cops_state::Map::new();
+                        m.insert("ok".into(), Json::Bool(true));
+                        m.insert("available".into(), Json::Bool(true));
+                        m.insert(key.into(), Json::from(v));
+                        Json::Object(m)
+                    }
+                }
             }
             Kind::Handover | Kind::Compact => {
                 let name = stripped(body, "name");

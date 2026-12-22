@@ -344,6 +344,19 @@ pub(crate) fn resolve_targets(c: &Ctx, name: &str) -> Result<Vec<Live>, Json> {
     }
 }
 
+/// `_find_running_for_action(name)` + ilk hedef (salt okuma uçları: `/api/live-model`, `/api/live-effort`): çalışan süreç ya da
+/// `not_running` / `ambiguous_name` yanıtı.
+pub fn resolve_running(c: &Ctx, name: &str) -> Result<Proc, Json> {
+    let gone = || err(c, "not_running", &[("name", name)]);
+    let targets = resolve_targets(c, name)?;
+    let first = targets.first().ok_or_else(gone)?;
+    c.running
+        .iter()
+        .find(|p| p.pid == first.pid)
+        .cloned()
+        .ok_or_else(gone)
+}
+
 /// `POST /api/stop` düz kol (`_stop`; `ho:true`/`force` ayrımı ve `human_stop_with_ho` çağıranda).
 pub fn plan_stop(c: &Ctx, body: &Json) -> Plan {
     let name = field(body, "name");
