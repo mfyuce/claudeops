@@ -361,7 +361,8 @@ class Texts(unittest.TestCase):
         new = ASK_TR.replace(S, "sesim20261124")
         self.assertIsNone(sw.find_answered_duplicate([q], "sesim", new, NOW))
         q.answer = "hayır"
-        self.assertIs(sw.find_answered_duplicate([q], "sesim", new, NOW), q)     # diğer cevaplar eskisi gibi
+        self.assertIs(sw.find_answered_duplicate([q], "sesim", ASK_TR, NOW), q)     # aynı oturum: sahip cevabı geçerli
+        self.assertIsNone(sw.find_answered_duplicate([q], "sesim", new, NOW))       # başka oturum başka sorudur (P4-02)
 
 
 class IdleConfirmed(_Tmp):
