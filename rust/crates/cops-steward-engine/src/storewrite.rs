@@ -692,7 +692,12 @@ impl StoreWriter {
 
     /// `tbd_bridge::sync_fmt`: yalnız `Strong` açık maddeler `tbd-fmt:` sorusu olur; `Weak/Section/strong-backlog` ayrı listeye
     /// (`tbd_fmt_list.json`) yazılır, soru DEĞİL. Anahtar kapalıysa hiçbir şey yapmaz. Dönen: açılan soru sayısı.
-    pub fn sync_tbd_fmt(&self, docs: &[(String, String)], now: f64, hex: Hex) -> Result<usize, String> {
+    pub fn sync_tbd_fmt(
+        &self,
+        docs: &[(String, String)],
+        now: f64,
+        hex: Hex,
+    ) -> Result<usize, String> {
         if docs.is_empty() || !self.tbd_fmt_enabled() {
             return Ok(0);
         }
@@ -720,7 +725,11 @@ impl StoreWriter {
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
         let synced: std::collections::BTreeSet<&str> = docs.iter().map(|d| d.0.as_str()).collect();
-        list.retain(|e| !e.get("project").and_then(Value::as_str).is_some_and(|p| synced.contains(p)));
+        list.retain(|e| {
+            !e.get("project")
+                .and_then(Value::as_str)
+                .is_some_and(|p| synced.contains(p))
+        });
         for w in &res.weak {
             list.push(serde_json::json!({
                 "project": w.project, "id": w.id, "kind": w.kind, "shape": w.shape,
@@ -935,7 +944,7 @@ impl StoreWriter {
 
     /// py `_journal_settle`: başarı ya da kalıcı hata = girdi silinir. Geçici hatada (`transient` = hata metni: kilit, disk)
     /// girdi KALIR ve `tries` artar; `JOURNAL_MAX_TRIES`te `action_journal_dropped` ile bırakılır. Kalan girdiyi bir sonraki
-    /// tick oynatır (`engine::precheck` açık günlükte tick'i Python'a verir).
+    /// tick oynatır (`tickside::replay_journal`).
     pub fn journal_settle(
         &self,
         a: &cops_steward_core::types::Action,
@@ -983,7 +992,10 @@ impl StoreWriter {
                     ("kind", Json::from(a.kind.as_str())),
                     ("name", Json::from(a.name.as_str())),
                     ("tries", Json::from(tries)),
-                    ("error", Json::from(error.chars().take(200).collect::<String>().as_str())),
+                    (
+                        "error",
+                        Json::from(error.chars().take(200).collect::<String>().as_str()),
+                    ),
                     ("payload", payload.unwrap_or(Json::Null)),
                 ],
                 now,
@@ -1007,7 +1019,11 @@ impl StoreWriter {
         let kind = |it: &Value, k: &str| it.get("kind").and_then(Value::as_str) == Some(k);
         let truthy = |it: &Value| it.get("id").is_some_and(cops_steward_core::pyc::truthy);
         let pick = |f: &dyn Fn(&Value) -> bool, k: &str| -> std::collections::BTreeSet<String> {
-            items.iter().filter(|it| f(it)).map(|it| text(it, k)).collect()
+            items
+                .iter()
+                .filter(|it| f(it))
+                .map(|it| text(it, k))
+                .collect()
         };
         let sets = [
             ("blocked_tours", pick(&|it| kind(it, "blocked"), "id")),
@@ -1600,7 +1616,11 @@ mod tests {
         };
         let got = w.add_question_ex(ask, 1.0, &mut |_| String::new());
         assert_eq!(got.map(|_| ()), Err(NO_RANDOM.to_string()));
-        assert!(w.reader().questions("default").unwrap_or_default().is_empty());
+        assert!(w
+            .reader()
+            .questions("default")
+            .unwrap_or_default()
+            .is_empty());
         assert_eq!(urandom_hex(8).len(), 16);
     }
 }

@@ -38,7 +38,7 @@ async fn read_request(c: &mut TcpStream) -> String {
     String::from_utf8_lossy(&buf).into_owned()
 }
 
-/// `reply` boşsa istek okunup bağlantı yanıtsız kapatılır. `pass` içeren yol "Python'a" işareti alır.
+/// `gizlisiz` içeren yol 401 alır (gizli uyuşmazlığı). `reply` boşsa istek okunup bağlantı yanıtsız kapatılır. `pass` içeren yol "Python'a" işareti alır.
 async fn fake(reply: &'static str) -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
     let ln = TcpListener::bind("127.0.0.1:0").await.unwrap();
     let addr = ln.local_addr().unwrap();
@@ -52,13 +52,16 @@ async fn fake(reply: &'static str) -> (SocketAddr, Arc<Mutex<Vec<String>>>) {
             let log = log.clone();
             tokio::spawn(async move {
                 let req = read_request(&mut c).await;
-                let pass = req.lines().next().is_some_and(|l| l.contains("pass"));
+                let line = req.lines().next().unwrap_or("").to_string();
+                let (pass, denied) = (line.contains("pass"), line.contains("gizlisiz"));
                 log.lock().unwrap().push(req);
                 if reply.is_empty() {
                     return;
                 }
                 let (code, mark) = if pass {
                     ("404 Not Found", "x-cops-stewardd: pass\r\n")
+                } else if denied {
+                    ("401 Unauthorized", "")
                 } else {
                     ("200 OK", "")
                 };
@@ -228,6 +231,19 @@ async fn python_identity_remote_host_and_machine_wide_stay_python() {
     assert_eq!(hits(&w), 0);
 }
 
+/// R1-15: kimliksiz motor durumu, `default` Python'dayken de (iso Rust'ta) stewardd'den gelir.
+#[tokio::test]
+async fn engine_status_without_steward_goes_to_engine() {
+    let w = world(Some(Some("ENGINE"))).await;
+    for t in [
+        "/api/steward/engine/status",
+        "/api/steward/engine/status?steward=eski",
+    ] {
+        let (_, body) = call(&w, "GET", t, "", true).await;
+        assert_eq!(body, "ENGINE", "{t}");
+    }
+}
+
 #[tokio::test]
 async fn unauthorized_never_reaches_engine() {
     let w = world(Some(Some("ENGINE"))).await;
@@ -273,6 +289,24 @@ async fn pass_mark_and_dead_engine_fall_back_to_python() {
     )
     .await;
     assert_eq!(body, "PYTHON");
+}
+
+/// R1-10: stewardd'nin 401'i tarayıcıya taşınmaz (panel "token yanlış" derdi): GET Python'a, POST 502.
+#[tokio::test]
+async fn secret_mismatch_is_not_shown_as_a_panel_token_error() {
+    let w = world(Some(Some("ENGINE"))).await;
+    let (_, body) = call(&w, "GET", "/api/steward/gizlisiz?steward=iso", "", true).await;
+    assert_eq!(body, "PYTHON");
+    let (status, _) = call(
+        &w,
+        "POST",
+        "/api/steward/gizlisiz",
+        r#"{"steward":"iso"}"#,
+        true,
+    )
+    .await;
+    assert!(status.contains("502"), "{status}");
+    assert_eq!(hits(&w), 2);
 }
 
 #[tokio::test]

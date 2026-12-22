@@ -8,11 +8,16 @@ use serde_json::Value;
 pub const ACTIVATION_FILE: &str = "front_steward_engine";
 
 /// Kimliğe bağlı OLMAYAN (makine geneli ya da reviewer) `/api/steward/*` uçları: her zaman Python.
-const MACHINE_WIDE: [&str; 3] = [
+const MACHINE_WIDE: [&str; 4] = [
     "/api/steward/list",
     "/api/steward/services",
     "/api/steward/quota",
+    "/api/steward/panic",
 ];
+
+/// Motorun kendi durum ucu: kimliksiz biçimi TÜM kimlikleri gösterir ve yalnız `cops-stewardd`de vardır; en az bir Rust kimliği
+/// varken kimliğe bakılmadan oraya gider (karar `copsd::engine_proxy`de).
+pub const ENGINE_STATUS: &str = "/api/steward/engine/status";
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Route {
@@ -137,10 +142,12 @@ mod tests {
             "/api/steward/list",
             "/api/steward/services",
             "/api/steward/quota",
+            "/api/steward/panic",
             "/api/steward/review/run",
             "/api/status",
         ] {
             assert_eq!(r(p, "steward=iso", None), Ok(Route::Python), "{p}");
+            assert_eq!(r(p, "", Some("{}")), Ok(Route::Python), "{p}");
         }
     }
 

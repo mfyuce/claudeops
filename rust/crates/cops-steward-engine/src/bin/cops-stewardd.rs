@@ -19,6 +19,7 @@ use cops_steward_engine::reader::{Doc, Reader};
 use cops_steward_engine::realfx::RealEffects;
 use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
+use cops_steward_engine::statusfile;
 use cops_steward_engine::tickloop::live_tick;
 use cops_steward_engine::views::LocalFacts;
 use indexmap::IndexMap;
@@ -32,14 +33,15 @@ const MIN_INTERVAL: u64 = 15;
 
 struct FileStatus {
     path: PathBuf,
+    /// Dökümün kabul edilen en büyük yaşı ([`statusfile::max_age`]).
+    max_age: Duration,
     /// `--live-facts`: çalışan yerel oturumların olguları `/proc` + transkriptten okunur (SALT OKUMA; tmux yalnız capture-pane).
     live: Option<LiveFacts>,
 }
 
 impl Sources for FileStatus {
     fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
-        let text = std::fs::read_to_string(&self.path).map_err(|e| format!("status file: {e}"))?;
-        let v: Value = serde_json::from_str(&text).map_err(|e| format!("status file: {e}"))?;
+        let v = statusfile::read(&self.path, self.max_age, SystemTime::now())?;
         Ok(v.get("sessions")
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
@@ -60,8 +62,7 @@ impl Sources for FileStatus {
             .is_some_and(|l| l.idle_confirmed(name, now))
     }
     fn host_status(&mut self) -> Option<Vec<Doc>> {
-        let text = std::fs::read_to_string(&self.path).ok()?;
-        let v: Value = serde_json::from_str(&text).ok()?;
+        let v = statusfile::read(&self.path, self.max_age, SystemTime::now()).ok()?;
         v.get("hosts")?
             .as_array()
             .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
@@ -77,7 +78,7 @@ struct Args {
     live_facts: bool,
     /// C8c: bayrağı `rust` olan kimliklerin `.engine.lock` kilidini tut (devir; tick yine gölge)
     own_engine: bool,
-    /// C8d: kilidi tutulan, kip `act` kimlikte eylemleri GERÇEKTEN uygula (`--own-engine` ister; varsayılan KAPALI = gölge)
+    /// C8d: kilidi tutulan, kip `act` kimlikte eylemleri GERÇEKTEN uygula (`--own-engine` + `--live-facts` ister; varsayılan KAPALI = gölge)
     apply: bool,
     /// C8d: salt okuma HTTP yüzü (yalnız loopback, `--secret-file` ister)
     listen: Option<String>,
@@ -88,7 +89,8 @@ struct Args {
 }
 
 /// `--wire-sess` kurucusu (süreç başına bir kez; `effects_for` her turda kimlik başına bunu kullanır).
-static WIRE: std::sync::OnceLock<cops_steward_engine::live_wire::LiveWire> = std::sync::OnceLock::new();
+static WIRE: std::sync::OnceLock<cops_steward_engine::live_wire::LiveWire> =
+    std::sync::OnceLock::new();
 
 fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     let (
@@ -131,11 +133,19 @@ fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     if apply && !own_engine {
         return Err("--apply needs --own-engine".into());
     }
+    if apply && !live_facts {
+        // olgusuz görünümde token/alt ajan/başlama anı bilinmez: motor oturumlara kör eylem uygulardı (R1-06)
+        return Err("--apply needs --live-facts".into());
+    }
     if wire_sess && (!apply || repo_dir.is_none()) {
         return Err("--wire-sess needs --apply and --repo-dir".into());
     }
     if listen.is_some() != secret_file.is_some() {
         return Err("--listen and --secret-file go together".into());
+    }
+    if once && apply {
+        // her `--once` kilidi yeni alır, ilk tick eylemsizdir (`observe`): hiçbir zaman uygulamazdı (R1-14)
+        return Err("--once and --apply are exclusive (use --interval)".into());
     }
     if once && interval.is_some() {
         return Err("--once and --interval are exclusive".into());
@@ -166,9 +176,15 @@ fn effects_for(
     sid: &str,
     live: bool,
     status_file: &std::path::Path,
+    max_age: Duration,
 ) -> Option<RealEffects> {
     let settings = reader.settings().ok()?;
-    let cfg = reader.config(&settings, sid).ok()?;
+    let mut cfg = reader.config(&settings, sid).ok()?;
+    if reader.panic_active() && cfg.mode != "observe" {
+        // py `_tick_once_inner`: ACİL DURDURMA uygulayıcıların gördüğü ayarı da değiştirir (ör. iş hızlı yolu gönderim yapmaz)
+        cfg.mode = "observe".into();
+        cfg.drain = true;
+    }
     let projects = reader.projects(sid).ok()?;
     let cwds: std::collections::HashMap<String, String> = reader
         .instance_index()
@@ -198,6 +214,7 @@ fn effects_for(
             Box::new(now),
             Box::new(cops_steward_engine::storewrite::urandom_hex),
         )
+        .with_process_memory()
         .with_lang(&cfg.lang)
         .with_act(cfg.mode == "act")
         .with_varaka(Box::new(
@@ -223,13 +240,17 @@ fn effects_for(
     };
     let fx = match (fx, WIRE.get()) {
         (Some(f), Some(w)) => {
-            let brain = if cfg.brain_name.is_empty() { "degnekci" } else { cfg.brain_name.as_str() };
+            let brain = if cfg.brain_name.is_empty() {
+                "degnekci"
+            } else {
+                cfg.brain_name.as_str()
+            };
             Some(w.remote(w.tour(w.wire(f, sid, &cfg.lang), sid, brain, &cfg.lang)))
         }
         (f, _) => f,
     };
     // kimlik/uzak kapılar (dilim 26): host tazeliği durum dosyasının `hosts[]`ından (poller/geri çekilme bilgisi yok: yaklaşık)
-    let gate = gate_for(reader, &settings, &cfg, sid, status_file);
+    let gate = gate_for(reader, &settings, &cfg, sid, status_file, max_age);
     match (fx, gate) {
         (Some(f), Some(g)) => Some(f.with_gate(g)),
         (f, _) => f,
@@ -243,21 +264,22 @@ fn gate_for(
     cfg: &cops_steward_core::types::Config,
     sid: &str,
     status_file: &std::path::Path,
+    max_age: Duration,
 ) -> Option<cops_steward_engine::gate::GateOwned> {
     let index = reader.ownership_index(settings).ok()?;
     let state = reader.state(sid).ok()?;
     let world = reader.world(sid, cfg, &index, &state, None);
-    let hosts: Vec<serde_json::Map<String, Value>> = std::fs::read_to_string(status_file)
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| v.get("hosts").cloned())
-        .and_then(|h| h.as_array().cloned())
-        .map(|a| {
-            a.into_iter()
-                .filter_map(|r| r.as_object().cloned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let hosts: Vec<serde_json::Map<String, Value>> =
+        statusfile::read(status_file, max_age, SystemTime::now())
+            .ok()
+            .and_then(|v| v.get("hosts").cloned())
+            .and_then(|h| h.as_array().cloned())
+            .map(|a| {
+                a.into_iter()
+                    .filter_map(|r| r.as_object().cloned())
+                    .collect()
+            })
+            .unwrap_or_default();
     let known: std::collections::BTreeSet<String> = hosts
         .iter()
         .filter_map(|h| h.get("name").and_then(Value::as_str).map(str::to_string))
@@ -344,6 +366,7 @@ fn round(
                 &sid,
                 args.live_facts,
                 &args.status_file,
+                statusfile::max_age(args.interval),
             )
         } else {
             None
@@ -392,6 +415,7 @@ fn round(
                         &sid,
                         args.live_facts,
                         &args.status_file,
+                        statusfile::max_age(args.interval),
                     )
                 } else {
                     None
@@ -490,7 +514,7 @@ fn parse_compare(mut it: impl Iterator<Item = String>) -> Result<CompareArgs, St
 }
 
 fn compare_main(args: CompareArgs) -> ExitCode {
-    let reader = Reader::new(&args.state_dir);
+    let reader = Reader::read_only(&args.state_dir);
     let db_path = args
         .db
         .clone()
@@ -558,11 +582,28 @@ fn main() -> ExitCode {
             if !e.is_empty() {
                 eprintln!("cops-stewardd: {e}");
             }
-            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply]] [--wire-sess --repo-dir DIR] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
+            eprintln!("usage: cops-stewardd --state-dir DIR --status-file FILE [--sid ID]... [--db PATH] [--live-facts] [--own-engine [--apply (needs --live-facts)]] [--wire-sess --repo-dir DIR] [--listen ADDR --secret-file FILE] (--once | --interval SECONDS)");
             return ExitCode::from(2);
         }
     };
-    let reader = Reader::new(&args.state_dir);
+    let secret = match args
+        .secret_file
+        .as_deref()
+        .map(httpface::read_secret)
+        .transpose()
+    {
+        Ok(s) => s,
+        Err(e) => {
+            eprintln!("cops-stewardd: {e}");
+            return ExitCode::FAILURE;
+        }
+    };
+    // yalnız `--own-engine` durum dizinine yazar (olay günlüğü, uygulama); gölge hiçbir belgeye dokunmaz
+    let reader = if args.own_engine {
+        Reader::new(&args.state_dir)
+    } else {
+        Reader::read_only(&args.state_dir)
+    };
     let db_path = args
         .db
         .clone()
@@ -579,14 +620,20 @@ fn main() -> ExitCode {
             eprintln!("cops-stewardd: --wire-sess needs HOME");
             return ExitCode::FAILURE;
         };
-        match cops_steward_engine::live_wire::LiveWire::build(cops_steward_engine::live_wire::LiveWireIn {
-            state_dir: args.state_dir.clone(),
-            home: home.to_string_lossy().into_owned(),
-            repo_dir: args.repo_dir.clone().unwrap_or_default(),
-            env: cops_providers::real::env::Env::process(),
-            tmux: cops_tmux::Tmux::cops(),
-        }) {
+        match cops_steward_engine::live_wire::LiveWire::build(
+            cops_steward_engine::live_wire::LiveWireIn {
+                state_dir: args.state_dir.clone(),
+                home: home.to_string_lossy().into_owned(),
+                repo_dir: args.repo_dir.clone().unwrap_or_default(),
+                env: cops_providers::real::env::Env::process(),
+                tmux: cops_tmux::Tmux::cops(),
+                session_mcp: None, // çekirdek ikili enterprise'ı tanımaz
+            },
+        ) {
             Ok(w) => {
+                if let Some(gap) = w.session_mcp_gap() {
+                    eprintln!("cops-stewardd: UYARI: {gap}");
+                }
                 let _ = WIRE.set(w);
             }
             Err(e) => {
@@ -612,13 +659,10 @@ fn main() -> ExitCode {
     };
     let mut src = FileStatus {
         path: args.status_file.clone(),
+        max_age: statusfile::max_age(args.interval),
         live,
     };
-    if let (Some(addr), Some(sf)) = (args.listen.as_deref(), args.secret_file.as_ref()) {
-        let secret = std::fs::read_to_string(sf)
-            .unwrap_or_default()
-            .trim()
-            .to_string();
+    if let (Some(addr), Some(secret)) = (args.listen.as_deref(), secret) {
         let l = match httpface::bind(addr) {
             Ok(l) => l,
             Err(e) => {

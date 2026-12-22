@@ -229,10 +229,18 @@ pub fn passive_scan(c: &SideCtx<'_>, views: &[SessionView], ports: &mut SidePort
     }
 }
 
-/// py `_replay_journal(kinds=("ask_user", "idea"))`: kapalı kimlikte önceki taramanın yarıda kalan soru/fikir kayıtları.
-fn replay_records(c: &SideCtx<'_>, state: &Doc, ports: &mut SidePorts<'_>) -> Result<(), String> {
-    let store = c.store;
-    let entries = state
+/// py `_replay_journal(kinds=...)`: önceki tick/tarama yarıda kaldıysa ya da kayıt geçici hatayla düştüyse 'bekliyor' girdilerini
+/// bir kez uygula. `kinds`: kapalı kimliğin taraması yalnız soru/fikir yazar. Dönen: uygulanan sayısı.
+pub fn replay_journal(
+    store: &StoreWriter,
+    now: f64,
+    kinds: &[&str],
+    apply: &mut dyn FnMut(&Action) -> Value,
+) -> Result<usize, String> {
+    let mut n = 0;
+    let entries = store
+        .reader()
+        .state(&store.sid_str())?
         .get("act_journal")
         .and_then(Value::as_array)
         .cloned()
@@ -240,7 +248,7 @@ fn replay_records(c: &SideCtx<'_>, state: &Doc, ports: &mut SidePorts<'_>) -> Re
     for e in &entries {
         let get = |k: &str| e.get(k).and_then(Value::as_str).unwrap_or("").to_string();
         let kind = get("kind");
-        if !matches!(kind.as_str(), "ask_user" | "idea") {
+        if !kinds.contains(&kind.as_str()) {
             continue;
         }
         let payload = e
@@ -267,7 +275,7 @@ fn replay_records(c: &SideCtx<'_>, state: &Doc, ports: &mut SidePorts<'_>) -> Re
         let res = if dup {
             json!({"ok": true, "skipped": "duplicate"})
         } else {
-            (ports.apply)(&a)
+            apply(&a)
         };
         store.log(
             "action_replayed",
@@ -276,11 +284,12 @@ fn replay_records(c: &SideCtx<'_>, state: &Doc, ports: &mut SidePorts<'_>) -> Re
                 ("name", Json::from(a.name.as_str())),
                 ("ok", Json::from(res.get("ok").is_some_and(pyc::truthy))),
             ],
-            c.now,
+            now,
         );
-        let _ = store.journal_settle(&a, &get("id"), transient_of(&res), c.now);
+        let _ = store.journal_settle(&a, &get("id"), transient_of(&res), now);
+        n += 1;
     }
-    Ok(())
+    Ok(n)
 }
 
 fn passive_inner(
@@ -298,7 +307,7 @@ fn passive_inner(
     let mut state = reader.state(&sid)?;
     let world = build_world(store, c.cfg, &state)?;
     if state.contains_key("act_journal") {
-        replay_records(c, &state, ports)?;
+        replay_journal(store, c.now, &["ask_user", "idea"], &mut *ports.apply)?;
         state = reader.state(&sid)?;
     }
     let (actions, mut new_state) =

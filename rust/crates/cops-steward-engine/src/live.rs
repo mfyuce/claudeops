@@ -56,7 +56,7 @@ impl LiveFacts {
             home: home.to_string(),
             repo_dir: String::new(),
         };
-        let docs = Arc::new(StateDocs::new(StateDir::at(state_dir)));
+        let docs = Arc::new(StateDocs::new(StateDir::at(state_dir)).into_read_only());
         let probe = RealProbe::new(
             paths.clone(),
             Env::process(),

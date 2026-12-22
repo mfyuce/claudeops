@@ -4,6 +4,7 @@
 //! - `GET /healthz` (gizli istemez): `{"ok":true}`
 //! - `GET /api/steward/engine/status[?steward=SID]`: kimlik başına `{sid, engine, last_tick, events, recent}` (son 5 olay; `recent` = bellekteki son 5 eylem kaydı)
 //! - `GET /api/steward/shadow[?steward=SID&n=N]`: son N (1..200, varsayılan 20) gölge tick özeti
+//! - Yerler doluyken (16 bağlantı) istek işlenmeden 503 + [`PASS_HEADER`]; başlıklar toplam 5 sn'de gelmezse bağlantı kapanır.
 //!   Gizli: `x-cops-front-secret` başlığı = `front.secret` içeriği (sabit zamanlı karşılaştırma); boş gizli = TÜM uçlar 401 (healthz hariç).
 use crate::engine::flag_of;
 use crate::reader::Reader;
@@ -14,11 +15,13 @@ use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};
 use std::path::PathBuf;
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 pub const SECRET_HEADER: &str = "x-cops-front-secret";
 /// Bu yanıtı taşıyan isteği copsd vekili Python'a yollar (`copsd::engine_proxy::PASS_HEADER`).
 pub const PASS_HEADER: &str = "x-cops-stewardd";
+/// `/api/steward/*` POST'ları burada sunuluyor mu. `false` iken `cops steward engine <sid> rust` reddedilir ([`crate::engine::cli`]).
+pub const SERVES_WRITES: bool = false;
 const MAX_HEAD: usize = 16 * 1024;
 
 #[derive(Clone)]
@@ -165,13 +168,42 @@ fn reason(code: u16) -> &'static str {
 const MAX_BODY: u64 = 1 << 20;
 const STEWARD_PREFIX: &str = "/api/steward/";
 
-/// Tek bağlantı: istek satırı + başlıklar okunur (16 KiB, 5 sn); gövde işlenmez, yalnız boşaltılır (okunmadan kapatmak
+/// İstek başlıkları (ve ayrıca gövde) için TOPLAM süre. Okuma başına sınır yetmezdi: 5 sn'den sık birer bayt yollayan bağlantı
+/// saatlerce yer tutardı (R1-12).
+const READ_DEADLINE: Duration = Duration::from_secs(5);
+
+/// Toplam süre sınırlı okuyucu.
+struct Deadline {
+    s: TcpStream,
+    until: Instant,
+}
+
+impl Deadline {
+    fn new(s: TcpStream, total: Duration) -> Deadline {
+        Deadline {
+            s,
+            until: Instant::now() + total,
+        }
+    }
+}
+
+impl Read for Deadline {
+    fn read(&mut self, buf: &mut [u8]) -> std::io::Result<usize> {
+        let left = self.until.saturating_duration_since(Instant::now());
+        if left.is_zero() {
+            return Err(std::io::ErrorKind::TimedOut.into());
+        }
+        self.s.set_read_timeout(Some(left))?;
+        self.s.read(buf)
+    }
+}
+
+/// Tek bağlantı: istek satırı + başlıklar okunur (16 KiB, toplam 5 sn); gövde işlenmez, yalnız boşaltılır (okunmadan kapatmak
 /// istemcide bağlantı sıfırlaması olur). Yanıt `Connection: close`. Sunulmayan `/api/steward/*` 404'ü [`PASS_HEADER`] taşır.
 pub fn handle(ctx: &Ctx, mut s: TcpStream) {
-    let _ = s.set_read_timeout(Some(Duration::from_secs(5)));
     let _ = s.set_write_timeout(Some(Duration::from_secs(5)));
     let Ok(clone) = s.try_clone() else { return };
-    let mut r = BufReader::new(clone.take(MAX_HEAD as u64));
+    let mut r = BufReader::new(Deadline::new(clone, READ_DEADLINE).take(MAX_HEAD as u64));
     let mut line = String::new();
     if r.read_line(&mut line).unwrap_or(0) == 0 {
         return;
@@ -201,6 +233,7 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
     }
     if length > 0 {
         r.get_mut().set_limit(length.min(MAX_BODY));
+        r.get_mut().get_mut().until = Instant::now() + READ_DEADLINE;
         let _ = std::io::copy(
             &mut r.by_ref().take(length.min(MAX_BODY)),
             &mut std::io::sink(),
@@ -238,6 +271,18 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
         .and_then(|()| s.write_all(&body));
 }
 
+/// `--secret-file` içeriği. Okunamayan ya da boş gizli HATA: boş gizliyle açılan süreç bütün uçlara 401 der ve panel bunu "token yanlış"
+/// diye gösterirdi (R1-10).
+pub fn read_secret(file: &std::path::Path) -> Result<String, String> {
+    let s = std::fs::read_to_string(file)
+        .map_err(|e| format!("--secret-file {}: {e}", file.display()))?;
+    let s = s.trim().to_string();
+    if s.is_empty() {
+        return Err(format!("--secret-file {}: boş gizli", file.display()));
+    }
+    Ok(s)
+}
+
 /// Yalnız loopback adresine bağlanır (`0.0.0.0`/harici ARAYÜZ reddedilir).
 pub fn bind(addr: &str) -> Result<TcpListener, String> {
     let l = TcpListener::bind(addr).map_err(|e| format!("bind {addr}: {e}"))?;
@@ -248,20 +293,99 @@ pub fn bind(addr: &str) -> Result<TcpListener, String> {
     Ok(l)
 }
 
-/// Bağlantı başına iş parçacığı (en çok 16 eşzamanlı; fazlası düşer).
+/// Aynı anda işlenen bağlantı sınırı.
+const MAX_CONNS: usize = 16;
+/// Sınır doluyken aynı anda verilen kısa ret sınırı (fazlası yanıtsız düşer).
+const MAX_REJECTS: usize = 16;
+/// `accept` hatasından (ör. dosya tanıtıcısı bitti) sonra bekleme: döngü işlemciyi yakmasın (R1-13).
+const ACCEPT_RETRY: Duration = Duration::from_millis(200);
+
+/// Sınır dolu: istek İŞLENMEDEN 503 + "Python'a" işareti (yanıtsız düşen POST copsd'de 503 olurdu, R1-12). Gelen istek kısa süre
+/// boşaltılır: okunmadan kapatmak yanıtı bağlantı sıfırlamasıyla yutar.
+fn reject_busy(mut s: TcpStream) {
+    let _ = s.set_write_timeout(Some(Duration::from_secs(1)));
+    let body = r#"{"ok":false,"error":"busy"}"#;
+    let head = format!(
+        "HTTP/1.1 503 Error\r\nContent-Type: application/json\r\n{PASS_HEADER}: pass\r\nContent-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    );
+    if s.write_all(head.as_bytes())
+        .and_then(|()| s.write_all(body.as_bytes()))
+        .is_err()
+    {
+        return;
+    }
+    let _ = s.shutdown(std::net::Shutdown::Write);
+    let mut rest = Deadline::new(s, Duration::from_secs(1)).take(MAX_BODY);
+    let _ = std::io::copy(&mut rest, &mut std::io::sink());
+}
+
+/// Bağlantı başına iş parçacığı (en çok [`MAX_CONNS`] eşzamanlı; fazlası [`reject_busy`]).
 pub fn serve(l: TcpListener, ctx: Ctx) {
+    serve_from(l.incoming(), ctx, ACCEPT_RETRY);
+}
+
+fn serve_from(
+    conns: impl Iterator<Item = std::io::Result<TcpStream>>,
+    ctx: Ctx,
+    accept_retry: Duration,
+) {
     use std::sync::atomic::{AtomicUsize, Ordering};
     use std::sync::Arc;
-    let live = Arc::new(AtomicUsize::new(0));
-    for conn in l.incoming().flatten() {
-        if live.fetch_add(1, Ordering::SeqCst) >= 16 {
-            live.fetch_sub(1, Ordering::SeqCst);
-            continue;
+    let (live, rejects) = (Arc::new(AtomicUsize::new(0)), Arc::new(AtomicUsize::new(0)));
+    let spawn = |slot: &Arc<AtomicUsize>, work: Box<dyn FnOnce() + Send>| {
+        slot.fetch_add(1, Ordering::SeqCst);
+        let s2 = slot.clone();
+        let run = move || {
+            work();
+            s2.fetch_sub(1, Ordering::SeqCst);
+        };
+        if std::thread::Builder::new().spawn(run).is_err() {
+            slot.fetch_sub(1, Ordering::SeqCst); // iş parçacığı açılamadı: bağlantı düşer, döngü yaşar
         }
-        let (ctx, live) = (ctx.clone(), live.clone());
-        std::thread::spawn(move || {
-            handle(&ctx, conn);
-            live.fetch_sub(1, Ordering::SeqCst);
-        });
+    };
+    let mut failing = false;
+    for conn in conns {
+        let conn = match conn {
+            Ok(c) => {
+                failing = false;
+                c
+            }
+            Err(e) => {
+                if !failing {
+                    eprintln!("cops-stewardd: accept: {e}");
+                }
+                failing = true;
+                std::thread::sleep(accept_retry);
+                continue;
+            }
+        };
+        // sayaçları yalnız bu döngü artırır: denetim ile artırım arasında yarış yok
+        if live.load(Ordering::SeqCst) < MAX_CONNS {
+            let ctx = ctx.clone();
+            spawn(&live, Box::new(move || handle(&ctx, conn)));
+        } else if rejects.load(Ordering::SeqCst) < MAX_REJECTS {
+            spawn(&rejects, Box::new(move || reject_busy(conn)));
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// R1-13: `accept` hatası beklemesiz yeniden denenmez.
+    #[test]
+    fn accept_errors_back_off() {
+        let tmp = tempfile::tempdir().unwrap();
+        let ctx = Ctx {
+            state_dir: tmp.path().to_path_buf(),
+            db_path: tmp.path().join("x.db"),
+            secret: "k".into(),
+        };
+        let errs = (0..3).map(|_| Err(std::io::Error::from_raw_os_error(libc::EMFILE)));
+        let t = std::time::Instant::now();
+        serve_from(errs, ctx, Duration::from_millis(30));
+        assert!(t.elapsed() >= Duration::from_millis(90));
     }
 }

@@ -7,8 +7,8 @@
 //! burası yalnız G/Ç. Dış dünya portlarla: git [`GitPort`] (gerçek: [`GitCli`], testte sahte kayıt), uzak host [`RemoteIo`], ntfy/diag
 //! kapanışları [`PersistPorts`]. Durum yazımı `StoreWriter` (`.lock` altında oku-değiştir-yaz; `_persist_queue` ile aynı: kayıt yokken
 //! silme dosyaya DOKUNMAZ). Beyin tarafı, `python_gate` ve kimlik başına bellek kilidi (`ctx.lock`) ÇAĞIRANDA kalır; `PersistCtx::now`
-//! tek saat: Python'daki `time.time()` ve `now` parametresi aynı değerdir. Anahtar KAPALI: tick/döngüye bağ YOK (`engine.rs`
-//! `persist_retry` doluyken tick'i REDDETMEYE devam eder).
+//! tek saat: Python'daki `time.time()` ve `now` parametresi aynı değerdir. Canlı tick (`tickloop`) [`persist_retry_step`]i
+//! `RealEffects` üstünden tick başında bir kez koşar; kalanı hâlâ bağsız.
 //!
 //! Bilinçli farklar: Python'un `repr(e)` hata metni (`answer_persist_failed.error`) Rust'ta hata metnidir (aynı olay adı + soru kimliği);
 //! `git` süreçleri Python'daki gibi 20/30 sn zaman aşımlı, aşımda çocuk kendi başlattığımız olduğundan sonlandırılır; Python'un metin

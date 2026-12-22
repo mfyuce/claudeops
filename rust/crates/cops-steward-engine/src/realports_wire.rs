@@ -64,7 +64,12 @@ fn resume_jsonl(d: &dyn WireData, name: &str, check_launch: bool) -> Option<Path
     if cwd.is_empty() || d.project_cli(name) != "claude" {
         return None;
     }
-    if check_launch && !matches!(launch_doc(d, name).get("cli").and_then(Value::as_str), None | Some("claude")) {
+    if check_launch
+        && !matches!(
+            launch_doc(d, name).get("cli").and_then(Value::as_str),
+            None | Some("claude")
+        )
+    {
         return None;
     }
     let rid = d.resume_id(&cwd, name)?;
@@ -85,7 +90,11 @@ fn launch_doc(d: &dyn WireData, name: &str) -> Doc {
 /// py `_resume_lacks_ho`: devirsiz kapanmış gerçek iş konuşması ise jsonl yolu.
 pub fn resume_lacks_ho(d: &dyn WireData, name: &str) -> Option<PathBuf> {
     let cfg = d.config();
-    let mode = if cfg.ho_on_open.is_empty() { "act" } else { cfg.ho_on_open.as_str() };
+    let mode = if cfg.ho_on_open.is_empty() {
+        "act"
+    } else {
+        cfg.ho_on_open.as_str()
+    };
     if mode != "act" {
         return None;
     }
@@ -96,7 +105,9 @@ pub fn resume_lacks_ho(d: &dyn WireData, name: &str) -> Option<PathBuf> {
 
 /// py `_resume_ho_done`: RFH ile bitmiş (ve son 5 dk yazılmamış) kapalı konuşma.
 pub fn resume_ho_done(d: &dyn WireData, name: &str) -> bool {
-    let Some(path) = resume_jsonl(d, name, true) else { return false };
+    let Some(path) = resume_jsonl(d, name, true) else {
+        return false;
+    };
     if mtime(&path).is_none_or(|m| d.now() - m < RESUME_IDLE_SECONDS) {
         return false;
     }
@@ -110,7 +121,9 @@ pub fn oversized_resume(d: &dyn WireData, name: &str) -> u64 {
     if limit <= 0 {
         return 0;
     }
-    let Some(path) = resume_jsonl(d, name, false) else { return 0 };
+    let Some(path) = resume_jsonl(d, name, false) else {
+        return 0;
+    };
     match context_tokens(&path) {
         Some(t) if t > limit => t as u64,
         _ => 0,
@@ -119,7 +132,11 @@ pub fn oversized_resume(d: &dyn WireData, name: &str) -> u64 {
 
 /// py `_ensure_running` başındaki `--resume`/devir/aşırı bağlam kararı. `fresh` = istenen değer.
 pub fn resume_policy(d: &dyn WireData, name: &str, mut fresh: bool) -> ResumePolicy {
-    let ho = if fresh { None } else { resume_lacks_ho(d, name) };
+    let ho = if fresh {
+        None
+    } else {
+        resume_lacks_ho(d, name)
+    };
     let mut big = 0;
     let mut ho_on_open = false;
     if let Some(p) = ho {
@@ -135,10 +152,17 @@ pub fn resume_policy(d: &dyn WireData, name: &str, mut fresh: bool) -> ResumePol
         big = oversized_resume(d, name);
         if big > 0 {
             fresh = true;
-            d.log("start_fresh_big_context", json!({"name": name, "tokens": big}));
+            d.log(
+                "start_fresh_big_context",
+                json!({"name": name, "tokens": big}),
+            );
         }
     }
-    ResumePolicy { fresh, ho_on_open, big_context: big }
+    ResumePolicy {
+        fresh,
+        ho_on_open,
+        big_context: big,
+    }
 }
 
 /// py `/api/start` gövdesi: `{name, model, effort, fresh, lang}` + `_launch_kwargs`.
@@ -157,11 +181,16 @@ pub fn start_body(d: &dyn WireData, name: &str, model: &str, effort: &str, fresh
 
 /// py `_main_model_effort(project, cfg, name, "", "", "")` (yerel).
 pub fn main_model_effort(d: &dyn WireData, project: &str, name: &str) -> (String, String) {
-    let proj = d.project(project).unwrap_or_else(|| Project { name: project.to_string(), ..Project::default() });
+    let proj = d.project(project).unwrap_or_else(|| Project {
+        name: project.to_string(),
+        ..Project::default()
+    });
     let (model, effort) = phase_model_effort(&proj, &d.config());
     let cli = d.project_cli(if name.is_empty() { project } else { name });
     let (m, e) = main_session_model_effort(&model, &effort, &cli, &d.default_model());
-    if (m.as_str(), e.as_str()) != (model.as_str(), effort.as_str()) && (!model.is_empty() || !effort.is_empty()) {
+    if (m.as_str(), e.as_str()) != (model.as_str(), effort.as_str())
+        && (!model.is_empty() || !effort.is_empty())
+    {
         d.log(
             "steward_main_model",
             json!({"name": if name.is_empty() { project } else { name }, "registered": format!("{model}/{effort}"), "used": format!("{m}/{e}")}),
@@ -245,10 +274,19 @@ pub fn sess_ports(
     scan: cops_procscan::Config,
     tmux: cops_tmux::Tmux,
     mut mk_hooks: impl FnMut() -> SessHooks,
-) -> (crate::realports_sess::RealDirectivePorts, crate::realports_sess::RealSessOps) {
+) -> (
+    crate::realports_sess::RealDirectivePorts,
+    crate::realports_sess::RealSessOps,
+) {
     use crate::realports_sess::{real_scan, RealDirectivePorts, RealSessOps};
     (
-        RealDirectivePorts::with_runner(runner.clone(), real_scan(scan.clone()), scan.clone(), tmux.clone(), mk_hooks()),
+        RealDirectivePorts::with_runner(
+            runner.clone(),
+            real_scan(scan.clone()),
+            scan.clone(),
+            tmux.clone(),
+            mk_hooks(),
+        ),
         RealSessOps::with_runner(runner, real_scan(scan.clone()), scan, tmux, mk_hooks()),
     )
 }
@@ -256,9 +294,14 @@ pub fn sess_ports(
 /// `RealEffects::with_directive` + `with_sess` tek adımda (B2 bağı).
 pub fn wire_sess(
     effects: crate::realfx::RealEffects,
-    ports: (crate::realports_sess::RealDirectivePorts, crate::realports_sess::RealSessOps),
+    ports: (
+        crate::realports_sess::RealDirectivePorts,
+        crate::realports_sess::RealSessOps,
+    ),
 ) -> crate::realfx::RealEffects {
-    effects.with_directive(Box::new(ports.0)).with_sess(Box::new(ports.1))
+    effects
+        .with_directive(Box::new(ports.0))
+        .with_sess(Box::new(ports.1))
 }
 
 /// [`Extra`]nın durum dosyalarına bağlı gerçek parçaları (kart/etiket/`ho_pending`); kalan ikisi (devir, beyin) dışarıdan gelir.
@@ -282,7 +325,10 @@ pub fn mark_card_stale(dir: &std::path::Path, name: &str) -> bool {
     let Some(mut card) = crate::reader::Reader::new(dir).card(name).ok().flatten() else {
         return false;
     };
-    if card.get("stale").is_some_and(cops_steward_core::pyc::truthy) {
+    if card
+        .get("stale")
+        .is_some_and(cops_steward_core::pyc::truthy)
+    {
         return false;
     }
     card.insert("stale".into(), Value::Bool(true));
@@ -313,12 +359,12 @@ pub fn note_ho_pending(dir: &std::path::Path, sid: &str, real: &str, now: f64) -
         .is_ok()
 }
 
-/// `brain_start(cfg, fresh=True)` kancası: `BrainControl::start(sid)`; açılamadı = hata belgesi (Python her zaman sözlük döner).
+/// `brain_start(cfg, fresh=True)` kancası (yalnız motor tick'i içinden, kilit tutulurken): `BrainControl::start_in_tick(sid, true)`; açılamadı = hata belgesi (Python her zaman sözlük döner).
 pub fn brain_start_fresh_via(
     ctl: Arc<crate::realports_brain::BrainControl>,
     sid: String,
 ) -> Box<dyn FnMut() -> Value + Send> {
-    Box::new(move || match ctl.start(&sid) {
+    Box::new(move || match ctl.start_in_tick(&sid, true) {
         Some(j) => serde_json::from_str(&j.to_compact()).unwrap_or(Value::Null),
         None => json!({"ok": false, "error": "brain_start unavailable"}),
     })
