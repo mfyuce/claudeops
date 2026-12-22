@@ -733,6 +733,33 @@ pub fn walk_files(srcp: &str, kind: &str) -> R<Vec<String>> {
 
 // ------------------------------------------------------------------ plan
 
+/// Python `_db_stamp`: veritabanının (imza, mtime)'ı `-wal` dahil (WAL kipinde yeni yazımlar ana dosyaya değil `-wal`a gider). Ana dosyası
+/// yanında duran `-wal`/`-journal` için `None` (ayrı yedeklenmez, içeriği ana dosyanın kopyasındadır).
+fn db_stamp(path: &str, mt: f64) -> std::io::Result<Option<(String, f64)>> {
+    for suf in ["-wal", "-journal"] {
+        let base = path.len().checked_sub(suf.len()).and_then(|i| {
+            let tail = path.get(i..)?;
+            tail.eq_ignore_ascii_case(suf).then(|| &path[..i])
+        });
+        if base.is_some_and(|b| Path::new(b).exists()) {
+            return Ok(None);
+        }
+    }
+    let wal = std::fs::metadata(format!("{path}-wal"))
+        .ok()
+        .filter(|w| w.size() > 0)
+        .map_or(mt, |w| mt.max(mtime_f(&w)));
+    Ok(Some((crate::chat_dump::db_sig(path)?, wal)))
+}
+
+fn mtime_f(m: &std::fs::Metadata) -> f64 {
+    m.mtime() as f64 + m.mtime_nsec() as f64 * 1e-9
+}
+
+fn is_db_name(path: &str) -> bool {
+    DB_NAME.is_match(path.strip_suffix('\n').unwrap_or(path))
+}
+
 /// Python plan girdisi (`changed[i]`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct Entry {
@@ -848,7 +875,7 @@ pub fn manifest_from_json(j: &Json) -> R<HashMap<String, String>> {
     Ok(m)
 }
 
-/// Python `plan_chat_backup`: yeni/değişen dosyalar (boyut+mtime imzası). Dosya OKUNMAZ/YAZILMAZ.
+/// Python `plan_chat_backup`: yeni/değişen dosyalar (boyut+mtime imzası; veritabanında `-wal` dahil, [`db_stamp`]). Dosya OKUNMAZ/YAZILMAZ.
 pub fn plan_chat_backup(cfg: &Cfg, manifest: &HashMap<String, String>, env: &Env) -> R<Plan> {
     plan_with_sources(cfg, manifest, env, &local_sources(env))
 }
@@ -872,7 +899,15 @@ pub fn plan_with_sources(
             let Ok(st) = std::fs::metadata(&f) else {
                 continue;
             };
+            let mt = mtime_f(&st);
+            let stamp = if is_db_name(&f) {
+                let Ok(x) = db_stamp(&f, mt) else { continue };
+                x
+            } else {
+                Some((format!("{}:{}", st.size(), mt as i64), mt))
+            };
             seen += 1;
+            let Some((sig, mt)) = stamp else { continue };
             let rel = if is_dir {
                 f.strip_prefix(sd.src.trim_end_matches('/'))
                     .unwrap_or(&f)
@@ -893,7 +928,6 @@ pub fn plan_with_sources(
                     rel
                 },
             );
-            let mt = st.mtime() as f64 + st.mtime_nsec() as f64 * 1e-9;
             let size = st.size();
             if let Some(cur) = best.get(&dest) {
                 // Python demet karşılaştırması `(mt, size) >= (mt', size')`
@@ -905,7 +939,7 @@ pub fn plan_with_sources(
                 dest.clone(),
                 Entry {
                     src: f.clone(),
-                    sig: format!("{}:{}", size, mt as i64),
+                    sig,
                     dest,
                     mt,
                     size,
@@ -951,8 +985,7 @@ static DB_NAME: LazyLock<regex::Regex> = LazyLock::new(|| {
 
 /// Python `_is_db`.
 pub fn is_db(path: &str, head: &[u8]) -> bool {
-    head.starts_with(b"SQLite format 3\0")
-        || DB_NAME.is_match(path.strip_suffix('\n').unwrap_or(path))
+    head.starts_with(b"SQLite format 3\0") || is_db_name(path)
 }
 
 #[derive(Debug, Clone, PartialEq)]

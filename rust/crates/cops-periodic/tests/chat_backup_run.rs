@@ -607,6 +607,32 @@ fn full_sequence_parity() {
     p.step("eski maskver", serde_json::json!({}), &a);
 }
 
+/// B10: çalışma ağacından kaybolan yedek dosyası silme olarak commit/push edilmez, uyarı verilir (Python ile aynı metin).
+#[test]
+fn lost_backup_file_is_not_sent_as_deletion() {
+    let mut p = Pair::new();
+    let a = apply();
+    p.step("ilk", serde_json::json!({}), &a);
+    let lost = "local/claude-projects/-p1/s2.jsonl";
+    p.both(|w| std::fs::remove_file(w.claude.join(lost)).unwrap());
+    p.both(|w| w.put(".claude/projects/-p1/yeni.jsonl", b"{}\n", T0 + 9 * DAY));
+    for name in ["kayıp", "yine kayıp"] {
+        let r = p.step(name, serde_json::json!({}), &a);
+        assert_eq!(r["ok"], true, "{r}");
+        assert!(
+            r["warnings"].to_string().contains("1 yedek dosyası çalışma ağacında yok"),
+            "{r}"
+        );
+        let ls = git_in(&p.rs.claude, &p.rs.home, &["ls-files"]);
+        assert!(ls.contains(lost) && ls.contains("-p1/yeni.jsonl"), "{ls}");
+    }
+    p.both(|w| {
+        git_in(&w.claude, &w.home, &["checkout", "HEAD", "--", "local", "memory"]);
+    });
+    let r = p.step("geri geldi", serde_json::json!({}), &a);
+    assert!(!r["warnings"].to_string().contains("çalışma ağacında yok"), "{r}");
+}
+
 #[test]
 fn plan_mode_parity() {
     let mut p = Pair::new();

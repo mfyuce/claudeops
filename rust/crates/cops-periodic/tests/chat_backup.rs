@@ -344,6 +344,32 @@ fn fixture(home: &Path, cdir: &Path) {
     )
     .unwrap();
     put(home, ".copilot/data.db", b"SQLite format 3\0cop", t0);
+    // B6: canlı veritabanı; yeni yazım yalnız -wal'de (imza ve mtime -wal'i içerir, -wal ayrı yedeklenmez)
+    put(home, ".copilot/data.db-wal", b"wal", t0 + 50);
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/Tmp.DB-wal",
+        b"wal",
+        t0 + 60,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/bos.sqlite3",
+        b"SQLite format 3\0",
+        t0,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/bos.sqlite3-WAL",
+        b"",
+        t0 + 70,
+    );
+    put(
+        home,
+        ".gemini/antigravity/brain/conv/tek.sqlite-wal",
+        b"\0w",
+        t0,
+    );
     put(home, ".copilot/command-history-state.json", b"{}", t0);
     put(home, ".copilot/session-state/s/events.jsonl", b"{}\n", t0);
     // ucli sohbetleri: derinlik sınırı (work/a/b/c/.ucli/chat 4 bileşen: tamam; 5 bileşen altı: budanır)
