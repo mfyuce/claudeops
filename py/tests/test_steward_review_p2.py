@@ -577,5 +577,18 @@ class JobKickStartsNothingTest(_Tick):
         self.assertEqual(self.given, [("pa", "due")])
 
 
+class QuotaModeOffNotBlockingTest(_Quota):
+    """P2-08 + P2-12: servis kip kapalıyken açılırsa taze kayıtlı drain kararı geçerli sayılmaz."""
+
+    def test_no_decision_while_the_mode_is_off(self):
+        settings.save_settings({"steward_quota": {"mode": "off"}})
+        self.saved_file(at=time.time() - 60, decision={"action": "drain"}, closed=["x"], closed_at=5.0)
+        self.restart()
+        ws.quota_tick()
+        self.assertFalse(ws.quota_blocking())
+        with open(self.qf, encoding="utf-8") as f:
+            self.assertIsNone(json.load(f)["decision"])
+
+
 if __name__ == "__main__":
     unittest.main()
