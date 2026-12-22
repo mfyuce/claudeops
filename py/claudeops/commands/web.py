@@ -3343,6 +3343,8 @@ def _stop_instance(name: str, lang: str = "tr") -> dict:
                     kill_session_and_parent(s.pid, grace=KILL_GRACE_SECONDS, name=s.name)
         except TimeoutError as e:
             return {"ok": False, "error": str(e)}
+        for s in procs:     # kilit dışında: çocuk durdurma aynı kilidi alır
+            web_agents.parent_closed(s.name, _AGENT_OPS)
     return {"ok": True, "instance": True}
 
 
