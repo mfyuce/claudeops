@@ -146,8 +146,9 @@ class SonnetMainTextTest(unittest.TestCase):
     kademeleri değişmez. Aynı gün sonraki karar: alt ajan dispatch'i Claude dahil yeniden SIRALI."""
     def test_routing_md_names_sonnet_medium_main(self):
         text = open(routing.BUNDLED_PATH, encoding="utf-8").read()
-        self.assertIn("claude: Sonnet 5.5, medium", text)
+        self.assertIn("claude: en yeni Sonnet, medium", text)
         self.assertNotIn("Opus 5.5, medium", text)
+        self.assertNotIn("claude-sonnet-5-5", text)   # sürüm numarası yazılmaz (22 Ara)
         self.assertIn("Fable", text)
         self.assertIn("Hacimli ve mekanik iş alt ajanda", text)
         self.assertIn("Dispatch sıralı", text)
