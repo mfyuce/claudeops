@@ -215,5 +215,29 @@ class ResetDayPrefixTest(unittest.TestCase):
         self.assertIsNone(u.reset_ts)
 
 
+class SlotPressureTest(unittest.TestCase):
+    """P5-04: slot baskısı yalnız yer açılınca başlatma olacaksa ve arka plan işi olmayan oturumu durdurur."""
+
+    def _stops(self, **kw):
+        kw = dict(dict(auto_start=True, drain=False), **kw)
+        cfg = sw.Config(enabled=True, mode="act", max_active=3)
+        for k, v in kw.items():
+            setattr(cfg, k, v)
+        projects = {n: sw.Project(name=n, phase="planned", cadence_minutes=30) for n in ("a", "b", "c", "bekleyen")}
+        views = [sw.SessionView(name=n, running=True, blueprint=n, busy=False, last_activity=NOW - 9000, started_at=NOW - 9e4, **x)
+                 for n, x in (("a", {}), ("b", {"subagent_active": True}), ("c", {"subagent_unknown": True}))]
+        acts, st = sw.plan_tick(views, projects, {}, cfg, NOW, [], [])
+        self.assertIn("bekleyen", st["start_blocked"]["projects"])
+        return [a.name for a in acts if a.kind == "stop"]
+
+    def test_only_idle_session_without_background_work(self):
+        self.assertEqual(self._stops(), ["a"])
+
+    def test_nothing_is_stopped_when_no_start_can_follow(self):
+        self.assertEqual(self._stops(auto_start=False), [])
+        self.assertEqual(self._stops(drain=True), [])
+        self.assertEqual(self._stops(max_starts_per_tick=0), [])
+
+
 if __name__ == "__main__":
     unittest.main()

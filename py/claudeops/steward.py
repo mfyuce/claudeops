@@ -5565,13 +5565,14 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             st["start_blocked"] = {"projects": sorted(held), "reason": "notes_bekleme"}
 
     # 6) Slot baskısı — bekleyen varsa, uzun süredir boşta duran proje oturumlarını durdur
-    if waiting and free <= 0:
+    #    (yalnız yer açılınca gerçekten başlatılabilecekse: `auto_start` kapalı ya da `drain` iken oturum boşuna ölürdü, P5-04)
+    if waiting and free <= 0 and cfg.auto_start and max_starts > 0:
         for v in views:
             if not v.running or not _mine(v) or v.name in busy_names or v.name in ho_pending:
                 continue
             idle_since = max(v.last_activity, last_directive_at.get(v.name, 0.0), v.started_at)
-            if (v.busy is False and not v.question_open and not v.waiting_for and idle_since
-                    and (now - idle_since) >= cfg.stop_idle_minutes * 60):
+            if (v.busy is False and not v.question_open and not v.waiting_for and not v.subagent_active and not v.subagent_unknown
+                    and idle_since and (now - idle_since) >= cfg.stop_idle_minutes * 60):
                 actions.append(Action("stop", v.name, f"idle ≥ {cfg.stop_idle_minutes} dk, slot bekleyen var"))
                 busy_names.add(v.name)
 
