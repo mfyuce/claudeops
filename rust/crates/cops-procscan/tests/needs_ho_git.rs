@@ -143,6 +143,8 @@ fn repo_changed_matches_old_composition_in_every_state() {
     git(&repo, &["checkout", "-q", "--detach"]);
     check(&ho, "ayrık HEAD, temiz", false);
     git(&repo, &["checkout", "-q", "main"]);
+    // push edilmemiş commit kalırsa sonraki iki kontrol hiçbir şey sınamaz
+    git(&repo, &["push", "-q", "origin", "main"]);
     ho.repo_baseline_set(cwd).unwrap();
     check(&ho, "main'e dönüş, temiz", false);
     // depo ayarı izlenmeyen dosyayı gizlese de sayılır
