@@ -394,11 +394,17 @@ pub fn plan_io_ask(env: &dyn UcliEnv, body: &Py) -> Reply {
         return io_err("prompt boş olamaz".into());
     }
     let session = strip(&text_of(body, "session", "")).to_string();
-    if !session.is_empty() && env.live_session_exists(&provider, &session) {
-        return io_err(format!(
-            "{} adlı canlı {provider} oturumu çalışıyor; başka bir ad seçin",
-            Py::Str(session).py_repr()
-        ));
+    if !session.is_empty() {
+        match env.live_session_exists(&provider, &session) {
+            Ok(false) => {}
+            Ok(true) => {
+                return io_err(format!(
+                    "{} adlı canlı {provider} oturumu çalışıyor; başka bir ad seçin",
+                    Py::Str(session).py_repr()
+                ))
+            }
+            Err(r) => return raised(r),
+        }
     }
     // `data.get("fields") or {}`; sözlük değilse boş
     let empty = Vec::new();

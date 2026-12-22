@@ -143,3 +143,16 @@ fn checks_mode_file_formats_are_mutually_readable() {
         Some((ucli_proto::checks::Level::Full, 5))
     );
 }
+
+/// PROC-07: süreç tablosu okunamazsa "canlı oturum yok" sayılmaz; alt süreç koşmadan 500 (Python'da psutil istisnası).
+#[test]
+fn io_ask_is_refused_when_processes_cannot_be_listed() {
+    let tmp = tempfile::tempdir().unwrap();
+    let mut scan = cops_procscan::Config::for_dirs(tmp.path(), tmp.path());
+    scan.proc_root = tmp.path().join("yok");
+    let env = env(tmp.path()).with_scan(scan);
+    assert!(env.live_session_exists("ucli", "s").is_err());
+    let cwd = tmp.path().to_str().unwrap();
+    let body = json!({"provider": "ucli", "cwd": cwd, "prompt": "x", "session": "s"});
+    assert_eq!(post(&env, "/api/io/ask", body).0, 500);
+}
