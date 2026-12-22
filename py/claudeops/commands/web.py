@@ -919,11 +919,13 @@ def _edit_project(name: str, new_name: str, new_cwd: str, new_model: str = "",
         if has_history:
             warnings.append(_msg(lang, "edit_warn_orphans_history", cwd=old_cwd))
 
+    if new_name != name:
+        # roster'dan ÖNCE: burada hata (kilit meşgul, bozuk belge) olursa hiçbir şey değişmemiş olur. Sonraki TSV yazımı
+        # düşerse yeniden deneme tutarlı hâle getirir.
+        inst_mod.rename_blueprint(name, new_name)
     with _roster_lock(ROSTER_TSV):      # iki TSV tek kritik bölgede (WEB-08)
         _replace_tsv_line(ROSTER_TSV, name, [new_name, new_cwd, chosen_model, chosen_cli])
         _replace_tsv_line(MODELS_TSV, name, [new_name, chosen_model])
-    if new_name != name:
-        inst_mod.rename_blueprint(name, new_name)
     return {"ok": True, "name": new_name, "warnings": warnings}
 
 

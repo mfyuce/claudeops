@@ -244,6 +244,8 @@ def mark_models_gone(live: Dict[str, "set"]) -> int:
     def fn(recs: Dict[str, dict]) -> int:
         n = 0
         for rec in recs.values():
+            if not isinstance(rec, dict):
+                continue
             models = live.get(rec.get("cli") or "")
             m = rec.get("model")
             if not models or not m or m in ("-", "auto") or m.startswith("claude-"):   # claude-* ucli'de Claude hizmeti, Evren listesinde olmaz
@@ -278,7 +280,7 @@ def rename_blueprint(old: str, new: str) -> int:
     def _apply(items: Dict[str, dict]) -> int:
         n = 0
         for rec in items.values():
-            if rec.get("blueprint") == old:
+            if isinstance(rec, dict) and rec.get("blueprint") == old:
                 rec["blueprint"] = new
                 n += 1
         return n
