@@ -332,10 +332,15 @@ def open_dialog_reason(cli: str, cwd: str, sid: Optional[str], pid: int) -> str:
     if waiting:
         return f"session:{waiting}"
     try:
-        lines = bg_work.tail_lines(str(jsonl_path_for(cwd, sid) or ""))
+        path = str(jsonl_path_for(cwd, sid) or "")
+        if os.path.isfile(path):
+            with open(path, "rb") as f:      # `tail_lines` okuma hatasını yutup [] döner: "soru yok" sanılmasın
+                f.read(1)
+        lines = bg_work.tail_lines(path)
         return "transcript" if owner_dialog.owner_dialog_state(lines)[0] else ""
-    except Exception:
-        return ""
+    except Exception as e:      # okunamıyorsa KAPALI düş: metin açık diyaloğa cevap olabilirdi
+        diag_log("open_dialog_read_failed", pid=pid, error=f"{type(e).__name__}: {e}"[:200])
+        return "transcript:error"
 
 
 def handover_faz1(
@@ -362,7 +367,8 @@ def handover_faz1(
     # Ho başında timestamp yaz — needs_ho baseline karşılaştırması için (bash _handover_stamp).
     # dry-run YAZMAZ (önizleme baseline'ı kaydırıp sonraki gerçek batch'te commit'leri "eski" gösteriyordu;
     # review 2026-11-04 E3/4A R-02) ve yazım atomik (yarım dosya `ci > ""` ile her commit'i yeni sayardı; 4B R-7).
-    if not dry_run:
+    # Yalnız toplu kipte: tek hedefli ho, baz kaydı olmayan BAŞKA repoların "son ho" zamanını kaydırmasın.
+    if not dry_run and not names:
         from .paths import STATE_DIR
         import datetime
         try:

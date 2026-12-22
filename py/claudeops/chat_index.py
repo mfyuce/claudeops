@@ -48,7 +48,15 @@ def _iso(v: Any) -> str:
             return datetime.datetime.fromtimestamp(v).strftime("%Y-%m-%dT%H:%M:%S")
         except (OverflowError, OSError, ValueError):   # taşan/geçersiz zaman damgası INDEX üretimini durdurmasın
             return ""
-    return v[:19] if isinstance(v, str) and len(v) >= 10 and v[:4].isdigit() else ""
+    if not (isinstance(v, str) and len(v) >= 10 and v[:4].isdigit()):
+        return ""
+    if len(v) > 10:     # dilimli damga (Claude `...Z` = UTC) sayısal yolla aynı biçime (YEREL saat) çevrilir
+        try:            # kesir atılır: 3.10 `fromisoformat` yalnız 3/6 basamak kabul eder
+            d = datetime.datetime.fromisoformat(re.sub(r"\.\d+", "", v).replace("Z", "+00:00"))
+            return (d.astimezone() if d.tzinfo else d).strftime("%Y-%m-%dT%H:%M:%S")
+        except (OverflowError, OSError, ValueError):
+            pass
+    return v[:19]
 
 
 def _valid_day(d: Any) -> str:
