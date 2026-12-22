@@ -21,7 +21,7 @@ import sys
 import time
 
 from .. import preview
-from ..discovery import find_by_name, find_sessions
+from ..discovery import find_sessions
 from ..guard import guard_lock
 from ..handover import ancestor_pids, default_handover_effort
 from ..instances import AUTO_NAME_RE, get_instance, mark_started
@@ -35,6 +35,11 @@ from ..textutil import split_names
 
 # Geçiş savunması: suffix'li girdiyi (hc58) base'e (hc) indirger. Saf base de eşleşir.
 from ..session import _NAME_RE     # TEK kaynak (review R-1)
+
+
+# Panelin `HANDOVER_PROC_WAIT_SECONDS`ı ile aynı: `spawn._fallback_watchdog`un 3x4 sn denemesi + yedeği içine sığmalı.
+PROC_WAIT_SECONDS = 25.0
+_STABLE_SECONDS = 5.0       # panelin `STABLE_SECONDS`ı: görünüp saniyeler içinde ölen süreç "açıldı" sayılmaz
 
 
 def register(sub):
@@ -55,8 +60,9 @@ def register(sub):
                    help="opsiyonel ilk mesaj --new ile (varsayılan YOK → boş/idle başlar)")
     p.add_argument("--one-by-one", action="store_true",
                    help="proc görünene kadar bekle, sonra sonraki (rate-limit önlemi)")
-    p.add_argument("--proc-wait", type=float, default=15.0, metavar="SEC",
-                   help="--one-by-one proc bekleme süresi (varsayılan: 15s)")
+    p.add_argument("--proc-wait", type=float, default=PROC_WAIT_SECONDS, metavar="SEC",
+                   help="açılan sürecin görünmesi için bekleme; görünmezse hata sayılır (0 = denetleme; "
+                        f"varsayılan: {PROC_WAIT_SECONDS:.0f}s)")
     p.add_argument("--grace", type=float, default=KILL_GRACE_SECONDS, metavar="SEC",
                    help=f"SIGKILL grace süresi (varsayılan: {KILL_GRACE_SECONDS:.0f}s)")
     p.add_argument("--kill-settle", type=float, default=3.0, metavar="SEC",
@@ -69,17 +75,52 @@ def register(sub):
     p.set_defaults(func=run)
 
 
-def _wait_proc(name: str, timeout: float) -> bool:
+def _wait_opened(names, timeout: float) -> set:
+    """`names`ten hangileri gerçekten açıldı: `_STABLE_SECONDS` kesintisiz görünen, ya da süre dolduğunda ayakta olan.
+    Tarama hepsi için ortaktır: toplu açılışta bekleme ad sayısıyla çarpılmaz."""
     deadline = time.monotonic() + timeout
-    while time.monotonic() < deadline:
-        if find_by_name(name, measure_cpu=False):
-            return True
+    first_seen, opened = {}, set()
+    while True:
+        now = time.monotonic()
+        live = {s.name for s in find_sessions(measure_cpu=False)}
+        for n in names:
+            if n not in live:
+                first_seen.pop(n, None)
+            elif now - first_seen.setdefault(n, now) >= _STABLE_SECONDS:
+                opened.add(n)
+        if opened.issuperset(names):
+            return opened
+        if now >= deadline:
+            return opened | set(first_seen)
         time.sleep(1.0)
-    return False
+
+
+def _confirm(pending, timeout: float) -> int:
+    """Açılışı istenen oturumlar gerçekten açıldı mı; kayıtlar (`mark_started`, HEAD tabanı) YALNIZ açılana yazılır.
+    `pending`: [(ad, cwd, mark_started argümanları ya da None)]. Dönen: açılmayan sayısı. `timeout` <= 0 = denetleme."""
+    if not pending:
+        return 0
+    names = {name for name, _, _ in pending}
+    opened = _wait_opened(names, timeout) if timeout > 0 else names
+    errors = 0
+    for name, cwd, started in pending:
+        if name not in opened:
+            print(f"  ✗ {name} açılmadı: süreç {timeout:.0f}s içinde görünmedi ya da hemen kapandı")
+            errors += 1
+            continue
+        if started is not None:
+            mark_started(name, **started)
+        # Baseline: respawn sonrası HEAD'i kaydet → needs_ho doğru çalışsın (bash _repo_baseline_set)
+        try:
+            repo_baseline_set(cwd)
+        except Exception:
+            pass
+    return errors
 
 
 def _run_inner(args, display, models, roster) -> int:
     errors = 0
+    pending = []
 
     for full_name in split_names(args.names):
         # Tam eşleşme regex'ten ÖNCE denenir (2026-09-14 fix — CLI REGRESYON,
@@ -210,23 +251,18 @@ def _run_inner(args, display, models, roster) -> int:
             errors += 1
             continue
         print(f"  {new_name} → {kind}")
-        if rec is not None and not args.dry_run:
-            mark_started(new_name, cli=cli, model=model, permission_mode=permission_mode, effort=effort)
+        if args.dry_run:
+            continue
 
-        # Baseline: respawn sonrası HEAD'i kaydet → needs_ho doğru çalışsın (bash _repo_baseline_set)
-        if not args.dry_run:
-            try:
-                repo_baseline_set(cwd)
-            except Exception:
-                pass
+        # 3. Doğrula: `spawn_session` pencereyi isteyip hemen döner, dönüşü "açıldı" demek değildir.
+        # --one-by-one burada bekler (rate-limit önlemi), yoksa hepsi döngüden sonra birlikte beklenir.
+        pending.append((new_name, cwd, None if rec is None else dict(
+            cli=cli, model=model, permission_mode=permission_mode, effort=effort)))
+        if args.one_by_one:
+            errors += _confirm(pending, args.proc_wait)
+            pending = []
 
-        # 3. One-by-one: proc görünene dek bekle
-        if args.one_by_one and not args.dry_run:
-            found = _wait_proc(new_name, timeout=args.proc_wait)
-            if not found:
-                print(f"  ⚠ {new_name} proc {args.proc_wait:.0f}s içinde görünmedi")
-                errors += 1
-
+    errors += _confirm(pending, args.proc_wait)
     return errors
 
 
