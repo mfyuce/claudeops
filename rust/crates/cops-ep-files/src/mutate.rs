@@ -291,7 +291,7 @@ pub fn do_write(
     if content.len() > MAX_VIEW_BYTES {
         return None;
     }
-    let mode = std::fs::metadata(&real).ok()?.mode() & 0o7777;
+    let mode = std::fs::metadata(&real).ok()?.mode() & 0o777; // setuid/setgid/sticky taşınmaz (Python 5b5ed2d7 sonrası ile aynı)
     let tmp = tmp_name(&real);
     let res = (|| -> std::io::Result<()> {
         let mut f = std::fs::OpenOptions::new()
