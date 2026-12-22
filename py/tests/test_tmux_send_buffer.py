@@ -28,7 +28,7 @@ class ArgvTests(unittest.TestCase):
         return ok, calls
 
     def verbs(self, calls):
-        return [next(a for a in argv if a in ("load-buffer", "paste-buffer", "delete-buffer", "send-keys", "display-message"))
+        return [next(a for a in argv if a in ("load-buffer", "paste-buffer", "delete-buffer", "send-keys", "display-message", "if-shell"))
                 for argv, _ in calls]
 
     def test_single_line_goes_through_stdin_never_argv(self):
@@ -37,7 +37,7 @@ class ArgvTests(unittest.TestCase):
             self.assertTrue(ok)
             self.assertFalse(any(SECRET in a for argv, _ in calls for a in argv), text)
             self.assertIn(text.encode(), [i for _, i in calls])
-            self.assertEqual(self.verbs(calls)[-3:], ["load-buffer", "paste-buffer", "send-keys"])
+            self.assertEqual(self.verbs(calls)[-3:], ["paste-buffer", "if-shell", "send-keys"])
             self.assertEqual(calls[-1][0][-1], "Enter")
 
     def test_buffer_deleted_on_every_failure_and_timeout(self):
