@@ -1914,6 +1914,15 @@ for stage, only in itertools.product(("wait", "ho", "closed", "busy_left"), ([],
     add("plan_shutdown", {"views": [V("a", True, busy=False, last_activity=1.0), V("b", True, busy=False, last_activity=1.0)], "projects": {"a": P("a"), "b": P("b")},
                           "sd": dict({"started": NOW - 60, "items": {"a": {"stage": stage, "at": NOW - 30}}}, **({"only": only} if only else {})),
                           "cfg": C(), "now": NOW, "world": None, "blockers": None})
+# ── 22 Ara incelemesi Parça 3 (P3-07): değişen sahip cevabı ──
+for ans, line in itertools.product(("eski", "yeni  cevap", "", LONG), ("- Sahip cevabı (x) [q1]: eski", "- Sahip cevabı (x) [q1] (soru: t): eski", "  - Sahip cevabı (x) [q1]: eski (YAPILDI abc)",
+                                   "- Sahip cevabı (x) [q1]: eski ✅", "- Sahip cevabı (x) [q1]: eski iş", "\u3000- Sahip cevabı (x) [q1]:  eski", "anma [q1]", "- Sahip cevabı (x) [q1]: ")):
+    for tail in ("", "\n", "\n  devam\n- Sahip cevabı güncellendi (y, değnekçi) [q1]: yeni cevap\n## s\n"):
+        add("tbd_insert_answer", {"text": "# T\n" + line + tail, "qid": "q1", "q_text": "t", "answer": ans, "date": "d"})
+for ans, line in itertools.product(("eski", "yeni  cevap", "", LONG), ("- [ ] (sahip cevabı q1, x) eski", "- [x] (sahip cevabı q1, x) eski", "- [x] (sahip cevabı q1, x) eski (bitti)", "- [ ] (sahip cevabı q1, x) eski - not",
+                                   " - [ ] (sahip cevabı q1, x) eski", "- [ ] (sahip cevabı q1, x) ", "- [ ] (sahip cevabı q12, x) eski")):
+    for tail in ("", "\n\n", "\n- [ ] öteki\n- [ ] (sahip cevabı q1, y) yeni cevap\n"):
+        add("todo_insert_answer", {"text": "# T\n" + line + tail, "qid": "q1", "answer": ans, "date": "d"})
 sw.load_questions = REAL_LOAD_QUESTIONS
 sw.save_questions([])
 for i in range(14):

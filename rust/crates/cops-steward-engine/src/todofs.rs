@@ -2,7 +2,8 @@
 //! `_open_tbd_of`, `_claim_check_of`, `_ready_check_of`, `_fresh_note_project`) için SALT OKUNUR dosya sistemi ucu (C8b dilim 3a).
 //!
 //! Saf kararlar `cops-steward-core`da (`todoscan`, `tickctx`, `idletext`, `markers`); burada yalnız G/Ç: proje adı -> cwd çözümü
-//! (çağıran verir), git worktree ana klasörü (`.git` dosyası okunur, süreç AÇILMAZ), 2 MB sınırı, okuma. Hiçbir şey yazılmaz.
+//! (çağıran verir), git worktree ana klasörü (`.git` dosyası okunur, süreç AÇILMAZ), 2 MB sınırı, okuma. Yazan tek işlev
+//! [`write_doc`] (proje belgesi; `persist`/`realfx`/`ideaexport` çağırır).
 //! Uzak proje (`host` dolu) her yerde Python'daki gibi "bilinmiyor" döner (uzak okuma dilim 3c).
 use cops_steward_core::markers::count_open_tbd;
 use cops_steward_core::pyc;
@@ -76,6 +77,61 @@ pub fn doc_path(cwd: &str, fname: &str) -> Option<PathBuf> {
         }
     }
     None
+}
+
+/// py: web_steward._doc_write_path. Belgenin YAZILACAK gerçek yolu: symlink (worktree belge bağı) çözülür ki atomik yazım bağı kopyayla
+/// değiştirmesin. Dosya hiçbir yerde yoksa klasördeki yeni yol; var ama proje kökü dışına çıkıyorsa (ya da kırık bağ) `None` = yazma.
+pub fn doc_write_path(cwd: &str, fname: &str) -> Option<PathBuf> {
+    doc_path(cwd, fname).or_else(|| {
+        let p = Path::new(cwd).join(fname);
+        std::fs::symlink_metadata(&p).is_err().then_some(p)
+    })
+}
+
+/// UTF-8 olmayan `0x80..=0xFF` baytının metindeki karşılığı (Python `surrogateescape` U+DC80.. kullanır, Rust `String` taşıyamaz):
+/// özel kullanım alanının sonundaki `ESC + bayt`. Belgede bu karakterler ZATEN varsa okuma `Err` (belirsiz geri yazım yapılmaz).
+const ESC: u32 = 0x10_F700;
+
+fn escaped_byte(c: char) -> Option<u8> {
+    let b = (c as u32).checked_sub(ESC)?;
+    u8::try_from(b).ok().filter(|b| *b >= 0x80)
+}
+
+/// py: web_steward._read_doc. TAMAMI geri yazılacak belgenin metni (yoksa ""): UTF-8 olmayan baytlar [`write_doc`]ta aynen geri
+/// yazılır; satır sonları Python metin kipi gibi (`\r\n`/`\r` -> `\n`).
+pub fn read_doc(path: &Path) -> Result<String, String> {
+    let raw = match std::fs::read(path) {
+        Ok(b) => b,
+        Err(e) if e.kind() == std::io::ErrorKind::NotFound => return Ok(String::new()),
+        Err(e) => return Err(e.to_string()),
+    };
+    let mut out = String::with_capacity(raw.len());
+    for chunk in raw.utf8_chunks() {
+        if chunk.valid().chars().any(|c| escaped_byte(c).is_some()) {
+            return Err("ambiguous private-use characters in document".into());
+        }
+        out.push_str(chunk.valid());
+        out.extend(
+            chunk
+                .invalid()
+                .iter()
+                .filter_map(|b| char::from_u32(ESC + u32::from(*b))),
+        );
+    }
+    Ok(out.replace("\r\n", "\n").replace('\r', "\n"))
+}
+
+/// py: web_steward._write_doc.
+pub fn write_doc(path: &Path, text: &str) -> Result<(), String> {
+    let mut raw: Vec<u8> = Vec::with_capacity(text.len());
+    let mut buf = [0u8; 4];
+    for c in text.chars() {
+        match escaped_byte(c) {
+            Some(b) => raw.push(b),
+            None => raw.extend_from_slice(c.encode_utf8(&mut buf).as_bytes()),
+        }
+    }
+    cops_state::fsutil::atomic_write_bytes(path, &raw, None).map_err(|e| e.to_string())
 }
 
 fn sha_hex(bytes: &[u8]) -> String {

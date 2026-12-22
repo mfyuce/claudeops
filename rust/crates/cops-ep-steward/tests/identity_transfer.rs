@@ -174,7 +174,29 @@ fn scenarios() -> Vec<Sc> {
         sc("oth->iso", r#"{"project": "othp", "to": "iso"}"#),
         sc("oth->default", r#"{"project": "othp", "to": "default"}"#),
         sc("default->oth", r#"{"project": "zqxd", "to": "oth"}"#),
-        sc("uzak proje taşınır", r#"{"project": "zqxb", "to": "iso"}"#),
+        // uzak oturumun durumu bu uçta bilinmez: Python karar verir; `force` ile taşınır (P3-12)
+        sc("uzak proje", r#"{"project": "zqxb", "to": "iso"}"#).defer(),
+        sc(
+            "uzak proje force taşınır",
+            r#"{"project": "zqxb", "to": "iso", "force": true}"#,
+        ),
+        sc("bekleyen izler taşınır", a).with(&[
+            (
+                "steward/state.json",
+                r#"{"z": 1, "persist_retry": {"q3": {"first": 1.0, "next": 2.0, "tries": 1}, "q4": {"tries": 0}},
+ "held_directives": {"zqxa": [{"text": "yap", "at": 1.0}], "zqxb": [{"text": "k", "at": 1.0}]},
+ "owned": {"zqxa": "", "zqxb": "zqxb1"}, "ho_pending": {"zqxa20261201": 5.0, "zqxc": 6.0}, "ho_close": {"zqxa20261201": "zqxa"},
+ "ho_pause": 5, "ho_unsure": {}}"#,
+            ),
+            (
+                "steward/stewards/iso/state.json",
+                r#"{"held_directives": {"isop": []}, "y": 2, "ho_close": null}"#,
+            ),
+        ]),
+        sc("bekleyen izler başka projenin", a).with(&[(
+            "steward/state.json",
+            r#"{"held_directives": {"zqxb": [1]}, "ho_pending": {"zqxaother": 1.0}}"#,
+        )]),
         sc("faz düzelir", r#"{"project": "zqxc", "to": "iso"}"#),
         sc(
             "sorular ve işler olmayan proje",
@@ -311,7 +333,9 @@ fn scenarios() -> Vec<Sc> {
             .live(&["zqxi"])
             .with(&[("instances.json", inst_num)])
             .defer(),
-        sc("canlı uzak proje", r#"{"project": "zqxb", "to": "iso"}"#).live(&["zqxb20261201"]),
+        sc("canlı uzak proje", r#"{"project": "zqxb", "to": "iso"}"#)
+            .live(&["zqxb20261201"])
+            .defer(),
         sc(
             "canlı hiçbir kimlikte olmayan ad",
             r#"{"project": "zqxnone", "to": "iso"}"#,

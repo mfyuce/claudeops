@@ -192,6 +192,8 @@ pub trait DirPorts {
     fn dialog_reason(&mut self, s: &LocalSess) -> String;
     /// Uzak oturum kutuda mı bekliyor (`_remote_session` + `_probe_facts` + `_remote_waiting`): `Some(gerçek ad)` = bekliyor.
     fn remote_question_open(&mut self, host: &str, name: &str, actor: &str) -> Option<String>;
+    /// Uzak oturumun beklediği kutu (`_remote_session(kind="stop")` + `_probe_facts` + `_remote_waiting`): `Some((gerçek ad, kutu))`.
+    fn remote_waiting(&mut self, host: &str, name: &str, actor: &str) -> Option<(String, String)>;
     /// `_session_waiting(s)` ("" = beklemiyor).
     fn session_waiting(&mut self, s: &LocalSess) -> String;
     /// `_act("stop", name, lang=)`.
@@ -244,7 +246,8 @@ fn with(data: &Value, extra: &[(&str, Value)]) -> Value {
 
 // ── kapı: `_target` + `_brain_dry` ─────────────────────────────────────────────────────────────────────────────────────
 
-/// py `_remember_dry(Action(kind, name, "brain: ..."), host=)` + `_brain_dry`: yalnız `actor: brain` ve observe kipinde.
+/// py `_remember_dry(Action(kind, name, "brain: ..."), host=)` + `_brain_dry`: yalnız `actor: brain` ve observe kipinde
+/// ya da PANIC açıkken.
 fn brain_dry(
     c: &DirCtx<'_>,
     p: &mut dyn DirPorts,
@@ -253,9 +256,18 @@ fn brain_dry(
     name: &str,
     host: &str,
 ) -> Option<Value> {
-    if data.get("actor").and_then(Value::as_str) != Some("brain") || c.cfg().mode != "observe" {
+    if data.get("actor").and_then(Value::as_str) != Some("brain") {
         return None;
     }
+    let panic = c.store().reader().panic_active();
+    if !panic && c.cfg().mode != "observe" {
+        return None;
+    }
+    let mode = if panic {
+        "PANIC (emergency stop)"
+    } else {
+        "observe mode"
+    };
     let reason = format!("brain: {}", pyc::head(&s_or(data, "reason"), 200));
     let detail = pyc::head(&s_or(data, "text"), 200).to_string();
     let mut entry = json!({"ts": c.now, "kind": kind, "name": name, "reason": reason, "ok": true, "dry": true,
@@ -272,7 +284,7 @@ fn brain_dry(
     p.recent_dry(entry);
     c.log(&format!("would:{kind}"), fields);
     let mut out = json!({"ok": true, "dry": true,
-        "note": format!("observe mode: recorded as would:{kind}, not applied")});
+        "note": format!("{mode}: recorded as would:{kind}, not applied")});
     if !host.is_empty() {
         out["host"] = json!(host);
     }
@@ -1351,6 +1363,104 @@ pub fn local_handover(c: &DirCtx<'_>, p: &mut dyn DirPorts, name: &str) -> Resul
     Ok(p.act_handover(&real, &extra))
 }
 
+/// py `_brain_stop_has_work`: işi olan (planned/planning/idea) projeyi beyin kapatamaz.
+fn stop_has_work(pr: &Project) -> Value {
+    json!({"ok": false, "error": format!("{} faz '{}': işi var, kapatılamaz. Bitti ise önce \
+steward_set_project phase=done|paused; kalan iş sahip kararıysa steward_ask_user ile sor.", pr.name, pr.phase)})
+}
+
+/// py `_record_stop_handover`: devir mesajı GİTTİ; bitince motorun kapatması için izler yazılır (iki deneme). Yazılamazsa
+/// `handover_failed`: motor kapatmaz, oturum açık kalır; çağıran düz öldürmeye düşmez.
+fn record_stop_handover(c: &DirCtx<'_>, res: &Value, session: &str, project: &str) -> Value {
+    let mut last = String::new();
+    for _ in 0..2 {
+        let wrote = c.store().edit_state(|st| {
+            for (key, val) in [("ho_pending", json!(c.now)), ("ho_close", json!(project))] {
+                let mut m = st
+                    .get(key)
+                    .and_then(Value::as_object)
+                    .cloned()
+                    .unwrap_or_default();
+                m.insert(session.to_string(), val);
+                st.insert(key.into(), Value::Object(m));
+            }
+        });
+        match wrote {
+            Ok(()) => {
+                return with(
+                    res,
+                    &[(
+                        "note",
+                        json!(
+                            "devir gönderildi; devir bitince oturum kapanır (anında öldürülmedi)"
+                        ),
+                    )],
+                )
+            }
+            Err(e) => last = e,
+        }
+    }
+    c.log(
+        "delivery_unrecorded",
+        vec![
+            ("what", json!("stop_handover")),
+            ("id", json!(session)),
+            ("error", json!(last)),
+        ],
+    );
+    with(
+        res,
+        &[
+            ("ok", json!(false)),
+            ("code", json!("handover_failed")),
+            ("suggest", json!("force")),
+            (
+                "error",
+                json!("devir gönderildi ama kapatma kaydı yazılamadı; oturum açık kaldı. Devir bitince yeniden deneyin ya da zorla kapatın"),
+            ),
+        ],
+    )
+}
+
+/// py `_brain_remote_stop`: beynin UZAK proje oturumunu durdurması yereldeki kurallarla: kutuda bekleyene dokunulmaz, işi olan proje
+/// kapatılmaz, done/paused projede önce devir (bitince motor kapatır).
+fn brain_remote_stop(
+    c: &DirCtx<'_>,
+    p: &mut dyn DirPorts,
+    name: &str,
+    host: &str,
+) -> Result<Value, String> {
+    let projects = c.projects()?;
+    let Some(pr) = c.project_for(&projects, name) else {
+        return Ok(p.remote_stop(name, host, "brain"));
+    };
+    if let Some((real, waiting)) = p.remote_waiting(host, name, "brain") {
+        c.log(
+            "close_refused_waiting",
+            vec![
+                ("name", json!(real)),
+                ("host", json!(host)),
+                ("reason", json!(waiting)),
+                ("kind", json!("stop")),
+            ],
+        );
+        return Ok(waiting_error(&real, &waiting, host));
+    }
+    if pr.phase != "done" && pr.phase != "paused" {
+        return Ok(stop_has_work(&pr));
+    }
+    let res = p.remote_handover(name, host, "brain");
+    if !res.get("ok").is_some_and(pyc::truthy) {
+        return Ok(res);
+    }
+    let real = if truthy_key(&res, "name") {
+        s_or(&res, "name")
+    } else {
+        name.to_string()
+    };
+    Ok(record_stop_handover(c, &res, &real, &pr.name))
+}
+
 /// py `http_stop(data, sid)`: kayıtlı proje oturumunda GÜM yok, önce devir (`ho_pending` + `ho_close`). Çağıran kimlik kilidini tutar.
 pub fn http_stop(c: &DirCtx<'_>, p: &mut dyn DirPorts, data: &Value) -> Result<Value, String> {
     let name = s_strip(data, "name");
@@ -1359,7 +1469,9 @@ pub fn http_stop(c: &DirCtx<'_>, p: &mut dyn DirPorts, data: &Value) -> Result<V
     }
     let actor = s_or(data, "actor");
     let host = p.name_host(&name);
-    let res = if !host.is_empty() {
+    let res = if !host.is_empty() && actor == "brain" {
+        brain_remote_stop(c, p, &name, &host)?
+    } else if !host.is_empty() {
         p.remote_stop(&name, &host, &actor)
     } else {
         let real = resolved_local_name(p, &name)?;
@@ -1380,32 +1492,11 @@ pub fn http_stop(c: &DirCtx<'_>, p: &mut dyn DirPorts, data: &Value) -> Result<V
             .as_ref()
             .filter(|pr| actor == "brain" && pr.phase != "done" && pr.phase != "paused")
         {
-            json!({"ok": false, "error": format!("{} faz '{}': işi var, kapatılamaz. Bitti ise önce \
-steward_set_project phase=done|paused; kalan iş sahip kararıysa steward_ask_user ile sor.", pr.name, pr.phase)})
+            stop_has_work(pr)
         } else if let Some(pr) = &proj {
             let res = local_handover(c, p, &name)?;
             if res.get("ok").is_some_and(pyc::truthy) {
-                let (r2, pn) = (real.clone(), pr.name.clone());
-                c.store().edit_state(|st| {
-                    for (key, val) in [("ho_pending", json!(c.now)), ("ho_close", json!(pn))] {
-                        let mut m = st
-                            .get(key)
-                            .and_then(Value::as_object)
-                            .cloned()
-                            .unwrap_or_default();
-                        m.insert(r2.clone(), val);
-                        st.insert(key.into(), Value::Object(m));
-                    }
-                })?;
-                with(
-                    &res,
-                    &[(
-                        "note",
-                        json!(
-                            "devir gönderildi; devir bitince oturum kapanır (anında öldürülmedi)"
-                        ),
-                    )],
-                )
+                record_stop_handover(c, &res, &real, &pr.name)
             } else {
                 res
             }
@@ -1443,29 +1534,26 @@ steward_set_project phase=done|paused; kalan iş sahip kararıysa steward_ask_us
     Ok(res)
 }
 
-/// py `human_stop_with_ho(name, sid)`: panel Durdur; uygulanmazsa `None` (çağıran düz `_stop`a düşer).
+/// py `human_stop_with_ho(name, sid)`: panel Durdur; uygulanmazsa `None` (çağıran düz `_stop`a düşer). `http_stop` başladıktan sonraki
+/// hata `None` DEĞİL `handover_failed`dir: devir gitmiş olabilir, oturum öldürülmez.
 pub fn human_stop_with_ho(c: &DirCtx<'_>, p: &mut dyn DirPorts, name: &str) -> Option<Value> {
-    let go = |p: &mut dyn DirPorts| -> Result<Option<Value>, String> {
-        let cfg = c.cfg();
-        if !(cfg.enabled && cfg.mode == "act") || !p.name_host(name).is_empty() {
-            return Ok(None);
-        }
-        let real = resolved_local_name(p, name)?;
-        if real == cfg.brain_name {
-            return Ok(None);
-        }
-        let projects = c.projects()?;
-        if c.project_for(&projects, &real).is_none() {
-            return Ok(None);
-        }
-        http_stop(
-            c,
-            p,
-            &json!({"name": name, "actor": "human", "reason": "panel"}),
-        )
-        .map(Some)
-    };
-    go(p).unwrap_or(None)
+    let cfg = c.cfg();
+    if !(cfg.enabled && cfg.mode == "act") || !p.name_host(name).is_empty() {
+        return None;
+    }
+    let real = resolved_local_name(p, name).ok()?;
+    if real == cfg.brain_name {
+        return None;
+    }
+    c.project_for(&c.projects().ok()?, &real)?;
+    let res = http_stop(
+        c,
+        p,
+        &json!({"name": name, "actor": "human", "reason": "panel"}),
+    );
+    Some(res.unwrap_or_else(
+        |e| json!({"ok": false, "error": e, "code": "handover_failed", "suggest": "force"}),
+    ))
 }
 
 /// py `http_handover(data, sid)`: canlı devir mesajı; `ho_pending` izi. Çağıran kimlik kilidini tutar.

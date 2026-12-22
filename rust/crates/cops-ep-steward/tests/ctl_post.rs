@@ -971,6 +971,9 @@ fn job_submit_parity() {
             .files(&[("settings.json", r#"{"stewards": {"iso": {"mode": "observe"}}}"#)]),
         js("beyin bilinmeyen kip", r#"{"project": "alpha", "kind": "embed", "actor": "brain"}"#)
             .files(&[("settings.json", r#"{"steward": {"mode": "yok"}}"#)]),
+        js("beyin panik kuru", r#"{"project": "isop", "kind": "embed", "actor": "brain", "steward": "iso"}"#)
+            .files(&[("steward/PANIC", "x")]),
+        js("insan panik gönderir", r#"{"project": "alpha", "kind": "embed"}"#).files(&[("steward/PANIC", "x")]),
         js("insan observe gönderir", r#"{"project": "alpha", "kind": "embed", "actor": "human"}"#),
         js("beyin değil aktör", r#"{"project": "alpha", "kind": "embed", "actor": "Brain"}"#),
         js("kuru gün tekrar", r#"{"project": "alpha", "kind": "embed", "actor": "brain"}"#)

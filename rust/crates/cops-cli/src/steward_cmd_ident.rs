@@ -8,7 +8,9 @@
 //! SONRA konumsal, geçersiz `--role`/`--match`, boşluklu ad, `COPS_STEWARD`/db kipi, bozuk belge, kilit zaman aşımı,
 //! canlı süreç taramasının güvenilmez olduğu durum (`remove`/`transfer`), `~kullanıcı`/göreli token yolu.
 
-use cops_ep_steward::post::{cli_service_add, cli_transfer_project, Clock};
+use cops_ep_steward::post::{
+    cli_service_add, cli_transfer_is_remote, cli_transfer_project, retire_identity_dir, Clock,
+};
 use cops_ep_steward::{logwrite, store};
 use cops_state::fsutil::FileLock;
 use cops_state::steward_settings::{brain_name_for, valid_custom_id};
@@ -323,15 +325,8 @@ fn remove(
             if names.len() > 8 { "…" } else { "" }
         ));
     }
-    let mut dest = String::new();
-    if root.is_dir() {
-        let parent = root.parent()?;
-        let stamp = pyc::localtime(now).format("%Y%m%d_%H%M%S").to_string();
-        let d = parent.join(".removed").join(format!("{sid}-{stamp}"));
-        std::fs::create_dir_all(d.parent()?).ok()?;
-        std::fs::rename(&root, &d).ok()?;
-        dest = d.to_string_lossy().into_owned();
-    }
+    let stamp = pyc::localtime(now).format("%Y%m%d_%H%M%S").to_string();
+    let dest = retire_identity_dir(&docs, &root, &stamp)?;
     let mut per = Map::new();
     per.insert(sid.to_string(), Json::Null);
     let mut patch = Map::new();
@@ -380,12 +375,15 @@ fn transfer(
             ids.join(", ")
         ));
     }
+    let docs = StateDocs::new(StateDir::at(claudeops_dir));
+    if !force && cli_transfer_is_remote(&docs, &clock(now), project)? {
+        return None; // uzak oturumun durumu buradan bilinmez: ret metnini Python verir
+    }
     if !force && running(project)? {
         return err(format!(
             "hata: '{project}' oturumu ÇALIŞIYOR; önce kapatın (panel Durdur) ya da --force"
         ));
     }
-    let docs = StateDocs::new(StateDir::at(claudeops_dir));
     let reviewers = cops_ep_steward::post::reviewer_ids(&settings);
     let reply = cli_transfer_project(&docs, &clock(now), project, tgt, &ids, &reviewers)?;
     let m = reply.as_object()?;

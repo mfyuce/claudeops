@@ -544,48 +544,35 @@ impl Cx<'_> {
         if !setwrite::writable(self.docs) {
             return None;
         }
-        let dest;
-        {
-            let lock = self.docs.dir().join("steward/.ownership.lock");
-            let _o = FileLock::exclusive_within(&lock, LOCK_WAIT).ok()?;
-            let root = store::root(self.docs, &target);
-            let mut names: Vec<String> = match self.load(&root.join("projects.json"))? {
-                Some(Json::Object(m)) => m
-                    .iter()
-                    .filter(|(n, d)| cops_ep_state::badge::valid_name(n) && d.as_object().is_some())
-                    .map(|(n, _)| n.clone())
-                    .collect(),
-                _ => Vec::new(),
-            };
-            names.sort();
-            if !names.is_empty() {
-                let shown: Vec<&str> = names.iter().take(8).map(String::as_str).collect();
-                return Some(store::error(&format!(
-                    "steward {} still has projects: {}; transfer them first",
-                    pycompat::repr_str(&target),
-                    shown.join(", ")
-                )));
-            }
-            if root.is_dir() {
-                let stamp: String = self
-                    .clock
-                    .stamp
-                    .chars()
-                    .filter(|c| *c != '-' && *c != ':')
-                    .map(|c| if c == 'T' { '_' } else { c })
-                    .collect();
-                let removed = root.parent()?.join(".removed");
-                let d = removed.join(format!("{target}-{stamp}"));
-                if d.exists() {
-                    return None; // `shutil.move` var olan dizinin İÇİNE taşır
-                }
-                std::fs::create_dir_all(&removed).ok()?;
-                std::fs::rename(&root, &d).ok()?;
-                dest = d.to_string_lossy().into_owned();
-            } else {
-                dest = String::new();
-            }
+        // kilit ayar yazımı bitene kadar tutulur (D11): arada ayarsız kimliğe proje talep edilemesin
+        let lock = self.docs.dir().join("steward/.ownership.lock");
+        let _o = FileLock::exclusive_within(&lock, LOCK_WAIT).ok()?;
+        let root = store::root(self.docs, &target);
+        let mut names: Vec<String> = match self.load(&root.join("projects.json"))? {
+            Some(Json::Object(m)) => m
+                .iter()
+                .filter(|(n, d)| cops_ep_state::badge::valid_name(n) && d.as_object().is_some())
+                .map(|(n, _)| n.clone())
+                .collect(),
+            _ => Vec::new(),
+        };
+        names.sort();
+        if !names.is_empty() {
+            let shown: Vec<&str> = names.iter().take(8).map(String::as_str).collect();
+            return Some(store::error(&format!(
+                "steward {} still has projects: {}; transfer them first",
+                pycompat::repr_str(&target),
+                shown.join(", ")
+            )));
         }
+        let stamp: String = self
+            .clock
+            .stamp
+            .chars()
+            .filter(|c| *c != '-' && *c != ':')
+            .map(|c| if c == 'T' { '_' } else { c })
+            .collect();
+        let dest = super::retire_identity_dir(self.docs, &root, &stamp)?;
         // taşıma yapıldı: ayar yazımı başarısız olursa Python aynı istisnayı üretirdi; geri alınabilir tek şey klasör
         let default_root = store::root(self.docs, "default");
         if setwrite::save(

@@ -330,6 +330,9 @@ impl DirPorts for RecPorts {
     fn remote_question_open(&mut self, host: &str, name: &str, actor: &str) -> Option<String> {
         unreachable!()
     }
+    fn remote_waiting(&mut self, host: &str, name: &str, actor: &str) -> Option<(String, String)> {
+        unreachable!()
+    }
     fn session_waiting(&mut self, s: &LocalSess) -> String {
         unreachable!()
     }

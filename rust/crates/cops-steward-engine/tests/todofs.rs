@@ -1,6 +1,7 @@
 //! Dilim 3a: TODO/DONE/TBD salt okuma ucu (`todofs`), Python `_scan_todo`/`_doc_text_of`/`_todo_sha_of` kurallarıyla.
-use cops_steward_core::types::{Project, SessionView};
-use cops_steward_engine::todofs::{doc_path, TodoFs};
+use cops_steward_core::types::{Idea, Project, SessionView};
+use cops_steward_engine::ideaexport::append_idea_item;
+use cops_steward_engine::todofs::{doc_path, doc_write_path, read_doc, write_doc, TodoFs};
 use indexmap::IndexMap;
 use std::collections::HashMap;
 use std::path::Path;
@@ -197,4 +198,56 @@ fn lessons_and_advance_from_reviewer_dirs() {
         todo_status(proj.join("TODO.md").to_str().unwrap(), "", "f1"),
         "missing"
     );
+}
+
+/// P3-06/P3-08: symlink belge bağın ARKASINA yazılır; kök dışına çıkan bağ ve kırık bağ yazılmaz; yoksa klasörde yeni yol.
+#[test]
+fn doc_write_path_never_replaces_a_link() {
+    let t = tempfile::tempdir().unwrap();
+    let root = t.path().canonicalize().unwrap();
+    let (main, wt) = (root.join("main"), root.join("wt"));
+    let gd = main.join(".git/worktrees/wt");
+    std::fs::create_dir_all(&gd).unwrap();
+    std::fs::create_dir_all(&wt).unwrap();
+    put(&gd.join("commondir"), "../..\n");
+    put(&wt.join(".git"), &format!("gitdir: {}\n", gd.display()));
+    put(&main.join("TODO.md"), "- [ ] eski\n");
+    let link = wt.join("TODO.md");
+    std::os::unix::fs::symlink(main.join("TODO.md"), &link).unwrap();
+    let w = wt.to_str().unwrap();
+    let p = doc_write_path(w, "TODO.md").unwrap();
+    assert_eq!(p, main.join("TODO.md"));
+    let idea = Idea {
+        id: "i1".into(),
+        text: "yeni fikir".into(),
+        ..Idea::default()
+    };
+    assert!(append_idea_item(&p, &idea, "2026-12-22").unwrap());
+    assert!(std::fs::symlink_metadata(&link).unwrap().is_symlink());
+    assert!(std::fs::read_to_string(main.join("TODO.md"))
+        .unwrap()
+        .contains("yeni fikir"));
+    assert_eq!(doc_write_path(w, "DONE.md"), Some(wt.join("DONE.md")));
+    put(&root.join("disari.md"), "x\n");
+    std::os::unix::fs::symlink(root.join("disari.md"), wt.join("OUT.md")).unwrap();
+    std::os::unix::fs::symlink(root.join("yok.md"), wt.join("KIRIK.md")).unwrap();
+    assert_eq!(doc_write_path(w, "OUT.md"), None);
+    assert_eq!(doc_write_path(w, "KIRIK.md"), None);
+}
+
+/// Python `errors="surrogateescape"`: UTF-8 olmayan baytlar aynen geri yazılır; belirsiz (özel kullanım karakterli) belge okunmaz.
+#[test]
+fn doc_bytes_round_trip() {
+    let t = tempfile::tempdir().unwrap();
+    let p = t.path().join("a.md");
+    assert_eq!(read_doc(&p).unwrap(), "");
+    std::fs::write(&p, b"- \xe7ay\r\n\xff\xfe \xc3\xa7\n").unwrap();
+    let text = read_doc(&p).unwrap();
+    write_doc(&p, &format!("{text}- son \u{e7}\n")).unwrap();
+    assert_eq!(
+        std::fs::read(&p).unwrap(),
+        b"- \xe7ay\n\xff\xfe \xc3\xa7\n- son \xc3\xa7\n"
+    );
+    std::fs::write(&p, "x \u{10F7E7}\n").unwrap();
+    assert!(read_doc(&p).is_err());
 }

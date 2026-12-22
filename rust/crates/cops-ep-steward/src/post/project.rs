@@ -25,23 +25,8 @@ const KINDS: [&str; 4] = ["book", "article", "software", "other"];
 const MAX_NOTE_CHARS: usize = 4000;
 /// `MAX_RESOURCE_BYTES`.
 const MAX_RESOURCE_BYTES: u64 = 50 * 1024 * 1024;
-const SECRET_DIRS: [&str; 15] = [
-    ".ssh",
-    ".gnupg",
-    ".aws",
-    ".kube",
-    ".docker",
-    ".config/gh",
-    ".config/glab-cli",
-    ".netrc",
-    ".pgpass",
-    ".claude",
-    ".codex",
-    ".copilot",
-    ".gemini",
-    ".local/share/keyrings",
-    ".password-store",
-];
+/// py `_SYSTEM_DIRS`: `/proc/self/environ` düzenli dosya görünür (servis ortamı).
+const SYSTEM_DIRS: [&str; 3] = ["/proc/", "/sys/", "/dev/"];
 
 /// [`Cx::upsert`] kipi.
 #[derive(Clone, Copy, PartialEq, Eq)]
@@ -148,28 +133,12 @@ fn resource_blocked(src: &str, home: &str) -> Option<bool> {
             return Some(true);
         }
         let cs = cand.to_string_lossy();
-        let rel = if *cs == *home || cs.starts_with(&format!("{home}/")) {
-            relpath(&cs, home)
-        } else {
-            String::new()
-        };
-        if !rel.is_empty() && !rel.starts_with("..") {
-            for d in SECRET_DIRS {
-                if rel == d || rel.starts_with(&format!("{d}/")) {
-                    return Some(true);
-                }
-            }
+        // ev dizinindeki BÜTÜN nokta-dosyaları/dizinleri + sistem dosyaları
+        if cs.starts_with(&format!("{home}/.")) || SYSTEM_DIRS.iter().any(|d| cs.starts_with(d)) {
+            return Some(true);
         }
     }
     Some(false)
-}
-
-fn relpath(path: &str, home: &str) -> String {
-    if path == home {
-        ".".into()
-    } else {
-        path[home.len() + 1..].to_string()
-    }
 }
 
 /// `os.path.abspath` normalleştirmesi (`..`/`.`/çift `/`).
@@ -200,7 +169,7 @@ fn secret_name(base: &str) -> bool {
     use std::sync::OnceLock;
     static RE: OnceLock<Regex> = OnceLock::new();
     let re = RE.get_or_init(|| {
-        Regex::new(r"(?i)(^\.env(\..*)?$|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|^id_(rsa|dsa|ecdsa|ed25519)|credential|secret|token|passw|api[_-]?key|\.credentials\.json$)")
+        Regex::new(r"(?i)(^\.env(\..*)?$|^\.(npmrc|pypirc|netrc|pgpass)$|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|^id_(rsa|dsa|ecdsa|ed25519)|credential|secret|token|passw|api[_-]?key|\.credentials\.json$)")
             .expect("sabit kalıp")
     });
     re.is_match(base)
@@ -700,16 +669,46 @@ impl Cx<'_> {
         Some(Json::Object(out))
     }
 
+    /// `_register_brain_phase`: beyin kayıtlı projenin fazını kayıt aracıyla değiştirirse değişiklik [`Cx::project_upsert`]in beyin
+    /// kapılarından geçer. `Some(None)` = devam, `Some(Some(yanıt))` = ret, `None` = Python'a.
+    fn register_brain_phase(
+        &self,
+        name: &str,
+        known: Option<&Map>,
+        data: &Map,
+        ports: &dyn SetPorts,
+    ) -> Option<Option<Json>> {
+        let Some(known) =
+            known.filter(|_| data.get("actor").and_then(Json::as_str) == Some("brain"))
+        else {
+            return Some(None);
+        };
+        let Some(phase) = register_phase(data).filter(|p| known.get("phase") != Some(&s(p))) else {
+            return Some(None);
+        };
+        let mut change = Map::new();
+        change.insert("name".into(), s(name));
+        change.insert("phase".into(), s(&phase));
+        change.insert("actor".into(), s("brain"));
+        change.insert(
+            "reason".into(),
+            data.get("reason").cloned().unwrap_or(Json::Null),
+        );
+        let r = self.project_upsert(&change, ports)?;
+        Some((!r.get("ok").is_some_and(Json::truthy)).then_some(r))
+    }
+
     /// `_register_remote`.
     fn register_remote(
         &self,
         name: &str,
         host: &str,
         want_host: &str,
-        known_host: Option<&str>,
+        known: Option<&Map>,
         data: &Map,
         ports: &dyn SetPorts,
     ) -> Option<Json> {
+        let known_host = known.map(|m| m.get("host").and_then(Json::as_str).unwrap_or(""));
         let err = "remote project: register it on its host first (proxy /api/register on that host), then adopt it with `py/cops steward set NAME --host HOST`";
         if !want_host.is_empty() {
             if let Some(kh) = known_host.filter(|h| !h.is_empty() && *h != want_host) {
@@ -748,27 +747,14 @@ impl Cx<'_> {
                 )));
             }
         }
-        let phase = match data.get("phase") {
-            Some(Json::Str(p)) if PHASES.contains(&p.as_str()) => p.clone(),
-            _ => "planning".to_string(),
-        };
-        let fields = vec![
-            ("phase".to_string(), s(&phase)),
-            ("kind".to_string(), or_empty(data.get("kind"))),
-            ("goal".to_string(), s(pycompat::strip(&text(data, "goal")))),
-            (
-                "priority".to_string(),
-                data.get("priority").cloned().unwrap_or(Json::Null),
-            ),
-            (
-                "cadence_minutes".to_string(),
-                data.get("cadence_minutes").cloned().unwrap_or(Json::Null),
-            ),
-            ("host".to_string(), s(host)),
-        ];
+        let mut fields = register_fields(known.is_some(), data);
+        fields.push(("host".to_string(), s(host)));
         let idea_id = text(data, "idea_id");
         if !idea_id.is_empty() {
             records(self.load(&self.file("ideas.json"))?, IDEA)?; // yazımdan önce okunabilir mi
+        }
+        if let Some(r) = self.register_brain_phase(name, known, data, ports)? {
+            return Some(r);
         }
         let done = match self.upsert(name, &fields, ports, Mode::Real) {
             Ok(d) => d,
@@ -817,6 +803,9 @@ impl Cx<'_> {
         if self.gate_blocks(&actor, &model, "")? {
             return None;
         }
+        if actor == "brain" && (cfg.str_of("mode") == "observe" || self.panic_active()) {
+            return None; // `_brain_dry` (`would:register_project` + son eylemler): Python'a
+        }
         let projects = self.projects_norm()?;
         let known_host = projects.get(&name).and_then(Json::as_object).map(|m| {
             m.get("host")
@@ -840,7 +829,7 @@ impl Cx<'_> {
                 &name,
                 &host,
                 &want_host,
-                known_host.as_deref(),
+                projects.get(&name).and_then(Json::as_object),
                 data,
                 ports,
             );
@@ -866,6 +855,11 @@ impl Cx<'_> {
             }
         }
         let warning = self.prefix_warning(&name, &idx.owners);
+        // Python sırası; buradan sonra Python'a bırakılırsa faz zaten yazılmıştır (tekrarı değişiklik yapmaz)
+        let known = projects.get(&name).and_then(Json::as_object);
+        if let Some(r) = self.register_brain_phase(&name, known, data, ports)? {
+            return Some(r);
+        }
         // kaynak listesi (yan etkisiz ön geçiş)
         let resources: Vec<String> = match data.get("resources") {
             None | Some(Json::Null) => Vec::new(),
@@ -908,23 +902,7 @@ impl Cx<'_> {
         }
         let fleet_has = ports.fleet_has(&name)?;
         // `upsert_project` kararı (yan etkisiz): burada Defer = Python
-        let phase = match data.get("phase") {
-            Some(Json::Str(p)) if PHASES.contains(&p.as_str()) => p.clone(),
-            _ => "planning".to_string(),
-        };
-        let fields = vec![
-            ("phase".to_string(), s(&phase)),
-            ("kind".to_string(), or_empty(data.get("kind"))),
-            ("goal".to_string(), s(&goal)),
-            (
-                "priority".to_string(),
-                data.get("priority").cloned().unwrap_or(Json::Null),
-            ),
-            (
-                "cadence_minutes".to_string(),
-                data.get("cadence_minutes").cloned().unwrap_or(Json::Null),
-            ),
-        ];
+        let fields = register_fields(projects.contains_key(&name), data);
         match self.upsert(&name, &fields, ports, Mode::Dry) {
             Ok(_) => {}
             Err(Up::Refused(m)) => {
@@ -991,15 +969,26 @@ impl Cx<'_> {
             let appending = goal_path.exists();
             let body = lines.join("\n");
             let body = body.trim_end_matches(pycompat::is_space);
-            let text_out = format!("{}{body}\n", if appending { "\n" } else { "" });
-            let wrote = std::fs::OpenOptions::new()
-                .create(true)
-                .append(appending)
-                .write(true)
-                .truncate(!appending)
-                .open(&goal_path)
-                .and_then(|mut f| std::io::Write::write_all(&mut f, text_out.as_bytes()));
-            wrote.ok()?;
+            let block = format!("{body}\n");
+            let old = if appending {
+                String::from_utf8_lossy(&std::fs::read(&goal_path).ok()?)
+                    .replace("\r\n", "\n")
+                    .replace('\r', "\n")
+            } else {
+                String::new()
+            };
+            // aynı kayıt yinelenirse aynı blok bir daha eklenmez
+            if !old.contains(&block) {
+                let text_out = format!("{}{block}", if appending { "\n" } else { "" });
+                let wrote = std::fs::OpenOptions::new()
+                    .create(true)
+                    .append(appending)
+                    .write(true)
+                    .truncate(!appending)
+                    .open(&goal_path)
+                    .and_then(|mut f| std::io::Write::write_all(&mut f, text_out.as_bytes()));
+                wrote.ok()?;
+            }
         }
         let cli = pycompat::strip(&text(data, "cli")).to_string();
         let model_s = pycompat::strip(&model).to_string();
@@ -1065,6 +1054,40 @@ fn field(fields: &[(String, Json)], k: &str) -> Option<Json> {
 }
 
 /// `x or ""` (JSON değeri).
+/// Kayıt gövdesindeki GEÇERLİ faz (yoksa/geçersizse `None`).
+fn register_phase(data: &Map) -> Option<String> {
+    match data.get("phase") {
+        Some(Json::Str(p)) if PHASES.contains(&p.as_str()) => Some(p.clone()),
+        _ => None,
+    }
+}
+
+/// py `_register_fields`: kimlikte zaten kayıtlı projede (`known`) yalnız AÇIKÇA verilenler (`Null` = atlanır): verilmeyen faz
+/// `planning`e dönmez, verilmeyen amaç/tür silinmez.
+fn register_fields(known: bool, data: &Map) -> Vec<(String, Json)> {
+    let goal = s(pycompat::strip(&text(data, "goal")));
+    let or_null = |v: Json| {
+        if known && !v.truthy() {
+            Json::Null
+        } else {
+            v
+        }
+    };
+    let phase = match register_phase(data) {
+        Some(p) => s(&p),
+        None if known => Json::Null,
+        None => s("planning"),
+    };
+    let raw = |k: &str| data.get(k).cloned().unwrap_or(Json::Null);
+    vec![
+        ("phase".to_string(), phase),
+        ("kind".to_string(), or_null(or_empty(data.get("kind")))),
+        ("goal".to_string(), or_null(goal)),
+        ("priority".to_string(), raw("priority")),
+        ("cadence_minutes".to_string(), raw("cadence_minutes")),
+    ]
+}
+
 fn or_empty(v: Option<&Json>) -> Json {
     match v {
         Some(x) if x.truthy() => x.clone(),
@@ -1130,6 +1153,19 @@ mod tests {
             Some(false)
         );
         assert_eq!(resource_blocked("/home/ux/.ssh/config", home), Some(false));
+        for p in [
+            "/home/u/.claude.json",
+            "/home/u/.npmrc",
+            "/home/u/.config/rclone/r.conf",
+            "/proc/self/environ",
+            "/tmp/x/.npmrc",
+        ] {
+            assert_eq!(resource_blocked(p, home), Some(true), "{p}");
+        }
+        assert_eq!(
+            resource_blocked("/home/u/work/.gizli/not.md", home),
+            Some(false)
+        );
         // ASCII dışı ad: `re.I` katlaması Rust'ta aynı olmayabilir -> Python'a
         assert_eq!(resource_blocked("/tmp/x/ç.txt", home), None);
         assert_eq!(resource_blocked("/tmp/x/a\nb", home), None);

@@ -553,10 +553,16 @@ impl Cx<'_> {
                 Err(e) => return Some(store::error(&e)),
             }
         };
-        // `_brain_dry`: observe kipinde beynin çağrısı uygulanmaz
+        // `_brain_dry`: observe kipinde ve PANIC açıkken beynin çağrısı uygulanmaz
         if data.get("actor").and_then(Json::as_str) == Some("brain") {
             let cfg = store::settings(self.docs)?.steward_config(&self.sid).ok()?;
-            if cfg.str_of("mode") == "observe" {
+            let panic = self.panic_active();
+            if panic || cfg.str_of("mode") == "observe" {
+                let mode = if panic {
+                    "PANIC (emergency stop)"
+                } else {
+                    "observe mode"
+                };
                 let detail = format!("{service}: {kind} for {project} ({} files)", resolved.len());
                 let reason = format!(
                     "brain: {}",
@@ -589,7 +595,9 @@ impl Cx<'_> {
                     ("dry", Json::Bool(true)),
                     (
                         "note",
-                        s("observe mode: recorded as would:job_submit, not applied"),
+                        s(&format!(
+                            "{mode}: recorded as would:job_submit, not applied"
+                        )),
                     ),
                 ]));
             }

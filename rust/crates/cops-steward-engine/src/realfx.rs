@@ -315,12 +315,11 @@ impl RealEffects {
         if cwd.is_empty() || !Path::new(&cwd).is_dir() {
             return "no_folder".into();
         }
-        let real = crate::todofs::doc_path(&cwd, "TOBEDECIDED.md")
-            .unwrap_or_else(|| Path::new(&cwd).join("TOBEDECIDED.md"));
-        let before = match std::fs::read(&real) {
-            Ok(b) => String::from_utf8_lossy(&b).into_owned(),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(_) => return "failed".into(),
+        let Some(real) = crate::todofs::doc_write_path(&cwd, "TOBEDECIDED.md") else {
+            return "failed".into();
+        };
+        let Ok(before) = crate::todofs::read_doc(&real) else {
+            return "failed".into();
         };
         let now = (self.clock)();
         let date = self.fmt_day(now);
@@ -329,7 +328,7 @@ impl RealEffects {
         ) else {
             return "already".into();
         };
-        if cops_state::fsutil::atomic_write_text(&real, &new, None).is_err() {
+        if crate::todofs::write_doc(&real, &new).is_err() {
             return "failed".into();
         }
         // Python ile aynı süreler (20/30 sn): takılan commit kancası tick'i asmaz
@@ -784,17 +783,17 @@ impl Effects for RealEffects {
         if matches!(out.as_str(), "remote" | "no_folder" | "failed") {
             let head: String = q.answer.chars().take(200).collect();
             let text = if self.lang != "en" {
-                let why = if out == "remote" {
-                    "uzak proje"
-                } else {
-                    "proje klasörü bilinmiyor"
+                let why = match out.as_str() {
+                    "remote" => "uzak proje",
+                    "failed" => "dosya yazılamadı",
+                    _ => "proje klasörü bilinmiyor",
                 };
                 format!("[{}] Cevabın {} projesine İLETİLEMEDİ ve hiçbir dosyaya YAZILMADI ({why}): [{}] {head}", self.sid, q.project, q.id)
             } else {
-                let why = if out == "remote" {
-                    "remote project"
-                } else {
-                    "project folder unknown"
+                let why = match out.as_str() {
+                    "remote" => "remote project",
+                    "failed" => "the file could not be written",
+                    _ => "project folder unknown",
                 };
                 format!("[{}] Your answer to {} could NOT be delivered and was NOT written anywhere ({why}): [{}] {head}", self.sid, q.project, q.id)
             };

@@ -314,6 +314,63 @@ pub fn cli_service_add(docs: &StateDocs, clock: &Clock, data: &Map) -> Option<Js
     cx.service_add_inner(data, false)
 }
 
+/// `steward._retire_identity_dir`: silinen kimliğin dizinini `.removed/`a taşır (çağıran `.ownership.lock` altında). Belgelerin DB
+/// satırları da silinir: yoksa aynı adla yaratılan kimlik eski soru/durum/fikirlerle açılırdı. Satırlar silinmeden ÖNCE dosyaya
+/// yazılır. `stamp` = `%Y%m%d_%H%M%S`. `Some("")` = dizin yoktu; `None` = Python'a (dizin yerinde; satır silinmişse dosyası güncel).
+pub fn retire_identity_dir(docs: &StateDocs, root: &Path, stamp: &str) -> Option<String> {
+    use cops_state::statedocs::Read;
+    use cops_state::Backend;
+    let prefix = format!("{}/", docs.name_for(root));
+    let store = match docs.backend() {
+        Backend::Files => None,
+        _ => Some(docs.store().ok()?),
+    };
+    let names = match &store {
+        Some(st) => st.list_docs(&prefix).ok()?,
+        None => Vec::new(),
+    };
+    if names.is_empty() && !root.is_dir() {
+        return Some(String::new());
+    }
+    let base = root.file_name()?.to_str()?;
+    let removed = root.parent()?.join(".removed");
+    let dest = removed.join(format!("{base}-{stamp}"));
+    if dest.exists() {
+        return None; // `shutil.move` var olan dizinin İÇİNE taşır
+    }
+    let _l = FileLock::exclusive_within(&root.join(".lock"), LOCK_WAIT).ok()?;
+    if let Some(st) = &store {
+        for n in &names {
+            let path = root.join(format!("{}.json", n.strip_prefix(&prefix)?));
+            if path.exists() && docs.effective_backend(n) != Backend::Db {
+                continue;
+            }
+            let Read::Value(v) = docs.read(n, &path) else {
+                return None;
+            };
+            cops_state::fsutil::atomic_write_json(&path, &v, Some(0o600)).ok()?;
+        }
+        for n in &names {
+            st.delete_doc(n).ok()?;
+        }
+    }
+    std::fs::create_dir_all(&removed).ok()?;
+    std::fs::rename(root, &dest).ok()?;
+    Some(dest.to_string_lossy().into_owned())
+}
+
+/// CLI (`steward transfer`): proje uzak host'lu mu (oturumunun durumu CLI'dan bilinmez). `None` = okunamadı.
+pub fn cli_transfer_is_remote(docs: &StateDocs, clock: &Clock, name: &str) -> Option<bool> {
+    let cx = Cx {
+        docs,
+        clock,
+        sid: "default".into(),
+        root: store::root(docs, "default"),
+        scan: None,
+    };
+    cx.transfer_is_remote(name)
+}
+
 /// CLI (`steward transfer`): `steward.transfer_project` (kilitler, taşıma, iki günlük olayı). Canlı oturum denetimi
 /// ÇAĞIRANIN işi. `ids` = `steward_ids()`, `reviewers` = reviewer kimlikleri. `None` = Python'a (yazım yok ya da geri alındı).
 pub fn cli_transfer_project(
@@ -1624,6 +1681,11 @@ impl Cx<'_> {
     }
 
     // ── panic ────────────────────────────────────────────────────────────────────
+
+    /// `sw.panic_active()`: makine geneli bayrak dosyası.
+    fn panic_active(&self) -> bool {
+        self.docs.dir().join("steward/PANIC").exists()
+    }
 
     fn panic(&self, data: &Map) -> Option<Json> {
         if data.get("actor").and_then(Json::as_str) == Some("brain") {

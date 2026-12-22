@@ -348,5 +348,21 @@
  "test_steward_review_p2.SummaryOnFullDiskTest": "`cops-steward-engine/src/ticktail.rs::maybe_daily_summary` yazım hatalarını yutup her durumda işaretler",
  "test_steward_review_p2.BrainWaitingNoticeTest": "`cops-steward-engine/src/brainlife.rs::brain_start`: parite `parity/brainlife_golden.py` mcp_missing_waiting*",
  "test_steward_review_p2.CloseNoteTest": "`cops-steward-engine/src/realfx/sessact.rs::stop_arm`: parite `parity/sessact_golden.py` stop_pause_note_written_during_tick",
- "test_steward_review_p2.JobKickStartsNothingTest": "`cops-steward-engine/src/bin/cops-stewardd.rs` ara tick `starts_left = Some(0)`"
+ "test_steward_review_p2.JobKickStartsNothingTest": "`cops-steward-engine/src/bin/cops-stewardd.rs` ara tick `starts_left = Some(0)`",
+ "test_steward_review_p3.HumanStopAfterHandoverTest": "`cops-steward-engine/src/directive_in.rs` (`record_stop_handover`, `human_stop_with_ho`): `tests/directive_in_parity.rs` human_stop_record_failure_is_handover_failed",
+ "test_steward_review_p3.BrainLateAnswerTest": "`cops-steward-engine/src/qa_in.rs::http_answer`: parite `parity/qa_in_golden.py` br_already_answered_*",
+ "test_steward_review_p3.RegisterExistingTest": "`cops-ep-steward/src/post/project.rs` (`register_fields`, `register_brain_phase`): parite `tests/setting_post.rs` kendi adı * / beyin *",
+ "test_steward_review_p3.RegisterExistingRemoteTest": "`cops-ep-steward/src/post/project.rs::register_remote`: parite `tests/setting_post.rs` uzak kayıtlı alanlar kalır / uzak beyin done yapamaz",
+ "test_steward_review_p3.PanicBrainTest": "`cops-steward-engine/src/directive_in.rs::brain_dry` (`parity/directive_in_golden.py` m_brain_panic_*), `cops-ep-steward/src/post/control.rs::job_submit` (`tests/ctl_post.rs` beyin panik kuru); kayıt ucu Python'a bırakır",
+ "test_steward_review_p3.BrainRemoteStopTest": "`cops-steward-engine/src/directive_in.rs::brain_remote_stop`: parite `parity/directive_in_golden.py` k_remote_brain_*; uzak kapılar Rust'ta bağlı değil",
+ "test_steward_review_p3.IdeaExportFilesTest": "`cops-steward-engine/src/todofs.rs` (`doc_write_path`, `read_doc`, `write_doc`): `tests/todofs.rs` doc_write_*; `ideaexport.rs` aynı işlevleri kullanır",
+ "test_steward_review_p3.ChangedAnswerTest": "`inserts::{tbd_insert_answer, todo_insert_answer}` (`parity/hand_cases.py` Parça 3 bölümü) + `cops-steward-engine/src/persist.rs` (`parity/persist_golden.py` changed_*)",
+ "test_steward_review_p3.PersistWriteErrorTest": "`cops-steward-engine/src/persist.rs` (`parity/persist_golden.py` local_*_queued, rs_local_*) + `realfx.rs::preserve` (`tests/preserve.rs`)",
+ "test_steward_review_p3.SameDirectiveIdTest": "`cops-steward-engine/src/directive_in.rs::http_directive` durumu `&mut` ile tek girişte tutar: yarış yok",
+ "test_steward_review_p3.AutoReviewVerifyTest": "`web_steward.auto_review_verify` Rust'ta yok (Python yapar); taşınırken aynı kural gerekir",
+ "test_steward_review_p3.IdentityRemoveDbTest": "`cops-ep-steward/src/post.rs::retire_identity_dir` (panel ucu + `cops-cli` `steward remove`): parite `tests/setting_post.rs` remove * (db kipi satırları dahil)",
+ "test_steward_review_p3.TransferTest": "`cops-ep-steward/src/post/transfer.rs` (`split_project_state`, uzak proje Python'a): parite `tests/identity_transfer.rs` bekleyen izler *",
+ "test_steward_review_p3.QuestionKeyTest": "`cops-steward-engine/src/qa_in.rs` (`question_public`, bağlantısız beyin yanıtı) + `mcpsteward.rs`: parite `parity/qa_in_golden.py` ask_brain_*, `parity/mcpsteward_golden.py`",
+ "test_steward_review_p3.ResourceBlockTest": "`cops-ep-steward/src/reghelp.rs`, `src/post/project.rs` `resource_blocked`: parite `tests/reghelp_parity.rs`",
+ "test_steward_review_p3.JobKindsPartialTest": "`cops-steward-engine/src/jobport.rs::KindsCache::registered`: parite `parity/job_gate_golden.py` partial_* / both_read_*"
 }

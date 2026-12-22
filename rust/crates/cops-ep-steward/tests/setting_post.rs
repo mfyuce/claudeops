@@ -10,6 +10,8 @@ use cops_state::{Backend, Json};
 use std::sync::atomic::{AtomicUsize, Ordering};
 
 const SETTINGS: &str = r#"{"stewards": {"iso": {"label": "Isolasyon", "enabled": "on", "mode": "act"}, "rev": {"role": "reviewer"}, "gen": {"role": "generic"}, "eng": {"engine": "rust"}}, "steward": {"enabled": "on", "tick_seconds": "60"}}"#;
+/// `SETTINGS` + `mode: act` (beynin kayıt çağrısı observe'da kurudur, Python'a bırakılır).
+const ACT: &str = r#"{"stewards": {"iso": {"label": "Isolasyon", "enabled": "on", "mode": "act"}, "rev": {"role": "reviewer"}}, "steward": {"enabled": "on", "mode": "act"}}"#;
 const PROJECTS: &str = r#"{
  "alpha": {"phase": "planned", "priority": 2, "goal": "bir", "notes": "n", "visits": 3, "zzz": 1},
  "beta": {"phase": "paused", "priority": 4},
@@ -1203,10 +1205,25 @@ fn register_parity() {
         reg("reviewer", "steward=rev", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip"}"#),
         reg("beyin generic üst model", "steward=gen", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "model": "claude-opus-5-5", "actor": "brain"}"#)
             .defer(),
-        reg("beyin steward üst model", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "model": "claude-opus-5-5", "actor": "brain"}"#),
+        reg("beyin steward üst model", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "model": "claude-opus-5-5", "actor": "brain"}"#).files(&[("settings.json", ACT)]),
         reg("insan generic üst model", "steward=gen", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "model": "claude-opus-5-5"}"#),
         reg("başkasının adı", "", r#"{"name": "isop", "cwd": "@ROOT@/work/isop"}"#),
         reg("kendi adı", "", r#"{"name": "alpha", "cwd": "@ROOT@/proj/alpha", "goal": "yeniden"}"#),
+        // kayıtlı projeye yeniden kayıt (P3-03): verilmeyen alanlar ezilmez, beynin faz kapısı aşılmaz
+        reg("kendi adı paused fazsız", "", r#"{"name": "beta", "cwd": "@ROOT@/proj/beta", "priority": 1}"#),
+        reg("kendi adı açık alanlar", "", r#"{"name": "alpha", "cwd": "@ROOT@/proj/alpha", "phase": "done", "kind": "book", "goal": "yeni"}"#),
+        reg("kendi adı boş metinler", "", r#"{"name": "alpha", "cwd": "@ROOT@/proj/alpha", "phase": "yok", "kind": "", "goal": "  "}"#),
+        reg("kendi adı aynı amaç iki kez", "", r#"{"name": "alpha", "cwd": "@ROOT@/proj/alpha", "goal": "yeniden"}"#)
+            .root(&[("proj/alpha/GOAL.md", "# alpha — amaç\n\nyeniden\n")]),
+        reg("beyin kayıtlıyı done yapamaz", "", r#"{"name": "alpha", "cwd": "@ROOT@/proj/alpha", "phase": "done", "goal": "x", "actor": "brain"}"#).files(&[("settings.json", ACT)]),
+        reg("beyin aynı faz", "", r#"{"name": "alpha", "cwd": "@ROOT@/proj/alpha", "phase": "planned", "priority": 1, "actor": "brain"}"#).files(&[("settings.json", ACT)]),
+        reg("beyin fazsız", "", r#"{"name": "beta", "cwd": "@ROOT@/proj/beta", "actor": "brain"}"#).files(&[("settings.json", ACT)]),
+        reg("beyin panik", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "actor": "brain"}"#)
+            .files(&[("settings.json", ACT), ("steward/PANIC", "x")])
+            .defer(),
+        reg("beyin observe", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "actor": "brain"}"#)
+            .files(&[("settings.json", r#"{"steward": {"mode": "observe"}}"#)])
+            .defer(),
         reg("rezerve beyin", "", r#"{"name": "degnekci", "cwd": "@ROOT@/work/d"}"#),
         reg("rezerve servis", "", r#"{"name": "varaka2", "cwd": "@ROOT@/work/v"}"#),
         reg("rezerve beyin kimliği", "", r#"{"name": "degnekci_gen", "cwd": "@ROOT@/work/v"}"#),
@@ -1232,6 +1249,11 @@ fn register_parity() {
         reg("uzak bilinen host uyuşmaz", "", r#"{"name": "ucuz", "host": "baska"}"#)
             .ports(r#"{"hosts": ["yuhem", "baska"], "gate_hosts": ["baska"], "remote_roster": ["ucuz@baska"]}"#),
         reg("uzak bilinen host kendiliğinden", "", r#"{"name": "ucuz", "goal": "g"}"#)
+            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["ucuz@yuhem"]}"#),
+        reg("uzak kayıtlı alanlar kalır", "", r#"{"name": "ucuz", "priority": 1}"#)
+            .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["ucuz@yuhem"]}"#),
+        reg("uzak beyin done yapamaz", "", r#"{"name": "ucuz", "phase": "done", "actor": "brain"}"#)
+            .files(&[("settings.json", ACT)])
             .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["ucuz@yuhem"]}"#),
         reg("uzak başkasının adı", "", r#"{"name": "isop", "host": "yuhem"}"#)
             .ports(r#"{"hosts": ["yuhem"], "gate_hosts": ["yuhem"], "remote_roster": ["isop@yuhem"]}"#),

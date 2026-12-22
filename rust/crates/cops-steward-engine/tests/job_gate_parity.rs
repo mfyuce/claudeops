@@ -13,6 +13,7 @@ use std::rc::Rc;
 struct Sim {
     services: Vec<String>,
     kinds: Option<Vec<String>>,
+    down: Vec<String>,
     submit: Value,
     submits: Vec<JobSubmit>,
 }
@@ -23,8 +24,12 @@ impl Varaka for Fake {
     fn services(&mut self) -> Vec<String> {
         self.0.borrow().services.clone()
     }
-    fn kinds(&mut self, _svc: &str) -> Option<Vec<String>> {
-        self.0.borrow().kinds.clone()
+    fn kinds(&mut self, svc: &str) -> Option<Vec<String>> {
+        let s = self.0.borrow();
+        if s.down.iter().any(|d| d == svc) {
+            return None;
+        }
+        s.kinds.clone()
     }
     fn submit(&mut self, req: &JobSubmit) -> Value {
         let mut s = self.0.borrow_mut();
@@ -92,6 +97,12 @@ fn job_gate_and_fast_path_match_python() {
             s.kinds = c["kinds"]
                 .as_array()
                 .map(|a| a.iter().map(|v| v.as_str().unwrap().to_string()).collect());
+            s.down = c["down"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .map(|v| v.as_str().unwrap().to_string())
+                .collect();
             s.submit = c["submit_res"].clone();
             s.submits.clear();
         }

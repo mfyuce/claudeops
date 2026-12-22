@@ -233,6 +233,8 @@ def ask(name, data, sid="default", **kw):
     run(name, "ask", lambda: ws.http_ask(data, sid), now=kw.pop("now", at()), args={"data": data, "sid": sid}, **kw)
 
 
+ask("ask_brain_no_link", {"project": "p1", "text": "beynin sorusu?", "actor": "brain"}, qs=[])
+ask("ask_brain_dup_no_link", {"project": "p1", "text": "beynin sorusu?", "actor": "brain"})
 ask("ask_new_basic", {"project": "p1", "text": "hangi dili kullanalım?"}, qs=[])
 ask("ask_dup_same_text", {"project": "p1", "text": "hangi dili kullanalım?"})
 ask("ask_options_source_detail", {"project": "p2", "text": "hangisi?", "options": ["a", "b", "c"], "source": "cli", "detail": "uzun açıklama"})
@@ -357,7 +359,8 @@ BR = lambda: [mkq("br1", "bp", routine=True, text="rutin: devam edeyim mi?"),
               mkq("br3", "bp", text="STEWARD-ASK sorusu?"),
               mkq("br4", "bp", routine=True, text="rutin kısa"),
               mkq("br5", "bp", routine=True, text="rutin: parolayı sileyim mi?", source="x"),
-              mkq("br6", "bp", status="answered", answer="eski", answered_by="owner_panel", routine=True)]
+              mkq("br6", "bp", status="answered", answer="eski", answered_by="owner_panel", routine=True),
+              mkq("br7", "bp", status="answered", answer="gerek yok", answered_by="owner_panel", routine=True, text=sw.JOB_REQUEST_PREFIX + "embed a.txt")]
 B = lambda **d: {"actor": "brain", **d}
 ans("br_routine_ok_action_persisted", B(id="br1", answer="devam et ve bu işi şu şekilde tamamla lütfen"), qs=BR())
 ans("br_routine_ok_short_not_persisted", B(id="br4", answer="evet"))
@@ -365,7 +368,8 @@ ans("br_owner_only_routine_escalated", B(id="br2", answer="evet yap"))
 ans("br_owner_only_routine_second_denied_again", B(id="br5", answer="evet sil"))
 ans("br_non_routine_gate_off_denied", B(id="br3", answer="tamam"))
 ans("br_unknown_id_falls_to_answer", B(id="nope", answer="x"))
-ans("br_already_answered_routine_overwrites", B(id="br6", answer="yeniden bu şekilde yap lütfen"))
+ans("br_already_answered_job_red_no_question", B(id="br7", answer="RED: tür yok, bu iş için kayıtlı bir tür bulunamadı"))
+ans("br_already_answered_routine_refused", B(id="br6", answer="yeniden bu şekilde yap lütfen"))
 ans("br_empty_answer_error", B(id="br4", answer=""), qs=BR())
 ans("br_denied_state_prunes_old", B(id="br3", answer="x"), now=T + 20 * 86400,
     files={"state.json": json.dumps({"brain_denied": {"old": T, "new": T + 19 * 86400, "bad": "x", "flag": True}, "other": 1})})

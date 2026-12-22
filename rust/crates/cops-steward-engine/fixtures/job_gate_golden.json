@@ -19,6 +19,7 @@
    "name": "no_service",
    "now": 1700000100.0,
    "services": [],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -54,6 +55,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -89,6 +91,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -124,6 +127,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -178,6 +182,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -228,6 +233,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -280,6 +286,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -332,6 +339,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -372,6 +380,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -412,6 +421,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed",
     "import_registry",
@@ -452,6 +462,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": null,
    "submit_res": {
     "ok": true,
@@ -498,6 +509,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": null,
    "submit_res": {
     "ok": true,
@@ -532,6 +544,7 @@
    "services": [
     "varaka"
    ],
+   "down": [],
    "kinds": [
     "embed"
    ],
@@ -572,6 +585,115 @@
    "files": {
     "questions.json": "[\n  {\n    \"id\": \"q20231114_221530_0001\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {\\\"model\\\": \\\"x\\\"} a.txt notum\",\n    \"created_at\": 1700000130.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000130.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221540_0003\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): import_registry {} a.txt\",\n    \"created_at\": 1700000140.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221550_0005\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/one.sql sonuç\",\n    \"created_at\": 1700000150.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #j-7 (awaiting_approval); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000150.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221600_0007\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly SELECT 2;\",\n    \"created_at\": 1700000160.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000160.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221610_0009\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/bad.sql\",\n    \"created_at\": 1700000170.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221620_000b\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/yok.sql\",\n    \"created_at\": 1700000180.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000c\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221630_000d\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): other {} a.txt\",\n    \"created_at\": 1700000190.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000e\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_000f\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt yine\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000010\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_223000_0011\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt bir daha\",\n    \"created_at\": 1700001000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000012\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_224640_0013\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt son\",\n    \"created_at\": 1700002000.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700002000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000014\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
     "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"no_service\", \"text\": \"embed {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"status_note\", \"text\": \"Tamamlandı bitti\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"unknown_kind\", \"text\": \"embd {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:30\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221530_0001\"}\n{\"ts\": \"2023-11-14T22:15:40\", \"event\": \"job_auto_failed\", \"project\": \"p\", \"kind\": \"import_registry\", \"error\": \"nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope \"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": \"j-7\", \"state\": \"awaiting_approval\", \"question\": \"q20231114_221550_0005\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221600_0007\"}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221640_000f\"}\n{\"ts\": \"2023-11-14T22:46:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_224640_0013\"}\n"
+   }
+  },
+  {
+   "name": "partial_unknown_kind_passes",
+   "now": 1700003000.0,
+   "services": [
+    "varaka",
+    "exa"
+   ],
+   "down": [
+    "exa"
+   ],
+   "kinds": [
+    "embed"
+   ],
+   "submit_res": {},
+   "action": {
+    "kind": "ask_user",
+    "name": "s",
+    "reason": "STEWARD-JOB",
+    "payload": {
+     "text": "İŞ İSTEĞİ (STEWARD-JOB): render {} a.txt",
+     "project": "p",
+     "routine": true
+    }
+   },
+   "result": {
+    "ok": true,
+    "id": "q20231114_230320_0015",
+    "notified": false,
+    "routine": true
+   },
+   "submits": [],
+   "files": {
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221530_0001\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {\\\"model\\\": \\\"x\\\"} a.txt notum\",\n    \"created_at\": 1700000130.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000130.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221540_0003\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): import_registry {} a.txt\",\n    \"created_at\": 1700000140.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221550_0005\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/one.sql sonuç\",\n    \"created_at\": 1700000150.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #j-7 (awaiting_approval); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000150.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221600_0007\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly SELECT 2;\",\n    \"created_at\": 1700000160.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000160.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221610_0009\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/bad.sql\",\n    \"created_at\": 1700000170.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221620_000b\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/yok.sql\",\n    \"created_at\": 1700000180.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000c\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221630_000d\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): other {} a.txt\",\n    \"created_at\": 1700000190.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000e\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_000f\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt yine\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000010\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_223000_0011\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt bir daha\",\n    \"created_at\": 1700001000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000012\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_224640_0013\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt son\",\n    \"created_at\": 1700002000.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700002000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000014\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_230320_0015\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): render {} a.txt\",\n    \"created_at\": 1700003000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000016\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"no_service\", \"text\": \"embed {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"status_note\", \"text\": \"Tamamlandı bitti\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"unknown_kind\", \"text\": \"embd {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:30\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221530_0001\"}\n{\"ts\": \"2023-11-14T22:15:40\", \"event\": \"job_auto_failed\", \"project\": \"p\", \"kind\": \"import_registry\", \"error\": \"nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope \"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": \"j-7\", \"state\": \"awaiting_approval\", \"question\": \"q20231114_221550_0005\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221600_0007\"}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221640_000f\"}\n{\"ts\": \"2023-11-14T22:46:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_224640_0013\"}\n"
+   }
+  },
+  {
+   "name": "partial_fast_kind_waits_for_brain",
+   "now": 1700004000.0,
+   "services": [
+    "varaka",
+    "exa"
+   ],
+   "down": [
+    "exa"
+   ],
+   "kinds": [
+    "embed"
+   ],
+   "submit_res": {
+    "ok": true,
+    "id": 42,
+    "state": "queued"
+   },
+   "action": {
+    "kind": "ask_user",
+    "name": "s",
+    "reason": "STEWARD-JOB",
+    "payload": {
+     "text": "İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt kismi",
+     "project": "p",
+     "routine": true
+    }
+   },
+   "result": {
+    "ok": true,
+    "id": "q20231114_232000_0017",
+    "notified": false,
+    "routine": true
+   },
+   "submits": [],
+   "files": {
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221530_0001\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {\\\"model\\\": \\\"x\\\"} a.txt notum\",\n    \"created_at\": 1700000130.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000130.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221540_0003\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): import_registry {} a.txt\",\n    \"created_at\": 1700000140.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221550_0005\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/one.sql sonuç\",\n    \"created_at\": 1700000150.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #j-7 (awaiting_approval); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000150.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221600_0007\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly SELECT 2;\",\n    \"created_at\": 1700000160.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000160.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221610_0009\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/bad.sql\",\n    \"created_at\": 1700000170.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221620_000b\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/yok.sql\",\n    \"created_at\": 1700000180.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000c\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221630_000d\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): other {} a.txt\",\n    \"created_at\": 1700000190.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000e\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_000f\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt yine\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000010\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_223000_0011\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt bir daha\",\n    \"created_at\": 1700001000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000012\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_224640_0013\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt son\",\n    \"created_at\": 1700002000.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700002000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000014\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_230320_0015\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): render {} a.txt\",\n    \"created_at\": 1700003000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000016\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_232000_0017\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt kismi\",\n    \"created_at\": 1700004000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000018\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"no_service\", \"text\": \"embed {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"status_note\", \"text\": \"Tamamlandı bitti\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"unknown_kind\", \"text\": \"embd {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:30\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221530_0001\"}\n{\"ts\": \"2023-11-14T22:15:40\", \"event\": \"job_auto_failed\", \"project\": \"p\", \"kind\": \"import_registry\", \"error\": \"nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope \"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": \"j-7\", \"state\": \"awaiting_approval\", \"question\": \"q20231114_221550_0005\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221600_0007\"}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221640_000f\"}\n{\"ts\": \"2023-11-14T22:46:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_224640_0013\"}\n"
+   }
+  },
+  {
+   "name": "both_read_unknown_kind_rejected",
+   "now": 1700005000.0,
+   "services": [
+    "varaka",
+    "exa"
+   ],
+   "down": [],
+   "kinds": [
+    "embed"
+   ],
+   "submit_res": {},
+   "action": {
+    "kind": "ask_user",
+    "name": "s",
+    "reason": "STEWARD-JOB",
+    "payload": {
+     "text": "İŞ İSTEĞİ (STEWARD-JOB): render {} a.txt yine",
+     "project": "p",
+     "routine": true
+    }
+   },
+   "result": {
+    "ok": true,
+    "skipped": "job_marker_unknown_kind",
+    "noted": false
+   },
+   "submits": [],
+   "files": {
+    "questions.json": "[\n  {\n    \"id\": \"q20231114_221530_0001\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {\\\"model\\\": \\\"x\\\"} a.txt notum\",\n    \"created_at\": 1700000130.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000130.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000002\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221540_0003\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): import_registry {} a.txt\",\n    \"created_at\": 1700000140.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000004\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221550_0005\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/one.sql sonuç\",\n    \"created_at\": 1700000150.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #j-7 (awaiting_approval); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000150.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000006\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221600_0007\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly SELECT 2;\",\n    \"created_at\": 1700000160.0,\n    \"status\": \"answered\",\n    \"answer\": \"sql_readonly işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000160.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000008\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221610_0009\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/bad.sql\",\n    \"created_at\": 1700000170.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000a\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221620_000b\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): sql_readonly q/yok.sql\",\n    \"created_at\": 1700000180.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000c\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221630_000d\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): other {} a.txt\",\n    \"created_at\": 1700000190.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"000000000000000e\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_221640_000f\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt yine\",\n    \"created_at\": 1700000200.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700000200.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000010\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_223000_0011\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt bir daha\",\n    \"created_at\": 1700001000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000012\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_224640_0013\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt son\",\n    \"created_at\": 1700002000.0,\n    \"status\": \"answered\",\n    \"answer\": \"embed işi varaka'ya GÖNDERİLDİ: #42 (queued); sonuç hazır olunca bu oturuma otomatik iletilir, polling/bekleme yazma.\",\n    \"answered_at\": 1700002000.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000014\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"motor\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_230320_0015\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): render {} a.txt\",\n    \"created_at\": 1700003000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000016\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  },\n  {\n    \"id\": \"q20231114_232000_0017\",\n    \"project\": \"p\",\n    \"text\": \"İŞ İSTEĞİ (STEWARD-JOB): embed {} a.txt kismi\",\n    \"created_at\": 1700004000.0,\n    \"status\": \"open\",\n    \"answer\": \"\",\n    \"answered_at\": 0.0,\n    \"delivered_at\": 0.0,\n    \"undeliverable\": \"\",\n    \"source\": \"s\",\n    \"options\": [],\n    \"key\": \"0000000000000018\",\n    \"notified_at\": 0.0,\n    \"routine\": true,\n    \"repeats\": 0,\n    \"asked_again\": 0,\n    \"extra_texts\": [],\n    \"answered_by\": \"\",\n    \"deferred_until\": 0.0,\n    \"detail\": \"\",\n    \"prev_texts\": []\n  }\n]",
+    "log.jsonl": "{\"ts\": \"2023-11-14T22:15:00\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"no_service\", \"text\": \"embed {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:10\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"status_note\", \"text\": \"Tamamlandı bitti\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:20\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"unknown_kind\", \"text\": \"embd {} a.txt\", \"noted\": false}\n{\"ts\": \"2023-11-14T22:15:30\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221530_0001\"}\n{\"ts\": \"2023-11-14T22:15:40\", \"event\": \"job_auto_failed\", \"project\": \"p\", \"kind\": \"import_registry\", \"error\": \"nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope nope \"}\n{\"ts\": \"2023-11-14T22:15:50\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": \"j-7\", \"state\": \"awaiting_approval\", \"question\": \"q20231114_221550_0005\"}\n{\"ts\": \"2023-11-14T22:16:00\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"sql_readonly\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221600_0007\"}\n{\"ts\": \"2023-11-14T22:16:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_221640_000f\"}\n{\"ts\": \"2023-11-14T22:46:40\", \"event\": \"job_auto_submit\", \"project\": \"p\", \"kind\": \"embed\", \"id\": 42, \"state\": \"queued\", \"question\": \"q20231114_224640_0013\"}\n{\"ts\": \"2023-11-14T23:36:40\", \"event\": \"job_marker_rejected\", \"name\": \"s\", \"project\": \"p\", \"reason\": \"unknown_kind\", \"text\": \"render {} a.txt yine\", \"noted\": false}\n"
    }
   }
  ]

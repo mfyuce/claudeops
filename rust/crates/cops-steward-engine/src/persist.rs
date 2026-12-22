@@ -12,10 +12,11 @@
 //!
 //! Bilinçli farklar: Python'un `repr(e)` hata metni (`answer_persist_failed.error`) Rust'ta hata metnidir (aynı olay adı + soru kimliği);
 //! `git` süreçleri Python'daki gibi 20/30 sn zaman aşımlı, aşımda çocuk kendi başlattığımız olduğundan sonlandırılır; Python'un metin
-//! kipi okuması (evrensel satır sonu `\r\n`/`\r` -> `\n`, `errors="replace"`) taklit edilir.
+//! kipi okuması (evrensel satır sonu, `errors="surrogateescape"`) `todofs::{read_doc, write_doc}`te taklit edilir.
 use crate::remotesess::RemoteIo;
 use crate::storewrite::StoreWriter;
 use crate::tododoc::{remote_edit_doc, DocEnv};
+use crate::todofs::{doc_write_path, read_doc, write_doc};
 use cops_state::Json;
 use cops_steward_core::inserts::{answer_has_action, tbd_insert_answer, todo_insert_answer};
 use cops_steward_core::pyc;
@@ -171,18 +172,16 @@ fn local_date(now: f64) -> String {
         .unwrap_or_default()
 }
 
-/// Python metin kipi okuması: `\r\n` ve tek `\r` -> `\n`.
-fn universal_newlines(s: &str) -> String {
-    s.replace("\r\n", "\n").replace('\r', "\n")
-}
-
 fn head_chars(s: &str, n: usize) -> String {
     s.chars().take(n).collect()
 }
 
-/// py `_persist_retryable`: uzak yazım geçici bir nedenle mi kaldı (ayar/kayıt eksikliği kalıcıdır).
+/// py `_persist_retryable`: yazım geçici bir nedenle mi kaldı (yerel: disk dolu/izin; ayar/kayıt eksikliği kalıcıdır).
 pub fn persist_retryable(env: &DocEnv<'_>, out: &Persisted, host: &str) -> bool {
-    if host.is_empty() || !env.known_hosts.contains(host) || !env.remote_actions {
+    if host.is_empty() {
+        return out.values().any(|v| v == "failed");
+    }
+    if !env.known_hosts.contains(host) || !env.remote_actions {
         return false;
     }
     out.values()
@@ -289,19 +288,35 @@ fn persist_inner(
     }
     let date = local_date(c.now);
     type Edit<'e> = Box<dyn Fn(&str) -> Option<String> + 'e>;
-    let mut jobs: Vec<(&str, &str, Edit<'_>)> = vec![(
-        "tbd",
-        "TOBEDECIDED.md",
-        Box::new(|t: &str| tbd_insert_answer(t, &q.id, &q.text, &q.answer, &date)),
-    )];
-    if answer_has_action(&q.answer) {
-        jobs.push((
+    let want_todo = answer_has_action(&q.answer);
+    // TBD'de bu sorunun önceki cevabı var: sahip cevabını değiştirmiş olabilir
+    let seen = std::cell::Cell::new(false);
+    let jobs: [(&str, &str, Edit<'_>); 2] = [
+        (
+            "tbd",
+            "TOBEDECIDED.md",
+            Box::new(|t: &str| {
+                seen.set(seen.get() || t.contains(&format!("[{}]", q.id)));
+                tbd_insert_answer(t, &q.id, &q.text, &q.answer, &date)
+            }),
+        ),
+        (
             "todo",
             "TODO.md",
-            Box::new(|t: &str| todo_insert_answer(t, &q.id, &q.answer, &date)),
-        ));
-    }
+            // kısa yeni cevap ("B") satır AÇMAZ ama eski cevabın satırını günceller
+            Box::new(|t: &str| {
+                if want_todo || t.contains(&format!("(sahip cevabı {},", q.id)) {
+                    todo_insert_answer(t, &q.id, &q.answer, &date)
+                } else {
+                    None
+                }
+            }),
+        ),
+    ];
     for (key, fname, edit) in &jobs {
+        if *key == "todo" && !want_todo && !seen.get() {
+            continue;
+        }
         if !host.is_empty() {
             let r = remote_edit_doc(c.env, &mut *p.io, &host, &q.project, fname, &**edit);
             out.insert((*key).into(), r.into());
@@ -312,18 +327,31 @@ fn persist_inner(
             out.insert((*key).into(), "no_folder".into());
             continue;
         }
-        let real =
-            crate::todofs::doc_path(&cwd, fname).unwrap_or_else(|| Path::new(&cwd).join(fname));
-        let before = match std::fs::read(&real) {
-            Ok(b) => universal_newlines(&String::from_utf8_lossy(&b)),
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => String::new(),
-            Err(e) => return Err(e.to_string()),
+        // biri yazılamazsa öteki yine denenir; sonuç aşağıda bildirim/yeniden denemeye girer
+        let step = doc_write_path(&cwd, fname)
+            .ok_or_else(|| "document link leaves the project".to_string())
+            .and_then(|real| {
+                let new = edit(&read_doc(&real)?);
+                if let Some(new) = &new {
+                    write_doc(&real, new)?;
+                }
+                Ok((real, new.is_some()))
+            });
+        let real = match step {
+            Ok((real, true)) => real,
+            Ok((_, false)) => {
+                out.insert((*key).into(), "already".into());
+                continue;
+            }
+            Err(e) => {
+                (p.diag)(
+                    "answer_persist_failed",
+                    json!({"id": q.id, "project": q.project, "file": fname, "error": e}),
+                );
+                out.insert((*key).into(), "failed".into());
+                continue;
+            }
         };
-        let Some(new) = edit(&before) else {
-            out.insert((*key).into(), "already".into());
-            continue;
-        };
-        cops_state::fsutil::atomic_write_text(&real, &new, None).map_err(|e| e.to_string())?;
         out.insert((*key).into(), "written".into());
         // yalnız bu dosya, açık yolla; izlenmiyorsa/dışlanmışsa add başarısız olur ve commit atlanır; git hatası yutulur
         let rp = real.to_string_lossy().into_owned();
@@ -349,11 +377,23 @@ fn persist_inner(
             e.insert("first".into(), Value::from(c.now));
             e.insert("next".into(), Value::from(c.now + 60.0));
             e.insert("tries".into(), Value::from(0));
-            persist_queue(c.store, &q.id, Some(e))?;
-            out.insert("retry".into(), "queued".into());
-        } else if !matches!(out["tbd"].as_str(), "written" | "already") {
+            match persist_queue(c.store, &q.id, Some(e)) {
+                Ok(()) => {
+                    out.insert("retry".into(), "queued".into());
+                    return Ok(());
+                }
+                // disk dolu: kuyruk da yazılamadı, sahip hemen bilsin
+                Err(e) => (p.diag)(
+                    "answer_persist_queue_failed",
+                    json!({"id": q.id, "error": e}),
+                ),
+            }
+        }
+        if !matches!(out["tbd"].as_str(), "written" | "already") {
             let why = out["tbd"].clone();
             persist_failed_notify(c, p, q, &why, false);
+        } else if out["todo"] == "failed" {
+            persist_failed_notify(c, p, q, "TODO.md failed", false);
         }
     }
     Ok(())

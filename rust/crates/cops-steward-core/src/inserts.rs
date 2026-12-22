@@ -49,17 +49,36 @@ pub fn tbd_section_end(lines: &[String], h: usize) -> usize {
     j
 }
 
+/// Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not ("(YAPILDI ...)", "✅") farklı cevap sayılmaz.
+///
+/// py: _line_has_answer
+pub fn line_has_answer(line: &str, tail: &str) -> bool {
+    line.char_indices().filter_map(|(i, _)| line.get(i..)?.strip_prefix(tail)).any(|rest| {
+        let rest = pyc::lstrip(rest);
+        rest.is_empty() || rest.starts_with(['(', '[', '✅', '✓', '—', '–', '→', '*', '~', '-'])
+    })
+}
+
 /// İletilemeyen sahip cevabını TOBEDECIDED.md içeriğine ekler. Yer sırası: soru kimliğinin geçtiği başlığın bölümü, sorudaki
 /// `TBD#N`in başlığı (`## #N` / `### N)`), `TBD#N`in geçtiği maddenin bloğu, dosyada başlık varsa
-/// `TBD_UNLINKED_ANSWERS_HEADING` bölümü, yoksa dosyanın sonu. Aynı soru kimliği zaten varsa `None`.
+/// `TBD_UNLINKED_ANSWERS_HEADING` bölümü, yoksa dosyanın sonu. Aynı soru kimliği zaten varsa `None`; cevap DEĞİŞTİYSE son cevap
+/// satırının altına "Sahip cevabı güncellendi" satırı.
 ///
 /// py: tbd_insert_answer
 pub fn tbd_insert_answer(text: &str, qid: &str, q_text: &str, answer: &str, date: &str) -> Option<String> {
-    if !qid.is_empty() && text.contains(&format!("[{qid}]")) {
-        return None;
-    }
     let ans = collapsed_head(answer, 1500);
     let mut lines: Vec<String> = text.split('\n').map(str::to_string).collect();
+    let mark = format!("[{qid}]");
+    if !qid.is_empty() && text.contains(&mark) {
+        let last = lines.iter().rposition(|l| l.contains(&mark) && l.contains("Sahip cevabı"))?;
+        let line = lines.get(last)?.clone();
+        if line_has_answer(&line, &format!(": {ans}")) {
+            return None;
+        }
+        let pad = line.strip_suffix(pyc::lstrip(&line)).unwrap_or("");
+        lines.insert(last + 1, format!("{pad}- Sahip cevabı güncellendi ({date}, değnekçi) {mark}: {ans}"));
+        return Some(lines.join("\n"));
+    }
     let full = format!("- Sahip cevabı ({date}, değnekçi) [{qid}] (soru: {}): {ans}", collapsed_head(q_text, 140));
     let under = |mut lines: Vec<String>, h: usize| {
         let j = tbd_section_end(&lines, h);
@@ -147,15 +166,27 @@ pub fn todo_insert_directive(body: &str, did: &str, summary: &str, date: &str) -
     Some(format!("{body}{sep}- [ ] ({date}, direktif {did}) {summary}\n"))
 }
 
-/// TODO.md içeriğine `(sahip cevabı <qid>)` satırı ekler. Aynı kimlik zaten varsa `None`.
+/// TODO.md içeriğine `(sahip cevabı <qid>)` satırı ekler. Aynı kimlik aynı cevapla zaten varsa `None`; cevap DEĞİŞTİYSE açık satır
+/// yenisiyle değiştirilir, kapatılmışsa yeni açık satır eklenir.
 ///
 /// py: todo_insert_answer
 pub fn todo_insert_answer(text: &str, qid: &str, answer: &str, date: &str) -> Option<String> {
-    if !qid.is_empty() && text.contains(&format!("(sahip cevabı {qid},")) {
-        return None;
-    }
     let ans = collapsed_head(answer, 600);
+    let new = format!("- [ ] (sahip cevabı {qid}, {date}) {ans}");
+    if !qid.is_empty() {
+        let mark = format!("(sahip cevabı {qid},");
+        let mut lines: Vec<&str> = text.split('\n').collect();
+        if let Some(i) = lines.iter().rposition(|l| l.contains(&mark)) {
+            if line_has_answer(lines[i], &format!(") {ans}")) {
+                return None;
+            }
+            if lines[i].starts_with("- [ ] (sahip cevabı ") {
+                lines[i] = &new;
+                return Some(lines.join("\n"));
+            }
+        }
+    }
     let body = text.trim_end_matches('\n');
     let sep = if body.is_empty() { "" } else { "\n" };
-    Some(format!("{body}{sep}- [ ] (sahip cevabı {qid}, {date}) {ans}\n"))
+    Some(format!("{body}{sep}{new}\n"))
 }

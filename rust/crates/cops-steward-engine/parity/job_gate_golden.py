@@ -50,13 +50,13 @@ for rel, txt in FILES.items():
     os.makedirs(os.path.dirname(os.path.join(CWD, rel)), exist_ok=True)
     open(os.path.join(CWD, rel), "w").write(txt)
 ws._project_cwd = lambda p: CWD
-SIM = {"services": ["varaka"], "kinds": ["embed", "import_registry", "import_shamela", "sql_readonly", "other"], "submit": {}}
+SIM = {"services": ["varaka"], "kinds": ["embed", "import_registry", "import_shamela", "sql_readonly", "other"], "submit": {}, "down": []}
 SUBMITS = []
-ws.sj.load_services = lambda: {n: {} for n in SIM["services"]}
+ws.sj.load_services = lambda: {n: {"name": n} for n in SIM["services"]}
 
 
 def request_json(svc, method, path):
-    if SIM["kinds"] is None:
+    if SIM["kinds"] is None or svc["name"] in SIM["down"]:
         raise ws.sj.ServiceError("down")
     return 200, {"kinds": [{"name": k} for k in SIM["kinds"]]}
 
@@ -91,15 +91,15 @@ cfg = sw.Config(mode="act", **cfgd)
 cases = []
 
 
-def case(name, now, body, services=("varaka",), kinds=("embed", "import_registry", "import_shamela", "sql_readonly", "other"), submit=None):
+def case(name, now, body, services=("varaka",), kinds=("embed", "import_registry", "import_shamela", "sql_readonly", "other"), submit=None, down=()):
     NOW[0] = now
-    SIM["services"], SIM["submit"] = list(services), submit or {}
+    SIM["services"], SIM["submit"], SIM["down"] = list(services), submit or {}, list(down)
     SIM["kinds"] = None if kinds is None else list(kinds)
     del SUBMITS[:]
     pl = {"text": sw.JOB_REQUEST_PREFIX + body, "project": "p", "routine": True}
     act = sw.Action("ask_user", "s", "STEWARD-JOB", dict(pl))
     res = ws._apply(act, cfg, sw.load_projects())
-    cases.append({"name": name, "now": now, "services": list(services), "kinds": None if kinds is None else list(kinds),
+    cases.append({"name": name, "now": now, "services": list(services), "down": list(down), "kinds": None if kinds is None else list(kinds),
                   "submit_res": submit or {}, "action": {"kind": "ask_user", "name": "s", "reason": "STEWARD-JOB", "payload": pl},
                   "result": res, "submits": list(SUBMITS), "files": snap()})
 
@@ -118,6 +118,10 @@ case("not_auto_kind", 1700000190.0, "other {} a.txt", submit=OK)
 case("kinds_cached", 1700000200.0, "embed {} a.txt yine", kinds=None, submit=OK)       # önbellek taze: yeni katalog görülmez
 case("kinds_unreachable", 1700001000.0, "embed {} a.txt bir daha", kinds=None, submit=OK)  # TTL doldu: ulaşılamadı
 case("kinds_back", 1700002000.0, "embed {} a.txt son", kinds=["embed"], submit=OK)
+# P3-15: bir servisin kataloğu okunamadıysa onun olabilecek tür "geçersiz" sayılmaz, hızlı yol da beyne bırakır
+case("partial_unknown_kind_passes", 1700003000.0, "render {} a.txt", services=("varaka", "exa"), kinds=["embed"], down=["exa"])
+case("partial_fast_kind_waits_for_brain", 1700004000.0, "embed {} a.txt kismi", services=("varaka", "exa"), kinds=["embed"], down=["exa"], submit=OK)
+case("both_read_unknown_kind_rejected", 1700005000.0, "render {} a.txt yine", services=("varaka", "exa"), kinds=["embed"])
 shutil.rmtree(CWD, ignore_errors=True)
 json.dump({"cfg": cfgd, "seed": seed, "seed_n": SEED_N, "files": FILES, "cases": cases}, open(OUT, "w"), ensure_ascii=False, indent=1)
 print("ok", len(cases))
