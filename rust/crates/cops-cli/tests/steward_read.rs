@@ -546,7 +546,11 @@ fn identity_env_and_help_are_delegated() {
     // Bu test yükte dakikalarca sürer (her argüman iki süreç): dakika/saat kovasındaki yaş koşu sırasında sınır geçer.
     // Yaş biçimleri başka testlerde sınanır; burada gün kovası.
     let day = 2.0 * 86400.0;
-    put(&sb, "questions.json", questions_aged(day, day, day).as_bytes());
+    put(
+        &sb,
+        "questions.json",
+        questions_aged(day, day, day).as_bytes(),
+    );
     put(&sb, "ideas.json", normal_ideas().as_bytes());
     put(
         &sb,
