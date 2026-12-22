@@ -7,7 +7,9 @@
 //! Python reaper da açık olduğundan bir çocuğu Python önce "stopped" işaretlerse Rust onu görmez: günlükte karşılığı
 //! olmayan Python olayı hata değildir; tersi (Python'da karşılığı olmayan `shadow_*`) incelenir.
 use crate::routes::RouteCtx;
-use cops_ep_agents::lifecycle::{reap, LifecycleEnv, OnAgentsEnv, REAP_INTERVAL_SECONDS};
+use cops_ep_agents::lifecycle::{
+    reap, should_reap, LifecycleEnv, OnAgentsEnv, REAP_INTERVAL_SECONDS,
+};
 use cops_ep_agents::real_env::RealAgentsEnv;
 use cops_ep_agents::{AgentOps, AgentsEnv, Misses, ReapMode, ReapOutcome, StopErr};
 use cops_providers::real::agents::AgentRegistry;
@@ -85,9 +87,9 @@ impl ShadowReaper {
         }
     }
 
-    /// Python döngüsünün bir adımı (uyku hariç): `ucli_agents` açıksa gölge `reap`. Bloklayıcı G/Ç (dosya + /proc).
+    /// Python döngüsünün bir adımı (uyku hariç): [`should_reap`] ise gölge `reap`. Bloklayıcı G/Ç (dosya + /proc).
     pub fn tick(&self) -> Option<ReapOutcome> {
-        if !self.enabled() {
+        if !should_reap(self) {
             return None;
         }
         let out = reap(self, &NoOps, &self.misses, ReapMode::Shadow);
@@ -242,6 +244,9 @@ mod tests {
             r#"{"ucli_agents": "off"}"#,
         )
         .unwrap();
+        // canlı çocuk varken ayar kapalı olsa da süpürülür; hepsi durunca kapanır
+        assert_eq!(r.tick(), Some(ReapOutcome::default()));
+        std::fs::write(d.path().join("state/ucli_agents.json"), "{}").unwrap();
         assert_eq!(r.tick(), None);
         assert!(lines.lock().unwrap().is_empty());
     }

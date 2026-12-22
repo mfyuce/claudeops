@@ -22,6 +22,19 @@ pub enum StopErr {
     Failed(String),
 }
 
+/// `web_agents._stop_child`: `None` = çocuk gitti (işaretlenebilir), `Some(hata)` = canlı olabilir, işaretleme.
+/// `no_exact_match` yalnız tarama adı artık listelemiyorsa "gitti" sayılır (`listed` hata verirse sayılmaz).
+pub(crate) fn stop_failure(
+    res: Result<(), StopErr>,
+    listed: impl FnOnce() -> Result<bool, String>,
+) -> Option<String> {
+    match res {
+        Ok(()) | Err(StopErr::NotRunning) => None,
+        Err(StopErr::Failed(e)) if e == "no_exact_match" && listed() == Ok(false) => None,
+        Err(StopErr::Failed(e)) => Some(e),
+    }
+}
+
 /// `web._AgentOps`un yazan yarısı (Python `ops.send/stop` + `web_ws.notify_status_changed`).
 pub trait AgentOps {
     /// `ops.send(name, text)` = `_term_input(exact=True, auto=True)`: `Err(error kodu)`.
@@ -137,9 +150,8 @@ fn stop_inner(
         Err(reply) => return Ok(reply),
     };
     if env.running().contains(&name) {
-        match ops.stop(&name) {
-            Ok(()) | Err(StopErr::NotRunning) => {}
-            Err(StopErr::Failed(e)) => return Ok(err(&text_or(&e, "stop failed"), 502)),
+        if let Some(e) = stop_failure(ops.stop(&name), || Ok(env.running().contains(&name))) {
+            return Ok(err(&text_or(&e, "stop failed"), 502));
         }
     }
     env.registry()

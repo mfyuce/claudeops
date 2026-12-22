@@ -228,12 +228,12 @@ fn tick_respects_enabled_and_mode() {
     let life = Lifecycle::new(0.0, ReapMode::Active);
     assert!(life.tick(10.0, &env, &ops).is_none(), "vakit gelmedi");
     env.enabled = false;
-    assert!(life.tick(30.0, &env, &ops).is_none(), "ayar kapalı");
-    env.enabled = true;
     assert!(
-        life.tick(40.0, &env, &ops).is_none(),
-        "vakit kapalıyken tüketildi: sonraki 60"
+        life.tick(30.0, &env, &ops).is_some(),
+        "ayar kapalı ama canlı çocuk var: süpürülür"
     );
+    env.enabled = true;
+    assert!(life.tick(40.0, &env, &ops).is_none(), "sonraki vakit 60");
     life.set_mode(ReapMode::Off);
     assert!(life.tick(60.0, &env, &ops).is_none());
     life.set_mode(ReapMode::Shadow);

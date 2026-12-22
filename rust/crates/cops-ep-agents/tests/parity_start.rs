@@ -468,6 +468,15 @@ impl V {
 fn vectors() -> Vec<V> {
     let mut v: Vec<V> = Vec::new();
     let ok = ok_body;
+    // üst `--ask-edit` edit çocuğuna geçer (genel ayar kapalı)
+    v.push(
+        start("v12-ust-ask-edit", ok())
+            .body("mode", json!("edit"))
+            .set(
+                "cmdline",
+                json!(["ucli", "code", "--allow-edit", "--ask-edit"]),
+            ),
+    );
     // V1: kapalı ayar (kapı doğrulamadan ÖNCE)
     v.push(start("v1-kapali", ok()).conf("ucli_agents", json!("off")));
     v.push(start("v1-kapali-bos-govde", json!({})).conf("ucli_agents", json!("off")));
