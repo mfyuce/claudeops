@@ -155,5 +155,50 @@ class EngineSourceTest(_Tmp):
         self.assertLessEqual({rr.ASK_SOURCE, sw.OWNED_ADOPT_SOURCE, sw.UPPER_MODEL_SOURCE}, sw.ENGINE_ASK_SOURCES)
 
 
+class AnsweredDuplicateTest(_Tmp):
+    """P4-02: numarası/kodu farklı soru, cevaplanmış benzerinin cevabıyla kapanmaz."""
+
+    def _again(self, first, second, answer="evet"):
+        sw.save_questions([])
+        q = sw.add_question("p", first, source="p")
+        sw.answer_question(q.id, answer)
+        return sw.add_question_ex("p", second, source="p")
+
+    def test_other_number_or_file_is_a_new_question(self):
+        for a, b in (("PR 12 birleştirilsin mi?", "PR 13 birleştirilsin mi?"),
+                     ("Faz 2 verisini kalıcı silebilir miyim?", "Faz 3 verisini kalıcı silebilir miyim?"),
+                     ("Bölüm 2.3 yayına alınsın mı?", "Bölüm 3.2 yayına alınsın mı?"),
+                     ("`a.py` dosyasını birleştireyim mi?", "`b.py` dosyasını birleştireyim mi?"),
+                     ("Yazım Opus high ile sürsün mü?", "Yazım Fable high ile sürsün mü?"),
+                     ("TBD#12 için önerimi uygulayayım mı?", "TBD#13 için önerimi uygulayayım mı?")):
+            with self.subTest(b):
+                q, how = self._again(a, b)
+                self.assertEqual((how, q.text, q.status), ("new", b, "open"))
+
+    def test_same_tokens_but_other_action_is_a_new_question(self):
+        b = "G8 bölümü Opus high ile bitti; eski kaynak klasörünü tamamen sileyim mi?"
+        q, how = self._again("G8 bölümünü Opus high ile yazdım, commit edeyim mi?", b)
+        self.assertEqual((how, q.text), ("new", b))
+
+    def test_real_repeats_still_get_the_old_answer(self):
+        for a, b in (("PR 12 testleri geçti, birleştirilsin mi?", "PR 12 testleri geçti, şimdi birleştirilsin mi?"),
+                     ("Bölüm 3 yazılsın mı?", "Bölüm 3 yazılsın mı?"),
+                     ("Taslakta 3 açık madde kaldı, hakem turuna gireyim mi?", "Taslakta 11 açık madde kaldı, hakem turuna gireyim mi?"),
+                     ("Kalan işler G8 sentezi (Opus high), G8 yazımı. Sonra yazım için Fable high mı?",
+                      "Bu oturumda yapılabilir iş kalmadı. Yeniden açılış sırası G8 için Opus high, ardından yazım için Fable high mı")):
+            with self.subTest(b):
+                self.assertEqual(self._again(a, b)[1], "reasked")
+
+    def test_adoption_answer_is_not_reused_for_another_session(self):
+        w = sw.World(sid="default", owners={"p": "default"}, owned={"p": "p"})
+        asks = []
+        for name in ("p20261210", "p20261211"):
+            views = [sw.SessionView(name=name, running=True, blueprint="p", busy=False)]
+            asks += sw.manual_hold_step({"p": {"since": 1.0, "session": name}}, views, w, {"p": sw.Project(name="p")}, [], time.time())[1]
+        q = sw.add_question("p", asks[0]["text"], source=sw.OWNED_ADOPT_SOURCE)
+        sw.answer_question(q.id, "evet")
+        self.assertEqual(sw.add_question_ex("p", asks[1]["text"], source=sw.OWNED_ADOPT_SOURCE)[1], "new")
+
+
 if __name__ == "__main__":
     unittest.main()
