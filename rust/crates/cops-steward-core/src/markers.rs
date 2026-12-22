@@ -538,22 +538,31 @@ pub fn awaited_markers(text: &str) -> Vec<String> {
     out
 }
 
-/// "sıradaki" değeri "iş yok" anlamında mı (yok/none/-/n/a/bitti/done).
+/// `is_no_work`ta izlenen "bitti, şimdi ..." halkası sınırı: tekrara düşmüş satırda yığın ve süre patlamaz (Python `RecursionError`).
+const MAX_DONE_CHAIN: usize = 50;
+
+/// "sıradaki" değeri "iş yok" anlamında mı (yok/none/-/n/a/bitti/done). [`MAX_DONE_CHAIN`]i aşan zincir gerçek iş sayılmaz.
 ///
 /// py: _is_no_work_value
 pub fn is_no_work(value: &str) -> bool {
-    if P_NO_WORK_VALUES.contains(&pyc::strip_chars(value, " .`*_,;:!").to_lowercase().as_str()) {
-        return true;
+    let mut value = value;
+    for _ in 0..MAX_DONE_CHAIN {
+        if P_NO_WORK_VALUES.contains(&pyc::strip_chars(value, " .`*_,;:!").to_lowercase().as_str()) {
+            return true;
+        }
+        let folded = pyc::ci_input(value);
+        if !pyc::is_match(&NEXT_DONE_VALUE_RE, &folded) {
+            return false;
+        }
+        // "bitti, şimdi X": devamı (`rest`) sıradaki iştir
+        let then = NEXT_DONE_THEN_RE.as_ref().and_then(|re| re.captures(&folded).ok().flatten());
+        let Some(m) = then.and_then(|c| c.name("rest")) else { return true };
+        if pyc::is_match(&NEXT_IDLE_REST_RE, &pyc::ci_input(m.as_str())) {
+            return true;
+        }
+        value = pyc::ci_span(value, &folded, m.start(), m.end());
     }
-    let folded = pyc::ci_input(value);
-    if !pyc::is_match(&NEXT_DONE_VALUE_RE, &folded) {
-        return false;
-    }
-    // "bitti, şimdi X": devamı (`rest`) sıradaki iştir
-    let then = NEXT_DONE_THEN_RE.as_ref().and_then(|re| re.captures(&folded).ok().flatten());
-    let Some(m) = then.and_then(|c| c.name("rest")) else { return true };
-    pyc::is_match(&NEXT_IDLE_REST_RE, &pyc::ci_input(m.as_str()))
-        || is_no_work(pyc::ci_span(value, &folded, m.start(), m.end()))
+    true
 }
 
 /// Son yanıttaki `STEWARD-NEXT: <iş>` gerçek (koşulsuz) bir işse o iş, değilse "".
