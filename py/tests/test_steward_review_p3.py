@@ -14,7 +14,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from steward_testlib import _Tmp  # noqa: E402
 from test_steward_remote import HOST, _row  # noqa: E402
 from test_steward_remote_destructive import _Destructive, _facts  # noqa: E402
-from claudeops import settings, statedocs, steward as sw, steward_jobs as sj, store  # noqa: E402
+from claudeops import atomic_json, settings, statedocs, steward as sw, steward_jobs as sj, store  # noqa: E402
 from claudeops.commands import mcp_steward, steward as cli, web_steward as ws  # noqa: E402
 
 
@@ -378,6 +378,77 @@ class ChangedAnswerTest(_Local):
     def test_closed_todo_line_is_kept_and_a_new_one_opens(self):
         new = sw.todo_insert_answer("- [x] (sahip cevabı q1, 2026-12-01) eski is\n", "q1", "yeni is", "2026-12-22")
         self.assertEqual(new, "- [x] (sahip cevabı q1, 2026-12-01) eski is\n- [ ] (sahip cevabı q1, 2026-12-22) yeni is\n")
+
+
+class PersistWriteErrorTest(_Local):
+    """P3-08: yerel yazım hatası sessiz kalmaz, yeniden denenir; UTF-8 olmayan baytlar bozulmaz."""
+
+    TEXT = "bunu şöyle yap lütfen, sonra bana söyle"
+
+    def full_disk(self, *names):
+        """`atomic_write_text`: adı `names`te olan (boş = her) belgeye yazım ENOSPC."""
+        real = atomic_json.atomic_write_text
+
+        def write(path, *a, **k):
+            if not names or os.path.basename(path) in names:
+                raise OSError(28, "ENOSPC")
+            return real(path, *a, **k)
+        return mock.patch.object(atomic_json, "atomic_write_text", write)
+
+    def answer(self):
+        q = sw.add_question("ncs", "ne yapalim?", source="ncs")
+        self.notes.clear()
+        return q, ws.http_answer({"id": q.id, "answer": self.TEXT})["persisted"]
+
+    def test_tbd_failure_still_writes_todo_and_is_queued(self):
+        with self.full_disk("TOBEDECIDED.md"):
+            q, out = self.answer()
+        self.assertEqual(out, {"tbd": "failed", "todo": "written", "retry": "queued"})
+        self.assertIn(q.id, self.doc("TODO.md"))
+        ws._persist_retry_step("default", now=time.time() + 120)            # disk açıldı
+        self.assertIn(self.TEXT, self.doc("TOBEDECIDED.md"))
+        self.assertEqual(sw.load_state().get("persist_retry"), {})
+        self.assertEqual(self.doc("TODO.md").count(q.id), 1)
+
+    def test_owner_is_told_when_it_keeps_failing(self):
+        with self.full_disk():
+            self.answer()
+            ws._persist_retry_step("default", now=time.time() + ws.PERSIST_NOTIFY_SECONDS + 60)
+        self.assertEqual(len(self.notes), 1)
+        self.assertIn("YAZILAMADI", self.notes[0])
+
+    def test_owner_is_told_at_once_when_the_queue_cannot_be_written_either(self):
+        with self.full_disk(), \
+                mock.patch.object(ws, "_persist_queue", side_effect=OSError(28, "ENOSPC")):
+            _q, out = self.answer()
+        self.assertNotIn("retry", out)
+        self.assertEqual(len(self.notes), 1)
+
+    def test_undelivered_answer_write_failure_is_reported(self):
+        q = sw.add_question("ncs", "ne yapalim?", source="ncs")
+        q = sw.answer_question(q.id, self.TEXT)
+        with self.full_disk():
+            self.assertEqual(ws._preserve_undelivered_answer(q, ws.steward_config(), None, sw.load_projects()), "failed")
+        self.assertIn("dosya yazılamadı", self.notes[-1])
+
+    def test_non_utf8_bytes_are_kept(self):
+        for name in ("TOBEDECIDED.md", "TODO.md"):
+            self.doc(name, b"- \xe7ay\n", "wb")
+        q, out = self.answer()
+        self.assertEqual(out, {"tbd": "written", "todo": "written"})
+        for name in ("TOBEDECIDED.md", "TODO.md"):
+            with open(os.path.join(self.cwd, name), "rb") as f:
+                self.assertTrue(f.read().startswith(b"- \xe7ay\n"), name)
+
+    def test_link_out_of_the_project_is_not_replaced(self):
+        out = os.path.join(self.dir.name, "baska.md")
+        with open(out, "w", encoding="utf-8") as f:
+            f.write("x\n")
+        link = os.path.join(self.cwd, "TOBEDECIDED.md")
+        os.symlink(out, link)
+        _q, res = self.answer()
+        self.assertEqual(res["tbd"], "failed")
+        self.assertTrue(os.path.islink(link))
 
 
 if __name__ == "__main__":
