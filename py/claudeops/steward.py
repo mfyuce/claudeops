@@ -1393,6 +1393,12 @@ def find_answered_duplicate(questions: List["Question"], project: str, text: str
     return best
 
 
+def _is_reworded(old: str, new: str) -> bool:
+    """`new` aynı sorunun küçük bir yeniden yazımı DEĞİL mi: kelimeler az benziyor ya da numara/kod kümesi farklı."""
+    a, b = _words(old), _words(new)
+    return len(a & b) / max(1, len(a | b)) < REASK_MIN_SIMILARITY or _ident_tokens(old) != _ident_tokens(new)
+
+
 OPEN_MERGE_WINDOW_SECONDS = 24 * 3600   # açık benzer soru bu süre içinde sorulmuşsa yeni soru açılmaz
 OPEN_MERGE_MIN_WORDS = 4                # iki metinde de en az bu kadar anlamlı kelime: "x soru 3?"/"x soru 4?" gibi kısa sorular birleşmesin
 
@@ -1553,7 +1559,8 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                     paths: Any = None, detail: str = "") -> Tuple[Question, str]:
     """`add_question` + ne olduğu: "new" (yeni soru), "reasked" (cevaplanmış soru yeniden iletilecek), "same" (aynı metinli
     açık soru zaten var), "merged" (benzer açık soru, sayaç arttı), "promoted" (açık RUTİN soru, bu kez sahibe giden soru
-    olarak yeniden soruldu: `routine` kalktı, sahibe bildirilmeli). Bildirim yalnız "new"/"promoted"da gider."""
+    olarak yeniden soruldu: `routine` kalktı; ya da ERTELENMİŞ soruya yeni içerik geldi: erteleme kalktı; sahibe bildirilmeli).
+    Bildirim yalnız "new"/"promoted"da gider."""
     text = _mask_credentials(str(text).strip())[:_MAX_QUESTION_CHARS]
     if not text:
         raise ValueError("empty question")
@@ -1598,11 +1605,13 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
         if sim is None and not solo:
             sim = find_open_topic(pool, project, text)
             newer = sim is not None
+        woke = False      # ertelenmiş soruya gerçekten yeni içerik geldi: erteleme kalkar, sahibe bir kez bildirilir ("promoted")
         aside = sim is not None and routine and not sim.routine     # beyne giden madde sahibin sorusunu değiştirmez, yalnız sayaç artar
         if sim is not None and newer and not aside:
             # L7: AYNI KONU, farklı anlatım: en yeni sürüm görünsün (oturum ilerledi), eskisi kaybolmasın (yanlış
             # birleştirmede sahip iki içeriği de görür). Cevap yeni soranın oturumuna gitsin. Süpürme sorusunda eski sayı saklanmaz.
             # Seçenek ve detay da yeni metninkidir (boş da olsa): "1" eski metnin seçeneğini cevap yapmasın.
+            woke = sim.deferred_until > _now() and _is_reworded(sim.text, text)
             choices, detail = normalize_options(options), detail[:_MAX_DETAIL_CHARS]
             if not _PAUSED_SWEEP_RE.match(text):
                 old = sim.text
@@ -1627,15 +1636,18 @@ def add_question_ex(project: str, text: str, source: str = "", options: Any = No
                     sim = None      # ek listesi dolu: en eski ek sessizce düşmesin, yeni soru açılır (sonraki ekler ona gider)
                 else:
                     sim.extra_texts = list(sim.extra_texts) + [text]
+                    woke = sim.deferred_until > _now()
                 if source and sim is not None:
                     sim.source = source
         if sim is not None:
             if detail and not sim.detail and not aside:
                 sim.detail = str(detail)[:_MAX_DETAIL_CHARS]
             sim.asked_again += 1
-            promoted = sim.routine and not routine
+            promoted = woke or (sim.routine and not routine)
             if promoted:
                 sim.routine = False
+            if woke:
+                sim.deferred_until = 0.0
             save_questions(everything, paths)
             return sim, ("promoted" if promoted else "merged")
         q = Question(id=_new_id("q"), project=project, text=text, created_at=_now(), source=source,
