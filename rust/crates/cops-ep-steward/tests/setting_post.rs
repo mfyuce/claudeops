@@ -1161,6 +1161,10 @@ fn register_parity() {
             .root(&[("work/yenip/GOAL.md", "eski içerik\n")]),
         reg("kaynaklar", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "goal": "g", "resources": ["@ROOT@/res/a.txt", "@ROOT@/res/b.md", "@ROOT@/res/yok.txt", " ", "@ROOT@/res/dizin"]}"#)
             .root(res),
+        // R2-01: kaynak zaten hedefin kendisi (Python `SameFileError` -> `listed`), içeriği silinmez
+        reg("kaynak zaten kaynaklar altında", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/work/yenip/kaynaklar/a.txt", "@ROOT@/res/b.md"]}"#)
+            .root(res)
+            .root(&[("work/yenip/kaynaklar/a.txt", "korunacak içerik")]),
         reg("kaynaklar yazı", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": "@ROOT@/res/a.txt, @ROOT@/res/b.md\n@ROOT@/res/yok"}"#)
             .root(res),
         reg("kaynaklar engelli", "", r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/.env", "@ROOT@/res/my_token.txt", "@ROOT@/res/id_rsa", "@ROOT@/res/cert.PEM", "@ROOT@/res/api-key.txt", "@ROOT@/res/a.txt"]}"#)
@@ -1269,6 +1273,45 @@ fn register_parity() {
         reg("uzak ad geçersiz", "", r#"{"name": "Rem", "host": "yuhem"}"#),
     ];
     run_all(v);
+}
+
+/// R2-01: hedefi gösteren sembolik ve sabit bağ da aynı dosyadır; içerik kesilmez, ad `copied`e girmez.
+#[test]
+fn register_does_not_truncate_linked_resource() {
+    shared_home();
+    let sc = reg(
+        "bağlı kaynak",
+        "",
+        r#"{"name": "yenip", "cwd": "@ROOT@/work/yenip", "resources": ["@ROOT@/res/sym.txt", "@ROOT@/res/hard.txt"]}"#,
+    )
+    .root(&[
+        ("work/yenip/kaynaklar/sym.txt", "korunacak"),
+        ("work/yenip/kaynaklar/hard.txt", "korunacak"),
+        ("res/baska.txt", "x"),
+    ]);
+    let e = fresh(Backend::Files, &sc);
+    let (res, dst) = (e.root.join("res"), e.root.join("work/yenip/kaynaklar"));
+    std::os::unix::fs::symlink(dst.join("sym.txt"), res.join("sym.txt")).unwrap();
+    std::fs::hard_link(dst.join("hard.txt"), res.join("hard.txt")).unwrap();
+    let body = sc.body.replace("@ROOT@", &e.root.to_string_lossy());
+    let (r, _) = rust_set(
+        &e,
+        Backend::Files,
+        sc.path,
+        sc.query,
+        &Json::parse(&body).unwrap(),
+        &Json::parse("{}").unwrap(),
+    );
+    let r = r.expect("Rust cevaplamalı");
+    assert_eq!(r.get("ok"), Some(&Json::Bool(true)), "{r:?}");
+    assert_eq!(r.get("copied"), Some(&Json::Array(vec![])), "{r:?}");
+    for n in ["sym.txt", "hard.txt"] {
+        assert_eq!(
+            std::fs::read_to_string(dst.join(n)).unwrap(),
+            "korunacak",
+            "{n}"
+        );
+    }
 }
 
 impl Sc {
