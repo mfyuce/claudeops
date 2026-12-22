@@ -84,5 +84,14 @@ class DedupKeyTests(unittest.TestCase):
         self.assertNotEqual(ka, kb)
 
 
+class TermInputLimitTests(unittest.TestCase):
+    def test_oversized_text_refused_before_any_tmux_call(self):
+        from claudeops.commands import web
+        with mock.patch.object(web, "_term_resolve", side_effect=AssertionError("cozumlenmemeli")):
+            r = web._term_input("x", "a" * (web.MAX_TERM_INPUT_CHARS + 1))
+        self.assertFalse(r["ok"])
+        self.assertEqual(r["code"], "too_long")
+
+
 if __name__ == "__main__":
     unittest.main()
