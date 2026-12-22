@@ -1,6 +1,6 @@
 //! C8d dilim 10: asgari GERÇEK tick döngüsü iskeleti. Python `tick_once`in yalnız okuma + planlama + uygulama çekirdeği: gölge tick
 //! ([`shadow_tick_with`]) -> devir sonrası ilk tick `observe` ([`take_first_tick_observe`]) -> eylemleri [`apply`] ile uygula.
-//! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken ve kip `act` ise yapılır.
+//! KAPALI: uygulama yalnız çağıran `apply_on` ve bir [`Effects`] verirse, kimlikte bayrak `rust` + kilit tutuluyken yapılır (`observe`da yalnız kayıt eylemleri).
 //! Python'un tick ön adımlarından `_maintain_owned`, `_sync_tbd_questions`, `_check_outcomes` dilim 12'de `tickprep`te (`_replay_journal`
 //! hemen ardından burada, `tickside::replay_journal`); `_maintain_manual_*` `tickprep.rs`te (dilim 12), iş yoklaması `jobpoll.rs`te; ayrı hızlı iş iş parçacığı (`jobs_fast_step`), `card_tick`/`cards_round` kütüphanesi `cardjob.rs`te (dilim 43, G2; bu döngüye BAĞLI DEĞİL); `persist_retry_step` (`persist.rs`, dilim 41, G3) her tick'in başında bir kez; `passive_scan`/`shutdown_tick` kütüphanesi `tickside.rs`te (dilim 40, bu döngüye BAĞLI DEĞİL); tmux/başlatma/uzak yöntemleri `realfx::UNBOUND` olduğundan güvenli tarafa düşer.
 use crate::apply::{apply, ApplyCfg, Effects};
@@ -172,7 +172,9 @@ pub fn live_tick(
         );
         return (row, mk("observe", true, vec![]));
     }
-    let (true, Some(fx), "act") = (apply_on, fx, row.mode.as_str()) else {
+    // `observe`da (ayar ya da PANIC) da koşar: oturuma dokunan türler `observe_filter`da kuruya ayrıldı, kalan yalnız kayıttır
+    // (soru/fikir/faz); oturumun son metni değişince kaybolurlardı (R1-05)
+    let (true, Some(fx)) = (apply_on, fx) else {
         return (row, mk("shadow", false, vec![]));
     };
     let actions: Vec<Action> = serde_json::from_str(&row.actions).unwrap_or_default();
@@ -250,7 +252,8 @@ pub fn live_tick(
             let mut k = crate::jobpoll::process_kicks()
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            crate::jobpoll::kick_delivery(&store, sid, &c.mode, c.enabled, &mut k, now)
+            // tick'in kipi (PANIC = observe), ayardaki değil
+            crate::jobpoll::kick_delivery(&store, sid, &row.mode, c.enabled, &mut k, now)
         });
     let results: Vec<Value> = fin
         .applied

@@ -291,3 +291,64 @@ fn refused_tick_is_logged_once_and_notified_once() {
     let log = std::fs::read_to_string(d.join("steward/log.jsonl")).unwrap();
     assert_eq!(log.matches("engine_tick_refused").count(), 1, "{log}");
 }
+
+/// Tek çalışan oturum, son cevabı verilen metin.
+struct OneSession(String);
+impl Sources for OneSession {
+    fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
+        Ok(vec![
+            json!({"name": "alfa", "running": true, "cwd": "/yok", "cli": "claude", "tmux": true,
+                       "busy": false, "history_size": 10})
+            .as_object()
+            .cloned()
+            .unwrap(),
+        ])
+    }
+    fn local_facts(
+        &mut self,
+        _r: &[Doc],
+    ) -> indexmap::IndexMap<String, cops_steward_engine::views::LocalFacts> {
+        let f = cops_steward_engine::views::LocalFacts {
+            last_assistant: self.0.clone(),
+            last_activity: 1700000090.0,
+            started_at: 1700000000.0,
+            ..Default::default()
+        };
+        [("alfa".to_string(), f)].into_iter().collect()
+    }
+}
+
+/// R1-05: PANIC açıkken oturuma dokunulmaz ama oturumun sorusu yine kaydedilir.
+#[test]
+fn panic_still_records_questions() {
+    let tmp = tempfile::tempdir().unwrap();
+    let d = tmp.path();
+    let (reader, db, owner) = owned_setup(d);
+    write(
+        &d.join("steward/state.json"),
+        &json!({"owned": {"alfa": "alfa"}}),
+    );
+    std::fs::write(d.join("steward/PANIC"), "x").unwrap();
+    let now = 1700000120.0;
+    let mut fx = gated_fx(d, &reader, d, now).with_notifier(Box::new(|_| true));
+    let mut src = OneSession("Bitti.\n\nSTEWARD-ASK: Hangi renk olsun, mavi mi yeşil mi?".into());
+    let (row, r) = live_tick(
+        &reader,
+        &db,
+        &mut src,
+        &owner,
+        "default",
+        now,
+        None,
+        true,
+        Some(&mut fx),
+    );
+    assert_eq!(row.mode, "observe");
+    assert_eq!(r.state, "applied", "{row:?}");
+    let qs = reader.questions("default").unwrap();
+    assert!(qs.iter().any(|q| q.text.contains("Hangi renk")), "{qs:?}");
+    let touch = cops_steward_core::consts_gen::OBSERVE_SKIPPED;
+    for x in &r.results {
+        assert!(!touch.contains(&x["kind"].as_str().unwrap()), "{x}");
+    }
+}

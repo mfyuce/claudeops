@@ -169,7 +169,12 @@ fn effects_for(
     status_file: &std::path::Path,
 ) -> Option<RealEffects> {
     let settings = reader.settings().ok()?;
-    let cfg = reader.config(&settings, sid).ok()?;
+    let mut cfg = reader.config(&settings, sid).ok()?;
+    if reader.panic_active() && cfg.mode != "observe" {
+        // py `_tick_once_inner`: ACİL DURDURMA uygulayıcıların gördüğü ayarı da değiştirir (ör. iş hızlı yolu gönderim yapmaz)
+        cfg.mode = "observe".into();
+        cfg.drain = true;
+    }
     let projects = reader.projects(sid).ok()?;
     let cwds: std::collections::HashMap<String, String> = reader
         .instance_index()
