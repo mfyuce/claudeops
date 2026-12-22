@@ -405,6 +405,13 @@ class SmallFixesTest(_Tmp):
         sw.answer_question(q.id, "Beklemeden başla, tam ızgara")
         self.assertEqual(sw.add_question_ex("p", "#7: `run.py` bitti, eski kopyaları silebilir miyim?")[1], "new")
 
+    def test_tbd_number_is_a_topic_token(self):
+        self.assertEqual(sw.topic_tokens("TBD#331 ve #12 için; xTBD#9, a#7, T5 kararı"), {"#331", "#12", "t5"})
+        q = sw.add_question("p", "TBD#331 için `plan.md` hazır, uygulansın mı?")
+        q2, how = sw.add_question_ex("p", "`plan.md` bekliyor (TBD#331); hangi seçenekle ilerleyeyim?")
+        self.assertEqual((q2.id, how), (q.id, "merged"))
+        self.assertEqual(sw.add_question_ex("p", "`plan.md` bekliyor (TBD#332); hangisini seçeyim acaba?")[1], "new")
+
 
 if __name__ == "__main__":
     unittest.main()
