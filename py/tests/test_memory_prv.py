@@ -486,6 +486,75 @@ class UntrackPush(Env):
         self.assertEqual(git("ls-files", "memory", cwd=self.cwd).strip(), "memory/a.md")
 
 
+class RemoteAhead(Env):
+    """R4-5: başka makine aynı -prv'ye ittiyse yalnız memory/ değişikliği birleştirilir; force/ezme yok."""
+
+    def go(self, cwd):
+        ents, failed = mb.run_prv(self.proj_root, True, [], self.roster(cwd), self.marks(cwd))
+        return ents[0].get("result", ""), failed
+
+    def tip(self, kind, name):
+        return git("--git-dir", os.path.join(self.remotes, kind, name + "-prv.git"), "rev-parse", "main").strip()
+
+    def head(self, name):
+        return git("--git-dir", mb.gitdir_of(name), "rev-parse", "HEAD").strip()
+
+    def memfile(self, cwd, f, text):
+        with open(os.path.join(self.proj_root, cwd.replace("/", "-"), "memory", f), "w") as fh:
+            fh.write(text)
+
+    def other_clone_commit(self, name, rel, text):
+        """Başka makine: aynı -prv'ye iki uzakta da aynı commit'i iter."""
+        d = tempfile.mkdtemp(dir=self.t)
+        git("clone", "-q", os.path.join(self.remotes, "github", name + "-prv.git"), d)
+        os.makedirs(os.path.dirname(os.path.join(d, rel)), exist_ok=True)
+        with open(os.path.join(d, rel), "w") as fh:
+            fh.write(text)
+        git("add", rel, cwd=d)
+        git("-c", "user.name=o", "-c", "user.email=o@o", "commit", "-qm", "other", cwd=d)
+        git("push", "-q", "origin", "HEAD:main", cwd=d)
+        git("push", "-q", os.path.join(self.remotes, "gitlab", name + "-prv.git"), "HEAD:main", cwd=d)
+        return git("rev-parse", "HEAD", cwd=d).strip()
+
+    def test_remote_ahead_in_memory_is_merged(self):
+        cwd, _ = self.project("alpha")
+        self.go(cwd)
+        other = self.other_clone_commit("alpha", "memory/z.md", "baska makine")
+        self.memfile(cwd, "b.md", "fact b")
+        res, failed = self.go(cwd)
+        self.assertEqual(failed, 0, res)
+        for kind in ("github", "gitlab"):
+            self.assertEqual(self.tip(kind, "alpha"), self.head("alpha"))
+        git("--git-dir", mb.gitdir_of("alpha"), "merge-base", "--is-ancestor", other, "HEAD")
+        self.assertTrue(os.path.isfile(os.path.join(cwd, "memory", "z.md")))
+        self.assertTrue(os.path.isfile(os.path.join(cwd, "memory", "b.md")))
+
+    def test_remote_ahead_outside_memory_is_left_to_owner(self):
+        cwd, _ = self.project("alpha")
+        self.go(cwd)
+        other = self.other_clone_commit("alpha", "TODO.md", "uzak not")
+        with open(os.path.join(cwd, "TODO.md"), "w") as fh:
+            fh.write("canli not")
+        self.memfile(cwd, "b.md", "fact b")
+        res, failed = self.go(cwd)
+        self.assertEqual(failed, 1)
+        self.assertIn("memory/ dışında", res)
+        self.assertEqual(self.tip("github", "alpha"), other)                    # uzak ezilmedi
+        self.assertEqual(open(os.path.join(cwd, "TODO.md")).read(), "canli not")
+
+    def test_conflicting_remote_aborts_cleanly(self):
+        cwd, _ = self.project("alpha")
+        self.go(cwd)
+        other = self.other_clone_commit("alpha", "memory/a.md", "uzak surum")
+        self.memfile(cwd, "a.md", "yerel surum")
+        res, failed = self.go(cwd)
+        self.assertEqual(failed, 1)
+        self.assertIn("elle birleştir", res)
+        self.assertEqual(self.tip("github", "alpha"), other)
+        self.assertEqual(open(os.path.join(cwd, "memory", "a.md")).read(), "yerel surum")
+        self.assertFalse(os.path.exists(os.path.join(mb.gitdir_of("alpha"), "MERGE_HEAD")))
+
+
 class Cli(Env):
     def test_default_is_prv_dry_run(self):
         cwd, _ = self.project("alpha")

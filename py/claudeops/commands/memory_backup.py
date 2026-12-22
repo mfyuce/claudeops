@@ -517,6 +517,33 @@ def _prv_behind(gitdir: str, repo: str, remotes, head: str) -> List[str]:
     return out
 
 
+def _merge_prv_remote(gd: str, rn: str, repo: str) -> str:
+    """Uzak main ileride/ayrıksa HEAD'e birleştirir (rebase/force YOK). "" = push edilebilir, dolu = neden elle gerekiyor.
+    -prv deposu TODO.md gibi canlı notları da tutar: uzaktaki değişiklik `memory/` dışına taşıyorsa çalışma ağacına dokunulmaz."""
+    rc, _ = _g(gd, "fetch", "-q", rn, "main", cwd=repo, timeout=120)
+    if rc != 0:                     # uzak dal yok/erişilemiyor: push kendi başına sonucu söyler
+        return ""
+    rc, out = _g(gd, "rev-parse", "-q", "--verify", "FETCH_HEAD", cwd=repo)
+    tip = out.strip()
+    if rc != 0 or not tip:
+        return ""
+    rc, _ = _g(gd, "merge-base", "--is-ancestor", tip, "HEAD", cwd=repo)
+    if rc != 1:
+        return ""
+    rc, base = _g(gd, "merge-base", "HEAD", tip, cwd=repo)
+    if rc != 0 or not base.strip():
+        return "uzak ileride, elle birleştir (ortak geçmiş yok)"
+    rc, names = _g(gd, "diff", "--name-only", "--no-renames", "-z", base.strip(), tip, cwd=repo)
+    if rc != 0 or any(n and not n.startswith("memory/") for n in names.split("\0")):
+        return "uzak ileride, elle birleştir (memory/ dışında değişiklik var)"
+    rc, _ = _g(gd, "merge", "-q", "--no-edit", tip, cwd=repo)
+    if rc != 0:
+        if _g(gd, "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=repo)[0] == 0:
+            _g(gd, "merge", "--abort", cwd=repo)
+        return "uzak ileride, elle birleştir (merge yapılamadı)"
+    return ""
+
+
 UNTRACK_MSG = "chore: Claude hafızası artık -prv reposunda (git rm --cached; geçmiş kalır)"
 
 
@@ -802,12 +829,21 @@ def _apply_prv_repo(ent: Dict[str, Any], msgs: List[str]) -> str:
     behind = list(ent["targets"]) if paths else _prv_behind(gd, repo, ent["targets"], head)
     if not behind:
         return "değişiklik yok" + ("; " + "; ".join(msgs) if msgs else "")
-    bad = []
-    for rn in behind:
+    if _g(gd, "rev-parse", "-q", "--verify", "MERGE_HEAD", cwd=repo)[0] == 0:
+        return "HATA: -prv deposunda yarım kalmış birleştirme var (sahibe bildir)"
+    bad, pushable = [], []
+    for rn in behind:               # önce hepsi birleştirilir, sonra aynı HEAD hepsine gider
         block = _push_block(lambda *a: _g(gd, *a, cwd=repo), rn)      # yeni ya da var olan -prv: her itmeden önce
         if block:
             bad.append(f"{rn}: itilmedi, {block} (sahibe bildir)")
             continue
+        why = _merge_prv_remote(gd, rn, repo)
+        if why:
+            bad.append(f"{rn}: {why}")
+        else:
+            pushable.append(rn)
+    head = _g(gd, "rev-parse", "HEAD", cwd=repo)[1].strip()
+    for rn in pushable:
         rc, _ = _g(gd, "push", rn, "HEAD:refs/heads/main", cwd=repo, timeout=180)
         if rc != 0:
             bad.append(f"{rn}: push")
