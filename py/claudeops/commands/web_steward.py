@@ -1691,7 +1691,7 @@ def _transient_host_error(res: Dict[str, Any]) -> bool:
 def _dialog_refusal(s: Any, sid: str) -> Optional[Dict[str, Any]]:
     """Motorun YEREL oturuma yazacağı her metinden önce: tuşlar açık bir diyaloğa gidecekse (devir kapısıyla aynı ölçüt)
     `question_open` sonucu, değilse None. Teslim denemesi sayılmaz; sonraki tick yeniden dener."""
-    blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), s.pid)
+    blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), s.pid, strict=True)
     if not blocked:
         return None
     sw.log_event("send_refused_dialog", paths=sid, name=s.name, reason=blocked)

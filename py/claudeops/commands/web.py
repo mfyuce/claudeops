@@ -2967,7 +2967,8 @@ def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, aut
         if masked is not False:
             diag_log("send_refused_mask", name=s.name, state="masked" if masked else "unknown", via="term_input")
             return dict(_err(lang, "term_mask_blocked", name=name), code="mask_blocked")
-        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), getattr(s, "pid", None))
+        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), getattr(s, "pid", None),
+                                     strict=True)      # okunamıyorsa KAPALI (F9-10)
         if blocked:      # motor metni açık diyaloğa cevap olurdu
             diag_log("send_refused_dialog", name=s.name, reason=blocked, via="term_input")
             return dict(_err(lang, "question_open", name=name), code="question_open")
@@ -3498,7 +3499,7 @@ def _handover(name: str, lang: str = "tr", exact: bool = False, extra: str = "")
     message = HANDOVER_MSG_DEFAULT_EN if lang == "en" else HANDOVER_MSG_DEFAULT
     if extra:      # değnekçi: oturumun açık soruları (`steward.handover_questions_note`)
         message = message + "\n\n" + extra
-    blocked = open_dialog_reason(procs[0].cli, procs[0].cwd, procs[0].sid, procs[0].pid)
+    blocked = open_dialog_reason(procs[0].cli, procs[0].cwd, procs[0].sid, procs[0].pid, strict=True)
     if blocked:    # tuşlar diyaloğa yazılırdı (27 Kas)
         diag_log("handover_refused_dialog", name=name, reason=blocked)
         return _err(lang, "question_open", name=name)
