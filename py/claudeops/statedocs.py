@@ -1,8 +1,10 @@
 """Dosya-tabanlı JSON state'ten SQLite deposuna GEÇİŞ adaptörü (K5): `store_backend` = files | dual | db.
 
   files (varsayılan, bugünkü davranış): yalnız dosya. DB'ye dokunulmaz.
-  dual : yaz = DB + dosya; oku = DB, belge DB'de yoksa dosyadan okunur ve DB'ye alınır (tembel içe aktarma).
-  db   : yaz = yalnız DB; oku = DB (yoksa dosyadan tek seferlik içe aktarma). Dosya artık güncellenmez.
+  dual : yaz = DB + dosya; oku = DOSYA (doğruluk kaynağı; DB gölge kopya, fark `drift` diye loglanıp DB dosyaya uydurulur);
+         dosya yoksa DB'den okunur, DB'de yoksa dosyadan alınır (tembel içe aktarma).
+  db   : (yalnız `DB_READY` belgeler) oku = DB (yoksa dosyadan tek seferlik içe aktarma); yaz = DB + dosya AYNASI
+         (mtime/listdir tabanlı kod için; ayna hatası yalnız loglanır). Elle düzenleme okunmaz.
 Kip seçimi: ortam `CLAUDEOPS_STORE_BACKEND`, yoksa settings.json `store_backend` (ham okunur: settings.py de ileride
 bu modülü kullanabilsin diye döngüsel içe aktarma YOK), yoksa `files`. DB hatası (kilit/bozuk) dosya yoluna düşer ve
 diag.log'a yazılır: geçiş hiçbir zaman okumayı/yazmayı kırmasın. Geri dönüş = kipi `files` yapmak.
