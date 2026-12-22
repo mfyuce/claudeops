@@ -253,5 +253,34 @@ class OpenAnswerFormsTest(unittest.TestCase):
             self.assertTrue(sw.is_open_answer(t), t)
 
 
+class TodoChangeWaitsTest(unittest.TestCase):
+    """P5-10: TODO değişimi, o tick'te başlatılamayan projede kaybolmaz."""
+
+    def _tick(self, st, sha, now, **kw):
+        cfg = sw.Config(enabled=True, mode="act", max_starts_per_tick=1)
+        cfg.auto_start = True
+        for k, v in kw.items():
+            setattr(cfg, k, v)
+        projects = {n: sw.Project(name=n, phase="planned", cadence_minutes=1440, last_visit=NOW - 60) for n in ("a", "b")}
+        acts, st = sw.plan_tick([], projects, st, cfg, now, [], [], open_work=lambda _p: 1, todo_sha=lambda n: sha)
+        return [a.name for a in acts if a.kind == "start"], dict(st, last_tick=now)
+
+    def test_second_project_starts_on_the_next_tick(self):
+        _, st = self._tick({}, "s1", NOW)
+        first, st = self._tick(st, "s2", NOW + 30)
+        projects_left = {"a", "b"} - set(first)
+        self.assertEqual((len(first), st["todo_seen"][first[0]]), (1, "s2"))
+        self.assertEqual({n for n, s in st["todo_seen"].items() if s == "s1"}, projects_left)
+        self.assertEqual(st["start_blocked"]["projects"], sorted(projects_left))
+
+    def test_drain_keeps_the_trigger(self):
+        _, st = self._tick({}, "s1", NOW)
+        self.assertEqual(self._tick(st, "s2", NOW + 30, drain=True)[0], [])
+        _, st = self._tick(st, "s2", NOW + 30, drain=True)
+        self.assertEqual(len(self._tick(st, "s2", NOW + 60)[0]), 1)
+        _, st = self._tick(st, "s1", NOW + 60)                       # değişiklik geri alındı: tetik de biter
+        self.assertEqual(self._tick(st, "s1", NOW + 90)[0], [])
+
+
 if __name__ == "__main__":
     unittest.main()

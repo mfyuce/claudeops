@@ -5441,7 +5441,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
     held: List[str] = []
     # TODO'ya duyarlı açılış (17 Kas, sahip): TODO.md içeriği değişince (ilk gözlem sayılmaz) ve açık iş > 0 ise aktif faz cadence'i
     # BEKLEMEDEN açılır; paused projeye AÇMA, sahibe günde en çok 1 soru. Uzak/okunamayan = sha '' = tetik yok.
-    todo_changed: Set[str] = set()
+    todo_changed: Dict[str, str] = {}      # proje -> değişimden önceki sha
     if todo_sha is not None:
         todo_seen: Dict[str, str] = {str(k): str(v) for k, v in dict(st.get("todo_seen") or {}).items()}
         paused_asked: Dict[str, float] = {k: float(v) for k, v in dict(st.get("todo_paused_asked") or {}).items()}
@@ -5480,7 +5480,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
             if ow is None or not (ow(p.name) or 0):
                 continue
             if p.phase in ACTIVE_PHASES:
-                todo_changed.add(p.name)
+                todo_changed[p.name] = str(prev)
             elif p.phase == "done":
                 todo_swept[p.name] = now
                 # TODO'ya (ör. reviewer/Fable bulgusu) açık iş düştü: done proje unutulmasın (17 Kas, marwan); planned'a çek, sonraki tick açar
@@ -5534,6 +5534,9 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         free -= 1
         busy_names.add(p.name)
         last_directive_at[p.name] = now
+    for name, prev_sha in todo_changed.items():      # sınır/drain/kota yüzünden açılamadı: değişim "görüldü" sayılmaz, tetik sonraki tick'e kalır (P5-10)
+        if name not in busy_names and name not in running_projects:
+            todo_seen[name] = prev_sha
     if tbd_asked:
         st["tbd_asked"] = tbd_asked
     else:
