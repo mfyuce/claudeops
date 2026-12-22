@@ -221,6 +221,22 @@ class MergedQuestionTest(_Tmp):
         self.assertEqual(sw.find_question(q.id).options, [])
         self.assertEqual(sw.answer_question(q.id, "1").answer, "1")
 
+    def test_routine_marker_does_not_replace_the_owner_question(self):
+        text = "TBD kararı: `plan.md` ve `run.py` silinsin mi? (a) sil (b) arşivle"
+        q = sw.add_question("p", text, source="p", options=["sil", "arşivle"])
+        q2, how = sw.add_question_ex("p", sw.BLOCKED_TEXT_PREFIX + "`plan.md` ve `run.py` kararını bekliyorum", source="p20261210",
+                                     routine=True, detail="d")
+        self.assertEqual((q2.id, how), (q.id, "merged"))
+        got = sw.find_question(q.id)
+        self.assertEqual((got.text, got.options, got.source, got.detail, got.prev_texts, got.routine, got.asked_again),
+                         (text, ["sil", "arşivle"], "p", "", [], False, 1))
+
+    def test_owner_question_still_replaces_a_routine_item(self):
+        q = sw.add_question("p", self.A, source="p", routine=True)
+        _, how = sw.add_question_ex("p", self.B, source="p")
+        got = sw.find_question(q.id)
+        self.assertEqual((how, got.text, got.routine), ("promoted", self.B, False))
+
 
 if __name__ == "__main__":
     unittest.main()
