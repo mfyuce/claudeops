@@ -23,7 +23,8 @@ pub enum Outcome {
 const THEMES: [&str; 3] = ["system", "light", "dark"];
 /// Python `providers.PROVIDERS` anahtarları (listede olmayan `cli` Python'a: liste büyürse yanlış ret çıkmasın).
 const CLIS: [&str; 6] = ["claude", "agy", "codex", "copilot", "shell", "ucli"];
-/// Yan etkisi Python'da olan ya da Rust'ın yorumlamadığı anahtarlar.
+/// Yan etkisi Python'da olan ya da Rust'ın yorumlamadığı anahtarlar. `ucli_services`: Python kaldırılan hizmetin
+/// `ucli_key_<hizmet>` dosyasını da siler (575dfc37); Rust'a alınırsa o silme de gelmeli.
 const PASS_KEYS: [&str; 7] = [
     "tunnel_protocol",
     "ucli_cost",
