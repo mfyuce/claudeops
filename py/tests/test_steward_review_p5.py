@@ -239,5 +239,19 @@ class SlotPressureTest(unittest.TestCase):
         self.assertEqual(self._stops(max_starts_per_tick=0), [])
 
 
+class OpenAnswerFormsTest(unittest.TestCase):
+    """P5-09: yalnız emir/istek biçimleri projeyi açar; "başlamadan önce sor" ve "ok ama şimdi değil" açmaz."""
+
+    def test_mentions_and_yes_but_hold_do_not_open(self):
+        for t in ("Başlamadan önce bana sor", "başlamayı ertele", "Devamını sonra konuşalım", "Başlangıç maddesini sil, gerisi kalsın",
+                  "ok ama şimdi değil", "evet ama şimdi değil", "evet, paused kalsın", "Evet, bekle", "devam etmeden önce sor", "başlatmayı düşünelim"):
+            self.assertFalse(sw.is_open_answer(t), t)
+
+    def test_requests_still_open(self):
+        for t in ("başla", "Başlat", "başlatılsın", "başlayalım", "başlayabilirsin", "başlar mısın", "Başlayın lütfen", "devam", "devam edelim",
+                  "Evet, bekleyen işleri yap", "evet, önce testler bitsin sonra başla", "ok", "ok, Sonnet ile", "evet; paused projeyi aç", "Start with tests"):
+            self.assertTrue(sw.is_open_answer(t), t)
+
+
 if __name__ == "__main__":
     unittest.main()
