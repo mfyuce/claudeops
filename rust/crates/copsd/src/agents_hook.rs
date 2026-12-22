@@ -6,7 +6,7 @@
 //! Geri dönüş: `front_force_proxy` dosyasına yolları yaz + SIGHUP (ya da etkinleştirme dosyasını sil + yeniden başlat).
 use crate::routes::RouteCtx;
 use cops_auth::authz::{BoxFut, RequestView};
-use cops_ep_agents::real_env::RealAgentsEnv;
+use cops_ep_agents::real_env::{NamesFn, RealAgentsEnv};
 use cops_ep_agents::{dispatch_get, resolve_caller, AgentsEnv, Credentials, Ctx, Reply};
 use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
 use cops_session_svc::SessionSvc;
@@ -28,32 +28,9 @@ pub struct AgentsGetHook {
 
 impl AgentsGetHook {
     pub fn new(svc: Arc<SessionSvc>, token: cops_auth::Token) -> AgentsGetHook {
-        let paths = svc.rt.paths().clone();
-        let probe: Arc<dyn cops_providers::LiveProbe + Send + Sync> = Arc::new(svc.rt.probe());
-        let scan_paths = paths.clone();
-        let sessions: cops_ep_agents::real_env::NamesFn = Box::new(move || {
-            let cfg = cops_providers::real::scan::scan_config(&scan_paths);
-            let scan = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip);
-            if scan.diag.proc_root_error.is_some() {
-                return HashSet::new(); // keşif hatası: boş küme (Python `_running`)
-            }
-            scan.sessions.iter().map(|s| s.name.clone()).collect()
-        });
-        let (m, b) = (svc.clone(), svc);
-        let env = RealAgentsEnv::new(paths, probe, sessions)
-            .with_live_models(move |s| m.rt.models.ucli_live(s).choices())
-            .with_start_block(move |s, service, model| {
-                b.rt.catalog_start_block(s, service, model)
-                    .iter()
-                    .map(|(k, v)| {
-                        (
-                            k.clone(),
-                            cops_state::Json::parse(&v.to_string()).unwrap_or(cops_state::Json::Null),
-                        )
-                    })
-                    .collect()
-            });
-        AgentsGetHook::with_env(env, token)
+        let scan_paths = svc.rt.paths().clone();
+        let sessions = move || scan_names(&scan_paths).unwrap_or_default(); // keşif hatası: boş küme (Python `_running`)
+        AgentsGetHook::with_env(real_env(svc, Box::new(sessions)), token)
     }
 
     pub fn with_env(env: RealAgentsEnv, token: cops_auth::Token) -> AgentsGetHook {
@@ -71,6 +48,36 @@ impl AgentsGetHook {
         let caller = resolve_caller(&creds, self.env.registry());
         dispatch_get(&Ctx { env: &self.env }, &view.path, &view.raw_query, caller)
     }
+}
+
+/// Canlı oturum adları; `Err` = keşif başarısız (reaper bunu "kimse çalışmıyor" SAYMAZ).
+pub(crate) fn scan_names(paths: &cops_providers::Paths) -> Result<HashSet<String>, String> {
+    let cfg = cops_providers::real::scan::scan_config(paths);
+    let scan = cops_procscan::find_sessions(&cfg, cops_procscan::CpuMode::Skip);
+    if let Some(e) = &scan.diag.proc_root_error {
+        return Err(e.to_string());
+    }
+    Ok(scan.sessions.iter().map(|s| s.name.clone()).collect())
+}
+
+/// Okuma uçları ve reaper gölgesi için ortak gerçek ortam.
+pub(crate) fn real_env(svc: Arc<SessionSvc>, sessions: NamesFn) -> RealAgentsEnv {
+    let paths = svc.rt.paths().clone();
+    let probe: Arc<dyn cops_providers::LiveProbe + Send + Sync> = Arc::new(svc.rt.probe());
+    let (m, b) = (svc.clone(), svc);
+    RealAgentsEnv::new(paths, probe, sessions)
+        .with_live_models(move |s| m.rt.models.ucli_live(s).choices())
+        .with_start_block(move |s, service, model| {
+            b.rt.catalog_start_block(s, service, model)
+                .iter()
+                .map(|(k, v)| {
+                    (
+                        k.clone(),
+                        cops_state::Json::parse(&v.to_string()).unwrap_or(cops_state::Json::Null),
+                    )
+                })
+                .collect()
+        })
 }
 
 fn respond(r: Reply) -> RouteResponse {
@@ -163,7 +170,8 @@ mod tests {
             repo_dir: dir.to_string_lossy().into_owned(),
         };
         std::fs::create_dir_all(&paths.claudeops_dir).unwrap();
-        let docs = StateDocs::isolated(StateDir::at(&paths.claudeops_dir), Some(Backend::Files), "");
+        let docs =
+            StateDocs::isolated(StateDir::at(&paths.claudeops_dir), Some(Backend::Files), "");
         let deps = RealDeps {
             docs: Arc::new(StateDocStore::new(Arc::new(docs))),
             projects: Arc::new(HomeProjects::new(&paths.home)),
@@ -201,7 +209,8 @@ mod tests {
         // kimlik yok -> 401; yanlış Bearer -> 401
         assert_eq!(h.serve(&view("/api/agents/models", "", None)).status, 401);
         assert_eq!(
-            h.serve(&view("/api/agents/models", "", Some("Bearer nope"))).status,
+            h.serve(&view("/api/agents/models", "", Some("Bearer nope")))
+                .status,
             401
         );
         // panel token'ı (sorgu) -> insan: models 200

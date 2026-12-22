@@ -22,6 +22,7 @@
 //! ([`cops_proxy::gate::ForwardFilter`]) ve Rust'ın kendisinin cevapladığı uçlar ([`cops_proxy::gate::RouteHook`], ör. enterprise
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
 pub mod agents_hook;
+pub mod agents_reaper;
 pub mod ho_stop;
 pub mod index;
 pub mod periodic_hooks;
@@ -512,6 +513,7 @@ where
     rctx.ws.token_file = tok_path.clone();
     rctx.ws.python = Some((up, ws_front));
     routes::register(&mut table, &rctx);
+    agents_reaper::start(&rctx);
     // B3b-2: poller sahibi Rust ise Python `get_cached` iç uçtan okur (loopback + gizli + uid; dışarıya 404).
     let proxy = match routes::owner_shadow(&rctx) {
         Some(sh) => {
