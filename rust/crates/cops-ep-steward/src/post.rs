@@ -1429,10 +1429,15 @@ impl Cx<'_> {
         }
     }
 
-    /// `review.decide_finding(paths, fid, action, now, by="owner")` sonucu; `None` = Python'a.
-    fn decide_finding(&self, fid: &str, action: &str) -> Option<Json> {
+    /// `review.decide_finding(paths, fid, action, now, by="owner")` sonuçları (`fids` sırasıyla): TEK kilit altında tek okuma ve
+    /// (değişen varsa) tek yazım. `None` = Python'a, hiçbir karar yazılmadı.
+    fn decide_findings(&self, fids: &[String], action: &str) -> Option<Vec<Json>> {
         if !["approve", "reject", "undup"].contains(&action) {
-            return Some(store::error("action must be approve, reject or undup"));
+            let e = store::error("action must be approve, reject or undup");
+            return Some(vec![e; fids.len()]);
+        }
+        if fids.is_empty() {
+            return Some(Vec::new()); // Python da depoya ve kilide dokunmaz
         }
         let path = self.file("findings.json");
         // bozuk depoyu kilit dosyası bile yaratmadan Python'a bırak (kanıt yedeğini o alır)
@@ -1443,8 +1448,20 @@ impl Cx<'_> {
             Some(Json::Object(m)) => m,
             Some(_) => return None, // `_refuse_corrupt`: sözlük olmayan depo Python'da
         };
+        let out: Vec<Json> = fids
+            .iter()
+            .map(|fid| self.decide_in(&mut data, fid, action))
+            .collect();
+        if out.iter().any(|r| r.get("ok").is_some_and(Json::truthy)) {
+            self.save(&path, &Json::Object(data))?;
+        }
+        Some(out)
+    }
+
+    /// Tek bulgunun kararı, bellekteki depoda (yazım ve kilit çağıranda). `ok: true` = `data` değişti.
+    fn decide_in(&self, data: &mut Map, fid: &str, action: &str) -> Json {
         let Some(Json::Object(rec)) = data.get_mut(fid) else {
-            return Some(store::error(&format!("unknown finding: {fid}")));
+            return store::error(&format!("unknown finding: {fid}"));
         };
         let st = rec.get("state").cloned();
         let shown = pycompat::repr(st.as_ref().unwrap_or(&Json::Null));
@@ -1452,7 +1469,7 @@ impl Cx<'_> {
         let in_set = |set: &[&str]| matches!(&st, Some(Json::Str(x)) if set.contains(&x.as_str()));
         let new_state = if action == "undup" {
             if !in_set(&["dup"]) {
-                return Some(store::object([
+                return store::object([
                     ("ok", Json::Bool(false)),
                     (
                         "error",
@@ -1461,7 +1478,7 @@ impl Cx<'_> {
                         )),
                     ),
                     ("state", state_json),
-                ]));
+                ]);
             }
             rec.shift_remove("dup_of");
             "new"
@@ -1472,7 +1489,7 @@ impl Cx<'_> {
                 &["new", "verify_sent", "verified", "refuted", "unclear"]
             };
             if !in_set(allowed) {
-                return Some(store::object([
+                return store::object([
                     ("ok", Json::Bool(false)),
                     (
                         "error",
@@ -1482,7 +1499,7 @@ impl Cx<'_> {
                         )),
                     ),
                     ("state", state_json),
-                ]));
+                ]);
             }
             if in_set(&["verified", "refuted", "unclear"]) {
                 rec.insert("verdict_state".into(), state_json);
@@ -1496,12 +1513,11 @@ impl Cx<'_> {
         rec.insert("state".into(), s(new_state));
         rec.insert("decided_by".into(), s("owner"));
         rec.insert("decided_at".into(), Json::Float(self.clock.now));
-        self.save(&path, &Json::Object(data))?;
-        Some(store::object([
+        store::object([
             ("ok", Json::Bool(true)),
             ("id", s(fid)),
             ("state", s(new_state)),
-        ]))
+        ])
     }
 
     fn review_finding(&self, data: &Map) -> Option<Json> {
@@ -1516,7 +1532,9 @@ impl Cx<'_> {
             return Some(store::error("finding id required"));
         }
         let action = text(data, "action");
-        let r = self.decide_finding(&fid, &action)?;
+        let r = self
+            .decide_findings(std::slice::from_ref(&fid), &action)?
+            .pop()?;
         if r.get("ok").is_some_and(Json::truthy) {
             let state = r.get("state").cloned().unwrap_or(Json::Null);
             self.log(
@@ -1578,12 +1596,13 @@ impl Cx<'_> {
             }
         };
         let (mut done, mut skipped) = (Vec::new(), Vec::new());
-        for fid in targets {
-            let r = self.decide_finding(&fid, &action)?;
+        // tek kilit + tek yazım: yarıda `None` dönüp yazılmış kararları günlüksüz bırakmak mümkün değil
+        let results = self.decide_findings(&targets, &action)?;
+        for (fid, r) in targets.iter().zip(results) {
             if r.get("ok").is_some_and(Json::truthy) {
-                done.push(s(&fid));
+                done.push(s(fid));
             } else {
-                skipped.push(s(&fid));
+                skipped.push(s(fid));
             }
         }
         if !done.is_empty() {
