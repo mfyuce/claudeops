@@ -3533,7 +3533,7 @@ def _brain_notools_recover(cfg: sw.Config, now: Optional[float] = None) -> Optio
         return None
     paths = sw.paths_for(cfg.sid)
     state = sw.load_state(paths)
-    prev = float(state.get("last_tour") or 0.0)
+    prev = float(state.get("last_tour_sent") or 0.0)      # `last_tour` DEĞİL: onu `plan_tick` bu tur gönderilmeden `now` yapar
     nocall, why = sw.brain_notools_verdict(prev, sw.read_brain_mcp(paths), _brain_last_text(cfg) if prev else "",
                                            int(state.get("tour_nocall") or 0), cfg, t)
     last_restart = float(state.get("brain_mcp_restart_at") or 0.0)
@@ -3613,7 +3613,7 @@ def run_tour(items: Optional[List[Dict[str, Any]]] = None, force: bool = False,
         return {"ok": False, "error": "send failed"}
     with sw.steward_lock(paths):
         state = sw.load_state(paths)
-        state["last_tour"] = time.time()
+        state["last_tour"] = state["last_tour_sent"] = time.time()
         if manual:      # zamanlayıcı turu `plan_tick`te sayıldı
             sw.mark_ask_seen(state, enriched, time.time())
         sw.save_state(state, paths)
