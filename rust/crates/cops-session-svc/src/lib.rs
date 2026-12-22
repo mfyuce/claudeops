@@ -22,6 +22,9 @@ pub const START_PATH: &str = "/api/start";
 pub const NEW_CHAT_PATH: &str = "/api/new-chat";
 pub const ADOPT_PATH: &str = "/api/adopt";
 pub const STOP_PATH: &str = "/api/stop";
+pub const RETIRE_PATH: &str = "/api/retire";
+pub const CLOSE_PATH: &str = "/api/close";
+pub const REACTIVATE_PATH: &str = "/api/reactivate";
 
 /// Oturum çekirdeği durumu (eski `session_hook::Inner`ın wake/started DIŞINDAKİ alanları).
 pub struct SessionSvc {
@@ -44,6 +47,19 @@ pub enum Kind {
     NewChat,
     Adopt,
     Stop,
+    /// `/api/retire` (`_retire`): süreçleri öldür + iki TSV `#`.
+    Retire,
+    /// `/api/close` (`_close_project`): süreçleri öldür + models.tsv `#`.
+    Close,
+    /// `/api/reactivate` (`_reactivate_and_start`): iki TSV `#` kalkar, sonra `_start`.
+    Reactivate,
+}
+
+impl Kind {
+    /// Yaşam döngüsü kolu (retire/close/reactivate): `front_session_lifecycle` anahtarıyla açılır.
+    pub fn is_lifecycle(self) -> bool {
+        matches!(self, Kind::Retire | Kind::Close | Kind::Reactivate)
+    }
 }
 
 impl Kind {
@@ -53,6 +69,9 @@ impl Kind {
             NEW_CHAT_PATH => Kind::NewChat,
             ADOPT_PATH => Kind::Adopt,
             STOP_PATH => Kind::Stop,
+            RETIRE_PATH => Kind::Retire,
+            CLOSE_PATH => Kind::Close,
+            REACTIVATE_PATH => Kind::Reactivate,
             _ => return None,
         })
     }
@@ -207,6 +226,14 @@ impl Spawner for RtSpawner<'_> {
     }
 }
 
+/// Close/retire planlayıcı gövdesi (`name` + `lang`).
+fn lifecycle_body(name: &str, lang: &str) -> Json {
+    let mut m = cops_state::Map::new();
+    m.insert("name".into(), Json::from(name));
+    m.insert("lang".into(), Json::from(lang));
+    Json::Object(m)
+}
+
 /// `HANDOVER_MSG_DEFAULT` / `_EN` (`cops-ep-status` sabiti; parite testi Python sabitlerine karşı denetler).
 fn handover_message(lang: &str) -> String {
     let both = cops_ep_status::handover_msg().to_compact();
@@ -238,7 +265,14 @@ impl SessionSvc {
             Kind::NewChat if stripped(body, "base").is_empty() => {
                 return Some((400, err(lang, "base_required", &[])))
             }
-            Kind::Start | Kind::Adopt | Kind::Stop if stripped(body, "name").is_empty() => {
+            Kind::Start
+            | Kind::Adopt
+            | Kind::Stop
+            | Kind::Retire
+            | Kind::Close
+            | Kind::Reactivate
+                if stripped(body, "name").is_empty() =>
+            {
                 return Some((400, err(lang, "name_required", &[])))
             }
             _ => {}
@@ -246,7 +280,11 @@ impl SessionSvc {
         if kind == Kind::Stop && !is_true(body, "force") && !is_true(body, "exact") {
             return None; // `human_stop_with_ho` (değnekçi devir kuralı) Python'da
         }
-        if kind != Kind::Stop && has_cli_opts(body) {
+        if !matches!(
+            kind,
+            Kind::Stop | Kind::Retire | Kind::Close | Kind::Reactivate
+        ) && has_cli_opts(body)
+        {
             return None; // `validate_cli_opts` Rust'ta yok
         }
 
@@ -323,8 +361,7 @@ impl SessionSvc {
         let tmux_for_pid = self.tmux.clone();
         let tmux_backed = move |pid: u32| tmux_for_pid.is_tmux_backed(pid);
         let has_conversation = |cli: &str| Cli::parse(cli).has_conversation();
-        let compact_command =
-            |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
+        let compact_command = |cli: &str| Cli::parse(cli).compact_command().map(str::to_string);
         let open_dialog = |p: &cops_ep_session::Proc| {
             cops_procscan::owner_dialog::open_dialog_reason(
                 &scan_for_dialog,
@@ -439,6 +476,64 @@ impl SessionSvc {
                 } else {
                     cops_ep_session::apply_adopt(host, lang, &plan, &old).reply
                 }
+            }
+            Kind::Retire | Kind::Close => {
+                let name = stripped(body, "name");
+                let retire = kind == Kind::Retire;
+                let b = lifecycle_body(&name, lang);
+                let (plan, commit) = if retire {
+                    cops_ep_session::plan_retire_deferred(ctx, &b)
+                } else {
+                    cops_ep_session::plan_close_deferred(ctx, &b)
+                };
+                let related = std::iter::once(name.as_str())
+                    .chain(plan.calls.iter().filter_map(|c| match c {
+                        Call::Kill { name, .. } => Some(name.as_str()),
+                        _ => None,
+                    }))
+                    .any(|n| agent_related(&self.state_dir, n));
+                if related {
+                    return None; // `web_agents.parent_closed` iş yapar: Python'a bırak
+                }
+                if let Err(reply) = cops_ep_session::apply_lifecycle_kills(host, lang, &plan, &name)
+                {
+                    return Some(reply);
+                }
+                if commit {
+                    if let Err(reply) = cops_ep_session::commit_lifecycle(ctx, &name, retire) {
+                        return Some(reply);
+                    }
+                }
+                plan.reply
+            }
+            Kind::Reactivate => {
+                let name = stripped(body, "name");
+                // ucli `_start`ı Python'da: kayıt DEĞİŞMEDEN bırak (yoksa Python `already_active` döner)
+                let ucli = cops_state::roster::Roster::new(&self.docs)
+                    .fleet_status()
+                    .ok()
+                    .and_then(|f| f.get(name.as_str()).map(|i| i.cli == "ucli"))
+                    .unwrap_or(false);
+                if ucli {
+                    return None;
+                }
+                let rctx = cops_ep_registry::Ctx {
+                    docs: &self.docs,
+                    lang,
+                    running: &[],
+                    default_model: &|_| String::new(),
+                    has_history: &|_, _| false,
+                };
+                if let Some(r) = cops_ep_registry::reactivate_toggle(&rctx, &name) {
+                    return Some(r.body);
+                }
+                let b = pick(body, &[("lang", "lang")]);
+                let mut b = b;
+                if let Json::Object(m) = &mut b {
+                    m.insert("name".into(), Json::from(name));
+                }
+                // `_start(name, lang=lang)`: model/izin/effort/cli/fresh BOŞ (kayıttan gelir)
+                cops_ep_session::start_session(ctx, host, lang, &b)?
             }
             Kind::Stop => {
                 let name = stripped(body, "name");

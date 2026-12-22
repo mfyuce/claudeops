@@ -306,6 +306,53 @@ pub fn apply_stop(h: &dyn Host, lang: &str, plan: &Plan, name: &str, exact: bool
     }
 }
 
+/// `_retire`/`_close_project`/`_stop_instance` süreç kolu: kilit, kilit İÇİ yeniden çözüm, `kill`, kilit bırak, (planda `ParentClosed`
+/// varsa) `parent_closed`. `Err(yanıt)` = kilit alınamadı ya da belirsiz ad: HİÇBİR şey öldürülmedi, kayıt yazılmaz.
+/// `apply_stop`tan farkı: `stop_begin/stop_end` tanı kayıtları YOK (Python bu işlevlerde yazmaz), yanıt gövdesi çağıranın.
+pub fn apply_lifecycle_kills(
+    h: &dyn Host,
+    lang: &str,
+    plan: &Plan,
+    name: &str,
+) -> Result<(), Json> {
+    let planned: Vec<&str> = plan
+        .calls
+        .iter()
+        .filter_map(|c| match c {
+            Call::Kill { name, .. } => Some(name.as_str()),
+            _ => None,
+        })
+        .collect();
+    if planned.is_empty() {
+        return Ok(());
+    }
+    let notify = plan
+        .calls
+        .iter()
+        .any(|c| matches!(c, Call::ParentClosed(_)));
+    if let Err(m) = h.lock(LOCK_SECS) {
+        return Err(fail(&m));
+    }
+    let Some(procs) = recheck(h, name, false) else {
+        h.unlock();
+        return Err(crate::err_in(
+            lang,
+            "ambiguous_name",
+            &[("name", name), ("candidates", &planned.join(", "))],
+        ));
+    };
+    for p in &procs {
+        h.kill(p.pid, &p.name);
+    }
+    h.unlock();
+    if notify {
+        for p in &procs {
+            h.parent_closed(&p.name);
+        }
+    }
+    Ok(())
+}
+
 /// new-chat ile `/api/diag/ask` ortak "kilitli yeniden aç" gövdesinin başarısızlık politikası (Python iki işlevde farklı `except` kolları).
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 enum Reopen {

@@ -143,7 +143,6 @@ pub fn submit_pending_with(
     false
 }
 
-
 pub struct RealHost<'a> {
     guard_path: Option<PathBuf>,
     lock: Mutex<Option<GuardLock>>,

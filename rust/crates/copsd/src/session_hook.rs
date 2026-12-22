@@ -32,7 +32,9 @@ use cops_proxy::gate::{BodyError, RouteEvent, RouteHook, RouteRequest, RouteResp
 #[cfg(test)]
 use cops_session_svc::{agent_related, has_cli_opts, local_today, stripped};
 use cops_session_svc::{is_true, Kind, SessionSvc};
-pub use cops_session_svc::{ADOPT_PATH, NEW_CHAT_PATH, START_PATH, STOP_PATH};
+pub use cops_session_svc::{
+    ADOPT_PATH, CLOSE_PATH, NEW_CHAT_PATH, REACTIVATE_PATH, RETIRE_PATH, START_PATH, STOP_PATH,
+};
 use cops_state::{pycompat, Json, StateDir, StateDocs};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
@@ -42,6 +44,9 @@ use std::time::Duration;
 pub const OPEN_ACTIVATION_FILE: &str = "front_session_open";
 /// Durum dizininde bu dosya varsa C5c `/api/stop` (`force`/`exact` kolu) Rust'ta.
 pub const CLOSE_ACTIVATION_FILE: &str = "front_session_close";
+/// Durum dizininde bu dosya varsa `POST /api/retire|close` (süreç kolu dahil) ve `/api/reactivate` Rust'ta (`front_session_lifecycle`).
+/// `reactivate` oturum AÇAR: K14 oturum MCP'si Rust'ta kurulamıyorsa o uç Python'da kalır.
+pub const LIFECYCLE_ACTIVATION_FILE: &str = "front_session_lifecycle";
 /// Durum dizininde bu dosya varsa `POST /api/snapshot/resume` (W99) Rust'ta ([`SnapshotResumeHook`]).
 pub const RESUME_ACTIVATION_FILE: &str = "front_snapshot_resume";
 pub const RESUME_PATH: &str = "/api/snapshot/resume";
@@ -58,6 +63,10 @@ pub struct SessionHook {
     inner: Arc<Inner>,
     open: bool,
     close: bool,
+    /// retire/close ([`LIFECYCLE_ACTIVATION_FILE`]).
+    lifecycle: bool,
+    /// reactivate (lifecycle anahtarı VE oturum açılabiliyor).
+    reactivate: bool,
     /// W99 snapshot resume (kendi etkinleştirme dosyası; açılış ön koşulları [`open_enabled`] ile aynı).
     resume: bool,
     /// W92 snapshot save (kendi etkinleştirme dosyası; oturum AÇMAZ: K14 oturum MCP'si kuralı geçerli değil).
@@ -175,10 +184,12 @@ impl SessionHook {
     pub fn new(ctx: &RouteCtx) -> Option<SessionHook> {
         let open = open_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let close = ctx.state_dir.join(CLOSE_ACTIVATION_FILE).is_file();
+        let lifecycle = ctx.state_dir.join(LIFECYCLE_ACTIVATION_FILE).is_file();
+        let reactivate = lifecycle && ctx.session_open_block.is_none();
         let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let save = ctx.state_dir.join(SAVE_ACTIVATION_FILE).is_file();
         let diag_ask = diag_ask_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
-        if !open && !close && !resume && !save && !diag_ask {
+        if !open && !close && !lifecycle && !resume && !save && !diag_ask {
             return None;
         }
         let refuse = |why: &str| {
@@ -200,6 +211,8 @@ impl SessionHook {
             }),
             open,
             close,
+            lifecycle,
+            reactivate,
             resume,
             save,
             diag_ask,
@@ -236,12 +249,20 @@ impl SessionHook {
         if self.close {
             v.push(STOP_PATH);
         }
+        if self.lifecycle {
+            v.extend([RETIRE_PATH, CLOSE_PATH]);
+        }
+        if self.reactivate {
+            v.push(REACTIVATE_PATH);
+        }
         v
     }
 
     fn serves(&self, k: Kind) -> bool {
         match k {
             Kind::Stop => self.close,
+            Kind::Retire | Kind::Close => self.lifecycle,
+            Kind::Reactivate => self.reactivate,
             _ => self.open,
         }
     }
@@ -343,7 +364,9 @@ impl RouteHook for SessionHook {
     fn event_for(&self, view: &RequestView, _resp: &RouteResponse) -> Option<RouteEvent> {
         let ev = match view.path.as_str() {
             NEW_CHAT_PATH => "created",
-            STOP_PATH => "closed",
+            STOP_PATH | CLOSE_PATH => "closed",
+            RETIRE_PATH => "retired",
+            REACTIVATE_PATH => "reactivated",
             ADOPT_PATH => "adopted",
             _ => return None,
         };

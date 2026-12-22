@@ -21,17 +21,17 @@
 //! kimlik/yetki kancası ([`cops_proxy::gate::LocalAuth`]), [`run_with_hooks`] ile ek olarak vekillenen istek ön süzgeci
 //! ([`cops_proxy::gate::ForwardFilter`]) ve Rust'ın kendisinin cevapladığı uçlar ([`cops_proxy::gate::RouteHook`], ör. enterprise
 //! `/api/auth/*`) takabilir; kanca yoksa davranış `copsd` ile aynıdır.
+pub mod brain_route;
 pub mod ho_stop;
 pub mod index;
 pub mod periodic_hooks;
 pub mod periodic_usage;
 pub mod registry_hook;
 pub mod review;
-pub mod brain_route;
-pub mod up_route;
 pub mod routes;
 pub mod session_hook;
 pub mod state;
+pub mod up_route;
 
 use std::future::Future;
 use std::net::SocketAddr;

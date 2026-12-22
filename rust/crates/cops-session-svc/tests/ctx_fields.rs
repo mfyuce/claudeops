@@ -37,7 +37,15 @@ fn handover_fields_are_real() {
         assert!((ctx.has_conversation)("claude"));
         assert!(!(ctx.has_conversation)("shell"));
         assert_eq!((ctx.compact_command)("claude").as_deref(), Some("/compact"));
-        let ghost = cops_ep_session::Proc { name: "x".into(), base: "x".into(), pid: 4_000_000, cwd: "/w".into(), cli: "claude".into(), sid: String::new(), model: String::new() };
+        let ghost = cops_ep_session::Proc {
+            name: "x".into(),
+            base: "x".into(),
+            pid: 4_000_000,
+            cwd: "/w".into(),
+            cli: "claude".into(),
+            sid: String::new(),
+            model: String::new(),
+        };
         assert_eq!((ctx.open_dialog)(&ghost), ""); // süreç yok: diyalog yok
         assert!(!(ctx.has_jsonl)("/w", "yok"));
         let tr = (ctx.handover_message)("tr");
