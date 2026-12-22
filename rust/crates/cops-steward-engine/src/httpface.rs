@@ -8,6 +8,8 @@
 use crate::engine::flag_of;
 use crate::reader::Reader;
 use crate::shadowdb::ShadowDb;
+use cops_ep_steward::Endpoint;
+use cops_state::{StateDir, StateDocs};
 use serde_json::{json, Value};
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{IpAddr, TcpListener, TcpStream};
@@ -124,6 +126,30 @@ pub fn route(ctx: &Ctx, method: &str, target: &str, secret_hdr: Option<&str>) ->
     }
 }
 
+/// Ham yanıt: (durum, başlıklar, gövde).
+type Raw = (u16, Vec<(String, String)>, Vec<u8>);
+
+/// `cops-ep-steward` salt okuma uçları (copsd'nin Python motorlu kimliklerde kullandığı AYNI işlevler, aynı baytlar).
+/// `None` = bu istek onların değil ya da yetkisiz ([`route`] karar verir); okuyucu "Python'a" derse de `None` (404 + işaret).
+pub fn read_endpoint(
+    ctx: &Ctx,
+    method: &str,
+    target: &str,
+    secret_hdr: Option<&str>,
+) -> Option<Raw> {
+    if method != "GET"
+        || ctx.secret.is_empty()
+        || !secret_hdr.is_some_and(|h| ct_eq(h, &ctx.secret))
+    {
+        return None;
+    }
+    let (path, q) = target.split_once('?').unwrap_or((target, ""));
+    let endpoint = Endpoint::ALL.into_iter().find(|e| e.path() == path)?;
+    let docs = StateDocs::new(StateDir::at(&ctx.state_dir)).into_read_only();
+    let r = cops_ep_state::json_response(&endpoint.answer(&docs, q)?);
+    Some((r.status, r.headers, r.body))
+}
+
 fn reason(code: u16) -> &'static str {
     match code {
         200 => "OK",
@@ -180,23 +206,36 @@ pub fn handle(ctx: &Ctx, mut s: TcpStream) {
             &mut std::io::sink(),
         );
     }
-    let (code, body) = if method.is_empty() || target.is_empty() {
-        (400, json!({"ok": false, "error": "bad request"}))
-    } else {
-        route(ctx, &method, &target, secret.as_deref())
-    };
-    let text = body.to_string();
-    let pass = if code == 404 && target.starts_with(STEWARD_PREFIX) {
-        format!("{PASS_HEADER}: pass\r\n")
-    } else {
-        String::new()
-    };
-    let _ = write!(
-        s,
-        "HTTP/1.1 {code} {}\r\nContent-Type: application/json\r\nContent-Length: {}\r\nCache-Control: no-store\r\n{pass}Connection: close\r\n\r\n{text}",
-        reason(code),
-        text.len()
-    );
+    let (code, headers, body) = read_endpoint(ctx, &method, &target, secret.as_deref())
+        .unwrap_or_else(|| {
+            let (code, v) = if method.is_empty() || target.is_empty() {
+                (400, json!({"ok": false, "error": "bad request"}))
+            } else {
+                route(ctx, &method, &target, secret.as_deref())
+            };
+            let mut headers = vec![
+                ("Content-Type".to_string(), "application/json".to_string()),
+                ("Cache-Control".to_string(), "no-store".to_string()),
+            ];
+            if code == 404 && target.starts_with(STEWARD_PREFIX) {
+                headers.push((PASS_HEADER.to_string(), "pass".to_string()));
+            }
+            (code, headers, v.to_string().into_bytes())
+        });
+    let mut head = format!("HTTP/1.1 {code} {}\r\n", reason(code));
+    for (k, v) in headers
+        .iter()
+        .filter(|(k, _)| !k.eq_ignore_ascii_case("content-length"))
+    {
+        head.push_str(&format!("{k}: {v}\r\n"));
+    }
+    head.push_str(&format!(
+        "Content-Length: {}\r\nConnection: close\r\n\r\n",
+        body.len()
+    ));
+    let _ = s
+        .write_all(head.as_bytes())
+        .and_then(|()| s.write_all(&body));
 }
 
 /// Yalnız loopback adresine bağlanır (`0.0.0.0`/harici ARAYÜZ reddedilir).

@@ -13,6 +13,7 @@ cops-session-svc = { path = "../cops-session-svc" }
 cops-ep-session = { path = "../cops-ep-session" }
 cops-ep-status = { path = "../cops-ep-status" }
 cops-ep-steward = { path = "../cops-ep-steward" }
+cops-ep-state = { path = "../cops-ep-state" }
 cops-state = { path = "../cops-state" }
 cops-ep-registry = { path = "../cops-ep-registry" }
 # B3 (docs/rs-stew.md): gerçek `RemoteIo` host vekili (`HostClient`/`Federation`/`Breaker`; loopback bağlantıları `cops_proxy::upstream_guard` üzerinden

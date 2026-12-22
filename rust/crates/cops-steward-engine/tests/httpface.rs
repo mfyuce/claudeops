@@ -106,6 +106,21 @@ fn socket_serves_json_and_rejects_non_loopback() {
     let body: Value = serde_json::from_str(ok.split("\r\n\r\n").nth(1).unwrap()).unwrap();
     assert_eq!(body["ok"], true);
     assert!(get("").starts_with("HTTP/1.1 401"));
+    // cops-ep-steward salt okuma ucu: gizliyle 200, gizlisiz 401
+    let read = |hdr: &str| {
+        let mut s = TcpStream::connect(addr).unwrap();
+        write!(
+            s,
+            "GET /api/steward/questions HTTP/1.1\r\nHost: x\r\n{hdr}\r\n"
+        )
+        .unwrap();
+        let mut out = String::new();
+        s.read_to_string(&mut out).unwrap();
+        out
+    };
+    let q = read("X-Cops-Front-Secret: k\r\n");
+    assert!(q.starts_with("HTTP/1.1 200"), "{q}");
+    assert!(read("").starts_with("HTTP/1.1 401"));
     // sunulmayan yazım: gövde boşaltılır, copsd vekili için "Python'a" işareti
     let mut s = TcpStream::connect(addr).unwrap();
     write!(
