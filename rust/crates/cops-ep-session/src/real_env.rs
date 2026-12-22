@@ -220,6 +220,8 @@ mod tests {
             std::thread::sleep(Duration::from_millis(50));
         }
         if !gone {
+            // yalniz testin kendi baslattigi cocuk
+            #[allow(clippy::disallowed_methods)]
             let _ = window.kill();
         }
         let _ = window.wait();
