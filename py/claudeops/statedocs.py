@@ -238,9 +238,10 @@ def read_json(name: str, path: str, default: Any = None, *, file_truth: bool = T
         from .store import default_store
         st = default_store()
         if mode == "dual" and file_truth:
+            sg0 = _sig(path)                       # imza OKUMADAN ÖNCE: okuma ile imza arasında başka yazar araya girerse eski değer v2 imzasıyla eşitlenmiş sayılmasın
             v = _file_read(path, _MISSING, on_corrupt)
             if v is not _MISSING:
-                sg = _sig(path)
+                sg = sg0
                 if _SYNCED.get(name) != sg:
                     have = st.get_doc(name, _MISSING)
                     if have != v:
@@ -248,7 +249,8 @@ def read_json(name: str, path: str, default: Any = None, *, file_truth: bool = T
                         # "drift" yalnız iki kopya ayrıştığında loglanır (cutover'ın 48 sa temiz-drift ölçütü bunu sayar)
                         _log(f"import {name}: DB'de yoktu, dosyadan alındı" if have is _MISSING else f"drift {name}: DB dosyaya uyduruldu")
                         st.set_doc(name, v)
-                    _SYNCED[name] = sg
+                    if _sig(path) == sg0:          # okurken değişmediyse işaretle; değiştiyse sonraki okuma yeniden karşılaştırır
+                        _SYNCED[name] = sg
                 return v
             v = st.get_doc(name, _MISSING)
             return default if v is _MISSING else v

@@ -49,6 +49,23 @@ class StateDocsTests(unittest.TestCase):
         self.assertEqual(sd.read_json("q", self.path), {"a": 4})
         self.assertEqual(sd.read_json("none", self.path + "x", "dflt"), "dflt")
 
+    def test_dual_reader_does_not_mark_stale_read_as_synced(self):
+        # okuyucu dosyada v1'i okur, ardından yazar v2'yi dosya+DB'ye yazar: imza okumadan SONRA alınsaydı DB v1'de takılırdı
+        self.mode("dual"); sd.write_json("q", self.path, {"v": 1})
+        sd._SYNCED.pop("q", None)
+        real = sd._file_read
+
+        def racing(path, default, on_corrupt=None):
+            v = real(path, default, on_corrupt)
+            sd.write_json("q", path, {"v": 2})                  # araya giren yazar (BAŞKA süreç: bu sürecin _SYNCED'ine dokunmaz)
+            sd._SYNCED.pop("q", None)
+            return v
+        with mock.patch.object(sd, "_file_read", racing):
+            self.assertEqual(sd.read_json("q", self.path), {"v": 1})
+        # bu okuma DB'yi geçici v1'e çekmiş olabilir ama "eşitlendi" İŞARETLENMEDİ: sonraki okuma dosyayı (v2) yeniden karşılaştırıp onarır
+        self.assertEqual(sd.read_json("q", self.path), {"v": 2})
+        self.assertEqual(self.st.get_doc("q"), {"v": 2})
+
     def test_db_mode_reader_mid_write_sees_db_no_drift(self):
         # dual'deki yarış: DB yazıldı, dosya henüz eski. db kipinde okuyucu yalnız DB'ye bakar: drift yok, geri alma yok.
         log = os.environ["CLAUDEOPS_DIAG_LOG"]
