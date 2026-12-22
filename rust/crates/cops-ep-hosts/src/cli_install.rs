@@ -22,6 +22,7 @@ use std::fs::File;
 use std::io::{Read, Seek, SeekFrom};
 use std::os::fd::AsRawFd;
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
+use std::os::unix::process::CommandExt;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 use std::sync::Arc;
@@ -107,6 +108,7 @@ impl Runner for ProcessRunner {
                 .stdin(Stdio::null())
                 .stdout(out.try_clone()?)
                 .stderr(err.try_clone()?)
+                .process_group(0) // süre aşımında torunlar da sonlandırılır (Python `_run`)
                 .spawn()?;
             Ok((child, out, err))
         };
@@ -128,7 +130,9 @@ impl Runner for ProcessRunner {
                     std::thread::sleep(Duration::from_millis(50))
                 }
                 Ok(None) => {
-                    // Yalnız kendi başlattığımız kurulum komutu (oturum/süreç ağacı değil; Python `subprocess.run` ile aynı).
+                    // Yalnız kendi başlattığımız kurulum komutunun süreç grubu (Python `_run`); çocuk henüz `wait` edilmedi.
+                    // SAFETY: işaretsiz bir sistem çağrısı; grup kimliği bu çocuğun kendi pid'i.
+                    unsafe { libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL) };
                     #[allow(clippy::disallowed_methods)]
                     let _ = child.kill();
                     let _ = child.wait();
@@ -678,6 +682,35 @@ mod tests {
         ] {
             assert_eq!(parse(b), None, "{}", String::from_utf8_lossy(b));
         }
+    }
+
+    #[test]
+    fn timeout_kills_grandchildren_too() {
+        let d = tempfile::tempdir().unwrap();
+        let mark = d.path().join("pid");
+        let r = ProcessRunner {
+            scratch: d.path().join("s"),
+        };
+        let argv: Vec<String> = [
+            "sh",
+            "-c",
+            "sleep 30 & echo $! > \"$0\"; wait",
+            mark.to_str().unwrap(),
+        ]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+        assert_eq!(r.run(&argv, Duration::from_millis(500)), Run::TimedOut);
+        let pid = std::fs::read_to_string(&mark).unwrap().trim().to_string();
+        let alive = || {
+            std::fs::read_to_string(format!("/proc/{pid}/stat"))
+                .is_ok_and(|s| !s.rsplit(')').next().unwrap_or("").trim().starts_with('Z'))
+        };
+        let end = Instant::now() + Duration::from_secs(5);
+        while alive() && Instant::now() < end {
+            std::thread::sleep(Duration::from_millis(20));
+        }
+        assert!(!alive());
     }
 
     #[test]

@@ -1,5 +1,5 @@
 //! `POST /api/cli/install` ↔ gerçek Python `cli_install.install_cli`, AĞSIZ: iki tarafta yalnız komut çalıştırıcı sahte
-//! (Rust `Runner`, Python `subprocess.run`), aynı senaryoyu oynar. Sıfırlanmış ortam (`env_clear`, geçici `HOME` ve
+//! (Rust `Runner`, Python `cli_install._run`), aynı senaryoyu oynar. Sıfırlanmış ortam (`env_clear`, geçici `HOME` ve
 //! `CLAUDEOPS_DIR`, kontrollü `PATH`). Karşılaştırılan: yanıt, komut dizisi + süre sınırları, `settings.json`,
 //! `~/.claude/settings.json` (bayt + izin), kalan geçici dosyalar.
 use cops_ep_hosts::cli_install::{install, Env, Run, Runner};
@@ -19,7 +19,7 @@ spec = json.loads(sys.argv[2])
 root = spec["root"]
 steps = spec["steps"]
 calls = []
-def fake(argv, capture_output=False, text=False, timeout=None):
+def fake(argv, timeout=None):
     i = len(calls)
     calls.append([[a.replace(root, "$R") for a in argv], timeout])
     s = steps[i]
@@ -34,7 +34,7 @@ def fake(argv, capture_output=False, text=False, timeout=None):
         with open(p, "w") as f:
             f.write(body)
     return subprocess.CompletedProcess(argv, s.get("code", 0), s.get("out", ""), s.get("err", ""))
-cli_install.subprocess.run = fake
+cli_install._run = fake
 cli_install.NVM_INSTALL_SCRIPT_SHA256 = spec["sha"]
 reply = cli_install.install_cli(spec["cli"], lang=spec["lang"])
 print(json.dumps({"reply": reply, "calls": calls}))
