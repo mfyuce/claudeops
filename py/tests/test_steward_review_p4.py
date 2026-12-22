@@ -282,5 +282,31 @@ class MergedQuestionTest(_Tmp):
             self.assertFalse(ws.http_ask({"project": "p", "text": self.B})["notified"])
 
 
+class OptionAnswerTest(_Tmp):
+    """P4-06: seçenek düğmesi/numarası yalnız ana soruyu cevaplar."""
+
+    EXTRA = "37 GB sohbet aynası kalıcı silinsin mi?"
+
+    def _combined(self):
+        sw.save_questions([])
+        for t in ("Kapak rengi mavi olsun mu?", "Dergi seçimi yapılsın mı?"):
+            sw.add_question("p", t)
+        q = sw.add_question("p", "Telefon bağlantısı süreli olsun mu?", options=["evet", "hayır"])
+        self.assertEqual(sw.add_question_ex("p", self.EXTRA)[1], "merged")
+        return q
+
+    def test_button_number_and_letter_keep_the_extras_open(self):
+        for ans in ("evet", "1", "EVET", "b"):
+            with self.subTest(ans):
+                q = self._combined()
+                self.assertIn(sw.answer_question(q.id, ans).answer, ("evet", "hayır"))
+                self.assertIn(self.EXTRA, [x.text for x in sw.open_questions()])
+
+    def test_written_answer_still_closes_the_extras(self):
+        q = self._combined()
+        sw.answer_question(q.id, "evet, ikisi de")
+        self.assertNotIn(self.EXTRA, [x.text for x in sw.open_questions()])
+
+
 if __name__ == "__main__":
     unittest.main()
