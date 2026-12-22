@@ -149,7 +149,14 @@ def _run_inner(args, display, models, roster) -> int:
             if exact:
                 procs = exact
             else:
-                base_matches = [s for s in all_sessions if s.base == base]
+                # Taban adla yalnız KENDİ kaydı olmayan (eski `hc58` tarzı) süreç bulunur: başka adla kayıtlı bir
+                # oturum (instances.json ya da roster) ayrı bir kimliktir, `rc cops --kill-first` onu öldürmez (K-03).
+                same_base = [s for s in all_sessions if s.base == base]
+                base_matches = [s for s in same_base
+                                if s.name == base or (get_instance(s.name) is None and s.name not in roster)]
+                for s in same_base:
+                    if s not in base_matches:
+                        print(f"  ⊘ {s.name} (pid={s.pid}) kendi adıyla kayıtlı ayrı bir oturum, dokunulmadı")
                 if len(base_matches) > 1:
                     names_str = ", ".join(s.name for s in base_matches)
                     print(f"  {full_name}: birden fazla çalışan session bu base'e ({base}) indirgeniyor "
