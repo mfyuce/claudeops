@@ -1,6 +1,8 @@
 """GATE-TODO4 madde 1: review export bulgunun YOLUNA gore dogru repoya yazar; combo dizinine (git degil) yazmaz.
 Gecici dizinler, gercek Popen/ag yok. Calistirma: python3 -m unittest discover -s py/tests"""
 import os
+import stat
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -8,7 +10,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 from test_review_findings_flow import _Flow, T1  # noqa: E402
-from claudeops import review as rv  # noqa: E402
+from claudeops import review as rv, review_remote as rr  # noqa: E402
 from claudeops.commands import web_review as wr  # noqa: E402
 
 
@@ -56,6 +58,10 @@ class TestComboWorktree(unittest.TestCase):
         os.makedirs(wt)
         with open(os.path.join(wt, ".git"), "w", encoding="utf-8") as f:
             f.write(f"gitdir: {self.main}/.git/worktrees/claudeops\n")
+        self.admin = os.path.join(self.main, ".git", "worktrees", "claudeops")
+        os.makedirs(self.admin)
+        with open(os.path.join(self.admin, "gitdir"), "w", encoding="utf-8") as f:
+            f.write(os.path.join(wt, ".git") + "\n")
 
     def test_worktree_prefix_resolves_to_main_repo(self):
         self.assertEqual(rv.export_root({"where": "claudeops/py/a.py:1"}, "cliops", self.combo, lambda n: ""), self.main)
@@ -65,6 +71,15 @@ class TestComboWorktree(unittest.TestCase):
         self.assertEqual(rv.where_relpath(row), "claudeops/py/a.py")
         self.assertEqual(rv.export_root(row, "cliops", self.combo, lambda n: ""), self.main)
         self.assertEqual(rv.row_in_repo(row, self.main, self.combo)[0]["where"], "py/a.py:5077")
+
+    def test_forged_git_file_without_back_pointer_is_not_followed(self):
+        res = lambda: rv.export_root({"where": "claudeops/py/a.py:1"}, "cliops", self.combo, lambda n: "")  # noqa: E731
+        back = os.path.join(self.admin, "gitdir")
+        with open(back, "w", encoding="utf-8") as f:
+            f.write(os.path.join(self.tmp.name, "baska", ".git") + "\n")
+        self.assertEqual(res(), "")
+        os.remove(back)
+        self.assertEqual(res(), "")
 
     def test_non_worktree_git_file_is_not_followed(self):
         wt = os.path.join(self.combo, "sub")
@@ -83,6 +98,117 @@ class TestComboWorktree(unittest.TestCase):
         self.assertTrue(rv.stale_reason(chk, root))
         same = {"where": "py/a.py:1"}
         self.assertEqual(rv.row_in_repo(same, self.main, self.main), (same, self.main))
+
+
+GIT_REDIRECT = {"GIT_DIR": "/nowhere/.git", "GIT_WORK_TREE": "/nowhere", "GIT_INDEX_FILE": "/nowhere/index"}
+
+
+class TestGitEnv(unittest.TestCase):
+    def test_changed_after_review_ignores_redirecting_git_env(self):
+        with tempfile.TemporaryDirectory() as d:
+            clean = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+            env = dict(clean, GIT_AUTHOR_DATE="@2000000000 +0000", GIT_COMMITTER_DATE="@2000000000 +0000",
+                       GIT_CONFIG_GLOBAL="/dev/null", GIT_CONFIG_NOSYSTEM="1", HOME=d)
+            repo = os.path.join(d, "r")
+            os.makedirs(repo)
+            path = os.path.join(repo, "a.py")
+            with open(path, "w", encoding="utf-8") as f:
+                f.write("x\n")
+            for args in (["init", "-q"], ["add", "a.py"],
+                         ["-c", "user.name=t", "-c", "user.email=t@t", "commit", "-qm", "c"]):
+                subprocess.run(["git", "-C", repo, *args], env=env, check=True, capture_output=True)
+            report = os.path.join(d, "report.md")
+            with open(report, "w", encoding="utf-8") as f:
+                f.write("r")
+            os.utime(path, (1_000_000_000, 1_000_000_000))
+            os.utime(report, (1_500_000_000, 1_500_000_000))
+            row = {"where": "a.py:1", "review_file": report}
+            self.assertTrue(rv.changed_after_review(row, repo))
+            with mock.patch.dict(os.environ, GIT_REDIRECT):
+                self.assertTrue(rv.changed_after_review(row, repo))
+
+    def test_prepare_copy_strips_redirecting_env_keeps_access_env(self):
+        seen = []
+
+        def run(argv, **k):
+            seen.append(k.get("env"))
+            return subprocess.CompletedProcess(argv, 0, "", "")
+
+        with tempfile.TemporaryDirectory() as d:
+            os.makedirs(os.path.join(d, ".git"))
+            with mock.patch.dict(os.environ, dict(GIT_REDIRECT, GIT_SSH_COMMAND="ssh -x", GIT_ASKPASS="/bin/true")):
+                self.assertTrue(rr.prepare_copy(d, run)[0])
+        self.assertEqual(len(seen), 2)
+        for env in seen:
+            self.assertIsNotNone(env)
+            self.assertFalse(set(GIT_REDIRECT) & set(env))
+            self.assertEqual((env.get("GIT_SSH_COMMAND"), env.get("GIT_ASKPASS")), ("ssh -x", "/bin/true"))
+
+
+class TestExportLocalWrite(_Flow):
+    def _ready(self):
+        fids = self.seed("## R-1 | P2 | x.py:10 | Birinci\ngovde\n")
+        d = self.findings()
+        d[fids[0]]["state"] = "approved"
+        rv.save_findings(self.p, d)
+        self.todo = os.path.join(self.proj_dir, "TODO.md")
+        with open(self.todo, "w", encoding="utf-8") as f:
+            f.write("# TODO\n")
+        return fids
+
+    def _export(self):
+        from claudeops.commands import web_steward as ws
+        return wr.export_findings(ws.steward_config("rev"), "a", "TODO.md", now=5_000.0)
+
+    def _read(self):
+        with open(self.todo, encoding="utf-8") as f:
+            return f.read()
+
+    def test_concurrent_edit_is_not_overwritten(self):
+        fids = self._ready()
+        real, calls = rv.appended_export, []
+
+        def racing(text, *a):
+            calls.append(text)
+            if len(calls) == 1:
+                with open(self.todo, "a", encoding="utf-8") as f:
+                    f.write("- [ ] oturumun satiri\n")
+            return real(text, *a)
+
+        with mock.patch.object(rv, "appended_export", racing):
+            res = self._export()
+        self.assertTrue(res["ok"], res)
+        self.assertIn("oturumun satiri", self._read())
+        self.assertIn(fids[0], self._read())
+
+    def test_file_that_keeps_changing_is_left_alone(self):
+        fids = self._ready()
+        real = rv.appended_export
+
+        def racing(text, *a):
+            with open(self.todo, "a", encoding="utf-8") as f:
+                f.write("satir\n")
+            return real(text, *a)
+
+        with mock.patch.object(rv, "appended_export", racing):
+            res = self._export()
+        self.assertFalse(res["ok"], res)
+        self.assertNotIn(fids[0], self._read())
+        self.assertEqual(self.findings()[fids[0]]["state"], "approved")
+        self.assertEqual(sorted(os.listdir(self.proj_dir)), ["TODO.md"])
+
+    def test_file_mode_is_kept(self):
+        self._ready()
+        for mode in (0o600, 0o664):
+            os.chmod(self.todo, mode)
+            d = self.findings()
+            for v in d.values():
+                v["state"] = "approved"
+            rv.save_findings(self.p, d)
+            with open(self.todo, "w", encoding="utf-8") as f:
+                f.write("# TODO\n")
+            self.assertTrue(self._export()["ok"])
+            self.assertEqual(stat.S_IMODE(os.stat(self.todo).st_mode), mode)
 
 
 class TestExportRoutesByPath(_Flow):

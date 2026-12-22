@@ -3158,6 +3158,11 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
                 if _remote_project_sessions(io.sessions(host), project, host):
                     break
             sleep(20)        # TUI girdiye hazır olsun
+        baseline = io.last_assistant(host, name)        # gönderimden ÖNCEKİ son yanıt: aynı metin yeni karar sayılmaz
+        if baseline is None:
+            if not opened:
+                raise RuntimeError("baseline unreadable: verification not sent")
+            baseline = ""       # yeni açılan oturumun henüz transkripti yok (`supported: false`): eski karar da yok
         res = io.send(host, name, rv.build_verify_message(rows, getattr(cfg, "lang", "tr")))
         if not res.get("ok"):
             raise RuntimeError(f"send failed: {_tail(str(res.get('error') or res))}")
@@ -3168,6 +3173,8 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
         while now() - t0 < REMOTE_VERIFY_TIMEOUT and not want <= set(got):
             sleep(REMOTE_VERIFY_POLL)
             text = io.last_assistant(host, name)
+            if text == baseline:
+                continue
             for v in rv.scan_verdicts(text or ""):
                 if v[0] in want:
                     got[v[0]] = v
@@ -3175,7 +3182,7 @@ def _remote_verify_run(cfg: Any, project: str, host: str, rows: List[Dict[str, A
             with sw.steward_lock(p):
                 cur = rv.load_findings(p)
                 done = rv.apply_verdicts(cur, project, list(got.values()), rv.text_hash(repr(sorted(got.items()))),
-                                         name, now())
+                                         name, now(), verify_session=REMOTE_VERIFY_SESSION)
                 if done:
                     rv.save_findings(p, cur)
             if done:
@@ -3662,10 +3669,19 @@ def _export_remote(cfg: Any, project: str, fname: str, t: float, by: str, states
     msg = (f"Review bulguları {fname} dosyasına eklendi ({len(ids)} madde, 'Review bulguları' başlığı); sırası geldiğinde bak."
            if getattr(cfg, "lang", "tr") != "en" else
            f"Review findings were appended to {fname} ({len(ids)} items, 'Review bulguları' section); see it when convenient.")
-    res = drv.export_file(fname, lambda text: rv.appended_export(text, rows, p.reviews, stamp), msg)
+    def build(text: str) -> Tuple[Optional[str], List[str]]:
+        with sw.steward_lock(p):        # yazımdan hemen önce durum yeniden okunur: arada reddedilen yazılmaz
+            cur = rv.load_findings(p)
+        live = [r for r in rows if isinstance(cur.get(r["id"]), dict) and cur[r["id"]].get("state") in states]
+        ids[:] = [r["id"] for r in live]
+        return rv.appended_export(text, live, p.reviews, stamp)
+
+    res = drv.export_file(fname, build, msg)
     if not res.get("ok"):
         sw.log_event("review_export_failed", paths=p, project=project, file=fname, error=_tail(str(res.get("error"))))
         return dict(res, project=project)
+    if not ids:
+        return {"ok": False, "error": "no findings to export", "project": project, "skipped_sensitive": skipped_sensitive}
     written = list(res.get("written") or [])
     already = [i for i in ids if i not in written]
     target = f"{res.get('host')}:{res.get('path')}"
@@ -3706,12 +3722,55 @@ def _export_write_path(root: str, fname: str) -> str:
     return real
 
 
+_EXPORT_LOCKS: Dict[str, Any] = {}       # proje -> süreç içi dışa aktarım kilidi (sıra: önce bu, sonra steward_lock)
+_EXPORT_LOCKS_GUARD = threading.Lock()
+
+
+def _read_or_none(path: str) -> Optional[str]:
+    try:
+        with open(path, encoding="utf-8") as f:
+            return f.read()
+    except FileNotFoundError:
+        return None
+
+
+def _replace_if_unchanged(target: str, before: Optional[str], new: str) -> bool:
+    """`target`i `new` ile atomik değiştirir; `before` okunduktan sonra dosya değiştiyse dokunmaz (False). İzin korunur."""
+    try:
+        mode: Optional[int] = stat.S_IMODE(os.stat(target).st_mode) & 0o777
+    except FileNotFoundError:
+        mode = None
+    tmp = _uniq_tmp(target)
+    try:
+        with open(tmp, "x", encoding="utf-8") as f:
+            if mode is not None:
+                os.fchmod(f.fileno(), mode)
+            f.write(new)
+        if _read_or_none(target) != before:
+            return False
+        os.replace(tmp, target)
+        return True
+    finally:
+        with contextlib.suppress(FileNotFoundError):
+            os.remove(tmp)
+
+
 def export_findings(cfg: Any, project: str, fname: str, now: Optional[float] = None, by: str = "",
                     states: Sequence[str] = ("approved",), only: Optional[Callable[[Dict[str, Any]], bool]] = None,
                     note: str = "") -> Dict[str, Any]:
     """Projenin ONAYLI bulgularını yerel proje klasöründeki `fname` (TODO.md / TOBEDECIDED.md) sonuna
     `## Review bulguları` başlığı altında ekler; yazılanlar `exported` olur (çift dışa aktarma yok). Onaysız bulgu ASLA
-    yazılmaz. Uzak proje reddedilir (yerel dosya sistemi ona ait değil)."""
+    yazılmaz. İki istisna `states` ile gelir: `auto_export` `unclear` bulguyu TOBEDECIDED.md'ye, elle `rtodo`/`rtbd`
+    `new|unclear` bulguyu RTODO.md/RTBD.md'ye yazar (ikisi de `exported` yapar). Uzak projede yazım uzak sürücüyle
+    (`_export_remote`). Aynı projenin dışa aktarımları sırayla koşar."""
+    with _EXPORT_LOCKS_GUARD:
+        lock = _EXPORT_LOCKS.setdefault(str(project or "").strip(), threading.RLock())
+    with lock:
+        return _export_findings(cfg, project, fname, now, by, states, only, note)
+
+
+def _export_findings(cfg: Any, project: str, fname: str, now: Optional[float], by: str, states: Sequence[str],
+                     only: Optional[Callable[[Dict[str, Any]], bool]], note: str) -> Dict[str, Any]:
     t = time.time() if now is None else now
     project = str(project or "").strip()
     if not project or not sw.valid_name(project):
@@ -3778,17 +3837,17 @@ def export_findings(cfg: Any, project: str, fname: str, now: Optional[float] = N
                 warn = (f"{warn}; " if warn else "") + f"{os.path.join(root, fname)} beklenmeyen bir sembolik bağ, yazılmadı"
                 unresolved += [r["id"] for r in grp]
                 continue
-            try:
-                with open(target, encoding="utf-8") as f:
-                    text = f.read()
-            except FileNotFoundError:
-                text = ""
-            new, w = rv.appended_export(text, grp, p.reviews, stamp)
-            if new is not None:
-                tmp = _uniq_tmp(target)
-                with open(tmp, "w", encoding="utf-8") as f:
-                    f.write(new)
-                os.replace(tmp, target)
+            for _attempt in range(3):       # proje oturumu aynı dosyaya yazıyor olabilir: değiştiyse yeniden kur
+                text = _read_or_none(target)
+                new, w = rv.appended_export(text or "", grp, p.reviews, stamp)
+                if new is None or _replace_if_unchanged(target, text, new):
+                    break
+            else:
+                sw.log_event("review_export_conflict", paths=p, project=project, file=fname, root=root,
+                             ids=[r["id"] for r in grp])
+                warn = (f"{warn}; " if warn else "") + f"{target} yazılırken sürekli değişti, yazılmadı"
+                unresolved += [r["id"] for r in grp]
+                continue
             targets.append(target)
             written += w
             for r in grp:       # dosyada zaten olan onaylı bulgu da `exported` sayılır (yeniden yazılmaz)
