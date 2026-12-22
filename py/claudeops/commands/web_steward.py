@@ -13,6 +13,7 @@ sorusunu `py/cops steward log` ile görür.
 from __future__ import annotations
 import contextlib
 import dataclasses
+import filecmp
 import hashlib
 import json
 import os
@@ -6074,12 +6075,17 @@ def _quota_skip_waiting(sid: str, v: sw.SessionView) -> None:
 
 def _quota_stop(reason: str, hard: bool = False) -> None:
     """Tüm AÇIK kimlikleri kapat: değnekçiler `shutdown_start` (çalışmayana devir, bitince kapat; `hard`: ayrıca kendi
-    oturumlarını HEMEN durdur; onay/girdi kutusunda bekleyen durdurulmaz). Reviewer kotadan MUAF (kapatılmaz)."""
+    oturumlarını HEMEN durdur; onay/girdi kutusunda bekleyen durdurulmaz). Reviewer kotadan MUAF (kapatılmaz).
+    `hard`, bekçinin daha önce devirli kapattığı kimliğin (`closed`) hâlâ çalışan oturumlarını da durdurur (F10-1)."""
     for sid in steward_ids():
         try:
             cfg = steward_config(sid)
             if not cfg.enabled:
-                continue
+                # Kademeli yükseliş: ilk kademe kimliği kapattı (`enabled=off`), meşguller sürüyor. İnsanın kapattığına dokunulmaz.
+                with _QUOTA_LOCK:
+                    ours = sid in _QUOTA["closed"]
+                if not (hard and ours) or sw.load_state(sid).get("human_off"):
+                    continue
             if cfg.role == "reviewer":
                 # Reviewer Anthropic kotası tüketmez (agy/evren/codex; claude modu ayrı API anahtarı): kota bekçisi
                 # onu KAPATMAZ (sahip kararı 2026-11-02). review_claude_auth=subscription (Max kotası) için muafiyet YOK:
@@ -6103,12 +6109,13 @@ def _quota_stop(reason: str, hard: bool = False) -> None:
                                 diag_log("steward_quota_hard_stop_failed", sid=sid, name=v.name, error=repr(e))
                 sw.log_event("quota_scoped", paths=sid, hard=hard, reason=reason)
                 continue
-            shutdown_start(sid)
-            _mark_human_off(sid, off=False)
-            with _QUOTA_LOCK:      # geri açma listesi: yalnız BİZİM kapattığımız (açıkken kapanan) kimlikler
-                if sid not in _QUOTA["closed"]:
-                    _QUOTA["closed"].append(sid)
-                _QUOTA["closed_at"] = _QUOTA["closed_at"] or time.time()
+            if cfg.enabled:
+                shutdown_start(sid)
+                _mark_human_off(sid, off=False)
+                with _QUOTA_LOCK:      # geri açma listesi: yalnız BİZİM kapattığımız (açıkken kapanan) kimlikler
+                    if sid not in _QUOTA["closed"]:
+                        _QUOTA["closed"].append(sid)
+                    _QUOTA["closed_at"] = _QUOTA["closed_at"] or time.time()
             if hard:
                 ctx = _ctx(sid)
                 projects = sw.load_projects(ctx.paths)
@@ -7234,6 +7241,26 @@ def _resource_blocked(src: str) -> bool:
     return False
 
 
+def _copy_resource(src: str, dst_dir: str) -> Optional[str]:
+    """`src`yi `dst_dir`e kopyalar, dosya adını döndürür. Aynı adlı farklı dosyanın üstüne yazılmaz (`ad-2.uzantı`); içerik
+    aynıysa kopya yinelenmez. Hedef sembolik bağsa None (bağ izlenmez, çağıran yolu listeler)."""
+    base = os.path.basename(src)
+    stem, ext = os.path.splitext(base)
+    n, name = 1, base
+    while True:
+        dst = os.path.join(dst_dir, name)
+        if os.path.islink(dst):
+            if n == 1:
+                return None
+        elif not os.path.lexists(dst):
+            shutil.copy2(src, dst)
+            return name
+        elif os.path.isfile(dst) and filecmp.cmp(src, dst, shallow=False):
+            return name
+        n += 1
+        name = f"{stem}-{n}{ext}"
+
+
 def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     """Yeni proje: klasör (yoksa oluştur + git init), GOAL.md (amaç + kaynaklar), yerel kaynak dosyalarını
     `kaynaklar/`a kopyala, roster'a kaydet (`web._register_project`), değnekçi kaydını aç."""
@@ -7296,9 +7323,11 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                 if os.path.getsize(src) <= MAX_RESOURCE_BYTES:
                     dst_dir = os.path.join(cwd, "kaynaklar")
                     os.makedirs(dst_dir, exist_ok=True)
-                    shutil.copy2(src, os.path.join(dst_dir, os.path.basename(src)))
-                    copied.append(os.path.basename(src))
-                    continue
+                    stored = _copy_resource(src, dst_dir)
+                    if stored is not None:
+                        if stored not in copied:
+                            copied.append(stored)
+                        continue
             except OSError:
                 pass
         listed.append(r)
