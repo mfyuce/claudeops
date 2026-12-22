@@ -7215,25 +7215,22 @@ def _register_remote(name: str, host: str, want_host: str, known: Optional["sw.P
     return {"ok": True, "project": _project_dict(p), "host": host, "adopted": True}
 
 
-_SECRET_DIRS = (".ssh", ".gnupg", ".aws", ".kube", ".docker", ".config/gh", ".config/glab-cli", ".netrc", ".pgpass",
-                ".claude", ".codex", ".copilot", ".gemini", ".local/share/keyrings", ".password-store")
-_SECRET_NAME_RE = re.compile(r"(^\.env(\..*)?$|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|^id_(rsa|dsa|ecdsa|ed25519)|"
+_SYSTEM_DIRS = ("/proc", "/sys", "/dev")      # `/proc/self/environ` düzenli dosya görünür: servis ortamı
+_SECRET_NAME_RE = re.compile(r"(^\.env(\..*)?$|^\.(npmrc|pypirc|netrc|pgpass)$|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|^id_(rsa|dsa|ecdsa|ed25519)|"
                              r"credential|secret|token|passw|api[_-]?key|\.credentials\.json$)", re.I)
 
 
 def _resource_blocked(src: str) -> bool:
     """`resources` yerel yolları proje `kaynaklar/` altına KOPYALANIR (proje git'e girip push edilebilir): anahtar/token/
-    kimlik dosyaları ve ev dizinindeki gizli yapılandırma dizinleri kopyalanmaz (yalnız GOAL.md'de yol olarak listelenir).
+    kimlik dosyaları, ev dizinindeki BÜTÜN nokta-dosyaları/dizinleri (`~/.ssh`, `~/.claude.json`, `~/.config/...`, `~/.bash_history`)
+    ve `/proc`, `/sys`, `/dev` kopyalanmaz (yalnız GOAL.md'de yol olarak listelenir).
     Symlink çözülür; hem verilen hem gerçek yol denetlenir."""
     home = os.path.realpath(os.path.expanduser("~"))
     for cand in {os.path.abspath(src), os.path.realpath(src)}:
         if _SECRET_NAME_RE.search(os.path.basename(cand)):
             return True
-        rel = os.path.relpath(cand, home) if cand == home or cand.startswith(home + os.sep) else ""
-        if rel and not rel.startswith(".."):
-            for d in _SECRET_DIRS:
-                if rel == d or rel.startswith(d + os.sep):
-                    return True
+        if cand.startswith(home + os.sep + ".") or cand.startswith(tuple(d + os.sep for d in _SYSTEM_DIRS)):
+            return True
     return False
 
 
