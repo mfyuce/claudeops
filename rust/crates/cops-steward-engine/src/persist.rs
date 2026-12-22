@@ -289,15 +289,18 @@ fn persist_inner(
     let date = local_date(c.now);
     type Edit<'e> = Box<dyn Fn(&str) -> Option<String> + 'e>;
     let want_todo = answer_has_action(&q.answer);
-    // TBD'de bu sorunun önceki cevabı var: sahip cevabını değiştirmiş olabilir
-    let seen = std::cell::Cell::new(false);
+    // TBD'de bu sorunun ÖNCEKİ cevabı vardı, sahip değiştirdi (yeniden denemede TBD çoktan güncel olabilir)
+    let changed = std::cell::Cell::new(false);
     let jobs: [(&str, &str, Edit<'_>); 2] = [
         (
             "tbd",
             "TOBEDECIDED.md",
             Box::new(|t: &str| {
-                seen.set(seen.get() || t.contains(&format!("[{}]", q.id)));
-                tbd_insert_answer(t, &q.id, &q.text, &q.answer, &date)
+                let new = tbd_insert_answer(t, &q.id, &q.text, &q.answer, &date);
+                if t.contains(&format!("[{}]", q.id)) && (new.is_some() || retry) {
+                    changed.set(true);
+                }
+                new
             }),
         ),
         (
@@ -314,7 +317,7 @@ fn persist_inner(
         ),
     ];
     for (key, fname, edit) in &jobs {
-        if *key == "todo" && !want_todo && !seen.get() {
+        if *key == "todo" && !want_todo && !changed.get() {
             continue;
         }
         if !host.is_empty() {

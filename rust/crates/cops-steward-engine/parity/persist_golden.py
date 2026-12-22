@@ -265,6 +265,7 @@ gate("changed_answer_updates_both", mkq("qb20", "p1", answer="vazgeçtim, bunun 
 gate("changed_same_again", mkq("qb20", "p1", answer="vazgeçtim, bunun yerine ötekini yap lütfen"), now=T + 192)
 gate("changed_to_short_updates_todo", mkq("qb20", "p1", answer="B"), now=T + 193)
 gate("changed_short_opens_no_todo", mkq("qb21", "p1", answer="A"), now=T + 194)
+gate("changed_short_same_skips_todo", mkq("qb21", "p1", answer="A"), now=T + 194.5)
 gate("changed_short_again_no_todo", mkq("qb21", "p1", answer="B"), now=T + 195)
 # P3-08: yerel yazım hatası kuyruğa girer, öteki belge yine yazılır
 gate("local_todo_is_dir_queued", mkq("qb22", "p1"), now=T + 196, docs={"p1/TODO.md": {}})
