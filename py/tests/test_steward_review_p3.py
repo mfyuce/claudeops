@@ -585,5 +585,54 @@ class IdentityRemoveDbTest(_Local):
         self.check_recreated_empty(os.path.join(removed, os.listdir(removed)[0]))
 
 
+class TransferTest(_Destructive):
+    """P3-12: proje devri uzak oturumu görür, bekleyen izleri projeyle taşır."""
+
+    def setUp(self):
+        super().setUp()
+        settings.save_settings({"stewards": {"abc": {}}})
+        self.act()
+
+    def move(self, **kw):
+        return ws.http_identity_transfer(dict({"project": "oiso", "to": "abc"}, **kw))
+
+    def test_running_or_unknown_remote_session_refuses(self):
+        self.fake.set(HOST, [_row("oiso20261017", blueprint="oiso")])
+        self.assertIn("running on", self.move()["error"])
+        self.fake.set(HOST, [_row("oiso", running=False)], ok=False)
+        self.assertIn("unknown", self.move()["error"])
+        self.assertEqual(sw.project_owner("oiso"), "default")
+        self.fake.set(HOST, [_row("oiso", running=False)])
+        self.assertTrue(self.move()["ok"])
+        self.assertEqual(sw.project_owner("oiso"), "abc")
+
+    def test_force_and_cli(self):
+        self.fake.set(HOST, [_row("oiso")])
+        args = types.SimpleNamespace(project="oiso", to="abc", target="", force=False)
+        with mock.patch.object(cli, "_project_running", lambda n: False), mock.patch("builtins.print"):
+            self.assertEqual(cli.cmd_transfer(args), 1)
+            self.assertEqual(sw.project_owner("oiso"), "default")
+        self.assertTrue(self.move(force=True)["ok"])
+
+    def test_pending_traces_move_with_the_project(self):
+        sw.upsert_project("kalan", phase="planned")
+        q = sw.add_question("oiso", "ne yapalim?", source="oiso")
+        sw.answer_question(q.id, "bunu boyle yap lutfen", by="owner_panel")
+        kq = sw.add_question("kalan", "ya bu?", source="kalan")
+        retry, other = {"first": 1.0, "next": 1.0, "tries": 1}, {"first": 2.0, "next": 2.0, "tries": 0}
+        sw.save_state({"persist_retry": {q.id: retry, kq.id: other},
+                       "held_directives": {"oiso": [{"text": "yap", "at": 1.0}], "kalan": [{"text": "k", "at": 1.0}]},
+                       "owned": {"oiso": "", "kalan": "kalan"},
+                       "ho_pending": {"oiso20261017": 5.0, "kalan": 6.0}, "ho_close": {"oiso20261017": "oiso"}})
+        sw.save_state({"held_directives": {"baska": []}, "x": 1}, "abc")
+        sw.transfer_project("oiso", "abc")
+        self.assertEqual(sw.load_state("abc"), {
+            "held_directives": {"baska": [], "oiso": [{"text": "yap", "at": 1.0}]}, "x": 1, "persist_retry": {q.id: retry},
+            "owned": {"oiso": ""}, "ho_pending": {"oiso20261017": 5.0}, "ho_close": {"oiso20261017": "oiso"}})
+        self.assertEqual(sw.load_state(), {
+            "persist_retry": {kq.id: other}, "held_directives": {"kalan": [{"text": "k", "at": 1.0}]},
+            "owned": {"kalan": "kalan"}, "ho_pending": {"kalan": 6.0}, "ho_close": {}})
+
+
 if __name__ == "__main__":
     unittest.main()

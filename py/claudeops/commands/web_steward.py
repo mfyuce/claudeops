@@ -9361,6 +9361,11 @@ def http_identity_transfer(data: Dict[str, Any], sid: str = "default") -> Dict[s
             p = _project_for_session(s.name, projects) if projects else None
             if (p is not None and p.name == name) or s.name == name:
                 return {"ok": False, "error": f"session {s.name!r} is running; stop it first", "running": s.name}
+        host = projects[name].host if name in projects else ""
+        busy = _project_running_anywhere(name, (host,)) if host else False      # uzak oturum yerel taramada görünmez
+        if busy is not False:
+            return {"ok": False, "host": host, "error": (f"a session of {name!r} is running on {host}; stop it first" if busy else
+                                                         f"state of host {host!r} is unknown: cannot tell whether a session of {name!r} is running (or force)")}
     try:
         src = sw.transfer_project(name, to)
     except (ValueError, sw.LockTimeout) as e:
