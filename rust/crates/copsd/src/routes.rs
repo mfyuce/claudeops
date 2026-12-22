@@ -489,7 +489,10 @@ fn register_files_rest(table: &mut RouteTable, ctx: &RouteCtx) {
     }
     if on(cops_ep_files::DOWNLOAD_ACTIVATION_FILE) {
         if let Some(cfg) = files_cfg(ctx, "/api/files/download") {
-            table.get(download::DOWNLOAD_PATH, Arc::new(download::DownloadHook(cfg)));
+            table.get(
+                download::DOWNLOAD_PATH,
+                Arc::new(download::DownloadHook(cfg)),
+            );
             eprintln!("copsd: GET /api/files/download (yerel) Rust'ta");
         }
     }
@@ -1204,6 +1207,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
     register_hosts_list(table, ctx);
     register_hosts_test(table, ctx);
     register_snapshot_list(table, ctx);
+    crate::ucli_hook::register(table, ctx);
     register_registry(table, ctx);
     let ho_front = crate::ho_stop::active(ctx);
     let stop_session = register_session(table, ctx, ho_front.is_some());

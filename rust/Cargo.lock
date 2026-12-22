@@ -895,6 +895,7 @@ dependencies = [
  "cops-ep-status",
  "cops-ep-steward",
  "cops-ep-term",
+ "cops-ep-ucli",
  "cops-hosts",
  "cops-loopback",
  "cops-metrics",

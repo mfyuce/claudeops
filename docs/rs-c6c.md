@@ -81,3 +81,16 @@ Doğrulama: `rust/crates/copsd/Cargo.toml` bu crate'lerin hiçbirine bağlı de�
 7. **Büyük transkript:** `/v1` 0,5 sn'de bir `last_exchange` okur; sondan okuma kuralı (CLAUDE.md 29 Kas) Rust `chat.rs`te doğrulanmalı.
 8. **Derleme/birleştirme:** her Bash çağrısında `CARGO_TARGET_DIR=~/.cargo-target/rs-prov`, `CARGO_BUILD_JOBS=4`; `rust/Cargo.toml` üye satırları
    birleşmede çakışabilir; `post_endpoints_match_python` ~3,5 dk (arka planda); sahte `ucli` betiği ETXTBSY verebilir (serileştir).
+
+## 5. Dalga 4 bağ dilimleri (22 Ara 2026, rs/prov-w4)
+
+Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçek çekirdekler kodda; `copsd` bunların HİÇBİRİNE bağlı değildi
+(`copsd/Cargo.toml`'da `cops-ep-ucli|v1|orch` yoktu). Bağ dilimleri, her biri kapalı anahtarlı ve ayrı commit:
+
+1. **`/api/ucli/*` + `/api/io/*` GET okumaları** (`copsd/src/ucli_hook.rs`, anahtar `front_ucli_read`, KAPALI): `cops_ep_ucli::GET_PATHS`
+   11 yol. `RealUcliEnv` paylaşılan `SessionSvc`in üstüne kurulur (`rt.probe()`, `rt.models` süreç başına TEK model önbelleği, yazılabilir
+   `StateDocs`); `Paths` `session_hook::paths_of` ile ortak. Python'a bırakılanlar: `host=<uzak>` (yalnız Python'un `proxy_get` yaptığı beş yol:
+   `checks`, `checks-mode`, `metrics`, `metrics/sessions`, `compare`), imzalı iletim (`x-cops-fwd*`), çok kullanıcı kipi (`approvals` görünürlüğü
+   kişiye bağlı), `--dist`/HOME yok. Test: `copsd/tests/ucli_read_route.rs` (kapalıyken davranış aynı dahil) + `ucli_hook` birim testleri;
+   planlayıcıların Python paritesi `cops-ep-ucli` testlerinde. Geri dönüş: dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+   `/api/status/{metrics,metrics/sessions,compare}` (Rust'a özgü eşler) bu kancada DEĞİL.

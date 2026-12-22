@@ -1,0 +1,183 @@
+//! C6c dilim 1: `/api/ucli/*` + `/api/io/*` okuma uçları (`copsd::ucli_hook`) rota tablosunda. VARSAYILAN KAPALI (`front_ucli_read`
+//! yok: her şey Python'a, kapalıyken davranış aynı); açıkken Rust cevaplar; `host=` uzak, imzalı iletim, çok kullanıcı, `--dist`
+//! yok ve yetkisiz istek Python'a/401'e. Planlayıcıların Python paritesi `cops-ep-ucli` testlerindedir (burada yalnız bağ).
+use cops_proxy::routes::RouteTable;
+use cops_proxy::Proxy;
+use copsd::routes::RouteCtx;
+use std::net::SocketAddr;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt};
+use tokio::net::{TcpListener, TcpStream};
+
+const TOKEN: &str = "c6c-tok-NOT-REAL";
+
+async fn python() -> SocketAddr {
+    let ln = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = ln.local_addr().unwrap();
+    tokio::spawn(async move {
+        loop {
+            let Ok((mut c, _)) = ln.accept().await else {
+                return;
+            };
+            tokio::spawn(async move {
+                let mut tmp = [0u8; 8192];
+                let _ = c.read(&mut tmp).await;
+                let _ = c
+                    .write_all(
+                        b"HTTP/1.1 200 OK\r\nContent-Length: 6\r\nConnection: close\r\n\r\nPYTHON",
+                    )
+                    .await;
+            });
+        }
+    });
+    addr
+}
+
+struct World {
+    _env: cops_state::TestEnv,
+    ctx: RouteCtx,
+    py: SocketAddr,
+}
+
+async fn world(active: bool, multi_user: bool, wired: bool) -> World {
+    let env = cops_state::TestEnv::new().unwrap();
+    let root = env.dir().root().to_path_buf();
+    let mut ctx = RouteCtx::new(root.clone(), env.dir().db(), env.dir().instances_json());
+    ctx.multi_user = multi_user;
+    let home = env.root().join("home");
+    std::fs::create_dir_all(&home).unwrap();
+    ctx.env.home = Some(home.to_string_lossy().into_owned());
+    if active {
+        std::fs::write(root.join(copsd::ucli_hook::ACTIVATION_FILE), "on\n").unwrap();
+    }
+    let py = python().await;
+    if wired {
+        let dist = env.root().join("repo/py/webui/dist");
+        std::fs::create_dir_all(&dist).unwrap();
+        let token_file = root.join("web.token");
+        std::fs::write(&token_file, TOKEN).unwrap();
+        ctx.status = Some(copsd::routes::StatusWiring {
+            upstream: py,
+            front: Arc::new(cops_proxy::front::FrontSecret::fixed(Some("s"))),
+            token_file,
+            dist,
+            env: cops_providers::real::Env::fixed([("PATH", root.to_string_lossy())]),
+        });
+    }
+    World { _env: env, ctx, py }
+}
+
+async fn serve(w: &World) -> SocketAddr {
+    let mut t = RouteTable::new();
+    copsd::routes::register(&mut t, &w.ctx);
+    let px = Proxy::new(w.py).with_route_table(t, cops_auth::Token::new(TOKEN));
+    let ln = TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = ln.local_addr().unwrap();
+    tokio::spawn(cops_proxy::serve_on(ln, px));
+    addr
+}
+
+async fn get(addr: SocketAddr, path: &str, auth: bool, extra: &str) -> (String, String) {
+    let a = if auth {
+        format!("Authorization: Bearer {TOKEN}\r\n")
+    } else {
+        String::new()
+    };
+    let mut s = TcpStream::connect(addr).await.unwrap();
+    s.write_all(
+        format!("GET {path} HTTP/1.1\r\nHost: x\r\n{a}{extra}Connection: close\r\n\r\n").as_bytes(),
+    )
+    .await
+    .unwrap();
+    let mut out = Vec::new();
+    let _ = tokio::time::timeout(Duration::from_secs(5), s.read_to_end(&mut out)).await;
+    let i = out.windows(4).position(|w| w == b"\r\n\r\n").unwrap();
+    (
+        String::from_utf8_lossy(&out[..i]).to_lowercase(),
+        String::from_utf8_lossy(&out[i + 4..]).into_owned(),
+    )
+}
+
+const ALL: [&str; 11] = [
+    "/api/ucli/metrics",
+    "/api/ucli/metrics/sessions",
+    "/api/ucli/compare",
+    "/api/ucli/service-models?service=x",
+    "/api/ucli/approvals",
+    "/api/ucli/checks",
+    "/api/ucli/checks-mode?name=zz",
+    "/api/ucli/instructions-check?cwd=/nonexistent",
+    "/api/io/providers",
+    "/api/io/sessions?provider=ucli&cwd=/nonexistent",
+    "/api/io/history?provider=ucli&cwd=/nonexistent&session=a",
+];
+
+#[tokio::test]
+async fn off_without_file_everything_goes_to_python() {
+    // dosya yok (kapalıyken davranış aynı) ve dosya var ama `--dist` bağı yok: ikisi de Python
+    for (active, wired) in [(false, true), (true, false)] {
+        let w = world(active, false, wired).await;
+        let a = serve(&w).await;
+        for p in ALL {
+            assert_eq!(get(a, p, true, "").await.1, "PYTHON", "{p}");
+        }
+    }
+}
+
+#[tokio::test]
+async fn on_answers_reads_in_rust() {
+    let w = world(true, false, true).await;
+    let a = serve(&w).await;
+    for p in ALL {
+        let (h, b) = get(a, p, true, "").await;
+        assert_ne!(b, "PYTHON", "{p} Rust'ta olmalı");
+        assert!(h.starts_with("http/1.1 "), "{p}: {h}");
+        assert!(b.starts_with('{'), "{p}: {b}");
+    }
+    let (h, b) = get(a, "/api/ucli/approvals", true, "").await;
+    assert!(h.contains("200 ok"), "{h}");
+    assert_eq!(b, r#"{"ok": true, "runs": []}"#);
+    let (_, b) = get(a, "/api/io/providers", true, "").await;
+    assert!(b.contains(r#""ok": true"#), "{b}");
+}
+
+#[tokio::test]
+async fn remote_host_signed_forward_multi_user_and_unauthorized_stay_with_python() {
+    let w = world(true, false, true).await;
+    let a = serve(&w).await;
+    // Python `web_hosts.proxy_get` yapan yollar: `host=` uzaksa Python
+    for p in [
+        "/api/ucli/checks?host=yuhem",
+        "/api/ucli/checks-mode?name=a&host=yuhem",
+        "/api/ucli/metrics?host=yuhem",
+        "/api/ucli/metrics/sessions?host=yuhem",
+        "/api/ucli/compare?host=yuhem",
+    ] {
+        assert_eq!(get(a, p, true, "").await.1, "PYTHON", "{p}");
+    }
+    // `host=local` ve `host`u okumayan yol yerelde kalır
+    assert_ne!(
+        get(a, "/api/ucli/checks?host=local", true, "").await.1,
+        "PYTHON"
+    );
+    assert_ne!(
+        get(a, "/api/io/providers?host=yuhem", true, "").await.1,
+        "PYTHON"
+    );
+    // imzalı iletim Python'a
+    assert_eq!(
+        get(a, "/api/io/providers", true, "X-Cops-Fwd-Sig: x\r\n")
+            .await
+            .1,
+        "PYTHON"
+    );
+    // kimliksiz: vekil 401 (kanca görmez)
+    let (h, b) = get(a, "/api/io/providers", false, "").await;
+    assert!(h.contains(" 401"), "{h}");
+    assert_ne!(b, "PYTHON");
+    // çok kullanıcı: kayıtlı değil
+    let w = world(true, true, true).await;
+    let a = serve(&w).await;
+    assert_eq!(get(a, "/api/ucli/approvals", true, "").await.1, "PYTHON");
+}

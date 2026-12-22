@@ -119,8 +119,9 @@ fn diag_ask_enabled(state_dir: &Path, block: Option<&str>) -> bool {
     true
 }
 
-/// Süreç başına tek [`SessionSvc`] ([`RouteCtx::shared_session_svc`]; `session_hook` ve `ho_stop` paylaşır). `Err` = kurulamama nedeni.
-pub(crate) fn build_session_svc(ctx: &RouteCtx) -> Result<SessionSvc, &'static str> {
+/// `Paths` (durum dizini, HOME, depo kökü): `--dist` `py/webui/dist` biçiminde ve HOME dolu olmalı. `build_session_svc` ve
+/// `ucli_hook` paylaşır.
+pub(crate) fn paths_of(ctx: &RouteCtx) -> Result<cops_providers::Paths, &'static str> {
     let (Some(w), Some(home)) = (
         &ctx.status,
         ctx.env.home.as_deref().filter(|h| !h.is_empty()),
@@ -140,15 +141,21 @@ pub(crate) fn build_session_svc(ctx: &RouteCtx) -> Result<SessionSvc, &'static s
     let Some(state) = ctx.state_dir.to_str() else {
         return Err("durum dizini UTF-8 değil");
     };
+    Ok(cops_providers::Paths {
+        claudeops_dir: state.to_string(),
+        home: home.to_string(),
+        repo_dir: repo,
+    })
+}
+
+/// Süreç başına tek [`SessionSvc`] ([`RouteCtx::shared_session_svc`]; `session_hook` ve `ho_stop` paylaşır). `Err` = kurulamama nedeni.
+pub(crate) fn build_session_svc(ctx: &RouteCtx) -> Result<SessionSvc, &'static str> {
+    let paths = paths_of(ctx)?;
+    let w = ctx.status.as_ref().ok_or("--dist ya da HOME yok")?;
     let explicit = ctx.db != StateDir::at(&ctx.state_dir).db();
     let d = StateDocs::new(StateDir::at(&ctx.state_dir))
         .with_logger(|m| eprintln!("copsd: statedocs {m}"));
     let docs = Arc::new(if explicit { d.with_db_path(&ctx.db) } else { d });
-    let paths = cops_providers::Paths {
-        claudeops_dir: state.to_string(),
-        home: home.to_string(),
-        repo_dir: repo,
-    };
     // `python`: yalnız SearXNG ayrık kurulumu (ucli) kullanır; ucli açılışı Python'a bırakıldığından koşmaz.
     // Tanı günlüğü: `db`/`dual` kipinde Python `diag_log` gibi DB `log` akışına da aynalanır (`files` kipinde ayna no-op).
     let store = StateDocStore::new(docs.clone());

@@ -1,0 +1,211 @@
+//! C6c dilim 1 (`docs/rs-c6c.md`): `/api/ucli/*` ve `/api/io/*` SALT OKUMA uçları Rust'ta.
+//!
+//! Planlayıcılar `cops-ep-ucli` içindedir ([`cops_ep_ucli::dispatch_get`], Python kehanetli paritesi orada); burası yalnız
+//! HTTP bağıdır. YALNIZ durum dizininde [`ACTIVATION_FILE`] varsa (açılışta bakılır; varsayılan KAPALI) ve çok kullanıcı kipinde
+//! DEĞİLKEN kaydedilir (çok kullanıcıda `approvals` görünürlüğü kişiye bağlıdır, Python cevaplar).
+//!
+//! Python'a bırakılan istekler (kanca `None` döner, bayt bayt iletilir):
+//! - imzalı iletim (`x-cops-fwd*`): uzak host kendi cevabını Python'dan alır;
+//! - `host=<uzak>` (`checks`, `checks-mode`, `metrics*`, `compare`: Python `web_hosts.proxy_get` yapar);
+//! - hesaplama paniği ya da `spawn_blocking` hatası.
+//!
+//! Yazan uçlar (`ask`, `checks`, `checks-mode` POST, `approvals` POST, `io/ask`) BU dilimde yok: kayıtlı değildir, Python cevaplar.
+//! Geri dönüş: dosyayı sil + restart ya da `front_force_proxy` + SIGHUP.
+
+use crate::routes::RouteCtx;
+use cops_auth::authz::{BoxFut, RequestView};
+use cops_ep_ucli::real_env::RealUcliEnv;
+use cops_ep_ucli::{dispatch_get, Ctx, Viewer, GET_PATHS};
+use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
+use cops_proxy::routes::RouteTable;
+use std::path::Path;
+use std::sync::Arc;
+
+/// Etkinleştirme dosyası (durum dizininde).
+pub const ACTIVATION_FILE: &str = "front_ucli_read";
+
+/// Python'da `host=` yönlendirmesi olan yollar (`web.py` `do_GET`, TBD#264); diğerleri `host`u okumaz.
+const HOST_ROUTED: [&str; 5] = [
+    "/api/ucli/checks",
+    "/api/ucli/checks-mode",
+    "/api/ucli/metrics",
+    "/api/ucli/metrics/sessions",
+    "/api/ucli/compare",
+];
+
+/// Kaydedilen yollar: `cops-ep-ucli` GET yolları. `/api/status/*` eşleri (Rust'a özgü, `status.read` önekinde) başka yerde.
+pub fn paths() -> &'static [&'static str] {
+    &GET_PATHS
+}
+
+fn signed_forward(view: &RequestView) -> bool {
+    view.headers
+        .iter()
+        .any(|(k, _)| k.to_ascii_lowercase().starts_with("x-cops-fwd"))
+}
+
+/// Bu isteği Rust cevaplamalı mı (G/Ç yok): `GET`, bilinen yol, imzasız, yerel.
+fn ours(view: &RequestView) -> bool {
+    view.method == "GET"
+        && GET_PATHS.contains(&view.path.as_str())
+        && !signed_forward(view)
+        && (!HOST_ROUTED.contains(&view.path.as_str())
+            || cops_ep_state::local_host(&view.raw_query))
+}
+
+/// `Reply` -> Python `_json(obj, status)` baytları.
+fn response(reply: &cops_ep_ucli::Reply) -> RouteResponse {
+    RouteResponse {
+        status: reply.status,
+        headers: vec![(
+            "Content-Type".into(),
+            "application/json; charset=utf-8".into(),
+        )],
+        body: reply.body_bytes(),
+    }
+}
+
+pub struct UcliReadHook {
+    env: Arc<RealUcliEnv>,
+}
+
+impl UcliReadHook {
+    pub fn new(env: Arc<RealUcliEnv>) -> UcliReadHook {
+        UcliReadHook { env }
+    }
+
+    /// Hesap (engelleyici): `None` = Python'a. Görünürlük süzgeci: tek kullanıcı kipinde herkes (`Viewer::all`, Python `p is None`).
+    fn serve(&self, view: &RequestView) -> Option<RouteResponse> {
+        let ctx = Ctx { env: &*self.env };
+        dispatch_get(&ctx, &view.path, &view.raw_query, &Viewer::all()).map(|r| response(&r))
+    }
+}
+
+impl RouteHook for UcliReadHook {
+    fn route(&self, view: &RequestView) -> Option<usize> {
+        ours(view).then_some(0)
+    }
+    fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
+        Box::pin(async { RouteResponse::error(500, "internal error") }) // may_pass: çağrılmaz
+    }
+    fn may_pass(&self) -> bool {
+        true
+    }
+    fn handle_or_pass(&self, view: RequestView) -> BoxFut<'_, Option<RouteResponse>> {
+        let me = UcliReadHook {
+            env: self.env.clone(),
+        };
+        Box::pin(async move {
+            tokio::task::spawn_blocking(move || me.serve(&view))
+                .await
+                .ok()
+                .flatten()
+        })
+    }
+}
+
+/// Etkin mi (dosya var).
+pub fn enabled(state_dir: &Path) -> bool {
+    state_dir.join(ACTIVATION_FILE).is_file()
+}
+
+/// `RealUcliEnv`: paylaşılan oturum çekirdeğinin (model önbelleği, canlı sorgu) ve yazılabilir belge deposunun üstüne kurulur.
+pub fn build_env(ctx: &RouteCtx) -> Result<Arc<RealUcliEnv>, &'static str> {
+    let paths = crate::session_hook::paths_of(ctx)?;
+    let svc = ctx.shared_session_svc()?;
+    Ok(Arc::new(RealUcliEnv::new(
+        paths,
+        Arc::new(svc.rt.probe()),
+        svc.rt.models.clone(),
+        svc.docs.clone(),
+    )))
+}
+
+/// Rotaları kaydeder; ön koşul eksikse hiçbir şey kaydetmez (neden stderr'e).
+pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
+    if !enabled(&ctx.state_dir) {
+        return;
+    }
+    if ctx.multi_user {
+        eprintln!("copsd: /api/ucli + /api/io okumaları Python'da: yerel uç yetki kancası takılı");
+        return;
+    }
+    let env = match build_env(ctx) {
+        Ok(e) => e,
+        Err(why) => {
+            eprintln!("copsd: /api/ucli + /api/io okumaları Python'da: {why}");
+            return;
+        }
+    };
+    let hook: Arc<dyn RouteHook> = Arc::new(UcliReadHook::new(env));
+    for p in paths() {
+        table.get(p, hook.clone());
+    }
+    eprintln!(
+        "copsd: /api/ucli + /api/io okumaları (C6c dilim 1, {} yol) Rust'ta",
+        paths().len()
+    );
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    fn view(method: &str, path: &str, q: &str, hdrs: &[(&str, &str)]) -> RequestView {
+        RequestView {
+            method: method.into(),
+            path: path.into(),
+            raw_query: q.into(),
+            headers: hdrs
+                .iter()
+                .map(|(k, v)| (k.to_ascii_lowercase(), v.to_string()))
+                .collect(),
+            client_ip: std::net::IpAddr::from([127, 0, 0, 1]),
+            peer_loopback: true,
+        }
+    }
+
+    #[test]
+    fn claims_only_local_unsigned_gets() {
+        assert!(ours(&view("GET", "/api/io/providers", "", &[])));
+        assert!(ours(&view("GET", "/api/ucli/checks", "host=local", &[])));
+        assert!(ours(&view("GET", "/api/ucli/checks", "host=", &[])));
+        // uzak host: Python proxy_get yapar
+        assert!(!ours(&view("GET", "/api/ucli/checks", "host=yuhem", &[])));
+        assert!(!ours(&view("GET", "/api/ucli/compare", "host=yuhem", &[])));
+        // host'u okumayan yol: Python da yerel cevaplar
+        assert!(ours(&view("GET", "/api/io/sessions", "host=yuhem", &[])));
+        // imzalı iletim Python'a
+        assert!(!ours(&view(
+            "GET",
+            "/api/io/providers",
+            "",
+            &[("X-Cops-Fwd-Sig", "x")]
+        )));
+        // yazan yöntem / bilinmeyen yol
+        assert!(!ours(&view("POST", "/api/ucli/checks", "", &[])));
+        assert!(!ours(&view("GET", "/api/ucli/ask", "", &[])));
+    }
+
+    #[test]
+    fn off_without_activation_file() {
+        let d = tempfile_dir();
+        assert!(!enabled(&d));
+        std::fs::write(d.join(ACTIVATION_FILE), "").unwrap();
+        assert!(enabled(&d));
+        std::fs::remove_dir_all(&d).ok();
+    }
+
+    fn tempfile_dir() -> std::path::PathBuf {
+        let d = std::env::temp_dir().join(format!(
+            "ucli-hook-{}-{}",
+            std::process::id(),
+            std::time::SystemTime::now()
+                .duration_since(std::time::UNIX_EPOCH)
+                .unwrap()
+                .subsec_nanos()
+        ));
+        std::fs::create_dir_all(&d).unwrap();
+        d
+    }
+}
