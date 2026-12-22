@@ -960,11 +960,11 @@ def _retire_identity_dir(root: str) -> str:
             st = default_store()
             for doc in docs:
                 path = os.path.join(root, os.path.relpath(doc, statedocs.name_for(root)) + ".json")
-                if not os.path.exists(path) or (statedocs._effective(doc) == "db" and doc not in statedocs._DIRTY):
+                if not os.path.exists(path) or (statedocs._effective(doc) == "db" and not statedocs.is_dirty(doc, path)):
                     atomic_write_json(path, st.get_doc(doc), mode=0o600)
             for doc in docs:
                 st.delete_doc(doc)
-                statedocs._DIRTY.discard(doc)
+                statedocs.clear_dirty(doc, os.path.join(root, os.path.relpath(doc, statedocs.name_for(root)) + ".json"))
                 statedocs._SYNCED.pop(doc, None)
         dest = os.path.join(os.path.dirname(root), ".removed", f"{os.path.basename(root)}-{time.strftime('%Y%m%d_%H%M%S')}")
         os.makedirs(os.path.dirname(dest), exist_ok=True)
