@@ -218,5 +218,23 @@ class DiskTopDirsUidTest(unittest.TestCase):
         self.assertEqual(roots[0], "/tmp/claude-4242")
 
 
+class AutoApprovedFindingLabelTest(unittest.TestCase):
+    """S21: kuralın onayladığı bulgu oturuma "sahip onayladı" diye gitmez."""
+
+    def test_message_says_owner_did_not_see_it(self):
+        rec = {"project": "p", "severity": "P2", "title": "t", "where": "a.py:1", "state": "exported", "exported_to": "TODO.md"}
+        data = {"f1": dict(rec, decided_by="auto"), "f2": dict(rec, decided_by="owner")}
+        for host in ("", "h1"):
+            rows = sa.candidates([data], lambda n: "", lambda n: host)
+            for lang, owner in (("tr", "Sahibin"), ("en", "The owner approved")):
+                msg = sa.build_advance_message(rows, lang)
+                self.assertIn("- f1 | P2 | a.py:1 | t [auto]\n", msg)
+                self.assertIn("- f2 | P2 | a.py:1 | t\n", msg)
+                self.assertNotIn(owner, msg)
+                self.assertIn("[auto] = ", msg)
+                self.assertIn(owner, sa.build_advance_message(rows[1:], lang))
+                self.assertNotIn("[auto]", sa.build_advance_message(rows[1:], lang))
+
+
 if __name__ == "__main__":
     unittest.main()
