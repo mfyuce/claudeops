@@ -5,6 +5,7 @@
 
 use crate::common::*;
 use crate::fam_bg::Rng;
+use crate::fam_chat::copilot_db;
 use crate::fam_live::with_sessions;
 use cops_providers::claude_resume::{
     META_CACHE_MAX, META_HEAD_LINES, RESUME_SCAN_LIMIT, STUB_MAX_BYTES,
@@ -12,7 +13,8 @@ use cops_providers::claude_resume::{
 use cops_providers::codex_resume::MAX_ROLLOUT_SCAN;
 use cops_providers::pyjson::Py;
 use cops_providers::{
-    agy_resume, copilot, ids_held_by_others, AgySidStore, Cli, Live, LiveSession, MetaCache,
+    agy_resume, copilot, ids_held_by_others, AgySidStore, Cli, Live, LiveSession, LiveSnapshot,
+    MetaCache,
 };
 use rusqlite::types::Value as Sql;
 use serde_json::{json, Value};
@@ -944,6 +946,93 @@ fn copilot_cases(b: &mut Build<'_>) {
     b.push(c);
 }
 
+/// Kimliği bilinmeyen codex/copilot oturumunun canlı konuşması: tek süreç + tek yeni cevaplı konuşma yoksa sonuç yok.
+fn live_sid_cases(b: &mut Build<'_>) {
+    let cwd = b.cwd();
+    let messy = format!("{cwd}/./z/..");
+    let procs = |cli: &str| {
+        vec![
+            ("tek", json!([[1, cli, cwd]])),
+            ("tek-artikli-cwd", json!([[1, cli, messy]])),
+            ("baska-cli-ve-dizin", json!([[1, cli, cwd], [2, "claude", cwd], [3, cli, "/baska"]])),
+            ("kardes", json!([[1, cli, cwd], [2, cli, cwd]])),
+            ("baska-surec", json!([[9, cli, cwd]])),
+            ("yok", json!([])),
+            ("tarama-hatasi", json!("hata")),
+        ]
+    };
+    // önceki süreç kümesi x şimdiki süreçler
+    let queries = |mut c: B, cli: &str, befores: &[Value]| {
+        for (_, live) in procs(cli) {
+            c = c.q(json!({"f": "snapshot", "cli": cli, "cwd": cwd, "live": live}));
+            for before in befores {
+                for pids in [json!([1]), json!([1, 2]), json!([]), Value::Null] {
+                    c = c.q(json!({"f": "discover", "cli": cli, "cwd": cwd, "live": live, "before": [pids, before]}));
+                }
+            }
+        }
+        c
+    };
+    let line = |role: &str| {
+        format!("{}\n", json!({"timestamp": "t", "type": "response_item",
+            "payload": {"type": "message", "role": role, "content": []}}))
+    };
+    let (mine, other) = (format!("{ROLL}/rollout-1-{U1}.jsonl"), format!("{ROLL}/rollout-2-{U2}.jsonl"));
+    let own = |extra: Value| meta_line(json!(cwd), extra);
+    let answered = |meta: String| format!("{meta}{}{}", line("user"), line("assistant"));
+    let head = own(json!({})).len();
+    for (id, files) in [
+        ("tek", vec![(&mine, answered(own(json!({}))))]),
+        ("cevapsiz", vec![(&mine, format!("{}{}", own(json!({})), line("user")))]),
+        ("iki-cevapli", vec![(&mine, answered(own(json!({})))), (&other, answered(own(json!({}))))]),
+        ("baska-dizin", vec![(&mine, answered(meta_line(json!("/baska"), json!({}))))]),
+        ("cwd-yok", vec![(&mine, answered(meta_line(Value::Null, json!({}))))]),
+        ("source-cli", vec![
+            (&mine, answered(own(json!({"source": "cli"})))),
+            (&other, answered(own(json!({"source": "exec"})))),
+        ]),
+        ("source-nesne", vec![(&mine, answered(own(json!({"source": {"subagent": "review"}}))))]),
+        ("source-null", vec![(&mine, answered(own(json!({"source": null}))))]),
+        ("bozuk-kuyruk", vec![(&mine, format!("{}{{yarim", own(json!({}))))]),
+    ] {
+        let mut c = B::new(&format!("codex-canli-{id}"));
+        let mut full = map(json!({}));
+        for (rel, body) in files {
+            full.insert(b.abs(rel), json!(body.len()));
+            c = c.at(rel.clone(), body, T0);
+        }
+        let befores = [json!({}), json!({ b.abs(&mine): head }), Value::Object(full)];
+        let c = queries(c, "codex", &befores);
+        b.push(c);
+    }
+    let kimliksiz = format!("{ROLL}/rollout-adsiz.jsonl");
+    let c = B::new("codex-canli-kimliksiz-ad").at(kimliksiz, answered(own(json!({}))), T0);
+    let c = queries(c, "codex", &[json!({})]);
+    b.push(c);
+
+    let t = |s: &str| Sql::Text(s.into());
+    let db = |turns: &[(&str, i64, Sql, Sql)], sessions: &[(Sql, Sql)]| with_sessions(&copilot_db(turns), sessions);
+    let here = |id: &str| (t(id), t(&cwd));
+    let befores = [json!({}), json!({"m": 0}), json!({"m": 1}), json!({"m": 0, "o": 3}), Value::Null];
+    for (id, body) in [
+        ("tek", db(&[("m", 0, t("q"), t("a")), ("m", 1, t("q"), t("a"))], &[here("m")])),
+        ("cevapsiz", db(&[("m", 1, t("q"), Sql::Null), ("m", 2, t("q"), t(""))], &[here("m")])),
+        ("iki", db(&[("m", 1, t("q"), t("a")), ("o", 3, t("q"), t("a"))], &[here("m"), here("o")])),
+        ("baska-dizin", db(&[("m", 1, t("q"), t("a"))], &[(t("m"), t("/baska"))])),
+        ("cwd-tipleri", db(
+            &[("m", 1, t("q"), t("a")), ("o", 3, t("q"), t("a")), ("p", 1, t("q"), t("a"))],
+            &[(t("m"), t(&messy)), (t("o"), Sql::Null), (t("p"), Sql::Integer(0))],
+        )),
+        ("bozuk", b"not a database at all, definitely not".to_vec()),
+        ("tablo-yok", sessions_db(&[here("m")])),
+    ] {
+        let c = queries(B::new(&format!("copilot-canli-{id}")).raw(COPILOT_DB, body), "copilot", &befores);
+        b.push(c);
+    }
+    let c = queries(B::new("copilot-canli-db-yok"), "copilot", &befores);
+    b.push(c);
+}
+
 fn dispatch_cases(b: &mut Build<'_>) {
     let cwd = b.cwd();
     let mut c = B::new("diger");
@@ -953,7 +1042,12 @@ fn dispatch_cases(b: &mut Build<'_>) {
             c = c.q(json!({"f": "stopped", "cli": cli, "cwd": cwd, "name": name}));
         }
         c = c.q(json!({"f": "snapshot", "cli": cli, "cwd": cwd}));
-        c = c.q(json!({"f": "discover", "cli": cli, "cwd": cwd, "before": []}));
+        let before = if matches!(cli, "codex" | "copilot") {
+            json!([[], {}])
+        } else {
+            json!([])
+        };
+        c = c.q(json!({"f": "discover", "cli": cli, "cwd": cwd, "before": before}));
     }
     c = c.q(json!({"f": "constants"}));
     b.push(c);
@@ -1128,6 +1222,59 @@ impl AgySidStore for MemStore {
     }
 }
 
+/// Sahte süreç taraması (`harness.py::_live_procs`).
+fn live_procs(q: &Value) -> Option<Vec<cops_procscan::Session>> {
+    if q["live"] == "hata" {
+        return None;
+    }
+    let rows = q["live"].as_array().cloned().unwrap_or_default();
+    Some(
+        rows.iter()
+            .map(|r| cops_procscan::Session {
+                pid: r[0].as_u64().unwrap() as u32,
+                cli: r[1].as_str().unwrap().into(),
+                cwd: r[2].as_str().unwrap().into(),
+                ..Default::default()
+            })
+            .collect(),
+    )
+}
+
+fn snapshot_json(snap: Option<LiveSnapshot>) -> Value {
+    match snap {
+        None => Value::Null,
+        Some(LiveSnapshot::Agy(ids)) => json!(ids),
+        Some(LiveSnapshot::Codex { pids, sizes }) => json!([pids, sizes]),
+        Some(LiveSnapshot::Copilot { pids, answered }) => json!([pids, answered]),
+    }
+}
+
+fn snapshot_of(cli: Cli, v: &Value) -> Option<LiveSnapshot> {
+    let pids = || {
+        v[0].as_array()
+            .map(|a| a.iter().map(|p| p.as_u64().unwrap() as u32).collect())
+    };
+    match cli {
+        Cli::Agy if !v.is_null() => Some(LiveSnapshot::Agy(strs(Some(v)).into_iter().collect())),
+        Cli::Codex => Some(LiveSnapshot::Codex {
+            pids: pids(),
+            sizes: v[1]
+                .as_object()
+                .unwrap()
+                .iter()
+                .map(|(k, n)| (k.clone(), n.as_u64().unwrap()))
+                .collect(),
+        }),
+        Cli::Copilot => Some(LiveSnapshot::Copilot {
+            pids: pids(),
+            answered: v[1]
+                .as_object()
+                .map(|o| o.iter().map(|(k, n)| (k.clone(), n.as_i64().unwrap())).collect()),
+        }),
+        _ => None,
+    }
+}
+
 fn rs_resume(e: &Env, c: &Case) -> RsOut {
     let settings = e.settings();
     let paths = e.paths();
@@ -1175,11 +1322,11 @@ fn rs_resume(e: &Env, c: &Case) -> RsOut {
                     json!([m.title, m.cwd])
                 }
                 "chat_rows" => json!(live.has_chat_rows(s("path").unwrap())),
-                "snapshot" => json!(live.snapshot_for_live_sid(cli)),
-                "discover" => {
-                    let before = (!q["before"].is_null()).then(|| set(&q["before"]));
-                    json!(live.discover_live_sid(cli, before.as_ref()))
+                "snapshot" => {
+                    snapshot_json(live.snapshot_for_live_sid(cli, cwd, &|| live_procs(q)))
                 }
+                "discover" => json!(snapshot_of(cli, &q["before"])
+                    .and_then(|b| live.discover_live_sid(cwd, &b, &|| live_procs(q)))),
                 "held" => {
                     let rows = q["live"].as_array().map(|a| {
                         a.iter()
@@ -1258,6 +1405,7 @@ pub fn run() {
         codex_cases(&mut b);
         agy_cases(&mut b);
         copilot_cases(&mut b);
+        live_sid_cases(&mut b);
         dispatch_cases(&mut b);
         divergences(&mut b);
         (b.cases, b.times, b.expect)

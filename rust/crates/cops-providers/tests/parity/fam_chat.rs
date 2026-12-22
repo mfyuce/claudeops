@@ -1349,7 +1349,7 @@ fn agy_cases(b: &mut Build<'_>) {
 
 // ----------------------------------------------------------------------------------------------------------- copilot
 
-fn copilot_db(rows: &[(&str, i64, Sql, Sql)]) -> Vec<u8> {
+pub fn copilot_db(rows: &[(&str, i64, Sql, Sql)]) -> Vec<u8> {
     let rows: Vec<Vec<Sql>> = rows
         .iter()
         .map(|(s, i, u, a)| {

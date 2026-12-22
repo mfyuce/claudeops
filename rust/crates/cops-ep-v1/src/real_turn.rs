@@ -5,10 +5,9 @@ use crate::real_host::V1Env;
 use cops_providers::py_re;
 use cops_providers::pyjson::Py;
 use cops_providers::tui::{strip_ansi, Pane};
-use cops_providers::{Cli, Live};
+use cops_providers::{Cli, Diag, Live, LiveSnapshot};
 use cops_turns::TurnIo;
 use std::cell::RefCell;
-use std::collections::BTreeSet;
 use std::sync::atomic::{AtomicBool, Ordering};
 
 /// `is_busy_now`in yakaladığı geçmiş satırı (Python `tmux_capture(name, lines=8)`).
@@ -21,10 +20,10 @@ pub struct PaneTurnIo<'a, P: Pane> {
     pub name: &'a str,
     pub cwd: &'a str,
     /// `live_snapshot` (yalnız sid yokken).
-    pub snapshot: Option<&'a BTreeSet<String>>,
+    pub snapshot: Option<&'a LiveSnapshot>,
     /// `cancel` olayı; yoksa hiç iptal yok.
     pub cancel: Option<&'a AtomicBool>,
-    /// Keşfedilen kimliğin kaydı için; `None` = kayıt yok.
+    /// Keşif için süreç taraması ve keşfedilen kimliğin kaydı; `None` = ikisi de yok (codex/copilot'ta kimlik bulunamaz).
     pub env: Option<&'a dyn V1Env>,
     busy: BusyMatcher,
 }
@@ -65,7 +64,7 @@ impl<'a, P: Pane> PaneTurnIo<'a, P> {
         cli: Cli,
         name: &'a str,
         cwd: &'a str,
-        snapshot: Option<&'a BTreeSet<String>>,
+        snapshot: Option<&'a LiveSnapshot>,
         cancel: Option<&'a AtomicBool>,
     ) -> Self {
         PaneTurnIo {
@@ -79,6 +78,15 @@ impl<'a, P: Pane> PaneTurnIo<'a, P> {
             env: None,
             busy: BusyMatcher::default(),
         }
+    }
+
+    /// `diag_log(event, name=, <key>=)`.
+    fn log(&self, event: &'static str, key: &'static str, value: &str) {
+        let text = |s: &str| Py::Str(s.to_string()).to_value();
+        self.pane.diag(&Diag {
+            event,
+            fields: vec![("name", text(self.name)), (key, text(value))],
+        });
     }
 }
 
@@ -98,7 +106,14 @@ impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
         None
     }
     fn discover_live_sid(&self) -> Option<String> {
-        self.live.discover_live_sid(self.cli, self.snapshot)
+        let scan = || self.env.and_then(|e| e.scan().ok());
+        self.live.discover_live_sid(self.cwd, self.snapshot?, &scan)
+    }
+    fn live_sid_discovered(&self, sid: &str) {
+        self.log("live_sid_discovered", "sid", sid);
+    }
+    fn live_sid_unknown(&self) {
+        self.log("live_sid_unknown", "cli", self.cli.name());
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Self::Exchange> {
         self.live.last_exchange(self.cli, self.cwd, sid)

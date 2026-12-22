@@ -16,7 +16,7 @@ out = []
 for c in sc:
     clock = [0.0]
     sleeps = [0]
-    calls = {"ex": [], "cancel": 0, "push": 0, "busy": 0, "mk": []}
+    calls = {"ex": [], "cancel": 0, "push": 0, "busy": 0, "mk": [], "diag": []}
     mk_seq = list(c.get("mk") or [None])
     ex_seq = list(c["ex"]); busy_seq = list(c.get("busy") or [False]); push_seq = list(c.get("push") or []); disc = list(c.get("disc") or [])
     class P:
@@ -45,9 +45,9 @@ for c in sc:
     kw = dict(timeout=c.get("timeout", 10), poll=c.get("poll", 1.0), stable_polls=c.get("stable", 2), require_marker=c.get("marker"), baseline_marker=c.get("bm"))
     if "cancel_at" in c: kw["cancel"] = Cancel()
     if "push" in c: kw["push_check"] = push
-    with mock.patch.object(turns.time, "sleep", sleep), mock.patch.object(turns.time, "monotonic", lambda: clock[0]), mock.patch.object(turns, "is_busy_now", busy), mock.patch.object(turns, "diag_log", lambda *a, **k: None):
+    with mock.patch.object(turns.time, "sleep", sleep), mock.patch.object(turns.time, "monotonic", lambda: clock[0]), mock.patch.object(turns, "is_busy_now", busy), mock.patch.object(turns, "diag_log", lambda e, **k: calls["diag"].append(e)):
         r = turns.wait_for_reply(s, P(), c["baseline"], {} if c.get("live") else None, **kw)
-    out.append({"r": r, "sids": calls["ex"], "sleeps": sleeps[0], "cancel": calls["cancel"], "push": calls["push"], "busy": calls["busy"], "mk": calls["mk"]})
+    out.append({"r": r, "sids": calls["ex"], "sleeps": sleeps[0], "cancel": calls["cancel"], "push": calls["push"], "busy": calls["busy"], "mk": calls["mk"], "diag": calls["diag"]})
 print(json.dumps(out))
 "#;
 
@@ -59,6 +59,7 @@ struct Fake {
     push: RefCell<Vec<Option<String>>>,
     disc: RefCell<Vec<Option<String>>>,
     sids: RefCell<Vec<Option<String>>>,
+    diag: RefCell<Vec<&'static str>>,
     mk: RefCell<Vec<Option<String>>>,
     mk_sids: RefCell<Vec<Option<String>>>,
     cancel_calls: Cell<u32>,
@@ -112,6 +113,12 @@ impl TurnIo for Fake {
         } else {
             d.remove(0)
         }
+    }
+    fn live_sid_discovered(&self, _sid: &str) {
+        self.diag.borrow_mut().push("live_sid_discovered");
+    }
+    fn live_sid_unknown(&self) {
+        self.diag.borrow_mut().push("live_sid_unknown");
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Value> {
         self.sids.borrow_mut().push(sid.map(String::from));
@@ -246,6 +253,18 @@ fn scenarios() -> Vec<(String, Value)> {
             json!({"ex": [ex("a"), ex("a")], "baseline": b(), "live": true, "disc": ["", "S2"]}),
         ),
         (
+            "live sid never found",
+            json!({"ex": [ex("a")], "baseline": b(), "live": true, "timeout": 5}),
+        ),
+        (
+            "live sid never found, cancelled",
+            json!({"ex": [ex("a")], "baseline": b(), "live": true, "cancel_at": 5}),
+        ),
+        (
+            "live sid never found, pushed",
+            json!({"ex": [ex("a")], "baseline": b(), "live": true, "push": [null, "p"]}),
+        ),
+        (
             "no live",
             json!({"ex": [ex("a"), ex("a")], "baseline": b(), "disc": ["S1"]}),
         ),
@@ -342,6 +361,7 @@ fn rust_run(sc: &Value) -> Value {
         push: RefCell::new(strs("push")),
         disc: RefCell::new(strs("disc")),
         sids: RefCell::new(Vec::new()),
+        diag: RefCell::new(Vec::new()),
         mk: RefCell::new(match strs("mk") {
             m if m.is_empty() => vec![None],
             m => m,
@@ -365,7 +385,7 @@ fn rust_run(sc: &Value) -> Value {
     };
     let r = wait_for_reply(&io, &sc["baseline"], &opts);
     json!({"r": r, "sids": *io.sids.borrow(), "sleeps": io.sleeps.get(),
-           "cancel": io.cancel_calls.get(), "push": io.push_calls.get(), "busy": io.busy_calls.get(), "mk": *io.mk_sids.borrow()})
+           "cancel": io.cancel_calls.get(), "push": io.push_calls.get(), "busy": io.busy_calls.get(), "mk": *io.mk_sids.borrow(), "diag": *io.diag.borrow()})
 }
 
 #[test]

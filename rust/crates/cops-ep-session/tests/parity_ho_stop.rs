@@ -9,6 +9,7 @@ use cops_ep_session::ho_stop::{
     wait_local_via_turns, Code, HoProc, HoSpawn, HoStopIo, HoStopJob, HoStopJobs, HoStopReq, Kind,
     PyExc, R,
 };
+use cops_providers::LiveSnapshot;
 use cops_state::{pycompat, Json};
 use serde_json::{json, Value};
 use std::cell::{Cell, RefCell};
@@ -227,15 +228,16 @@ impl HoStopIo for Fake {
         self.l(format!("handover|{name}|{lang}|exact={}", pyb(exact)));
         Ok(jv(&val(&self.nxt("handover", &self.spec["handover"]))?))
     }
-    fn snapshot_for_live_sid(&self, cwd: &str, _cli: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, cwd: &str, _cli: &str) -> R<Option<LiveSnapshot>> {
         self.l(format!("snapshot_for_live_sid|{cwd}"));
-        Ok(self.spec["live_snapshot"].as_bool().unwrap())
+        let live = self.spec["live_snapshot"].as_bool().unwrap();
+        Ok(live.then(|| LiveSnapshot::Agy(Default::default())))
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         self.l(format!("busy_pattern|{cli}"));
         Ok(self.spec["pattern"].as_str().map(String::from))
     }
-    fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>> {
+    fn discover_live_sid(&self, p: &HoProc, _s: &LiveSnapshot) -> R<Option<String>> {
         self.l(format!("discover|{}", p.cwd));
         Ok(self.spec["discover"].as_str().map(String::from))
     }
@@ -246,7 +248,7 @@ impl HoStopIo for Fake {
         &self,
         p: &HoProc,
         baseline: &Json,
-        live: bool,
+        live: Option<&LiveSnapshot>,
         timeout: f64,
         poll: f64,
         stable_polls: u32,
@@ -258,7 +260,7 @@ impl HoStopIo for Fake {
             p.name,
             g(timeout),
             g(poll),
-            pyb(live),
+            pyb(live.is_some()),
             pyopt(&baseline_marker)
         ));
         self.waiting.set(true);

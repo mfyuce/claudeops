@@ -7,6 +7,7 @@ use cops_ho_stop_hook::compose::{
     json_to_value, rows_to_json, value_to_json, ComposedHoStopIo, EngineBinder, HoRuntime,
     LocalFacts, RemoteWorld, SessionBinder, SessionWorld,
 };
+use cops_providers::LiveSnapshot;
 use cops_state::{Backend, Json, StateDir, StateDocs, TestEnv};
 use cops_steward_core::types::{Config, Project, World};
 use cops_steward_engine::apply::DirectiveReq;
@@ -83,15 +84,15 @@ impl LocalFacts for Facts {
         self.0.l(format!("mark|{}|{s:?}", p.cwd));
         Ok(Some("M".into()))
     }
-    fn snapshot_for_live_sid(&self, c: &str, _cli: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, c: &str, _cli: &str) -> R<Option<LiveSnapshot>> {
         self.0.l(format!("snap|{c}"));
-        Ok(true)
+        Ok(Some(LiveSnapshot::Agy(Default::default())))
     }
     fn busy_pattern(&self, c: &str) -> R<Option<String>> {
         self.0.l(format!("pat|{c}"));
         Ok(None)
     }
-    fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>> {
+    fn discover_live_sid(&self, p: &HoProc, _s: &LiveSnapshot) -> R<Option<String>> {
         self.0.l(format!("disc|{}", p.cwd));
         Ok(Some("S".into()))
     }
@@ -642,7 +643,7 @@ fn local_facts_and_runtime_delegate() {
     let r = rig(vec![]);
     assert!(r.io.has_conversation("claude").unwrap());
     assert!(r.io.is_tmux_backed(7).unwrap());
-    assert!(r.io.snapshot_for_live_sid("/c", "claude").unwrap());
+    assert!(r.io.snapshot_for_live_sid("/c", "claude").unwrap().is_some());
     assert_eq!(r.io.busy_pattern("claude").unwrap(), None);
     r.io.bind_principal(Some("u"));
     r.io.emit_event("/api/stop", "local", "a", Some("u"));

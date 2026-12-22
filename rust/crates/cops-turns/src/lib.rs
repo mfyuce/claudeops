@@ -29,6 +29,8 @@ pub trait TurnIo {
     fn assistant(ex: &Self::Exchange) -> String;
     /// `diag_log("live_sid_discovered", ...)`.
     fn live_sid_discovered(&self, _sid: &str) {}
+    /// `diag_log("live_sid_unknown", ...)`: süre bitti, kimlik hiç bulunamadı (transkript hiç okunmadı).
+    fn live_sid_unknown(&self) {}
     /// `provider.remember_live_sid(s.name, sid)`: tur sırasında keşfedilen kimlik, yanıtı oradan okununca.
     fn remember_live_sid(&self, _sid: &str) {}
 }
@@ -40,7 +42,8 @@ pub struct WaitOpts {
     pub pattern: Option<String>,
     /// Oturumun bilinen sid'i (`s.sid`).
     pub sid: Option<String>,
-    /// `live_snapshot is not None`.
+    /// `live_snapshot is not None`: `sid` yokken kimlik bulunana kadar transkript OKUNMAZ (cwd'nin en yenisi kardeş oturumun
+    /// cevabı olabilir).
     pub has_live_snapshot: bool,
     pub timeout: f64,
     pub poll: f64,
@@ -101,10 +104,11 @@ pub fn wait_for_reply<I: TurnIo>(
             return Some(pushed);
         }
         if sid.is_none() && opts.has_live_snapshot {
-            if let Some(found) = io.discover_live_sid().filter(|s| !s.is_empty()) {
-                io.live_sid_discovered(&found);
-                sid = Some(found);
-            }
+            let Some(found) = io.discover_live_sid().filter(|s| !s.is_empty()) else {
+                continue;
+            };
+            io.live_sid_discovered(&found);
+            sid = Some(found);
         }
         // İşaret okumanın iki yanında alınır: arada ilerlediyse eldeki metin ona ait olmayabilir, bu yoklamada kullanılmaz.
         let before = opts
@@ -148,6 +152,9 @@ pub fn wait_for_reply<I: TurnIo>(
             }
         }
     }
+    if sid.is_none() && opts.has_live_snapshot {
+        io.live_sid_unknown();
+    }
     None
 }
 
@@ -159,6 +166,9 @@ mod tests {
     struct Io {
         clock: std::cell::Cell<f64>,
         saved: std::cell::RefCell<Vec<String>>,
+        hidden: bool,
+        reads: std::cell::Cell<u32>,
+        unknown: std::cell::Cell<u32>,
     }
 
     impl TurnIo for Io {
@@ -176,9 +186,13 @@ mod tests {
             None
         }
         fn discover_live_sid(&self) -> Option<String> {
-            Some("fresh".into())
+            (!self.hidden).then(|| "fresh".into())
+        }
+        fn live_sid_unknown(&self) {
+            self.unknown.set(self.unknown.get() + 1);
         }
         fn last_exchange(&self, _sid: Option<&str>) -> Option<String> {
+            self.reads.set(self.reads.get() + 1);
             Some("ans".into())
         }
         fn busy_now(&self, _pattern: &str) -> bool {
@@ -190,6 +204,22 @@ mod tests {
         fn remember_live_sid(&self, sid: &str) {
             self.saved.borrow_mut().push(sid.to_string());
         }
+    }
+
+    #[test]
+    fn undiscovered_sid_never_reads_the_transcript() {
+        let io = Io {
+            hidden: true,
+            ..Io::default()
+        };
+        let opts = WaitOpts {
+            has_live_snapshot: true,
+            stable_polls: 1,
+            timeout: 5.0,
+            ..WaitOpts::default()
+        };
+        assert_eq!(wait_for_reply(&io, &String::new(), &opts), None);
+        assert_eq!((io.reads.get(), io.unknown.get()), (0, 1));
     }
 
     /// Her yoklamada `(metin, işaret)` dizisinin sıradaki adımı; dizi bitince sonuncusu.

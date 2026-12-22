@@ -497,6 +497,22 @@ sc("yerel tam devir: bekleme döngüsü + _stop", spec_of(
     RUN,
     get("name=s1"),
 ])
+sc("kimliği bilinmeyen oturum: anlık görüntü + işaret devirden ÖNCE, keşif bulunca okunur; aynı cevap işaretle tanınır", spec_of(
+    find={"kind": "exact", "procs": [dict(PROC, cli="codex", sid=None)]}, live_snapshot=True, discover="SID9",
+    baseline={"user": "u", "assistant": "READY FOR HANDOVER"}, marker="m1", markers=[[6, "m2"]],
+), [
+    post(name="s1", ho=True),
+    RUN,
+    get("name=s1"),
+])
+sc("kimlik hiç bulunamaz: transkript okunmaz, oturum KAPATILMAZ", spec_of(
+    find={"kind": "exact", "procs": [dict(PROC, cli="codex", sid=None)]}, live_snapshot=True,
+    exchanges=[[2, {"user": "u", "assistant": "kardeşin READY FOR HANDOVER"}]],
+), [
+    post(name="s1", ho=True),
+    RUN,
+    get("name=s1"),
+])
 sc("yerel devir hatası: oturum KAPATILMAZ (handover_failed)", spec_of(
     find={"kind": "exact", "procs": [PROC]}, handover=[{"ok": False, "error": "no pane"}],
 ), [

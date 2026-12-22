@@ -7,7 +7,7 @@ use crate::real_turn::PaneTurnIo;
 use crate::{OWNED_BY, TIMEOUT_SECS};
 use cops_ep_term::resolve::{term_resolve, Live as TLive, Probe};
 use cops_providers::tui::Pane;
-use cops_providers::{Cli, Live};
+use cops_providers::{Cli, Live, LiveSnapshot};
 use cops_state::{Json, Map};
 use cops_turns::{wait_for_reply, WaitOpts};
 use std::collections::BTreeSet;
@@ -161,7 +161,7 @@ impl<P: Pane> RealV1Host<'_, P> {
         Json::Object(out)
     }
 
-    fn io<'b>(&'b self, s: &'b Sess, snap: Option<&'b BTreeSet<String>>) -> PaneTurnIo<'b, P> {
+    fn io<'b>(&'b self, s: &'b Sess, snap: Option<&'b LiveSnapshot>) -> PaneTurnIo<'b, P> {
         let mut io = PaneTurnIo::new(
             self.pane,
             self.live,
@@ -178,7 +178,7 @@ impl<P: Pane> RealV1Host<'_, P> {
 
 impl<P: Pane> V1Host for RealV1Host<'_, P> {
     type Exchange = cops_providers::chat::Exchange;
-    type Snap = Option<BTreeSet<String>>;
+    type Snap = Option<LiveSnapshot>;
 
     fn resolve(&self, model: &str) -> Result<Sess, String> {
         let sessions = self.env.scan()?;
@@ -214,7 +214,8 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
     }
 
     fn snapshot(&self, s: &Sess) -> Self::Snap {
-        self.live.snapshot_for_live_sid(Cli::parse(&s.cli))
+        self.live
+            .snapshot_for_live_sid(Cli::parse(&s.cli), &s.cwd, &|| self.env.scan().ok())
     }
 
     fn blocked(&self, s: &Sess) -> String {
@@ -246,7 +247,7 @@ impl<P: Pane> V1Host for RealV1Host<'_, P> {
         let opts = WaitOpts {
             pattern: cli.busy_status_pattern().map(String::from),
             sid: s.sid.clone(),
-            has_live_snapshot: snap.is_some(),
+            has_live_snapshot: snapshot.is_some(),
             timeout: f64::from(TIMEOUT_SECS),
             baseline_marker,
             ..WaitOpts::default()

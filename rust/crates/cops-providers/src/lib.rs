@@ -50,6 +50,6 @@ pub use live::{FileStat, Live, LiveProbe, SqlCell};
 pub use model_sources::{CatalogNeed, HttpRequest, ModelIo, ModelSources, RunRequest, SecretValue};
 pub use probe::{BuildOutput, Diag, Effect, McpRegisterError, Paths, Probe, SpawnError};
 pub use provider::{BuildArgs, Cli, McpSpec, ModelCatalog, Providers};
-pub use resume::{ids_held_by_others, LiveSession};
+pub use resume::{ids_held_by_others, LiveSession, LiveSnapshot, ScanFn};
 pub use settings::Settings;
 pub use tui::{strip_ansi, DismissOutcome, Key, Pane, PaneSendError, SwitchOutcome};

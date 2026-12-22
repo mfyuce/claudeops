@@ -18,7 +18,7 @@ use cops_ep_session::ho_stop::{
     remote_named_rows, wait_local_via_turns, HoProc, HoStopIo, Kind, PyExc, R,
 };
 use cops_ep_session::{apply_stop, plan_stop, Ctx, Host};
-use cops_providers::Cli;
+use cops_providers::{Cli, LiveSnapshot};
 use cops_state::{Json, Map};
 use cops_steward_engine::directive_in::{human_stop_with_ho, DirCtx, DirPorts};
 use serde_json::Value;
@@ -68,12 +68,12 @@ pub trait LocalFacts: Send + Sync {
     fn last_exchange(&self, p: &HoProc, sid: Option<&str>) -> R<Option<Json>>;
     /// `turns.reply_marker(provider, cwd, sid)`.
     fn reply_marker(&self, p: &HoProc, sid: Option<&str>) -> R<Option<String>>;
-    /// `provider.snapshot_for_live_sid(cwd) is not None`.
-    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<bool>;
+    /// `provider.snapshot_for_live_sid(cwd)`.
+    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<Option<LiveSnapshot>>;
     /// `provider.busy_status_pattern()`.
     fn busy_pattern(&self, cli: &str) -> R<Option<String>>;
     /// `provider.discover_live_sid(cwd, live_snapshot)`.
-    fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>>;
+    fn discover_live_sid(&self, p: &HoProc, snapshot: &LiveSnapshot) -> R<Option<String>>;
     /// `turns.is_busy_now(name, pattern)`.
     fn busy_now(&self, name: &str, pattern: &str) -> R<bool>;
 }
@@ -239,14 +239,14 @@ impl HoStopIo for ComposedHoStopIo {
         });
         out.unwrap_or_else(|| Err(no_run("handover")))
     }
-    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, cwd: &str, cli: &str) -> R<Option<LiveSnapshot>> {
         self.facts.snapshot_for_live_sid(cwd, cli)
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         self.facts.busy_pattern(cli)
     }
-    fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>> {
-        self.facts.discover_live_sid(p)
+    fn discover_live_sid(&self, p: &HoProc, snapshot: &LiveSnapshot) -> R<Option<String>> {
+        self.facts.discover_live_sid(p, snapshot)
     }
     fn busy_now(&self, name: &str, pattern: &str) -> R<bool> {
         self.facts.busy_now(name, pattern)
@@ -255,7 +255,7 @@ impl HoStopIo for ComposedHoStopIo {
         &self,
         p: &HoProc,
         baseline: &Json,
-        live: bool,
+        live: Option<&LiveSnapshot>,
         timeout: f64,
         poll: f64,
         stable_polls: u32,

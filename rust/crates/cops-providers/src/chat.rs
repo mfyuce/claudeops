@@ -78,12 +78,12 @@ impl Exchange {
 const TAIL_BYTES: u64 = 262_144;
 
 /// Metin kipinde okunan jsonl'ın ham satırları (`\n`, `\r`, `\r\n`; boş parçalar çağıranda elenir).
-fn raw_lines(data: &[u8]) -> impl DoubleEndedIterator<Item = &[u8]> {
+pub(crate) fn raw_lines(data: &[u8]) -> impl DoubleEndedIterator<Item = &[u8]> {
     data.split(|b| matches!(b, b'\n' | b'\r'))
 }
 
 /// Satırdaki JSON NESNESİ; boş, bozuk, UTF-8 olmayan ya da nesne olmayan satır None.
-fn object_line(raw: &[u8]) -> Option<Py> {
+pub(crate) fn object_line(raw: &[u8]) -> Option<Py> {
     let line = strip(std::str::from_utf8(raw).ok()?);
     if line.is_empty() {
         return None;
@@ -311,7 +311,7 @@ fn codex_real_user(text: &str) -> bool {
 }
 
 /// `response_item` + `payload.type == "message"` satırının `(role, content)`i.
-fn codex_message(row: &Py) -> Option<(&str, Option<&Py>)> {
+pub(crate) fn codex_message(row: &Py) -> Option<(&str, Option<&Py>)> {
     if kind(row) != Some("response_item") {
         return None;
     }

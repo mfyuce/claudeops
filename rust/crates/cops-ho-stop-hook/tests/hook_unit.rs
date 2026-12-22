@@ -2,6 +2,7 @@
 //! gerçek `std::thread` yürütme (ad + kimlik bağı).
 use cops_ep_session::ho_stop::{HoProc, HoSpawn, HoStopIo, HoStopJob, HoStopJobs, Kind, R};
 use cops_ho_stop_hook::{HoStopGate, HoStopHook, NeverDefer};
+use cops_providers::LiveSnapshot;
 use cops_state::Json;
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex};
@@ -48,13 +49,13 @@ impl HoStopIo for Quick {
     fn handover(&self, _n: &str, _l: &str, _e: bool) -> R<Json> {
         unreachable!()
     }
-    fn snapshot_for_live_sid(&self, _c: &str, _cli: &str) -> R<bool> {
+    fn snapshot_for_live_sid(&self, _c: &str, _cli: &str) -> R<Option<LiveSnapshot>> {
         unreachable!()
     }
     fn busy_pattern(&self, _c: &str) -> R<Option<String>> {
         unreachable!()
     }
-    fn discover_live_sid(&self, _p: &HoProc) -> R<Option<String>> {
+    fn discover_live_sid(&self, _p: &HoProc, _s: &LiveSnapshot) -> R<Option<String>> {
         unreachable!()
     }
     fn busy_now(&self, _n: &str, _p: &str) -> R<bool> {
@@ -64,7 +65,7 @@ impl HoStopIo for Quick {
         &self,
         _p: &HoProc,
         _b: &Json,
-        _l: bool,
+        _l: Option<&LiveSnapshot>,
         _t: f64,
         _po: f64,
         _s: u32,

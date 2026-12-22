@@ -11,10 +11,9 @@ use cops_providers::chat::Exchange;
 use cops_providers::pyjson::Py;
 use cops_providers::settings::Settings;
 use cops_providers::tui::{strip_ansi, Pane};
-use cops_providers::{Cli, Live, LiveProbe, Paths};
+use cops_providers::{Cli, Live, LiveProbe, LiveSnapshot, Paths};
 use cops_state::{Json, Map};
 use cops_turns::{wait_for_reply, TurnIo, WaitOpts};
-use std::collections::BTreeSet;
 use std::sync::atomic::AtomicBool;
 
 /// `REMOTE_FATAL_STATUSES`.
@@ -219,6 +218,12 @@ impl<P: Pane> TurnIo for PushIo<'_, P> {
     fn reply_marker(&self, sid: Option<&str>) -> Option<String> {
         self.inner.reply_marker(sid)
     }
+    fn live_sid_discovered(&self, sid: &str) {
+        self.inner.live_sid_discovered(sid);
+    }
+    fn live_sid_unknown(&self) {
+        self.inner.live_sid_unknown();
+    }
     fn remember_live_sid(&self, sid: &str) {
         self.inner.remember_live_sid(sid);
     }
@@ -237,7 +242,7 @@ impl<P: Pane + Sync> OrchHost for RealOrchHost<'_, P>
 where
     Self: Sync,
 {
-    type Snap = BTreeSet<String>;
+    type Snap = LiveSnapshot;
 
     fn wall(&self) -> f64 {
         self.env.wall()
@@ -291,7 +296,8 @@ where
     }
 
     fn live_snapshot(&self, t: &Target) -> Option<Self::Snap> {
-        self.live().snapshot_for_live_sid(Cli::parse(&t.cli))
+        self.live()
+            .snapshot_for_live_sid(Cli::parse(&t.cli), &t.cwd, &|| self.v1.scan().ok())
     }
 
     fn reply_marker(&self, t: &Target) -> Option<String> {

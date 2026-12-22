@@ -191,10 +191,12 @@ fn v1_dry_run_on_private_tmux() {
     let cat = sb.start("vcl", "cat");
     let sh = sb.start("vsh", "bash --norc");
     let uc = sb.start("vuc", "cat");
+    let ns = sb.start("vns", "cat");
     let sessions = vec![
         sess("vcl", cat, &workdir, "claude", Some("sid1")),
         sess("vsh", sh, &workdir, "shell", None),
         sess("vuc", uc, &workdir, "ucli", None),
+        sess("vns", ns, &workdir, "claude", None),
         sess("vghost", 999_999, &workdir, "claude", Some("sid2")),
     ];
     let env = Env1 { sb: &sb, sessions };
@@ -268,6 +270,25 @@ fn v1_dry_run_on_private_tmux() {
     assert!(files
         .iter()
         .all(|f| f.metadata().unwrap().permissions().mode() & 0o777 == 0o600));
+
+    // kimliği bilinmeyen claude (canlı keşif yok: cwd'nin en yenisi okunur) + aynı soruya aynı cevap: yalnız `uuid` değişir
+    let answer = |uuid: &str| {
+        serde_json::json!({"type": "assistant", "uuid": uuid, "message": {"role": "assistant", "content": "same-a"}})
+            .to_string()
+            + "\n"
+    };
+    append(&jsonl, &(row("user", "same-q") + &answer("A1")));
+    let writer = {
+        let (jsonl, rows) = (jsonl.clone(), row("user", "same-q") + &answer("A2"));
+        std::thread::spawn(move || {
+            std::thread::sleep(std::time::Duration::from_millis(1800));
+            append(&jsonl, &rows);
+        })
+    };
+    let (s, t) = status_and_text(&chat_completion(&host, &body("vns", "same-q")));
+    writer.join().unwrap();
+    assert_eq!(s, 200, "{t}");
+    assert!(t.contains("same-a"), "{t}");
 }
 
 fn append(p: &Path, text: &str) {

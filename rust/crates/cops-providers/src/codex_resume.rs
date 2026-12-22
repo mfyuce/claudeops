@@ -1,11 +1,12 @@
 //! codex rollout arşivinde konuşma bulma (`codex_provider.py`: `_session_meta`, `resolve_resume_id`, `_rollout_path`).
 //! Arşiv cwd'ye göre bölünmez: `sessions/*/*/*/*.jsonl`, cwd dosyanın ilk satırından okunur.
 
+use crate::chat::{codex_message, object_line, raw_lines};
 use crate::live::Live;
 use crate::pyfmt::{basename, join_path};
 use crate::pyjson::Py;
 use regex::Regex;
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 use std::sync::LazyLock;
 
 /// cwd taramasında ilk satırı okunan en yeni dosya sayısı.
@@ -16,7 +17,57 @@ static ROLLOUT_UUID: LazyLock<Regex> = LazyLock::new(|| {
     Regex::new(r"-([0-9a-fA-F]{8}-[0-9a-fA-F-]{27})\.jsonl$").expect("sabit desen")
 });
 
+/// Rollout dosya adındaki konuşma kimliği.
+pub(crate) fn codex_file_sid(path: &str) -> Option<String> {
+    ROLLOUT_UUID
+        .captures(basename(path))
+        .and_then(|c| c.get(1))
+        .map(|m| m.as_str().to_string())
+}
+
 impl Live<'_> {
+    /// `_rollout_sizes`: bütün rollout dosyaları -> boyut (okunamayan atlanır).
+    pub(crate) fn codex_rollout_sizes(&self) -> BTreeMap<String, u64> {
+        self.rollout_files(".jsonl")
+            .into_iter()
+            .filter_map(|p| self.probe.stat(&p).map(|s| (p, s.size)))
+            .collect()
+    }
+
+    /// `_answered_since`: `offset`ten sonra eklenen kısımda asistan mesajı var mı (dosya yalnız sona eklenerek büyür).
+    fn codex_answered_since(&self, path: &str, offset: u64) -> bool {
+        self.probe
+            .read_range(path, offset, u64::MAX)
+            .is_some_and(|data| {
+                raw_lines(&data)
+                    .filter_map(object_line)
+                    .any(|r| matches!(codex_message(&r), Some(("assistant", _))))
+            })
+    }
+
+    /// `before`dan sonra cevap yazılmış TEK etkileşimli (`source: cli`) rollout dosyası; aday tek değilse None.
+    pub(crate) fn codex_discover(&self, cwd: &str, before: &BTreeMap<String, u64>) -> Option<String> {
+        let mut found = self
+            .codex_rollout_sizes()
+            .into_iter()
+            .filter(|(path, size)| {
+                let offset = before.get(path).copied().unwrap_or(0);
+                *size > offset
+                    && self.session_meta(path).is_some_and(|meta| {
+                        meta.get("cwd")
+                            .filter(|c| c.truthy())
+                            .is_some_and(|c| self.same_path(&c.py_str(), cwd))
+                            && meta.get("source").is_none_or(|s| s.as_str() == Some("cli"))
+                    })
+                    && self.codex_answered_since(path, offset)
+            })
+            .map(|(path, _)| path);
+        match (found.next(), found.next()) {
+            (Some(path), None) => Some(path),
+            _ => None,
+        }
+    }
+
     /// `dir`in gizli olmayan girdileri (`glob` `*`), tam yol olarak.
     fn visible(&self, dir: &str) -> impl Iterator<Item = String> + '_ {
         let dir = dir.to_string();
