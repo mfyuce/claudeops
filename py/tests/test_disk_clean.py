@@ -28,6 +28,11 @@ class Base(unittest.TestCase):
         self.d = self.td.name
         p = mock.patch.object(dc, "LOG", os.path.join(self.d, "disk_cleanup.jsonl"))
         p.start(); self.addCleanup(p.stop)
+        self.real_held_paths, self.real_live = dc._held_paths, dc.live_session_ids
+        self.refs, self.live = set(), set()                      # sahte: gerçek süreç/oturumlara bakılmaz
+        for name, fn in (("_held_paths", lambda proc="/proc": self.refs), ("live_session_ids", lambda *a, **k: self.live)):
+            q = mock.patch.object(dc, name, fn)
+            q.start(); self.addCleanup(q.stop)
 
     def cfg(self, **kw):
         c = dict(periodic.DEFAULT_DISK_CLEAN)
@@ -117,6 +122,8 @@ class Scratch(Base):
 
     def test_process_cwd_inside_is_held(self):
         _touch(f"{self.root()}/p/s/a", 10)
+        q = mock.patch.object(dc, "_held_paths", self.real_held_paths)
+        q.start(); self.addCleanup(q.stop)
         cwd0 = os.getcwd()
         os.chdir(f"{self.root()}/p/s")
         try:
@@ -124,6 +131,111 @@ class Scratch(Base):
         finally:
             os.chdir(cwd0)
         self.assertFalse(dc._held_by_process(f"{self.root()}/p/s"))
+
+
+    SID = "0a1b2c3d-1111-2222-3333-444455556666"
+
+    def test_live_session_dir_kept(self):
+        dead = "ffffffff-1111-2222-3333-444455556666"
+        for s in (self.SID, dead, "320543550427"):
+            _touch(f"{self.root()}/p/{s}/scratchpad/a", 10)
+        self.live = {self.SID}
+        r = self.run_dc(cargo="off")
+        self.assertTrue(os.path.exists(f"{self.root()}/p/{self.SID}"))
+        self.assertTrue(os.path.exists(f"{self.root()}/p/320543550427"))     # sahibi bilinmiyor, canlı claude var
+        self.assertFalse(os.path.exists(f"{self.root()}/p/{dead}"))
+        self.assertEqual(r["removed"], 1)
+
+    def test_unknown_sessions_delete_nothing(self):
+        _touch(f"{self.root()}/p/{self.SID}/scratchpad/a", 10)
+        self.live = None
+        self.assertEqual(self.run_dc(cargo="off")["removed"], 0)
+        self.assertTrue(os.path.exists(f"{self.root()}/p/{self.SID}"))
+
+    def test_session_resumed_after_scan_kept(self):
+        _touch(f"{self.root()}/p/{self.SID}/scratchpad/a", 10)
+        with mock.patch.object(dc, "live_session_ids", side_effect=[set(), {self.SID}]):
+            r = self.run_dc(cargo="off")
+        self.assertEqual((r["removed"], r["candidates"]), (0, 0))
+        self.assertTrue(os.path.exists(f"{self.root()}/p/{self.SID}"))
+        self.assertTrue(any("canlı claude" in n for n in r["notes"]))
+
+
+class LiveSessions(Base):
+    def ids(self, sessions, files=()):
+        d = f"{self.d}/sessions"
+        os.makedirs(d, exist_ok=True)
+        os.makedirs(f"{self.d}/proc/7", exist_ok=True)
+        for n, text in files:
+            with open(f"{d}/{n}", "w") as f:
+                f.write(text)
+        kw = {"side_effect": sessions} if isinstance(sessions, Exception) else {"return_value": sessions}
+        with mock.patch("claudeops.discovery.find_sessions", **kw):
+            return self.real_live(d, f"{self.d}/proc")
+
+    def test_ids_from_scan_and_live_pid_files(self):
+        s = [mock.Mock(cli="claude", sid="AA"), mock.Mock(cli="codex", sid=None)]
+        got = self.ids(s, [("7.json", '{"pid": 7, "sessionId": "bb"}'), ("8.json", '{"pid": 8, "sessionId": "olu"}')])
+        self.assertEqual(got, {"aa", "bb"})
+
+    def test_uncertain_is_none(self):
+        self.assertIsNone(self.ids(RuntimeError("x")))
+        self.assertIsNone(self.ids([mock.Mock(cli="claude", sid=None)]))
+        self.assertIsNone(self.ids([], [("7.json", '{"pid": 7')]))
+
+
+class Held(Base):
+    """Sahte /proc ağacı: yalnız tmp dizin."""
+
+    def setUp(self):
+        super().setUp()
+        self.proc = f"{self.d}/proc"
+        self.t = f"{self.d}/proj/o/target"
+        _touch(f"{self.d}/proj/o/Cargo.toml", 100)
+        _touch(f"{self.t}/release/x", 30)
+        os.makedirs(f"{self.proc}/11/fd")
+        self.put("maps", "")
+        self.put("comm", "x\n")
+        q = mock.patch.object(dc, "_held_paths", lambda proc=None: self.real_held_paths(self.proc))
+        q.start(); self.addCleanup(q.stop)
+
+    def put(self, name, text):
+        with open(f"{self.proc}/11/{name}", "w") as f:
+            f.write(text)
+
+    def test_exe_only(self):
+        self.assertFalse(dc._held_by_process(self.t))
+        os.symlink(f"{self.t}/release/x", f"{self.proc}/11/exe")
+        self.assertTrue(dc._held_by_process(self.t))
+        self.assertFalse(dc._held_by_process(f"{self.d}/proj/o/targ"))
+        self.assertEqual([c["eligible"] for c in dc.cargo_candidates([f"{self.d}/proj"], 14, time.time())], [False])
+        self.assertEqual(self.run_dc()["removed"], 0)
+        self.assertTrue(os.path.exists(f"{self.t}/release/x"))
+
+    def test_mmap_only(self):
+        self.put("maps", "7f00-7f01 rw-p 00000000 00:00 0 \n"
+                         f"7f01-7f02 r-xp 00000000 08:01 42                 {self.t}/release/x\n")
+        self.assertTrue(dc._held_by_process(self.t))
+
+    def test_unreadable_process_is_held_except_known_agents(self):
+        real = os.listdir
+
+        def deny(p):
+            if str(p).endswith("/11/fd"):
+                raise PermissionError(13, "x")
+            return real(p)
+        with mock.patch.object(dc.os, "listdir", deny):
+            self.assertTrue(dc._held_by_process(self.t))
+            self.put("comm", "ssh-agent\n")
+            self.assertFalse(dc._held_by_process(self.t))
+
+    def test_process_or_compiler_started_after_scan(self):
+        with mock.patch.object(dc, "_held_by_process", side_effect=[False, True]):
+            self.assertEqual(self.run_dc()["removed"], 0)
+        seq = iter([False])
+        r = dc.run(self.cfg(cargo_sweep="off"), True, tmp_root=f"{self.d}/tmp", compilers=lambda: next(seq, True))
+        self.assertEqual(r["removed"], 0)
+        self.assertTrue(os.path.exists(f"{self.t}/release/x"))
 
 
 class Docker(Base):
