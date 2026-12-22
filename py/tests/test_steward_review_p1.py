@@ -159,5 +159,26 @@ class SlowTextReadTest(_Remote):
         self.assertIn(HOST, self._views(False)[0].failed)
 
 
+class SentButUnrecordedTest(_Local):
+    """P1-04: mesaj gittikten sonraki HER kayıt hatası (disk dolu dahil) yutulur, cevap ikinci kez gitmez."""
+
+    def test_disk_full_does_not_resend(self):
+        self.run_session("hcr")
+        q = sw.add_question("hcr", "Hangi dergi?", source="ask")
+        sw.answer_question(q.id, "Birincisi")
+        q = next(x for x in sw.load_questions() if x.id == q.id)
+        full = OSError(28, "No space left on device")
+        p = sw.load_projects()["hcr"]
+        with mock.patch.object(sw, "mark_delivered", side_effect=full), mock.patch.object(sw, "upsert_project", side_effect=full), \
+                mock.patch.object(sw, "save_state", side_effect=full):
+            for _ in range(2):
+                res = ws._give_directive(p, "", answer=q, reason="answer", cfg=ws.steward_config(), host="")
+                self.assertTrue(res["ok"], res)
+        self.assertEqual(len(self.sent), 1)
+        self.assertEqual(ws._give_directive(p, "", answer=q, reason="answer", cfg=ws.steward_config(), host="").get("skipped"),
+                         "already sent")
+        self.assertTrue(next(x for x in sw.load_questions() if x.id == q.id).delivered_at)      # disk açıldı: işaret yazıldı
+
+
 if __name__ == "__main__":
     unittest.main()

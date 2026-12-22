@@ -2666,7 +2666,7 @@ def _wake_record(cfg: sw.Config, paths: Any, sname: str, reason: str, answer: An
                 (state.get("auto_wake") or {}).pop(sname, None)
                 (state.get("brain_wake") or {}).pop(sname, None)
             sw.save_state(state, paths)
-    except sw.LockTimeout:
+    except Exception:      # mesaj gitti: sayaç yazılamadı diye çağıran işi başarısız sayıp yeniden göndermesin
         pass
 
 
@@ -2905,12 +2905,12 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
     for t in held:
         _mark_after_send(lambda t=t: _drop_held_directive(project.name, t, cfg.sid), cfg.sid, "held_directive",
                          f"{project.name}:{_wake_sha(t)}")
-    if project.name in sw.load_projects(paths):
-        try:
+    try:
+        if project.name in sw.load_projects(paths):
             sw.upsert_project(project.name, paths=paths, last_visit=time.time(),
                               last_directive=(text or f"[{project.phase} şablonu]")[:400], visits=project.visits + 1)
-        except (ValueError, sw.LockTimeout) as e:   # OwnedElsewhere: ad elle iki kimliğe yazılmış (çakışma) / kilit zaman aşımı; mesaj gitti, kayıt yazılmaz
-            sw.log_event("directive_unrecorded", paths=paths, name=project.name, error=str(e))
+    except Exception as e:   # OwnedElsewhere (ad iki kimlikte) / kilit zaman aşımı / disk dolu (OSError): mesaj gitti, kayıt yazılmaz
+        sw.log_event("directive_unrecorded", paths=paths, name=project.name, error=str(e))
     try:
         with sw.steward_lock(paths):
             state = sw.load_state(paths)
@@ -2918,7 +2918,7 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
             if born and not compact:
                 state.setdefault("preamble_sent", {})[pkey] = born
             sw.save_state(state, paths)
-    except sw.LockTimeout as e:
+    except Exception as e:
         sw.log_event("directive_unrecorded", paths=paths, name=project.name, error=str(e))
     _wake_record(cfg, paths, sname, reason, answer, message, actor)
     sw.log_event("directive", paths=paths, name=project.name, reason=reason, chars=len(message), **_directive_trace(message, True),
@@ -2936,14 +2936,14 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
     return out
 
 
-# Mesajı GİDEN ama `delivered` işareti kilit zaman aşımıyla yazılamayan öğeler (süreç içi): {(kimlik, tür, id)}. Sonraki tick
+# Mesajı GİDEN ama `delivered` işareti (kilit zaman aşımı, disk dolu) yazılamayan öğeler (süreç içi): {(kimlik, tür, id)}. Sonraki tick
 # aynı cevabı/işi YENİDEN GÖNDERMEZ, yalnız işareti yeniden yazmayı dener. Süreç yeniden başlarsa küme kaybolur (nadir iki
 # olayın çakışması: kilit zaman aşımı + restart); o durumda tek bir yinelenen iletim mümkündür.
 _SENT_UNMARKED: set = set()
 
 
 def _mark_after_send(mark, sid: str, what: str, ident: Any, attempts: int = 2) -> bool:
-    """Mesaj GİTTİKTEN sonra `delivered` işaretini yaz; `LockTimeout`ta yeniden dene. Yine olmazsa `delivery_unrecorded`
+    """Mesaj GİTTİKTEN sonra `delivered` işaretini yaz; hatada (kilit zaman aşımı, disk dolu...) yeniden dene. Yine olmazsa `delivery_unrecorded`
     loglanır, öğe `_SENT_UNMARKED`a girer (yinelenen iletim olmasın) ve istisna YUKARI ÇIKMAZ: mesaj gitti, çağıran işi
     başarısız saymasın. Dönen: işaret yazıldı mı."""
     key = (sid, what, str(ident))
@@ -2953,8 +2953,8 @@ def _mark_after_send(mark, sid: str, what: str, ident: Any, attempts: int = 2) -
             mark()
             _SENT_UNMARKED.discard(key)
             return True
-        except sw.LockTimeout as e:
-            last = str(e)
+        except Exception as e:
+            last = str(e) or type(e).__name__
     _SENT_UNMARKED.add(key)
     sw.log_event("delivery_unrecorded", paths=sid, what=what, id=ident, error=last)
     return False
