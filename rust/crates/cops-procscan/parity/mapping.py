@@ -330,7 +330,7 @@ DEFS["providers/claude_provider.py"] = [
     ok(C + "matches_proc", "providers.rs::Cli::detect", DISC),
     ok(C + "extract_name", "providers.rs::Cli::extract_name", "I:fake_proc.rs::discovers_each_cli_and_names"),
     ok(C + "extract_info", "providers.rs::Cli::extract_info", f"{G_INFO} U:providers.rs::claude_info"),
-    oos("MODEL_CHOICES PERMISSION_MODES EFFORT_LEVELS _SONNET_PIN_RE _sonnet_version _EFFORT_BUSTS_CACHE_RE "
+    oos("MODEL_CHOICES PERMISSION_MODES EFFORT_LEVELS _SONNET_PIN_RE _sonnet_version _OPUS_PIN_RE _opus_version _EFFORT_BUSTS_CACHE_RE "
         "MCP_CONFIG_PATH _mcp_config_path _write_mcp_config_file _HELP_CACHE _HELP_UNREADABLE _HELP_TIMEOUT_SECONDS claude_help_text "
         "claude_supports_flag claude_supports_flag::re1 "
         + " ".join(C + n for n in
@@ -451,9 +451,9 @@ DEFS["providers/agy_provider.py"] = [
     ok(A + "extract_name", "providers.rs::Cli::extract_name", "I:fake_proc.rs::discovers_each_cli_and_names"),
     ok(A + "extract_info", "providers.rs::Cli::extract_info providers.rs::AgyState::resolve",
        f"{G_INFO} U:providers.rs::agy_sid_rules I:fake_proc.rs::broken_agy_files"),
-    oos("PERMISSION_MODES EFFORT_LEVELS _PERMISSION_FLAGS _MODELS_TTL "
+    oos("PERMISSION_MODES EFFORT_LEVELS _PERMISSION_FLAGS _MODELS_TTL _MODELS_FETCH_TIMEOUT "
         + " ".join(A + n for n in "__init__ build_inner_command env_overrides mcp_setup_command _fetch_models "
-                   "model_choices permission_modes effort_levels model_effort_levels".split()),
+                   "model_choices model_choices._bg permission_modes effort_levels model_effort_levels".split()),
         "açılış argv/env, model/effort/izin kuralları", SAG),
     oos(" ".join(A + n for n in "resolve_resume_id snapshot_for_live_sid discover_live_sid".split()),
         "devam kimliği ve canlı sid keşfi", T4),
@@ -1001,7 +1001,7 @@ FILES = {
     "agy_compaction_view": (_HIST, CHAT),
     "agy_last_exchange": (_HIST, CHAT),
     "guidance_bad_utf8": ("model yönergesi dosyasında bozuk UTF-8", SAG),
-    "agy_models_swr": ("agy model listesi önbelleği", SAG),
+    "agy_models_swr": ("agy model listesi önbelleği: çekim hep arka planda (Rust eşi cops-providers `agy.rs`)", SAG),
     "base_name_authz": ("çok kullanıcıda taban ad geri düşüşü yok (yetki; Rust eşi `cops-ep-term` `resolve.rs`)", T2),
     "bg_work": ("arka plan işi tespiti (ekran + transkript)", f"{T2}; {T1}"),
     "brain_permission_ucli": ("değnekçi beyninin ucli izinleri", f"{T10}; {SAG}"),
@@ -1033,6 +1033,15 @@ FILES = {
     "proc08_model_switch_no_blind_enter": ("canlı model değiştirme tuşları", T4),
     "provider_live_context": ("`live_context` satır alanı", T1),
     "provider_wants_split": ("devir/kurtarma bayrakları", T4),
+    "refresh_stored_opus": ("saklı sonnet/opus model pinini ailenin en yenisine taşıma (Rust eşi cops-providers "
+                            "`claude::refresh_stored_model`)", SAG),
+    "rsproc_base_fallback_registered": ("`rc --kill-first`/`close` taban ad yedeği kayıtlı başka oturumu öldürmez "
+                                        "(Rust karşılığı yok: `rc`/`close` komutları Rust'ta yazılmadı)", T4),
+    "rsproc_rc_verifies_open": ("`rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı)", T4),
+    "rsproc_reopen_preflight": ("`rc --kill-first` ve takılma kurtarması yeniden açılamayacak oturumu öldürmez "
+                                "(Rust karşılığı yok: `rc` ve `stuck --recover` Rust'ta yazılmadı)", T4),
+    "rsproc_stuck_fresh_decision": ("`stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı "
+                                    "yok: `cops-cli` `stuck` yalnız listeler)", T4),
     "review_self_verify": ("reviewer doğrulaması", T8),
     "routing_guidance": ("model yönergesi ve varsayılanlar", SAG),
     "rsprov_cap_settings": ("bozuk ayar / geçersiz günlük USD tavanı (açılış kapısı)", SAG),
@@ -1534,7 +1543,7 @@ agy_binary_resolution:2:aa240fa19e
 base_name_authz:5:0ea2b237ac
 agy_compaction_view:1:704b29a853
 agy_last_exchange:4:04faca6617
-agy_models_swr:1:9166783f75
+agy_models_swr:1:3c79264f02
 bg_work:32:0536422c4d
 brain_permission_ucli:2:d5d3096328
 cache_info:12:9f2b8b4e3c
@@ -1587,7 +1596,7 @@ rsprov_stuck_own_conversation:14:225ac9d5f2
 rsprov_stuck_other_providers:14:fbf75c7b90
 rsprov_s2_effort_model:7:a9e1100892
 rsprov_g5_fixes:9:5e8c310c26
-rsprov_g7_fixes:11:787c25c89f
+rsprov_g7_fixes:11:f5fd875e07
 rsprov_g8_spawn_helpers:6:4aee24f4a0
 rsprov_live_readers:12:70167decbb
 rsprov_model_reader:6:fbceb023ec
@@ -1608,11 +1617,11 @@ steward_api_recovery:17:f79402b74c
 steward_audit_p9:24:36a9eb8914
 steward_brain:34:b4c732deb9
 steward_core_a:125:f6cca5470e
-steward_core_b:79:bddb30a0f7
+steward_core_b:80:be18ceaa9e
 steward_ctx:21:12df78f872
 steward_generic:25:f4969150e9
 steward_ho_on_open:9:d3f0301c62
-steward_http:55:d144bd3c53
+steward_http:55:07869b25bf
 steward_job_gate_and_qcap:17:3a0173c206
 steward_main_model:18:294486bc99
 steward_manual_adopt:52:bfb9a2bb7f
@@ -1676,6 +1685,11 @@ usage_state:7:3bd573887b
 transcript_tail_read:9:dd5422f2cd
 web_hosts_rust_owner:9:4319bb60c9
 web_review_runner:55:f8e1922a1d
+refresh_stored_opus:3:0f1e19bb9c
+rsproc_base_fallback_registered:8:411e0ec3d3
+rsproc_rc_verifies_open:6:2a95aea23e
+rsproc_reopen_preflight:10:87acd079d3
+rsproc_stuck_fresh_decision:5:96a923dbfd
 """
 
 
