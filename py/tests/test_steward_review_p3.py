@@ -671,5 +671,29 @@ class ResourceBlockTest(unittest.TestCase):
             self.assertFalse(ws._resource_blocked(p), p)
 
 
+class JobKindsPartialTest(_Local):
+    """P3-15: bir servisin kataloğu okunamadıysa ona ait olabilecek iş türü "geçersiz" sayılmaz."""
+
+    def gate(self, second):
+        ws._JOB_KINDS_CACHE.clear()
+        self.addCleanup(ws._JOB_KINDS_CACHE.clear)
+
+        def request(svc, *a, **k):
+            if svc["url"] == "b" and second is None:
+                raise OSError("down")
+            return 200, {"kinds": ["embed"] if svc["url"] == "a" else second}
+        with mock.patch.object(sj, "load_services", lambda: {"a": {"url": "a"}, "b": {"url": "b"}}), \
+                mock.patch.object(sj, "request_json", request):
+            act = sw.Action("ask", "ncs", "", {"text": sw.JOB_REQUEST_PREFIX + "render x.txt", "project": "ncs"})
+            return ws._job_marker_gate(act, ws.steward_config(), "ncs", "", None)
+
+    def test_unreadable_catalogue_lets_the_request_through(self):
+        self.assertIsNone(self.gate(None))
+
+    def test_all_catalogues_read_still_rejects_an_unknown_kind(self):
+        self.assertEqual(self.gate(["noop"])["skipped"], "job_marker_unknown_kind")
+        self.assertIsNone(self.gate(["render"]))
+
+
 if __name__ == "__main__":
     unittest.main()
