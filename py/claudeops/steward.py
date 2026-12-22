@@ -5198,6 +5198,22 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         elif v.name not in ho_pending:
             actions.append(Action("stop", v.name, why))
 
+    def _finish_done(v: SessionView, proj: str, why: str) -> None:
+        """Teyitli bitiş, hemen ya da ertelenmiş. D4 (6 Kas, 22 Kas uygulandı): projenin sahibe açık sorusu varken `done` DEĞİL `paused`:
+        'kalan iş sahipte' diye kapanan proje unutuluyordu; telefona hiç gitmemiş (notified_at=0) soru ayrıca gerekçeye yazılır.
+        Aynı yanıttaki STEWARD-ASK henüz depoda değildir: bu tick'in `ask_user` eylemleri de sayılır (P5-05)."""
+        waiting = [bool(q.notified_at) for q in questions if q.status == "open" and q.project == proj]
+        waiting += [False for a in actions if a.kind == "ask_user" and a.payload.get("project") == proj and not a.payload.get("routine")]
+        if waiting:
+            never = waiting.count(False)
+            actions.append(Action("set_phase", proj, f"{why} + {len(waiting)} açık sahip sorusu"
+                                  f"{f' ({never} tanesi telefona gitmedi)' if never else ''}: sahip bekliyor", {"phase": "paused"}))
+            why += " + açık sahip sorusu"
+        else:
+            actions.append(Action("set_phase", proj, why, {"phase": "done"}))
+        if v.name not in busy_names:
+            _close_done(v, proj, why)
+
     def _quiet_idle(v: SessionView) -> bool:
         """Alt ajan durumu BİLİNMİYOR (uzak host `session_facts` bildirmiyor/yanıtsız) ama oturum kesin boşta (busy False) ve
         `SHUTDOWN_QUIET_SECONDS`tir sessiz: alt ajan sürüyor sayılmaz. Yoksa uzakta ertelenen STEWARD-DONE(-CONFIRMED) ASLA
@@ -5295,19 +5311,7 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
                     done_pending[v.name] = proj      # alt ajan hâlâ çalışıyor: ertele; ajan bitince uygulanır
                 else:
                     done_confirm.pop(proj, None)
-                    # D4 (6 Kas, 22 Kas uygulandı): projenin sahibe açık sorusu varken `done` DEĞİL `paused`: 'kalan iş sahipte' diye
-                    # kapanan proje unutuluyordu; telefona hiç gitmemiş (notified_at=0) soru ayrıca gerekçeye yazılır.
-                    owner_open = [q for q in questions if q.status == "open" and q.project == proj]
-                    if owner_open:
-                        never = sum(1 for q in owner_open if not q.notified_at)
-                        actions.append(Action("set_phase", proj, f"STEWARD-DONE + {len(owner_open)} açık sahip sorusu"
-                                              f"{f' ({never} tanesi telefona gitmedi)' if never else ''}: sahip bekliyor", {"phase": "paused"}))
-                        if v.name not in busy_names:
-                            _close_done(v, proj, "STEWARD-DONE + açık sahip sorusu")
-                    else:
-                        actions.append(Action("set_phase", proj, "STEWARD-DONE", {"phase": "done"}))
-                        if v.name not in busy_names:
-                            _close_done(v, proj, "STEWARD-DONE")
+                    _finish_done(v, proj, "STEWARD-DONE")
         elif m["done"] and (rfh_marker_in(v.last_assistant) or v.name in respawned):
             pass    # devir özeti: oturum kapanıyor/yeni açılıyor, teyit isteği bağlamı olmayan yeni oturuma düşer (ncs, sahte DONE)
         elif proj and m["done"] and proj not in done_confirm:
@@ -5321,12 +5325,11 @@ def plan_tick(views: List[SessionView], projects: Dict[str, Project], state: Dic
         if v is None or not v.running or proj not in projects or done_blocked(projects[proj]):
             done_pending.pop(name, None)    # (NO_DONE_TAG ertelemeden SONRA eklenmiş olabilir: yeniden denetle)
         elif not v.subagent_active and (not v.subagent_unknown or _quiet_idle(v)) and v.busy is not True and name not in busy_names:
-            if (open_work is not None and open_work(proj)) or (open_tbd is not None and open_tbd(proj)):     # ertelemeden sonra TODO'ya/TBD'ye açık iş düşmüş: kapatma
-                done_pending.pop(name, None)
-                continue
-            actions.append(Action("set_phase", proj, "STEWARD-DONE (ertelenmişti)", {"phase": "done"}))
-            _close_done(v, proj, "STEWARD-DONE (ertelenmişti)")
             done_pending.pop(name, None)
+            if (((open_work is not None and open_work(proj)) or (open_tbd is not None and open_tbd(proj)))
+                    and done_conflict_answer(questions, proj, now) is not True):
+                continue     # ertelemeden sonra TODO'ya/TBD'ye açık iş düşmüş: kapatma (sahip 'bitti' dediyse sayı çelişki değil)
+            _finish_done(v, proj, "STEWARD-DONE (ertelenmişti)")
 
     # 4) Cevaplanmış sorular → ilgili oturuma ilet (kapalıysa aç)
     starts = 0
