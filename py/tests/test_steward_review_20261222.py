@@ -207,5 +207,16 @@ class DirectiveTodoFullTextTest(_Tmp):
             self.assertTrue(f.read().endswith(" uzun iş SON\n"))
 
 
+class DiskTopDirsUidTest(unittest.TestCase):
+    """D3: scratch kökü sabit uid değil, çalışan kullanıcınınki."""
+
+    def test_scratch_root_uses_own_uid(self):
+        roots = []
+        with mock.patch.object(ws.os, "getuid", return_value=4242), \
+                mock.patch("subprocess.run", lambda argv, **k: roots.append(argv[-1]) or mock.Mock(stdout="")):
+            ws.disk_top_dirs()
+        self.assertEqual(roots[0], "/tmp/claude-4242")
+
+
 if __name__ == "__main__":
     unittest.main()
