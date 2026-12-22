@@ -64,8 +64,8 @@ def _retention() -> Any:
 
 
 def manual_command() -> str:
-    return (f"mkdir -p ~/.config/systemd/user && cp {UNIT_DIR}/{UNIT}.* ~/.config/systemd/user/ 2>/dev/null; "
-            f"systemctl --user daemon-reload && systemctl --user enable --now {UNIT}.timer")
+    """Birim dosyalarını `install` zaten yerine yazar; elle kalan adım yalnız systemd'ye tanıtmaktır."""
+    return f"systemctl --user daemon-reload && systemctl --user enable --now {UNIT}.timer"
 
 
 def status() -> Dict[str, Any]:
