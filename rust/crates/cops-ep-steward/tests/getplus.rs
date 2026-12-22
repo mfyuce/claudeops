@@ -299,6 +299,36 @@ fn file_context_summary() {
     });
 }
 
+/// R2-02: ad kalıbına uymayan (rakamla başlayan) roster adında da kimlik kapısı çalışır: `iso` kendisinin olmayan dosyayı okuyamaz.
+#[test]
+fn file_gate_covers_names_outside_the_pattern() {
+    all_backends(|e, b| {
+        let root = e.root.to_string_lossy().to_string();
+        e.write(
+            "roster.tsv",
+            format!("name\tcwd\tmodel\n3dmodel\t{root}/proj/p3\tm\nisoproj\t{root}/proj/iso\tm\n"),
+        );
+        e.write("models.tsv", "name\tmodel\n3dmodel\tm\nisoproj\tm\n");
+        let plain = scn(e, EMPTY);
+        let cases: Vec<(PlusEndpoint, &str, &Json)> = vec![
+            (File, "steward=iso&name=3dmodel&path=GOAL.md", &plain),
+            (File, "steward=iso&name=BAD!&path=GOAL.md", &plain),
+            (File, "steward=iso&name=&path=GOAL.md", &plain),
+            (File, "steward=iso&name=isoproj&path=PLAN.md", &plain),
+        ];
+        assert_plus(e, b, &cases);
+        let docs = e.ro(b);
+        let out = cops_ep_steward::fileview::file(
+            &docs,
+            &common::plus::Fake(scn(e, EMPTY)),
+            "steward=iso&name=3dmodel&path=GOAL.md",
+        )
+        .expect("yanıt");
+        assert_eq!(out.get("ok"), Some(&Json::Bool(false)), "{out:?}");
+        assert_eq!(out.get("text"), None, "{out:?}");
+    });
+}
+
 #[test]
 fn empty_world_and_edges() {
     for b in BACKENDS {
