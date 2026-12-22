@@ -931,8 +931,12 @@ def remove_project(name: str, paths: Any = None) -> bool:
         projects = load_projects(paths)
         if name not in projects:
             return False
-        del projects[name]
-        save_projects(projects, paths)
+        save_projects({k: v for k, v in projects.items() if k != name}, paths)
+        # Durumdaki izleri de gider: yeniden kaydedilince eski izlenen oturum, saklanan direktif ya da devir geri gelmesin (sorular kalır).
+        state = load_state(paths)
+        if _split_project_state(state, name, projects, ()):
+            save_state(state, paths)
+        _drop_no_work_record(name, paths)
         return True
 
 

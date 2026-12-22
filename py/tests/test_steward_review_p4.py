@@ -446,6 +446,19 @@ class SmallFixesTest(_Tmp):
             self.assertEqual(sw.count_open_tbd(f"## Açık\n### 5) {h}\n"), n, h)
             self.assertEqual(len(tbd_questions.open_items(f"## #5 {h}\nÖneri: a\n")), n, h)
 
+    def test_removed_project_leaves_no_state_behind(self):
+        for n in ("p", "p2"):
+            sw.upsert_project(n, phase="planned", goal="g")
+        q = sw.add_question("p", "Kapak rengi mavi olsun mu?")
+        st = {"owned": {"p": "p20261210", "p2": "p2"}, "ho_pending": {"p20261210": 1.0, "p2": 2.0}, "ho_close": {"p20261210": "p"},
+              "held_directives": {"p": [{"text": "eski"}], "p2": []}, "no_work_paused": {"p": {"at": 1.0}}, "manual_block": {"p": ["p1"]}, "last_tour": 5.0}
+        sw.save_state(st)
+        self.assertTrue(sw.remove_project("p"))
+        self.assertFalse(sw.remove_project("p"))
+        self.assertEqual(sw.load_state(), {"owned": {"p2": "p2"}, "ho_pending": {"p2": 2.0}, "ho_close": {}, "held_directives": {"p2": []},
+                                           "manual_block": {"p": ["p1"]}, "last_tour": 5.0})
+        self.assertEqual(([x.id for x in sw.open_questions()], list(sw.load_projects())), ([q.id], ["p2"]))
+
 
 if __name__ == "__main__":
     unittest.main()
