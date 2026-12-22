@@ -96,5 +96,81 @@ class QuotaReopenTest(_Quota):
         self.assertEqual(ws._QUOTA["level"], 0)
 
 
+class _Tick(_Quota):
+    """`act` kipinde gerçek `tick_once`: görünümler `self.views`, yönergeler `self.given` (proje, gerekçe)."""
+
+    def setUp(self):
+        super().setUp()
+        self.views, self.given = [], []
+        self.settings()
+        for p in (mock.patch.object(ws, "_collect_views", lambda cfg, **k: list(self.views)),
+                  mock.patch.object(ws, "_give_directive", self._give),
+                  mock.patch.object(ws, "_scan", lambda: []),
+                  mock.patch.object(ws, "_act", lambda *a, **k: {"ok": True}),
+                  mock.patch.object(ws, "_closed_in_models", lambda n: n in self.closed),
+                  mock.patch.object(ws, "_cwd_resolver", lambda: (lambda n: "")),
+                  mock.patch.object(ws, "card_tick", lambda *a, **k: None),
+                  mock.patch.object(ws, "jobs_tick", lambda *a, **k: False),
+                  mock.patch.object(ws, "maybe_daily_summary", lambda *a, **k: None)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.closed = set()
+
+    def settings(self, **kw):
+        settings.save_settings({"steward": dict({"enabled": "on", "mode": "act", "daily_summary": "off"}, **kw)})
+
+    def _give(self, p, text, **k):
+        self.given.append((p.name, k.get("reason")))
+        return {"ok": True, "started": True}
+
+    def view(self, name, **kw):
+        return sw.SessionView(name=name, **dict(dict(running=True, cwd="/tmp/x", cli="claude", busy=False, history_size=10,
+                                                     tmux=True, started_at=1000.0, last_activity=1000.0), **kw))
+
+
+class NoWorkReopenLimitsTest(_Tick):
+    """P2-04: "iş yok" yeniden açması da bir başlatmadır; drain, kota ve başlatma sınırlarına uyar."""
+
+    def setUp(self):
+        super().setUp()
+        self.names = [f"p{c}" for c in "abcdef"]
+        for n in self.names:
+            sw.upsert_project(n, phase="paused", cadence_minutes=0)
+        sw.save_state({"no_work_paused": {n: {"at": 1.0, "sha": "x"} for n in self.names}})
+        ctx = {"open_q": set(), "open_q_since": {}, "answer_pending": {}, "jobs": set(), "errors": [],
+               "review": {n: "bulgu:approved" for n in self.names}}
+        p = mock.patch.object(ws, "_close_ctx", lambda cfg, paths: ctx)
+        p.start()
+        self.addCleanup(p.stop)
+
+    def tick(self, starts_left=None, **kw):
+        self.settings(no_work_close="act", **kw)
+        self.given.clear()
+        res = ws.tick_once("t", starts_left=starts_left)
+        self.assertTrue(res["ok"], res)
+        return [n for n, r in self.given if r == "no_work_reopen"], res["started"]
+
+    def test_drain_and_no_starts_left(self):
+        self.assertEqual(self.tick(drain="on"), ([], 0))
+        self.assertEqual(self.tick(starts_left=0), ([], 0))
+        self.assertEqual(sorted(sw.load_state()["no_work_paused"]), self.names)       # kayıt durur
+
+    def test_per_tick_limit_then_the_rest(self):
+        self.assertEqual(self.tick(max_starts_per_tick=1), (["pa"], 1))
+        self.assertEqual(self.tick(max_starts_per_tick=1), (["pb"], 1))
+        self.assertEqual(sw.load_projects()["pc"].phase, "paused")
+
+    def test_active_slots_and_closed(self):
+        self.closed = {"pa"}
+        sw.upsert_project("run", phase="planned", cadence_minutes=0)
+        self.views = [self.view("run", busy=True)]
+        self.assertEqual(self.tick(max_starts_per_tick=5, max_active=2), (["pb"], 1))
+        self.assertEqual(self.tick(max_starts_per_tick=5, max_active=9, max_active_total=3), (["pc", "pd"], 2))
+
+    def test_quota_drain(self):
+        with mock.patch.object(ws, "quota_blocking", lambda: True):
+            self.assertEqual(self.tick(), ([], 0))
+
+
 if __name__ == "__main__":
     unittest.main()
