@@ -142,5 +142,35 @@ class BrainRestartRaceTest(_Tmp):
         self.assertEqual((res["ok"], give.called), (False, False))
 
 
+class DoneWithOpenQuestionTest(unittest.TestCase):
+    """P5-05: sahibe açık soru varken proje hiçbir yolda `done` olmaz, `paused` olur."""
+    OK = "STEWARD-DONE-CONFIRMED: abc1234 kalan açık iş 0, kanıt"
+
+    def _tick(self, text, state=None, questions=(), sub=False, work=0, now=5000.0):
+        v = sw.SessionView(name="p", running=True, blueprint="p", busy=False, last_activity=1000.0, started_at=500.0, last_assistant=text,
+                           subagent_active=sub)
+        acts, st = sw.plan_tick([v], {"p": sw.Project(name="p", phase="planned")}, state or {}, sw.Config(enabled=True, mode="act"), now,
+                                list(questions), [], open_work=lambda _p: work)
+        return [a.payload.get("phase") for a in acts if a.kind == "set_phase"], [a.name for a in acts if a.kind in ("handover", "stop")], st
+
+    def test_question_in_the_same_reply(self):
+        self.assertEqual(self._tick("STEWARD-ASK: Hangi dergiye gönderelim?\n" + self.OK)[:2], (["paused"], ["p"]))
+        self.assertEqual(self._tick("STEWARD-ROUTINE: Testi koşayım mı?\n" + self.OK)[0], ["done"])
+
+    def test_deferred_confirmation(self):
+        q = sw.Question(id="q1", project="p", text="Hangi dergi?", created_at=1.0)
+        _, _, st = self._tick(self.OK, sub=True)
+        self.assertEqual(self._tick(self.OK, st, now=5200.0)[0], ["done"])
+        self.assertEqual(self._tick(self.OK, st, [q], now=5200.0)[:2], (["paused"], ["p"]))
+
+    def test_owner_said_finished_then_deferred(self):
+        for answer, phases in (("bitti", ["done"]), ("devam", [])):
+            q = sw.Question(id="q1", project="p", text="p: STEWARD-DONE-CONFIRMED geldi ... Gerçekten bitti mi?", created_at=4000.0,
+                            status="answered", answer=answer, answered_at=4500.0, delivered_at=4600.0)
+            st = {"done_pending": {"p": "p"}}
+            got, _, st = self._tick("x", st, [q], work=3, now=5200.0)
+            self.assertEqual((got, st.get("done_pending") or {}), (phases, {}), answer)
+
+
 if __name__ == "__main__":
     unittest.main()
