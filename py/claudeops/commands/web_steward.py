@@ -8465,10 +8465,9 @@ def http_directive(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]
                               start_if_stopped=bool(data.get("start_if_stopped", True)),
                               reason=str(data.get("reason") or "brain"), session_name=name, cfg=steward_config(sid),
                               actor=str(data.get("actor") or ""), verify=bool(data.get("_bg")))
-    if isinstance(res, dict) and todo_res != "skipped:system":
-        res = dict(res, directive_id=did, todo=todo_res)
-    if cdid and isinstance(res, dict) and res.get("ok"):
-        with _ctx(sid).lock:
+        if isinstance(res, dict) and todo_res != "skipped:system":
+            res = dict(res, directive_id=did, todo=todo_res)
+        if cdid and isinstance(res, dict) and res.get("ok"):      # gönderimle AYNI kilitte: bekleyen yeniden deneme kaydı görmeden girmesin
             _DID_DONE[(sid, cdid)] = res
             while len(_DID_DONE) > _DID_DONE_MAX:
                 _DID_DONE.popitem(last=False)
