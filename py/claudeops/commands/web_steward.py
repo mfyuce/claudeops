@@ -7712,7 +7712,8 @@ def _persist_owner_answer(q: "sw.Question", sid: str, retry: bool = False) -> Di
 
         def edit_tbd(t: str) -> Optional[str]:
             new = sw.tbd_insert_answer(t, q.id, q.text, q.answer, date)
-            changed.append(f"[{q.id}]" in t and (new is not None or retry))
+            had = any(f"[{q.id}]" in ln and "Sahip cevabı" in ln for ln in t.split("\n"))     # kimliğin yalnız anılması önceki cevap değildir
+            changed.append(had and (new is not None or retry))
             return new
 
         def edit_todo(t: str) -> Optional[str]:     # kısa yeni cevap ("B") satır AÇMAZ ama eski cevabın satırını günceller
