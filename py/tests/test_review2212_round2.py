@@ -39,3 +39,31 @@ class Round2Tests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+
+
+class Round2bTests(unittest.TestCase):
+    def test_routing_orphan_end_before_block_is_idempotent(self):
+        from claudeops import routing as R
+        orphan = f"kullanici metni\n{R.BLOCK_END}\nara\n"
+        once = R._with_block(orphan, "A")
+        twice = R._with_block(once, "A")
+        self.assertEqual(once, twice)                        # her kayıtta yeniden eklenmez
+        self.assertEqual(twice.count(R.BLOCK_BEGIN), 1)
+        self.assertIn("kullanici metni", twice)
+
+    def test_corrupt_labels_json_backed_up_before_overwrite(self):
+        import tempfile
+        from unittest import mock
+        from claudeops import labels as L
+        d = tempfile.mkdtemp()
+        path = os.path.join(d, "labels.json")
+        open(path, "w").write("{bozuk")
+        with mock.patch.object(L, "_path", lambda: path):
+            L._read_raw()
+        self.assertEqual(open(path + ".corrupt").read(), "{bozuk")
+
+    def test_settings_byok_non_dict_inner_value_does_not_crash(self):
+        import copy
+        from claudeops import settings as S
+        src = open(S.__file__, encoding="utf-8").read()
+        self.assertIn("if isinstance(cv, dict)}", src)

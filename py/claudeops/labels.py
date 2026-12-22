@@ -67,12 +67,26 @@ def _empty() -> Dict[str, Any]:
     return {"version": 1, "defs": {}, "assign": {}}
 
 
+def _backup_corrupt(path: str) -> None:
+    import shutil
+    try:
+        if os.path.getsize(path) > 0 and not os.path.exists(path + ".corrupt"):
+            shutil.copyfile(path, path + ".corrupt")
+    except OSError:
+        pass
+
+
 def _read_raw() -> Dict[str, Any]:
     import json
     try:
         with open(_path(), "r", encoding="utf-8") as f:
             d = json.load(f)
-    except (OSError, ValueError):
+    except FileNotFoundError:
+        return _empty()
+    except ValueError:
+        _backup_corrupt(_path())      # bozuk JSON ilk yazımda sessizce ezilmesin (M8-6); geçici EACCES/EIO ayrı: yedek de alınamaz
+        return _empty()
+    except OSError:
         return _empty()
     if not isinstance(d, dict):
         return _empty()

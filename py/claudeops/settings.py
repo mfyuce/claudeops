@@ -474,7 +474,7 @@ def _save_settings_locked(patch: Dict[str, Any]) -> Dict[str, Any]:
             # sözlüğünden kaldırılır; sözlük boşalırsa provider'ın kendisi de
             # kaldırılır (default_model/provider_bin'in "boş=otomatiğe dön"
             # semantiğiyle aynı).
-            merged_byok = {ck: dict(cv) for ck, cv in (current.get("byok") or {}).items()}
+            merged_byok = {ck: dict(cv) for ck, cv in (current.get("byok") or {}).items() if isinstance(cv, dict)}   # diskte dict olmayan iç değer kaydı düşürmesin (M8-2)
             for cli_name, envs in v.items():
                 if not isinstance(envs, dict):
                     continue
