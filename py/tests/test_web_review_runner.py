@@ -799,6 +799,23 @@ class TestDetached(Base):
         self.assertFalse(ap.alive())
         self.assertEqual(ap.poll(), -15)                        # .rc yok: sinyalle ölmüş sayılır
 
+    def test_cancel_does_not_signal_reused_pid(self):
+        """R4-9: sahiplenilen süreç çıkmış, pid başka sürece geçmişse iptal o gruba sinyal göndermez."""
+        for start, calls in (("1", 0), (wr.proc_start(os.getpid()), 1)):
+            job = wr._Job("k-reuse")
+            job.proc = wr.AdoptedProc(os.getpid(), start, "/yok/rc")
+            with mock.patch.dict(wr._JOBS, {"k-reuse": job}), mock.patch.object(wr.os, "killpg") as kp, \
+                    mock.patch.object(wr.threading, "Timer"):
+                self.assertTrue(wr.cancel_key("k-reuse"))
+            self.assertEqual(kp.call_count, calls)
+
+    def test_copilot_argv_denies_forbidden_reads(self):
+        argv = wr.copilot_argv("copilot", "m", "", "p")
+        denied = [argv[i + 1] for i, a in enumerate(argv) if a == "--deny-tool"]
+        for p in rv.FORBIDDEN_PATHS:
+            self.assertIn(f"read({p})", denied)
+        self.assertIn("write", denied)
+
     def test_adopt_keeps_pre_restart_io_log(self):
         md = self.md("20261108180005")
         proc = self._launch_like_service(md, delay=0.0)

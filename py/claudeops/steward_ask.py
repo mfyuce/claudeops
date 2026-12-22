@@ -15,8 +15,10 @@ SEEN_MAX_TOURS = 2                 # aynı soru en çok bu kadar turda beyne gö
 SEEN_GAP_SECONDS = 30 * 60
 DECISIONS_FILE = "owner_decisions.md"
 DECISIONS_MAX_CHARS = 8000
-# Sahibe kalan kaynaklar: uzak review yeri, üst model onayı, ölçüm raporu, gönderilemeyen iş isteği
-OWNER_SOURCES = frozenset({"reviewer-where", "upper_model", "dry-report", "job-red"})
+# Sahibe kalan kaynaklar: uzak review yeri, üst model onayı, ölçüm raporu, gönderilemeyen iş isteği, elle açılan oturumu benimseme
+OWNER_SOURCES = frozenset({"reviewer-where", "upper_model", "dry-report", "job-red", sw.OWNED_ADOPT_SOURCE})
+# "gerçekten bitti mi" sorusu: `source` oturum adıdır (cevap oraya iletilir), `done_conflict_answer` gibi metinden tanınır
+DONE_CONFLICT_MARK = "STEWARD-DONE-CONFIRMED"
 
 _CLASSES = (
     ("credentials", r"parola|şifre|password|credential|kimlik|api[\s_-]*(?:key|anahtar)|\banahtar|secret|\btoken|"
@@ -37,7 +39,7 @@ def owner_class(q: "sw.Question", owner_projects: str = "", note: str = "", now:
     """SAF. Soru HER ZAMAN sahibe kalıyorsa sınıf adı, beyne gidebiliyorsa ""."""
     if not q.project:
         return "no_project"
-    if q.source in OWNER_SOURCES:
+    if q.source in OWNER_SOURCES or DONE_CONFLICT_MARK in (q.text or ""):
         return "source"
     if (q.text or "").startswith(sw.JOB_REQUEST_PREFIX):
         return "job_request"

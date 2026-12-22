@@ -37,7 +37,6 @@ import json
 import time
 import types
 import os
-import shutil
 import sys
 from typing import Any, Callable, Dict, List
 
@@ -547,10 +546,13 @@ def cmd_quota(args) -> int:
                 return 1
             patch["mode"] = args.value
         elif act in ("limit", "shutdown", "final", "poll", "budget"):
+            lo, hi = (1, 1440) if act == "poll" else (0, 100)      # panel (`_QUOTA_NUM_KEYS`) ile aynı aralık
             try:
-                float(args.value)
-            except ValueError:
-                print("sayı ver (kullanılan %, poll için dakika)", file=sys.stderr)
+                ok = lo <= float(args.value) <= hi      # nan da elenir
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                print(f"{lo}..{hi} arası sayı ver (kullanılan %, poll için dakika)", file=sys.stderr)
                 return 1
             patch[{"limit": "manual_limit", "shutdown": "shutdown_limit", "final": "final_limit", "poll": "poll_minutes", "budget": "budget_pct"}[act]] = args.value
         else:
@@ -678,6 +680,9 @@ def cmd_config(args) -> int:
     else:
         save_settings({"stewards": {sid: {field: args.value}}})
     cfg = steward_config(sid)
+    if field == "enabled" and not cfg.enabled:
+        from . import web_steward
+        web_steward._mark_human_off(sid)
     _audit_cli(sid, "config", key=field, old=old, value=getattr(cfg, field))
     print(f"✓ {'steward' if sid == 'default' else 'stewards.' + sid}.{field} = {getattr(cfg, field)!r}")
     return 0
@@ -688,11 +693,16 @@ def cmd_toggle(args) -> int:
     if getattr(args, "all", False) and not on:     # `off --all`: tüm kimlikleri kapat
         for sid in steward_ids():
             save_settings({"steward": {"enabled": "off"}} if sid == "default" else {"stewards": {sid: {"enabled": "off"}}})
+            from . import web_steward
+            web_steward._mark_human_off(sid)
         print(f"✓ tüm değnekçiler KAPALI ({', '.join(steward_ids())}); beyin oturumları panel Durdur ile kapatılır")
         return 0
     sid = _sid(args)
     save_settings({"steward": {"enabled": "on" if on else "off"}} if sid == "default"
                   else {"stewards": {sid: {"enabled": "on" if on else "off"}}})
+    if not on:
+        from . import web_steward
+        web_steward._mark_human_off(sid)
     _audit_cli(sid, "enable" if on else "disable")
     tag = "" if sid == "default" else f" [{sid}]"
     print(f"✓ değnekçi{tag} {'AÇIK' if on else 'KAPALI'} (panel çalışıyorsa bir sonraki tick'ten itibaren geçerli)")
@@ -779,12 +789,7 @@ def cmd_remove(args) -> int:
             print(f"hata: '{sid}' kimliğinin projesi var ({', '.join(names[:8])}{'…' if len(names) > 8 else ''}): "
                   f"önce devredin (py/cops steward transfer PROJE <başka-kimlik>)")
             return 1
-        root = sw.paths_for(sid).root
-        dest = ""
-        if os.path.isdir(root):
-            dest = os.path.join(os.path.dirname(root), ".removed", f"{sid}-{time.strftime('%Y%m%d_%H%M%S')}")
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.move(root, dest)
+        dest = sw._retire_identity_dir(sw.paths_for(sid).root)
         save_settings({"stewards": {sid: None}})      # D11: kilit İÇİNDE; dizin taşındı ama kayıt duruyorsa panel/talep arada boş bir kimliğe yazabilirdi
     print(f"✓ değnekçi '{sid}' silindi" + (f" (dizin: {dest})" if dest else "")
           + f"; beyin oturumu '{sw.brain_name_for(sid)}' çalışıyorsa panel Durdur ile kapatın")
@@ -805,6 +810,12 @@ def cmd_transfer(args) -> int:
         print(f"hata: bilinmeyen değnekçi kimliği: {target!r} (tanımlı: {', '.join(steward_ids())})")
         return 1
     if not args.force:
+        owner = sw.project_owner(args.project)
+        p = sw.load_projects(owner).get(args.project) if owner else None
+        if p is not None and p.host:      # uzak oturumun durumu yalnız panel sürecinde bilinir
+            print(f"hata: '{args.project}' uzak projedir ({p.host}); oturumunun kapalı olduğu buradan görülemez. "
+                  "Panelden devredin ya da kapalı olduğundan eminseniz --force")
+            return 1
         try:
             if _project_running(args.project):
                 print(f"hata: '{args.project}' oturumu ÇALIŞIYOR; önce kapatın (panel Durdur) ya da --force")
