@@ -2402,10 +2402,10 @@ def _stop_with_handover(name: str, lang: str = "tr", timeout: float = HO_STOP_TI
     if baseline is None:
         return _ho_stop_fail(lang, "", "handover_unreadable")
     baseline_marker = turns.reply_marker(provider, s.cwd, s.sid)
+    live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None    # gönderimden ÖNCE
     res = _handover(s.name, lang=lang, exact=True)
     if not res.get("ok"):
         return _ho_stop_fail(lang, str(res.get("error") or ""), "handover_failed")
-    live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
     first = timeout * HO_STOP_REASK_FRACTION
     reply = turns.wait_for_reply(s, provider, baseline, live_snapshot, timeout=first, poll=HO_STOP_POLL_SECONDS,
                                  stable_polls=2, require_marker="READY FOR HANDOVER", cancel=None,
@@ -2967,7 +2967,8 @@ def _term_input(name: str, text: str, lang: str = "tr", exact: bool = False, aut
         if masked is not False:
             diag_log("send_refused_mask", name=s.name, state="masked" if masked else "unknown", via="term_input")
             return dict(_err(lang, "term_mask_blocked", name=name), code="mask_blocked")
-        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), getattr(s, "pid", None))
+        blocked = open_dialog_reason(s.cli, getattr(s, "cwd", ""), getattr(s, "sid", None), getattr(s, "pid", None),
+                                     strict=True)      # okunamıyorsa KAPALI (F9-10)
         if blocked:      # motor metni açık diyaloğa cevap olurdu
             diag_log("send_refused_dialog", name=s.name, reason=blocked, via="term_input")
             return dict(_err(lang, "question_open", name=name), code="question_open")
@@ -3498,7 +3499,7 @@ def _handover(name: str, lang: str = "tr", exact: bool = False, extra: str = "")
     message = HANDOVER_MSG_DEFAULT_EN if lang == "en" else HANDOVER_MSG_DEFAULT
     if extra:      # değnekçi: oturumun açık soruları (`steward.handover_questions_note`)
         message = message + "\n\n" + extra
-    blocked = open_dialog_reason(procs[0].cli, procs[0].cwd, procs[0].sid, procs[0].pid)
+    blocked = open_dialog_reason(procs[0].cli, procs[0].cwd, procs[0].sid, procs[0].pid, strict=True)
     if blocked:    # tuşlar diyaloğa yazılırdı (27 Kas)
         diag_log("handover_refused_dialog", name=name, reason=blocked)
         return _err(lang, "question_open", name=name)
@@ -4789,7 +4790,7 @@ def _v1_chat_completion(data) -> tuple:
         # canlı bulundu: agy'nin cwd→id cache'i tam olarak bu durumda session
         # ölene kadar boş kalıyor, `baseline` yukarıda YİNE de boş bir dict olarak
         # geldiği için 404 DEĞİL sessiz bir 504'e düşüyordu) mesajı göndermeden
-        # ÖNCE ucuz bir "durum" yakala — provider desteklemiyorsa (claude/codex)
+        # ÖNCE ucuz bir "durum" yakala — provider desteklemiyorsa (claude)
         # None, davranış değişmez. `discover_live_sid()` ile eşleşen çift, bkz.
         # `_v1_wait_for_reply` docstring'i.
         live_snapshot = provider.snapshot_for_live_sid(s.cwd) if s.sid is None else None
@@ -5943,7 +5944,8 @@ class _Handler(BaseHTTPRequestHandler):
         elif path == "/api/diag/log":
             self._json({"lines": diag_log_tail(30)})
         elif path == "/api/periodic":
-            self._json(periodic.overview())
+            ov = periodic.overview()
+            self._json(ov, status=200 if ov["ok"] else 500)     # ayar bozuk: panel boş liste değil hata gösterir
         elif path == "/api/ucli/service-models":
             from .. import ucli_session_opts as _uso
             from ..settings import byok_env_for as _byok

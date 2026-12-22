@@ -259,7 +259,7 @@ class HoDoneFresh(unittest.TestCase):
         self.assertTrue(r["ok"])
         # tek durdurma; açılıştan önce ana oturum modeli için cli sorgusu (`fleet_status`) yapılabilir (sahip kuralı 18 Kas)
         stops = [c for c in act.call_args_list if c.args and c.args[0] == "stop"]
-        self.assertEqual(stops, [mock.call("stop", "p20261116", lang="tr")])
+        self.assertEqual(stops, [mock.call("stop", "p20261116", lang="tr", exact=True)])
         self.assertTrue(fresh["v"])
 
 

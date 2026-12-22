@@ -11,8 +11,8 @@ class DiskWatchTest(unittest.TestCase):
     def setUp(self):
         ws._DISK_WATCH.update(day="", notified=False)
 
-    def run_w(self, used):
-        with mock.patch("shutil.disk_usage", return_value=U(100 * 2**30, used * 2**30, (100 - used) * 2**30)), \
+    def run_w(self, used, reserved=0):
+        with mock.patch("shutil.disk_usage", return_value=U(100 * 2**30, used * 2**30, (100 - reserved - used) * 2**30)), \
                 mock.patch.object(ws, "disk_top_dirs", return_value=[]), mock.patch.object(ws.threading, "Thread", lambda target, args=(), **k: type("T", (), {"start": lambda self: target(*args)})()), \
                 mock.patch.object(ws, "notify_phone") as n, mock.patch.object(ws, "diag_log"):
             return ws.disk_watch(), n
@@ -30,6 +30,17 @@ class DiskWatchTest(unittest.TestCase):
         self.run_w(50)
         r, n = self.run_w(99)
         self.assertTrue(r["warned"])
+
+    def test_reserved_blocks_are_not_free_space(self):
+        """P2-07: %5 ayrılmış diskte `df` %95.8 derken ham `used/total` %91'dir."""
+        r, n = self.run_w(91, reserved=5)
+        self.assertAlmostEqual(r["pct"], 100 * 91 / 95)
+        n.assert_called_once()
+
+    def test_swinging_around_the_threshold_warns_once(self):
+        self.assertTrue(self.run_w(95.5)[0]["warned"])
+        self.run_w(94.5)
+        self.assertFalse(self.run_w(95.5)[0]["warned"])
 
     def test_top_dirs_listed_in_message(self):
         with mock.patch.object(ws, "disk_top_dirs", return_value=[(3 * 2**30, "/a/big")]), mock.patch.object(ws, "notify_phone") as n:

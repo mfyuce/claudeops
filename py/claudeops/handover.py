@@ -366,7 +366,8 @@ def handover_faz1(
     # Ho başında timestamp yaz — needs_ho baseline karşılaştırması için (bash _handover_stamp).
     # dry-run YAZMAZ (önizleme baseline'ı kaydırıp sonraki gerçek batch'te commit'leri "eski" gösteriyordu;
     # review 2026-11-04 E3/4A R-02) ve yazım atomik (yarım dosya `ci > ""` ile her commit'i yeni sayardı; 4B R-7).
-    if not dry_run:
+    # Yalnız toplu kipte: tek hedefli ho, baz kaydı olmayan BAŞKA repoların "son ho" zamanını kaydırmasın.
+    if not dry_run and not names:
         from .paths import STATE_DIR
         import datetime
         try:
@@ -500,8 +501,8 @@ def handover_faz1(
         # effort kararı `apply_handover_downgrades`te (web'in `_handover`ıyla TEK
         # kopya): önbellek sıcaksa model bırakılır (sıcakken `/model` bağlamın
         # tamamını yeniden yazdırır), soğuksa Sonnet'e düşülür; effort hep high.
-        blocked = open_dialog_reason(session.cli, session.cwd, session.sid, session.pid)
-        if blocked:      # model/effort komutu da mesaj da diyaloğa yazılırdı
+        blocked = open_dialog_reason(session.cli, session.cwd, session.sid, session.pid, strict=True)
+        if blocked:      # (strict: transkript okunamazsa KAPALI düş, F9-10) model/effort komutu da mesaj da diyaloğa yazılırdı
             diag_log("handover_refused_dialog", name=session.name, reason=blocked)
             print(" skip (oturum bir diyalogda cevap bekliyor)")
             summary.results.append(Faz1Result(session.name, "skipped-dialog", blocked))

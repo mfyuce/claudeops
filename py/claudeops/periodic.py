@@ -39,12 +39,29 @@ CONFIG_JSON = os.path.join(CLAUDEOPS_DIR, "periodic.json")
 STATE_JSON = os.path.join(CLAUDEOPS_DIR, "periodic_state.json")
 MANIFEST_JSON = os.path.join(CLAUDEOPS_DIR, "periodic_manifest.json")   # `chat_backup` manifesti (büyük): durum belgesi dışında
 _OFF_WORDS = {"off", "0", "false", "no", "hayir", "hayır", "kapali", "kapalı", "none", ""}
+_ON_WORDS = {"on", "1", "true", "yes", "evet", "acik", "açık"}
 _WAKE_SECONDS = 60
 _REDACT = "[GİZLİ-MASKELENDİ]"
 
+# Özel anahtar. END yakındaysa (32 KiB içinde, araya yeni bir JSONL kaydı girmeden) BEGIN..END bütünüyle maskelenir. END yoksa
+# (kesik anahtar ya da yalnız başlığın adı geçen metin) dosyanın sonuna kadar DEĞİL, yalnız PEM gövdesine benzeyen satırlar boyunca:
+# ayraç (satır sonu, JSON kaçışı, tırnak, satır numarası, alıntı/diff/yorum imi, renk kodu) + en az 16 base64 karakteri, ya da en çok 48 karakterlik
+# tanınmayan ön ek (ör. dosya adı) + en az 40; en sonda tek kısa artık satır. Gövde döngüsünden sonraki her şey
+# isteğe bağlı: döngü geri izlenmez.
+_PEM_SEP = (r"""(?:\\[nrt]|\\u2192|(?:\\u001b|\x1b)\[[0-9;]{0,12}m|\\(?![nrt])|[\s"'`+>|│→:#\-]"""
+            r"""|,(?=[ \t\\"']*(?:\\[nr]|[\r\n]))|\d{1,6}(?=\\{1,8}(?:t|u2192)|[\s:→|\-]))""")
+_PEM_B64 = r"(?:[A-Za-z0-9+/=]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]|3[dD]))"
+_PEM_RE = re.compile(
+    r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:"
+    r"(?:(?!\n\{)[\s\S]){0,32768}?-----END [A-Z ]*PRIVATE KEY-----"
+    r"|(?:" + _PEM_SEP + r"{0,200}(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+)*"
+    r"(?:" + _PEM_SEP + r"{0,200}" + _PEM_B64 + r"{16,}|(?:(?!\n\{)[\s\S]){0,48}?" + _PEM_B64 + r"{40,})+"
+    r"(?:(?:\\{1,8}r)?(?:\\{1,8}n|\r?\n)" + _PEM_B64 + r"{1,63}(?=[ \t]*(?:[\"'\\\r\n]|$)))?"
+    r"|)")
+
 # memory_backup.SECRET_PATTERNS ile AYNI sınıflar (tek kaynak değil: o modül komut katmanında, bu servis katmanında).
 SECRET_RES = [
-    re.compile(r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|$)"),
+    _PEM_RE,
     re.compile(r"sk-ant-[A-Za-z0-9_\-]{8,}"),
     re.compile(r"sk-or-[A-Za-z0-9_\-]{12,}"),
     re.compile(r"gh[pousr]_[A-Za-z0-9]{20,}"),
@@ -92,6 +109,12 @@ def _is_on(v: Any) -> bool:
     return str(v).strip().lower() not in _OFF_WORDS
 
 
+def _switch(v: Any) -> str:
+    """Silen işlerin anahtarı: "on" | "off" | "dry"; tanınmayan değer "" (çağıran silmez)."""
+    s = str(v).strip().lower()
+    return "on" if s in _ON_WORDS else "off" if s in _OFF_WORDS else "dry" if s == "dry" else ""
+
+
 # ------------------------------------------------------------------ ayar/durum
 CUSTOM_DEFAULTS: Dict[str, Any] = {
     "name": "", "kind": "command",   # kind: command (argv, kabuksuz) | prompt (claude -p ile tek seferlik soru)
@@ -102,17 +125,32 @@ CUSTOM_DEFAULTS: Dict[str, Any] = {
 _ID_RE = re.compile(r"^[a-z][a-z0-9_]{1,31}$")
 
 
+class _ConfigError(ValueError):
+    """`periodic.json` var ama okunamıyor/bozuk: varsayılanlara düşülmez (bazı işler öntanımlı AÇIK), üstüne de yazılmaz."""
+
+
 def _read_raw() -> Dict[str, Any]:
+    """Ham ayar. Yalnız "dosya yok" boş sözlüktür; okunamayan ya da biçimi bozuk dosya `_ConfigError`."""
     try:
         with open(CONFIG_JSON, encoding="utf-8") as f:
             d = json.load(f)
-        return d if isinstance(d, dict) else {}
-    except (OSError, ValueError):
+    except FileNotFoundError:
         return {}
+    except (OSError, ValueError) as e:
+        raise _ConfigError(f"periyodik iş ayarı okunamadı, iş koşmaz ve ayar yazılmaz: {CONFIG_JSON} ({type(e).__name__})") from e
+    if not isinstance(d, dict):
+        raise _ConfigError(f"periyodik iş ayarı bozuk (sözlük değil): {CONFIG_JSON}")
+    for key in ("jobs", "custom"):
+        if not isinstance(d.get(key, {}), dict):
+            raise _ConfigError(f"periyodik iş ayarı bozuk ({key} sözlük değil): {CONFIG_JSON}")
+    for name, v in (d.get("jobs") or {}).items():
+        if name in JOBS and not isinstance(v, dict):
+            raise _ConfigError(f"periyodik iş ayarı bozuk (jobs.{name} sözlük değil): {CONFIG_JSON}")
+    return d
 
 
 def load_config() -> Dict[str, Dict[str, Any]]:
-    """Her iş için varsayılanlarla birleşmiş tam ayar (yerleşik + kullanıcı tanımlı). Bozuk/eksik dosya = varsayılanlar (KAPALI)."""
+    """Her iş için varsayılanlarla birleşmiş tam ayar (yerleşik + kullanıcı tanımlı). Dosya yoksa varsayılanlar; bozuksa `_ConfigError`."""
     raw = _read_raw()
     stored = raw.get("jobs") if isinstance(raw.get("jobs"), dict) else {}
     out: Dict[str, Dict[str, Any]] = {}
@@ -365,13 +403,19 @@ def cron_due(expr: str, last_dt: Optional[datetime.datetime], now: datetime.date
     return False
 
 
+def _used_pct(u: Any) -> Optional[float]:
+    """`shutil.disk_usage` sonucundan `df`in yüzdesi: used/(used+free). `total` ayrılmış blokları da sayar, doluluğu düşük gösterir."""
+    room = u.used + u.free
+    return u.used * 100 / room if room else None
+
+
 def _hot_hours(cfg: Dict[str, Any]) -> Optional[float]:
     """Disk `hot_pct` ve üstündeyse `hot_interval_hours` (disk_clean); yoksa/okunamazsa None."""
     if not cfg.get("hot_pct") or not cfg.get("hot_interval_hours"):
         return None
     try:
-        u = shutil.disk_usage("/")
-        if u.total and u.used * 100 / u.total >= float(cfg["hot_pct"]):
+        pct = _used_pct(shutil.disk_usage("/"))
+        if pct is not None and pct >= float(cfg["hot_pct"]):
             return float(cfg["hot_interval_hours"])
     except (OSError, TypeError, ValueError):
         pass
@@ -450,6 +494,22 @@ STAGE_DIR = os.path.join(CLAUDEOPS_DIR, "backups", "chat-dump")
 
 
 _DB_NAME = re.compile(r"\.(db|sqlite3?)(-wal|-journal)?$", re.I)
+
+
+def _db_stamp(path: str, st: os.stat_result) -> Optional[Tuple[str, float]]:
+    """Veritabanının (imza, mtime)'ı `-wal` dahil: WAL kipinde yeni yazımlar ana dosyaya değil `-wal`a gider. Ana dosyası yanında
+    duran `-wal`/`-journal` için None (ayrı yedeklenmez, içeriği ana dosyanın kopyasındadır)."""
+    from . import chat_dump
+    for suf in ("-wal", "-journal"):
+        if path.lower().endswith(suf) and os.path.exists(path[:-len(suf)]):
+            return None
+    mt = st.st_mtime
+    try:
+        w = os.stat(path + "-wal")
+        mt = max(mt, w.st_mtime) if w.st_size else mt
+    except OSError:
+        pass
+    return chat_dump.db_sig(path), mt
 
 
 def _is_db(path: str, head: bytes) -> bool:
@@ -654,18 +714,22 @@ def plan_chat_backup(cfg: Dict[str, Any], manifest: Dict[str, str]) -> Dict[str,
         for f in _walk_files(src, kind):
             try:
                 stt = os.stat(f)
+                stamp = _db_stamp(f, stt) if _DB_NAME.search(f) else (f"{stt.st_size}:{int(stt.st_mtime)}", stt.st_mtime)
             except OSError:
                 continue
             seen += 1
+            if stamp is None:
+                continue
+            sig, mt = stamp
             rel = os.path.relpath(f, src) if os.path.isdir(src) else os.path.basename(f)
             dest = os.path.join(prefix, _safe_rel(rel) if kind == "raw" else rel)
             cur = best.get(dest)
-            if cur is not None and (cur["mt"], cur["size"]) >= (stt.st_mtime, stt.st_size):
+            if cur is not None and (cur["mt"], cur["size"]) >= (mt, stt.st_size):
                 continue
-            best[dest] = {"src": f, "sig": f"{stt.st_size}:{int(stt.st_mtime)}", "dest": dest, "mt": stt.st_mtime,
+            best[dest] = {"src": f, "sig": sig, "dest": dest, "mt": mt,
                           "size": stt.st_size, "kind": kind,
                           "group": _group_of(prefix),
-                          "day": _day_of(stt.st_mtime)}
+                          "day": _day_of(mt)}
     def _regress(e: Dict[str, Any]) -> bool:
         try:
             return int(e["mt"]) < int(manifest.get(_DEST_PFX + e["dest"], "0"))
@@ -759,15 +823,6 @@ def _write_changed(plan: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[str]
             else:
                 blobs = [(ent["dest"], blob)]
         changed = False
-        keep = {rel for rel, _d in blobs}
-        base = ent["dest"]
-        parts = [x for x in sorted(glob.glob(glob.escape(os.path.join(repo, base)) + ".part*")) if re.search(r"\.part\d{3,}$", x)]
-        for stale in [base] + [os.path.relpath(x, repo) for x in parts]:
-            if stale not in keep and os.path.isfile(os.path.join(repo, stale)):   # boyut sınıfı değişti: eski parça/bütün dosya kalmasın (birleştirme bozulur)
-                os.remove(os.path.join(repo, stale))
-                written.append(stale)
-                stats["days"].setdefault(group, {}).setdefault(ent["day"], []).append(stale)
-                changed = True
         failed = ""
         for rel, data in blobs:
             try:
@@ -782,6 +837,15 @@ def _write_changed(plan: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[str]
         if failed:
             stats["write_err"].append(failed)
             continue
+        keep = {rel for rel, _d in blobs}
+        base = ent["dest"]
+        parts = [x for x in sorted(glob.glob(glob.escape(os.path.join(repo, base)) + ".part*")) if re.search(r"\.part\d{3,}$", x)]
+        for stale in [base] + [os.path.relpath(x, repo) for x in parts]:
+            if stale not in keep and os.path.isfile(os.path.join(repo, stale)):   # boyut sınıfı değişti: eski parça/bütün dosya kalmasın (birleştirme bozulur)
+                os.remove(os.path.join(repo, stale))
+                written.append(stale)
+                stats["days"].setdefault(group, {}).setdefault(ent["day"], []).append(stale)
+                changed = True
         if not changed:
             stats["unchanged"] += 1
         sigs[ent["src"]] = ent["sig"]
@@ -914,6 +978,22 @@ def _porcelain_z_paths(por: str) -> list:
     return out
 
 
+def _own_removal(repo: str, rel: str) -> bool:
+    """Çalışma ağacında olmayan `rel`i araç mı kaldırdı: aynı içeriğin öteki biçimi (bütün <-> parçalar, daha az parça) yerinde mi.
+    Commit edilemeden düşen koşudan kalmıştır; değilse dosya kaybolmuştur."""
+    m = re.fullmatch(r"(.+)\.part(\d{3,})", rel, re.S)
+    if not m:
+        return os.path.isfile(os.path.join(repo, rel + ".part000"))
+    base = os.path.join(repo, m.group(1))
+    if os.path.isfile(base):
+        return True
+    n = 0
+    while os.path.isfile(f"{base}.part{n:03d}"):
+        n += 1
+    # son parça tam dolu değilse dizi tamdır, sonrası fazlalıktı; tam doluysa devamı kaybolmuş olabilir
+    return 0 < n <= int(m.group(2)) and os.path.getsize(f"{base}.part{n - 1:03d}") < CHUNK_MB * 1024 * 1024
+
+
 def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> Dict[str, Any]:
     """Plan (apply=False) ya da uygula. Sonuç dict'i: ok, msg, written, ... Asla fırlatmaz.
     Her grup (claude|codex|gemini) kendi repo'suna gider; repo'su henüz olmayan grup ATLANIR (manifeste yazılmaz, sonra denenir)."""
@@ -1023,13 +1103,20 @@ def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> 
         rc, por = _git(repo, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--", "local", "memory")
         if rc == 0:                       # önceki yarım çalışmadan kalan (içerik aynı olduğu için _put'un yazmadığı) dosyaları da commit'le
             planned = {f for v in days.values() for f in v}
+            lost: List[str] = []
             for rel in _porcelain_z_paths(por):   # -z: Türkçe/boşluklu adlar tırnaksız gelir
                 if rel and not rel.endswith(".copstmp") and rel not in planned:
+                    if not os.path.lexists(os.path.join(repo, rel)) and not _own_removal(repo, rel):
+                        lost.append(rel)      # yedek koşusu repodan silmez: kaybolan dosyanın silinmesi gönderilmez
+                        continue
                     try:
                         d = _day_of(os.path.getmtime(os.path.join(repo, rel)))
                     except OSError:
                         d = datetime.date.today().isoformat()
                     days.setdefault(d, []).append(rel)
+            if lost:
+                warns.append(f"{g}: {len(lost)} yedek dosyası çalışma ağacında yok, silme gönderilmedi (ör. {lost[0][-120:]}); "
+                             f"geri getir: git -C {repo} checkout HEAD -- local memory")
         for day in sorted(days):          # her takvim günü ayrı commit, eskiden yeniye
             for files in _batches(repo, _addable_paths(repo, days[day])):
                 # -f: ham kaynaktaki `.gitignore` (ör. `.env`) dosyayı dışarıda bırakmasın
@@ -1202,11 +1289,13 @@ def run_memory_prv(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> D
     from .commands import memory_backup as mb
     ents, failed = mb.run_prv(mb.PROJECTS_ROOT, apply, [])
     ok = [e for e in ents if e["status"] == "ok"]
-    created = sorted({n for e in ok if apply and str(e.get("result", "")).startswith("yedeklendi") for (_k, n, ex) in e.get("creates", []) if not ex})
+    created = sorted({n for e in ok if apply and "yedeklendi (" in str(e.get("result", "")) for (_k, n, ex) in e.get("creates", []) if not ex})
     skipped = [e for e in ents if e["status"] != "ok" and "sahibe bildir" in e.get("reason", "")]
     secret = [e.get("roster_name") or e["proj"] for e in ents if e.get("reason", "").startswith("sır taraması")]
+    foreign = [e.get("roster_name") or e["proj"] for e in ents if e.get("foreign")]
     msg = (f"{len(ok)} proje" + (f", {failed} hata" if failed else "") + (f", oluşturulan: {', '.join(created)}" if created else "")
-           + (f", SIR TARAMASINDA TAKILAN: {', '.join(secret)}" if secret else "") + ("" if apply else " (plan)"))
+           + (f", SIR TARAMASINDA TAKILAN: {', '.join(secret)}" if secret else "") 
+           + (f", memory/ KAYNAK KLASÖRÜ (yedeklenmedi): {', '.join(foreign)}" if foreign else "") + ("" if apply else " (plan)"))
     return {"ok": failed == 0, "msg": msg, "applied": apply, "created": created, "secret": secret, "skipped": len(skipped)}
 
 
@@ -1351,7 +1440,10 @@ DEFAULT_DISK_CLEAN: Dict[str, Any] = {
 def run_disk_clean(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> Dict[str, Any]:
     """Güvenli disk temizliği (`disk_clean`): cargo target (>14 gün), eski scratchpad (>3 gün), isteğe bağlı docker builder prune."""
     from . import disk_clean as dc
-    r = dc.run(cfg, apply)
+    known = _switch(cfg.get("enabled", "on"))
+    r = dc.run(cfg, apply and bool(known))
+    if not known:
+        r["notes"].append(f"enabled değeri tanınmadı ({cfg['enabled']!r}): silinmedi")
     st = state.setdefault(cfg.get("_name", "disk_clean"), {})
     st["detail"] = {k: r[k] for k in ("mode", "disk_pct", "candidates", "candidate_bytes", "removed", "freed_bytes", "notes")}
     msg = (f"disk %{r['disk_pct']}, " + (f"{r['removed']} silindi, {dc.fmt_bytes(r['freed_bytes'])} boşaldı" if r["applied"]
@@ -1419,7 +1511,11 @@ def _save_job_state(name: str, entry: Dict[str, Any]) -> None:
 
 def run_job(name: str, apply: bool = True) -> Dict[str, Any]:
     """Tek işi çalıştırır, durumu yazar. Aynı sınıfta (hafif/ağır) aynı anda tek iş (kilit); asla fırlatmaz."""
-    if name not in load_config():
+    try:
+        cfgs = load_config()
+    except _ConfigError as e:
+        return {"ok": False, "msg": str(e)}
+    if name not in cfgs:
         return {"ok": False, "msg": f"bilinmeyen iş: {name}"}
     light = _is_light(name)
     lock = _LIGHT_LOCK if light else _LOCK
@@ -1432,7 +1528,7 @@ def run_job(name: str, apply: bool = True) -> Dict[str, Any]:
     _RUNNING[name] = time.time()
     try:
         state = load_state()
-        cfg = load_config()[name]
+        cfg = cfgs[name]
         cfg["_name"] = name
         if apply:
             state.setdefault(name, {})["last_start"] = time.time()
@@ -1490,10 +1586,26 @@ def _notify_failure(name: str, res: Dict[str, Any], st: Dict[str, Any], now: Opt
     return sent
 
 
+_CONFIG_ALERT: Dict[str, Any] = {}        # bozuk ayar uyarısı (bellekte): aynı hata her dakika günlüğe/telefona gitmesin
+
+
+def _report_bad_config(e: Exception) -> None:
+    """Zamanlayıcı ayarı okuyamadığı için hiçbir iş koşmuyor: günlüğe hata değişince bir kez, telefona `NOTIFY_COOLDOWN_S`de bir."""
+    if _CONFIG_ALERT.get("msg") != str(e):
+        _CONFIG_ALERT["msg"] = str(e)
+        diag_log(f"periodic: {e}")
+    _notify_failure("ayar", {"ok": False, "msg": str(e)}, _CONFIG_ALERT)
+
+
 def tick(now: Optional[datetime.datetime] = None, kind: str = "all") -> List[str]:
     """Zamanı gelen işleri çalıştırır; çalıştırılan iş adları döner. `kind`: "light" | "heavy" | "all"."""
     ran: List[str] = []
-    cfgs = load_config()
+    try:
+        cfgs = load_config()
+    except _ConfigError as e:
+        _report_bad_config(e)
+        return ran
+    _CONFIG_ALERT.clear()
     state = load_state()
     for name in list(cfgs):
         if kind != "all" and _is_light(name) != (kind == "light"):
@@ -1549,7 +1661,10 @@ def start() -> None:
 # ------------------------------------------------------------------ API / CLI ortak katmanı
 def overview() -> Dict[str, Any]:
     """Panel/CLI için: her iş ayarı + son durum (manifest hariç). Salt okur."""
-    cfgs = load_config()
+    try:
+        cfgs = load_config()
+    except _ConfigError as e:
+        return {"ok": False, "error": str(e), "jobs": {}, "defaults_custom": CUSTOM_DEFAULTS}
     state = load_state()
     jobs: Dict[str, Any] = {}
     for name, cfg in cfgs.items():
@@ -1563,12 +1678,16 @@ def disk_summary() -> Dict[str, Any]:
     """/api/status için ucuz özet: disk %, açık mı, son koşu (durum dosyasından). Disk okunamazsa None."""
     try:
         u = shutil.disk_usage("/")
-        pct, free = int(round(u.used * 100 / u.total)), u.free
-    except (OSError, ZeroDivisionError):
+        used = _used_pct(u)
+        pct, free = (int(round(used)), u.free) if used is not None else (None, None)
+    except OSError:
         pct, free = None, None
-    cfg = _dict_of(load_config().get("disk_clean"))
+    try:
+        cfg = _dict_of(load_config().get("disk_clean"))
+    except _ConfigError:
+        cfg = {}                       # ayar bozuk: hiçbir iş koşmuyor, "açık" gösterme
     st = _dict_of(load_state().get("disk_clean"))
-    return {"pct": pct, "free_bytes": free, "enabled": _is_on(cfg.get("enabled")), "mode": cfg.get("mode"), "docker": cfg.get("docker"),
+    return {"pct": pct, "free_bytes": free, "enabled": _is_on(cfg.get("enabled", "off")), "mode": cfg.get("mode"), "docker": cfg.get("docker"),
             "last_end": st.get("last_end"), "last_ok": st.get("last_ok"), "last_msg": st.get("last_msg"), "detail": st.get("detail")}
 
 

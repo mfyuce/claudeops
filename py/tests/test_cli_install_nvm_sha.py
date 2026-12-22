@@ -61,6 +61,22 @@ class NvmShaGate(unittest.TestCase):
         self.assertTrue(os.path.basename(path).startswith(".install-tool-"))
         self.assertFalse(os.path.exists(path))
 
+    def test_second_install_is_refused_while_one_runs(self):
+        d = tempfile.mkdtemp()
+        self.addCleanup(__import__("shutil").rmtree, d, True)
+        inner = []
+
+        def first(cli_name, lang):
+            with mock.patch.object(ci, "_install_cli_locked", lambda *a: {"ok": True}):
+                inner.append(ci.install_cli("codex", "en"))
+            return {"ok": True}
+        with mock.patch.object(ci, "INSTALL_DIR", d):
+            with mock.patch.object(ci, "_install_cli_locked", first):
+                self.assertTrue(ci.install_cli("claude", "en")["ok"])
+            with mock.patch.object(ci, "_install_cli_locked", lambda *a: {"ok": True}):
+                self.assertTrue(ci.install_cli("claude", "en")["ok"])          # kilit bırakıldı
+        self.assertEqual(inner, [{"ok": False, "error": "another CLI install is running"}])
+
     def test_pin_is_hex64(self):
         self.assertRegex(ci.NVM_INSTALL_SCRIPT_SHA256, r"^[0-9a-f]{64}$")
 

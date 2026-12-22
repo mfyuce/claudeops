@@ -110,6 +110,7 @@ def migrate_store(sqlite_path: str, url: str, apply: bool = False) -> Dict[str, 
         raise MigrateError("--url postgresql:// olmalı")
     src_store = _store.Store(sqlite_path, "")
     src = dbapi.connect("", sqlite_path)
+    dst_store = None
     try:
         dst_store = _store.Store("", url)        # şemayı kurar/göç eder (idempotent); kuru koşuda da güvenli (yalnız DDL)
         dst = dst_store._conn()
@@ -117,3 +118,5 @@ def migrate_store(sqlite_path: str, url: str, apply: bool = False) -> Dict[str, 
     finally:
         src.close()
         src_store.close()
+        if dst_store is not None:
+            dst_store.close()

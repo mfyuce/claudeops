@@ -1,4 +1,5 @@
 import datetime
+import json
 import os
 import shutil
 import sys
@@ -640,6 +641,77 @@ def test_redact_cli_anahtar_siniflari():
         assert tok not in out and n >= 1, tok
 
 
+class RedactPrivateKeyTest(unittest.TestCase):
+    """END'i olmayan `BEGIN PRIVATE KEY` dosyanın sonuna kadar her şeyi siliyordu: kesik anahtar gövdesi maskelenir, sonrası korunur."""
+
+    BEGIN = "-----BEGIN RSA PRIVATE KEY-----"
+    END = "-----END RSA PRIVATE KEY-----"
+    B = ["MIIEowIBAAKCAQEA" + c * 48 for c in "QRST"]          # 64 karakterlik gövde satırları
+
+    def check(self, text, keep=(), body=None):
+        out, n = P.redact(text)
+        self.assertGreaterEqual(n, 1, text[:200])
+        self.assertNotIn(self.BEGIN, out)
+        for b in self.B if body is None else body:
+            self.assertNotIn(b[:20], out)
+            self.assertNotIn(b[-20:], out)
+        for k in keep:
+            self.assertIn(k, out)
+        return out
+
+    def test_mention_keeps_rest_of_file(self):
+        rest = "\nkural: anahtar yazma\n" + "".join(f'{{"n": {i}, "text": "normal satir"}}\n' for i in range(500))
+        out = self.check("grep '" + self.BEGIN + "' bulursa dur" + rest, keep=["bulursa dur", rest], body=[])
+        self.assertLess(len(out), len(rest) + 200)
+
+    def test_truncated_key_body_masked_and_text_kept(self):
+        self.check(self.BEGIN + "\n" + "\n".join(self.B) + "\nMIIkisa9\nsonraki paragraf duruyor\n", keep=["\nsonraki paragraf duruyor\n"], body=self.B + ["MIIkisa9"])
+        self.check(self.BEGIN + "\r\n" + "\r\n".join(self.B) + "\r\n\r\nsonraki paragraf", keep=["sonraki paragraf"])
+        self.check(self.BEGIN + "\n" + self.B[0] + "\n" + self.B[1][:30], body=[self.B[0], self.B[1][:30]])
+        self.check(self.BEGIN + "\n" + self.B[0] + "...", body=self.B[:1])
+
+    def test_truncated_encrypted_key_headers(self):
+        self.check(self.BEGIN + "\nProc-Type: 4,ENCRYPTED\nDEK-Info: AES-128-CBC,ABCDEF0123456789\n\n" + "\n".join(self.B) + "\nson not", keep=["son not"])
+
+    def test_truncated_key_in_jsonl_records(self):
+        for level in (1, 2):                                   # tek ve iç içe JSON kaçışı
+            body = self.BEGIN + "\n" + "\n".join(self.B)
+            for _ in range(level - 1):
+                body = json.dumps({"stdout": body})
+            rec = json.dumps({"content": body, "sourceToolAssistantUUID": "x1", "timestamp": "2026-12-22"})
+            nxt = json.dumps({"type": "user", "text": "sonraki kayit"})
+            out = self.check(rec + "\n" + nxt + "\n", keep=["\n" + nxt + "\n", '"sourceToolAssistantUUID": "x1", "timestamp": "2026-12-22"}'])
+            json.loads(out.splitlines()[0])                    # kayıt hâlâ geçerli JSON
+
+    def test_truncated_key_with_line_prefixes_and_escapes(self):
+        lines = [self.BEGIN] + self.B
+        for text in ("\n".join(f"{i:6d}\t{x}" for i, x in enumerate(lines, 1)),
+                     "\n".join(f"{i:6d}→{x}" for i, x in enumerate(lines, 1)),
+                     "\n".join("> " + x for x in lines), "\n".join("-" + x for x in lines),
+                     "\n".join("    " + x for x in lines), "\n".join("\x1b[0m# " + x for x in lines),
+                     "\n".join(f'"{x}\\n"' for x in lines), "\n".join(f'    "{x}",' for x in lines),
+                     " ".join(lines)):
+            for t in (text, json.dumps({"c": text}), json.dumps({"c": json.dumps({"d": text})})):
+                self.check(t + "\nnormal metin", keep=["normal metin"])
+        slashed = [x[:20] + "\\/ab\\u003d" + x[20:] for x in self.B]
+        self.check("\\n".join([self.BEGIN] + slashed) + '", "k": 1}', keep=['"k": 1}'], body=slashed)
+
+    def test_complete_key_masked_as_before(self):
+        for sep in ("\n", "\\n", "\\\\n"):
+            out, n = P.redact("a " + sep.join([self.BEGIN, *self.B, "garip satir!", self.END]) + " z")
+            self.assertEqual((out, n), ("a " + P._REDACT + " z", 1))
+
+    def test_end_in_another_record_does_not_swallow_records_between(self):
+        mid = '{"text": "arada kalan kayit"}'
+        self.check('{"t": "' + self.BEGIN + '"}\n' + mid + '\n{"t": "' + self.END + '"}\n', keep=[mid], body=[])
+
+    def test_many_mentions_stay_fast(self):
+        import time
+        t0 = time.time()
+        P.redact(("x" * 3000 + self.BEGIN + " y\n") * 300 + ("\\\\" * 50 + "n" + "A" * 16) * 500)
+        self.assertLess(time.time() - t0, 10)
+
+
 def test_maske_surumu_degisince_imzalar_duser():
     m = {"/x/a.jsonl": "1:2", P._DEST_PFX + "d/a": "5", P._MASKVER_KEY: "eski"}
     st = {"chat_backup": {"manifest": m}}
@@ -654,6 +726,80 @@ def test_maske_surumu_degisince_imzalar_duser():
         except Exception:
             pass
     assert "/x/a.jsonl" not in seen and P._DEST_PFX + "d/a" in seen
+
+
+class BrokenConfigTest(_Tmp):
+    """Bozuk `periodic.json` varsayılana düşüyordu: `disk_clean` (öntanımlı AÇIK) koşuyor, ilk ayar yazımı dosyayı eziyordu."""
+
+    def setUp(self):
+        super().setUp()
+        self.sent, self.ran = [], []
+        fake = types.SimpleNamespace(notify_phone=lambda m, **k: self.sent.append(m) or True)
+        for p in (mock.patch.dict("sys.modules", {"claudeops.commands.web_steward": fake}),
+                  mock.patch("claudeops.commands.web_steward", fake, create=True),
+                  mock.patch.dict(P.JOBS, {n: P.Job(n, j.defaults, self._runner(n)) for n, j in P.JOBS.items()}),
+                  mock.patch.object(P._metrics_push, "push_job", lambda *a, **k: None)):
+            p.start()
+            self.addCleanup(p.stop)
+        getattr(P, "_CONFIG_ALERT", {}).clear()
+
+    def _runner(self, name):
+        return lambda cfg, apply, state: self.ran.append(name) or {"ok": True, "msg": "x"}
+
+    BAD = (b'{"jobs": {"disk_clean": {"enabled": "off"}', b"", b"[]", b"null", b'{"jobs": []}', b'{"jobs": null}', b'{"custom": 3}',
+           b'{"jobs": {"disk_clean": "off"}}', b"\xff\xfe{}")
+
+    def each(self):
+        for raw in self.BAD:
+            with open(P.CONFIG_JSON, "wb") as f:
+                f.write(raw)
+            with self.subTest(raw=raw):
+                yield raw
+
+    def test_no_job_runs(self):
+        for _ in self.each():
+            self.assertEqual(P.tick(D(2026, 12, 22, 12, 0)), [])
+            r = P.run_job("disk_clean")
+            self.assertFalse(r["ok"])
+            self.assertEqual(self.ran, [])
+        self.assertEqual(len(self.sent), 1)                                # bir uyarı, dakikada bir değil
+
+    def test_writes_refused_file_untouched(self):
+        for raw in self.each():
+            for act in ({"action": "set", "id": "chat_backup", "fields": {"enabled": "on"}},
+                        {"action": "add", "id": "yeni", "fields": {"command": "true"}}, {"action": "remove", "id": "yeni"}):
+                r = P.api_action(act)
+                self.assertFalse(r["ok"])
+                self.assertIn("periodic.json", r["error"])
+            with open(P.CONFIG_JSON, "rb") as f:
+                self.assertEqual(f.read(), raw)
+
+    def test_unreadable_is_not_missing(self):
+        real = open
+
+        def denied(path, *a, **k):
+            if path == P.CONFIG_JSON:
+                raise PermissionError(13, "izin yok")
+            return real(path, *a, **k)
+        with mock.patch("builtins.open", denied):
+            self.assertEqual(P.tick(D(2026, 12, 22, 12, 0)), [])
+            self.assertFalse(P.api_action({"action": "set", "id": "chat_backup", "fields": {"enabled": "on"}})["ok"])
+        self.assertEqual(self.ran, [])
+
+    def test_status_views_survive_and_cli_reports(self):
+        from claudeops.commands import periodic_cmd
+        for _ in self.each():
+            ov = P.overview()
+            self.assertEqual((ov["ok"], ov["jobs"]), (False, {}))
+            self.assertFalse(P.disk_summary()["enabled"])
+            with mock.patch("builtins.print") as pr:
+                self.assertEqual(periodic_cmd.run(types.SimpleNamespace(pcmd="list")), 1)
+            self.assertIn("periodic.json", pr.call_args[0][0])
+
+    def test_missing_file_still_means_defaults(self):
+        os.remove(P.CONFIG_JSON)
+        self.assertTrue(P._is_on(P.load_config()["disk_clean"]["enabled"]))
+        self.assertTrue(P.api_action({"action": "set", "id": "disk_clean", "fields": {"enabled": "off"}})["ok"])
 
 
 class TmpCleanupRegressionTest(unittest.TestCase):

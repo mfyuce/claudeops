@@ -710,7 +710,9 @@ def redact_secrets(text: str, learned: Sequence[str] = ()) -> str:
 
 # Yalnız salt-okunur komutlar. Deneyle (2026-10-24): `command(ls)` `ls -la`yı kabul eder; `a && rm x`, `a; rm x`, `$(rm x)`,
 # `> dosya` YÖNLENDİRMESİ reddedilir (komut bütün olarak ayrıştırılır). BİLEREK YOK: rg (--pre komut çalıştırır),
-# git log/diff/show (--output dosya yazar), find (-exec/-delete), cat (yasak yolları okutur), sed/awk/xargs/sh/python.
+# git log/diff/show (--output dosya yazar), find (-exec/-delete), sed/awk/xargs/sh/python (cat gereksiz: head/tail var).
+# Liste YAZMAYI engeller, okumayı değil: head/tail/grep `FORBIDDEN_PATHS` dosyalarını da okuyabilir. agy'de o yolların koruması
+# istem metni + rapor/günlük maskelemesidir (`redact_secrets`), araç düzeyinde ret yoktur.
 AGY_ALLOW_DEFAULT = ("ls", "grep", "head", "tail", "wc")
 
 
@@ -1822,6 +1824,15 @@ def appended_export(text: str, rows: Sequence[Dict[str, Any]], reviews_root: str
 
 _INCOMPLETE_RE = re.compile(r"tool[- ]call budget (?:was )?exhausted|budget exhausted|araç (?:çağrısı )?bütçesi\s+(?:\(\d+ çağrı\)\s+)?tükendi|inceleme(?:nin)? (?:durumu: )?tamamlanmadı", re.I)     # TBD#139: tek kelime `denetlenmemiştir` ("tests/ denetlenmemiştir" notu) yanlış pozitifti
 _HAS_FINDING_RE = re.compile(r"^#{2,4}\s*R-\d+\s*\|", re.M)       # `parse_findings` ile aynı başlık derinliği/boşluk toleransı
+
+
+def export_suffix(text: str, new: str) -> str:
+    """`appended_export` sonucunu yerine koymak yerine SONA EKLENECEK parça (O_APPEND ile yazılır). `text`in sondaki fazla boş
+    satırları olduğu gibi kalır, eksik satır sonu tamamlanır. SAF."""
+    body = text.rstrip("\n")
+    tail = new[len(body):]
+    rest = tail.lstrip("\n")
+    return "\n" * max(0, (len(tail) - len(rest)) - (len(text) - len(body))) + rest
 
 
 def report_incomplete(text: str) -> bool:

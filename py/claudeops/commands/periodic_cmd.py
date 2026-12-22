@@ -68,6 +68,8 @@ def run(args) -> int:
     try:
         if cmd == "list":
             ov = P.overview()
+            if not ov["ok"]:
+                raise ValueError(ov["error"])
             print(f"{'iş':16} {'açık':5} {'zamanlama':22} {'son başlangıç':14} {'sonuç'}")
             for n, j in ov["jobs"].items():
                 c, st = j["config"], j["state"]

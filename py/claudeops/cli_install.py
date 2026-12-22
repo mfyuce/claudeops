@@ -23,6 +23,7 @@ paketlerinin kendisiyle AYNI "sadece bu kullanıcı" ilkesi.
 Leaf modül (sadece paths/settings'e bağımlı, settings.py'yle aynı disiplin).
 """
 from __future__ import annotations
+import fcntl
 import json
 import os
 import shlex
@@ -246,6 +247,25 @@ def _ensure_tui_default_locked(path: str, atomic_write_json: Any) -> None:
 
 
 def install_cli(cli_name: str, lang: str = "tr") -> Dict[str, Any]:
+    """Aynı anda TEK kurulum (hepsi aynı npm prefix'ini ve ayar anahtarlarını yazar): ikinci istek beklemez, hemen reddedilir."""
+    from .atomic_json import LockError, _open_lock_file
+    try:
+        os.makedirs(INSTALL_DIR, exist_ok=True)
+        fd = _open_lock_file(os.path.join(INSTALL_DIR, ".install.lock"))
+    except (LockError, OSError) as e:
+        return {"ok": False, "error": str(e)}
+    try:
+        try:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            return {"ok": False, "error": ("başka bir CLI kurulumu sürüyor" if lang == "tr"
+                                            else "another CLI install is running")}
+        return _install_cli_locked(cli_name, lang)
+    finally:
+        os.close(fd)        # kapatmak flock'u bırakır
+
+
+def _install_cli_locked(cli_name: str, lang: str) -> Dict[str, Any]:
     """Zaten (BAŞKA bir yoldan) bulunmuşsa VE claudeops tarafından
     kurulmamışsa REDDEDER -- kullanıcının kendi kurduğu bir binary'nin
     üzerine asla yazmaz. claudeops'un KENDİ kurulumuysa tekrar çağrı = update

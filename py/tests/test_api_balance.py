@@ -105,5 +105,36 @@ class Balance(unittest.TestCase):
         self.assertEqual(api_balance.collect({"GROQ_API_KEY": "g"}, None)["api:Groq"]["reason"], "no_endpoint")
 
 
+class NonDictResponse(unittest.TestCase):
+    def test_openrouter_non_dict_does_not_drop_other_rows(self):
+        import io
+        from unittest import mock
+        for body in (b"[]", b'"x"', b'{"data":"x"}'):
+            op = lambda *a, **k: io.BytesIO(body)
+            with self.subTest(body=body), mock.patch.object(ab, "evren", return_value={"supported": True, "available": True}):
+                out = ab.collect({"OPENROUTER_API_KEY": "k", "UCLI_API_KEY": "e"}, opener=op)
+                self.assertEqual((out["api:OpenRouter"]["available"], out["api:OpenRouter"]["reason"]), (False, "request_failed"))
+                self.assertTrue(out["api:Evren"]["available"])
+
+    def test_provider_exception_is_contained(self):
+        from unittest import mock
+        with mock.patch.object(ab, "evren", side_effect=AttributeError("x")):
+            self.assertEqual(ab.collect({"UCLI_API_KEY": "e"})["api:Evren"]["reason"], "request_failed")
+
+
 if __name__ == "__main__":
     unittest.main()
+
+
+class NonDictResponse(unittest.TestCase):
+    def test_openrouter_non_dict_does_not_drop_other_rows(self):
+        for body in (b"[]", b'"x"', b'{"data":"x"}'):
+            op = lambda *a, **k: io.BytesIO(body)
+            with self.subTest(body=body), mock.patch.object(api_balance, "evren", return_value={"supported": True, "available": True}):
+                out = api_balance.collect({"OPENROUTER_API_KEY": "k", "UCLI_API_KEY": "e"}, opener=op)
+                self.assertEqual((out["api:OpenRouter"]["available"], out["api:OpenRouter"]["reason"]), (False, "request_failed"))
+                self.assertTrue(out["api:Evren"]["available"])
+
+    def test_provider_exception_is_contained(self):
+        with mock.patch.object(api_balance, "evren", side_effect=AttributeError("x")):
+            self.assertEqual(api_balance.collect({"UCLI_API_KEY": "e"})["api:Evren"]["reason"], "request_failed")
