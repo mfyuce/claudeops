@@ -6232,6 +6232,7 @@ def ucli_cost_watch(base: Optional[sw.Config] = None) -> Dict[str, Any]:
 
 
 DISK_WARN_PCT = 95.0
+DISK_REARM_PCT = 2.0      # eşik çevresinde salınan doluluk aynı gün yeniden uyarmasın
 _DISK_WATCH: Dict[str, Any] = {"day": "", "notified": False}
 
 
@@ -6264,12 +6265,14 @@ def _disk_notify(head: str) -> None:
 
 def disk_watch(path: str = "/", threshold: float = DISK_WARN_PCT) -> Dict[str, Any]:
     """Yerel disk doluluğu eşiği aşarsa (varsayılan %95) günde BİR kez telefona uyarı; SİLME YOK (yalnız ölçüm + bildirim).
-    Doluluk eşiğin altına inerse bayrak sıfırlanır. Dönüş: {pct, free_gb, warned}."""
+    Doluluk `df` gibi hesaplanır: root'a ayrılan bloklar kullanıcıya açık değildir, `total`e katılırsa oran ~5 puan düşük
+    çıkar ve uyarı disk dolmaya birkaç GB kala gelirdi. Doluluk eşiğin `DISK_REARM_PCT` altına inerse bayrak sıfırlanır. Dönüş: {pct, free_gb, warned}."""
     import shutil
     u = shutil.disk_usage(path)
-    pct = 100.0 * u.used / u.total if u.total else 0.0
+    usable = u.used + u.free
+    pct = 100.0 * u.used / usable if usable else 0.0
     day = time.strftime("%Y-%m-%d")
-    if _DISK_WATCH["day"] != day or pct < threshold:
+    if _DISK_WATCH["day"] != day or pct < threshold - DISK_REARM_PCT:
         _DISK_WATCH.update(day=day, notified=False)
     warned = False
     if pct >= threshold and not _DISK_WATCH["notified"]:
