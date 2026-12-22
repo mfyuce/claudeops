@@ -7356,7 +7356,8 @@ def _auto_detail(q: "sw.Question", paths: Any) -> None:
 
 def http_ask(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     """Soru aç (+ `options`: en çok 6 kısa seçenek) → ntfy: metin + numaralı seçenekler + `/q/<id>?k=` bağlantısı
-    (tünel varsa; bildirime dokunmak sayfayı açar). Aynı açık soru ikinci kez bildirilmez (`add_question` dedup)."""
+    (tünel varsa; bildirime dokunmak sayfayı açar). Aynı açık soru ikinci kez bildirilmez (`add_question` dedup).
+    Bağlantı sahip-cevabı anahtarını taşır (WS-1): beynin yanıtında (`actor: brain`) YOK."""
     cfg = steward_config(sid)
     try:
         q = sw.add_question(str(data.get("project") or ""), str(data.get("text") or ""),
@@ -7366,16 +7367,16 @@ def http_ask(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         return {"ok": False, "error": str(e)}
     if not q.notified_at:
         _auto_detail(q, sid)
-    link = sw.question_link(q, public_base(), cfg.sid)
+    link = {} if data.get("actor") == "brain" else {"link": sw.question_link(q, public_base(), cfg.sid)}
     if q.notified_at:
-        return {"ok": True, "id": q.id, "notified": False, "link": link, "dup": True}
+        return {"ok": True, "id": q.id, "notified": False, **link, "dup": True}
     # 14 Ara (sahip kararı, güvenlik): ntfy'ye `/q/<id>?k=<anahtar>` bağlantısı VERİLMEZ (ne gövde ne `Click`): anahtar herkese açık
     # topic'ten sızar ve soruyu cevaplatır. Bildirim yalnız soru metni + CLI ipucu; cevap panelden. `link` yalnız yetkili API yanıtında kalır.
     notified = _notify(cfg, sw.question_notification(q, "", cfg.lang, cfg.sid, host=_name_host(q.project) if q.project else ""))
     if notified:
         sw.mark_notified(q.id, sid)
     sw.log_event("ask", paths=sid, id=q.id, project=q.project, notified=notified, options=len(q.options))
-    return {"ok": True, "id": q.id, "notified": notified, "link": link}
+    return {"ok": True, "id": q.id, "notified": notified, **link}
 
 
 def _known_sids() -> List[str]:
@@ -7916,7 +7917,7 @@ def _brain_ask_answer(q0: "sw.Question", answer: str, sid: str, cfg: sw.Config) 
         sw.log_event("ask_gate", paths=sid, applied=True, **record)
         sw.log_event("answer", paths=sid, id=q.id, project=q.project, answered_by=q.answered_by)
         persisted = _persist_if_due(q, sid)
-        return {"ok": True, "question": dataclasses.asdict(q), **({"persisted": persisted} if persisted else {})}
+        return {"ok": True, "question": _question_public(q), **({"persisted": persisted} if persisted else {})}
     now_q = sw.find_question(q0.id, sid)
     if now_q is None or now_q.status != "open":
         return closed
@@ -7989,7 +7990,7 @@ def http_answer(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         return {"ok": False, "error": "unknown question id"}
     sw.log_event("answer", paths=sid, id=q.id, project=q.project, answered_by=q.answered_by)
     persisted = _persist_if_due(q, sid)       # sahip cevabı HER ZAMAN projenin TBD/TODO dosyasına (oturuma iletimden bağımsız)
-    return {"ok": True, "question": dataclasses.asdict(q), **({"persisted": persisted} if persisted else {})}
+    return {"ok": True, "question": _question_public(q), **({"persisted": persisted} if persisted else {})}
 
 
 def http_idea(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
