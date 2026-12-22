@@ -22,7 +22,7 @@ import time
 
 from .. import preview
 from ..discovery import find_sessions
-from ..guard import guard_lock
+from ..guard import PROC_WAIT_SECONDS, _wait_opened, guard_lock
 from ..handover import ancestor_pids, default_handover_effort, runs_inside
 from ..instances import AUTO_NAME_RE, get_instance, mark_started
 from ..kill import kill_session_and_parent, scanned_at, KILL_GRACE_SECONDS
@@ -35,11 +35,6 @@ from ..textutil import split_names
 
 # Geçiş savunması: suffix'li girdiyi (hc58) base'e (hc) indirger. Saf base de eşleşir.
 from ..session import _NAME_RE     # TEK kaynak (review R-1)
-
-
-# Panelin `HANDOVER_PROC_WAIT_SECONDS`ı ile aynı: `spawn._fallback_watchdog`un 3x4 sn denemesi + yedeği içine sığmalı.
-PROC_WAIT_SECONDS = 25.0
-_STABLE_SECONDS = 5.0       # panelin `STABLE_SECONDS`ı: görünüp saniyeler içinde ölen süreç "açıldı" sayılmaz
 
 
 def register(sub):
@@ -73,26 +68,6 @@ def register(sub):
                    help="konuşma kavramı olmayan (ör. shell) session'ları da kill+respawn et "
                         "(varsayılan: atlanır — bkz. handover.py Faz1'deki has_conversation() koruması)")
     p.set_defaults(func=run)
-
-
-def _wait_opened(names, timeout: float) -> set:
-    """`names`ten hangileri gerçekten açıldı: `_STABLE_SECONDS` kesintisiz görünen, ya da süre dolduğunda ayakta olan.
-    Tarama hepsi için ortaktır: toplu açılışta bekleme ad sayısıyla çarpılmaz."""
-    deadline = time.monotonic() + timeout
-    first_seen, opened = {}, set()
-    while True:
-        now = time.monotonic()
-        live = {s.name for s in find_sessions(measure_cpu=False)}
-        for n in names:
-            if n not in live:
-                first_seen.pop(n, None)
-            elif now - first_seen.setdefault(n, now) >= _STABLE_SECONDS:
-                opened.add(n)
-        if opened.issuperset(names):
-            return opened
-        if now >= deadline:
-            return opened | set(first_seen)
-        time.sleep(1.0)
 
 
 def _confirm(pending, timeout: float) -> int:

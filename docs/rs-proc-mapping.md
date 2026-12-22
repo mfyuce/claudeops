@@ -1686,12 +1686,12 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_session_that_never_appears_is_an_error_and_not_recorded` | 53 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_session_that_appears_and_dies_is_an_error` | 58 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_opened_session_is_recorded` | 61 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_batch_waits_once_and_reports_each_name` | 64 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_short_wait_counts_a_live_process` | 68 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_zero_wait_skips_the_check` | 71 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_session_that_never_appears_is_an_error_and_not_recorded` | 52 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_session_that_appears_and_dies_is_an_error` | 57 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_opened_session_is_recorded` | 60 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_batch_waits_once_and_reports_each_name` | 63 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_short_wait_counts_a_live_process` | 67 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_rc_verifies_open.py::RcVerifiesOpen.test_zero_wait_skips_the_check` | 70 | kapsam dışı | yok | `rc` açılışı süreçten doğrular (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_rsproc_reopen_preflight.py`
 
@@ -1712,11 +1712,13 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_still_stuck_session_is_recovered_with_the_fresh_record` | 53 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_session_that_answered_meanwhile_is_left_alone` | 60 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_gone_reopened_or_duplicated_session_is_left_alone` | 63 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_busy_guard_lock_kills_nothing` | 69 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
-| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_dry_run_takes_no_lock` | 72 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_still_stuck_session_is_recovered_with_the_fresh_record` | 60 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_recovery_that_does_not_open_is_an_error` | 67 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_nothing_reopened_waits_for_nothing` | 71 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_session_that_answered_meanwhile_is_left_alone` | 77 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_gone_reopened_or_duplicated_session_is_left_alone` | 80 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_busy_guard_lock_kills_nothing` | 86 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
+| `test_rsproc_stuck_fresh_decision.py::FreshDecision.test_dry_run_takes_no_lock` | 89 | kapsam dışı | yok | `stuck --recover` kilit altında taze tarama ve kararla kurtarır (Rust karşılığı yok: `cops-cli` `stuck` yalnız listeler). İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_rsprov_cap_settings.py`
 
@@ -2065,10 +2067,12 @@ Rust yolları `rust/crates/cops-procscan/src/` altındadır; `tests/...` ve `gol
 
 | Python testi | Satır | Durum | Rust testi / parite | Not / gerekçe ve iz |
 |---|---|---|---|---|
-| `test_self_protect_background.py::SelfProtectTests.test_rc_from_the_background_process_does_not_kill_itself` | 34 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_self_protect_background.py::SelfProtectTests.test_rc_from_the_front_process_does_not_kill_itself` | 37 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_self_protect_background.py::SelfProtectTests.test_rc_from_elsewhere_kills` | 40 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
-| `test_self_protect_background.py::SelfProtectTests.test_runs_inside` | 43 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_rc_on_its_own_session_opens_no_second_one` | 39 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_same_named_sibling_of_the_own_session_is_left_alone` | 47 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_rc_from_the_background_process_does_not_kill_itself` | 51 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_rc_from_the_front_process_does_not_kill_itself` | 54 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_rc_from_elsewhere_kills` | 57 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
+| `test_self_protect_background.py::SelfProtectTests.test_runs_inside` | 60 | kapsam dışı | yok | `rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: `rc` komutu Rust'ta yazılmadı). İz: T4 (yaşam döngüsü) |
 
 ### `py/tests/test_session_usage.py`
 
