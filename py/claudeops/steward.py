@@ -1239,6 +1239,7 @@ def is_defer_answer(raw: str) -> bool:
 
 REASK_WINDOW_SECONDS = 12 * 3600   # bu süre içinde cevaplanmış benzer soru "tekrar" sayılır
 REASK_MIN_SIMILARITY = 0.6         # kelime kümesi Jaccard benzerliği eşiği
+REASK_TOPIC_MIN_SIMILARITY = 0.25  # konu jetonları aynı olsa da kelimeler bundan az benziyorsa başka soru ("G8 Opus high ile yazıldı, commit?" / "..., eski klasörü sileyim mi?")
 TOUR_INLINE_MAX_CHARS = 4000        # tur bundan uzunsa tmux'e gömülmez: dosyaya yazılır, beyne kısa 'şunu oku' mesajı gider (>10K kesiliyordu)
 TOUR_FILES_KEEP = 5
 TOUR_MAX_ITEMS = 8                  # bir turda en çok bu kadar madde (büyük prompt beynin giriş kutusunda takılıyordu); kalanı sonraki tura
@@ -1267,6 +1268,16 @@ def _salient(text: str) -> frozenset:
     """Sorunun konusunu belirleyen kısa jetonlar (G8, A3-5, opus, fable, high...). Uzun serbest cümlelerde kelime Jaccard'ı
     düşük kalır ("G8 Opus high, sonra Fable high mı?" 4 farklı anlatımla 4 kez soruldu); konu jetonları aynıysa tekrar sayılır."""
     return frozenset(m.group(0).lower() for m in _SALIENT_RE.finditer(text))
+
+
+_IDENT_RE = re.compile(r"\w+(?:[-./]\w+)*", re.UNICODE)
+
+
+def _ident_tokens(text: str) -> frozenset:
+    """Sorunun KİMLİĞİ: numara/kod ("PR 12", "Faz 2", "3.1", "STR-19"), dosya adı ve model/effort sözcükleri; sayım değeri ("14 açık
+    madde") değil. Kısa parçalar `_words`te düştüğünden "PR 12 birleştirilsin mi?" ile "PR 13 birleştirilsin mi?" aynı görünür."""
+    flat = _COUNT_RE.sub("#", " ".join(text.split()).lower())
+    return frozenset(w for w in _IDENT_RE.findall(flat) if any(c.isdigit() or c in "._" for c in w)) | _salient(text)
 
 
 # L7 (10 Kas): KONU jetonları. Uzun, her seferinde yeniden yazılan sorularda kelime Jaccard'ı düşük kalır (vesuviusppr T5
@@ -1354,7 +1365,7 @@ def similar_answers(text: str, questions: List["Question"], project: str = "", e
 def find_answered_duplicate(questions: List["Question"], project: str, text: str,
                             now: Optional[float] = None) -> Optional["Question"]:
     """Aynı projede, son `REASK_WINDOW_SECONDS` içinde cevaplanmış ve `text`e kelime düzeyinde çok benzeyen soru
-    (en benzeri); yoksa None."""
+    (en benzeri); yoksa None. Numarası/kodu farklı soru (`_ident_tokens`) başka sorudur: eski cevap ona verilmez."""
     now = _now() if now is None else now
     mine = _words(text)
     if not mine:
@@ -1370,8 +1381,10 @@ def find_answered_duplicate(questions: List["Question"], project: str, text: str
         theirs = _words(q.text)
         if not theirs:
             continue
+        if _ident_tokens(text) != _ident_tokens(q.text):
+            continue
         sim = len(mine & theirs) / len(mine | theirs)
-        if sim < REASK_MIN_SIMILARITY:
+        if REASK_TOPIC_MIN_SIMILARITY <= sim < REASK_MIN_SIMILARITY:
             sal, sal_q = _salient(text), _salient(q.text)
             if len(sal) >= SALIENT_MIN_TOKENS and sal == sal_q:
                 sim = REASK_MIN_SIMILARITY       # konu jetonları birebir aynı: tekrar say
