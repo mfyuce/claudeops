@@ -51,10 +51,10 @@ def _sha_text(text):
 # Başlangıçta P5 ÖNCESİ kodla (41428ce) üretilmişti; model kuralı eklemeleriyle bilerek güncellenir (son: 5 Ara 2026 işe göre model ve effort) (default yapı değişmemeli ama kural metni değişebilir). Üretilmiş `build_workspace_claude_md` çıktılarının (bayt sayısı, sha256): default CLAUDE.md
 # değişmemeli (her beyin açılışında yeniden yazıldığı için fark = gereksiz yeniden yazım). "PERSONA" ve paketlenmiş persona.
 GOLDEN_MD = {
-    ("tr", "PERSONA"): (7255, "23bd5ab7fb73cec0cae7b833c829abbf31034264983ef0e745302a26fb61565f"),
-    ("tr", "BUNDLED"): (12382, "231a7c837075aff059fad62958b27cfa0bc5cb02dd116e54ab7456b0e7766ea3"),
-    ("en", "PERSONA"): (5718, "423edce29ce0a9386744c4cf172968743ee7ce86b5179657cf415039b3acdeaa"),
-    ("en", "BUNDLED"): (10845, "a1263c074748a3304728126301932d1d22d8520d96a20ab1bd9f328316c3d316"),
+    ("tr", "PERSONA"): (7263, "70328deb2ad983a2fbb3b3a1b5a2273c6ab52c2f2ac607918ab0abb3a2dded57"),
+    ("tr", "BUNDLED"): (12390, "6a78c08327596dcbd8bd34998ab5f499f72e3d2d087c388535a4fe4085a099ab"),
+    ("en", "PERSONA"): (5724, "e934da3ddee0e1c5c28b8a4b6448bd0f59505d167b27a5dadf9d8d9e63eabbc2"),
+    ("en", "BUNDLED"): (10851, "d7aaf05442a7c499f192f234dc73fcbcb57422470f8c5bda82ba2fa59e3eee90"),
 }
 
 

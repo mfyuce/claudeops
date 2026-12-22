@@ -44,6 +44,7 @@ pub mod realports_brain;
 pub mod realports_brainctl;
 pub mod realports_brainwire;
 pub mod realports_dir;
+pub mod live_wire;
 pub mod realports_wiredata;
 pub mod realports_handover;
 pub mod realports_misc;

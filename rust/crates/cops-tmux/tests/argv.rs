@@ -61,7 +61,7 @@ fn single_line_goes_through_stdin_never_argv() {
     f.tmux.send_text("x", "foo;", NOW, USER).unwrap();
     assert_eq!(
         f.subcommands(),
-        ["load-buffer", "paste-buffer", "send-keys"]
+        ["load-buffer", "paste-buffer", "if-shell", "send-keys"]
     );
     assert!(f.calls().iter().flatten().all(|a| !a.contains("foo")));
     assert_eq!(
@@ -156,7 +156,7 @@ fn multiline_uses_load_paste_then_single_enter() {
     f.tmux.send_text("x", text, NOW, USER).unwrap();
     assert_eq!(
         f.subcommands(),
-        ["load-buffer", "paste-buffer", "send-keys"]
+        ["load-buffer", "paste-buffer", "if-shell", "send-keys"]
     );
     let calls = f.calls();
     let buffer = &calls[0][2];
@@ -165,7 +165,8 @@ fn multiline_uses_load_paste_then_single_enter() {
         calls[1],
         ["paste-buffer", "-p", "-d", "-b", buffer, "-t", "=x:"]
     );
-    assert_eq!(calls[2], ["send-keys", "-t", "=x:", "Enter"]);
+    assert_eq!(calls[2][0], "if-shell");
+    assert_eq!(calls[3], ["send-keys", "-t", "=x:", "Enter"]);
     assert_eq!(
         std::fs::read_to_string(f.dir.path().join("stdin")).unwrap(),
         text
@@ -217,7 +218,13 @@ fn nul_text_spawns_nothing_and_empty_text_is_only_enter() {
     ));
     assert!(f.calls().is_empty());
     f.tmux.send_text("x", "", NOW, USER).unwrap();
-    assert_eq!(f.calls(), [vec!["send-keys", "-t", "=x:", "Enter"]]);
+    assert_eq!(
+        f.calls(),
+        [
+            vec!["if-shell", "-F", "-t", "=x:", "#{pane_in_mode}", "send-keys -t =x: -X cancel"],
+            vec!["send-keys", "-t", "=x:", "Enter"]
+        ]
+    );
 }
 
 /// Biçim genişletmesine ya da ekrana kaçabilecek ad: hiçbir tmux süreci başlamaz.
