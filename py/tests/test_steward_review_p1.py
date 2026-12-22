@@ -215,5 +215,21 @@ class FreshStartFlagTest(_Local):
         self.assertNotIn("fresh_start", sw.load_state())
 
 
+class StopIsExactTest(_Local):
+    """P1-07: tam ada karar veren üç durdurma `exact=True` ister (bayat taramada `unique_base` ile `hc58` ölmesin)."""
+
+    def test_all_three_stops(self):
+        cfg = ws.steward_config()
+        with mock.patch.object(ws, "_live_sessions", lambda n, sid="default": []):
+            self.assertIsNone(ws._stop_exact_and_wait("hcr", "hcr", "tr", "default"))
+        self.run_session("hcr")
+        with mock.patch.object(ws, "_ensure_running", lambda *a, **k: {"ok": False}):
+            ws._respawn_local("hcr", cfg, sw.load_projects(), None, "")
+        with mock.patch.object(ws, "_target", lambda *a, **k: None):
+            ws._apply(sw.Action("stop", "hcr", "t"), cfg, sw.load_projects())
+        stops = [k.get("exact") for n, _a, k in self.acts if n == "stop"]
+        self.assertEqual(stops, [True, True, True])
+
+
 if __name__ == "__main__":
     unittest.main()

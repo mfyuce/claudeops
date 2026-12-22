@@ -63,7 +63,7 @@ class _Engine(_Tmp):
         self.touched = []
         self.views = []
 
-        def stop(name, lang="tr"):
+        def stop(name, lang="tr", exact=False):
             self.calls.append(("stop", name))
             return {"ok": True}
 
