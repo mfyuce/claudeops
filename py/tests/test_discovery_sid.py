@@ -102,6 +102,12 @@ class FindSessionsSidTests(unittest.TestCase):
         self.assertTrue(s.is_fresh)                       # sid dolu olsa da "fresh" kalır (panel "fresh" yazar)
         self.assertEqual((s.model, s.cli), ("claude-sonnet-5-5", "claude"))   # cmdline alanları yine proc-scan'den
 
+    def test_the_scanned_identity_is_carried(self):
+        """C7: öldürme, taranan sürecin `create_time`ıyla yapılır (PID yeniden kullanımı)."""
+        with mock.patch.object(discovery, "_create_time", lambda pid: float(pid) + 0.5):
+            got = self.scan([FakeProc(500, claude_cmd("zz1"))], {})
+        self.assertEqual(got[("zz1", 500)].create_time, 500.5)
+
     def test_a_resumed_session_keeps_its_sid_and_stays_resumed(self):
         got = self.scan([FakeProc(500, claude_cmd("zz1", resume="sid-a"))], json_entry("zz1", 500, "sid-a"))
         s = got[("zz1", 500)]
