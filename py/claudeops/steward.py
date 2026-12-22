@@ -34,6 +34,7 @@ import json
 import os
 import re
 import secrets
+import shutil
 import subprocess
 import threading
 import time
@@ -530,7 +531,6 @@ def valid_name(name: str) -> bool:
 
 def _corrupt_backup(path: str) -> None:
     try:        # bozuk dosya: kanıt yedeği (sonraki yazım üstüne yazıp bulguları/soruları sessizce silmesin)
-        import shutil
         st = os.stat(path)
         for old in glob.glob(glob.escape(path) + ".corrupt-*"):     # aynı içerik zaten yedekli (copy2 mtime korur): her okumada yeni kopya yok
             o = os.stat(old)
@@ -935,9 +935,63 @@ def remove_project(name: str, paths: Any = None) -> bool:
         return True
 
 
+def _retire_identity_dir(root: str) -> str:
+    """Silinen kimliğin dizinini `.removed/`a taşır (çağıran `ownership_lock` altında). Belgelerin DB satırları da silinir: yoksa
+    aynı adla yaratılan kimlik eski soru/durum/fikirlerle açılırdı. Satırlar silinmeden ÖNCE dosyaya yazılır (db kipinde
+    doğruluk kaynağı DB'dir). Dönen: yeni yer ("" = dizin yoktu)."""
+    from . import statedocs
+    docs = _identity_docs(root)
+    if docs:
+        os.makedirs(root, exist_ok=True)
+    if not os.path.isdir(root):
+        return ""
+    with _flock(os.path.join(root, ".lock")):
+        if docs:
+            from .store import default_store
+            st = default_store()
+            for doc in docs:
+                path = os.path.join(root, os.path.relpath(doc, statedocs.name_for(root)) + ".json")
+                if not os.path.exists(path) or (statedocs._effective(doc) == "db" and doc not in statedocs._DIRTY):
+                    atomic_write_json(path, st.get_doc(doc), mode=0o600)
+            for doc in docs:
+                st.delete_doc(doc)
+                statedocs._DIRTY.discard(doc)
+                statedocs._SYNCED.pop(doc, None)
+        dest = os.path.join(os.path.dirname(root), ".removed", f"{os.path.basename(root)}-{time.strftime('%Y%m%d_%H%M%S')}")
+        os.makedirs(os.path.dirname(dest), exist_ok=True)
+        shutil.move(root, dest)
+    return dest
+
+
+def _identity_docs(root: str) -> List[str]:
+    from . import statedocs
+    if statedocs.backend() == "files" or not statedocs._db_ok(root):
+        return []
+    from .store import default_store
+    return default_store().list_docs(statedocs.name_for(root) + "/")
+
+
+_TRANSFER_SESSION_KEYS = ("ho_pending", "ho_close", "ho_pause", "ho_unsure", "ho_reasked")      # {oturum: ...}
+_TRANSFER_PROJECT_KEYS = ("held_directives", "owned")                                              # {proje: ...}
+
+
+def _split_project_state(state: Dict[str, Any], name: str, projects: Dict[str, "Project"], qids: Any) -> Dict[str, Any]:
+    """SAF (`state`i değiştirir). Devredilen projenin bekleyen işlerini `state`ten ayırır: saklanan direktif, izlenen oturum, devir
+    izleri ve taşınan soruların (`qids`) yeniden denenecek cevap yazımı."""
+    out: Dict[str, Any] = {}
+    for key, mine in ([(k, lambda x: x == name) for k in _TRANSFER_PROJECT_KEYS] + [("persist_retry", lambda x: x in qids)]
+                      + [(k, lambda x: _project_key(x, projects) == name) for k in _TRANSFER_SESSION_KEYS]):
+        cur = state.get(key)
+        got = {k: v for k, v in cur.items() if mine(k)} if isinstance(cur, dict) else {}
+        if got:
+            out[key] = got
+            state[key] = {k: v for k, v in cur.items() if k not in got}
+    return out
+
+
 def transfer_project(name: str, to_sid: str) -> str:
     """Projeyi bugünkü sahibinden `to_sid`e devret (plan (b) devir): kayıt + o projenin açık/iletilmemiş soruları +
-    (varsa) bekleyen işler (`jobs.json`, `project` alanı) TEK kilit altında taşınır (önce `.ownership.lock`, sonra
+    (varsa) bekleyen işler (`jobs.json`, `project` alanı) + durumdaki izleri (`_split_project_state`) TEK kilit altında taşınır (önce `.ownership.lock`, sonra
     iki kimlik kilidi kimlik adına göre sıralı: kilitlenme yok); her iki logda `transfer` olayı. Oturumun çalışıp
     çalışmadığı ÇAĞIRANIN işi (CLI denetler). Dönen: eski sahip. Hata: `ValueError` (yok / zaten orada / hedefte aynı ad
     / hedef kimlik ayarda tanımlı değil)."""
@@ -964,6 +1018,8 @@ def transfer_project(name: str, to_sid: str) -> str:
             src_projects = load_projects(src)
             if name not in src_projects:
                 raise ValueError(f"project {name!r} not found in steward {src!r}")
+            src_state, dst_state = load_state(src), load_state(to_sid)
+            all_projects = dict(src_projects)
             dst_projects = load_projects(to_sid)
             dst_projects[name] = src_projects.pop(name)
             moved_q = 0
@@ -975,6 +1031,7 @@ def transfer_project(name: str, to_sid: str) -> str:
                     moved_q += 1
                 else:
                     keep.append(q)
+            traces = _split_project_state(src_state, name, all_projects, {q.id for q in dst_qs})
             moved_jobs = 0
             sj, dj = _pp(src).jobs, _pp(to_sid).jobs
             sjobs, djobs = _load_json(sj, []), _load_json(dj, [])
@@ -989,10 +1046,16 @@ def transfer_project(name: str, to_sid: str) -> str:
             if mine:
                 _save_json(dj, djobs + mine)
             save_questions(dst_qs, to_sid)
+            if traces:
+                for key, got in traces.items():
+                    dst_state[key] = {**(dst_state.get(key) or {}), **got}
+                save_state(dst_state, to_sid)
             save_projects(src_projects, src)
             if mine:
                 _save_json(sj, [j for j in sjobs if j not in mine])
             save_questions(keep, src)
+            if traces:
+                save_state(src_state, src)
             log_event("transfer", paths=src, name=name, to=to_sid, questions=moved_q, jobs=moved_jobs)
             log_event("transfer", paths=to_sid, name=name, frm=src, questions=moved_q, jobs=moved_jobs)
         return src
@@ -1851,15 +1914,26 @@ def _tbd_section_end(lines: List[str], h: int) -> int:
     return j
 
 
+def _line_has_answer(line: str, tail: str) -> bool:
+    """SAF. Kayıtlı cevap satırı `tail` ile bitiyor mu; oturumun sona eklediği not ("(YAPILDI ...)", "✅") farklı cevap sayılmaz."""
+    return re.search(re.escape(tail) + r"\s*($|[(\[✅✓—–→*~-])", line) is not None
+
+
 def tbd_insert_answer(text: str, qid: str, q_text: str, answer: str, date: str) -> Optional[str]:
     """SAF. İletilemeyen sahip cevabını TOBEDECIDED.md içeriğine ekler. Yer sırası: (1) soru kimliğinin geçtiği BAŞLIĞIN bölümü
     (`Soru kimliği: q...`), (2) sorudaki `TBD#N`in başlığı (`## #N` / `### N)`), (3) `TBD#N`in geçtiği maddenin bloğunun altı,
     (4) dosyada başlık varsa `TBD_UNLINKED_ANSWERS_HEADING` bölümü (28 Kas: dosya sonuna eklenen cevap son başlığın, #441'in
-    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı soru kimliği zaten varsa None."""
-    if qid and f"[{qid}]" in text:
-        return None
+    altına düşüp yanlış maddeye ait görünüyordu), yoksa dosyanın sonu. Aynı soru kimliği zaten varsa None; sahip cevabını
+    DEĞİŞTİRDİYSE son cevap satırının altına "Sahip cevabı güncellendi" satırı (yeni oturum eski kararı okumasın)."""
     ans = " ".join(str(answer).split())[:1500]
     lines = text.split("\n")
+    if qid and f"[{qid}]" in text:
+        last = next((i for i in range(len(lines) - 1, -1, -1) if f"[{qid}]" in lines[i] and "Sahip cevabı" in lines[i]), None)
+        if last is None or _line_has_answer(lines[last], ": " + ans):
+            return None
+        pad = lines[last][:len(lines[last]) - len(lines[last].lstrip())]
+        lines[last + 1:last + 1] = [f"{pad}- Sahip cevabı güncellendi ({date}, değnekçi) [{qid}]: {ans}"]
+        return "\n".join(lines)
     full = f"- Sahip cevabı ({date}, değnekçi) [{qid}] (soru: {' '.join((q_text or '').split())[:140]}): {ans}"
 
     def under(h: int) -> str:
@@ -1925,12 +1999,20 @@ def todo_insert_directive(body: str, did: str, summary: str, date: str) -> Optio
 
 
 def todo_insert_answer(text: str, qid: str, answer: str, date: str) -> Optional[str]:
-    """SAF. TODO.md içeriğine `- [ ] (sahip cevabı <qid>) ...` satırı ekler (sona). Aynı qid zaten varsa None."""
-    if qid and f"(sahip cevabı {qid}," in text:
-        return None
+    """SAF. TODO.md içeriğine `- [ ] (sahip cevabı <qid>) ...` satırı ekler (sona). Aynı qid aynı cevapla zaten varsa None;
+    cevap DEĞİŞTİYSE açık satır yenisiyle değiştirilir, kapatılmışsa yeni açık satır eklenir."""
     ans = " ".join(str(answer).split())[:600]
+    new = f"- [ ] (sahip cevabı {qid}, {date}) {ans}"
+    lines = text.split("\n")
+    last = next((i for i in range(len(lines) - 1, -1, -1) if qid and f"(sahip cevabı {qid}," in lines[i]), None)
+    if last is not None:
+        if _line_has_answer(lines[last], ") " + ans):
+            return None
+        if lines[last].startswith("- [ ] (sahip cevabı "):
+            lines[last] = new
+            return "\n".join(lines)
     body = text.rstrip("\n")
-    return (f"{body}\n" if body else "") + f"- [ ] (sahip cevabı {qid}, {date}) {ans}\n"
+    return (f"{body}\n" if body else "") + new + "\n"
 
 
 def mark_undeliverable(question_id: str, reason: str, paths: Any = None) -> bool:

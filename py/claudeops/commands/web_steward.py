@@ -934,13 +934,16 @@ def _remember_dry(action: sw.Action, ctx: Optional[StewardContext] = None, host:
 
 
 def _brain_dry(kind: str, data: Dict[str, Any], name: str, sid: str = "default", host: str = "") -> Optional[Dict[str, Any]]:
-    """observe kipinde BEYNİN (`actor: brain`, MCP aracı) oturuma dokunan çağrıları da uygulanmaz: aynı `would:`
-    kaydı düşer, beyne başarılı-ama-kuru yanıt döner. İnsanın elle çağırdığı CLI/API (`actor` yok) her zaman uygulanır."""
-    if data.get("actor") != "brain" or steward_config(sid).mode != "observe":
+    """observe kipinde (ve PANIC açıkken: `http_panic`) BEYNİN (`actor: brain`, MCP aracı) oturuma dokunan çağrıları da uygulanmaz:
+    aynı `would:` kaydı düşer, beyne başarılı-ama-kuru yanıt döner. İnsanın elle çağırdığı CLI/API (`actor` yok) her zaman uygulanır."""
+    if data.get("actor") != "brain":
+        return None
+    panic = sw.panic_active()
+    if not panic and steward_config(sid).mode != "observe":
         return None
     _remember_dry(sw.Action(kind, name, "brain: " + str(data.get("reason") or "")[:200], {"text": str(data.get("text") or "")}),
                   _ctx(sid), host=host)
-    out = {"ok": True, "dry": True, "note": f"observe mode: recorded as would:{kind}, not applied"}
+    out = {"ok": True, "dry": True, "note": f"{'PANIC (emergency stop)' if panic else 'observe mode'}: recorded as would:{kind}, not applied"}
     if host:
         out["host"] = host
     return out
@@ -4638,6 +4641,30 @@ def _doc_path(cwd: str, fname: str) -> str:
     return ""
 
 
+def _doc_write_path(cwd: str, fname: str) -> str:
+    """`fname`nin YAZILACAK gerçek yolu: symlink (worktree belge bağı) çözülür ki atomik yazım bağı kopyayla değiştirmesin.
+    Dosya hiçbir yerde yoksa klasördeki yeni yol; var ama proje kökü dışına çıkıyorsa (ya da kırık bağ) "" = yazma."""
+    real = _doc_path(cwd, fname)
+    if real:
+        return real
+    path = os.path.join(cwd, fname)
+    return "" if os.path.lexists(path) else path
+
+
+def _read_doc(path: str) -> str:
+    """TAMAMI geri yazılacak belgenin metni (yoksa ""): UTF-8 olmayan baytlar `_write_doc`ta aynen geri yazılır."""
+    try:
+        with open(path, encoding="utf-8", errors="surrogateescape") as f:
+            return f.read()
+    except FileNotFoundError:
+        return ""
+
+
+def _write_doc(path: str, text: str) -> None:
+    from ..atomic_json import atomic_write_text
+    atomic_write_text(path, text, errors="surrogateescape")
+
+
 _TODO_DONE_RE = re.compile(r"YAPILDI|ÇÖZÜLDÜ|KAPANDI|TAMAM|✅|\bDONE\b", re.I)
 
 
@@ -6763,16 +6790,11 @@ def _idea_appended(text: str, idea: "sw.Idea", stamp: str) -> Optional[str]:
 
 def _append_idea_item(path: str, idea: "sw.Idea", stamp: str) -> bool:
     """Fikri `path`in sonuna `- [ ]` maddesi olarak ekler (aynı fikir kimliği varsa dokunmaz). True = yazıldı."""
-    try:
-        with open(path, encoding="utf-8") as f:
-            text = f.read()
-    except FileNotFoundError:
-        text = ""
+    text = _read_doc(path)
     new = _idea_appended(text, idea, stamp)
     if new is None:
         return False
-    from ..atomic_json import atomic_write_text
-    atomic_write_text(path, new)        # pid+thread'e özel tmp (yalnız pid aynı süreçteki thread'leri çakıştırırdı)
+    _write_doc(path, new)
     return True
 
 
@@ -6869,9 +6891,13 @@ def http_idea_export(data: Dict[str, Any], sid: str = "default") -> Dict[str, An
         if not cwd or not os.path.isdir(cwd):
             skipped.append(n)
             continue
+        path = _doc_write_path(cwd, fname)
+        if not path:
+            skipped.append(n)
+            continue
         try:
-            (written if _append_idea_item(os.path.join(cwd, fname), idea, stamp) else present).append(n)
-        except OSError as e:
+            (written if _append_idea_item(path, idea, stamp) else present).append(n)
+        except (OSError, UnicodeError) as e:
             diag_log("steward_idea_export_failed", project=n, error=repr(e))
             skipped.append(n)
     if would and not written and not present:     # observe + beyin: hiçbir şey yazılmadı, fikir `exported` OLMAZ
@@ -7132,6 +7158,28 @@ def http_project_remove(data: Dict[str, Any], sid: str = "default") -> Dict[str,
     return {"ok": ok} if ok else {"ok": False, "error": f"not a project of steward {sid}: {name!r}"}
 
 
+def _register_fields(known: Optional["sw.Project"], data: Dict[str, Any]) -> Dict[str, Any]:
+    """Kayıt çağrısının yazacağı alanlar. Kimlikte zaten kayıtlı projede (`known`) yalnız AÇIKÇA verilenler: verilmeyen faz
+    `planning`e dönmez (sahibin paused'ı kalır), verilmeyen amaç/tür silinmez."""
+    phase = data.get("phase") if data.get("phase") in sw.PHASES else None
+    kind, goal = data.get("kind") or None, str(data.get("goal") or "").strip() or None
+    if known is None:
+        phase, kind, goal = phase or "planning", kind or "", goal or ""
+    return {"phase": phase, "kind": kind, "goal": goal, "priority": data.get("priority"),
+            "cadence_minutes": data.get("cadence_minutes")}
+
+
+def _register_brain_phase(name: str, known: Optional["sw.Project"], data: Dict[str, Any], sid: str) -> Optional[Dict[str, Any]]:
+    """Beyin kayıtlı projenin fazını kayıt aracıyla değiştirirse değişiklik `http_project_upsert`in beyin kapılarından
+    (gerekçe, `brain_pause_verdict`, "owner decision") geçer. `None` = devam."""
+    if known is None or data.get("actor") != "brain":
+        return None
+    if data.get("phase") not in sw.PHASES or data["phase"] == known.phase:
+        return None
+    res = http_project_upsert({"name": name, "phase": data["phase"], "actor": "brain", "reason": data.get("reason")}, sid)
+    return None if res.get("ok") else res
+
+
 def _register_remote(name: str, host: str, want_host: str, known: Optional["sw.Project"], data: Dict[str, Any],
                      cfg: sw.Config) -> Dict[str, Any]:
     """`http_register`in uzak kolu (A6): uzak host'taki MEVCUT roster satırını benimser (taze `registered` satırında ad
@@ -7153,11 +7201,11 @@ def _register_remote(name: str, host: str, want_host: str, known: Optional["sw.P
         why = sw.reserved_reason(name, _ownership_index(fresh=True))
         if why:
             return {"ok": False, "error": str(sw.ReservedName(name, why))}
-    phase = data.get("phase") if data.get("phase") in sw.PHASES else "planning"
+    denied = _register_brain_phase(name, known, data, cfg.sid)
+    if denied is not None:
+        return denied
     try:
-        p = sw.upsert_project(name, paths=paths, phase=phase, kind=data.get("kind") or "",
-                              goal=str(data.get("goal") or "").strip(), priority=data.get("priority"),
-                              cadence_minutes=data.get("cadence_minutes"), host=host)
+        p = sw.upsert_project(name, paths=paths, host=host, **_register_fields(known, data))
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     idea_id = str(data.get("idea_id") or "")
@@ -7167,25 +7215,22 @@ def _register_remote(name: str, host: str, want_host: str, known: Optional["sw.P
     return {"ok": True, "project": _project_dict(p), "host": host, "adopted": True}
 
 
-_SECRET_DIRS = (".ssh", ".gnupg", ".aws", ".kube", ".docker", ".config/gh", ".config/glab-cli", ".netrc", ".pgpass",
-                ".claude", ".codex", ".copilot", ".gemini", ".local/share/keyrings", ".password-store")
-_SECRET_NAME_RE = re.compile(r"(^\.env(\..*)?$|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|^id_(rsa|dsa|ecdsa|ed25519)|"
+_SYSTEM_DIRS = ("/proc", "/sys", "/dev")      # `/proc/self/environ` düzenli dosya görünür: servis ortamı
+_SECRET_NAME_RE = re.compile(r"(^\.env(\..*)?$|^\.(npmrc|pypirc|netrc|pgpass)$|\.(pem|key|p12|pfx|kdbx|keystore|jks)$|^id_(rsa|dsa|ecdsa|ed25519)|"
                              r"credential|secret|token|passw|api[_-]?key|\.credentials\.json$)", re.I)
 
 
 def _resource_blocked(src: str) -> bool:
     """`resources` yerel yolları proje `kaynaklar/` altına KOPYALANIR (proje git'e girip push edilebilir): anahtar/token/
-    kimlik dosyaları ve ev dizinindeki gizli yapılandırma dizinleri kopyalanmaz (yalnız GOAL.md'de yol olarak listelenir).
+    kimlik dosyaları, ev dizinindeki BÜTÜN nokta-dosyaları/dizinleri (`~/.ssh`, `~/.claude.json`, `~/.config/...`, `~/.bash_history`)
+    ve `/proc`, `/sys`, `/dev` kopyalanmaz (yalnız GOAL.md'de yol olarak listelenir).
     Symlink çözülür; hem verilen hem gerçek yol denetlenir."""
     home = os.path.realpath(os.path.expanduser("~"))
     for cand in {os.path.abspath(src), os.path.realpath(src)}:
         if _SECRET_NAME_RE.search(os.path.basename(cand)):
             return True
-        rel = os.path.relpath(cand, home) if cand == home or cand.startswith(home + os.sep) else ""
-        if rel and not rel.startswith(".."):
-            for d in _SECRET_DIRS:
-                if rel == d or rel.startswith(d + os.sep):
-                    return True
+        if cand.startswith(home + os.sep + ".") or cand.startswith(tuple(d + os.sep for d in _SYSTEM_DIRS)):
+            return True
     return False
 
 
@@ -7225,6 +7270,9 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         if why:
             return {"ok": False, "error": str(sw.ReservedName(name, why))}
     warning = _prefix_warning(name, cfg.sid, idx)
+    denied = _register_brain_phase(name, known, data, cfg.sid)
+    if denied is not None:
+        return denied
     try:
         os.makedirs(cwd, exist_ok=True)
     except OSError as e:
@@ -7260,10 +7308,16 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         if copied or listed:
             lines.append("## Kaynaklar" if cfg.lang != "en" else "## Resources")
             lines += [f"- kaynaklar/{c}" for c in copied] + [f"- {l}" for l in listed]
+        block = "\n".join(lines).rstrip() + "\n"
         try:
             mode = "a" if os.path.exists(goal_path) else "w"
-            with open(goal_path, mode, encoding="utf-8") as f:
-                f.write(("\n" if mode == "a" else "") + "\n".join(lines).rstrip() + "\n")
+            old = ""
+            if mode == "a":
+                with open(goal_path, encoding="utf-8", errors="replace") as f:
+                    old = f.read()
+            if block not in old:        # aynı kayıt yinelenirse aynı blok bir daha eklenmez
+                with open(goal_path, mode, encoding="utf-8") as f:
+                    f.write(("\n" if mode == "a" else "") + block)
         except OSError as e:
             return {"ok": False, "error": f"cannot write GOAL.md: {e}"}
     cli = str(data.get("cli") or "").strip()
@@ -7274,10 +7328,8 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         reg = _act("register_project", name, cwd, model=model, cli=cli, lang=cfg.lang)
         if not reg.get("ok"):
             return reg
-    phase = data.get("phase") if data.get("phase") in sw.PHASES else "planning"
     try:
-        p = sw.upsert_project(name, paths=paths, phase=phase, kind=data.get("kind") or "", goal=goal,
-                              priority=data.get("priority"), cadence_minutes=data.get("cadence_minutes"))
+        p = sw.upsert_project(name, paths=paths, **_register_fields(known, data))
     except ValueError as e:     # yarış: denetimden sonra başka kimlik talep etti (OwnedElsewhere) ya da rezerve
         return {"ok": False, "error": str(e), "cwd": cwd, "copied": copied, "roster": reg}
     idea_id = str(data.get("idea_id") or "")
@@ -7301,7 +7353,8 @@ def _auto_detail(q: "sw.Question", paths: Any) -> None:
 
 def http_ask(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     """Soru aç (+ `options`: en çok 6 kısa seçenek) → ntfy: metin + numaralı seçenekler + `/q/<id>?k=` bağlantısı
-    (tünel varsa; bildirime dokunmak sayfayı açar). Aynı açık soru ikinci kez bildirilmez (`add_question` dedup)."""
+    (tünel varsa; bildirime dokunmak sayfayı açar). Aynı açık soru ikinci kez bildirilmez (`add_question` dedup).
+    Bağlantı sahip-cevabı anahtarını taşır (WS-1): beynin yanıtında (`actor: brain`) YOK."""
     cfg = steward_config(sid)
     try:
         q = sw.add_question(str(data.get("project") or ""), str(data.get("text") or ""),
@@ -7311,16 +7364,16 @@ def http_ask(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         return {"ok": False, "error": str(e)}
     if not q.notified_at:
         _auto_detail(q, sid)
-    link = sw.question_link(q, public_base(), cfg.sid)
+    link = {} if data.get("actor") == "brain" else {"link": sw.question_link(q, public_base(), cfg.sid)}
     if q.notified_at:
-        return {"ok": True, "id": q.id, "notified": False, "link": link, "dup": True}
+        return {"ok": True, "id": q.id, "notified": False, **link, "dup": True}
     # 14 Ara (sahip kararı, güvenlik): ntfy'ye `/q/<id>?k=<anahtar>` bağlantısı VERİLMEZ (ne gövde ne `Click`): anahtar herkese açık
     # topic'ten sızar ve soruyu cevaplatır. Bildirim yalnız soru metni + CLI ipucu; cevap panelden. `link` yalnız yetkili API yanıtında kalır.
     notified = _notify(cfg, sw.question_notification(q, "", cfg.lang, cfg.sid, host=_name_host(q.project) if q.project else ""))
     if notified:
         sw.mark_notified(q.id, sid)
     sw.log_event("ask", paths=sid, id=q.id, project=q.project, notified=notified, options=len(q.options))
-    return {"ok": True, "id": q.id, "notified": notified, "link": link}
+    return {"ok": True, "id": q.id, "notified": notified, **link}
 
 
 def _known_sids() -> List[str]:
@@ -7412,13 +7465,14 @@ _JOB_NOTE_SENT: Dict[str, float] = {}      # oturum -> `STEWARD-JOB yalnız serv
 
 
 def _registered_job_kinds(now: float) -> Tuple[bool, Optional[set]]:
-    """(servis kayıtlı mı, tüm kayıtlı servislerin iş türleri birleşimi | None = hiçbirinin kataloğuna ulaşılamadı). Servis adları
+    """(servis kayıtlı mı, tüm kayıtlı servislerin iş türleri birleşimi | None = en az birinin kataloğuna ulaşılamadı: eksik birleşim
+    geçerli bir türü "yok" gösterirdi). Servis adları
     sabit değil: `services.json`dan okunur; katalog `GET /api/jobs/kinds`, 10 dk önbellekli."""
     svcs = sj.load_services()
     if not svcs:
         return False, None
     union: set = set()
-    got = False
+    missing = False
     for n, svc in svcs.items():
         hit = _JOB_KINDS_CACHE.get(n)
         if hit is None or now - hit[0] > JOB_KINDS_TTL_SECONDS:
@@ -7434,10 +7488,11 @@ def _registered_job_kinds(now: float) -> Tuple[bool, Optional[set]]:
                 kinds = None
             hit = (now, kinds)
             _JOB_KINDS_CACHE[n] = hit
-        if hit[1] is not None:
-            got = True
+        if hit[1] is None:
+            missing = True
+        else:
             union.update(hit[1])
-    return True, (union if got else None)
+    return True, (None if missing else union)
 
 
 def _job_fast_path(action: "sw.Action", cfg: "sw.Config", q: "sw.Question", paths: Any) -> Optional[Dict[str, Any]]:
@@ -7521,19 +7576,18 @@ def _preserve_undelivered_answer(q: "sw.Question", cfg: "sw.Config", paths: Any,
         cwd = "" if host else _cwd_resolver()(q.project)
         out = "remote" if host else ("no_folder" if not cwd or not os.path.isdir(cwd) else "")
         if not out:
-            real = _doc_path(cwd, "TOBEDECIDED.md") or os.path.join(cwd, "TOBEDECIDED.md")
+            real = _doc_write_path(cwd, "TOBEDECIDED.md")
             try:
-                with open(real, encoding="utf-8", errors="replace") as f:
-                    before = f.read()
-            except FileNotFoundError:
-                before = ""
-            new = sw.tbd_insert_answer(before, q.id, q.text, q.answer, time.strftime("%Y-%m-%d"))
-            if new is None:
-                out = "already"
-            else:
-                from ..atomic_json import atomic_write_text
-                atomic_write_text(real, new)
-                out = "written"
+                if not real:
+                    raise OSError("document link leaves the project")
+                new = sw.tbd_insert_answer(_read_doc(real), q.id, q.text, q.answer, time.strftime("%Y-%m-%d"))
+                if new is not None:
+                    _write_doc(real, new)
+                out = "already" if new is None else "written"
+            except OSError as e:
+                diag_log("answer_preserve_failed", id=q.id, error=repr(e))
+                out = "failed"
+            if out == "written":
                 try:       # yalnız bu dosya, açık yolla; izlenmiyorsa/dışlanmışsa add başarısız olur ve commit atlanır
                     if subprocess.run(["git", "-C", cwd, "add", "--", real], capture_output=True, timeout=20).returncode == 0:
                         subprocess.run(["git", "-C", cwd, "commit", "-q", "-m", f"TOBEDECIDED: sahip cevabı [{q.id}] (değnekçi iletemedi)", "--", real],
@@ -7542,7 +7596,7 @@ def _preserve_undelivered_answer(q: "sw.Question", cfg: "sw.Config", paths: Any,
                     pass
         sw.log_event("answer_preserved", paths=paths, id=q.id, project=q.project, result=out)
         if out in ("remote", "no_folder", "failed"):
-            reason = "uzak proje" if out == "remote" else "proje klasörü bilinmiyor"
+            reason = {"remote": "uzak proje", "failed": "dosya yazılamadı"}.get(out, "proje klasörü bilinmiyor")
             _notify(cfg, (f"[{cfg.sid}] Cevabın {q.project} projesine İLETİLEMEDİ ve hiçbir dosyaya YAZILMADI ({reason}): [{q.id}] {q.answer[:200]}"
                           if cfg.lang != "en" else
                           f"[{cfg.sid}] Your answer to {q.project} could NOT be delivered and was NOT written anywhere ({reason}): [{q.id}] {q.answer[:200]}"))
@@ -7558,8 +7612,11 @@ _PERSIST_TRANSIENT = ("remote_unreadable", "remote_denied", "remote_conflict", "
 
 
 def _persist_retryable(out: Dict[str, str], host: str, sid: str) -> bool:
-    """Uzak yazım geçici bir nedenle mi kaldı (zaman aşımı, bayat host, çakışma): ayar/kayıt eksikliği kalıcıdır."""
-    if not host or hosts_mod.get_host(host) is None or not steward_config(sid).remote_actions:
+    """Yazım geçici bir nedenle mi kaldı (uzak: zaman aşımı, bayat host, çakışma; yerel: disk dolu/izin): ayar/kayıt
+    eksikliği kalıcıdır."""
+    if not host:
+        return "failed" in out.values()
+    if hosts_mod.get_host(host) is None or not steward_config(sid).remote_actions:
         return False
     return any(v in _PERSIST_TRANSIENT for v in out.values())
 
@@ -7591,7 +7648,7 @@ def _persist_failed_notify(q: "sw.Question", sid: str, why: str, retrying: bool)
 
 
 def _persist_retry_step(sid: str, now: Optional[float] = None) -> None:
-    """Kuyruktaki EN ESKİ vadesi gelmiş uzak cevap yazımını bir kez dener (iş döngüsünden; tick kilidi tutulmaz).
+    """Kuyruktaki EN ESKİ vadesi gelmiş cevap yazımını bir kez dener (iş döngüsünden; tick kilidi tutulmaz).
     Yazım aynı soru kimliğini iki kez eklemez."""
     with python_gate(sid) as ok:
         if ok:
@@ -7649,10 +7706,19 @@ def _persist_owner_answer(q: "sw.Question", sid: str, retry: bool = False) -> Di
                 host = ""
         date = time.strftime("%Y-%m-%d")
         want_todo = sw.answer_has_action(q.answer)
-        jobs = [("tbd", "TOBEDECIDED.md", lambda t: sw.tbd_insert_answer(t, q.id, q.text, q.answer, date))]
-        if want_todo:
-            jobs.append(("todo", "TODO.md", lambda t: sw.todo_insert_answer(t, q.id, q.answer, date)))
-        for key, fname, edit in jobs:
+        changed: List[bool] = []    # TBD'de bu sorunun ÖNCEKİ cevabı vardı, sahip değiştirdi (yeniden denemede TBD çoktan güncel olabilir)
+
+        def edit_tbd(t: str) -> Optional[str]:
+            new = sw.tbd_insert_answer(t, q.id, q.text, q.answer, date)
+            changed.append(f"[{q.id}]" in t and (new is not None or retry))
+            return new
+
+        def edit_todo(t: str) -> Optional[str]:     # kısa yeni cevap ("B") satır AÇMAZ ama eski cevabın satırını günceller
+            return sw.todo_insert_answer(t, q.id, q.answer, date) if want_todo or f"(sahip cevabı {q.id}," in t else None
+
+        for key, fname, edit in (("tbd", "TOBEDECIDED.md", edit_tbd), ("todo", "TODO.md", edit_todo)):
+            if key == "todo" and not want_todo and True not in changed:
+                continue
             if host:
                 out[key] = _remote_edit_doc(host, q.project, fname, edit, sid)
                 continue
@@ -7660,18 +7726,20 @@ def _persist_owner_answer(q: "sw.Question", sid: str, retry: bool = False) -> Di
             if not cwd or not os.path.isdir(cwd):
                 out[key] = "no_folder"
                 continue
-            real = _doc_path(cwd, fname) or os.path.join(cwd, fname)
-            try:
-                with open(real, encoding="utf-8", errors="replace") as f:
-                    before = f.read()
-            except FileNotFoundError:
-                before = ""
-            new = edit(before)
+            real = _doc_write_path(cwd, fname)
+            try:       # biri yazılamazsa öteki yine denenir; sonuç aşağıda bildirim/yeniden denemeye girer
+                if not real:
+                    raise OSError("document link leaves the project")
+                new = edit(_read_doc(real))
+                if new is not None:
+                    _write_doc(real, new)
+            except OSError as e:
+                diag_log("answer_persist_failed", id=q.id, project=q.project, file=fname, error=repr(e))
+                out[key] = "failed"
+                continue
             if new is None:
                 out[key] = "already"
                 continue
-            from ..atomic_json import atomic_write_text
-            atomic_write_text(real, new)
             out[key] = "written"
             try:       # yalnız bu dosya, açık yolla; izlenmiyorsa/dışlanmışsa add başarısız olur ve commit atlanır
                 if subprocess.run(["git", "-C", cwd, "add", "--", real], capture_output=True, timeout=20).returncode == 0:
@@ -7681,12 +7749,17 @@ def _persist_owner_answer(q: "sw.Question", sid: str, retry: bool = False) -> Di
                 pass
         sw.log_event("answer_persisted", paths=sid, id=q.id, project=q.project, tbd=out["tbd"], todo=out["todo"])
         if not retry:
+            queued = False
             if _persist_retryable(out, host, sid):
                 t = time.time()
-                _persist_queue(sid, q.id, {"first": t, "next": t + 60.0, "tries": 0})
-                out["retry"] = "queued"
-            elif out["tbd"] not in ("written", "already"):
-                _persist_failed_notify(q, sid, out["tbd"], False)
+                try:
+                    _persist_queue(sid, q.id, {"first": t, "next": t + 60.0, "tries": 0})
+                    queued, out["retry"] = True, "queued"
+                except (OSError, sw.LockTimeout) as e:       # disk dolu: kuyruk da yazılamadı, sahip hemen bilsin
+                    diag_log("answer_persist_queue_failed", id=q.id, error=repr(e))
+            why = out["tbd"] if out["tbd"] not in ("written", "already") else ("TODO.md failed" if out["todo"] == "failed" else "")
+            if why and not queued:
+                _persist_failed_notify(q, sid, why, False)
     except Exception as e:
         diag_log("answer_persist_failed", id=getattr(q, "id", ""), error=repr(e))
     return out
@@ -7795,10 +7868,13 @@ def _claim_ask_gate(sid: str, qid: str) -> bool:
     return True
 
 
+_ALREADY_ANSWERED = {"ok": False, "code": "already_answered", "error": "question already answered"}
+
+
 def _brain_ask_answer(q0: "sw.Question", answer: str, sid: str, cfg: sw.Config) -> Dict[str, Any]:
     """Beynin SAHİP sorusuna cevabı (`ask_gate` shadow|on). Sahibe ait sınıf kapıya gitmez; kanca yoksa/hata verirse kapalı
     düşer; `shadow` (ve PANIC) yalnız kayıt; `on` + üç koşul = cevap yalnız soru hâlâ açıksa yazılır."""
-    closed = {"ok": False, "code": "already_answered", "error": "question already answered"}
+    closed = dict(_ALREADY_ANSWERED)
     if q0.status != "open":
         return closed
     why = steward_ask.blocked_reason(q0, sw.load_projects(sid), cfg)
@@ -7841,7 +7917,7 @@ def _brain_ask_answer(q0: "sw.Question", answer: str, sid: str, cfg: sw.Config) 
         sw.log_event("ask_gate", paths=sid, applied=True, **record)
         sw.log_event("answer", paths=sid, id=q.id, project=q.project, answered_by=q.answered_by)
         persisted = _persist_if_due(q, sid)
-        return {"ok": True, "question": dataclasses.asdict(q), **({"persisted": persisted} if persisted else {})}
+        return {"ok": True, "question": _question_public(q), **({"persisted": persisted} if persisted else {})}
     now_q = sw.find_question(q0.id, sid)
     if now_q is None or now_q.status != "open":
         return closed
@@ -7878,6 +7954,8 @@ def http_answer(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
             cfg = steward_config(sid)
             if cfg.ask_gate != "off":
                 return _brain_ask_answer(q0, str(data.get("answer") or "").strip(), sid, cfg)
+        if q0 is not None and q0.status != "open":      # sahip (ya da motor) beyinden önce cevapladı: ezilmez, RED de yeni soru açmaz
+            return dict(_ALREADY_ANSWERED)
         if q0 is not None:
             ok, why = sw.brain_may_answer(q0)
             if not ok:
@@ -7903,14 +7981,16 @@ def http_answer(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
                                                  f"→ {sw.ask_hint(nq.id, sid)}")      # kaydedilen soru telefona da gitsin
                 sw.log_event("job_request_red", paths=sid, id=q0.id, project=q0.project, reason=red[:200], repeat=repeat)
     try:
-        q = sw.answer_question(str(data.get("id") or ""), str(data.get("answer") or ""), sid, by=by)
+        q = sw.answer_question(str(data.get("id") or ""), str(data.get("answer") or ""), sid, by=by, only_open=by == "brain")
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     if q is None:
+        if by == "brain" and q0 is not None:            # denetimle yazım arasında cevaplandı
+            return dict(_ALREADY_ANSWERED)
         return {"ok": False, "error": "unknown question id"}
     sw.log_event("answer", paths=sid, id=q.id, project=q.project, answered_by=q.answered_by)
     persisted = _persist_if_due(q, sid)       # sahip cevabı HER ZAMAN projenin TBD/TODO dosyasına (oturuma iletimden bağımsız)
-    return {"ok": True, "question": dataclasses.asdict(q), **({"persisted": persisted} if persisted else {})}
+    return {"ok": True, "question": _question_public(q), **({"persisted": persisted} if persisted else {})}
 
 
 def http_idea(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
@@ -8386,10 +8466,9 @@ def http_directive(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]
                               start_if_stopped=bool(data.get("start_if_stopped", True)),
                               reason=str(data.get("reason") or "brain"), session_name=name, cfg=steward_config(sid),
                               actor=str(data.get("actor") or ""), verify=bool(data.get("_bg")))
-    if isinstance(res, dict) and todo_res != "skipped:system":
-        res = dict(res, directive_id=did, todo=todo_res)
-    if cdid and isinstance(res, dict) and res.get("ok"):
-        with _ctx(sid).lock:
+        if isinstance(res, dict) and todo_res != "skipped:system":
+            res = dict(res, directive_id=did, todo=todo_res)
+        if cdid and isinstance(res, dict) and res.get("ok"):      # gönderimle AYNI kilitte: bekleyen yeniden deneme kaydı görmeden girmesin
             _DID_DONE[(sid, cdid)] = res
             while len(_DID_DONE) > _DID_DONE_MAX:
                 _DID_DONE.popitem(last=False)
@@ -8485,6 +8564,49 @@ def http_restart(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         return http_directive(dict(data, start_if_stopped=True, queue=False, reason="restart: " + str(data.get("reason") or "")), sid)
 
 
+def _record_stop_handover(res: Dict[str, Any], session: str, project: str, sid: str) -> Dict[str, Any]:
+    """`http_stop`: devir mesajı GİTTİ; bitince motorun kapatması için izleri yaz. Yazılamazsa (kilit zaman aşımı, disk dolu)
+    `handover_failed`: motor kapatmaz, oturum açık kalır; çağıran başarı sanmasın, düz öldürmeye de düşmesin."""
+    def mark() -> None:
+        with sw.steward_lock(sid):
+            state = sw.load_state(sid)
+            state.setdefault("ho_pending", {})[session] = time.time()
+            state.setdefault("ho_close", {})[session] = project
+            sw.save_state(state, sid)
+    if _mark_after_send(mark, sid, "stop_handover", session):
+        return dict(res, note="devir gönderildi; devir bitince oturum kapanır (anında öldürülmedi)")
+    _SENT_UNMARKED.discard((sid, "stop_handover", session))      # sahip yeniden denerse devir yeniden istenir
+    return dict(res, ok=False, code="handover_failed", suggest="force",
+                error="devir gönderildi ama kapatma kaydı yazılamadı; oturum açık kaldı. Devir bitince yeniden deneyin ya da zorla kapatın")
+
+
+def _brain_stop_has_work(proj: "sw.Project") -> Dict[str, Any]:
+    """İŞİ VAR (planned/planning/idea): beyin kapatamaz. Bitti ise faz done/paused yapılır; kalan iş sahip kararıysa
+    steward_ask_user ile sahibe SORULUR (sorusuz "sahipte" demek kapatma gerekçesi değil)."""
+    return {"ok": False, "error": f"{proj.name} faz '{proj.phase}': işi var, kapatılamaz. Bitti ise önce "
+            "steward_set_project phase=done|paused; kalan iş sahip kararıysa steward_ask_user ile sor."}
+
+
+def _brain_remote_stop(name: str, host: str, sid: str) -> Dict[str, Any]:
+    """Beynin UZAK proje oturumunu durdurması yereldeki kurallarla: işi olan proje kapatılmaz; done/paused projede önce devir,
+    bitince motor kapatır (`ho_close`). Kutuda bekleyen oturuma dokunulmaz (`_remote_stop` ile aynı ret)."""
+    world = _world(sid)
+    proj = _project_for_session(name, sw.load_projects(sid), world)
+    if proj is None:
+        return _remote_stop(name, host, world, sid, "brain")
+    _fresh, row, err = _remote_session(host, name, None, world, sid=sid, actor="brain", kind="stop")
+    if err is None and row is not None:
+        real = str(row.get("name") or name)
+        waiting = _remote_waiting(row, _probe_facts(host, [real], 5.0)[1].get(real))
+        if waiting:
+            sw.log_event("close_refused_waiting", paths=sid, name=real, host=host, reason=waiting, kind="stop")
+            return _waiting_error(real, waiting, host=host)
+    if proj.phase not in ("done", "paused"):
+        return _brain_stop_has_work(proj)
+    res = _remote_handover(name, host, sid=sid, actor="brain")
+    return _record_stop_handover(res, str(res.get("name") or name), proj.name, sid) if res.get("ok") else res
+
+
 def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
     name = str(data.get("name") or "").strip()
     cfg = steward_config(sid)
@@ -8493,7 +8615,9 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         return gated
     host = _name_host(name)      # `_gate` istekteki host'u projeninkiyle zaten eşledi
     with _ctx(sid).lock:
-        if host:     # uzak: yalnız `_remote_stop`un koşullarıyla (exact_target, tam ad, "own"); yerel `_act` ASLA
+        if host and str(data.get("actor") or "") == "brain":
+            res = _brain_remote_stop(name, host, sid)
+        elif host:     # uzak: yalnız `_remote_stop`un koşullarıyla (exact_target, tam ad, "own"); yerel `_act` ASLA
             res = _remote_stop(name, host, _world(sid), sid, str(data.get("actor") or ""))
         else:
             real = _resolved_local_name(name, sid)
@@ -8509,21 +8633,13 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
             if held is not None:      # beyin kutuda bekleyen oturumu kapatamaz
                 res = held
             elif proj is not None and actor == "brain" and str(getattr(proj, "phase", "")) not in ("done", "paused"):
-                # İŞİ VAR (planned/planning/idea): beyin kapatamaz. Bitti ise faz done/paused yapılır; kalan iş sahip
-                # kararıysa steward_ask_user ile sahibe SORULUR (sorusuz "sahipte" demek kapatma gerekçesi değil).
-                res = {"ok": False, "error": f"{proj.name} faz '{proj.phase}': işi var, kapatılamaz. Bitti ise önce "
-                       "steward_set_project phase=done|paused; kalan iş sahip kararıysa steward_ask_user ile sor."}
+                res = _brain_stop_has_work(proj)
             elif proj is not None:
                 # Kayıtlı proje oturumu: GÜM diye öldürme YOK (beyin ya da insan fark etmez). Önce devir, READY FOR HANDOVER
                 # gelince motor kapatır (`ho_close`). Zorla kapatmak için `force` (yalnız insan).
                 res = _local_handover(name, sid, cfg.lang)
                 if res.get("ok"):
-                    with sw.steward_lock(sid):
-                        state = sw.load_state(sid)
-                        state.setdefault("ho_pending", {})[real] = time.time()
-                        state.setdefault("ho_close", {})[real] = proj.name
-                        sw.save_state(state, sid)
-                    res = dict(res, note="devir gönderildi; devir bitince oturum kapanır (anında öldürülmedi)")
+                    res = _record_stop_handover(res, real, proj.name, sid)
             else:
                 res = _act("stop", real, lang=cfg.lang)
     sw.log_event("stop", paths=sid, name=name, reason=str(data.get("reason") or ""), ok=bool(res.get("ok")),
@@ -8543,7 +8659,8 @@ def http_stop(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
 def human_stop_with_ho(name: str, sid: str = "default") -> Optional[Dict[str, Any]]:
     """Panel Durdur (`/api/stop`, insan): değnekçi AÇIK (act) ve oturum kayıtlı yerel proje oturumuysa GÜM diye öldürme
     YOK, önce devir (`http_stop` yolu: ho_pending + ho_close). Uygulanmazsa (kapalı/observe, kayıtsız ya da uzak oturum,
-    beyin) None: çağıran düz `_stop`a düşer. Ho'suz zorla kapatma: istekte `force` (çağıran bu fonksiyonu hiç çağırmaz)."""
+    beyin) None: çağıran düz `_stop`a düşer. Ho'suz zorla kapatma: istekte `force` (çağıran bu fonksiyonu hiç çağırmaz).
+    `http_stop` başladıktan sonraki hata None DEĞİL `handover_failed`dir: devir gitmiş olabilir, oturum öldürülmez."""
     try:
         cfg = steward_config(sid)
         if not (cfg.enabled and cfg.mode == "act") or _name_host(name):
@@ -8554,9 +8671,13 @@ def human_stop_with_ho(name: str, sid: str = "default") -> Optional[Dict[str, An
         proj = _project_for_session(real, sw.load_projects(sid), _world(sid))
         if proj is None:
             return None
-        return http_stop({"name": name, "actor": "human", "reason": "panel"}, sid)
     except Exception:
         return None
+    try:
+        return http_stop({"name": name, "actor": "human", "reason": "panel"}, sid)
+    except Exception as e:
+        diag_log("human_stop_ho_failed", name=name, error=repr(e))
+        return {"ok": False, "error": f"{type(e).__name__}: {e}", "code": "handover_failed", "suggest": "force"}
 
 
 def http_handover(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
@@ -9220,13 +9341,8 @@ def http_identity_remove(data: Dict[str, Any], sid: str = "default") -> Dict[str
         names = sorted(sw.load_projects(target))
         if names:
             return {"ok": False, "error": f"steward {target!r} still has projects: {', '.join(names[:8])}; transfer them first"}
-        root = sw.paths_for(target).root
-        dest = ""
-        if os.path.isdir(root):
-            dest = os.path.join(os.path.dirname(root), ".removed", f"{target}-{time.strftime('%Y%m%d_%H%M%S')}")
-            os.makedirs(os.path.dirname(dest), exist_ok=True)
-            shutil.move(root, dest)
-    save_settings({"stewards": {target: None}})
+        dest = sw._retire_identity_dir(sw.paths_for(target).root)
+        save_settings({"stewards": {target: None}})      # kilit İÇİNDE (D11): arada ayarsız kimliğe proje talep edilemesin
     sw.log_event("remove", paths="default", target=target, source="ui")
     return {"ok": True, "removed": target, "dir": dest}
 
@@ -9246,6 +9362,11 @@ def http_identity_transfer(data: Dict[str, Any], sid: str = "default") -> Dict[s
             p = _project_for_session(s.name, projects) if projects else None
             if (p is not None and p.name == name) or s.name == name:
                 return {"ok": False, "error": f"session {s.name!r} is running; stop it first", "running": s.name}
+        host = projects[name].host if name in projects else ""
+        busy = _project_running_anywhere(name, (host,)) if host else False      # uzak oturum yerel taramada görünmez
+        if busy is not False:
+            return {"ok": False, "host": host, "error": (f"a session of {name!r} is running on {host}; stop it first" if busy else
+                                                         f"state of host {host!r} is unknown: cannot tell whether a session of {name!r} is running (or force)")}
     try:
         src = sw.transfer_project(name, to)
     except (ValueError, sw.LockTimeout) as e:
@@ -9516,7 +9637,9 @@ def http_review_verify(data: Dict[str, Any], sid: str = "default") -> Dict[str, 
         sw.log_event("review_verify_deferred", paths=sid, project=project, session=v.name, reason=why)
         return {"ok": False, "code": "session_busy", "error": f"session_busy ({why}): verification not sent; try again later"}
     msg = rv.build_verify_message(rows, steward_config(owner).lang)
-    res = http_directive({"name": v.name, "text": msg, "start_if_stopped": False, "reason": "review_verify"}, sid=owner)
+    # Doğrulama yeni iş değildir: paused/done proje `planned` yapılmaz. Zamanlayıcının çağrısı insan değil motor aktörü taşır.
+    res = http_directive({"name": v.name, "text": msg, "start_if_stopped": False, "reason": "review_verify", "keep_phase": True,
+                          **({"actor": "engine"} if data.get("actor") == "engine" else {})}, sid=owner)
     if not res.get("ok"):
         return dict(res, ok=False)
     marked = rv.mark_verify_sent(sw.paths_for(sid), [r["id"] for r in rows], v.name, rv.text_hash(v.last_assistant),
@@ -9529,10 +9652,26 @@ AUTO_VERIFY_STALE_SECONDS = 3600     # bu kadar süredir cevapsız `verify_sent`
 AUTO_VERIFY_TRIES = 3                # tick başına en çok bu kadar proje denenir, ilk başarılı gönderimde durulur
 
 
+def _auto_verify_held(cfg: sw.Config, project: str) -> bool:
+    """Otomatik doğrulama projenin OTURUMUNA gidecekse (yerel `session` kipi ya da uzak proje) şu an yasak mı: PANIC, sahibin
+    drain'i, kota ya da aktif olmayan faz (sahibin paused/done'ı). Reviewer'ın kendi süreci (`self`) oturuma dokunmaz."""
+    idx = _ownership_index()
+    if cfg.review_verify_mode == "self" and project not in (idx.get("hosts") or {}):
+        return False
+    owner = (idx.get("owners") or {}).get(project)
+    if not owner:
+        return False                # sahipsiz/çakışan ad: `http_review_verify` kendi hatasını verir
+    ocfg = steward_config(owner)
+    p = sw.load_projects(owner).get(project)
+    return bool(sw.panic_active() or ocfg.drain or quota_blocks_target(project, ocfg)
+                or (p is not None and p.phase not in sw.ACTIVE_PHASES))
+
+
 def auto_review_verify(cfg: sw.Config, now: Optional[float] = None) -> Optional[Dict[str, Any]]:
     """`review_auto_verify` açıksa havuzdaki projelerin `new` bulgularını KENDİ oturumlarına doğrulatır (sahibin elle
     Doğrula düğmesiyle aynı yol: `http_review_verify`, oturum AÇILMAZ, meşgulse bekler). Cevap bekleyen (taze
-    `verify_sent`) bulgusu olan proje atlanır. Tick başına en çok 1 gönderim. Dönen: {project, ...} ya da None."""
+    `verify_sent`) bulgusu olan proje atlanır. Proje oturumuna dokunan doğrulama PANIC/drain/kota altında ve aktif fazda
+    olmayan projeye gitmez (`_auto_verify_held`). Tick başına en çok 1 gönderim. Dönen: {project, ...} ya da None."""
     if not cfg.review_auto_verify:
         return None
     t = time.time() if now is None else now
@@ -9546,9 +9685,9 @@ def auto_review_verify(cfg: sw.Config, now: Optional[float] = None) -> Optional[
     projects = sorted({str(v.get("project")) for v in data.values()
                        if isinstance(v, dict) and v.get("state") == "new" and v.get("project")} & enabled - waiting - skip)
     for proj in projects[:AUTO_VERIFY_TRIES]:
-        if web_review.self_verify_running(proj):
+        if web_review.self_verify_running(proj) or _auto_verify_held(cfg, proj):
             continue
-        res = http_review_verify({"project": proj}, sid=cfg.sid)
+        res = http_review_verify({"project": proj, "actor": "engine"}, sid=cfg.sid)
         if res.get("ok"):
             sw.log_event("review_auto_verify", paths=p, project=proj, session=res.get("session"), findings=res.get("findings"))
             return {"project": proj, "findings": res.get("findings")}
