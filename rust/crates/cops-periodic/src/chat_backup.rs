@@ -20,7 +20,7 @@ type R<T> = Result<T, Unsupported>;
 /// Python `_REDACT`.
 pub const REDACT: &str = "[GİZLİ-MASKELENDİ]";
 /// Python `MASK_VER` (`SECRET_RES` kalıp metinlerinin sha256'sı, ilk 12 hane); test Python ile eşitliği doğrular.
-pub const MASK_VER: &str = "c31f23edb19f";
+pub const MASK_VER: &str = "fd4e0e30362e";
 /// Python `CHUNK_MB`.
 pub const CHUNK_MB: u64 = 45;
 const TEXT_EXT: [&str; 2] = [".jsonl", ".jsonl.zst"];
@@ -31,13 +31,40 @@ pub const DEST_PFX: &str = "dest:";
 
 // ------------------------------------------------------------------ sır maskesi
 
+/// Python `_PEM_RE`. END yakındaysa (32 KiB içinde, araya yeni bir JSONL kaydı girmeden) BEGIN..END bütünüyle; END yoksa dosyanın sonuna
+/// kadar DEĞİL, yalnız PEM gövdesine benzeyen satırlar boyunca maskelenir (ayrıntı Python yorumunda). `(?>...)` yalnız burada: gövde
+/// döngüsünden sonraki her şey isteğe bağlı olduğundan döngü geri izlenmez, atomik grup aynı eşleşmeyi verir ve VM yığınını
+/// (`fancy-regex` `MAX_STACK` 1M dal) uzun gövdede doldurmaz. `$` = `\z` (`\n` zaten ileri bakış sınıfında).
+fn pem_pattern() -> String {
+    const SEP: &str = r#"(?:\\[nrt]|\\u2192|(?:\\u001b|\x1b)\[[0-9;]{0,12}m|\\(?![nrt])|[\s\x1c-\x1f"'`+>|│→:#\-]|,(?=[ \t\\"']*(?:\\[nr]|[\r\n]))|\d{1,6}(?=\\{1,8}(?:t|u2192)|[\s\x1c-\x1f:→|\-]))"#;
+    const B64: &str = r"(?:[A-Za-z0-9+/=]|\\{1,8}/|\\{1,8}u00(?:2[bBfF]|3[dD]))";
+    const ANY: &str = r"(?:(?!\n\{)(?s:.))";
+    [
+        r"-----BEGIN [A-Z ]*PRIVATE KEY-----(?:",
+        ANY,
+        r"{0,32768}?-----END [A-Z ]*PRIVATE KEY-----|(?:",
+        SEP,
+        r"{0,200}(?:Proc-Type|DEK-Info): ?[A-Za-z0-9,\-]+)*(?>",
+        SEP,
+        r"{0,200}(?>",
+        B64,
+        r"{16,})|",
+        ANY,
+        r"{0,48}?(?>",
+        B64,
+        r"{40,}))+(?:(?:\\{1,8}r)?(?:\\{1,8}n|\r?\n)",
+        B64,
+        r#"{1,63}(?=[ \t]*(?:["'\\\r\n]|\z)))?|)"#,
+    ]
+    .concat()
+}
+
 /// Python `SECRET_RES` (sıra aynı); `bool` = kalıpta grup var (ön ek korunur). Python `\s` `\x1c-\x1f`i de kapsar: açıkça eklendi.
-/// `$` Python'da "son ya da son `\n`den önce": `(?=\n\z)|\z`.
 static SECRETS: LazyLock<Vec<(Regex, bool)>> = LazyLock::new(|| {
     let ws = r"[\s\x1c-\x1f]";
     let nws = r"\s\x1c-\x1f";
     let defs: Vec<(String, bool)> = vec![
-        (r"-----BEGIN [A-Z ]*PRIVATE KEY-----[\s\S]*?(?:-----END [A-Z ]*PRIVATE KEY-----|(?=\n\z)|\z)".into(), false),
+        (pem_pattern(), false),
         (r"sk-ant-[A-Za-z0-9_\-]{8,}".into(), false),
         (r"sk-or-[A-Za-z0-9_\-]{12,}".into(), false),
         (r"gh[pousr]_[A-Za-z0-9]{20,}".into(), false),
