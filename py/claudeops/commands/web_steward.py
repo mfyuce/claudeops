@@ -3891,7 +3891,7 @@ def _remote_respawn(name: str, host: str, project: Optional[sw.Project], cfg: sw
     konuşmayla başlat (`_ensure_running_remote`, `fresh=True`) → yönerge (`_give_directive`, `start_if_stopped=False`:
     ikinci bir başlatma asla gitmez). Bir adım başarısızsa sonrakine GEÇİLMEZ, `remote_respawn` olayı adımı söyler.
     Yarım kalan yeniden açmada oturum kapalı kalırsa proje sonraki tick'lerde normal `start` yolundan açılır (proje
-    aktif fazdaysa). Kart işaretlenmez (uzak projenin kartı yok, A1)."""
+    aktif fazdaysa); oturum durdurulamadıysa `_note_remote_respawn` izi geri yazar. Kart işaretlenmez (uzak projenin kartı yok, A1)."""
     paths = sw.paths_for(cfg.sid)
     if project is None:
         return {"ok": False, "error": "not a steward project", "host": host}
@@ -4030,6 +4030,38 @@ def _note_respawn(name: str, res: Dict[str, Any], cfg: sw.Config) -> None:
                       f"[{cfg.sid}] {name} could NOT be reopened after {tries} tries ({error}); still retrying."))
 
 
+# Durdurma adımının yeniden denemeyle düzelmeyen retleri (iz geri yazılmaz) ve izini tick'in kendisi koruyanlar.
+_REMOTE_RESPAWN_NO_RETRY = frozenset({"remote_too_old", "remote_not_found", "not_own", "ambiguous_sessions", "manual_session_running",
+                                      "other_session_running", "destructive_budget", "waiting_for"})
+
+
+def _note_remote_respawn(name: str, res: Dict[str, Any], cfg: sw.Config) -> None:
+    """`_note_respawn`in uzak eşi: durdurma adımı geçici hatada (ağ, yetenek yoklaması, kapanma onaylanmadı) düştüyse notunu
+    yazmış oturum açık ve işsiz UNUTULMASIN: iz süresi dolmuş damgayla geri yazılır, üçüncü denemede TEK bildirim."""
+    retry = not res.get("ok") and res.get("step") == "stop" and res.get("code") not in _REMOTE_RESPAWN_NO_RETRY
+    paths = sw.paths_for(cfg.sid)
+    tries = 0
+    try:
+        with sw.steward_lock(paths):
+            state = sw.load_state(paths)
+            fails = dict(state.get("respawn_fail") or {})
+            if retry:
+                state.setdefault("ho_pending", {})[name] = 0.0      # 0 = süre çoktan doldu
+                tries = fails[name] = int(fails.get(name) or 0) + 1
+            elif fails.pop(name, None) is None:
+                return
+            state["respawn_fail"] = fails
+            sw.save_state(state, paths)
+    except sw.LockTimeout as e:
+        diag_log("steward_respawn_requeue_failed", name=name, error=str(e))
+        return
+    if tries == RESPAWN_FAIL_ALERT:
+        error = str(res.get("error") or "")[:200]
+        _notify(cfg, (f"[{cfg.sid}] {name}@{res.get('host')} {tries} denemedir yeniden AÇILAMIYOR ({error}); denemeye devam ediliyor."
+                      if cfg.lang != "en" else
+                      f"[{cfg.sid}] {name}@{res.get('host')} could NOT be reopened after {tries} tries ({error}); still retrying."))
+
+
 def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
            world: Optional[sw.World] = None, rt: Optional[_RemoteTick] = None) -> Dict[str, Any]:
     """Tek eylemi uygula. Kayıtlar `cfg.sid`'in deposuna; oturuma dokunan eylemler `_target` kapısından (kimlikli).
@@ -4065,8 +4097,10 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
         w = world or _world(cfg.sid, cfg)
         if k == "stop":
             return _remote_stop(name, host, w, cfg.sid, "engine", rt)
-        return _remote_respawn(name, host, _project_for_session(name, projects, w), cfg, w, rt,
-                               note=str((action.payload or {}).get("card_note") or ""))
+        res = _remote_respawn(name, host, _project_for_session(name, projects, w), cfg, w, rt,
+                              note=str((action.payload or {}).get("card_note") or ""))
+        _note_remote_respawn(name, res, cfg)
+        return res
     if k == "respawn":
         res = _respawn_local(name, cfg, projects, world, str((action.payload or {}).get("card_note") or ""))
         _note_respawn(name, res, cfg)

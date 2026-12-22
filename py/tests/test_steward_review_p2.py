@@ -269,5 +269,43 @@ class RemoteHandoverLostTest(_Destructive):
         self.assertIn("oiso", sw.load_state()["ho_unsure"])
 
 
+class RemoteRespawnRetryTest(_Destructive):
+    """P2-02: uzak yeniden açmanın durdurma adımı geçici hatada düşünce iz korunur."""
+
+    def setUp(self):
+        super().setUp()
+        self.act()
+        self.notes = []
+        for p in (mock.patch.object(ws, "_notify", lambda cfg, text, *a, **k: self.notes.append(text) or True),
+                  mock.patch.object(ws, "_backing_off", lambda h, now: False)):
+            p.start()
+            self.addCleanup(p.stop)
+        self.fake.set(HOST, [_row("oiso")])
+        self.fake.facts["oiso"] = _facts("not yazıldı\nREADY FOR HANDOVER")
+        sw.save_state({"ho_pending": {"oiso": 5.0}})
+
+    def tick(self):
+        return [(a["kind"], a["ok"]) for a in ws.tick_once("t")["actions"] if a["kind"] in ("respawn", "start")]
+
+    def test_network_error_on_stop_is_retried(self):
+        self.fake.responses["/api/stop"] = [({"ok": False, "error": f"{HOST} unreachable: timed out"}, 200)]
+        self.assertEqual(self.tick(), [("respawn", False)])
+        self.assertEqual(sw.load_state()["ho_pending"], {"oiso": 0.0})
+        self.assertEqual(self.tick(), [("respawn", True)])
+        self.assertEqual(self.paths_posted(), ["/api/stop", "/api/stop", "/api/start", "/api/term/input"])
+        self.assertEqual((sw.load_state()["ho_pending"], sw.load_state().get("respawn_fail"), self.notes), ({}, {}, []))
+
+    def test_one_notification_and_permanent_refusals(self):
+        self.fake.responses["/api/stop"] = ({"ok": False, "error": f"{HOST} unreachable: timed out"}, 200)
+        for _ in range(4):
+            self.apply("respawn")
+        self.assertEqual(len(self.notes), 1)
+        sw.save_state({})
+        for code in ("remote_too_old", "destructive_budget", "waiting_for"):
+            with mock.patch.object(ws, "_remote_stop_and_wait", lambda *a, **k: {"ok": False, "code": code, "error": code}):
+                self.assertFalse(self.apply("respawn")["ok"])
+            self.assertFalse(sw.load_state().get("ho_pending"))
+
+
 if __name__ == "__main__":
     unittest.main()
