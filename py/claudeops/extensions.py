@@ -10,6 +10,7 @@ Sözleşme: eklenti `register(api)` tanımlar (`api` = `ExtensionAPI`), isteğe 
 from __future__ import annotations
 
 import os
+import re
 
 import hmac
 import hashlib
@@ -72,6 +73,9 @@ class ExtensionAPI:
             raise ValueError(f"invalid route prefix: {prefix!r}")
         if prefix.startswith(("/api/", "/ws", "/v1/", "/q/", "/assets/")):
             raise ValueError(f"route prefix collides with core surface: {prefix!r}")
+        # sonda `/` ŞART: eşleşme `startswith` olduğundan "/api" ya da "/a" tüm `/api/*`i çekirdek kimlik denetiminden önce yakalardı
+        if not re.fullmatch(r"(?:/[A-Za-z0-9_~-][A-Za-z0-9._~-]*)+/", prefix):
+            raise ValueError(f"invalid route prefix (must be '/name/'): {prefix!r}")
         ms = tuple(str(m).upper() for m in methods)
         with _LOCK:
             _ROUTES[:] = [r for r in _ROUTES if r["prefix"] != prefix]

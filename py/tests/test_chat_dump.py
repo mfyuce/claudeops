@@ -185,6 +185,22 @@ class WalSigTest(unittest.TestCase):
             self.assertNotEqual(a, D.db_sig(p))                                                                   # ama imza değişti
             c.close()
 
+class WriteJsonlPathSafetyTest(unittest.TestCase):
+    def test_hostile_session_id_and_day_stay_inside_out_root(self):
+        import tempfile
+        from claudeops import chat_dump as cd
+        base = os.path.realpath(tempfile.mkdtemp())
+        out = os.path.join(base, "stage")
+        os.makedirs(out)
+        rows = iter([("/home/x/p", "../../escape", "/tmp/evil-abs", {"a": 1}),
+                     ("/home/x/p", "2026-12-22", "../../../etc/x", {"a": 2})])
+        written = cd.write_jsonl(rows, out, "codex")
+        for rel in written:
+            self.assertTrue(os.path.realpath(os.path.join(out, rel)).startswith(out + os.sep), rel)
+        self.assertFalse(os.path.exists("/tmp/evil-abs.jsonl"))
+        self.assertEqual(sorted(os.listdir(base)), ["stage"])          # stage dışına hiçbir şey yazılmadı
+
+
 
 if __name__ == "__main__":
     unittest.main()

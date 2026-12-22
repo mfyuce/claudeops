@@ -1,21 +1,28 @@
 """Periyodik GÜVENLİ disk temizliği (çekirdek/OSS; enterprise import YOK). Sahip kararı 20 Kas: yalnız şunlar otomatik:
   1. cargo target: ~/.cargo-target* ve proje `target/` dizinleri, >N gün (14) hiçbir dosyası değişmemiş VE cargo/rustc çalışmıyorken;
   2. `docker builder prune` (paylaşımlı hostta varsayılan KAPALI: ortak daemon, başkasının önbelleğini siler);
-  3. /tmp/claude-<kendi uid> altında eski scratchpad: >N gün (3) dokunulmamış ve hiçbir süreç içinde çalışmıyor/dosya tutmuyor.
+  3. /tmp/claude-<kendi uid> altında eski scratchpad: >N gün (3) dokunulmamış, hiçbir süreç içinde çalışmıyor/dosya tutmuyor
+     ve canlı bir claude oturumuna ait değil.
+Süreç/derleyici/oturum denetimi silmeden hemen önce YİNELENİR; belirsizlikte (okunamayan süreç, bilinmeyen oturum) SİLİNMEZ.
 Yalnız KENDİ uid'inin dosyaları, sembolik bağlar izlenmez/silinmez. `mode=dry`: yalnız hesapla ve günlüğe yaz. Her koşu
 `disk_cleanup.jsonl`'e bir satır (aday, bayt, silinen) bırakır; sonuç periodic durumunda ve /api/status'ta görünür."""
 import json
 import os
+import re
 import shutil
 import subprocess
 import time
-from typing import Any, Dict, List, Optional, Tuple
+from typing import Any, Dict, List, Optional, Set, Tuple
 
 from .paths import CLAUDEOPS_DIR
 
 LOG = os.path.join(CLAUDEOPS_DIR, "disk_cleanup.jsonl")
 _COMPILERS = ("cargo", "rustc")
 _SKIP_DIRS = {".git", "node_modules", "target", ".venv", "venv", "__pycache__", ".cache"}
+# Kendi uid'imizde olup /proc bağları bilerek okunamayan (non-dumpable) sistem süreçleri: target/scratch tutmazlar. Bunların
+# DIŞINDA okunamayan bir süreç "ne tuttuğu bilinmiyor" demektir ve silmeyi durdurur.
+_OPAQUE_OK = {"(sd-pam)", "ssh-agent", "gpg-agent"}
+_SID_RE = re.compile(r"[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}", re.I)
 
 
 def uid() -> int:
@@ -72,46 +79,133 @@ def tree_info(path: str, newer_than: Optional[float] = None) -> Tuple[int, float
     return total, newest, ours
 
 
-def _held_by_process(path: str, proc: str = "/proc") -> bool:
-    """Kendi uid'imizin bir süreci cwd'si ya da açık dosyasıyla `path` altında mı (oturum hâlâ içinde çalışıyor)."""
-    pre = os.path.realpath(path) + os.sep
+def _held_paths(proc: str = "/proc") -> Optional[Set[str]]:
+    """Kendi uid'imizin süreçlerinin tuttuğu yollar: cwd, exe, açık dosyalar ve mmap'li dosyalar (`maps`: fd'si kapalı `.so`).
+    None = belirsiz (/proc ya da bir sürecimiz okunamadı): çağıran silmemeli. Bu sırada ölen süreç atlanır."""
     me = uid()
+    out: Set[str] = set()
     try:
         pids = [p for p in os.listdir(proc) if p.isdigit()]
     except OSError:
-        return True
+        return None
     for p in pids:
+        d = f"{proc}/{p}"
         try:
-            if os.stat(f"{proc}/{p}").st_uid != me:
+            if os.stat(d).st_uid != me:
                 continue
         except OSError:
             continue
-        links = [f"{proc}/{p}/cwd"]
         try:
-            links += [f"{proc}/{p}/fd/{fd}" for fd in os.listdir(f"{proc}/{p}/fd")]
-        except OSError:
-            pass
-        for l in links:
+            for name in ("cwd", "exe"):
+                _add_link(out, f"{d}/{name}")
             try:
-                t = os.readlink(l)
+                fds = os.listdir(f"{d}/fd")
+            except (FileNotFoundError, ProcessLookupError):
+                fds = []
+            for fd in fds:
+                _add_link(out, f"{d}/fd/{fd}")
+            try:
+                with open(f"{d}/maps", encoding="utf-8", errors="surrogateescape") as f:
+                    for line in f:
+                        parts = line.rstrip("\n").split(None, 5)
+                        if len(parts) == 6 and parts[5].startswith("/"):
+                            out.add(parts[5])
+            except (FileNotFoundError, ProcessLookupError):
+                pass
+        except OSError:
+            try:
+                with open(f"{d}/comm", encoding="utf-8", errors="replace") as f:
+                    if f.read().strip() in _OPAQUE_OK:
+                        continue
+            except (FileNotFoundError, ProcessLookupError):
+                continue                       # bu arada öldü
             except OSError:
-                continue
-            if (t + os.sep).startswith(pre) or t == pre.rstrip(os.sep):
-                return True
-    return False
+                pass
+            return None
+    return out
 
 
-def cargo_candidates(roots: List[str], idle_days: float, now: float) -> List[Dict[str, Any]]:
+def _add_link(out: Set[str], link: str) -> None:
+    try:
+        out.add(os.readlink(link))
+    except (FileNotFoundError, ProcessLookupError):
+        pass
+
+
+def _under(path: str, refs: Set[str]) -> bool:
+    real = os.path.realpath(path)
+    pre = real.rstrip(os.sep) + os.sep
+    return any(t == real or t.startswith(pre) for t in refs)
+
+
+def _held_by_process(path: str, proc: str = "/proc") -> bool:
+    """Kendi uid'imizin bir süreci cwd/exe/açık dosya/mmap ile `path` altında mı. Belirsizse True."""
+    refs = _held_paths(proc)
+    return refs is None or _under(path, refs)
+
+
+def live_session_ids(sess_dir: Optional[str] = None, proc: str = "/proc") -> Optional[Set[str]]:
+    """Canlı claude oturumlarının kimlikleri; None = belirsiz (tarama düştü, kayıt okunamadı ya da oturumun kimliği bilinmiyor).
+    `find_sessions` bg oturumunu ön yüze katlarken ön yüzün kendi sid'ini bırakır ve adsız kaydı atlar: pid kayıtları da okunur."""
+    try:
+        from . import discovery
+        found = [s.sid for s in discovery.find_sessions(measure_cpu=False) if s.cli == "claude"]
+    except Exception:
+        return None
+    d = sess_dir or os.path.expanduser("~/.claude/sessions")
+    try:
+        names = os.listdir(d)
+    except FileNotFoundError:
+        names = []
+    except OSError:
+        return None
+    for n in names:
+        if not n.endswith(".json"):
+            continue
+        try:
+            with open(os.path.join(d, n), encoding="utf-8") as f:
+                rec = json.load(f)
+            if os.path.exists(f"{proc}/{int(rec['pid'])}"):
+                found.append(rec.get("sessionId"))
+        except FileNotFoundError:
+            continue                           # oturum bu arada kapandı
+        except (OSError, ValueError, TypeError, KeyError, AttributeError, OverflowError):
+            return None
+    if not all(isinstance(x, str) and x for x in found):
+        return None
+    return {str(x).lower() for x in found}
+
+
+def _session_block(name: str, live: Optional[Set[str]]) -> str:
+    """Scratch dizini `name` canlı bir oturumun olabilir mi: engel nedeni ya da "". Adı oturum kimliği olmayan dizin (Claude Code'un
+    yeni `s/<12 hane>` düzeni, `bash-edit-diff/`...) sahibine bağlanamaz: canlı claude varken silinmez."""
+    if live is None:
+        return "canlı oturumlar belirlenemedi"
+    if name.lower() in live:
+        return "canlı claude oturumunun dizini"
+    if live and not _SID_RE.fullmatch(name):
+        return "sahibi olan oturum bilinmiyor, canlı claude var"
+    return ""
+
+
+def cargo_candidates(roots: List[str], idle_days: float, now: float, held=None) -> List[Dict[str, Any]]:
     """`~/.cargo-target*` (kök listesinde glob önceden açılmış) + kök altında (derinlik<=5) `target/` (yanında Cargo.toml ya da
     CACHEDIR.TAG). Yaş: dizindeki EN YENİ dosya mtime'ı."""
+    held = held or _held_by_process
     cutoff = now - idle_days * 86400
     found = _find_targets(roots)
     out = []
     for d in found:
         size, newest, ours = tree_info(d, newer_than=cutoff)
+        elig, why = newest <= cutoff and ours, ""
+        if not ours:
+            why = "başkasının dosyası var"
+        elif newest > cutoff:
+            why = f"son {idle_days:g} günde değişmiş"
+        elif held(d):
+            elig, why = False, "bir süreç kullanıyor"
         out.append({"kind": "cargo", "path": d, "bytes": size, "newest": newest, "idle_days": round((now - newest) / 86400, 1),
-                    "eligible": newest <= cutoff and ours, "why": "" if newest <= cutoff and ours else
-                    ("başkasının dosyası var" if not ours else f"son {idle_days:g} günde değişmiş")})
+                    "eligible": elig, "why": why})
     return out
 
 
@@ -192,6 +286,22 @@ def _profile_dirs(target: str) -> List[str]:
     return sorted(out)
 
 
+def _unit_keys(path: str) -> Set[str]:
+    base = os.path.basename(path).split(".")[0]
+    return {_norm(base), _norm(base[3:])} if base.startswith("lib") else {_norm(base)}
+
+
+def _drop_held(paths: List[str], refs: Optional[Set[str]]) -> List[str]:
+    """Bir sürecin tuttuğu yolu, aynı birimin öteki çıktıları ve parmak iziyle birlikte listeden çıkarır. refs None: hiçbiri silinmez."""
+    if refs is None:
+        return []
+    busy: Set[str] = set()
+    for p in paths:
+        if _under(p, refs):
+            busy |= _unit_keys(p)
+    return [p for p in paths if not (_unit_keys(p) & busy)] if busy else paths
+
+
 def cargo_sweep_candidates(roots: List[str], idle_days: float, now: float) -> List[Dict[str, Any]]:
     """ARTIFACT düzeyi (cargo-sweep benzeri): aktif target'larda her profil için `.fingerprint/<birim>` yaşı `idle_days`ten büyük
     birimlerin parmak izi + deps/build/examples çıktıları. Hedef dizinin tamamı yaşlanmasa da çalışır (her gün kullanılan
@@ -199,6 +309,7 @@ def cargo_sweep_candidates(roots: List[str], idle_days: float, now: float) -> Li
     cutoff = now - idle_days * 86400
     me = uid()
     out: List[Dict[str, Any]] = []
+    refs = _held_paths()
     for t in _find_targets(roots):
         for prof in _profile_dirs(t):
             fp = os.path.join(prof, ".fingerprint")
@@ -230,14 +341,19 @@ def cargo_sweep_candidates(roots: List[str], idle_days: float, now: float) -> Li
                     cand = base[3:] if base.startswith("lib") and _norm(base[3:]) in want else base
                     if _norm(cand) in want and not e.is_symlink():
                         paths.append(e.path)
-            out.append({"kind": "cargo_sweep", "path": prof, "paths": paths, "units": len(stale),
+            paths = _drop_held(paths, refs)
+            if not paths:
+                continue
+            out.append({"kind": "cargo_sweep", "path": prof, "paths": paths,
+                        "units": sum(os.path.dirname(p) == fp for p in paths),
                         "bytes": sum(_path_bytes(p) for p in paths), "eligible": True, "why": ""})
     return out
 
 
 def scratch_candidates(idle_days: float, now: float, tmp_root: str = "/tmp", held=None) -> List[Dict[str, Any]]:
-    """/tmp/claude-<uid>/<proje>/<oturum> dizinleri: >N gün dokunulmamış ve süreç tutmuyor."""
+    """/tmp/claude-<uid>/<proje>/<oturum> dizinleri: >N gün dokunulmamış, süreç tutmuyor, canlı claude oturumunun değil."""
     held = held or _held_by_process
+    live = live_session_ids()
     root = os.path.join(tmp_root, f"claude-{uid()}")
     cutoff = now - idle_days * 86400
     out: List[Dict[str, Any]] = []
@@ -261,6 +377,8 @@ def scratch_candidates(idle_days: float, now: float, tmp_root: str = "/tmp", hel
                 why = "başkasının dosyası var"
             elif newest > cutoff:
                 why = f"son {idle_days:g} günde değişmiş"
+            elif _session_block(sess, live):
+                elig, why = False, _session_block(sess, live)
             elif held(sdir):
                 elig, why = False, "bir süreç içinde çalışıyor"
             out.append({"kind": "scratch", "path": sdir, "bytes": size, "newest": newest,
@@ -366,6 +484,22 @@ def disk_pct(path: str = "/") -> int:
     return int(round(u.used * 100 / u.total)) if u.total else 0
 
 
+def _late_block(it: Dict[str, Any], compilers) -> str:
+    """Silmeden HEMEN önceki son denetim (tarama uzun sürer; arada derleme/süreç/oturum başlamış olabilir). Engel nedeni ya da ""."""
+    if it["kind"] != "scratch" and compilers():
+        return "cargo/rustc tarama sırasında başladı"
+    if it["kind"] == "cargo_sweep":
+        left = _drop_held(it["paths"], _held_paths())
+        if len(left) != len(it["paths"]):
+            it["paths"], it["bytes"] = left, sum(_path_bytes(p) for p in left)
+        return "" if left else "bir süreç kullanıyor"
+    if it["kind"] == "scratch":
+        why = _session_block(os.path.basename(it["path"]), live_session_ids())
+        if why:
+            return why
+    return "bir süreç kullanıyor" if _held_by_process(it["path"]) else ""
+
+
 def run(cfg: Dict[str, Any], apply: bool, now: Optional[float] = None, *, tmp_root: str = "/tmp",
         compilers=compilers_running) -> Dict[str, Any]:
     """Bir temizlik koşusu. `apply` yanlış ya da cfg.mode=dry ise hiçbir şey silinmez. Sonuç özeti + günlük satırı."""
@@ -399,6 +533,12 @@ def run(cfg: Dict[str, Any], apply: bool, now: Optional[float] = None, *, tmp_ro
         it["removed"] = False
         if it.get("dry_only"):
             continue
+        if it["eligible"] and do:
+            why = _late_block(it, compilers)
+            if why:
+                it["eligible"], it["why"] = False, why
+                notes.append(f"{it['kind']} silinmedi: {why}")
+                continue
         if it["eligible"] and do and it["kind"] == "cargo_sweep":
             n_ok = 0
             for pth in it["paths"]:
@@ -421,6 +561,7 @@ def run(cfg: Dict[str, Any], apply: bool, now: Optional[float] = None, *, tmp_ro
         d = docker_prune(do)
         items.append(d)
         freed += d["bytes"]
+    notes = list(dict.fromkeys(notes))
     elig = [i for i in items if i.get("eligible")]
     res = {"ok": True, "applied": do, "mode": "on" if do else "dry", "disk_pct": disk_pct(), "candidates": len(elig),
            "candidate_bytes": sum(i["bytes"] for i in elig), "removed": removed, "freed_bytes": freed, "notes": notes, "at": now}

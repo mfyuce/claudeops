@@ -43,10 +43,13 @@ def openrouter(key: str, opener=urllib.request.urlopen) -> Dict[str, Any]:
     req = urllib.request.Request(OPENROUTER_KEY_URL, headers={"Authorization": f"Bearer {key}", "Accept": "application/json"})
     try:
         with opener(req, timeout=TIMEOUT) as r:
-            data = (json.loads(r.read().decode("utf-8", "replace")) or {}).get("data") or {}
+            body = json.loads(r.read().decode("utf-8", "replace"))
     except urllib.error.HTTPError as e:
         return {"supported": True, "available": False, "reason": "auth_failed" if e.code in (401, 403) else "request_failed"}
     except (OSError, ValueError, urllib.error.URLError):
+        return {"supported": True, "available": False, "reason": "request_failed"}
+    data = body.get("data") if isinstance(body, dict) else None
+    if not isinstance(data, dict):
         return {"supported": True, "available": False, "reason": "request_failed"}
     usage, limit, left = data.get("usage"), data.get("limit"), data.get("limit_remaining")
     entries: List[Dict[str, str]] = [_entry("Kullanım", "Usage", "", f"{_usd(usage)} harcandı", f"{_usd(usage)} spent")]
@@ -135,14 +138,17 @@ def collect(byok: Dict[str, Any], cost_state: Optional[Dict[str, Any]] = None, o
         key = str((byok or {}).get(env) or "").strip()
         if not key:
             continue
-        if env == "OPENROUTER_API_KEY":
-            res = openrouter(key, opener)
-        elif env == "GROQ_API_KEY":
-            res = {"supported": True, "available": False, "reason": "no_endpoint"}
-        elif env == "ANTHROPIC_API_KEY":
-            res = _local_cost(cost_state, "Anthropic bakiye uç noktası yok (yönetici anahtarı gerekir); yerel tahmin: yalnız Claude hizmetiyle açılan ucli oturumları",
-                              "Anthropic has no balance endpoint (needs an admin key); local estimate: only ucli sessions started with the Claude service")
-        else:
-            res = evren(key)
+        try:
+            if env == "OPENROUTER_API_KEY":
+                res = openrouter(key, opener)
+            elif env == "GROQ_API_KEY":
+                res = {"supported": True, "available": False, "reason": "no_endpoint"}
+            elif env == "ANTHROPIC_API_KEY":
+                res = _local_cost(cost_state, "Anthropic bakiye uç noktası yok (yönetici anahtarı gerekir); yerel tahmin: yalnız Claude hizmetiyle açılan ucli oturumları",
+                                  "Anthropic has no balance endpoint (needs an admin key); local estimate: only ucli sessions started with the Claude service")
+            else:
+                res = evren(key)
+        except Exception:      # bir sağlayıcının beklenmedik yanıtı öteki satırları düşürmesin
+            res = {"supported": True, "available": False, "reason": "request_failed"}
         out[f"api:{label}"] = res
     return out
