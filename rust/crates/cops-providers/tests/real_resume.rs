@@ -124,6 +124,10 @@ fn failure_stderr_is_redacted_and_empty_stderr_gets_exit_code() {
 #[test]
 fn non_json_output() {
     same("echo not json", 30.0);
+    // geçerli ama nesne olmayan JSON: kayıt `resuming`de kalmaz
+    for body in ["[1]", "3", "\"x\"", "null"] {
+        same(&format!("echo '{body}'"), 30.0);
+    }
 }
 
 #[test]

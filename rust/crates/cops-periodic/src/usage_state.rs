@@ -45,8 +45,10 @@ pub fn set_all(dir: &StateDir, providers: &Map, now: f64, source: &str) -> Resul
             new.insert("at".into(), Json::Float(now));
             new.insert("ok_at".into(), Json::Float(now));
         } else {
+            // art arda ikinci hatada da sakla: ilk hatanın kaydı `available` değildir ama son iyi değeri taşır
+            let had_good = old_avail || old.get("stale_data").is_some_and(Json::truthy);
             let mut kept = false;
-            if old_avail {
+            if had_good {
                 for k in ["entries", "checked_via"] {
                     if let Some(v) = old.get(k) {
                         new.insert(k.into(), v.clone());
