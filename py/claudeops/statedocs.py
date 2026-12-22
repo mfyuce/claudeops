@@ -1,8 +1,10 @@
 """Dosya-tabanlı JSON state'ten SQLite deposuna GEÇİŞ adaptörü (K5): `store_backend` = files | dual | db.
 
   files (varsayılan, bugünkü davranış): yalnız dosya. DB'ye dokunulmaz.
-  dual : yaz = DB + dosya; oku = DB, belge DB'de yoksa dosyadan okunur ve DB'ye alınır (tembel içe aktarma).
-  db   : yaz = yalnız DB; oku = DB (yoksa dosyadan tek seferlik içe aktarma). Dosya artık güncellenmez.
+  dual : yaz = DB + dosya; oku = DOSYA (doğruluk kaynağı; DB gölge kopya, fark `drift` diye loglanıp DB dosyaya uydurulur);
+         dosya yoksa DB'den okunur, DB'de yoksa dosyadan alınır (tembel içe aktarma).
+  db   : (yalnız `DB_READY` belgeler) oku = DB (yoksa dosyadan tek seferlik içe aktarma); yaz = DB + dosya AYNASI
+         (mtime/listdir tabanlı kod için; ayna hatası yalnız loglanır). Elle düzenleme okunmaz.
 Kip seçimi: ortam `CLAUDEOPS_STORE_BACKEND`, yoksa settings.json `store_backend` (ham okunur: settings.py de ileride
 bu modülü kullanabilsin diye döngüsel içe aktarma YOK), yoksa `files`. DB hatası (kilit/bozuk) dosya yoluna düşer ve
 diag.log'a yazılır: geçiş hiçbir zaman okumayı/yazmayı kırmasın. Geri dönüş = kipi `files` yapmak.
@@ -176,9 +178,10 @@ def read_json(name: str, path: str, default: Any = None, *, file_truth: bool = T
         from .store import default_store
         st = default_store()
         if mode == "dual" and file_truth:
+            sg0 = _sig(path)                       # imza OKUMADAN ÖNCE: okuma ile imza arasında başka yazar araya girerse eski değer v2 imzasıyla eşitlenmiş sayılmasın
             v = _file_read(path, _MISSING, on_corrupt)
             if v is not _MISSING:
-                sg = _sig(path)
+                sg = sg0
                 if _SYNCED.get(name) != sg:
                     have = st.get_doc(name, _MISSING)
                     if have != v:
@@ -186,7 +189,8 @@ def read_json(name: str, path: str, default: Any = None, *, file_truth: bool = T
                         # "drift" yalnız iki kopya ayrıştığında loglanır (cutover'ın 48 sa temiz-drift ölçütü bunu sayar)
                         _log(f"import {name}: DB'de yoktu, dosyadan alındı" if have is _MISSING else f"drift {name}: DB dosyaya uyduruldu")
                         st.set_doc(name, v)
-                    _SYNCED[name] = sg
+                    if _sig(path) == sg0:          # okurken değişmediyse işaretle; değiştiyse sonraki okuma yeniden karşılaştırır
+                        _SYNCED[name] = sg
                 return v
             v = st.get_doc(name, _MISSING)
             return default if v is _MISSING else v
