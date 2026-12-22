@@ -4080,7 +4080,7 @@ def plan_shutdown(views: List[SessionView], projects: Dict[str, Project], sd: Di
     if not sd.get("init"):
         sd["init"] = True
         for v in views:
-            if _is_own(v):
+            if _is_own(v) and v.name not in items:      # kapsamı genişleyen kapatmada süren adım (devir istenmiş) baştan başlamaz
                 items[v.name] = {"stage": "wait", "at": now}
     brain = by_name.get(cfg.brain_name)
     actions: List[Action] = []

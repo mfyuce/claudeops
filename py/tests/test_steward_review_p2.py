@@ -172,5 +172,43 @@ class NoWorkReopenLimitsTest(_Tick):
             self.assertEqual(self.tick(), ([], 0))
 
 
+class ShutdownWidenTest(_Tick):
+    """P2-05: kısmi kapatma sürerken gelen tam kapatma, kota kapatması ve ikinci `only` yutulmaz."""
+
+    def setUp(self):
+        super().setUp()
+        for n in ("pa", "pb"):
+            sw.upsert_project(n, phase="planned", cadence_minutes=0)
+        self.views = [self.view("pa", last_activity=1.0), self.view("pb", last_activity=1.0)]
+        ws.shutdown_start(only=["pa"])
+        ws.shutdown_tick()
+        self.assertEqual(self.items(), {"pa": "ho"})
+
+    def items(self):
+        return {n: i["stage"] for n, i in sw.load_state()["shutdown"]["items"].items()}
+
+    def test_full_request_upgrades_and_keeps_running_steps(self):
+        res = ws.http_shutdown({})
+        self.assertTrue(res["ok"] and not res.get("already"), res)
+        self.assertFalse(settings.steward_config().enabled)
+        ws.shutdown_tick()
+        self.assertEqual(self.items(), {"pa": "ho", "pb": "ho"})
+        self.assertNotIn("only", sw.load_state()["shutdown"])
+        self.assertTrue(ws.http_shutdown({})["already"])
+
+    def test_quota_stop_really_closes(self):
+        ws._quota_stop("t")
+        self.assertEqual((ws._QUOTA["closed"], settings.steward_config().enabled), (["default"], False))
+
+    def test_second_only_is_added(self):
+        self.assertTrue(ws.http_shutdown({"only": ["pb"]})["ok"])
+        ws.shutdown_tick()
+        self.assertEqual(self.items(), {"pa": "ho", "pb": "ho"})
+        self.assertEqual({p.phase for p in sw.load_projects().values()}, {"paused"})
+        self.assertTrue(settings.steward_config().enabled)
+        self.assertEqual(sw.load_state()["shutdown"]["prev_phase"], {"pa": "planned", "pb": "planned"})
+        self.assertTrue(ws.http_shutdown({"only": ["pa"]})["already"])
+
+
 if __name__ == "__main__":
     unittest.main()
