@@ -274,6 +274,9 @@ COPILOT_DENY_SHELL = ("rm", "mv", "cp", "curl", "wget", "sed", "find", "sh", "ba
                       "awk", "perl", "ruby", "node", "xargs", "env", "nc", "ssh", "scp", "dd", "chmod", "chown", "ln", "touch",
                       "mkdir", "rmdir", "truncate", "git push", "git commit", "git checkout", "git apply", "git reset",
                       "git clean", "git stash", "git add")
+# Yasak yollar dosya okuma aracında da kapalı (`copilot help permissions`: read(desen), göreli desen sondaki yol parçasıyla
+# eşleşir). Yol kuralı shell komutlarına UYGULANMAZ: `head .env` için koruma istem metni + rapor maskelemesidir.
+COPILOT_DENY_READ = tuple(f"read({p})" for p in rv.FORBIDDEN_PATHS)
 # Asıl koruma izin listesi (`--allow-tool shell(ls)`...; başsız kipte listede olmayan komut sorulmaz); bu liste ikinci kat.
 COPILOT_DENY = ("write",) + tuple(f"shell({c})" for c in COPILOT_DENY_SHELL)
 
@@ -287,7 +290,7 @@ def copilot_argv(binary: str, model: str, effort: str, prompt: str) -> List[str]
         argv += ["--reasoning-effort", effort]
     for c in COPILOT_ALLOW_SHELL:
         argv += ["--allow-tool", f"shell({c})"]
-    for d in COPILOT_DENY:
+    for d in COPILOT_DENY + COPILOT_DENY_READ:
         argv += ["--deny-tool", d]
     return argv
 
@@ -434,6 +437,8 @@ def _killpg(proc: Any, sig: int) -> None:
         return
     pid = getattr(proc, "pid", None)
     if not isinstance(pid, int) or pid <= 1:
+        return
+    if isinstance(proc, AdoptedProc) and not proc.alive():      # çocuğumuz değil: çıktıysa pid başka sürece geçmiş olabilir
         return
     try:
         os.killpg(pid, sig)
@@ -3712,6 +3717,31 @@ def _export_write_path(root: str, fname: str) -> str:
     return real
 
 
+def _append_export(target: str, rows: List[Dict[str, Any]], reviews_root: str, stamp: str) -> List[str]:
+    """Bulguları `target`ın sonuna O_APPEND ile ekler; dosya yeniden yazılmaz, canlı oturumun eşzamanlı eklediği satır kaybolmaz
+    (R4-7). Yazım sırasında düzenleyici dosyayı yenisiyle değiştirdiyse (inode farklı) yeniden denenir. Dönüş: yazılan fid'ler."""
+    written: List[str] = []
+    for _ in range(3):
+        fd = os.open(target, os.O_RDWR | os.O_APPEND | os.O_CREAT | os.O_NOFOLLOW | os.O_CLOEXEC, 0o666)
+        with open(fd, "r+b", buffering=0) as f:
+            text = f.readall().decode("utf-8", "replace")
+            new, w = rv.appended_export(text, rows, reviews_root, stamp)
+            if new is None:
+                return written
+            data = rv.export_suffix(text, new).encode("utf-8")
+            while data:
+                data = data[f.write(data):]
+            written += [x for x in w if x not in written]
+            ino = os.fstat(fd)
+        try:
+            cur = os.stat(target)
+        except FileNotFoundError:
+            continue
+        if (cur.st_dev, cur.st_ino) == (ino.st_dev, ino.st_ino):
+            return written
+    raise OSError(f"{target} yazım sırasında sürekli değişiyor, dışa aktarım yapılmadı")
+
+
 def export_findings(cfg: Any, project: str, fname: str, now: Optional[float] = None, by: str = "",
                     states: Sequence[str] = ("approved",), only: Optional[Callable[[Dict[str, Any]], bool]] = None,
                     note: str = "") -> Dict[str, Any]:
@@ -3784,17 +3814,7 @@ def export_findings(cfg: Any, project: str, fname: str, now: Optional[float] = N
                 warn = (f"{warn}; " if warn else "") + f"{os.path.join(root, fname)} beklenmeyen bir sembolik bağ, yazılmadı"
                 unresolved += [r["id"] for r in grp]
                 continue
-            try:
-                with open(target, encoding="utf-8") as f:
-                    text = f.read()
-            except FileNotFoundError:
-                text = ""
-            new, w = rv.appended_export(text, grp, p.reviews, stamp)
-            if new is not None:
-                tmp = _uniq_tmp(target)
-                with open(tmp, "w", encoding="utf-8") as f:
-                    f.write(new)
-                os.replace(tmp, target)
+            w = _append_export(target, grp, p.reviews, stamp)
             targets.append(target)
             written += w
             for r in grp:       # dosyada zaten olan onaylı bulgu da `exported` sayılır (yeniden yazılmaz)
