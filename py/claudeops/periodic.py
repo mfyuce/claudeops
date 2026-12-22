@@ -811,15 +811,6 @@ def _write_changed(plan: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[str]
             else:
                 blobs = [(ent["dest"], blob)]
         changed = False
-        keep = {rel for rel, _d in blobs}
-        base = ent["dest"]
-        parts = [x for x in sorted(glob.glob(glob.escape(os.path.join(repo, base)) + ".part*")) if re.search(r"\.part\d{3,}$", x)]
-        for stale in [base] + [os.path.relpath(x, repo) for x in parts]:
-            if stale not in keep and os.path.isfile(os.path.join(repo, stale)):   # boyut sınıfı değişti: eski parça/bütün dosya kalmasın (birleştirme bozulur)
-                os.remove(os.path.join(repo, stale))
-                written.append(stale)
-                stats["days"].setdefault(group, {}).setdefault(ent["day"], []).append(stale)
-                changed = True
         failed = ""
         for rel, data in blobs:
             try:
@@ -834,6 +825,15 @@ def _write_changed(plan: Dict[str, Any], cfg: Dict[str, Any]) -> Tuple[List[str]
         if failed:
             stats["write_err"].append(failed)
             continue
+        keep = {rel for rel, _d in blobs}
+        base = ent["dest"]
+        parts = [x for x in sorted(glob.glob(glob.escape(os.path.join(repo, base)) + ".part*")) if re.search(r"\.part\d{3,}$", x)]
+        for stale in [base] + [os.path.relpath(x, repo) for x in parts]:
+            if stale not in keep and os.path.isfile(os.path.join(repo, stale)):   # boyut sınıfı değişti: eski parça/bütün dosya kalmasın (birleştirme bozulur)
+                os.remove(os.path.join(repo, stale))
+                written.append(stale)
+                stats["days"].setdefault(group, {}).setdefault(ent["day"], []).append(stale)
+                changed = True
         if not changed:
             stats["unchanged"] += 1
         sigs[ent["src"]] = ent["sig"]
@@ -966,6 +966,22 @@ def _porcelain_z_paths(por: str) -> list:
     return out
 
 
+def _own_removal(repo: str, rel: str) -> bool:
+    """Çalışma ağacında olmayan `rel`i araç mı kaldırdı: aynı içeriğin öteki biçimi (bütün <-> parçalar, daha az parça) yerinde mi.
+    Commit edilemeden düşen koşudan kalmıştır; değilse dosya kaybolmuştur."""
+    m = re.fullmatch(r"(.+)\.part(\d{3,})", rel, re.S)
+    if not m:
+        return os.path.isfile(os.path.join(repo, rel + ".part000"))
+    base = os.path.join(repo, m.group(1))
+    if os.path.isfile(base):
+        return True
+    n = 0
+    while os.path.isfile(f"{base}.part{n:03d}"):
+        n += 1
+    # son parça tam dolu değilse dizi tamdır, sonrası fazlalıktı; tam doluysa devamı kaybolmuş olabilir
+    return 0 < n <= int(m.group(2)) and os.path.getsize(f"{base}.part{n - 1:03d}") < CHUNK_MB * 1024 * 1024
+
+
 def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> Dict[str, Any]:
     """Plan (apply=False) ya da uygula. Sonuç dict'i: ok, msg, written, ... Asla fırlatmaz.
     Her grup (claude|codex|gemini) kendi repo'suna gider; repo'su henüz olmayan grup ATLANIR (manifeste yazılmaz, sonra denenir)."""
@@ -1075,13 +1091,20 @@ def run_chat_backup(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> 
         rc, por = _git(repo, "status", "--porcelain", "-z", "--untracked-files=all", "--ignored", "--", "local", "memory")
         if rc == 0:                       # önceki yarım çalışmadan kalan (içerik aynı olduğu için _put'un yazmadığı) dosyaları da commit'le
             planned = {f for v in days.values() for f in v}
+            lost: List[str] = []
             for rel in _porcelain_z_paths(por):   # -z: Türkçe/boşluklu adlar tırnaksız gelir
                 if rel and not rel.endswith(".copstmp") and rel not in planned:
+                    if not os.path.lexists(os.path.join(repo, rel)) and not _own_removal(repo, rel):
+                        lost.append(rel)      # yedek koşusu repodan silmez: kaybolan dosyanın silinmesi gönderilmez
+                        continue
                     try:
                         d = _day_of(os.path.getmtime(os.path.join(repo, rel)))
                     except OSError:
                         d = datetime.date.today().isoformat()
                     days.setdefault(d, []).append(rel)
+            if lost:
+                warns.append(f"{g}: {len(lost)} yedek dosyası çalışma ağacında yok, silme gönderilmedi (ör. {lost[0][-120:]}); "
+                             f"geri getir: git -C {repo} checkout HEAD -- local memory")
         for day in sorted(days):          # her takvim günü ayrı commit, eskiden yeniye
             for files in _batches(repo, _addable_paths(repo, days[day])):
                 # -f: ham kaynaktaki `.gitignore` (ör. `.env`) dosyayı dışarıda bırakmasın
