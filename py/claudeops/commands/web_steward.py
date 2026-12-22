@@ -2705,7 +2705,7 @@ STOP_GONE_SECONDS = 15.0
 def _stop_exact_and_wait(session: str, target: str, lang: str, sid: str,
                          sleep: Callable[[float], None] = time.sleep) -> Optional[Dict[str, Any]]:
     """TAM oturum adını durdur ve çıkmasını bekle; None = durdu, aksi halde hata sözlüğü (direktif GÖNDERİLMEZ)."""
-    res = _act("stop", session, lang=lang)
+    res = _act("stop", session, lang=lang, exact=True)      # tarama önbelleği bayatsa ad benzeri (unique_base) oturum durdurulmasın
     if not res.get("ok"):
         return res
     waited = 0.0
@@ -3945,7 +3945,7 @@ def _respawn_local(name: str, cfg: sw.Config, projects: Dict[str, sw.Project],
                    world: Optional[sw.World], note: str) -> Dict[str, Any]:
     """Yerel `respawn`: durdur, taze aç, devir yönergesini ver. `stop_failed` = ESKİ oturum hâlâ çalışıyor."""
     if _running(name) is not None:
-        res = _act("stop", name, lang=cfg.lang)
+        res = _act("stop", name, lang=cfg.lang, exact=True)
         if not res.get("ok"):
             return dict(res, stop_failed=True)
     if name == cfg.brain_name:
@@ -4045,10 +4045,9 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             q = next((x for x in sw.load_questions(paths) if x.id == action.payload["question_id"]), None)
         return _give_directive(p, "", answer=q, reason=action.reason, cfg=cfg, host=host, rt=rt, actor="engine")
     if k == "stop":
-        # keepwarm/iş-yok zinciri (`pause` yükü): ad az önce devri biten TAM oturum adıdır; ad benzerliği olan başka oturuma
-        # (unique_base çözümü) ya da `ambiguous` hatasına düşmesin (review cops 2 Kas)
-        res = (_act("stop", name, lang=cfg.lang, exact=True) if isinstance(action.payload.get("pause"), dict)
-               else _act("stop", name, lang=cfg.lang))
+        # ad görünümden gelen TAM oturum adıdır: ad benzerliği olan başka oturuma (unique_base çözümü) ya da `ambiguous`
+        # hatasına düşmesin (review cops 2 Kas)
+        res = _act("stop", name, lang=cfg.lang, exact=True)
         pz = action.payload.get("pause")
         if isinstance(pz, dict) and pz.get("project") and isinstance(res, dict) and res.get("ok"):
             # keepwarm zinciri: devir BİTTİ ve oturum kapandı; şimdi paused + gerekçe (notlara eklenir, ntfy YOK)
