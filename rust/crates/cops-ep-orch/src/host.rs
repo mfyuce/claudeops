@@ -216,6 +216,9 @@ impl<P: Pane> TurnIo for PushIo<'_, P> {
     fn discover_live_sid(&self) -> Option<String> {
         self.inner.discover_live_sid()
     }
+    fn remember_live_sid(&self, sid: &str) {
+        self.inner.remember_live_sid(sid);
+    }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Exchange> {
         self.inner.last_exchange(sid)
     }
@@ -353,10 +356,9 @@ where
             ));
         }
         let live = self.live();
-        let io = PushIo {
-            inner: PaneTurnIo::new(self.pane, &live, cli, name, &t.cwd, snap, Some(cancel)),
-            push,
-        };
+        let mut inner = PaneTurnIo::new(self.pane, &live, cli, name, &t.cwd, snap, Some(cancel));
+        inner.env = Some(self.v1);
+        let io = PushIo { inner, push };
         let opts = WaitOpts {
             pattern,
             sid: t.sid.clone(),

@@ -2,7 +2,7 @@
 //! üst sınırları, bozuk girdide panik olmaması ve `agy_sids` yazımı (kilit, aynı değer, kuru çalıştırma, hata).
 //! Bellek içi, sentetik `Probe`.
 
-use cops_providers::agy_resume::remember_agy_sid;
+use cops_providers::agy_resume::{remember_agy_sid, remember_live_sid};
 use cops_providers::bg_work::Clock;
 use cops_providers::claude_resume::{META_CACHE_MAX, STUB_MAX_BYTES};
 use cops_providers::pyjson::Py;
@@ -414,6 +414,18 @@ fn remember_saves_through_the_store_once() {
         store.load(),
         Some(object(&[("a", "sid-3"), ("b", "sid-2")]))
     );
+}
+
+#[test]
+fn live_sid_of_another_name_is_not_taken() {
+    let store = Store::default();
+    remember_agy_sid(&store, "b", "theirs", false).unwrap();
+    assert_eq!(remember_live_sid(&store, "a", "theirs"), Ok(false));
+    assert_eq!(remember_live_sid(&store, "", "x"), Ok(false));
+    assert_eq!(remember_live_sid(&store, "a", ""), Ok(false));
+    assert_eq!(store.load(), Some(object(&[("b", "theirs")])));
+    assert_eq!(remember_live_sid(&store, "a", "fresh"), Ok(true));
+    assert_eq!(store.load(), Some(object(&[("b", "theirs"), ("a", "fresh")])));
 }
 
 #[test]

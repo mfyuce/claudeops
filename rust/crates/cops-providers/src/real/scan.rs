@@ -45,6 +45,7 @@ pub fn scan_config(paths: &Paths) -> Config {
         claude_dir: PathBuf::from(format!("{}/.claude", paths.home)),
         agy_cache: PathBuf::from(paths.agy_conversations_cache()),
         agy_sids: PathBuf::from(paths.agy_sids_json()),
+        agy_conversations: PathBuf::from(paths.agy_conversations_dir()),
         uid,
         clk_tck,
     }

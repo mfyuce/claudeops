@@ -43,6 +43,8 @@ pub struct CopsdV1Env {
     pub scan: cops_procscan::Config,
     pub docs: Arc<StateDocs>,
     pub tmux: cops_tmux::Tmux,
+    /// `agy_sids` yazım yolu için.
+    pub svc: Arc<cops_session_svc::SessionSvc>,
 }
 
 impl V1Env for CopsdV1Env {
@@ -64,6 +66,11 @@ impl V1Env for CopsdV1Env {
     }
     fn has_session(&self, name: &str) -> bool {
         self.tmux.has_session(name).unwrap_or(false)
+    }
+    fn remember_live_sid(&self, name: &str, sid: &str) {
+        if let Err(e) = cops_providers::agy_resume::remember_live_sid(&self.svc.rt.agy_sids(), name, sid) {
+            eprintln!("copsd: agy kimliği kaydedilemedi ({name}): {e}");
+        }
     }
     fn open_dialog(&self, s: &cops_procscan::Session) -> String {
         cops_procscan::owner_dialog::open_dialog_reason_strict(
@@ -264,6 +271,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             scan,
             docs: ctx.state.clone(),
             tmux: ctx.tmux.clone(),
+            svc: svc.clone(),
         },
         lock_dir: ctx.state_dir.join("v1_locks"),
         locks: NameLocks::default(),

@@ -200,6 +200,7 @@ mod tests {
             claude_dir: t.path().into(),
             agy_cache: t.path().join("c.json"),
             agy_sids: t.path().join("s.json"),
+            agy_conversations: t.path().join("agy_conversations"),
             uid: 0,
             clk_tck: 100,
         };

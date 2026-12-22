@@ -411,6 +411,7 @@ pub fn find_sessions_cached(cfg: &Config, cpu: CpuMode<'_>, cache: Option<&ScanC
 
     let mut agy = AgyState::load(cfg);
     scan.diag.agy_files_unreadable += agy.unreadable;
+    let boot = proc.boot_time();
     for (p, cmd, cli) in raw {
         let pid = p.pid();
         let cwd = p.try_cwd().unwrap_or_else(|_| {
@@ -425,6 +426,8 @@ pub fn find_sessions_cached(cfg: &Config, cpu: CpuMode<'_>, cache: Option<&ScanC
         if cwd.is_empty() {
             continue;
         }
+        // psutil `create_time()`
+        agy.started_at = boot.zip(p.id()).map(|(b, id)| b as f64 + id.start_time as f64 / cfg.clk_tck as f64);
         let info = cli.extract_info(&cmd, &cwd, &name, &mut agy);
         let resumed = Some(info.sid.as_deref().is_some_and(|s| !s.is_empty()));
         // Yalnız aynı sağlayıcının json kaydı sayılır (pid yeniden kullanımı).

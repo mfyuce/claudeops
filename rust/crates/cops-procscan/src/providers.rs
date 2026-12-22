@@ -5,7 +5,7 @@ use crate::procfs::OwnProc;
 use crate::py;
 use crate::Config;
 use serde_json::{Map, Value};
-use std::path::Path;
+use std::path::{Path, PathBuf};
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Cli {
@@ -54,6 +54,36 @@ const CODEX_NON_SESSION: &[&str] = &[
     "help",
 ];
 
+/// Oturum olmayan agy alt komutları (`agy_provider._NON_SESSION_SUBCOMMANDS`).
+const AGY_NON_SESSION: &[&str] = &[
+    "acp", "agent", "agents", "changelog", "conversations", "help", "install", "login", "logout", "mcp", "mic-serve",
+    "models", "plugin", "plugins", "remote-control", "server", "update", "usage",
+];
+/// Tek seferlik koşu bayrakları (`--print=..` biçimi dahil).
+const AGY_PRINT_FLAGS: &[&str] = &["-p", "--print", "--prompt"];
+/// Değeri ayrı argüman olan bayraklar: değer (`-i "-p"`) print bayrağı sanılmasın.
+const AGY_VALUE_FLAGS: &[&str] = &[
+    "-i", "--prompt-interactive", "--conversation", "--resume", "-r", "--model", "--effort", "--mode", "--add-dir",
+    "--agent", "--project", "--settings", "--log-file",
+];
+
+/// `AgyProvider.matches_proc`in argv[0] sonrası: alt komut ya da `--print` koşusu oturum değildir.
+fn agy_is_session(cmd: &[String]) -> bool {
+    if cmd.get(1).is_some_and(|s| AGY_NON_SESSION.contains(&s.as_str())) {
+        return false;
+    }
+    let mut args = cmd.iter().skip(1);
+    while let Some(a) = args.next() {
+        if AGY_PRINT_FLAGS.contains(&a.split('=').next().unwrap_or_default()) {
+            return false;
+        }
+        if AGY_VALUE_FLAGS.contains(&a.as_str()) {
+            args.next();
+        }
+    }
+    true
+}
+
 /// ucli effort ön ayarları (`ucli_provider._EFFORT_LIMITS`): max-steps, max-context-kib, max-tool-calls, max-output-tokens.
 const UCLI_EFFORT: &[(&str, [&str; 4])] = &[
     ("medium", ["25", "256", "64", "4096"]),
@@ -95,7 +125,7 @@ impl Cli {
         let bin = basename(cmd.first()?);
         match bin {
             "claude" => Some(Cli::Claude),
-            "agy" => Some(Cli::Agy),
+            "agy" if agy_is_session(cmd) => Some(Cli::Agy),
             "codex" if cmd.get(1).is_none_or(|s| !CODEX_NON_SESSION.contains(&s.as_str())) => Some(Cli::Codex),
             // `--server`/`--stdio`: başka programın headless arka ucu
             "copilot" if !has(cmd, "--server") && !has(cmd, "--stdio") => Some(Cli::Copilot),
@@ -176,8 +206,12 @@ impl Cli {
                         _ => None,
                     }
                 };
+                let argv_sid = ["--conversation", "--resume", "-r"]
+                    .iter()
+                    .find_map(|f| arg(cmd, f).filter(|s| !s.is_empty()))
+                    .or_else(|| arg(cmd, "--conversation"));
                 Info {
-                    sid: agy.resolve(arg(cmd, "--conversation"), cwd, session_name),
+                    sid: agy.resolve(argv_sid, cwd, session_name),
                     model,
                     permission_mode: owned(pm),
                     effort: owned(arg(cmd, "--effort")),
@@ -240,6 +274,10 @@ fn ucli_info(cmd: &[String]) -> Info {
 pub struct AgyState {
     known: Map<String, Value>,
     cache: Map<String, Value>,
+    /// agy konuşma veritabanlarının dizini.
+    conversations: PathBuf,
+    /// Bakılan sürecin açılış anı (epoch sn); `None` = bilinmiyor, argv'siz hiçbir konuşma alınmaz.
+    pub started_at: Option<f64>,
     pub learned: Vec<(String, String)>,
     /// Var olan ama okunamayan ya da nesne olmayan dosya sayısı (Python gibi boş sayılır).
     pub unreadable: u32,
@@ -258,12 +296,29 @@ impl AgyState {
         AgyState {
             known,
             cache,
+            conversations: cfg.agy_conversations.clone(),
+            started_at: None,
             learned: Vec::new(),
             unreadable,
         }
     }
 
-    /// argv id'si varsa o (öğrenilir); boşsa agy önbelleği. Bulunamazsa argv değeri (boş dizgi dahil) aynen döner.
+    /// Konuşma `since`ten (süreç açılışı) sonra yazıldı mı: yeni süreç eski bir konuşmayı yazmış olamaz.
+    fn written_since(&self, sid: &str, since: f64) -> bool {
+        if matches!(sid, "" | "." | "..") || sid.contains(['/', '\0']) {
+            return false;
+        }
+        [".db", ".db-wal"].iter().any(|suffix| {
+            std::fs::metadata(self.conversations.join(format!("{sid}{suffix}")))
+                .and_then(|m| m.modified())
+                .ok()
+                .and_then(|t| t.duration_since(std::time::UNIX_EPOCH).ok())
+                .is_some_and(|d| d.as_secs_f64() >= since)
+        })
+    }
+
+    /// argv id'si varsa o (öğrenilir); boşsa, süreç açıldıktan sonra yazılmış konuşma: önce adın kendi kaydı, sonra
+    /// agy önbelleği. Bulunamazsa argv değeri (boş dizgi dahil) aynen döner.
     fn resolve(&mut self, argv_sid: Option<&str>, cwd: &str, session_name: &str) -> Option<String> {
         let unchanged = argv_sid.map(str::to_owned);
         let sid = match argv_sid.filter(|s| !s.is_empty()) {
@@ -273,12 +328,19 @@ impl AgyState {
                 if cwd.is_empty() || session_name.is_empty() {
                     return unchanged;
                 }
+                let Some(since) = self.started_at else {
+                    return unchanged;
+                };
+                let own = self.known.get(session_name).and_then(Value::as_str);
+                if let Some(own) = own.filter(|o| self.written_since(o, since)) {
+                    return Some(own.to_owned());
+                }
                 let cached = self.cache.get(cwd).and_then(Value::as_str).map(py::strip).unwrap_or("");
                 let claimed = self
                     .known
                     .iter()
                     .any(|(n, s)| s.as_str() == Some(cached) && n != session_name);
-                if cached.is_empty() || claimed {
+                if cached.is_empty() || claimed || !self.written_since(cached, since) {
                     return unchanged;
                 }
                 cached.to_owned()
@@ -332,6 +394,25 @@ mod tests {
         assert_eq!(Cli::detect(&v("claude/")), None);
         assert_eq!(Cli::detect(&v("claude/.")), None);
         assert_eq!(Cli::detect(&[]), None);
+    }
+
+    #[test]
+    fn agy_one_shot_and_subcommands_are_not_sessions() {
+        for cmd in ["agy --print x", "agy -p x", "agy --prompt x", "agy --mode plan --print=x", "agy models",
+            "agy server run", "agy update"]
+        {
+            assert_eq!(Cli::detect(&v(cmd)), None, "{cmd}");
+        }
+        for cmd in ["agy", "/x/agy --model m", "agy -i -p", "agy --conversation s -i models"] {
+            assert_eq!(Cli::detect(&v(cmd)), Some(Cli::Agy), "{cmd}");
+        }
+    }
+
+    #[test]
+    fn agy_resume_aliases_in_argv() {
+        for cmd in ["agy --conversation abc", "agy --resume abc", "agy -r abc"] {
+            assert_eq!(info(cmd).sid.as_deref(), Some("abc"), "{cmd}");
+        }
     }
 
     #[test]
@@ -416,13 +497,29 @@ mod tests {
 
     #[test]
     fn agy_sid_rules() {
-        let mut st = AgyState::default();
+        let dir = tempfile::TempDir::new().unwrap();
+        std::fs::write(dir.path().join("c1.db"), "").unwrap();
+        let mut st = AgyState {
+            conversations: dir.path().to_path_buf(),
+            ..AgyState::default()
+        };
         st.cache.insert("/w".into(), " c1 ".into());
         st.known.insert("other".into(), "c1".into());
+        // açılış anı bilinmiyor: hiçbir şey alınmaz
+        assert_eq!(st.resolve(None, "/w", "other"), None);
+        // konuşma süreçten eski: alınmaz (adın kendi kaydı da)
+        st.started_at = Some(4e10);
+        assert_eq!(st.resolve(None, "/w", "other"), None);
+        st.started_at = Some(0.0);
         assert_eq!(st.resolve(None, "/w", "me"), None);
         assert_eq!(st.resolve(None, "/w", "other").as_deref(), Some("c1"));
         assert!(st.learned.is_empty());
         assert_eq!(st.resolve(Some("c2"), "/w", "me").as_deref(), Some("c2"));
         assert_eq!(st.learned, [("me".to_owned(), "c2".to_owned())]);
+        // adın kendi (süreçten sonra yazılmış) kaydı önbellekten önce gelir
+        std::fs::write(dir.path().join("c2.db-wal"), "").unwrap();
+        st.cache.insert("/w".into(), "c3".into());
+        std::fs::write(dir.path().join("c3.db"), "").unwrap();
+        assert_eq!(st.resolve(None, "/w", "me").as_deref(), Some("c2"));
     }
 }

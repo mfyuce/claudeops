@@ -21,6 +21,8 @@ pub trait V1Env: Send + Sync {
     fn has_session(&self, name: &str) -> bool;
     /// `open_dialog_reason(s, strict=True)`; boş = tuş basılabilir.
     fn open_dialog(&self, s: &cops_procscan::Session) -> String;
+    /// Turda keşfedilen konuşma kimliğini ada kaydeder; varsayılan: kayıt yok.
+    fn remember_live_sid(&self, _name: &str, _sid: &str) {}
 }
 
 /// Ada göre canlı oturumun diyalog denetimi; oturum bulunamaz/tarama olmazsa "unknown" (kapalı taraf).
@@ -160,7 +162,7 @@ impl<P: Pane> RealV1Host<'_, P> {
     }
 
     fn io<'b>(&'b self, s: &'b Sess, snap: Option<&'b BTreeSet<String>>) -> PaneTurnIo<'b, P> {
-        PaneTurnIo::new(
+        let mut io = PaneTurnIo::new(
             self.pane,
             self.live,
             Cli::parse(&s.cli),
@@ -168,7 +170,9 @@ impl<P: Pane> RealV1Host<'_, P> {
             &s.cwd,
             snap,
             None,
-        )
+        );
+        io.env = Some(self.env);
+        io
     }
 }
 

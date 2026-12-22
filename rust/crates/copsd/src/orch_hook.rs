@@ -527,6 +527,7 @@ pub fn register(table: &mut RouteTable, ctx: &RouteCtx) {
             scan,
             docs: ctx.state.clone(),
             tmux: ctx.tmux.clone(),
+            svc: svc.clone(),
         },
         state: ctx.orch_state.clone(),
         state_dir: StateDir::at(&paths.claudeops_dir),

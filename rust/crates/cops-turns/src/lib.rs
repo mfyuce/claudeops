@@ -25,6 +25,8 @@ pub trait TurnIo {
     fn assistant(ex: &Self::Exchange) -> String;
     /// `diag_log("live_sid_discovered", ...)`.
     fn live_sid_discovered(&self, _sid: &str) {}
+    /// `provider.remember_live_sid(s.name, sid)`: tur sırasında keşfedilen kimlik, yanıtı oradan okununca.
+    fn remember_live_sid(&self, _sid: &str) {}
 }
 
 /// `wait_for_reply` parametreleri (varsayılanlar `/v1` çağıranınki).
@@ -59,6 +61,13 @@ impl Default for WaitOpts {
 pub const TIMEOUT_SECONDS: f64 = 180.0;
 pub const POLL_INTERVAL_SECONDS: f64 = 0.5;
 const NONE_STREAK_LIMIT: u32 = 5;
+
+/// Oturumun bilmediği (`opts.sid` yok) ama turda bulunan kimliği kaydettirir.
+fn remember<I: TurnIo>(io: &I, opts: &WaitOpts, sid: Option<&str>) {
+    if let (None, Some(found)) = (&opts.sid, sid) {
+        io.remember_live_sid(found);
+    }
+}
 
 /// Bekle; `Some(metin)` = tur bitti (ya da `push_check` sonucu), `None` = zaman aşımı/iptal/okunamaz.
 pub fn wait_for_reply<I: TurnIo>(
@@ -106,6 +115,7 @@ pub fn wait_for_reply<I: TurnIo>(
             .is_none_or(|m| text.contains(m));
         if let Some(p) = pattern {
             if !io.busy_now(p) && changed && marker_ok {
+                remember(io, opts, sid.as_deref());
                 return Some(text);
             }
         } else {
@@ -116,9 +126,67 @@ pub fn wait_for_reply<I: TurnIo>(
             }
             previous = Some(exchange);
             if changed && marker_ok && stable_count >= opts.stable_polls {
+                remember(io, opts, sid.as_deref());
                 return Some(text);
             }
         }
     }
     None
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[derive(Default)]
+    struct Io {
+        clock: std::cell::Cell<f64>,
+        saved: std::cell::RefCell<Vec<String>>,
+    }
+
+    impl TurnIo for Io {
+        type Exchange = String;
+        fn now(&self) -> f64 {
+            self.clock.get()
+        }
+        fn sleep(&self, secs: f64) {
+            self.clock.set(self.clock.get() + secs);
+        }
+        fn cancelled(&self) -> bool {
+            false
+        }
+        fn push_check(&self) -> Option<String> {
+            None
+        }
+        fn discover_live_sid(&self) -> Option<String> {
+            Some("fresh".into())
+        }
+        fn last_exchange(&self, _sid: Option<&str>) -> Option<String> {
+            Some("ans".into())
+        }
+        fn busy_now(&self, _pattern: &str) -> bool {
+            false
+        }
+        fn assistant(ex: &String) -> String {
+            ex.clone()
+        }
+        fn remember_live_sid(&self, sid: &str) {
+            self.saved.borrow_mut().push(sid.to_string());
+        }
+    }
+
+    #[test]
+    fn discovered_sid_is_remembered_only_when_the_session_had_none() {
+        for (sid, want) in [(None, vec!["fresh".to_string()]), (Some("known".to_string()), vec![])] {
+            let io = Io::default();
+            let opts = WaitOpts {
+                sid,
+                has_live_snapshot: true,
+                stable_polls: 1,
+                ..WaitOpts::default()
+            };
+            assert_eq!(wait_for_reply(&io, &String::new(), &opts).as_deref(), Some("ans"));
+            assert_eq!(*io.saved.borrow(), want);
+        }
+    }
 }

@@ -67,6 +67,7 @@ impl Fake {
             claude_dir: root.join("claude"),
             agy_cache: root.join("agy_cache.json"),
             agy_sids: root.join("agy_sids.json"),
+            agy_conversations: root.join("agy_conversations"),
             uid: ME,
             clk_tck: 100,
         };
@@ -789,6 +790,13 @@ fn broken_agy_files() {
     // dosyalar yok: hata değil
     assert_eq!(sid_of(&f), (None, 0, vec![]));
     fs::write(&f.cfg.agy_cache, r#"{"/work/proj": " c1 "}"#).unwrap();
+    // süreçten (btime 1000000) eski konuşma alınmaz, veritabanı olmayan da
+    assert_eq!(sid_of(&f), (None, 0, vec![]));
+    fs::create_dir_all(&f.cfg.agy_conversations).unwrap();
+    let db = fs::File::create(f.cfg.agy_conversations.join("c1.db")).unwrap();
+    db.set_modified(std::time::UNIX_EPOCH + Duration::from_secs(999_000)).unwrap();
+    assert_eq!(sid_of(&f), (None, 0, vec![]));
+    db.set_modified(std::time::SystemTime::now()).unwrap();
     assert_eq!(sid_of(&f), (Some("c1".into()), 0, vec![("ag".into(), "c1".into())]));
     // başka ada kayıtlı: çalınmaz
     fs::write(&f.cfg.agy_sids, r#"{"baska": "c1"}"#).unwrap();

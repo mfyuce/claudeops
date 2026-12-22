@@ -1,6 +1,7 @@
 //! Gerçek [`TurnIo`] (`/v1` ve ileride `orch` için): ekran (`Pane::capture`), transkript (`Live::last_exchange`,
 //! `Live::discover_live_sid`) ve saat/uyku (`Pane::monotonic/sleep`) olguları. Bağ yok; kimse kurmuyor.
 
+use crate::real_host::V1Env;
 use cops_providers::py_re;
 use cops_providers::pyjson::Py;
 use cops_providers::tui::{strip_ansi, Pane};
@@ -23,6 +24,8 @@ pub struct PaneTurnIo<'a, P: Pane> {
     pub snapshot: Option<&'a BTreeSet<String>>,
     /// `cancel` olayı; yoksa hiç iptal yok.
     pub cancel: Option<&'a AtomicBool>,
+    /// Keşfedilen kimliğin kaydı için; `None` = kayıt yok.
+    pub env: Option<&'a dyn V1Env>,
     busy: BusyMatcher,
 }
 
@@ -73,6 +76,7 @@ impl<'a, P: Pane> PaneTurnIo<'a, P> {
             cwd,
             snapshot,
             cancel,
+            env: None,
             busy: BusyMatcher::default(),
         }
     }
@@ -98,6 +102,11 @@ impl<P: Pane> TurnIo for PaneTurnIo<'_, P> {
     }
     fn last_exchange(&self, sid: Option<&str>) -> Option<Self::Exchange> {
         self.live.last_exchange(self.cli, self.cwd, sid)
+    }
+    fn remember_live_sid(&self, sid: &str) {
+        if let Some(env) = self.env {
+            env.remember_live_sid(self.name, sid);
+        }
     }
     fn busy_now(&self, pattern: &str) -> bool {
         self.busy.busy_now(self.pane, self.name, pattern)
