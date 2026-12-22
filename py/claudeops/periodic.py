@@ -135,7 +135,7 @@ def load_config() -> Dict[str, Dict[str, Any]]:
 
 
 _NUM_FIELDS = {"interval_hours": float, "timeout_s": float, "max_file_mb": float, "max_repo_mb": float, "retry_hours": float, "remote_tgz_keep": int,
-               "cargo_idle_days": float, "scratch_idle_days": float, "hot_pct": float, "hot_interval_hours": float}
+               "cargo_idle_days": float, "scratch_idle_days": float, "scratch_cargo_idle_days": float, "hot_pct": float, "hot_interval_hours": float}
 
 
 def _validate(cfg: Dict[str, Any]) -> None:
