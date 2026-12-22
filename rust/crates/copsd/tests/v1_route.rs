@@ -49,6 +49,9 @@ async fn world(active: bool, multi_user: bool, wired: bool) -> World {
     let home = env.root().join("home");
     std::fs::create_dir_all(&home).unwrap();
     ctx.env.home = Some(home.to_string_lossy().into_owned());
+    // canlı `cops` soketi değil: süreç taraması gerçek `/proc`u okur, tmux'lu gerçek oturumlar `/v1/models`e girmesin
+    ctx.tmux =
+        cops_tmux::Tmux::with_socket(format!("cv1r-{}", std::process::id())).tmpdir(env.root());
     if active {
         std::fs::write(root.join(copsd::v1_hook::ACTIVATION_FILE), "on\n").unwrap();
     }

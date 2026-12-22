@@ -21,12 +21,12 @@ use std::sync::{Arc, Mutex};
 pub type Key = (String, String, String);
 
 /// `_ACTIVE_RUN_ID`, `_CANCEL_EVENTS`, `_WAITING`, `_PUSHED` (süreç geneli; restart'ta kaybolur, Python aynı).
-#[derive(Default)]
+#[derive(Debug, Default)]
 pub struct OrchState {
     inner: Mutex<Inner>,
 }
 
-#[derive(Default)]
+#[derive(Debug, Default)]
 struct Inner {
     active: Option<String>,
     cancels: HashMap<String, Arc<AtomicBool>>,
@@ -236,39 +236,6 @@ pub fn active_summary(state: &OrchState, store: &OrchStore<'_>) -> Json {
     ])
 }
 
-#[cfg(test)]
-mod active_summary_tests {
-    use super::*;
-    use cops_state::{Backend, StateDir, StateDocs};
-
-    #[test]
-    fn none_without_active_run_and_compact_view_with_one() {
-        let dir = tempfile::tempdir().unwrap();
-        let sdir = StateDir::at(dir.path());
-        let docs = StateDocs::isolated(sdir.clone(), Some(Backend::Files), "");
-        let store = OrchStore {
-            docs: &docs,
-            dir: &sdir,
-        };
-        let state = OrchState::default();
-        assert_eq!(active_summary(&state, &store), Json::Null);
-        state.set_active(Some("r1".into()));
-        assert_eq!(active_summary(&state, &store), Json::Null); // kayıt henüz yok
-        let runs = dir.path().join("orchestration/runs");
-        std::fs::create_dir_all(&runs).unwrap();
-        let task = "ğ".repeat(130);
-        let doc = format!(
-            r#"{{"id":"r1","status":"working","task":"{task}","participants":[{{"host":"local","name":"a","cli":"claude","role":"worker","cwd":"/x"}}],"results":[{{}}]}}"#
-        );
-        std::fs::write(runs.join("r1.json"), doc).unwrap();
-        let head = "ğ".repeat(120);
-        let want = format!(
-            r#"{{"id":"r1","status":"working","task_head":"{head}","participants":[{{"host":"local","name":"a","cli":"claude","role":"worker"}}],"result_count":1}}"#
-        );
-        assert_eq!(active_summary(&state, &store), Json::parse(&want).unwrap());
-    }
-}
-
 /// `http_runs`.
 pub fn http_runs(store: &OrchStore<'_>) -> Out {
     out(
@@ -342,4 +309,37 @@ pub fn http_result(state: &OrchState, data: &Json) -> Out {
         );
     }
     out(ok_true(), false)
+}
+
+#[cfg(test)]
+mod active_summary_tests {
+    use super::*;
+    use cops_state::{Backend, StateDir, StateDocs};
+
+    #[test]
+    fn none_without_active_run_and_compact_view_with_one() {
+        let dir = tempfile::tempdir().unwrap();
+        let sdir = StateDir::at(dir.path());
+        let docs = StateDocs::isolated(sdir.clone(), Some(Backend::Files), "");
+        let store = OrchStore {
+            docs: &docs,
+            dir: &sdir,
+        };
+        let state = OrchState::default();
+        assert_eq!(active_summary(&state, &store), Json::Null);
+        state.set_active(Some("r1".into()));
+        assert_eq!(active_summary(&state, &store), Json::Null); // kayıt henüz yok
+        let runs = dir.path().join("orchestration/runs");
+        std::fs::create_dir_all(&runs).unwrap();
+        let task = "ğ".repeat(130);
+        let doc = format!(
+            r#"{{"id":"r1","status":"working","task":"{task}","participants":[{{"host":"local","name":"a","cli":"claude","role":"worker","cwd":"/x"}}],"results":[{{}}]}}"#
+        );
+        std::fs::write(runs.join("r1.json"), doc).unwrap();
+        let head = "ğ".repeat(120);
+        let want = format!(
+            r#"{{"id":"r1","status":"working","task_head":"{head}","participants":[{{"host":"local","name":"a","cli":"claude","role":"worker"}}],"result_count":1}}"#
+        );
+        assert_eq!(active_summary(&state, &store), Json::parse(&want).unwrap());
+    }
 }

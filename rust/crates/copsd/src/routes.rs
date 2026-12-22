@@ -396,7 +396,6 @@ struct OrchSlice(PySlice, crate::orch_hook::ActiveSource);
 impl cops_ep_status::SliceSource for OrchSlice {
     fn fetch(&self, path_and_query: String) -> BoxFut<'_, Option<Vec<u8>>> {
         Box::pin(async move {
-            use cops_ep_status::SliceSource;
             let body = self.0.fetch(path_and_query).await?;
             Some(self.1.apply(body))
         })

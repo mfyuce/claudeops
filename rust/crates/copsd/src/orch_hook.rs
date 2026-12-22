@@ -25,7 +25,7 @@ use cops_ep_orch::{
     active_summary, http_cancel, http_draft, http_result, http_run, http_runs, OrchState, Out,
 };
 use cops_hosts::federation::Federation;
-use cops_hosts::proxy::{Caller, GetOpts};
+use cops_hosts::{Caller, GetOpts};
 use cops_orch_store::OrchStore;
 use cops_providers::real::pane::TmuxPane;
 use cops_providers::settings::Settings;
@@ -175,6 +175,7 @@ fn new_run_id() -> String {
     let mut tm: libc::tm = unsafe { std::mem::zeroed() };
     let now = unsafe { libc::time(std::ptr::null_mut()) };
     unsafe { libc::localtime_r(&now, &mut tm) };
+    let hex = crate::v1_hook::token_hex12();
     format!(
         "r{:04}{:02}{:02}_{:02}{:02}{:02}_{}",
         tm.tm_year + 1900,
@@ -183,7 +184,7 @@ fn new_run_id() -> String {
         tm.tm_hour,
         tm.tm_min,
         tm.tm_sec,
-        &crate::v1_hook::token_hex12()[..6]
+        hex.get(..6).unwrap_or_default()
     )
 }
 
