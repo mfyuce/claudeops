@@ -327,9 +327,9 @@ rows([XL], [{"lessons_sent": [XL[0]], "lessons_sent_at": {XL[0]: NOW - 25 * 3600
 rows([XL], [{"lessons_fail": {XL[0]: sl.FAIL_MAX}}])
 rows([], [])
 rows([XL], [])
-for sig in ({"eski": sl.signature(XL[1])}, {"eski": "baska"}, {}, None):      # budanmış satırın saklanan imzası
-    pend([XL, H1], {"lessons_sent": ["eski"], "lessons_sent_sig": sig})
-    rows([XL, H1], [{"lessons_sent": ["eski"], "lessons_sent_sig": sig}])
+for one in ({"eski": sl.signature(XL[1])}, {"eski": "baska"}, {}, None):      # budanmış satırın saklanan imzası
+    pend([XL, H1], {"lessons_sent": ["eski"], "lessons_sent_sig": one})
+    rows([XL, H1], [{"lessons_sent": ["eski"], "lessons_sent_sig": one}])
 rows([XL, ("raw", "elle satır")], [{}])
 for at in (NOW - 24 * 3600, NOW - 24 * 3600 - 0.5, NOW - 24 * 3600 + 0.5, NOW + 10, 0, None, "", "abc", "nan", "inf", "-inf", "1e3", " 12 ",
            "1_000", [1], True, False, str(NOW - 30 * 3600), {"a": 1}):

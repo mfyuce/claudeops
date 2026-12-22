@@ -398,7 +398,7 @@ pub fn directive_is_nudge(text: &str) -> bool {
 pub enum DirectivePlan {
     /// `skipped:<neden>` (dönen metin).
     Skip(&'static str),
-    /// TODO satırı yazılacak: `summary` boşlukları katlanmış, 400 kod noktasını aşarsa 397 + `...`; `host` doluysa uzak yazım.
+    /// TODO satırı yazılacak: `summary` boşlukları katlanmış tam metin; `host` doluysa uzak yazım.
     Insert { summary: String, host: bool },
 }
 
@@ -416,9 +416,7 @@ pub fn plan_todo_directive(project_known: bool, host: bool, text: &str, actor: &
     if actor == "brain" && (!inserts::answer_has_action(text) || directive_is_nudge(text)) {
         return DirectivePlan::Skip("skipped:nudge");
     }
-    let flat = pyc::collapse_ws(text);
-    let summary = if pyc::len(&flat) <= 400 { flat } else { format!("{}...", pyc::head(&flat, 397)) };
-    DirectivePlan::Insert { summary, host }
+    DirectivePlan::Insert { summary: pyc::collapse_ws(text), host } // tam metin (kesilmez)
 }
 
 /// Uzak yazımın (`_remote_edit_doc`) sonucu -> dönüş metni (`None` = istisna). Python `{"written": "added", "already": "duplicate"}
