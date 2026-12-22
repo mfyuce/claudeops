@@ -657,5 +657,19 @@ class QuestionKeyTest(_Local):
         self.assertNotIn(rq.key, json.dumps(ws.http_answer({"id": rq.id, "answer": "once a", "actor": "brain"})))
 
 
+class ResourceBlockTest(unittest.TestCase):
+    """P3-14: bilinen kimlik dosyaları ve sistem dosyaları `kaynaklar/`a kopyalanmaz."""
+
+    def test_home_dotfiles_and_system_files(self):
+        home = os.path.expanduser("~")
+        for p in (".claude.json", ".npmrc", ".pypirc", ".config/rclone/rclone.conf", ".config/gcloud/x.db", ".bash_history",
+                  ".ssh/config", ".local/share/keyrings/x"):
+            self.assertTrue(ws._resource_blocked(os.path.join(home, p)), p)
+        for p in ("/proc/self/environ", "/sys/kernel/x", "/dev/shm/x", "/tmp/x/.npmrc"):
+            self.assertTrue(ws._resource_blocked(p), p)
+        for p in (os.path.join(home, "Downloads/makale.pdf"), os.path.join(home, "work/.gizli/not.md"), "/tmp/x/proc/a.txt", "/devnot.md"):
+            self.assertFalse(ws._resource_blocked(p), p)
+
+
 if __name__ == "__main__":
     unittest.main()
