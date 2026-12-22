@@ -201,8 +201,8 @@ class Store:
                 rows.append((file, seq, "comment", None, None, None, None, None, None, None, line))
                 continue
             rest = parts[1:]
-            c = (rest + [None] * 4)[:4]
-            rows.append((file, seq, "row", 1 if active else 0, parts[0], c[0], c[1], c[2], c[3], json.dumps(rest, ensure_ascii=False), line))
+            col = (rest + [None] * 4)[:4]
+            rows.append((file, seq, "row", 1 if active else 0, parts[0], col[0], col[1], col[2], col[3], json.dumps(rest, ensure_ascii=False), line))
         n_rows = len(rows)
         if not rows:
             # boş dosya "yok" ile karışmasın: tsv_text "" döner (None = hiç eşitlenmemiş); `tsv_rows` yalnız kind='row' okur
