@@ -6,6 +6,7 @@ Kural ([[claude-2183-conversation-truncation]]):
   0.3s'de SIGKILL = haftalarca veri kaybı (2026-06-21 kanıtlandı, adad34f).
 """
 from __future__ import annotations
+import os
 import signal
 from typing import Literal, Optional
 
@@ -99,6 +100,18 @@ def kill_session_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     return result
 
 
+def is_window_wrapper(argv) -> bool:
+    """`argv`, tmux'suz açılışta `spawn_session`ın pencereye verdiği kabuk mu: tam `bash -c <betik>`, betik `cd ... && ` ile
+    başlar ve pencere kuyruğuyla (`spawn.WINDOW_TAIL`, eski pencerelerde `; exec bash`) biter. Yalnız `-c` yetmez: sahibin
+    kendi `bash -c '...'` betiği ya da başka bir aracın kabuğu da öyle görünür. Emin değilse False (öldürülmez).
+    Rust eşi `cops_ep_session::kill::is_window_wrapper`."""
+    from .spawn import WINDOW_TAIL
+    if len(argv) != 3 or os.path.basename(argv[0]) != "bash" or argv[1] != "-c":
+        return False
+    script = argv[2]
+    return script.startswith("cd ") and " && " in script and script.endswith((WINDOW_TAIL, "; exec bash"))
+
+
 def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
                            name: Optional[str] = None) -> KillResult:
     """kill_session + parent bash'i de öldür (terminal penceresi kapansın).
@@ -175,8 +188,8 @@ def _kill_front_and_parent(pid: int, grace: float = KILL_GRACE_SECONDS,
     try:
         proc = psutil.Process(pid)
         parent = proc.parent()
-        # Yalnız spawn.py'nin `bash -c "...; exec bash"` sarmalayıcısı: elle açılmış etkileşimli bash'e (adopt) dokunulmaz.
-        if parent and parent.name() == "bash" and "-c" in parent.cmdline()[1:3]:
+        # Yalnız spawn.py'nin pencere sarmalayıcısı: elle açılmış bash'e (adopt) ya da başka bir betiğe dokunulmaz.
+        if parent and parent.name() == "bash" and is_window_wrapper(parent.cmdline()):
             parent_pid = parent.pid
             parent_create_time = parent.create_time()
     except (psutil.NoSuchProcess, psutil.AccessDenied):
