@@ -13,7 +13,7 @@ import json
 import os
 import secrets
 import tempfile
-from typing import Any, Dict, Mapping, Optional
+from typing import Any, Dict, Mapping, Optional, Tuple
 
 from . import paths
 
@@ -158,20 +158,38 @@ def copsd_addr() -> str:
     return os.environ.get("COPSD_ADDR") or os.environ.get("COPSD_METRICS_ADDR") or "127.0.0.1:8765"
 
 
+def loopback_addr(addr: str) -> Optional[Tuple[str, int]]:
+    """`host[:port]` -> (host, port), yalnız loopback hedefte; değilse None. Ön kapı gizlisi (`X-Cops-Front`) düz HTTP ile
+    gider, makine dışına gönderilmez. `localhost` 127.0.0.1 sayılır (soket sahibi denetimi IP ister)."""
+    from . import upstream_guard
+    if upstream_guard.is_loopback(addr):          # portsuz çıplak IPv6 (`::1`)
+        host, port = addr, "8765"
+    else:
+        host, sep, port = addr.rpartition(":")
+        if not sep:
+            host, port = addr, "8765"
+    host = host.strip("[]") or "127.0.0.1"
+    if host == "localhost":
+        host = "127.0.0.1"
+    if not upstream_guard.is_loopback(host) or not port.isdigit():
+        return None
+    return host, int(port)
+
+
 def hosts_cache(timeout: float = 0.8) -> Optional[Dict[str, Any]]:
     """copsd `GET /api/_internal/hosts-cache`: `{ok, hosts: {ad: {status, last_ok_at, last_try_at}}}`; ulaşılamaz/200 değil/
     gizli yok/portu başka hesap dinliyor = None (çağıran "bilinmiyor" sayar). Gizli YALNIZ portun sahibi bizim uid'imiz
     (ya da root) ise gönderilir (`upstream_guard`, kapalı yön). Fırlatmaz."""
     from . import upstream_guard
     secret = read_secret()
-    host, _, port = copsd_addr().rpartition(":")
-    host = host or "127.0.0.1"
-    if not secret or not port.isdigit():
+    target = loopback_addr(copsd_addr())
+    if not secret or target is None:
         return None
+    host, port = target
     try:
-        if upstream_guard.refusal(host, int(port)):
+        if upstream_guard.refusal(host, port):
             return None
-        conn = http.client.HTTPConnection(host, int(port), timeout=timeout)
+        conn = http.client.HTTPConnection(host, port, timeout=timeout)
         try:
             conn.request("GET", HOSTS_CACHE_PATH, headers={"X-Cops-Front": secret, "Connection": "close"})
             r = conn.getresponse()
