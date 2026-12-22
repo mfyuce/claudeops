@@ -88,7 +88,8 @@ struct Args {
 }
 
 /// `--wire-sess` kurucusu (süreç başına bir kez; `effects_for` her turda kimlik başına bunu kullanır).
-static WIRE: std::sync::OnceLock<cops_steward_engine::live_wire::LiveWire> = std::sync::OnceLock::new();
+static WIRE: std::sync::OnceLock<cops_steward_engine::live_wire::LiveWire> =
+    std::sync::OnceLock::new();
 
 fn parse(mut it: impl Iterator<Item = String>) -> Result<Args, String> {
     let (
@@ -198,6 +199,7 @@ fn effects_for(
             Box::new(now),
             Box::new(cops_steward_engine::storewrite::urandom_hex),
         )
+        .with_process_memory()
         .with_lang(&cfg.lang)
         .with_act(cfg.mode == "act")
         .with_varaka(Box::new(
@@ -223,7 +225,11 @@ fn effects_for(
     };
     let fx = match (fx, WIRE.get()) {
         (Some(f), Some(w)) => {
-            let brain = if cfg.brain_name.is_empty() { "degnekci" } else { cfg.brain_name.as_str() };
+            let brain = if cfg.brain_name.is_empty() {
+                "degnekci"
+            } else {
+                cfg.brain_name.as_str()
+            };
             Some(w.remote(w.tour(w.wire(f, sid, &cfg.lang), sid, brain, &cfg.lang)))
         }
         (f, _) => f,
@@ -579,13 +585,15 @@ fn main() -> ExitCode {
             eprintln!("cops-stewardd: --wire-sess needs HOME");
             return ExitCode::FAILURE;
         };
-        match cops_steward_engine::live_wire::LiveWire::build(cops_steward_engine::live_wire::LiveWireIn {
-            state_dir: args.state_dir.clone(),
-            home: home.to_string_lossy().into_owned(),
-            repo_dir: args.repo_dir.clone().unwrap_or_default(),
-            env: cops_providers::real::env::Env::process(),
-            tmux: cops_tmux::Tmux::cops(),
-        }) {
+        match cops_steward_engine::live_wire::LiveWire::build(
+            cops_steward_engine::live_wire::LiveWireIn {
+                state_dir: args.state_dir.clone(),
+                home: home.to_string_lossy().into_owned(),
+                repo_dir: args.repo_dir.clone().unwrap_or_default(),
+                env: cops_providers::real::env::Env::process(),
+                tmux: cops_tmux::Tmux::cops(),
+            },
+        ) {
             Ok(w) => {
                 let _ = WIRE.set(w);
             }

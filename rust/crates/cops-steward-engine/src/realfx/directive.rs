@@ -78,13 +78,13 @@ impl RealEffects {
         for _ in 0..attempts.max(1) {
             match mark(&self.w) {
                 Ok(()) => {
-                    self.unmarked.remove(&key);
+                    self.mem().unmarked.remove(&key);
                     return true;
                 }
                 Err(e) => last = e,
             }
         }
-        self.unmarked.insert(key);
+        self.mem().unmarked.insert(key);
         self.w.log(
             "delivery_unrecorded",
             vec![
@@ -136,7 +136,7 @@ impl RealEffects {
         };
         if let Some(a) = &answer {
             let key = (self.sid.clone(), "answer".to_string(), a.id.clone());
-            if self.unmarked.contains(&key) {
+            if self.mem().unmarked.contains(&key) {
                 self.mark_after_send_answer(&a.id, 1, now);
                 return json!({"ok": true, "name": target, "skipped": "already sent"});
             }
@@ -255,7 +255,7 @@ impl RealEffects {
                 "held_directive".to_string(),
                 held_id(&project.name, t),
             );
-            if !self.unmarked.contains(&key) {
+            if !self.mem().unmarked.contains(&key) {
                 return true;
             }
             self.mark_held_sent(&project.name, t, 1, now); // önceki turda gitti, işareti yazılamamıştı

@@ -12,6 +12,7 @@ use indexmap::IndexMap;
 use serde_json::{json, Map, Value};
 use std::collections::{HashMap, HashSet};
 use std::path::{Path, PathBuf};
+use std::sync::{Arc, Mutex, MutexGuard, OnceLock};
 
 mod directive;
 mod sessact;
@@ -23,6 +24,34 @@ pub const UNBOUND: &[&str] = &[];
 
 const ANSWER_FAIL_ALERT: i64 = 3;
 const PERSIST_NOTIFY_SECONDS: f64 = 1800.0;
+
+/// Tick'ler ARASI iletim hafızası (Python'da modül geneli sözlükler). `RealEffects` her tick'te yeniden kurulduğu için canlı bağ
+/// [`RealEffects::with_process_memory`] ile süreç genelini verir; yoksa yalnız o nesnenin ömrü (R1-03).
+#[derive(Default)]
+pub struct DeliveryMem {
+    /// py `_ANSWER_FAILS`
+    fails: HashMap<String, i64>,
+    /// py `_ANSWER_FAIL_SINCE`
+    fail_since: HashMap<String, f64>,
+    /// py `_SENT_UNMARKED`: gitti ama işareti yazılamadı (kimlik, tür, id)
+    unmarked: HashSet<(String, String, String)>,
+    /// py `_JOB_KINDS_CACHE`
+    kinds: KindsCache,
+    /// py `_JOB_NOTE_SENT`: oturum -> not zamanı (oturum başına BİR kez).
+    note_sent: HashMap<String, f64>,
+}
+
+type SharedMem = Arc<Mutex<DeliveryMem>>;
+
+/// Durum dizini başına süreç geneli [`DeliveryMem`].
+fn process_memory(dir: &Path) -> SharedMem {
+    static M: OnceLock<Mutex<HashMap<PathBuf, SharedMem>>> = OnceLock::new();
+    let mut m = M
+        .get_or_init(Default::default)
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    m.entry(dir.to_path_buf()).or_default().clone()
+}
 
 pub struct RealEffects {
     w: StoreWriter,
@@ -36,18 +65,13 @@ pub struct RealEffects {
     hex: Box<dyn FnMut(usize) -> String>,
     /// `Some` = bildirim bu işlevle (test); `None` = ntfy ([`ntfy::plan`] + [`ntfy::send`]).
     notifier: Option<Notifier>,
-    fails: HashMap<String, i64>,
-    fail_since: HashMap<String, f64>,
-    unmarked: HashSet<(String, String, String)>,
+    mem: SharedMem,
     lang: String,
     /// Proje adı -> yerel klasör (`_cwd_resolver`; uzak/bilinmeyen = "").
     cwd_of: Box<dyn Fn(&str) -> String>,
     /// Sahiplik indeksindeki uzak host eşlemesi (`_ownership_index()["hosts"]`).
     hosts: HashMap<String, String>,
     varaka: Option<Box<dyn Varaka>>,
-    kinds: KindsCache,
-    /// py `_JOB_NOTE_SENT`: oturum -> not zamanı (oturum başına BİR kez).
-    note_sent: HashMap<String, f64>,
     /// `cfg.mode == "act"` (hızlı yol yalnız act kipinde).
     act: bool,
     /// `question_detail` çalıştırıcısı (varsayılan `claude -p` Haiku).
@@ -127,15 +151,11 @@ impl RealEffects {
             sleeper: Box::new(|s| std::thread::sleep(std::time::Duration::from_secs_f64(s))),
             hex,
             notifier: None,
-            fails: HashMap::new(),
-            fail_since: HashMap::new(),
-            unmarked: HashSet::new(),
+            mem: SharedMem::default(),
             lang: "tr".into(),
             cwd_of: Box::new(|_| String::new()),
             hosts: HashMap::new(),
             varaka: None,
-            kinds: KindsCache::default(),
-            note_sent: HashMap::new(),
             act: false,
             detail_runner: std::sync::Arc::new(crate::question_detail::claude_runner),
             detail_sync: false,
@@ -146,6 +166,16 @@ impl RealEffects {
             dports: None,
             sess: None,
         }
+    }
+
+    /// İletim hafızası süreç geneli olsun (canlı döngü: nesne her tick'te yeniden kurulur).
+    pub fn with_process_memory(mut self) -> RealEffects {
+        self.mem = process_memory(&self.dir);
+        self
+    }
+
+    fn mem(&self) -> MutexGuard<'_, DeliveryMem> {
+        self.mem.lock().unwrap_or_else(|e| e.into_inner())
     }
 
     /// Yerel oturum eylemleri bağı.
@@ -416,13 +446,13 @@ impl RealEffects {
             };
             match r {
                 Ok(()) => {
-                    self.unmarked.remove(&key);
+                    self.mem().unmarked.remove(&key);
                     return true;
                 }
                 Err(e) => last = e,
             }
         }
-        self.unmarked.insert(key);
+        self.mem().unmarked.insert(key);
         self.w.log(
             "delivery_unrecorded",
             vec![
@@ -613,7 +643,12 @@ impl Effects for RealEffects {
             .collect();
         let now = (self.clock)();
         let port = self.varaka.as_mut()?;
-        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let (registered, kinds) = self
+            .mem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .kinds
+            .registered(port.as_mut(), now);
         let kv: Option<Vec<Value>> = kinds
             .as_ref()
             .map(|k| k.iter().cloned().map(Value::from).collect());
@@ -642,7 +677,8 @@ impl Effects for RealEffects {
                 ));
             }
         }
-        if !self.note_sent.contains_key(&name)
+        let already_noted = self.mem().note_sent.contains_key(&name);
+        if !already_noted
             && host.is_empty()
             && self.local_tmux_session(&name)
             && self.dialog_refusal(&name).is_none()
@@ -651,7 +687,7 @@ impl Effects for RealEffects {
             let line = cops_steward_core::idletext::one_line(&note, 1200);
             noted = self.send(&name, &line);
             if noted {
-                self.note_sent.insert(name.clone(), now);
+                self.mem().note_sent.insert(name.clone(), now);
             }
         }
         let head: String = body.chars().take(160).collect();
@@ -699,7 +735,12 @@ impl Effects for RealEffects {
         };
         let now = (self.clock)();
         let port = self.varaka.as_mut()?;
-        let (registered, kinds) = self.kinds.registered(port.as_mut(), now);
+        let (registered, kinds) = self
+            .mem
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .kinds
+            .registered(port.as_mut(), now);
         let kind = req.get("kind").map(py_str).unwrap_or_default();
         let kinds = kinds.unwrap_or_default();
         if !registered || kinds.is_empty() || !kinds.contains(&kind) {
@@ -890,7 +931,7 @@ impl Effects for RealEffects {
     }
     fn already_sent(&mut self, mark: &SentMark, kind: &str, ident: &str) -> bool {
         let key = (self.sid.clone(), kind.to_string(), ident.to_string());
-        if !self.unmarked.contains(&key) {
+        if !self.mem().unmarked.contains(&key) {
             return false;
         }
         self.mark(mark, kind, ident, 1);
@@ -942,21 +983,23 @@ impl Effects for RealEffects {
     }
     fn answer_fail_note(&mut self, id: &str, res: &Value) -> (i64, bool) {
         let now = (self.clock)();
-        let n = self.fails.get(id).copied().unwrap_or(0) + 1;
-        self.fails.insert(id.to_string(), n);
+        let mut mem = self.mem();
+        let n = mem.fails.get(id).copied().unwrap_or(0) + 1;
+        mem.fails.insert(id.to_string(), n);
         let mut alert = n == ANSWER_FAIL_ALERT;
         if Self::transient(res) {
-            let since = *self.fail_since.entry(id.to_string()).or_insert(now);
+            let since = *mem.fail_since.entry(id.to_string()).or_insert(now);
             alert = now - since >= PERSIST_NOTIFY_SECONDS;
             if alert {
-                self.fail_since.insert(id.to_string(), f64::INFINITY);
+                mem.fail_since.insert(id.to_string(), f64::INFINITY);
             }
         }
         (n, alert)
     }
     fn answer_fail_clear(&mut self, id: &str) {
-        self.fails.remove(id);
-        self.fail_since.remove(id);
+        let mut mem = self.mem();
+        mem.fails.remove(id);
+        mem.fail_since.remove(id);
     }
     fn reopen_state(&mut self, project: &str) {
         let now = (self.clock)();
