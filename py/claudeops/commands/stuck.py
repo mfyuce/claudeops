@@ -61,7 +61,10 @@ def run(args) -> int:
         prefix = "[dry-run] " if args.dry_run else ""
         print(f"  {prefix}{info.session.name} pid={info.session.pid}...",
               end="", flush=True)
-        result = recover_stuck(info, display=display, grace=args.grace, dry_run=args.dry_run)
+        try:
+            result = recover_stuck(info, display=display, grace=args.grace, dry_run=args.dry_run)
+        except Exception as e:      # noqa: BLE001  ör. AccessDenied: sıradaki oturumlar kurtarılsın
+            result = f"error: {type(e).__name__}"
         print(f" {result}")
         if not (result == "dry-run" or result.startswith("recovered")):
             errors += 1     # yalnız "recovered (...)" | "dry-run" başarı; "skipped: ..." (dokunulmadı) ve her başka değer hata

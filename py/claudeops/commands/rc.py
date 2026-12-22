@@ -30,7 +30,7 @@ from ..needs_ho import repo_baseline_set
 from ..providers import get_provider
 from ..roster import read_models, roster_by_name
 from ..settings import resolved_model_for
-from ..spawn import spawn_session, detect_display
+from ..spawn import _reopen_refusal, spawn_session, detect_display
 from ..textutil import split_names
 
 # Geçiş savunması: suffix'li girdiyi (hc58) base'e (hc) indirger. Saf base de eşleşir.
@@ -137,6 +137,9 @@ def _run_inner(args, display, models, roster) -> int:
         permission_mode = args.permission_mode or provider.permission_modes()[0]
         effort = args.effort or default_handover_effort(provider)
 
+        spawn_args = dict(name=new_name, cwd=cwd, model=model, display=display, permission_mode=permission_mode,
+                          effort=effort, force_new=args.fresh, prompt=args.prompt, cli=cli)
+
         # 1. Kill — ÖNCE tam isim denenir (tek doğru hedef budur, base'e hiç bakılmaz);
         # yoksa base'e düşülür AMA birden fazla canlı proc AYNI base'e düşüyorsa
         # (coexistence-suffix) HİÇBİRİ öldürülmez/spawn edilmez, tam isim istenir —
@@ -171,31 +174,41 @@ def _run_inner(args, display, models, roster) -> int:
                     print(f"  ⊘ self: {s.name} (pid={s.pid}) — bu komut onun içinden çalışıyor, kill atlandı")
                 procs = [s for s in procs if s.pid not in protected]
             if procs:
+                # Yeniden açılamayacak oturum öldürülmez (anahtar yok, tavan doldu, klasör silinmiş...).
+                refusal = _reopen_refusal(spawn_session, **spawn_args)
+                if refusal:
+                    print(f"  ✗ {new_name}: yeniden açılamaz ({refusal}), kill edilmedi, ATLANDI")
+                    errors += 1
+                    continue
+                kill_error = ""
                 for s in procs:
                     if args.dry_run:
                         print(f"  [dry-run] kill {s.name} pid={s.pid}")
                     else:
                         print(f"  kill {s.name} pid={s.pid}...", end="", flush=True)
-                        result = kill_session_and_parent(s.pid, grace=args.grace, name=s.name)
+                        try:
+                            result = kill_session_and_parent(s.pid, grace=args.grace, name=s.name)
+                        except Exception as e:      # noqa: BLE001  ör. AccessDenied: sıradaki adlar işlensin
+                            kill_error = type(e).__name__
+                            print(f" ✗ {kill_error}")
+                            continue
                         print(f" {result}")
                         if result != "already_dead" and args.kill_settle > 0:
                             time.sleep(args.kill_settle)
+                if kill_error:      # eskisi hâlâ canlı olabilir: aynı adla ikincisi açılmaz
+                    print(f"  ✗ {new_name}: kapatılamadı ({kill_error}), yeniden açılmadı")
+                    errors += 1
+                    continue
             else:
                 print(f"  {full_name}: zaten çalışmıyor")
 
         # 2. Spawn
-        kind = spawn_session(
-            name=new_name,
-            cwd=cwd,
-            model=model,
-            display=display,
-            permission_mode=permission_mode,
-            effort=effort,
-            force_new=args.fresh,
-            prompt=args.prompt,
-            dry_run=args.dry_run,
-            cli=cli,
-        )
+        try:
+            kind = spawn_session(dry_run=args.dry_run, **spawn_args)
+        except Exception as e:      # noqa: BLE001  tek adın reddi toplu işi yarıda kesmesin
+            print(f"  ✗ {new_name}: açılamadı ({str(e)[:200] if isinstance(e, ValueError) else type(e).__name__})")
+            errors += 1
+            continue
         print(f"  {new_name} → {kind}")
         if rec is not None and not args.dry_run:
             mark_started(new_name, cli=cli, model=model, permission_mode=permission_mode, effort=effort)
