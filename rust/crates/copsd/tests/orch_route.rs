@@ -201,8 +201,14 @@ async fn bad_body_signed_forward_multi_user_and_unauthorized_stay_with_python() 
 
 #[tokio::test(flavor = "multi_thread")]
 async fn boot_recovery_closes_only_runs_started_by_copsd() {
-    for active in [true, false] {
-        let w = world(active, true, false).await;
+    // anahtar kapalı, gölge yok ya da çok kullanıcı da olsa: işaretli koşuyu Python kapatmaz
+    for (active, shadow, multi_user) in [
+        (true, true, false),
+        (false, true, false),
+        (true, false, false),
+        (false, false, true),
+    ] {
+        let w = world(active, shadow, multi_user).await;
         let runs = w.ctx.state_dir.join("orchestration/runs");
         std::fs::create_dir_all(runs.join("r1")).unwrap();
         for id in ["r1", "r2"] {
@@ -213,8 +219,8 @@ async fn boot_recovery_closes_only_runs_started_by_copsd() {
         copsd::orch_hook::recover_at_boot(&w.ctx);
         let text = |id: &str| std::fs::read_to_string(runs.join(format!("{id}.json"))).unwrap();
         let r1 = text("r1");
-        assert_eq!(r1.contains("interrupted by restart"), active, "{r1}");
-        assert_eq!(r1.contains(r#""working""#), !active, "{r1}");
+        assert!(r1.contains("interrupted by restart"), "{r1}");
+        assert!(!r1.contains(r#""working""#), "{r1}");
         assert!(text("r2").contains(r#""working""#), "Python'un koşusu");
     }
 }

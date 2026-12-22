@@ -148,14 +148,23 @@ pub(crate) fn paths_of(ctx: &RouteCtx) -> Result<cops_providers::Paths, &'static
     })
 }
 
+/// YAZILABİLİR durum belgeleri (`RouteCtx::state` salt okumadır).
+pub(crate) fn writable_docs(ctx: &RouteCtx) -> StateDocs {
+    let explicit = ctx.db != StateDir::at(&ctx.state_dir).db();
+    let d = StateDocs::new(StateDir::at(&ctx.state_dir))
+        .with_logger(|m| eprintln!("copsd: statedocs {m}"));
+    if explicit {
+        d.with_db_path(&ctx.db)
+    } else {
+        d
+    }
+}
+
 /// Süreç başına tek [`SessionSvc`] ([`RouteCtx::shared_session_svc`]; `session_hook` ve `ho_stop` paylaşır). `Err` = kurulamama nedeni.
 pub(crate) fn build_session_svc(ctx: &RouteCtx) -> Result<SessionSvc, &'static str> {
     let paths = paths_of(ctx)?;
     let w = ctx.status.as_ref().ok_or("--dist ya da HOME yok")?;
-    let explicit = ctx.db != StateDir::at(&ctx.state_dir).db();
-    let d = StateDocs::new(StateDir::at(&ctx.state_dir))
-        .with_logger(|m| eprintln!("copsd: statedocs {m}"));
-    let docs = Arc::new(if explicit { d.with_db_path(&ctx.db) } else { d });
+    let docs = Arc::new(writable_docs(ctx));
     // `python`: yalnız SearXNG ayrık kurulumu (ucli) kullanır; ucli açılışı Python'a bırakıldığından koşmaz.
     // Tanı günlüğü: `db`/`dual` kipinde Python `diag_log` gibi DB `log` akışına da aynalanır (`files` kipinde ayna no-op).
     let store = StateDocStore::new(docs.clone());

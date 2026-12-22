@@ -512,21 +512,27 @@ impl ActiveSource {
 }
 
 /// Önceki copsd sürecinde yarım kalan koşuları `failed` yapar (Python `web.run` -> `recover_at_boot`). Port ALINDIKTAN sonra ve
-/// istek kabulünden önce çağrılır: başka canlı copsd'nin koşusu ezilmesin. Orch Rust'ta değilse hiçbir şey yapmaz; açıkken de
-/// yalnız copsd'nin başlattığı koşulara dokunur ([`recover`]).
+/// istek kabulünden önce çağrılır: başka canlı copsd'nin koşusu ezilmesin. Yalnız copsd'nin başlattığı koşulara dokunur
+/// ([`recover`]) ve [`ACTIVATION_FILE`]a BAKMAZ: Python işaretli koşuyu atladığından, koşu sürerken ölüp anahtarı kapatılmış
+/// copsd'nin koşusunu başka kapatan yoktur.
 pub fn recover_at_boot(ctx: &RouteCtx) {
-    let Ok(Some((paths, svc, _))) = ready(ctx) else {
-        return;
-    };
-    let dir = StateDir::at(&paths.claudeops_dir);
+    let dir = StateDir::at(&ctx.state_dir);
+    let docs = crate::session_hook::writable_docs(ctx);
     let store = OrchStore {
-        docs: &svc.docs,
+        docs: &docs,
         dir: &dir,
     };
-    let diag = |event: &str, key: &str, value: &str| {
-        svc.rt
-            .diag
-            .log(event, &[(key, serde_json::Value::from(value))]);
+    if !recover::any_owned(&store) {
+        return;
+    }
+    // Oturum çekirdeği yalnız yazacak olay varsa kurulur (hiçbir Rust ucu açık olmayabilir; `--dist` yoksa günlük stderr).
+    let diag = |event: &str, key: &str, value: &str| match ctx.shared_session_svc() {
+        Ok(svc) => {
+            svc.rt
+                .diag
+                .log(event, &[(key, serde_json::Value::from(value))]);
+        }
+        Err(_) => eprintln!("copsd: {event}: {value}"),
     };
     let done = recover::recover_at_boot(
         &store,

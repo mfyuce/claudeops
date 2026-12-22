@@ -1,6 +1,6 @@
 //! Açılış kurtarması: Python `web_orch.recover_at_boot` kehaneti + copsd'nin sahiplik işareti.
 
-use cops_ep_orch::recover::{is_owned, mark_owned, recover_at_boot, OWNER_FILE};
+use cops_ep_orch::recover::{any_owned, is_owned, mark_owned, recover_at_boot, OWNER_FILE};
 use cops_ep_orch::OrchState;
 use cops_orch_store::OrchStore;
 use cops_state::statedocs::{Backend, StateDocs};
@@ -117,7 +117,9 @@ fn runs_not_started_by_copsd_are_left_alone() {
         docs: &docs,
         dir: &dir,
     };
+    assert!(!any_owned(&store));
     mark_owned(&store, "a").unwrap();
+    assert!(any_owned(&store));
     mark_owned(&store, "d").unwrap();
     assert!(mark_owned(&store, "../x").is_err());
     let marker = store.run_dir("a").unwrap().join(OWNER_FILE);

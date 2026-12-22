@@ -116,7 +116,8 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
 5. **`/v1/chat/completions` + `/v1/models`** (`copsd/src/v1_hook.rs`, anahtar `front_v1_local`, KAPALI) — **DOĞRULANMADI (22 Ara, devir anı):** kod + `copsd/tests/v1_route.rs`
    yazıldı, `cargo check` sıradaydı, testler HİÇ koşmadı. Tasarım: `RealV1Host` (kuru koşusu cops-ep-v1/tests/dry_run.rs'te var, süreçler arası `flock` var) üstüne
    `CopsdV1Env` (procscan + Instances + cops-tmux); `pass_unauthorized()` ile kimliksiz istek Python'a düşer (OpenAI 401 zarfı Python'da, C6c riski (2) böylece kapanır);
-   nesne olmayan/bozuk gövde ve imzalı iletim Python'a; kanca süresi 420 sn (tur 180 + kilit bekleme 210). Açma ön koşulu: `guards::open_runs` boş.
+   nesne olmayan/bozuk gövde ve imzalı iletim Python'a; kanca süresi 420 sn (tur 180 + kilit bekleme 210).
+   Kilit isteğin gelişinden 210 sn içinde alınamazsa mesaj GÖNDERİLMEDEN 429 (Python sınırsız bekler); aynı anda en çok 128 sohbet iş parçacığı tutar. Açma ön koşulu: `guards::open_runs` boş.
 
 ## 6. `/api/orch/*` copsd bağı (`copsd::orch_hook`) — YAZILDI, henüz DERLENMEDİ (22 Ara)
 
@@ -127,7 +128,9 @@ Durum ölçümü (22 Ara, `origin/main` 65cfb192): §1 tablosundaki saf + gerçe
 - `cops-orch-core` artık `cops-steward-core`e bağlı değil (`pyfold.rs`): `preserve_order` copsd'ye girmez.
 - Python farkı (bilinen): tek vekil kod birimli ya da 512'den derin JSON Rust'ta ayrışmaz ve Python'a gider; `start` orada koşu açabilir.
 - Geri dönüş: açık koşu yokken (`guards::open_runs`) `front_orch` sil + restart.
-- copsd restart'ı: port alındıktan sonra `orch_hook::recover_at_boot` yarım koşuları `failed` yapar, YALNIZ `runs/<id>/copsd.owner` işaretli
+- copsd restart'ı: port alındıktan sonra `orch_hook::recover_at_boot` (`front_orch` KAPALI olsa da) yarım koşuları `failed` yapar, YALNIZ `runs/<id>/copsd.owner` işaretli
   (copsd'nin başlattığı) olanları; Python'a düşen koşulara dokunmaz. Python'un kendi `recover_at_boot`ı da
   işaretli koşuyu atlar: web restart'ı copsd'nin canlı koşusunu `failed` yazmaz.
 - Açmadan önce: derleme + `tests/orch_route.rs`, sonra gerçek tmux'ta yalıtılmış bir `start` denemesi (rota testi koşu BAŞLATMAZ).
+- `start`, diskte canlı görünen koşuyu (Python'un başlattığı; son kaydı `worker_timeout` + 300 sn'den yeni) de etkin sayar. Tersi YOK: Python
+  copsd'nin koşusunu bilmez, `front_force_proxy` sonrası süren Rust koşusu iptal edilemez ve itilen sonucu reddedilir; geçişten önce `guards::open_runs` boş olmalı.

@@ -30,6 +30,12 @@ pub fn is_owned(store: &OrchStore<'_>, run_id: &str) -> bool {
         .is_ok_and(|d| d.join(OWNER_FILE).is_file())
 }
 
+/// İşaretli koşu var mı (belge okumadan): hiç Rust koşusu olmamış kurulumda kurtarma depoyu açmaz.
+pub fn any_owned(store: &OrchStore<'_>) -> bool {
+    std::fs::read_dir(store.runs_dir())
+        .is_ok_and(|rd| rd.flatten().any(|e| e.path().join(OWNER_FILE).is_file()))
+}
+
 /// Açık durumda kalmış, `owned` olan ve bu süreçte etkin OLMAYAN koşuları `failed` yazar; her biri için `on_interrupted`.
 /// Yazım hatası taramayı keser (Python'da istisna `run`a çıkar).
 pub fn recover_at_boot(
