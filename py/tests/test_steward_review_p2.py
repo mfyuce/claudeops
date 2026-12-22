@@ -502,5 +502,27 @@ class QuotaDecisionRestoreTest(_Quota):
         self.assertFalse(self._boot(3 * 86400))
 
 
+class SummaryOnFullDiskTest(_Tmp):
+    """P2-13: günlük sıkıştırması ya da durum yazımı düşse de aynı özet telefona yeniden gitmez."""
+
+    def test_one_notification(self):
+        full = OSError(28, "No space left on device")
+        now = time.mktime((2026, 12, 22, 23, 0, 0, 0, 0, -1))
+        date = time.strftime("%Y-%m-%d", time.localtime(now))
+        for target in ("compact_log", "save_state"):
+            sw.save_state({})
+            notes = []
+            with mock.patch.object(sw, target, side_effect=full), mock.patch.object(sw, "missed_summary_dates", lambda *a, **k: []), \
+                    mock.patch.object(ws, "_notify", lambda cfg, text, *a: notes.append(text) or True):
+                for _ in range(3):
+                    try:
+                        ws.maybe_daily_summary(ws.steward_config(), now)
+                    except OSError:      # çağıran tick loglar
+                        pass
+            self.assertLessEqual(len(notes), 1, target)
+            if target == "compact_log":
+                self.assertEqual((len(notes), sw.load_state()["summary_date"]), (1, date))
+
+
 if __name__ == "__main__":
     unittest.main()
