@@ -524,5 +524,27 @@ class SummaryOnFullDiskTest(_Tmp):
                 self.assertEqual((len(notes), sw.load_state()["summary_date"]), (1, date))
 
 
+class BrainWaitingNoticeTest(_Tmp):
+    """P2-14: kutuda bekleyen beyin için "yeniden açıldı" bildirimi gitmez."""
+
+    def start(self, waiting, retry=False):
+        notes = []
+        calls = iter([None])
+        fakes = dict(_running=lambda n: next(calls, types.SimpleNamespace(name=n)), ensure_workspace=lambda cfg: None,
+                     spawn_session=lambda **k: "spawned", detect_display=lambda: "", _wait_ready=lambda *a, **k: True,
+                     _verify_brain_mcp=lambda *a: False, _session_waiting=lambda s: waiting, _scan_invalidate=lambda: None,
+                     brain_spec=lambda sid: None, _notify=lambda cfg, text, *a: notes.append(text) or True,
+                     inst_mod=mock.MagicMock(), guard_lock=mock.MagicMock())
+        with mock.patch.multiple(ws, **fakes):
+            self.assertTrue(ws.brain_start(ws.steward_config(), _mcp_retry=retry)["ok"])
+        return notes
+
+    def test_one_correct_notification(self):
+        notes = self.start("permission")
+        self.assertEqual(len(notes), 1, notes)
+        self.assertIn("yeniden açılmadı", notes[0])
+        self.assertIn("hâlâ bağlanmadı", self.start("", retry=True)[0])
+
+
 if __name__ == "__main__":
     unittest.main()
