@@ -11,10 +11,10 @@
 //!   POST 502.
 use crate::routes::RouteCtx;
 use bytes::Bytes;
-use cops_auth::authz::RequestView;
+use cops_auth::authz::{BoxFut, RequestView};
 use cops_ep_steward::store::settings;
 use cops_proxy::engine_route::{self, Route};
-use cops_proxy::gate::{BoxFut, RouteHook, RouteRequest, RouteResponse};
+use cops_proxy::gate::{RouteHook, RouteRequest, RouteResponse};
 use cops_proxy::routes::RouteTable;
 use cops_proxy::upstream_guard::Guard;
 use cops_state::{Json, StateDir, StateDocs};
@@ -107,7 +107,7 @@ pub(crate) fn register(table: &mut RouteTable, ctx: &RouteCtx) {
         let Some(set) = weak.upgrade() else { return };
         if let (Some(new), Ok(mut w)) = (rust_sids(&docs), set.write()) {
             *w = new;
-        }
+        };
     });
     let hook: Arc<dyn RouteHook> = Arc::new(EngineProxy { addr, secret, rust });
     table.first("GET", PATTERN, hook.clone());

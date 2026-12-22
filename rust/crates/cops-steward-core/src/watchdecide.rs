@@ -379,7 +379,7 @@ impl QuotaClosed {
                 gap_min
             )));
         }
-        self.closed.retain(|s| !reopened.contains(s) && !dropped.iter().any(|d| *d == s));
+        self.closed.retain(|s| !reopened.contains(s) && !dropped.contains(&s));
         if self.closed.is_empty() {
             self.closed_at = 0.0;
         }
