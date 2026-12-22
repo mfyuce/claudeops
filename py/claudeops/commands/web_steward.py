@@ -842,7 +842,11 @@ def _remote_views(world: sw.World, now: Optional[float] = None, rt: Optional[_Re
         else:
             fallback.append((v.host, v.name))
     left = deadline - time.monotonic()
-    texts = _remote_last_assistant(fallback, budget=left, failed=read_failed) if fallback and left > 0 else {}
+    text_failed: set = set()
+    texts = _remote_last_assistant(fallback, budget=left, failed=text_failed) if fallback and left > 0 else {}
+    # facts'i bu tick'te temiz dönen host ulaşılabilirdir: yavaş kalan TEK oturumun metni host'u düşürmesin (tek fallback varken
+    # `_remote_last_assistant` içindeki `good` kümesi boş kalıyordu; öteki oturumlara giden eylemler `host_down` alıyordu)
+    read_failed |= {h for h in text_failed if not enriched.get(h)}
     if rt is not None and read_failed:
         rt.failed |= read_failed       # yavaş/yanıtsız okuma da devre kesiciyi besler (eskiden yalnız eylem POST'u sayılırdı)
     for v in views:
@@ -1016,6 +1020,19 @@ def _remote_denied(name: str, actor: str, kind: str, sid: str, want: str, proj_h
     return {"ok": False, "error": err, "code": code, "host": host}
 
 
+def _manual_namesake(name: str, actor: str, kind: str, sid: str, world: sw.World) -> Optional[Dict[str, Any]]:
+    """L2: `_project_for_session` PROJE ADINI proje tanımlayıcısı sayıp manual süzgecinden muaf tutar. O adla çalışan yerel
+    oturum VARSA ve sahibin elle açtığıysa (kayıttaki ad değil) `_live_sessions` tam adla ONU döndürür: beyin/motor ona
+    yazmaz, devretmez, durdurmaz. None = adaş yok ya da değnekçinin kendi oturumu."""
+    if world.owned:      # kayıt tick içinde değişebilir (az önce başlatılan oturum): bayat `world` kendi oturumunu yabancı saymasın
+        world = dataclasses.replace(world, owned=_owned_of(sid))
+    if world.session_class(name, (inst_mod.get_instance(name) or {}).get("blueprint")) != "manual" or _running(name) is None:
+        return None
+    _log_remote_denied(sid, actor, kind, name, "", "manual_session_running", event="manual_hold", sessions=[name])
+    return {"ok": False, "code": "manual_session_running", "sessions": [name],
+            "error": f"{name!r}: the owner's own session is running under the project name; steward does not touch it"}
+
+
 def _target(name: str, actor: str, projects: Optional[Dict[str, sw.Project]] = None,
             kind: str = "", sid: str = "default", world: Optional[sw.World] = None,
             host: Any = None, rt: Optional[_RemoteTick] = None) -> Optional[Dict[str, Any]]:
@@ -1056,6 +1073,8 @@ def _target(name: str, actor: str, projects: Optional[Dict[str, sw.Project]] = N
         return remote()
     if sw.valid_name(name):
         if _project_for_session(name, projects, world) is not None:
+            if actor in ("brain", "engine") and not (want or proj_host):
+                return _manual_namesake(name, actor, kind, sid, world)
             return remote()
     sw.log_event("target_denied", paths=sid, actor=actor or "human", kind=kind, name=name)
     return {"ok": False, "error": "target denied: not the brain session or a registered steward project"}
@@ -1077,6 +1096,7 @@ def notify_phone(text: str, click: str = "", title: str = "claudeops degnekci", 
             return False
     if not topic:
         return False
+    text = rv.redact_secrets(text)      # metin üçüncü tarafa gider: API anahtarı/token/DSN parolası kalıpları maskelenir (S1)
 
     def _post() -> None:
         try:
@@ -1400,7 +1420,10 @@ def _context_from_tail(tail: str) -> Tuple[Optional[str], Optional[int]]:
         m = o.get("message") or {}
         u = m.get("usage") if m.get("role") == "assistant" else None
         if u:
-            return "usage", int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+            total = int(u.get("input_tokens", 0)) + int(u.get("cache_read_input_tokens", 0)) + int(u.get("cache_creation_input_tokens", 0))
+            if total <= 0 or m.get("model") == "<synthetic>":
+                continue      # hata/iptal satırı (token'lar 0): gerçek ölçüm bir önceki turda (`session_usage` ile aynı kural)
+            return "usage", total
     return None, None
 
 
@@ -2646,7 +2669,7 @@ def _wake_record(cfg: sw.Config, paths: Any, sname: str, reason: str, answer: An
                 (state.get("auto_wake") or {}).pop(sname, None)
                 (state.get("brain_wake") or {}).pop(sname, None)
             sw.save_state(state, paths)
-    except sw.LockTimeout:
+    except Exception:      # mesaj gitti: sayaç yazılamadı diye çağıran işi başarısız sayıp yeniden göndermesin
         pass
 
 
@@ -2682,7 +2705,7 @@ STOP_GONE_SECONDS = 15.0
 def _stop_exact_and_wait(session: str, target: str, lang: str, sid: str,
                          sleep: Callable[[float], None] = time.sleep) -> Optional[Dict[str, Any]]:
     """TAM oturum adını durdur ve çıkmasını bekle; None = durdu, aksi halde hata sözlüğü (direktif GÖNDERİLMEZ)."""
-    res = _act("stop", session, lang=lang)
+    res = _act("stop", session, lang=lang, exact=True)      # tarama önbelleği bayatsa ad benzeri (unique_base) oturum durdurulmasın
     if not res.get("ok"):
         return res
     waited = 0.0
@@ -2694,6 +2717,53 @@ def _stop_exact_and_wait(session: str, target: str, lang: str, sid: str,
             return {"ok": False, "error": f"{session}: durduruldu ama süreç çıkmadı; fresh açılmadı", "code": "stop_not_gone"}
         sleep(0.5)
         waited += 0.5
+
+
+def _hold_directive(project: str, text: str, sid: str) -> bool:
+    """`ho_on_open`: açılan ESKİ konuşma önce devrediliyor, direktif ona yazılmaz. Metin `state.held_directives[proje]`e konur,
+    devirden sonraki ilk gönderim (`respawn` ya da sonraki açılış) onu da taşır. Aynı metin ikinci kez eklenmez.
+    Dönen: kayıt yazıldı mı."""
+    try:
+        with sw.steward_lock(sid):
+            state = sw.load_state(sid)
+            held = state.setdefault("held_directives", {}).setdefault(project, [])
+            if not any(h.get("text") == text for h in held):
+                held.append({"text": text, "at": time.time()})
+                sw.save_state(state, sid)
+        sw.log_event("directive_held", paths=sid, name=project, chars=len(text))
+        return True
+    except Exception as e:
+        diag_log("steward_hold_directive_failed", sid=sid, project=project, error=repr(e))
+        return False
+
+
+def _held_directives(project: str, session: str, sid: str) -> List[str]:
+    """Bekletilen direktifler; oturum hâlâ devir yazıyorsa (`ho_pending`) boş: metin devirden sonraki TAZE oturuma gider."""
+    try:
+        state = sw.load_state(sid)
+        if session in (state.get("ho_pending") or {}):
+            return []
+        texts = [str(h.get("text") or "") for h in ((state.get("held_directives") or {}).get(project) or [])]
+        return [t for t in texts if not _already_sent(lambda t=t: _drop_held_directive(project, t, sid), sid, "held_directive",
+                                                      f"{project}:{_wake_sha(t)}")]
+    except Exception:
+        return []
+
+
+def _drop_held_directive(project: str, text: str, sid: str) -> None:
+    with sw.steward_lock(sid):
+        state = sw.load_state(sid)
+        held = state.get("held_directives") or {}
+        left = [h for h in held.get(project) or [] if h.get("text") != text]
+        if left:
+            held[project] = left
+        else:
+            held.pop(project, None)
+        if held:
+            state["held_directives"] = held
+        else:
+            state.pop("held_directives", None)
+        sw.save_state(state, sid)
 
 
 def _give_directive(project: sw.Project, text: str, **kw: Any) -> Dict[str, Any]:
@@ -2776,10 +2846,15 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
                 return {"ok": False, "error": "not running"}
             model, effort = _main_model_effort(project, cfg, target, "", req_model, req_effort)
             res = _ensure_running(target, model=model, effort=effort, lang=lang, sid=cfg.sid,
-                                  fresh=_consume_fresh_start(project.name, cfg.sid) or force_fresh)     # `iş yok` kapanışından sonraki açılış: --new (devir notu CLAUDE.md'de)
+                                  fresh=_fresh_start_wanted(project.name, cfg.sid) or force_fresh)     # `iş yok` kapanışından sonraki açılış: --new (devir notu CLAUDE.md'de)
             if not res.get("ok"):
                 return res
+            if res.get("started"):      # bayrak yalnız GERÇEK başlatmada tüketilir: başarısız denemeden sonraki de `--new` ister
+                _consume_fresh_start(project.name, cfg.sid)
             if res.get("ho_on_open"):    # açılışta devir gitti: direktif/cevap devirden sonraki TAZE oturuma (respawn) gider
+                if text and not _hold_directive(project.name, text, cfg.sid):
+                    return {"ok": False, "name": target, "code": "directive_not_saved", "started": True,
+                            "error": "session opened for a handover first and the directive could not be saved; send it again"}
                 return {"ok": True, "name": target, "skipped": "ho_on_open", "started": True}
             started_here = bool(res.get("started"))
             live = _live_sessions(target, cfg.sid)
@@ -2798,7 +2873,9 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
         except Exception:
             compact = False
     shown = project if compact else _fresh_note_project({project.name: project, **sw.load_projects(paths)}, project, lang)
-    message = sw.build_directive(shown, lang=lang, extra=text, answer=answer, more=more, compact=compact,
+    held = _held_directives(project.name, sname, cfg.sid)
+    extra = "\n\n".join([t for t in [text] if t] + [t for t in held if t != text])
+    message = sw.build_directive(shown, lang=lang, extra=extra, answer=answer, more=more, compact=compact,
                                 paths=paths)
     if not started_here and _wake_gate(cfg, paths, sname, reason, answer, message, actor):
         return {"ok": True, "name": sname, "skipped": "wake_repeat"}
@@ -2830,12 +2907,15 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
         unrecorded = not _mark_after_send(lambda: sw.mark_delivered(answer.id, paths), cfg.sid, "answer", answer.id)
         for m in more or []:
             unrecorded |= not _mark_after_send(lambda m=m: sw.mark_delivered(m.id, paths), cfg.sid, "answer", m.id)
-    if project.name in sw.load_projects(paths):
-        try:
+    for t in held:
+        _mark_after_send(lambda t=t: _drop_held_directive(project.name, t, cfg.sid), cfg.sid, "held_directive",
+                         f"{project.name}:{_wake_sha(t)}")
+    try:
+        if project.name in sw.load_projects(paths):
             sw.upsert_project(project.name, paths=paths, last_visit=time.time(),
                               last_directive=(text or f"[{project.phase} şablonu]")[:400], visits=project.visits + 1)
-        except (ValueError, sw.LockTimeout) as e:   # OwnedElsewhere: ad elle iki kimliğe yazılmış (çakışma) / kilit zaman aşımı; mesaj gitti, kayıt yazılmaz
-            sw.log_event("directive_unrecorded", paths=paths, name=project.name, error=str(e))
+    except Exception as e:   # OwnedElsewhere (ad iki kimlikte) / kilit zaman aşımı / disk dolu (OSError): mesaj gitti, kayıt yazılmaz
+        sw.log_event("directive_unrecorded", paths=paths, name=project.name, error=str(e))
     try:
         with sw.steward_lock(paths):
             state = sw.load_state(paths)
@@ -2843,7 +2923,7 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
             if born and not compact:
                 state.setdefault("preamble_sent", {})[pkey] = born
             sw.save_state(state, paths)
-    except sw.LockTimeout as e:
+    except Exception as e:
         sw.log_event("directive_unrecorded", paths=paths, name=project.name, error=str(e))
     _wake_record(cfg, paths, sname, reason, answer, message, actor)
     sw.log_event("directive", paths=paths, name=project.name, reason=reason, chars=len(message), **_directive_trace(message, True),
@@ -2861,14 +2941,14 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
     return out
 
 
-# Mesajı GİDEN ama `delivered` işareti kilit zaman aşımıyla yazılamayan öğeler (süreç içi): {(kimlik, tür, id)}. Sonraki tick
+# Mesajı GİDEN ama `delivered` işareti (kilit zaman aşımı, disk dolu) yazılamayan öğeler (süreç içi): {(kimlik, tür, id)}. Sonraki tick
 # aynı cevabı/işi YENİDEN GÖNDERMEZ, yalnız işareti yeniden yazmayı dener. Süreç yeniden başlarsa küme kaybolur (nadir iki
 # olayın çakışması: kilit zaman aşımı + restart); o durumda tek bir yinelenen iletim mümkündür.
 _SENT_UNMARKED: set = set()
 
 
 def _mark_after_send(mark, sid: str, what: str, ident: Any, attempts: int = 2) -> bool:
-    """Mesaj GİTTİKTEN sonra `delivered` işaretini yaz; `LockTimeout`ta yeniden dene. Yine olmazsa `delivery_unrecorded`
+    """Mesaj GİTTİKTEN sonra `delivered` işaretini yaz; hatada (kilit zaman aşımı, disk dolu...) yeniden dene. Yine olmazsa `delivery_unrecorded`
     loglanır, öğe `_SENT_UNMARKED`a girer (yinelenen iletim olmasın) ve istisna YUKARI ÇIKMAZ: mesaj gitti, çağıran işi
     başarısız saymasın. Dönen: işaret yazıldı mı."""
     key = (sid, what, str(ident))
@@ -2878,8 +2958,8 @@ def _mark_after_send(mark, sid: str, what: str, ident: Any, attempts: int = 2) -
             mark()
             _SENT_UNMARKED.discard(key)
             return True
-        except sw.LockTimeout as e:
-            last = str(e)
+        except Exception as e:
+            last = str(e) or type(e).__name__
     _SENT_UNMARKED.add(key)
     sw.log_event("delivery_unrecorded", paths=sid, what=what, id=ident, error=last)
     return False
@@ -3865,7 +3945,7 @@ def _respawn_local(name: str, cfg: sw.Config, projects: Dict[str, sw.Project],
                    world: Optional[sw.World], note: str) -> Dict[str, Any]:
     """Yerel `respawn`: durdur, taze aç, devir yönergesini ver. `stop_failed` = ESKİ oturum hâlâ çalışıyor."""
     if _running(name) is not None:
-        res = _act("stop", name, lang=cfg.lang)
+        res = _act("stop", name, lang=cfg.lang, exact=True)
         if not res.get("ok"):
             return dict(res, stop_failed=True)
     if name == cfg.brain_name:
@@ -3965,10 +4045,9 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
             q = next((x for x in sw.load_questions(paths) if x.id == action.payload["question_id"]), None)
         return _give_directive(p, "", answer=q, reason=action.reason, cfg=cfg, host=host, rt=rt, actor="engine")
     if k == "stop":
-        # keepwarm/iş-yok zinciri (`pause` yükü): ad az önce devri biten TAM oturum adıdır; ad benzerliği olan başka oturuma
-        # (unique_base çözümü) ya da `ambiguous` hatasına düşmesin (review cops 2 Kas)
-        res = (_act("stop", name, lang=cfg.lang, exact=True) if isinstance(action.payload.get("pause"), dict)
-               else _act("stop", name, lang=cfg.lang))
+        # ad görünümden gelen TAM oturum adıdır: ad benzerliği olan başka oturuma (unique_base çözümü) ya da `ambiguous`
+        # hatasına düşmesin (review cops 2 Kas)
+        res = _act("stop", name, lang=cfg.lang, exact=True)
         pz = action.payload.get("pause")
         if isinstance(pz, dict) and pz.get("project") and isinstance(res, dict) and res.get("ok"):
             # keepwarm zinciri: devir BİTTİ ve oturum kapandı; şimdi paused + gerekçe (notlara eklenir, ntfy YOK)
@@ -4096,7 +4175,7 @@ def _apply(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Project],
     if k == "close_negative_answer":      # olumsuz/bekle cevabı: proje açılmaz, cevap teslim edildi sayılır (21 Kas)
         held = str(action.payload.get("held") or "")
         if held:      # uzun yönerge sessizce kapanmaz: önce beyin maddesi (yazılamazsa cevap iletilmemiş kalır, yeniden denenir)
-            sw.add_question(action.name, held, source="motor", routine=True, paths=paths)
+            sw.add_question(action.name, held, source=sw.HELD_ANSWER_SOURCE, routine=True, paths=paths)
         sw.mark_delivered(str(action.payload.get("question_id") or ""), paths)
         sw.log_event("negative_answer_closed", paths=paths, id=action.payload.get("question_id"), project=action.name,
                      **({"to_brain": True} if held else {}))
@@ -4377,7 +4456,7 @@ def _deliver_lesson(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Pr
     p = projects.get(str(action.payload.get("project") or ""))
     if p is None or not hashes or not lines:
         return {"ok": False, "error": "not a steward project"}
-    mark = lambda: sl.mark_sent(hashes, paths)   # noqa: E731
+    mark = lambda: sl.mark_sent(hashes, paths, lines)   # noqa: E731
     ident = ",".join(hashes)
     if _already_sent(mark, cfg.sid, "lesson", ident):
         return {"ok": True, "skipped": "already sent"}
@@ -4393,7 +4472,7 @@ def _deliver_lesson(action: sw.Action, cfg: sw.Config, projects: Dict[str, sw.Pr
     if len(keep) != len(hashes):
         hashes, lines = [h for h, _ in keep], [ln for _, ln in keep]
         ident = ",".join(hashes)
-        mark = lambda: sl.mark_sent(hashes, paths)   # noqa: E731
+        mark = lambda: sl.mark_sent(hashes, paths, lines)   # noqa: E731
     res = _give_directive(p, sl.build_lesson_message(lines, cfg.lang, ids=hashes), start_if_stopped=False, reason="lesson",
                           session_name=action.name, cfg=cfg, host=host or None, rt=rt, actor="engine")
     if res.get("ok"):
@@ -4663,8 +4742,16 @@ def _no_work_directive_reopen(p: sw.Project, sid: str) -> bool:
         return False
 
 
+def _fresh_start_wanted(project: str, sid: str) -> bool:
+    """`no_work_reopen` bayrağı duruyor mu (okur, silmez)."""
+    try:
+        return project in (sw.load_state(sw.paths_for(sid)).get("fresh_start") or {})
+    except Exception:
+        return False
+
+
 def _consume_fresh_start(project: str, sid: str) -> bool:
-    """`no_work_reopen` bayrağı: bir SONRAKİ yerel başlatma `--new` olsun (bir kez tüketilir)."""
+    """`no_work_reopen` bayrağı: bir SONRAKİ yerel başlatma `--new` olsun (başlatma başarılı olunca bir kez tüketilir)."""
     paths = sw.paths_for(sid)
     try:
         with sw.steward_lock(paths):
@@ -6024,12 +6111,12 @@ _DISK_WATCH: Dict[str, Any] = {"day": "", "notified": False}
 
 
 def disk_top_dirs(n: int = 3, timeout: float = 90.0) -> List[Tuple[int, str]]:
-    """Bilinen büyüme adaylarının (`/tmp/claude-1000`, `~/.claude`, `~/work`, `~/Downloads`, `~/backups`, `~/Android`) en büyük
+    """Bilinen büyüme adaylarının (`/tmp/claude-<uid>`, `~/.claude`, `~/work`, `~/Downloads`, `~/backups`, `~/Android`) en büyük
     n alt dizini (bayt, yol); yalnız ölçüm. Zaman aşımı/hata = o aday atlanır."""
     import subprocess
     home = os.path.expanduser("~")
     out: List[Tuple[int, str]] = []
-    for root in ("/tmp/claude-1000", f"{home}/.claude", f"{home}/work", f"{home}/Downloads", f"{home}/backups", f"{home}/Android"):
+    for root in (f"/tmp/claude-{os.getuid()}", f"{home}/.claude", f"{home}/work", f"{home}/Downloads", f"{home}/backups", f"{home}/Android"):
         try:
             r = subprocess.run(["du", "-xk", "--max-depth=1", root], capture_output=True, text=True, timeout=timeout)
         except (OSError, subprocess.SubprocessError):
@@ -6739,7 +6826,11 @@ def http_project_upsert(data: Dict[str, Any], sid: str = "default") -> Dict[str,
         why = ""
         if fields["phase"] == "paused":
             reason = str(data.get("reason") or "").strip()
-            ok, why = sw.brain_pause_verdict(sw.load_card(name), bool(_live_sessions(name, sid)), reason)
+            # uzak projede oturum yerelde görünmez; host'un durumu bilinmiyorsa (None) çalışıyor sayılır (bilinmeyen = reddet)
+            live = _project_running_anywhere(name, (old_host,)) if old_host else bool(_live_sessions(name, sid))
+            ok, why = sw.brain_pause_verdict(sw.load_card(name), live is not False, reason)
+            if live is None and why:
+                why = f"state of host {old_host!r} is unknown: cannot tell whether a session is running"
             if ok:
                 sw.log_event("brain_pause", paths=sid, actor="brain", name=name, reason=reason[:300])
                 try:
@@ -7977,8 +8068,7 @@ def _todo_record_directive(p: Optional[sw.Project], name: str, text: str, did: s
             return "skipped:no_local_project"
         if actor == "brain" and (not sw.answer_has_action(text) or _directive_is_nudge(text)):
             return "skipped:nudge"
-        flat = " ".join(text.split())
-        summary = flat if len(flat) <= 400 else flat[:397] + "..."
+        summary = " ".join(text.split())      # tam metin: kesik satırda işin kalanı yalnız kayıtlarda kalıyordu (29 Kas)
         date = time.strftime('%Y-%m-%d')
         if p.host:
             res = _remote_edit_doc(p.host, p.name, "TODO.md", lambda t: sw.todo_insert_directive(t, did, summary, date), sid)

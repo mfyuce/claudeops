@@ -124,7 +124,7 @@ class _Brain(_Tmp):
             p.start()
             self.addCleanup(p.stop)
 
-        def stop(name, lang="tr"):
+        def stop(name, lang="tr", exact=False):
             self.calls.append(("stop", name))
             return {"ok": True}
 

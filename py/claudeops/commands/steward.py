@@ -547,10 +547,13 @@ def cmd_quota(args) -> int:
                 return 1
             patch["mode"] = args.value
         elif act in ("limit", "shutdown", "final", "poll", "budget"):
+            lo, hi = (1, 1440) if act == "poll" else (0, 100)      # panel (`_QUOTA_NUM_KEYS`) ile aynı aralık
             try:
-                float(args.value)
-            except ValueError:
-                print("sayı ver (kullanılan %, poll için dakika)", file=sys.stderr)
+                ok = lo <= float(args.value) <= hi      # nan da elenir
+            except (TypeError, ValueError):
+                ok = False
+            if not ok:
+                print(f"{lo}..{hi} arası sayı ver (kullanılan %, poll için dakika)", file=sys.stderr)
                 return 1
             patch[{"limit": "manual_limit", "shutdown": "shutdown_limit", "final": "final_limit", "poll": "poll_minutes", "budget": "budget_pct"}[act]] = args.value
         else:
