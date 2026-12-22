@@ -1,6 +1,7 @@
 """rsstew incelemesi 22 Ara 2026, Parça 5 (küçük modüller) düzeltmelerinin testleri. Canlı tmux/CLI/ağ YOK.
 Çalıştırma: python3 -m unittest discover -s py/tests"""
 import os
+import subprocess
 import sys
 import time
 import unittest
@@ -170,6 +171,28 @@ class DoneWithOpenQuestionTest(unittest.TestCase):
             st = {"done_pending": {"p": "p"}}
             got, _, st = self._tick("x", st, [q], work=3, now=5200.0)
             self.assertEqual((got, st.get("done_pending") or {}), (phases, {}), answer)
+
+
+class WorktreeTodoTest(_Tmp):
+    """P5-07: bulgu worktree'nin belge bağı izlenerek ana checkout'a yazıldı; ilerletme satırı orada bulur."""
+
+    def test_line_in_the_main_checkout_is_found(self):
+        main, wt, other = (os.path.join(self.dir.name, n) for n in ("ana", "wt", "baska"))
+        git = lambda *a: subprocess.run(["git", "-C", main, "-c", "user.name=t", "-c", "user.email=t@t", *a], check=True, capture_output=True)   # noqa: E731
+        os.makedirs(main)
+        os.makedirs(other)
+        git("init", "-q")
+        git("commit", "-q", "--allow-empty", "-m", "x")
+        git("worktree", "add", "-q", wt)
+        for d in (main, other):
+            with open(os.path.join(d, "TODO.md"), "w", encoding="utf-8") as f:
+                f.write("- [ ] (review p:a:R-1) düzelt\n")
+        os.symlink(os.path.join(main, "TODO.md"), os.path.join(wt, "TODO.md"))
+        rec = {"p:a:R-1": {"project": "p", "state": "exported", "title": "t", "where": "a.py", "severity": "P2"}}
+        for path, want in ((os.path.join(main, "TODO.md"), "open"), (os.path.join(wt, "TODO.md"), "open"), (os.path.join(other, "TODO.md"), "missing")):
+            rec["p:a:R-1"]["exported_to"] = path
+            self.assertEqual([c["todo"] for c in sa.candidates([rec], lambda n: wt)], [want], path)
+        self.assertEqual(sa.todo_status(os.path.join(main, "TODO.md"), other, "p:a:R-1"), "missing")
 
 
 if __name__ == "__main__":

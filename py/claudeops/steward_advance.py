@@ -42,14 +42,26 @@ def body_sensitive(rec: Dict[str, Any]) -> bool:
     return bool(_SENSITIVE_RE.search(str(rec.get("body") or "")))
 
 
+def _in_main_checkout(real: str, root: str) -> bool:
+    """`root` bir git worktree'si ve `real` onun ANA checkout'unun kökündeki dosya mı (`web_review._export_write_path` ile aynı kural:
+    dışa aktarım worktree'nin belge bağını izleyip ana kopyaya yazar)."""
+    try:
+        with open(os.path.join(root, ".git"), encoding="utf-8") as f:
+            gitdir = f.read(4096).strip()
+    except (OSError, UnicodeDecodeError):
+        return False
+    return gitdir.startswith("gitdir: ") and os.path.realpath(gitdir[8:]).startswith(
+        os.path.join(os.path.dirname(real), ".git", "worktrees") + os.sep)
+
+
 def todo_status(path: str, cwd: str, fid: str) -> str:
     """Bulgunun `(review <fid>)` satırı: "open" (`- [ ]`), "done" (`- [x]`), "missing" (dosya/satır yok ya da dosya proje
-    klasörü DIŞINDA). Yol güvenliği: gerçek yol `cwd` altında olmalı, `TODO_MAX_BYTES` sınırı, okunamazsa "missing"."""
+    klasörü DIŞINDA). Yol güvenliği: gerçek yol `cwd` altında ya da worktree'nin ana checkout'unun kökünde olmalı, `TODO_MAX_BYTES` sınırı, okunamazsa "missing"."""
     if not path or not cwd:
         return "missing"
     try:
         real, root = os.path.realpath(path), os.path.realpath(cwd)
-        if not real.startswith(root + os.sep) or os.path.getsize(real) > TODO_MAX_BYTES:
+        if not (real.startswith(root + os.sep) or _in_main_checkout(real, root)) or os.path.getsize(real) > TODO_MAX_BYTES:
             return "missing"
         with open(real, encoding="utf-8", errors="replace") as f:
             text = f.read()
