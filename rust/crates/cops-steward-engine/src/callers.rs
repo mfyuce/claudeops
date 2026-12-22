@@ -65,11 +65,12 @@ impl CwdResolver {
     /// Gerçek durum dizininden anlık görüntü. `Err` = fleet okunamadı (Python `fleet_status` eylemi istisna verir, adım düşer).
     /// Sahiplik indeksi okunamazsa Python gibi `hosts = {}` (bkz. modül notu).
     pub fn snapshot(dir: &Path) -> Result<CwdResolver, String> {
-        let docs = StateDocs::new(StateDir::at(dir));
+        // yalnız okur: gölge tick de çağırır, canlı DB'ye içe aktarma yapmamalı (R1-11)
+        let docs = StateDocs::new(StateDir::at(dir)).into_read_only();
         let fleet = Roster::new(&docs)
             .fleet_status()
             .map_err(|e| format!("fleet_status: {e}"))?;
-        let reader = Reader::new(dir);
+        let reader = Reader::read_only(dir);
         let hosts: HashSet<String> = reader
             .ownership_index(&settings_or_default(&reader))
             .map(|i| {

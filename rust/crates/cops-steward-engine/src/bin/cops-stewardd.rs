@@ -510,7 +510,7 @@ fn parse_compare(mut it: impl Iterator<Item = String>) -> Result<CompareArgs, St
 }
 
 fn compare_main(args: CompareArgs) -> ExitCode {
-    let reader = Reader::new(&args.state_dir);
+    let reader = Reader::read_only(&args.state_dir);
     let db_path = args
         .db
         .clone()
@@ -594,7 +594,12 @@ fn main() -> ExitCode {
             return ExitCode::FAILURE;
         }
     };
-    let reader = Reader::new(&args.state_dir);
+    // yalnız `--own-engine` durum dizinine yazar (olay günlüğü, uygulama); gölge hiçbir belgeye dokunmaz
+    let reader = if args.own_engine {
+        Reader::new(&args.state_dir)
+    } else {
+        Reader::read_only(&args.state_dir)
+    };
     let db_path = args
         .db
         .clone()
