@@ -97,12 +97,33 @@ pub fn resources_from(
         }]);
     }
     let host = pick("host")?;
+    // Gövde ve sorgudaki `host` FARKLIYSA ikisi de kaynaktır (Python `authz.resources_from` ile aynı): POST işleyicileri `host`u
+    // yalnız gövdeden okur, kapı yalnız birini sınarsa `POST ?host=rem` gövdesiz-host ile rem/x sahipliğini onaylayıp YEREL x'e
+    // yazdırabilirdi (rsremote bulgusu, 22 Ara). Her ad görünen her host için ayrı yetkilendirilir.
+    let host_body = text(src.get("host"))?.unwrap_or("");
+    let host_qs = first("host");
+    let mut hosts: Vec<String> = vec![host.clone()];
+    if !host_qs.is_empty() && !host_body.is_empty() && host_qs != host_body {
+        hosts.push(host_qs.to_string());
+    } else if !host_qs.is_empty() && host_body.is_empty() && body.is_some() {
+        hosts.push(String::new()); // gövdede host yok: POST işleyicisi YEREL host'a yazar
+    }
     let mut out = Vec::new();
     if path == "/api/new-chat" {
         // handler gövdedeki `base`ten türetir, `name`i okumaz: kaynak `base`
-        session(&mut out, &host, text(src.get("base"))?.unwrap_or(""));
+        for h in &hosts {
+            session(&mut out, h, text(src.get("base"))?.unwrap_or(""));
+        }
+    } else if path == "/api/agents/start" && text(src.get("parent"))?.is_some_and(|p| !strip(p).is_empty()) {
+        // işleyici `name`i okumaz, ajanı `parent` ucli oturumunun cwd'sinde açar (rsproc bulgusu, 22 Ara)
+        for h in &hosts {
+            session(&mut out, h, text(src.get("parent"))?.unwrap_or(""));
+        }
     } else {
-        session(&mut out, &host, &pick("name")?);
+        let name = pick("name")?;
+        for h in &hosts {
+            session(&mut out, h, &name);
+        }
     }
     if path.starts_with("/v1/") {
         session(&mut out, "", text(src.get("model"))?.unwrap_or(""));
