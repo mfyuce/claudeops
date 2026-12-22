@@ -705,6 +705,70 @@ class RedactPrivateKeyTest(unittest.TestCase):
         mid = '{"text": "arada kalan kayit"}'
         self.check('{"t": "' + self.BEGIN + '"}\n' + mid + '\n{"t": "' + self.END + '"}\n', keep=[mid], body=[])
 
+    def test_every_line_in_its_own_jsonl_record(self):
+        """Ayrı kayıtlardaki gövde satırları (END'li, END'siz, uzun üst veriyle, kısa artık satırla): `\n{` sınırı maskeyi durdurmaz."""
+        tail = "Zx9kisaArtik=="
+        body = self.B + [tail]
+        pad = {"uuid": "0f0e0d0c-1111-2222-3333-444455556666", "note": "olagan metin " * 60}
+        for lines in ([self.BEGIN] + body + [self.END], [self.BEGIN] + body):
+            for wrap in (lambda x: {"line": x}, lambda x: {"type": "log", "line": x, "ts": "2026-12-22T10:00:01Z"},
+                         lambda x: {**pad, "line": x}, lambda x: {"o": json.dumps({"stdout": x + "\n"}), **pad}):
+                recs = [json.dumps(wrap(x)) for x in lines]
+                out = self.check("\n".join(recs) + '\n{"text": "sonraki kayit"}\n', keep=['{"text": "sonraki kayit"}\n'], body=body)
+                got = [json.loads(x) for x in out.splitlines()]            # her kayıt geçerli JSON, üst veri yerinde
+                self.assertEqual(len(got), len(recs) + 1)
+                for g, x in zip(got, lines):
+                    self.assertEqual({k: v for k, v in g.items() if k not in ("line", "o")},
+                                     {k: v for k, v in wrap(x).items() if k not in ("line", "o")})
+
+    def test_long_line_prefixes(self):
+        pre = "2026-12-22T10:00:0{}.123456Z sunucu-adi-uzun-01 cok-uzun-servis-adi[12345]: INFO kaynak=yapilandirma "
+        self.assertGreater(len(pre), 48)
+        for with_end in (True, False):
+            for p in (pre, "+" + pre, "- " + pre):
+                lines = [self.BEGIN] + self.B + ["Zx9kisaArtik=="] + ([self.END] if with_end else [])
+                text = "\n".join(p.format(i) + x for i, x in enumerate(lines)) + "\n" + p.format(9) + "islem bitti\n"
+                for t in (text, json.dumps({"c": text}), json.dumps({"c": json.dumps({"d": text})})):
+                    self.check(t, keep=["islem bitti"], body=self.B + ["Zx9kisaArtik=="])
+
+    def test_blank_lines_lists_and_br(self):
+        lines = [self.BEGIN] + self.B
+        for text in ("\n\n".join(lines), "\n".join("- " + x for x in lines), "\n".join(f"{i}. {x}" for i, x in enumerate(lines, 1)),
+                     "<br>".join(lines), "<br/>\n".join(lines), "\n".join("+" + x for x in lines),
+                     "\n".join("* `" + x + "`" for x in lines), json.dumps(lines), json.dumps(lines, indent=2)):
+            for t in (text, json.dumps({"c": text})):
+                self.check(t + "\nnormal metin", keep=["normal metin"])
+
+    def test_text_after_mention_or_truncated_key_is_kept(self):
+        rest = ("\nyol /home/kullanici/work/projects/tmp/claudeops/py/claudeops/periodic\nsha256 " + "0a1b2c3d" * 8 +
+                "\ntoolu_01AbCdEfGhIjKlMnOpQrStUv\nsourceToolAssistantUUID tamam\n") * 20
+        self.check("metin " + self.BEGIN + " geciyor" + rest, keep=[rest], body=[])
+        self.check(self.BEGIN + "\n" + "\n".join(self.B) + "\n\nnot: kesildi" + rest, keep=["not: kesildi" + rest])
+        far = "normal satir burada\n" * 5000
+        self.check(self.BEGIN + "\nx\n" + far + self.END, keep=[far], body=[])
+
+    def test_key_longer_than_near_window(self):
+        """Kayıt başına ~1 KB üst veri: 80 satırlık anahtar 32 KiB'yi aşar, pencere gövdeyle birlikte kayar."""
+        import base64
+        import random
+        rnd = random.Random(7)
+        body = [base64.b64encode(bytes(rnd.randrange(256) for _ in range(48))).decode() for _ in range(80)]
+        recs = [json.dumps({"m": "olagan " * 150, "line": x}) for x in [self.BEGIN] + body + [self.END]]
+        self.check("\n".join(recs), body=body)
+
+    def test_long_signatures_do_not_chain_the_window(self):
+        sig = "Ab3/" * 100
+        recs = "".join(json.dumps({"t": "olagan metin " * 300, "signature": sig}) + "\n" for _ in range(100))
+        out, _ = P.redact('{"t": "' + self.BEGIN + '"}\n' + recs)
+        self.assertGreater(out.count(sig), 85)
+
+    def test_large_input_is_linear(self):
+        import time
+        rec = json.dumps({"t": "olagan metin " * 100, "s": "Ab3/" * 100, "k": self.BEGIN + "\n" + "\n".join(self.B)}) + "\n"
+        t0 = time.process_time()
+        P.redact(rec * 2500 + "A" * 1_000_000 + self.BEGIN + "\\" * 1_000_000 + "aB1" * 300_000)
+        self.assertLess(time.process_time() - t0, 20)
+
     def test_many_mentions_stay_fast(self):
         import time
         t0 = time.time()
