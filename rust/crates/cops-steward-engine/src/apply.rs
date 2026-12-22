@@ -103,6 +103,8 @@ pub trait Effects {
     fn session_kind(&mut self, _action: &Action) -> Value {
         json!({"ok": false, "error": "unbound: session_kind"})
     }
+    /// `_persist_retry_step(sid)`: sahip cevabının kuyrukta bekleyen uzak yazımından vadesi gelmiş bir maddeyi dener.
+    fn persist_retry_step(&mut self) {}
     /// `_target(name, "engine", ...)` kapısı: `Some(sonuç)` = reddedildi.
     fn target_denied(&mut self, name: &str, kind: &str) -> Option<Value>;
 }

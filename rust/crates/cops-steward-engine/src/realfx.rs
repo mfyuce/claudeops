@@ -75,6 +75,35 @@ fn unbound(what: &str) -> Value {
 /// Test bildirim işlevi (metin -> gönderildi mi).
 pub type Notifier = Box<dyn FnMut(&str) -> bool>;
 
+/// Uzak host bağı yokken `_persist_retry_step`in kapısı: host hiç taze değil, yazım `remote_denied` olur ve kuyrukta kalır.
+struct NoRemote;
+
+impl crate::remotesess::RemoteIo for NoRemote {
+    fn rows(&mut self, _host: &str) -> Option<Vec<Map<String, Value>>> {
+        None
+    }
+    fn post_raw(&mut self, _h: &str, _p: &str, _b: &Value, _t: f64) -> (Value, u16) {
+        (json!({"ok": false, "error": "remote io unbound"}), 0)
+    }
+}
+
+/// `_notify(cfg, text)`: test bildirimi varsa o, yoksa ntfy.
+fn notify_via(
+    notifier: &mut Option<Notifier>,
+    dir: &Path,
+    sid: &str,
+    topic: &str,
+    text: &str,
+) -> bool {
+    if let Some(n) = notifier.as_mut() {
+        return n(text);
+    }
+    match ntfy::plan(dir, sid, topic, text, "") {
+        Some(p) => ntfy::send(&p),
+        None => false,
+    }
+}
+
 fn jv(v: &Value) -> Json {
     Json::parse(&v.to_string()).unwrap_or(Json::Null)
 }
@@ -414,13 +443,13 @@ impl Effects for RealEffects {
         self.w.log(event, f, now);
     }
     fn notify(&mut self, text: &str) -> bool {
-        if let Some(n) = self.notifier.as_mut() {
-            return n(text);
-        }
-        match ntfy::plan(&self.dir, &self.sid, &self.ntfy_topic, text, "") {
-            Some(p) => ntfy::send(&p),
-            None => false,
-        }
+        notify_via(
+            &mut self.notifier,
+            &self.dir,
+            &self.sid,
+            &self.ntfy_topic,
+            text,
+        )
     }
     fn answer_question(&mut self, id: &str, answer: &str, by: &str) -> Option<String> {
         let now = (self.clock)();
@@ -938,6 +967,65 @@ impl Effects for RealEffects {
                     ("project", Json::from(project)),
                     ("error", Json::from(e.as_str())),
                 ],
+                now,
+            );
+        }
+    }
+    fn persist_retry_step(&mut self) {
+        use crate::persist::{persist_retry_step, GitCli, PersistCtx, PersistPorts};
+        let now = (self.clock)();
+        let Some(g) = self.gate.as_ref() else {
+            return;
+        };
+        let state = self.w.reader().state(&self.sid).unwrap_or_default();
+        if !state
+            .get("persist_retry")
+            .is_some_and(cops_steward_core::pyc::truthy)
+        {
+            return;
+        }
+        let owned = state
+            .get("owned")
+            .and_then(Value::as_object)
+            .cloned()
+            .unwrap_or_default();
+        let env = crate::tododoc::DocEnv {
+            world: &g.world,
+            remote_actions: g.cfg.remote_actions,
+            known_hosts: &g.known_hosts,
+            owned: &owned,
+        };
+        let index_host = |p: &str| g.world.host_of(p).to_string();
+        let ctx = PersistCtx {
+            store: &self.w,
+            cfg: &g.cfg,
+            env: &env,
+            cwd_of: &*self.cwd_of,
+            index_host: &index_host,
+            now,
+        };
+        let mut none = NoRemote;
+        let io: &mut dyn crate::remotesess::RemoteIo = match self.remote.as_mut() {
+            Some(r) => r.as_mut(),
+            None => &mut none,
+        };
+        let (notifier, dir, sid, topic) =
+            (&mut self.notifier, &self.dir, &self.sid, &self.ntfy_topic);
+        let mut notify = |t: &str| notify_via(notifier, dir, sid, topic, t);
+        let mut diag = |ev: &str, v: Value| eprintln!("cops-stewardd: {ev}: {v}");
+        let res = persist_retry_step(
+            &ctx,
+            &mut PersistPorts {
+                io,
+                git: &mut GitCli,
+                notify: &mut notify,
+                diag: &mut diag,
+            },
+        );
+        if let Err(e) = res {
+            self.w.log(
+                "persist_retry_failed",
+                vec![("error", Json::from(e.as_str()))],
                 now,
             );
         }

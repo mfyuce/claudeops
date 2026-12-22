@@ -1,7 +1,7 @@
 //! C8d dilim 12: Python `_tick_once_inner`in ÖN adımlarından, durumu YAZANLAR: `_maintain_owned` (tohumsuz yol), `_sync_tbd_questions`,
 //! `_check_outcomes`. Gölge tick'te çalışmaz; yalnız kilidi tutan + `--apply` açık kimlikte [`crate::tickloop::live_tick`] kancası olarak
-//! (`shadow::shadow_tick_prep`) görünümler kurulunca, planlamadan ÖNCE koşar (Python sırası). `_replay_journal` YOK: `engine::precheck`
-//! açık `act_journal` varken Rust'ın tick almasını zaten reddeder (Python bitirir). `_maintain_manual_hold` ARTIK burada (1b); `_maintain_manual_adopt` (boşta doğrulaması `Sources::idle_confirmed`) ve
+//! (`shadow::shadow_tick_prep`) görünümler kurulunca, planlamadan ÖNCE koşar (Python sırası). `_replay_journal`
+//! (`tickside::replay_journal`) bu adımlardan hemen sonra `tickloop`ta koşar (uygulayıcı ister). `_maintain_manual_hold` ARTIK burada (1b); `_maintain_manual_adopt` (boşta doğrulaması `Sources::idle_confirmed`) ve
 //! `owned_seed.request` tohumlaması da burada.
 use crate::shadow::PreCtx;
 use crate::storewrite::{Hex, StoreWriter};
