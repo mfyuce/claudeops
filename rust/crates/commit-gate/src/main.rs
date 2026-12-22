@@ -79,7 +79,11 @@ fn funcname_overrides(repo: Option<&Path>, files: &[FileStat]) -> Result<Vec<Str
             .chunks(3)
             .filter_map(|c| c.get(2))
         {
-            if !matches!(*v, "" | "unspecified" | "set" | "unset") && !names.iter().any(|n| n == v)
+            // sürücü adı `git -c diff.<ad>.xfuncname=` anahtarına gömülür: `.gitattributes` değeri `x.textconv=...` ise `-c`
+            // yapılandırma enjeksiyonu (dış komut çalıştırma) olurdu; yalnız güvenli ad karakterleri geçer
+            if !matches!(*v, "" | "unspecified" | "set" | "unset")
+                && safe_driver_name(v)
+                && !names.iter().any(|n| n == v)
             {
                 names.push(v.to_string());
             }
@@ -89,6 +93,10 @@ fn funcname_overrides(repo: Option<&Path>, files: &[FileStat]) -> Result<Vec<Str
         .into_iter()
         .map(|n| format!("diff.{n}.xfuncname={DEFAULT_FUNCNAME}"))
         .collect())
+}
+
+fn safe_driver_name(n: &str) -> bool {
+    !n.is_empty() && n.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'_' || b == b'-')
 }
 
 fn staged_verdict(msg: &str, tbd: Option<&str>) -> Result<Verdict, String> {
@@ -273,6 +281,21 @@ fn main() -> ExitCode {
         Err(e) => {
             eprintln!("commit-gate: {e}");
             ExitCode::from(2) // denetlenemedi: kanca yine durdurur (fail closed)
+        }
+    }
+}
+
+#[cfg(test)]
+mod driver_name_tests {
+    use super::safe_driver_name;
+
+    #[test]
+    fn only_plain_driver_names_pass() {
+        for ok in ["python", "my-driver", "a_b1"] {
+            assert!(safe_driver_name(ok), "{ok}");
+        }
+        for bad in ["", "x.textconv=touch", "x y", "a;b", "a=b", "x\n", "../x"] {
+            assert!(!safe_driver_name(bad), "{bad:?}");
         }
     }
 }
