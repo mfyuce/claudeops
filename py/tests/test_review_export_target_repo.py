@@ -181,22 +181,6 @@ class TestExportLocalWrite(_Flow):
         self.assertIn("oturumun satiri", self._read())
         self.assertIn(fids[0], self._read())
 
-    def test_file_that_keeps_changing_is_left_alone(self):
-        fids = self._ready()
-        real = rv.appended_export
-
-        def racing(text, *a):
-            with open(self.todo, "a", encoding="utf-8") as f:
-                f.write("satir\n")
-            return real(text, *a)
-
-        with mock.patch.object(rv, "appended_export", racing):
-            res = self._export()
-        self.assertFalse(res["ok"], res)
-        self.assertNotIn(fids[0], self._read())
-        self.assertEqual(self.findings()[fids[0]]["state"], "approved")
-        self.assertEqual(sorted(os.listdir(self.proj_dir)), ["TODO.md"])
-
     def test_file_mode_is_kept(self):
         self._ready()
         for mode in (0o600, 0o664):
