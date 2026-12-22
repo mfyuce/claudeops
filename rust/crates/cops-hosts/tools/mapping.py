@@ -874,7 +874,8 @@ CASES["test_grpc_empty_token.py"] = [
 ]
 CASES["test_review2212_fixes.py"] = [
     t_ok("DedupKeyTests.test_key_differs_per_principal_when_signing", f"{FX}dedup_key_includes_identity"),
-    t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed"),
+    t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed "
+              "test_current_window_tail_is_killed test_someone_elses_bash_c_is_not_killed"),
           "süreç kapatma (yerel)", T4),
     t_oos(cls("CopyModeQuoteTests", "test_target_with_semicolon_is_quoted"), "yerel tmux", T2),
     t_oos(cls("TermInputLimitTests", "test_oversized_text_refused_before_any_tmux_call"), "yerel terminal girdisi", T2),

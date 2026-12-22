@@ -68,6 +68,13 @@ def ancestor_pids() -> set:
     return pids
 
 
+def runs_inside(session, protected: set) -> bool:
+    """Bu komut `session`ın içinden mi çalışıyor (`protected` = `ancestor_pids()`). Katlanmış oturumda araçlar arka plan
+    sürecinin (`bg_pid`) altında koşar, ön yüz pid'i ata zincirinde görünmez: ikisine de bakılır."""
+    bg = getattr(session, "bg_pid", None)
+    return session.pid in protected or (bg is not None and bg in protected)
+
+
 def default_handover_effort(provider: CliProvider) -> str:
     """Faz 2'nin (`py/cops rc --new` — fresh bir session açan, hâlâ tek gerçek
     spawn noktası) respawn ettiği session için effort varsayımı.
@@ -421,12 +428,12 @@ def handover_faz1(
     # Self-koruma (isim-bazlı değil, process-bazlı): içinden çalıştığımız claude
     # session'ı (atamız) hedeflerdeyse atla — isimle bile hedeflense.
     protected = ancestor_pids()
-    self_hits = [s for s in targets if s.pid in protected]
+    self_hits = [s for s in targets if runs_inside(s, protected)]
     if self_hits:
         for s in self_hits:
             print(f"  ⊘ self: {s.name} (pid={s.pid}) — bu komut onun içinden çalışıyor, atlandı")
             summary.results.append(Faz1Result(s.name, "skipped-self", "komutun atası"))
-        targets = [s for s in targets if s.pid not in protected]
+        targets = [s for s in targets if not runs_inside(s, protected)]
 
     # Konuşma sürmeyen provider'lar (ör. düz shell) Faz1'e katılmaz — isimle bile
     # hedeflense: burada "wrap-up" edilecek bir konuşma yok, sadece kullanıcının

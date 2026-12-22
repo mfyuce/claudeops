@@ -121,7 +121,7 @@ class TestExact(unittest.TestCase):
                   mock.patch.object(web.inst_mod, "get_instance", lambda name: None),
                   mock.patch.object(web, "guard_lock", lambda timeout=None: contextlib.nullcontext()),
                   mock.patch.object(web, "kill_session_and_parent",
-                                    lambda pid, grace=0, name="": self.killed.append(name) or {"ok": True}),
+                                    lambda pid, grace=0, name="", create_time=None: self.killed.append(name) or {"ok": True}),
                   mock.patch.object(web, "is_tmux_backed", lambda pid: True),
                   mock.patch.object(web, "tmux_has_session", lambda name: True),
                   mock.patch.object(web, "tmux_send_keys", lambda name, text, settle_delay=0, guard=True: self.sent.append(name) or True),
