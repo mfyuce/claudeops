@@ -175,6 +175,8 @@ def _parse_internal(s: str):
     a = _parse_listen(s)
     if a[0].version == 6:
         raise ValueError(f"{_rdbg(s)}: iç adres IPv6 olamaz (Python web yalnız IPv4 dinler: ThreadingHTTPServer AF_INET)")
+    if not a[0].is_loopback:      # 0.0.0.0/LAN adresi: Python web tüm arayüzlerde dinler, ön kapı atlanırdı (M8-7)
+        raise ValueError(f"{_rdbg(s)}: iç adres loopback olmalı (127.0.0.0/8); aksi halde ön kapı atlanır")
     return a
 
 
