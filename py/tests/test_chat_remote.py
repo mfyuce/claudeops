@@ -46,6 +46,11 @@ class FakeRemote:
 
 
 class RemotePullTest(unittest.TestCase):
+    def _tmp(self):
+        d = tempfile.TemporaryDirectory()
+        self.addCleanup(d.cleanup)
+        return d.name
+
     def test_commands_start_with_space_so_first_char_loss_is_harmless(self):
         for c in (R.pack_command("yuhem", "20261107", outdir="/live"), R.cleanup_command("yuhem", "20261107", "/live")):
             self.assertTrue(c.startswith(" "))
@@ -74,6 +79,18 @@ class RemotePullTest(unittest.TestCase):
         self.assertFalse(r["ok"])
         self.assertTrue(r.get("skipped"))
         self.assertEqual(fr.sent, [])                          # hiçbir şey gönderilmedi
+
+    def test_error_path_cleans_the_original_root_even_if_cwd_moved(self):
+        fr = FakeRemote(lose_first=True)
+
+        def moved(root, name, dest):
+            fr.cwd = "/elsewhere"                              # paylaşımlı shell başka dizine geçti
+            raise OSError("indirme koptu")
+
+        fr.download = moved
+        r = R.pull(fr, "yuhem", "20261107", os.path.join(self._tmp(), "a.tgz"), sleep=lambda s: None)
+        self.assertFalse(r["ok"])
+        self.assertEqual(fr.files, {})
 
     def test_cleanup_touches_only_own_files(self):
         fr = FakeRemote()

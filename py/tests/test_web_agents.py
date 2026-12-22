@@ -356,6 +356,56 @@ class LifecycleTests(WaBase):
         self.assertEqual(ag.get_child("p_aj1")["reason"], "cost_cap")
         self.assertIn(("stop", "p_aj1"), self.ops.calls)
 
+    def test_reap_does_not_mark_a_child_whose_cost_cap_stop_failed(self):
+        self.start()
+        self.ops.stop = lambda name: {"ok": False, "error": "kill failed"}
+        with mock.patch.object(wa, "_cost_usd", lambda n: 2.5):
+            self.assertEqual(wa.reap(self.ops), [])
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+
+    def test_child_gone_with_no_exact_match_is_marked(self):
+        self.start()
+
+        def gone(name):
+            self.ops.live.pop(name, None)
+            return {"ok": False, "error": "no_exact_match"}
+
+        self.ops.stop = gone
+        self.assertEqual(wa.parent_closed("p", self.ops), ["p_aj1"])
+
+    def test_no_exact_match_for_a_still_listed_child_is_a_failure(self):
+        self.start()
+        self.ops.stop = lambda name: {"ok": False, "error": "no_exact_match"}
+        self.assertEqual(wa.parent_closed("p", self.ops), [])
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+
+    def test_undelivered_task_with_failed_stop_stays_running(self):
+        self.ops.send_result = {"ok": False, "error": "question_open"}
+        self.ops.stop = lambda name: {"ok": False, "error": "kill failed"}
+        self.assertEqual(self.start()[1], 502)
+        self.assertEqual(ag.get_child("p_aj1")["status"], "running")
+
+    def test_reap_tick_runs_when_disabled_only_while_children_live(self):
+        with mock.patch.object(wa, "reap") as reap:
+            with mock.patch.object(ag, "enabled", lambda: False):
+                wa._reap_tick(self.ops)
+                reap.assert_not_called()
+                with mock.patch.object(ag, "enabled", lambda: True):
+                    self.start()
+                wa._reap_tick(self.ops)
+                reap.assert_called_once_with(self.ops)
+
+    def test_parent_started_with_ask_edit_passes_it_to_edit_child(self):
+        self.ops.live["p"].permission_mode = "allow-edit"
+        argv = ["ucli", "code", "--allow-edit", "--ask-edit"]
+        with mock.patch.object(ag, "read_cmdline", lambda pid: argv), \
+                mock.patch.object(ag, "ask_edit_enabled", lambda: False):
+            self.assertTrue(self.start(mode="edit")[0]["ok"])
+            self.assertTrue(self.start(mode="read")[0]["ok"])
+        edit, read = [c[5] for c in self.ops.calls if c[0] == "start"]
+        self.assertTrue(edit["ask_edit"] and edit["ask_dir"])
+        self.assertNotIn("ask_edit", read)
+
 
 if __name__ == "__main__":
     unittest.main()

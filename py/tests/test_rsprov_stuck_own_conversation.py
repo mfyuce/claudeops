@@ -24,6 +24,7 @@ class _Home(unittest.TestCase):
         self.addCleanup(d.cleanup)
         self.root = Path(d.name)
         self.cwd = str(self.root / "proje")
+        os.mkdir(self.cwd)
         self.projects = self.root / "projects"
         self.sessions = self.root / "sessions"
         self.proj = self.projects / cp._encode_cwd(self.cwd)
@@ -154,8 +155,11 @@ class RecoverStuckTest(_Home):
             self.assertTrue(self.dry(info).startswith("skipped:"))
 
     def dry(self, info):
+        def spawn(**kw):
+            self.assertTrue(kw["dry_run"], "açma yok")      # ön denetim yalnız kuru koşar
+
         with mock.patch.object(stuck, "kill_session_and_parent", side_effect=AssertionError("öldürme yok")), \
-                mock.patch.object(stuck, "spawn_session", side_effect=AssertionError("açma yok")):
+                mock.patch.object(stuck, "spawn_session", side_effect=spawn):
             return stuck.recover_stuck(info, display=":0", dry_run=True)
 
     def test_ucli_keeps_its_own_resume_lookup(self):

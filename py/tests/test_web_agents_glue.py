@@ -61,5 +61,16 @@ class StopHookTests(unittest.TestCase):
         pc.assert_called_once_with("p", web._AGENT_OPS)
 
 
+    def test_stop_instance_closes_child_agents(self):
+        s = NS(pid=1, name="p")
+        with mock.patch.object(web, "_find_running_for_action", lambda name: ("exact", [s])), \
+                mock.patch.object(web, "_recheck_targets", lambda name: [s]), \
+                mock.patch.object(web, "kill_session_and_parent", lambda *a, **k: "ok"), \
+                mock.patch.object(web, "guard_lock", mock.MagicMock()), \
+                mock.patch.object(web.web_agents, "parent_closed") as pc:
+            self.assertTrue(web._stop_instance("p")["ok"])
+        pc.assert_called_once_with("p", web._AGENT_OPS)
+
+
 if __name__ == "__main__":
     unittest.main()
