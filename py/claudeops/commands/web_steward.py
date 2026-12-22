@@ -10035,7 +10035,7 @@ def http_post(path: str, data: Dict[str, Any], qs: Optional[Dict[str, List[str]]
             sid = _ctx_for(data if data.get("steward") not in (None, "") else (qs or {})).sid
         except UnknownSteward:
             return _unknown_steward()
-        if engine_of(sid) == "rust":      # K1: bu kimliği Rust motoru işler (copsd oraya yönlendirir)
+        if engine_of(sid) == "rust" and path != "/api/steward/panic":      # ACİL DURDURMA makine geneli; K1: bu kimliği Rust motoru işler (copsd oraya yönlendirir)
             return {"ok": False, "error": "engine_rust", "engine": "rust", "steward": sid}
         return fn(data, sid=sid)
     finally:

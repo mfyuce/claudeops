@@ -193,6 +193,16 @@ pub fn precheck(reader: &Reader, sid: &str) -> Result<(), String> {
     Ok(())
 }
 
+/// `engine=rust` kimlikte panelin ve beynin yazımlarını yapan var mı. Bugün YOK (R1-04): Python kapısı `engine_rust` ile reddeder,
+/// `cops-stewardd` POST sunmaz; devir sahibin cevabını, kapatmayı ve beynin araçlarını kilitlerdi.
+fn writes_served() -> Result<(), String> {
+    if crate::httpface::SERVES_WRITES {
+        Ok(())
+    } else {
+        Err("cops-stewardd yazma uçlarını (POST /api/steward/*) henüz sunmuyor: panel cevabı, açma/kapatma ve beyin araçları çalışmazdı".into())
+    }
+}
+
 /// Motorun her tick'inde geçerli kapı: Rust'ta karşılığı olmayan durumda (süren kapatma, `ask_gate`) eylem uygulanmaz.
 pub fn tick_gate(reader: &Reader, sid: &str) -> Result<(), String> {
     let settings = reader.settings()?;
@@ -381,7 +391,7 @@ pub fn cli(dir: &Path, args: &[&str]) -> (String, i32) {
                 return (format!("{sid}: motor zaten {}\n", to.name()), 0);
             }
             if to == Engine::Rust {
-                if let Err(why) = precheck(&reader, sid) {
+                if let Err(why) = precheck(&reader, sid).and_then(|()| writes_served()) {
                     return (format!("{sid}: devir yapılmadı: {why}\n"), 1);
                 }
             }

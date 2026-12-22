@@ -19,6 +19,8 @@ use std::time::Duration;
 pub const SECRET_HEADER: &str = "x-cops-front-secret";
 /// Bu yanıtı taşıyan isteği copsd vekili Python'a yollar (`copsd::engine_proxy::PASS_HEADER`).
 pub const PASS_HEADER: &str = "x-cops-stewardd";
+/// `/api/steward/*` POST'ları burada sunuluyor mu. `false` iken `cops steward engine <sid> rust` reddedilir ([`crate::engine::cli`]).
+pub const SERVES_WRITES: bool = false;
 const MAX_HEAD: usize = 16 * 1024;
 
 #[derive(Clone)]

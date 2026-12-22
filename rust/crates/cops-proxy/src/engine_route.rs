@@ -8,10 +8,11 @@ use serde_json::Value;
 pub const ACTIVATION_FILE: &str = "front_steward_engine";
 
 /// Kimliğe bağlı OLMAYAN (makine geneli ya da reviewer) `/api/steward/*` uçları: her zaman Python.
-const MACHINE_WIDE: [&str; 3] = [
+const MACHINE_WIDE: [&str; 4] = [
     "/api/steward/list",
     "/api/steward/services",
     "/api/steward/quota",
+    "/api/steward/panic",
 ];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -137,10 +138,12 @@ mod tests {
             "/api/steward/list",
             "/api/steward/services",
             "/api/steward/quota",
+            "/api/steward/panic",
             "/api/steward/review/run",
             "/api/status",
         ] {
             assert_eq!(r(p, "steward=iso", None), Ok(Route::Python), "{p}");
+            assert_eq!(r(p, "", Some("{}")), Ok(Route::Python), "{p}");
         }
     }
 

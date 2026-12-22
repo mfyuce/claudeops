@@ -274,10 +274,13 @@ fn precheck_and_cli() {
     // reviewer ve bilinmeyen kimlik devredilmez
     assert_eq!(engine::cli(d, &["rev", "rust"]).1, 2);
     assert_eq!(engine::cli(d, &["nope", "rust"]).1, 2);
-    // başarılı devir ve geri dönüş
+    // R1-04: yazma uçları stewardd'de sunulmadan devir yapılmaz (panel cevabı ve beyin araçları kilitlenirdi)
     let (t, c) = engine::cli(d, &["default", "rust"]);
-    assert_eq!(c, 0, "{t}");
-    assert_eq!(engine::flag_of(d, "default"), Engine::Rust);
+    assert_eq!(c, 1, "{t}");
+    assert!(t.contains("POST /api/steward/*"), "{t}");
+    assert_eq!(engine::flag_of(d, "default"), Engine::Python);
+    // elle açılmış bayrak ve geri dönüş
+    engine::set_flag(d, "default", Engine::Rust).unwrap();
     assert!(engine::cli(d, &["default", "rust"])
         .0
         .contains("zaten rust"));
