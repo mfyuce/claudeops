@@ -19,6 +19,7 @@ use cops_steward_engine::reader::{Doc, Reader};
 use cops_steward_engine::realfx::RealEffects;
 use cops_steward_engine::shadow::Sources;
 use cops_steward_engine::shadowdb::ShadowDb;
+use cops_steward_engine::statusfile;
 use cops_steward_engine::tickloop::live_tick;
 use cops_steward_engine::views::LocalFacts;
 use indexmap::IndexMap;
@@ -32,14 +33,15 @@ const MIN_INTERVAL: u64 = 15;
 
 struct FileStatus {
     path: PathBuf,
+    /// Dökümün kabul edilen en büyük yaşı ([`statusfile::max_age`]).
+    max_age: Duration,
     /// `--live-facts`: çalışan yerel oturumların olguları `/proc` + transkriptten okunur (SALT OKUMA; tmux yalnız capture-pane).
     live: Option<LiveFacts>,
 }
 
 impl Sources for FileStatus {
     fn status_rows(&mut self) -> Result<Vec<Doc>, String> {
-        let text = std::fs::read_to_string(&self.path).map_err(|e| format!("status file: {e}"))?;
-        let v: Value = serde_json::from_str(&text).map_err(|e| format!("status file: {e}"))?;
+        let v = statusfile::read(&self.path, self.max_age, SystemTime::now())?;
         Ok(v.get("sessions")
             .and_then(Value::as_array)
             .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
@@ -60,8 +62,7 @@ impl Sources for FileStatus {
             .is_some_and(|l| l.idle_confirmed(name, now))
     }
     fn host_status(&mut self) -> Option<Vec<Doc>> {
-        let text = std::fs::read_to_string(&self.path).ok()?;
-        let v: Value = serde_json::from_str(&text).ok()?;
+        let v = statusfile::read(&self.path, self.max_age, SystemTime::now()).ok()?;
         v.get("hosts")?
             .as_array()
             .map(|a| a.iter().filter_map(|r| r.as_object().cloned()).collect())
@@ -171,6 +172,7 @@ fn effects_for(
     sid: &str,
     live: bool,
     status_file: &std::path::Path,
+    max_age: Duration,
 ) -> Option<RealEffects> {
     let settings = reader.settings().ok()?;
     let mut cfg = reader.config(&settings, sid).ok()?;
@@ -244,7 +246,7 @@ fn effects_for(
         (f, _) => f,
     };
     // kimlik/uzak kapılar (dilim 26): host tazeliği durum dosyasının `hosts[]`ından (poller/geri çekilme bilgisi yok: yaklaşık)
-    let gate = gate_for(reader, &settings, &cfg, sid, status_file);
+    let gate = gate_for(reader, &settings, &cfg, sid, status_file, max_age);
     match (fx, gate) {
         (Some(f), Some(g)) => Some(f.with_gate(g)),
         (f, _) => f,
@@ -258,21 +260,22 @@ fn gate_for(
     cfg: &cops_steward_core::types::Config,
     sid: &str,
     status_file: &std::path::Path,
+    max_age: Duration,
 ) -> Option<cops_steward_engine::gate::GateOwned> {
     let index = reader.ownership_index(settings).ok()?;
     let state = reader.state(sid).ok()?;
     let world = reader.world(sid, cfg, &index, &state, None);
-    let hosts: Vec<serde_json::Map<String, Value>> = std::fs::read_to_string(status_file)
-        .ok()
-        .and_then(|t| serde_json::from_str::<Value>(&t).ok())
-        .and_then(|v| v.get("hosts").cloned())
-        .and_then(|h| h.as_array().cloned())
-        .map(|a| {
-            a.into_iter()
-                .filter_map(|r| r.as_object().cloned())
-                .collect()
-        })
-        .unwrap_or_default();
+    let hosts: Vec<serde_json::Map<String, Value>> =
+        statusfile::read(status_file, max_age, SystemTime::now())
+            .ok()
+            .and_then(|v| v.get("hosts").cloned())
+            .and_then(|h| h.as_array().cloned())
+            .map(|a| {
+                a.into_iter()
+                    .filter_map(|r| r.as_object().cloned())
+                    .collect()
+            })
+            .unwrap_or_default();
     let known: std::collections::BTreeSet<String> = hosts
         .iter()
         .filter_map(|h| h.get("name").and_then(Value::as_str).map(str::to_string))
@@ -359,6 +362,7 @@ fn round(
                 &sid,
                 args.live_facts,
                 &args.status_file,
+                statusfile::max_age(args.interval),
             )
         } else {
             None
@@ -407,6 +411,7 @@ fn round(
                         &sid,
                         args.live_facts,
                         &args.status_file,
+                        statusfile::max_age(args.interval),
                     )
                 } else {
                     None
@@ -629,6 +634,7 @@ fn main() -> ExitCode {
     };
     let mut src = FileStatus {
         path: args.status_file.clone(),
+        max_age: statusfile::max_age(args.interval),
         live,
     };
     if let (Some(addr), Some(sf)) = (args.listen.as_deref(), args.secret_file.as_ref()) {
