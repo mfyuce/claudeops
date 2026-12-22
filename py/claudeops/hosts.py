@@ -58,6 +58,10 @@ ERR: Dict[str, Dict[str, str]] = {
         "tr": "ek URL listesindeki bir adres http:// veya https:// ile başlamıyor",
         "en": "one of the extra URLs doesn't start with http:// or https://",
     },
+    "invalid_token": {
+        "tr": "geçersiz token — boşluk, satır sonu ya da ASCII dışı karakter içeremez",
+        "en": "invalid token — must not contain spaces, line breaks or non-ASCII characters",
+    },
     "corrupt": {
         "tr": "hosts.json bozuk/okunamıyor — kayıtların silinmemesi için yazma reddedildi (yedek: hosts.json.corrupt-*); dosyayı elle düzeltin",
         "en": "hosts.json is corrupt/unreadable — write refused so no records are lost (backup: hosts.json.corrupt-*); fix the file by hand",
@@ -77,6 +81,22 @@ ERR: Dict[str, Dict[str, str]] = {
 
 def _err(lang: str, key: str) -> Dict[str, Any]:
     return {"ok": False, "error": ERR[key]["en" if lang == "en" else "tr"]}
+
+
+def _url_usable(url: str) -> bool:
+    """Öneki doğru ama bağlanılamayacak adres (boşluk, denetim karakteri, host'suz, aralık dışı port, bozuk etiket) kayıt
+    anında reddedilir; yoklama sırasında istek kurulurken patlar."""
+    if any(c.isspace() or not c.isprintable() for c in url):
+        return False
+    try:
+        parts = urlparse(url)
+        parts.port                                  # aralık dışı/sayı olmayan port ValueError verir
+        if not parts.hostname:
+            return False
+        parts.hostname.encode("idna")
+    except (ValueError, UnicodeError):
+        return False
+    return True
 
 
 def _host_is_blocked(url: str) -> bool:
@@ -341,14 +361,19 @@ def save_host(
         return _err(lang, "invalid_name")
     if name == LOCAL_HOST_NAME:
         return _err(lang, "reserved_name")
-    if not (base_url.startswith("http://") or base_url.startswith("https://")):
+    if not (base_url.startswith("http://") or base_url.startswith("https://")) or not _url_usable(base_url):
         return _err(lang, "invalid_url")
-    if grpc_url and not (grpc_url.startswith("http://") or grpc_url.startswith("https://")):
+    if grpc_url and (not (grpc_url.startswith("http://") or grpc_url.startswith("https://")) or not _url_usable(grpc_url)):
         return _err(lang, "invalid_grpc_url")
     for u in extra_list:
-        if not (u.startswith("http://") or u.startswith("https://")):
+        if not (u.startswith("http://") or u.startswith("https://")) or not _url_usable(u):
             return _err(lang, "invalid_extra_url")
-    if _host_is_blocked(base_url) or (grpc_url and _host_is_blocked(grpc_url)) \
+    if any(not 33 <= ord(c) <= 126 for c in token):
+        return _err(lang, "invalid_token")
+    # poller bir reach adresini `base_url` yapabilir (`promote_base_url`): o kayıt aynı adresle yeniden kaydedilebilmeli
+    reach_kept = _is_reach_loopback(base_url) and any(
+        h.get("name") == name and h.get("base_url") == base_url for h in load_hosts())
+    if (not reach_kept and _host_is_blocked(base_url)) or (grpc_url and _host_is_blocked(grpc_url)) \
             or any(_host_is_blocked(u) for u in extra_list if not _is_reach_loopback(u)):
         return _err(lang, "blocked_host")
 
@@ -358,6 +383,8 @@ def save_host(
         if corrupt:
             return _err(lang, "corrupt")
         existing = next((h for h in hosts if h.get("name") == name), None)
+        if reach_kept and (existing is None or existing.get("base_url") != base_url):
+            return _err(lang, "blocked_host")
         if not token:
             if existing is None:
                 return _err(lang, "token_required")
@@ -395,7 +422,7 @@ def promote_base_url(name: str, new_base_url: str) -> None:
         if h.get("name") != name:
             continue
         old_base = h.get("base_url", "")
-        if old_base == new_base_url:
+        if old_base == new_base_url or new_base_url not in h.get("extra_urls", []):     # aday bu arada silinmiş olabilir
             break
         extras = [u for u in h.get("extra_urls", []) if u != new_base_url]
         if old_base:

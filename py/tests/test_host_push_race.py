@@ -39,7 +39,7 @@ class PushDuringRestTest(unittest.TestCase):
         self.push = lambda: captured["on_item"]({"ok": True, "sessions": [_row("fresh")]})
 
     def _fetch_with_push(self, result):
-        def fetch(host):
+        def fetch(host, **_kw):
             self.push()
             return result
         return mock.patch.object(wh, "fetch_remote_status", fetch)
@@ -79,7 +79,7 @@ class PushDuringRestTest(unittest.TestCase):
 
     def test_rest_started_after_frame_still_overwrites(self):
         self.push()
-        with self._hosts(), mock.patch.object(wh, "fetch_remote_status", lambda h: _rest("newer")):
+        with self._hosts(), mock.patch.object(wh, "fetch_remote_status", lambda h, **_k: _rest("newer")):
             wh.probe_host(NAME)
         self.assertEqual(self._names(), ["newer"])
 

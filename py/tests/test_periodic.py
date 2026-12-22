@@ -135,6 +135,23 @@ class CustomJobTest(_Tmp):
         self.assertTrue(r.get("skipped"))
         run.assert_not_called()
 
+    def test_set_config_cannot_blank_custom_command_or_prompt(self):
+        P.add_custom("c1", {"kind": "command", "command": "echo hi"})
+        with self.assertRaises(ValueError):
+            P.set_config("c1", {"command": ""})          # varsayılana dönüş = boş komut: reddedilir
+        P.add_custom("p1", {"kind": "prompt", "prompt": "merhaba"})
+        with self.assertRaises(ValueError):
+            P.set_config("p1", {"prompt": ""})
+        self.assertEqual(P.load_config()["c1"]["command"], "echo hi")
+
+    def test_prompt_starting_with_dash_is_not_passed_as_flag(self):
+        P.add_custom("pd", {"kind": "prompt", "prompt": "--dangerously-x"})
+        with mock.patch.object(P, "_quota_blocked", return_value=False), mock.patch.object(P.shutil, "which", return_value="/bin/claude"), \
+                mock.patch.object(P.subprocess, "run") as run:
+            r = P.run_job("pd")
+        run.assert_not_called()
+        self.assertFalse(r.get("ok"))
+
 
 class ChatBackupTest(_Tmp):
     def _setup_repo(self):

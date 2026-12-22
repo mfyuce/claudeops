@@ -173,7 +173,7 @@ def load_config() -> Dict[str, Dict[str, Any]]:
 
 
 _NUM_FIELDS = {"interval_hours": float, "timeout_s": float, "max_file_mb": float, "max_repo_mb": float, "retry_hours": float, "remote_tgz_keep": int,
-               "cargo_idle_days": float, "scratch_idle_days": float, "hot_pct": float, "hot_interval_hours": float}
+               "cargo_idle_days": float, "scratch_idle_days": float, "scratch_cargo_idle_days": float, "hot_pct": float, "hot_interval_hours": float}
 
 
 def _validate(cfg: Dict[str, Any]) -> None:
@@ -276,7 +276,13 @@ def set_config(name: str, patch: Dict[str, Any]) -> Dict[str, Any]:
             base[k] = allowed[k]           # sıfırlanan alan VARSAYILANIYLA doğrulanır (eski değerle değil)
         else:
             cur[k] = v
-    _validate({**base, **cur})
+    eff = {**base, **cur}
+    _validate(eff)
+    if not builtin:      # add_custom ile aynı zorunluluk: boş komut her koşuda hata, boş prompt `claude -p ""` ile kota harcardı (S6-5)
+        if eff.get("kind", "command") == "command" and not str(eff.get("command") or "").strip():
+            raise ValueError("command işi için command gerekli")
+        if eff.get("kind") == "prompt" and not str(eff.get("prompt") or "").strip():
+            raise ValueError("prompt işi için prompt gerekli")
     bucket[name] = cur
     raw[bucket_key] = bucket
     atomic_write_json(CONFIG_JSON, raw, mode=0o600)
@@ -1231,7 +1237,10 @@ def run_custom(cfg: Dict[str, Any], apply: bool, state: Dict[str, Any]) -> Dict[
         exe = shutil.which("claude")
         if not exe:
             return {"ok": False, "msg": "claude bulunamadı"}
-        argv = [exe, "-p", str(cfg.get("prompt") or ""), "--no-session-persistence"]
+        prompt = str(cfg.get("prompt") or "")
+        if prompt.lstrip().startswith("-"):      # '-' ile başlayan prompt claude'a BAYRAK olarak geçerdi (S6-4)
+            return {"ok": False, "msg": "prompt '-' ile başlayamaz (bayrak sanılır)"}
+        argv = [exe, "-p", prompt, "--no-session-persistence"]
         if cfg.get("model"):
             argv += ["--model", str(cfg["model"])]
         if cfg.get("effort"):

@@ -323,19 +323,23 @@ class Faz1Summary:
         return sum(1 for r in self.results if r.status.startswith("skipped"))
 
 
-def open_dialog_reason(cli: str, cwd: str, sid: Optional[str], pid: int) -> str:
+def open_dialog_reason(cli: str, cwd: str, sid: Optional[str], pid: int, *, strict: bool = False) -> str:
     """Oturuma tuş basılırsa bir diyaloğa gidecekse nedeni (`session:<waitingFor>` ya da `transcript`), değilse "".
-    İki bağımsız sinyal: sürecin kendi kaydı (her tür bekleme) ve transkriptteki cevapsız soru/plan onayı."""
+    İki bağımsız sinyal: sürecin kendi kaydı (her tür bekleme) ve transkriptteki cevapsız soru/plan onayı.
+    `strict`: transkript okunamazsa "" yerine "unreadable" (tuş basacak çağıran kapalı tarafa düşsün)."""
     if cli != "claude":
         return ""
     waiting = owner_dialog.session_waiting_for(paths.SESSIONS_DIR, pid)
     if waiting:
         return f"session:{waiting}"
     try:
-        lines = bg_work.tail_lines(str(jsonl_path_for(cwd, sid) or ""))
+        path = str(jsonl_path_for(cwd, sid) or "")
+        if strict and path and os.path.isfile(path):
+            open(path, "rb").close()      # `tail_lines` okuma hatasını yutar: açılamayan dosya burada görünsün
+        lines = bg_work.tail_lines(path)
         return "transcript" if owner_dialog.owner_dialog_state(lines)[0] else ""
     except Exception:
-        return ""
+        return "unreadable" if strict else ""
 
 
 def handover_faz1(
@@ -362,7 +366,8 @@ def handover_faz1(
     # Ho başında timestamp yaz — needs_ho baseline karşılaştırması için (bash _handover_stamp).
     # dry-run YAZMAZ (önizleme baseline'ı kaydırıp sonraki gerçek batch'te commit'leri "eski" gösteriyordu;
     # review 2026-11-04 E3/4A R-02) ve yazım atomik (yarım dosya `ci > ""` ile her commit'i yeni sayardı; 4B R-7).
-    if not dry_run:
+    # Yalnız toplu kipte: tek hedefli ho, baz kaydı olmayan BAŞKA repoların "son ho" zamanını kaydırmasın.
+    if not dry_run and not names:
         from .paths import STATE_DIR
         import datetime
         try:

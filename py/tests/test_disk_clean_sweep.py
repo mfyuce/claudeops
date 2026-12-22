@@ -26,6 +26,10 @@ class SweepTest(unittest.TestCase):
         self.root = tempfile.mkdtemp(prefix="sweep")
         self.addCleanup(shutil.rmtree, self.root, True)
         self.now = time.time()
+        self.refs = set()                        # sahte: gerçek /proc'a ve canlı oturumlara bakılmaz
+        self.addCleanup(mock.patch.stopall)
+        mock.patch.object(dc, "_held_paths", lambda proc="/proc": self.refs).start()
+        mock.patch.object(dc, "live_session_ids", lambda *a, **k: set()).start()
         self._guard_real_tmp()
         self.t = os.path.join(self.root, "target")
         open(os.path.join(self.root, "Cargo.toml"), "w").close()
@@ -48,7 +52,6 @@ class SweepTest(unittest.TestCase):
         root = os.path.realpath(self.root)
         self.addCleanup(mock.patch.stopall)
         mock.patch.object(dc, "_stamp", lambda st: st.st_mtime).start()      # ctime elle eskitilemez
-        mock.patch.object(dc, "_process_paths", lambda proc="/proc": []).start()
         mock.patch.object(dc, "LOG", os.path.join(self.root, "disk_cleanup.jsonl")).start()
         for name in ("scratch_candidates", "scratch_cargo_candidates"):
             orig = getattr(dc, name)
@@ -100,6 +103,37 @@ class SweepTest(unittest.TestCase):
         self.assertEqual(r["removed"], 0)
         self.assertTrue(os.path.exists(os.path.join(self.t, "debug/deps/libserde-aaa.rlib")))
 
+    def _on(self, compilers=lambda: False):
+        cfg = {"mode": "on", "cargo": "off", "scratch": "off", "cargo_sweep": "on", "cargo_roots": [self.root]}
+        return dc.run(cfg, True, self.now, tmp_root=self.root, compilers=compilers)
+
+    def test_compiler_started_during_scan_deletes_nothing(self):
+        for n in (1, 2):                         # tarama kapılarını geçen, silmeden önce True dönen sahte
+            seq = iter([False] * n)
+            r = self._on(lambda: next(seq, True))
+            self.assertEqual((r["removed"], r["candidates"]), (0, 0))
+            self.assertTrue(any("cargo/rustc" in x for x in r["notes"]))
+        self.assertTrue(os.path.exists(os.path.join(self.t, "debug/deps/libserde-aaa.rlib")))
+        self.assertTrue(os.path.exists(os.path.join(self.t, "debug/.fingerprint/serde-aaa")))
+
+    def test_held_unit_kept_whole_others_swept(self):
+        held = os.path.realpath(os.path.join(self.t, "debug/deps/libfoo_bar-bbb.rlib"))
+        for late in (False, True):               # taramada görülen / taramadan sonra başlayan süreç
+            self.refs = {held}
+            if late:
+                touch(os.path.join(self.t, "debug/.fingerprint/serde-aaa/invoked.timestamp"), 30, now=self.now)
+                calls = iter([set()])
+                mock.patch.object(dc, "_held_paths", lambda proc="/proc": next(calls, {held})).start()
+            self.assertEqual(self._on()["removed"], 1)
+            for keep in ("deps/libfoo_bar-bbb.rlib", ".fingerprint/foo-bar-bbb", "build/foo-bar-bbb/out"):
+                self.assertTrue(os.path.exists(os.path.join(self.t, "debug", keep)), keep)
+            self.assertFalse(os.path.exists(os.path.join(self.t, "debug/.fingerprint/serde-aaa")))
+
+    def test_unknown_holders_sweep_nothing(self):
+        self.refs = None
+        self.assertEqual(self._on()["removed"], 0)
+        self.assertTrue(os.path.exists(os.path.join(self.t, "debug/deps/libserde-aaa.rlib")))
+
     def test_sweep_off_by_default_value(self):
         cfg = {"mode": "on", "cargo": "off", "scratch": "off", "cargo_roots": [self.root]}      # cargo_sweep verilmedi: varsayılan dry
         r = dc.run(cfg, True, self.now, tmp_root=self.root, compilers=lambda: False)
@@ -126,8 +160,9 @@ class ScratchCargoTest(unittest.TestCase):
     def setUp(self):
         self.tmp = tempfile.mkdtemp(prefix="scr")
         self.addCleanup(shutil.rmtree, self.tmp, True)
+        self.refs = set()                        # sahte: gerçek /proc'a ve canlı oturumlara bakılmaz
         for name, v in (("LOG", os.path.join(self.tmp, "disk_cleanup.jsonl")), ("_stamp", lambda st: st.st_mtime),
-                        ("_process_paths", lambda proc="/proc": [])):
+                        ("_held_paths", lambda proc="/proc": self.refs), ("live_session_ids", lambda *a, **k: set())):
             p = mock.patch.object(dc, name, v)
             p.start()
             self.addCleanup(p.stop)

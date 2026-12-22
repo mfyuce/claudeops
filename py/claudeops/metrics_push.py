@@ -33,9 +33,16 @@ def _post(points: List[Dict[str, Any]]) -> None:
     sec = front.read_secret()
     if not sec:
         return
+    target = front.loopback_addr(ADDR)
+    if target is None:
+        try:
+            from .diaglog import diag_log
+            diag_log("metrics_push_refused", reason="COPSD_METRICS_ADDR loopback değil/biçimsiz")
+        except Exception:  # noqa: BLE001
+            pass
+        return
     try:
-        host, _, port = ADDR.partition(":")
-        c = http.client.HTTPConnection(host, int(port or 8765), timeout=1.5)
+        c = http.client.HTTPConnection(target[0], target[1], timeout=1.5)
         c.request("POST", "/api/metrics/points", body=json.dumps(points), headers={"X-Cops-Front": sec, "Content-Type": "application/json"})
         c.getresponse().read()
         c.close()

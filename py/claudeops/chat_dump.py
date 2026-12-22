@@ -231,9 +231,12 @@ def write_jsonl(rows: Iterator[Tuple[str, str, str, Dict[str, Any]]], out_root: 
                 handles.clear()
                 cur = sess
             slug = re.sub(r"[^A-Za-z0-9._-]+", "-", proj).strip("-") or UNKNOWN
-            rel = os.path.join(cli, slug, day, sess + ".jsonl")
+            safe = lambda x: re.sub(r"[^A-Za-z0-9._-]+", "-", str(x)).strip(".-") or UNKNOWN      # uzak arşivdeki kimlik/gün dosya yoluna girer (F9-1)
+            rel = os.path.join(cli, slug, safe(day), safe(sess) + ".jsonl")
             if rel not in handles:
                 p = os.path.join(out_root, rel)
+                if not os.path.realpath(p).startswith(os.path.realpath(out_root) + os.sep):
+                    continue                      # kök dışına çıkan yol yazılmaz
                 os.makedirs(os.path.dirname(p), exist_ok=True)
                 handles[rel] = open(p, "a" if rel in written else "w", encoding="utf-8")
                 written[rel] = None

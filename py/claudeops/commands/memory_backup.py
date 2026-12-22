@@ -273,9 +273,12 @@ def apply_one(ent: Dict[str, Any]) -> str:
         paths.append("memory/README.md")
     rc, _ = _run(["git", "add", "--"] + paths, cwd=repo)
     if rc != 0:
+        _rollback_copies(lambda a: _run(["git", *a], cwd=repo), repo, paths)
         return "HATA: git add"
     rc, _ = _run(["git", "commit", "-m", "chore(memory): Claude hafıza yedeği", "--"] + paths, cwd=repo)
     if rc != 0:
+        _run(["git", "reset", "-q", "--", *paths], cwd=repo)
+        _rollback_copies(lambda a: _run(["git", *a], cwd=repo), repo, paths)
         return "HATA: git commit"
     return _push_remotes(ent, repo, list(ent["remotes"]), len(paths))
 
@@ -437,6 +440,18 @@ def targets_for(name: str) -> Tuple[str, ...]:
 
 def gitdir_of(name: str) -> str:
     return os.path.join(os.path.expanduser("~"), f".{name}-docs.git")
+
+
+def _rollback_copies(run: Any, repo: str, paths: List[str]) -> None:
+    """add/commit düştüyse kopyalanan dosyaları geri al: yoksa sonraki koşu hedefi kaynakla aynı görüp "değişiklik yok" der ve
+    o sürüm hiç commit'lenmezdi (R4-3). Takipli dosya HEAD'e döner, takipsiz olan silinir."""
+    for rel in paths:
+        rc, _ = run(["checkout", "--", rel])
+        if rc != 0:
+            try:
+                os.remove(os.path.join(repo, rel))
+            except OSError:
+                pass
 
 
 def _g(gitdir: str, *args: str, cwd: Optional[str] = None, timeout: int = 120) -> Tuple[int, str]:

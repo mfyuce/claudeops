@@ -35,12 +35,12 @@ class Base(unittest.TestCase):
         self.proc = os.path.join(self.d, "proc")
         for d in (self.home, self.tmp, self.proc):
             os.makedirs(d)
-        real_paths = dc._process_paths if hasattr(dc, "_process_paths") else None
-        ps = [mock.patch.dict(os.environ, HOME=self.home), mock.patch.object(dc, "LOG", os.path.join(self.d, "log.jsonl"))]
-        if self.AGE_BY_MTIME and hasattr(dc, "_stamp"):
+        real_paths = dc._held_paths
+        ps = [mock.patch.dict(os.environ, HOME=self.home), mock.patch.object(dc, "LOG", os.path.join(self.d, "log.jsonl")),
+              mock.patch.object(dc, "_held_paths", lambda proc=None: real_paths(self.proc)),
+              mock.patch.object(dc, "live_session_ids", lambda *a, **k: set())]
+        if self.AGE_BY_MTIME:
             ps.append(mock.patch.object(dc, "_stamp", lambda st: st.st_mtime))
-        if real_paths:
-            ps.append(mock.patch.object(dc, "_process_paths", lambda proc=self.proc: real_paths(self.proc)))
         for name in ("_remove", "_remove_file"):
             ps.append(mock.patch.object(dc, name, self._inside(getattr(dc, name))))
         for p in ps:
@@ -167,6 +167,16 @@ class RunningBinaryTest(Base):
         self.assertTrue(os.path.exists(os.path.join(self.home, ".cargo-target/release/.fingerprint/app-111")))
         self.assertFalse(os.path.exists(idle))
         self.assertEqual(r["removed"], 1)
+
+    def test_sweep_keeps_unit_whose_binary_was_rebuilt(self):
+        """Yeniden derlenen ikili exe/maps'te ` (deleted)` ekiyle görünür: birim yine kullanımda."""
+        used, mapped = self.sweepable()
+        self.process(11, exe=used + " (deleted)")
+        with open(os.path.join(self.proc, "11", "maps"), "w") as f:
+            f.write(f"7f01-7f02 r-xp 00000000 08:01 42                 {mapped} (deleted)\n")
+        self.assertEqual(self.run_dc(cargo_sweep="on")["removed"], 0)
+        self.assertTrue(os.path.exists(used))
+        self.assertTrue(os.path.exists(mapped))
 
     def test_unreadable_proc_keeps_everything(self):
         kept = [self.target(), *self.sweepable(), _put(os.path.join(self.scratch(), "a"))]

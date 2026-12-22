@@ -242,6 +242,8 @@ class _AuthInterceptor(grpc.ServerInterceptor):
         self._token = token
 
     def _authorized(self, handler_call_details) -> bool:
+        if not self._token:     # token yok/boş: fail-CLOSED (boş aday boş token'la eşleşip kapıyı açmasın; web.py `_token_ok` ile aynı)
+            return False
         for k, v in handler_call_details.invocation_metadata or ():
             if k == "authorization" and v.startswith("Bearer "):
                 try:
