@@ -1894,14 +1894,14 @@ def term_output_relay(host_name: str, name: str, lang: str, lite: bool = False,
         endpoint = (str(host.get("base_url") or ""), str(host.get("token") or ""))
         with _term_relay_lock:
             relay = _term_relays.get(key)
-            if relay is not None and (relay.endpoint, relay.grpc_url) != (endpoint, host.get("grpc_url") or ""):
-                dead = relay            # eski adrese/token'a akmayı sürdürme
-                del _term_relays[key]
-                relay = None
             if relay is not None and not relay.is_alive() and relay.grpc_refused():
                 # reddeden, relay'in KENDİ adresi: kayıt o arada düzenlendiyse yeni adres engellenmez
                 _grpc_term_refused[(host_name, relay.grpc_url)] = time.monotonic() + _GRPC_TERM_REFUSED_TTL_SECONDS
                 dead = relay            # taşıma değişiyor: yeniden kurma arası beklenmez
+                del _term_relays[key]
+                relay = None
+            if relay is not None and (relay.endpoint, relay.grpc_url) != (endpoint, host.get("grpc_url") or ""):
+                dead = relay            # eski adrese/token'a akmayı sürdürme
                 del _term_relays[key]
                 relay = None
             if relay is not None and relay.is_alive() and relay.silent_seconds() > _TERM_RELAY_SILENCE_SECONDS:
