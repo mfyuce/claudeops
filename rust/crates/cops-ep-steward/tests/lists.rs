@@ -10,6 +10,10 @@ const QUESTIONS: &str = r#"[
  {"id": "q1", "project": "a", "text": "ç😀 soru", "created_at": 1700000000.5, "status": "open", "options": ["x", "y"], "routine": true, "zzz": 1},
  {"id": "q2", "project": "", "text": "t", "created_at": 5, "status": "answered", "answer": "ok", "answered_at": 9.0, "answered_by": "brain", "prev_texts": ["e"]},
  {"id": "q3", "project": "b", "text": "t3", "created_at": 6, "status": "weird", "detail": "d"},
+ {"id": "q6", "project": "b", "text": "oturum sorusu", "created_at": 8, "source": "owned_adopt", "extra_texts": ["sizin açtığınız 'x'"]},
+ {"id": "q7", "project": "b", "text": "projede sizin açtığınız 'x' çalışıyor", "created_at": 8, "source": "owned_adopt"},
+ {"id": "q8", "project": "b", "text": "oturum sorusu", "created_at": 8, "source": "reviewer-where"},
+ {"id": "q9", "project": "b", "text": "b projesi h uzak host'unda. Reviewer üzerinde nerede çalışsın: x", "created_at": 8, "source": "reviewer-where"},
  {"id": "", "project": "b", "text": "kimliksiz", "created_at": 1},
  {"id": "q4", "project": "b", "text": "t4", "created_at": 7, "status": 3},
  "atla", 5, {"id": "q5", "project": "p", "text": "dup", "created_at": 1, "status": "open", "status": "answered"}

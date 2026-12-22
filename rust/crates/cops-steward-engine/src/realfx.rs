@@ -356,6 +356,7 @@ impl RealEffects {
             text: q.text.clone(),
             status: q.status.clone(),
             routine: q.routine,
+            extra: q.extra_texts.last().cloned().unwrap_or_default(),
         }
     }
 
@@ -530,6 +531,7 @@ impl Effects for RealEffects {
                     text: e,
                     status: "error".into(),
                     routine: req.routine,
+                    extra: String::new(),
                 },
                 "error".into(),
             ),

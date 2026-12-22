@@ -144,7 +144,11 @@ impl Reader {
 
     /// `load_questions`
     pub fn questions(&self, sid: &str) -> R<Vec<Question>> {
-        self.id_list(sid, "questions.json")
+        let qs: Vec<Question> = self.id_list(sid, "questions.json")?;
+        Ok(qs
+            .into_iter()
+            .map(cops_steward_core::questions::own_source)
+            .collect())
     }
 
     /// `load_ideas`

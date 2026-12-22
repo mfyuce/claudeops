@@ -8,7 +8,7 @@ sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import env  # noqa: E402
 env.isolate()
-from claudeops import steward as sw, steward_ask  # noqa: E402
+from claudeops import review_remote, steward as sw, steward_ask  # noqa: E402
 
 NOW = 1_795_700_000.5
 REAL_LOAD_QUESTIONS = sw.load_questions     # aşağıda bazı bölümler sahtesiyle değiştirir
@@ -284,6 +284,8 @@ for run in range(60):
         if op == "add":
             a = {"project": rnd.choice(["p", "p", "p", "z"]), "text": rnd.choice(pool + ["", "  "]), "source": rnd.choice(["", "s1", "s2", "reviewer-where"]),
                  "options": rnd.choice([None, ["evet", "hayır"], ["a", "b"]]), "routine": rnd.random() < 0.2, "detail": rnd.choice(["", "", "ayrıntı", LONG * 9])}
+            if a["source"] == "reviewer-where" and a["text"].strip():      # depo motor kaynağını yalnız kendi metniyle tutar (`_own_source`)
+                a["text"] += review_remote.ASK_MARKS[0]
             stateful("add_question_ex", a, lambda: sw.add_question_ex(**a))
         elif op == "ans":
             a = {"question_id": qid, "answer": rnd.choice(["evet", "sonra", "a", "(B)", "c.", "bekle", "yeniden sorma", "1", "²", "ß", "", LONG * 4]),
@@ -1928,6 +1930,74 @@ sw.save_questions([])
 for i in range(14):
     a = {"project": "p", "text": f"{chr(97 + i) * 6} {chr(98 + i) * 7} mevzusu?", "source": "s", "options": None, "routine": False, "detail": ""}
     stateful("add_question_ex", a, lambda: sw.add_question_ex(**a))
+# ── 22 Ara incelemesi Parça 4: motor kaynağı, soru kimliği, birleşme, uzun cevap, işaret taraması ──
+r4 = random.Random(4)
+ADOPT = "p: 'x' çalışmıyor, projede " + sw.MANUAL_ASK_MARKS[0] + "p2' çalışıyor. İzlensin mi?"
+WHERE = "p projesi h" + review_remote.ASK_MARKS[0] + "?"
+for src, t in itertools.product(sorted(sw.ENGINE_ASK_SOURCES) + ["", "p1"], [ADOPT, WHERE, sw.MANUAL_ASK_MARKS[1] + "x'", review_remote.ASK_MARKS[1], "başka soru?"]):
+    add("_own_source", {"q": Q("q", "p", t, source=src)})
+PAIRS = ["PR 12 birleştirilsin mi?", "PR 13 birleştirilsin mi?", "PR 12 testleri geçti, birleştirilsin mi?", "PR 12 testleri geçti, şimdi birleştirilsin mi?", "Bölüm 2.3 yazılsın mı?",
+         "Bölüm 3.2 yazılsın mı?", "`a.py` dosyasını birleştireyim mi?", "`b.py` dosyasını birleştireyim mi?", "Yazım Opus high ile sürsün mü?", "Yazım Fable HİGH ile sürsün mü?",
+         "Taslakta 3 açık madde kaldı, hakem turuna gireyim mi?", "Taslakta 11 açık madde kaldı, hakem turuna gireyim mi?", "G8 bölümünü Opus high ile yazdım, commit edeyim mi?",
+         "G8 bölümü Opus high ile bitti; eski kaynak klasörünü tamamen sileyim mi?", "TBD#331 için `plan.md` hazır, uygulansın mı?", "`plan.md` bekliyor (TBD#331); hangisi?",
+         "xTBD#9 a#7 TBD#5, #6 STR-19/x_y.z ²½ ٣ é1 a.b.c. 1..2 -3-", ""]
+for a, b in itertools.product(PAIRS, PAIRS):
+    add("_is_reworded", {"old": a, "new": b})
+    for ago in (60, 3600 * 13):
+        add("find_answered_duplicate", {"questions": [Q("q", "p", a, status="answered", answer="evet", answered_at=NOW - ago)], "project": "p", "text": b, "now": NOW})
+for t in PAIRS + texts:
+    add("_ident_tokens", {"text": t})
+    add("topic_tokens", {"text": t})
+for a in ("Beklemeden başla", "bekleme, devam", "bekleme!", "beklemeye gerek yok", "beklemeye devam", "bekletme", "bekletmeyin", "beklemesin", "BEKLEMEDEN", "beklemede kalsın", "beklet", "bekletelim",
+          "akşam yayınla", "akşam bakarım", "AKŞAMA KARAR VERİRİM", "akşam", "akşamları konuşuruz", "bekleyin"):
+    add("find_answered_hold", {"questions": [Q("q", "p", "`a.py` ve T5?", status="answered", answer=a, answered_at=NOW - 5)], "project": "p", "text": "T5 için `a.py` ne olsun?", "now": NOW})
+for a, n in itertools.product(("", "kısa  cevap", "ç" * 10, "ç" * 11, LONG), (0, 10, 600)):
+    add("_file_answer", {"answer": a, "limit": n, "qid": "q1"})
+NOTES = ("", " (YAPILDI x)", " (yalnız staging)", " - ama önce yedek", " - bitti", " ✅", " [abc1234]", " (22 Ara x)", " (3 gün)", " → 9bef9f1d ile", " (`a`)", " (2026-12-22)", " Uygulandı", "✓", " (commit x)", "iş", " (abc1234x)")
+for note, ans in itertools.product(NOTES, ("evet", "evet (yalnız staging)")):
+    add("tbd_insert_answer", {"text": f"- Sahip cevabı (x) [q1]: evet{note}\n", "qid": "q1", "q_text": "t", "answer": ans, "date": "d"})
+    add("todo_insert_answer", {"text": f"- [ ] (sahip cevabı q1, x) evet{note}\n", "qid": "q1", "answer": ans, "date": "d"})
+for t in ("## #7 K\nSoru kimliği: [q1]\nÖneri: a\n\n## #8 x\n", "**KARAR 2026-12-05 [q1]: A. Uygulandı.**", "- KAPANDI [q1]", "~~[q1]~~", "[q1] KARAR BEKLİYOR", "[q1] KARAR GEREKÇESİ", "[q1] cevaplandı", "x\n[q1]"):
+    add("tbd_insert_answer", {"text": t, "qid": "q1", "q_text": "t", "answer": "a", "date": "d"})
+for h in ("KARAR BEKLİYOR: x", "KARAR GEREKLİ", "KARAR  GEREKTİREN", "KARAR GEREKÇESİ", "KARAR: a", "KARARLI", "x ✅", "KAPANDI", "~~x~~"):
+    for pre in ("## ", "### 5) ", "### TBD#5 ", "## TBD#5 AÇIK "):
+        add("count_open_tbd", {"text": f"## Açık\n{pre}{h}\n**Durum:** AÇIK\n### 6) y\n"})
+        add("count_open_tbd", {"text": f"{pre}{h}\n**Durum:** AÇIK\n"})
+LINES = ["", "", "  ", "- (a) sil", "(b) arşivle", "- **(a)** x", "1. bir", "2) iki", "i) roma", "(a)bitişik", "- madde", "+ artı", "* yıldız", "• nokta", "---", "düz metin", "  girintili", "> alıntı", "```", "```bash", "````",
+         "```tek```", "~~~", "STEWARD-ASK: Hangisi?", "STEWARD-ASK: Seçenekler:", "STEWARD-ASK: `x` olsun mu?`", "STEWARD-BLOCKED: neden:", "STEWARD-ROUTINE: ne zaman?", "STEWARD-DETAIL: Durum", "STEWARD-DONE",
+         "STEWARD-NEXT: yok", "STEWARD-ASK: size mi STEWARD-ROUTINE: ile mi?", "STEWARD-NEXT: yok. STEWARD-ASK: hangisi?", "STEWARD-IDEA: a STEWARD-ASK: b?", "STEWARD-NEXT: a STEWARD-LESSON: b", "STEWARD-LESSON: a STEWARD-NEXT: b"]
+for _ in range(700):
+    add("scan_markers", {"text": "\n".join(r4.choice(LINES) for _ in range(r4.randint(1, 9)))})
+for a, b in itertools.product(LINES[23:29] + LINES[31:], LINES[:23]):
+    add("scan_markers", {"text": f"{a}\n{b}\n(a) son"})
+Q4 = PAIRS[:-1] + ["`plan.md` ile `run.py` için hangi yöntem?", "`run.py` bitti; `plan.md` silinsin mi, arşive mi taşınsın?", "Takıldım: `plan.md` ve `run.py` kararı", "Kapak rengi mavi olsun mu?",
+                   "Dergi seçimi yapılsın mı?", "Yazar sırası bugün belirlensin mi?"]
+for run in range(70):
+    sw.save_questions([])
+    clock = [NOW]
+    sw._now = lambda: clock[0]
+    for step in range(r4.randint(8, 24)):
+        clock[0] += r4.choice([1, 60, 3600, 3600 * 5])
+        qs = sw.load_questions()
+        op = r4.choice(["add"] * 6 + ["ans"] * 2 + ["defer", "old"])
+        if op == "add" or not qs:
+            src = r4.choice(["p1", "p1", "p2", "", *sorted(sw.ENGINE_ASK_SOURCES)])
+            t = {sw.OWNED_ADOPT_SOURCE: ADOPT, "reviewer-where": WHERE}.get(src) or r4.choice(Q4)
+            a = {"project": "p", "text": t, "source": src, "options": r4.choice([None, ["evet", "hayır"], ["Sil", "Arşivle"]]), "routine": r4.random() < 0.25,
+                 "detail": r4.choice(["", "", "ayrıntı", "başka ayrıntı"])}
+            stateful("add_question_ex", a, lambda: sw.add_question_ex(**a))
+            continue
+        q = r4.choice(qs)
+        if op == "old":        # 22 Ara öncesi kayıt: açık oturum sorusunun ekleri arasında izleme sorusu
+            if q.status == "open" and not q.routine and q.source not in sw.ENGINE_ASK_SOURCES:
+                q.extra_texts = r4.choice([[ADOPT], [ADOPT, "ek bir?"], ["ek bir?", ADOPT, "ek iki?"]])
+                sw.save_questions(qs)
+            continue
+        if q.source == "reviewer-where":
+            continue
+        a = {"question_id": q.id, "answer": "sonra" if op == "defer" else r4.choice(["evet", "1", "2", "b", "Sil", "EVET", "evet, ikisi de", "bekle dur", "uzun " * 500, "x" * 20000, "x" * 20001]),
+             "by": r4.choice(["owner_panel", "cops", "brain"]), "only_open": False, "prefix": r4.choice(["", "ön: "])}
+        stateful("answer_question", a, lambda: sw.answer_question(**a))
 
 dst = os.path.join(env.CRATE, "fixtures", "hand")
 os.makedirs(dst, exist_ok=True)

@@ -169,7 +169,7 @@ impl StoreWriter {
         Ok((qs[index].clone(), kind))
     }
 
-    /// `answer_question`: `None` = soru yok / `only_open` iken açık değil. Boş cevap `Err("empty answer")`.
+    /// `answer_question`: `None` = soru yok / `only_open` iken açık değil. Boş cevap `Err("empty answer")`, sınırı aşan `Err("answer too long ...")`.
     pub fn answer_question(
         &self,
         reply: Reply<'_>,
@@ -190,10 +190,8 @@ impl StoreWriter {
             Answered::Deferred(i) => i,
             Answered::Done { index, .. } => index,
         };
-        if qs.len() > before {
-            let k = self.unique_key(hex)?;
-            let last = qs.len() - 1;
-            qs[last].key = k;
+        for q in qs.iter_mut().skip(before) {
+            q.key = self.unique_key(&mut *hex)?;
         }
         self.save_questions(&qs)?;
         Ok(Some(qs[index].clone()))

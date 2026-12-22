@@ -19,6 +19,10 @@ static NEXT_IDLE_REST_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_NEXT_IDLE_RES
 static AWAIT_DONE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_AWAIT_DONE_RE.as_str()));
 static TBD_STATUS_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_STATUS_OPEN_RE.as_str()));
 static TBD_HEAD_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_HEAD_OPEN_RE.as_str()));
+static HEAD_CLOSED_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TBD_HEAD_CLOSED_RE.as_str()));
+// Python `match`: yalnız satır başı
+static CHOICE_LINE_RE: Fancy = LazyLock::new(|| pyc::py_regex(&format!("^(?:{})", P_CHOICE_LINE_RE.as_str())));
+static BULLET_LINE_RE: Fancy = LazyLock::new(|| pyc::py_regex(&format!("^(?:{})", P_BULLET_LINE_RE.as_str())));
 
 /// `needs_ho._RFH`
 const RFH: &str = "READY FOR HANDOVER";
@@ -68,8 +72,9 @@ pub fn unwrap_ticks<'a>(prefix: &str, body: &'a str) -> &'a str {
     pyc::strip(body)
 }
 
+/// "KARAR BEKLİYOR / GEREKLİ" açık karardır, "KARAR: ..." kapalı.
 fn closed_mark(line: &str) -> bool {
-    line.contains("~~") || line.contains("KAPANDI") || pyc::contains_word(line, "KARAR") || line.contains('✅')
+    line.contains("~~") || pyc::is_match(&HEAD_CLOSED_RE, line)
 }
 
 /// `**Durum:** AÇIK ...` satırı; ardından "değil" geliyorsa sayılmaz.
@@ -196,17 +201,36 @@ impl Markers {
     }
 }
 
-/// Sıra önemlidir: satırda ilk bulunan işaret kazanır.
-const BODY_MARKS: [(&str, Key); 8] = [
+/// Satırda birden çok işaret varsa EN SOLDAKİ kazanır (sağdaki, gövdede anmadır); `NOTE_MARKS` yalnız bunlar yoksa.
+const SAY_MARKS: [(&str, Key); 5] = [
     (MARK_ROUTINE, Key::Routines),
     (MARK_ASK, Key::Asks),
     (MARK_IDEA, Key::Ideas),
     (MARK_BLOCKED, Key::Blocked),
     (MARK_JOB, Key::Jobs),
-    (MARK_NEXT, Key::Nexts),
-    (MARK_LESSON, Key::Lessons),
-    (MARK_DETAIL, Key::Details),
 ];
+const NOTE_MARKS: [(&str, Key); 3] =
+    [(MARK_NEXT, Key::Nexts), (MARK_LESSON, Key::Lessons), (MARK_DETAIL, Key::Details)];
+
+/// (işaretten önceki, sonraki, anahtar).
+///
+/// py: _first_mark
+fn first_mark(line: &str) -> Option<(&str, &str, Key)> {
+    let leftmost = |marks: &[(&'static str, Key)]| {
+        marks
+            .iter()
+            .filter_map(|&(mark, key)| line.split_once(mark).map(|(p, rest)| (p, rest, key)))
+            .min_by_key(|(p, _, _)| p.len())
+    };
+    leftmost(&SAY_MARKS).or_else(|| leftmost(&NOTE_MARKS))
+}
+
+/// Çit satırı (`_FENCE_RE`): (tırnak sayısı, kalan).
+fn fence_of(bare: &str) -> Option<(usize, &str)> {
+    let rest = bare.trim_start_matches('`');
+    let n = bare.len() - rest.len();
+    (n >= 3).then_some((n, rest))
+}
 
 fn is_placeholder(body: &str) -> bool {
     // U+001F: Python `\s` boşluk sayar, `regex` saymaz.
@@ -247,39 +271,57 @@ pub fn is_confirm_line(prefix: &str, tail: &str) -> bool {
 /// py: scan_markers
 pub fn scan_markers(text: &str) -> Markers {
     let mut out = Markers::default();
-    let mut fenced = false;
-    let mut cont: Option<(Key, usize)> = None; // `:` ile biten soru/engel gövdesi alt satırlarla sürer
+    // açık kod bloğunun tırnak sayısı (0 = blok yok); en az o kadar tırnaktan ibaret satır kapatır
+    let mut fence = 0;
+    // Gövde alt satırlarla sürer: `:` ile biten soru/engel boş satıra kadar her satırı, boş satırdan sonra yalnız madde
+    // satırlarını alır; `?` ile biten yalnız seçenek satırlarını.
+    let mut cont: Option<(Key, usize)> = None;
+    let (mut colon, mut gap) = (false, false);
     for raw in pyc::splitlines(text) {
-        if pyc::strip(raw).starts_with("```") {
-            fenced = !fenced;
+        let bare = pyc::strip(raw);
+        if let Some((ticks, rest)) = fence_of(bare) {
+            if fence > 0 {
+                if ticks >= fence && rest.is_empty() {
+                    fence = 0;
+                }
+            } else if !rest.contains('`') {
+                fence = ticks; // aynı satırda kapanan ("```x```") blok açmaz
+            }
             cont = None;
             continue;
         }
-        if fenced || pyc::lstrip(raw).starts_with('>') {
+        if fence > 0 || bare.starts_with('>') {
             continue;
         }
-        let line = pyc::strip(pyc::strip(raw).trim_start_matches(['-', '*', '•', ' ']));
+        let line = pyc::strip(bare.trim_start_matches(['-', '*', '•', ' ']));
         if line.is_empty() {
-            cont = None;
+            gap = true;
+            if !bare.is_empty() || cont.is_some_and(|(k, _)| k == Key::Details) {
+                cont = None;
+            }
             continue;
         }
         if let Some((k, i)) = cont {
-            if !line.contains("STEWARD-") {
+            let goes_on = (colon && !gap)
+                || pyc::is_match(&CHOICE_LINE_RE, bare)
+                || (colon && pyc::is_match(&BULLET_LINE_RE, bare));
+            if goes_on && !line.contains("STEWARD-") {
                 if let Some(item) = out.list(k).get_mut(i) {
                     if k == Key::Details {
                         item.push('\n');
-                        item.push_str(pyc::strip(raw));
+                        item.push_str(bare);
                     } else {
                         item.push(' ');
                         item.push_str(line);
                     }
                 }
+                gap = false;
                 continue;
             }
         }
         cont = None;
-        let found = BODY_MARKS.iter().find_map(|&(mark, key)| line.split_once(mark).map(|(p, rest)| (p, rest, key)));
-        let Some((prefix, rest, key)) = found else {
+        gap = false;
+        let Some((prefix, rest, key)) = first_mark(line) else {
             scan_state_marks(line, &mut out);
             continue;
         };
@@ -304,10 +346,11 @@ pub fn scan_markers(text: &str) -> Markers {
         let list = out.list(key);
         list.push(body.to_string());
         let last = list.len() - 1;
-        let open_ended =
-            matches!(key, Key::Asks | Key::Routines | Key::Blocked) && body.trim_end_matches(['`', ' ']).ends_with(':');
-        if open_ended || key == Key::Details {
-            cont = Some((key, last));
+        let end = body.trim_end_matches(['`', ' ']);
+        if key == Key::Details {
+            (cont, colon) = (Some((key, last)), true);
+        } else if matches!(key, Key::Asks | Key::Routines | Key::Blocked) && end.ends_with([':', '?']) {
+            (cont, colon) = (Some((key, last)), end.ends_with(':'));
         }
         if key == Key::Nexts {
             out.next = Some(body.to_string()); // en SONDAKİ satır kazanır

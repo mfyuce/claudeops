@@ -104,11 +104,16 @@ pub fn add_question_ex(
     let detail = detail.as_str();
     // farklı dosyalı iş istekleri Jaccard'da birbirine benzer: kopya/birleştirme sayılmaz
     let is_job = text.starts_with(JOB_REQUEST_PREFIX);
-    let solo = is_job || text.starts_with(P_HELD_ANSWER_PREFIX);
+    let mut solo = is_job || text.starts_with(P_HELD_ANSWER_PREFIX);
+    // Motorun kendi sorusunun `source`u cevabın yolunu seçer: başka kaynaklı soruyla hiçbir yönde birleşmez, onun cevabıyla
+    // kapanmaz, açık soru sınırına girmez.
+    let engine = engine_source(source);
+    let peer = |q: &Question| engine_source(&q.source) == engine;
     let mut dup = None;
     if !solo {
-        let hit = find_answered_duplicate(questions.iter(), project, &text, now)
-            .or_else(|| find_answered_hold(questions.iter(), project, &text, now));
+        let peers = || questions.iter().filter(|q| peer(q));
+        let hit = find_answered_duplicate(peers(), project, &text, now)
+            .or_else(|| find_answered_hold(peers(), project, &text, now));
         dup = position(questions, hit);
     }
     if let Some((index, q)) = dup.and_then(|i| questions.get_mut(i).map(|q| (i, q))) {
@@ -122,7 +127,7 @@ pub fn add_question_ex(
     let identical = questions
         .iter_mut()
         .enumerate()
-        .find(|(_, q)| q.status == "open" && !is_open_tbd_file(q) && q.project == project && q.text == text);
+        .find(|(_, q)| q.status == "open" && !is_open_tbd_file(q) && peer(q) && q.project == project && q.text == text);
     if let Some((index, q)) = identical {
         if q.routine && !routine {
             q.routine = false;
@@ -130,10 +135,13 @@ pub fn add_question_ex(
         }
         return Ok(Added { index, kind: AddKind::Same, dirty: false });
     }
+    solo = solo || !engine.is_empty();
     // Benzer AÇIK soru: yenisi açılmaz, sayaç artar. `newer`: birleşen soruda en yeni metin görünür.
     let (mut sim, mut newer) = (None, false);
     if !solo {
-        let pool = || questions.iter().filter(|q| !q.text.starts_with(P_HELD_ANSWER_PREFIX) && !is_open_tbd_file(q));
+        let pool = || {
+            questions.iter().filter(|q| !q.text.starts_with(P_HELD_ANSWER_PREFIX) && !is_open_tbd_file(q) && peer(q))
+        };
         let mut hit = find_open_same_ask(pool(), project, &text, now);
         newer = hit.is_some();
         if hit.is_none() {
@@ -145,12 +153,30 @@ pub fn add_question_ex(
         }
         sim = position(questions, hit);
     }
-    if let Some(q) = sim.filter(|_| newer).and_then(|i| questions.get_mut(i)) {
+    // ertelenmiş soruya gerçekten yeni içerik geldi: erteleme kalkar, sahibe bir kez bildirilir (`Promoted`)
+    let mut woke = false;
+    // beyne giden madde sahibin sorusunu değiştirmez, yalnız sayaç artar
+    let aside = routine && sim.and_then(|i| questions.get(i)).is_some_and(|q| !q.routine);
+    if let Some(q) = sim.filter(|_| newer && !aside).and_then(|i| questions.get_mut(i)) {
+        woke = q.deferred_until > now && is_reworded(&q.text, &text);
+        // seçenek ve detay da yeni metninkidir (boş da olsa): "1" eski metnin seçeneğini cevap yapmasın
+        let (choices, fresh) = (normalize_options(options), cap(detail, P_MAX_DETAIL_CHARS));
         if !is_paused_sweep(&text) {
-            q.prev_texts.insert(0, q.text.clone());
+            let mut old = q.text.clone();
+            if !q.options.is_empty() && q.options != choices {
+                old.push_str("\nSeçenekler: ");
+                old.push_str(&q.options.join(" | "));
+            }
+            if !q.detail.is_empty() && q.detail != fresh {
+                old.push_str("\nDetay: ");
+                old.push_str(&q.detail);
+            }
+            q.prev_texts.insert(0, old);
             q.prev_texts.truncate(TOPIC_PREV_KEEP as usize);
         }
         q.text.clone_from(&text);
+        q.options = choices;
+        q.detail = fresh;
         if !source.is_empty() {
             q.source = source.to_string();
         }
@@ -161,6 +187,7 @@ pub fn add_question_ex(
             questions.iter().enumerate().filter(|(_, q)| {
                 q.status == "open"
                     && !is_open_tbd_file(q)
+                    && peer(q)
                     && q.project == project
                     && !q.routine
                     && !q.text.starts_with(JOB_REQUEST_PREFIX)
@@ -182,6 +209,7 @@ pub fn add_question_ex(
             if let Some(q) = sim.and_then(|i| questions.get_mut(i)) {
                 if !q.extra_texts.contains(&text) {
                     q.extra_texts.push(text.clone());
+                    woke = q.deferred_until > now;
                 }
                 if !source.is_empty() {
                     q.source = source.to_string();
@@ -190,13 +218,16 @@ pub fn add_question_ex(
         }
     }
     if let Some((index, q)) = sim.and_then(|i| questions.get_mut(i).map(|q| (i, q))) {
-        if !detail.is_empty() && q.detail.is_empty() {
+        if !detail.is_empty() && q.detail.is_empty() && !aside {
             q.detail = cap(detail, P_MAX_DETAIL_CHARS);
         }
         q.asked_again += 1;
-        let promoted = q.routine && !routine;
+        let promoted = woke || (q.routine && !routine);
         if promoted {
             q.routine = false;
+        }
+        if woke {
+            q.deferred_until = 0.0;
         }
         let kind = if promoted { AddKind::Promoted } else { AddKind::Merged };
         return Ok(Added { index, kind, dirty: true });
@@ -262,12 +293,15 @@ pub enum Answered {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum AnswerError {
     Empty(EmptyText),
+    /// `P_MAX_ANSWER_CHARS`tan uzun: kesilmez, reddedilir
+    TooLong,
 }
 
 impl fmt::Display for AnswerError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             AnswerError::Empty(e) => e.fmt(f),
+            AnswerError::TooLong => write!(f, "answer too long (max {P_MAX_ANSWER_CHARS} characters)"),
         }
     }
 }
@@ -296,6 +330,9 @@ pub fn answer_question(
     if answer.is_empty() {
         return Err(AnswerError::Empty(EmptyText("answer")));
     }
+    if pyc::len(answer) > P_MAX_ANSWER_CHARS as usize {
+        return Err(AnswerError::TooLong);
+    }
     let Some((index, q)) = questions.iter_mut().enumerate().find(|(_, q)| q.id == reply.question_id) else {
         return Ok(Answered::Missing);
     };
@@ -311,37 +348,45 @@ pub fn answer_question(
     }
     let resolved = resolve_answer(q, answer);
     q.deferred_until = 0.0;
-    q.answer = cap(&mask_credentials(&resolved), P_MAX_QUESTION_CHARS);
+    q.answer = mask_credentials(&resolved);
     if by == "cops" && q.source != REVIEW_ASK_SOURCE && !q.answer.starts_with(ON_BEHALF_PREFIX) {
-        q.answer = cap(&format!("{ON_BEHALF_PREFIX}{}", q.answer), P_MAX_QUESTION_CHARS);
+        q.answer = format!("{ON_BEHALF_PREFIX}{}", q.answer);
     }
     if !reply.prefix.is_empty() {
-        q.answer = cap(&format!("{}{}", reply.prefix, q.answer), P_MAX_QUESTION_CHARS);
+        q.answer = format!("{}{}", reply.prefix, q.answer);
     }
     q.answered_by = by.to_string();
     q.status = "answered".to_string();
     q.answered_at = now;
     q.delivered_at = 0.0;
     let review_where = q.source == REVIEW_ASK_SOURCE;
-    // Tek seçenek harfi yalnız ana metni cevaplar: ekler ayrı açık soru olur
-    let mut split = None;
-    if !q.extra_texts.is_empty() && !q.routine && pyc::match_dollar(&P_BARE_CHOICE_RE, answer) {
-        let mut rest = std::mem::take(&mut q.extra_texts);
-        let first = rest.remove(0);
-        split = Some((q.project.clone(), q.source.clone(), first, rest));
-    }
-    if let Some((project, source, text, extra_texts)) = split {
-        let Minted { id, key } = mint();
-        questions.push(Question {
-            id,
-            project,
-            text,
-            created_at: now,
-            source,
-            key,
-            extra_texts,
-            ..Question::default()
-        });
+    // Tek seçenek harfi, numarası ya da düğmesi yalnız ana metni cevaplar: ekler ayrı açık soru olur
+    let picked = pyc::match_dollar(&P_BARE_CHOICE_RE, answer) || q.options.contains(&resolved);
+    if !q.extra_texts.is_empty() && !q.routine && picked {
+        let (project, source) = (q.project.clone(), q.source.clone());
+        // eski kayıtta ek olarak duran izleme sorusu kendi kaynağıyla tek başına açılır
+        let (adopt, mut rest): (Vec<String>, Vec<String>) = std::mem::take(&mut q.extra_texts)
+            .into_iter()
+            .partition(|t| MANUAL_ASK_MARKS.iter().any(|m| t.contains(m)));
+        let mut split: Vec<(String, String, Vec<String>)> =
+            adopt.into_iter().map(|t| (t, OWNED_ADOPT_SOURCE.to_string(), Vec::new())).collect();
+        if !rest.is_empty() {
+            let first = rest.remove(0);
+            split.push((first, source, rest));
+        }
+        for (text, source, extra_texts) in split {
+            let Minted { id, key } = mint();
+            questions.push(Question {
+                id,
+                project: project.clone(),
+                text,
+                created_at: now,
+                source,
+                key,
+                extra_texts,
+                ..Question::default()
+            });
+        }
     }
     Ok(Answered::Done { index, review_where })
 }

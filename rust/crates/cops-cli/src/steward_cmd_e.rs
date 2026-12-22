@@ -171,6 +171,16 @@ pub(crate) fn records<T: FromDict>(docs: &StateDocs, sid: &str, file: &str) -> O
     Some(out)
 }
 
+/// `load_questions`.
+pub(crate) fn questions(docs: &StateDocs, sid: &str) -> Option<Vec<Question>> {
+    let qs = records::<Question>(docs, sid, "questions.json")?;
+    Some(
+        qs.into_iter()
+            .map(cops_steward_core::questions::own_source)
+            .collect(),
+    )
+}
+
 /// Gün kayıtlarında `str()` biçimine güvenilen türler: dize, tam sayı, bool, null.
 fn plain_scalar(v: &Value) -> bool {
     match v {
@@ -289,7 +299,7 @@ pub fn summary(
         },
         _ => serde_json::Map::new(),
     };
-    let questions = records::<Question>(docs, sid, "questions.json")?;
+    let questions = questions(docs, sid)?;
     let ideas = records::<Idea>(docs, sid, "ideas.json")?;
 
     let log = root.join("log.jsonl");

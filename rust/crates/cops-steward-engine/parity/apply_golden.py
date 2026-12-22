@@ -24,7 +24,7 @@ EN = dict(CFG, lang="en")
 SETUP0 = {"host": "", "tmux": [], "dialog": None, "typed": False, "send_ok": True, "denied": None, "remote_denied": None,
           "notify_ok": True, "known_questions": [], "unknown_projects": [], "questions": [], "now": 1700000000.0,
           "directive_res": {"ok": True}, "kept": "", "fail_note": [1, False], "lesson_wrote": True,
-          "ask_result": ["open", False, "new"], "gate": None, "fast": None, "escalate_text": None,
+          "ask_result": ["open", False, "new"], "ask_extra": "", "gate": None, "fast": None, "escalate_text": None,
           "undelivered": False, "jobs": [], "already": False, "attempts": 0, "lessons_sent": [], "tour_fail": 0, "tour_res": None, "brain_ok": False}
 
 
@@ -82,6 +82,7 @@ CASES = [
     ("close_stale reason", CFG, {"undelivered": True, "kept": "written"}, A("close_stale_answer", "p", question_id="q1", reason="eski")),
     ("close_stale failed", CFG, {"undelivered": True, "kept": "err"}, A("close_stale_answer", "p", question_id="q1")),
     ("ask_user new", CFG, {}, A("ask_user", "s", text="ne?", project="p")),
+    ("ask_user woken with extra", CFG, {"ask_result": ["open", False, "promoted"], "ask_extra": "yeni ek?"}, A("ask_user", "s", text="ne?", project="p")),
     ("ask_user same", CFG, {"ask_result": ["open", False, "same"]}, A("ask_user", "s", text="ne?", project="p")),
     ("ask_user reasked", CFG, {"ask_result": ["answered", False, "new"]}, A("ask_user", "s", text="ne?")),
     ("ask_user routine", CFG, {}, A("ask_user", "s", text="x", routine=True)),
@@ -180,7 +181,8 @@ def run_case(cfgd, setup, action):
     def add_question_ex(project, text, source="", options=None, routine=False, paths=None, detail=""):
         r.j("add_question_ex", project, text, source, routine, detail)
         st, rt, out = s["ask_result"]
-        return sw.Question(id="q9", project=project, text=text, created_at=0.0, status=st, routine=rt), out
+        return sw.Question(id="q9", project=project, text=text, created_at=0.0, status=st, routine=rt,
+                           extra_texts=["eski ek", s["ask_extra"]] if s["ask_extra"] else []), out
 
     def give_directive(p, text, **kw):
         a = kw.get("answer")

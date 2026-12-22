@@ -364,5 +364,15 @@
  "test_steward_review_p3.TransferTest": "`cops-ep-steward/src/post/transfer.rs` (`split_project_state`, uzak proje Python'a): parite `tests/identity_transfer.rs` bekleyen izler *",
  "test_steward_review_p3.QuestionKeyTest": "`cops-steward-engine/src/qa_in.rs` (`question_public`, bağlantısız beyin yanıtı) + `mcpsteward.rs`: parite `parity/qa_in_golden.py` ask_brain_*, `parity/mcpsteward_golden.py`",
  "test_steward_review_p3.ResourceBlockTest": "`cops-ep-steward/src/reghelp.rs`, `src/post/project.rs` `resource_blocked`: parite `tests/reghelp_parity.rs`",
- "test_steward_review_p3.JobKindsPartialTest": "`cops-steward-engine/src/jobport.rs::KindsCache::registered`: parite `parity/job_gate_golden.py` partial_* / both_read_*"
+ "test_steward_review_p3.JobKindsPartialTest": "`cops-steward-engine/src/jobport.rs::KindsCache::registered`: parite `parity/job_gate_golden.py` partial_* / both_read_*",
+ "test_steward_review_p4.EngineSourceTest": "`store::add_question_ex` (`engine_source`), `store::answer_question`, `questions::own_source`: parite `parity/hand_cases.py` 22 Ara Parça 4; depodan okuma `cops-steward-engine/src/reader.rs` (`parity/qa_in_golden.py` ans_stored_wrong_*), `cops-ep-steward/src/lists.rs` (`tests/lists.rs`)",
+ "test_steward_review_p4.AnsweredDuplicateTest": "`questions::{find_answered_duplicate, ident_tokens}`: parite `parity/hand_cases.py` 22 Ara Parça 4",
+ "test_steward_review_p4.MergedQuestionTest": "`store::add_question_ex` (seçenek/detay, rutin, erteleme): parite `parity/hand_cases.py` 22 Ara Parça 4; bildirim `cops-steward-engine/src/{apply,qa_in}.rs` (`parity/apply_golden.py` ask_user woken with extra, `parity/qa_in_golden.py` ask_wakes_deferred)",
+ "test_steward_review_p4.OptionAnswerTest": "`store::answer_question`: parite `parity/hand_cases.py` 22 Ara Parça 4, `parity/qa_in_golden.py` ans_button_splits_extra",
+ "test_steward_review_p4.LongAnswerTest": "`store::answer_question` (`AnswerError::TooLong`), `inserts::file_answer`: parite `parity/hand_cases.py` 22 Ara Parça 4; `parity/qa_in_golden.py` page_post_too_long, ans_too_long, ans_long_answer_kept",
+ "test_steward_review_p4.ScanMarkersTest": "`markers::scan_markers`: parite `parity/hand_cases.py` 22 Ara Parça 4",
+ "test_steward_review_p4.SmallFixesTest": "`HOLD_ANSWER_RE`, `topic_tokens`, `inserts`, `count_open_tbd`: parite `parity/hand_cases.py` 22 Ara Parça 4, `tbd.rs` (`parity/c8a_tbd.py`)",
+ "test_steward_review_p4.SmallFixesTest.test_manual_tour_ignores_file_questions_like_the_engine": "elle turun madde listesi Rust'ta yok (`tourrun.rs` hazır maddelerle çalışır)",
+ "test_steward_review_p4.SmallFixesTest.test_removed_project_leaves_no_state_behind": "`steward.remove_project` Rust'a taşınmadı",
+ "test_steward_review_p4.SmallFixesTest.test_transient_read_error_does_not_empty_the_store": "`cops-steward-engine/src/storewrite.rs`: okuma hatasında hiçbir şey yazılmaz (`Err`)"
 }

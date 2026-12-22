@@ -297,7 +297,12 @@ fn persist_inner(
             "TOBEDECIDED.md",
             Box::new(|t: &str| {
                 let new = tbd_insert_answer(t, &q.id, &q.text, &q.answer, &date);
-                if t.contains(&format!("[{}]", q.id)) && (new.is_some() || retry) {
+                // kimliğin yalnız anılması önceki cevap değildir
+                let mark = format!("[{}]", q.id);
+                let had = t
+                    .split('\n')
+                    .any(|l| l.contains(&mark) && l.contains("Sahip cevabı"));
+                if had && (new.is_some() || retry) {
                     changed.set(true);
                 }
                 new

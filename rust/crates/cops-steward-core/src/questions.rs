@@ -19,8 +19,37 @@ static TOPIC_CODE_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_TOPIC_CODE_RE.as_
 static PAUSED_SWEEP_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_PAUSED_SWEEP_RE.as_str()));
 static COUNT_RE: Fancy = LazyLock::new(|| pyc::py_regex(P_COUNT_RE.as_str()));
 static HOLD_RE: Fancy = LazyLock::new(|| pyc::py_regex(HOLD_ANSWER_RE.as_str()));
+// `_IDENT_RE` (Python `\w` ile)
+static IDENT_RE: LazyLock<Option<Regex>> = LazyLock::new(|| Regex::new(r"[\p{L}\p{N}_]+(?:[-./][\p{L}\p{N}_]+)*").ok());
 // `(?<=[.!?;:])\s+|\n`
 static SENTENCE_SPLIT_RE: Fancy = LazyLock::new(|| pyc::py_regex(r"(?<=[.!?;:])\s+|\n"));
+
+// ── kaynak ───────────────────────────────────────────────────────────────────
+
+/// Motorun kendi sorusuysa kaynağı, oturum/beyin sorusuysa "": iki soru yalnız aynı sınıftaysa birleşir ya da cevap paylaşır.
+pub(crate) fn engine_source(source: &str) -> &str {
+    if ENGINE_ASK_SOURCES.contains(&source) {
+        source
+    } else {
+        ""
+    }
+}
+
+/// Depodan okunan soru: eski birleştirme oturum sorusunun `source`unu motorun kaynağıyla eziyordu; metni motorun sorusu olmayan
+/// kayıt oturum sorusudur, kaynağı boşalır.
+///
+/// py: _own_source
+pub fn own_source(mut q: Question) -> Question {
+    let marks = match q.source.as_str() {
+        OWNED_ADOPT_SOURCE => MANUAL_ASK_MARKS,
+        REVIEW_ASK_SOURCE => REVIEW_ASK_MARKS,
+        _ => return q,
+    };
+    if !marks.iter().any(|m| q.text.contains(m)) {
+        q.source.clear();
+    }
+    q
+}
 
 // ── seçenekler ve cevap ───────────────────────────────────────────────────────
 
@@ -121,6 +150,23 @@ pub fn salient(text: &str) -> BTreeSet<String> {
         let token: String = chars.get(from..to).unwrap_or_default().iter().collect();
         out.insert(token.to_lowercase());
     }
+    out
+}
+
+/// Sorunun KİMLİĞİ: numara/kod, dosya adı ve model/effort sözcükleri; sayım değeri değil.
+///
+/// py: _ident_tokens
+pub fn ident_tokens(text: &str) -> BTreeSet<String> {
+    let flat = mask_counts(text);
+    let mut out = salient(text);
+    out.extend(
+        IDENT_RE
+            .iter()
+            .flat_map(|r| r.find_iter(&flat))
+            .map(|m| m.as_str())
+            .filter(|w| w.chars().any(|c| pyc::is_digit(c) || c == '.' || c == '_'))
+            .map(str::to_string),
+    );
     out
 }
 
@@ -238,10 +284,23 @@ fn best_of<'a>(scored: impl Iterator<Item = (f64, &'a Question)>) -> Option<&'a 
     best.1
 }
 
-/// Kelime Jaccard'ı; eşik altındaysa konu jetonları birebir aynı olan soru eşik değerini alır. Eşik altı `None`.
-fn reask_similarity(mine: &BTreeSet<String>, theirs: &BTreeSet<String>, text: &str, other: &str) -> Option<f64> {
+/// `new` aynı sorunun küçük bir yeniden yazımı DEĞİL mi: kelimeler az benziyor ya da numara/kod kümesi farklı.
+///
+/// py: _is_reworded
+pub fn is_reworded(old: &str, new: &str) -> bool {
+    jaccard(&words(old), &words(new)) < REASK_MIN_SIMILARITY || ident_tokens(old) != ident_tokens(new)
+}
+
+/// Kelime Jaccard'ı; eşik altında (ama en az `floor`) ise konu jetonları birebir aynı olan soru eşik değerini alır. Eşik altı `None`.
+fn reask_similarity(
+    mine: &BTreeSet<String>,
+    theirs: &BTreeSet<String>,
+    text: &str,
+    other: &str,
+    floor: f64,
+) -> Option<f64> {
     let mut sim = jaccard(mine, theirs);
-    if sim < REASK_MIN_SIMILARITY {
+    if (floor..REASK_MIN_SIMILARITY).contains(&sim) {
         let (sal, sal_q) = (salient(text), salient(other));
         if sal.len() >= SALIENT_MIN_TOKENS as usize && sal == sal_q {
             sim = REASK_MIN_SIMILARITY;
@@ -255,7 +314,7 @@ fn asks_for_detail(answer: &str) -> bool {
     low.contains("anlamad") || low.contains("understand")
 }
 
-/// Aynı projede yakın zamanda cevaplanmış, `text`e çok benzeyen soru (en benzeri).
+/// Aynı projede yakın zamanda cevaplanmış, `text`e çok benzeyen soru (en benzeri). Numarası/kodu farklı soru başka sorudur.
 ///
 /// py: find_answered_duplicate
 pub fn find_answered_duplicate<'a>(
@@ -280,10 +339,10 @@ pub fn find_answered_duplicate<'a>(
             return None;
         }
         let theirs = words(&q.text);
-        if theirs.is_empty() {
+        if theirs.is_empty() || ident_tokens(text) != ident_tokens(&q.text) {
             return None;
         }
-        reask_similarity(&mine, &theirs, text, &q.text).map(|s| (s, q))
+        reask_similarity(&mine, &theirs, text, &q.text, REASK_TOPIC_MIN_SIMILARITY).map(|s| (s, q))
     }))
 }
 
@@ -309,7 +368,7 @@ pub fn find_open_similar<'a>(
         if theirs.len() < min {
             return None;
         }
-        reask_similarity(&mine, &theirs, text, &q.text).map(|s| (s, q))
+        reask_similarity(&mine, &theirs, text, &q.text, 0.0).map(|s| (s, q))
     }))
 }
 

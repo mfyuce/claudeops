@@ -44,7 +44,7 @@ pub const STARTS: [(&str, &str); 3] =
 ///
 /// py: tbd_questions._CLOSED_RE
 pub const CLOSED_RE: &str = "~~|✅|[Ss]oru yok|SORU YOK|CEVAPLAN|[Cc]evaplandı|\\bCevap(?: \\(|:)|KAPANDI|Kapandı|\
-                             \\bKARAR\\b|DECIDED|\\b[Aa]nswered\\b|ANSWERED|CLOSED|Sahip cevabı|ONAYLI|[Oo]naylı|\
+                             \\bKARAR\\b(?!\\s+(?:BEKL|GEREK(?!Ç)))|DECIDED|\\b[Aa]nswered\\b|ANSWERED|CLOSED|Sahip cevabı|ONAYLI|[Oo]naylı|\
                              ONAYLANDI|[Oo]naylandı|YAZIM BEKL|[Aa]pproved";
 
 /// Öneri yazılmış madde (yazılmamışı belirsiz sayılır).
@@ -367,6 +367,7 @@ mod tests {
     #[test]
     fn closed_words_and_numbers() {
         assert!(closed("Cevap: a") && closed("UNANSWERED") && !closed("KARARLI") && !closed("unanswered"));
+        assert!(closed("KARAR: a") && closed("KARAR GEREKÇESİ") && !closed("KARAR BEKLİYOR"));
         assert_eq!(py_int("٠٠١٢").as_deref(), Ok("12"));
         assert_eq!(py_int("000").as_deref(), Ok("0"));
         assert!(py_int(&"1".repeat(INT_MAX_STR_DIGITS + 1)).is_err());

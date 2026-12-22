@@ -72,5 +72,8 @@
  ],
  "iç yardımcı: `inserts::line_has_answer`; `tbd_insert_answer`/`todo_insert_answer` el vakalarıyla sınanır (`parity/hand_cases.py` 22 Ara Parça 3)": [
   "_line_has_answer"
+ ],
+ "iç yardımcı: `markers::first_mark`; `scan_markers` el vakalarıyla sınanır (`parity/hand_cases.py` 22 Ara Parça 4)": [
+  "_first_mark"
  ]
 }

@@ -30,7 +30,7 @@ use cops_state::Json;
 use cops_steward_core::consts_gen::{
     BRAIN_ASK_PREFIX, JOB_REQUEST_PREFIX, P_QPAGE_TXT, REVIEW_ASK_SOURCE,
 };
-use cops_steward_core::store::{Ask, Reply};
+use cops_steward_core::store::{AddKind, Ask, Reply};
 use cops_steward_core::types::{Config, Question};
 use cops_steward_core::{ask, gates, identity, jobs, jobs2, notify, pyc, questions};
 use serde_json::{json, Map, Value};
@@ -162,8 +162,9 @@ fn s_or(data: &Value, key: &str, default: &str) -> String {
     }
 }
 
-fn is_empty_err(e: &str) -> bool {
-    e == "empty answer" || e == "empty question"
+/// Python `ValueError`: boş ya da sınırı aşan metin.
+fn is_refused(e: &str) -> bool {
+    e == "empty answer" || e == "empty question" || e.starts_with("answer too long")
 }
 
 /// py `_record_brain_denied`: `state.brain_denied[qid] = now` (14 günden eski kayıtlar düşer).
@@ -307,9 +308,9 @@ pub fn http_ask(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<Valu
         routine: false,
         detail: &detail,
     };
-    let (q, _kind) = match store.add_question_ex(ask, c.now, &mut *p.hex) {
+    let (q, kind) = match store.add_question_ex(ask, c.now, &mut *p.hex) {
         Ok(r) => r,
-        Err(e) if is_empty_err(&e) => return Ok(json!({"ok": false, "error": e})),
+        Err(e) if is_refused(&e) => return Ok(json!({"ok": false, "error": e})),
         Err(e) => return Err(e),
     };
     if q.notified_at == 0.0 {
@@ -326,7 +327,8 @@ pub fn http_ask(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<Valu
         }
         out
     };
-    if q.notified_at != 0.0 {
+    // ertelenmiş soruya yeni içerik geldiyse (`Promoted`) yeniden bildirilir
+    if q.notified_at != 0.0 && kind != AddKind::Promoted {
         return Ok(reply(false, true));
     }
     let host = if q.project.is_empty() {
@@ -402,10 +404,10 @@ pub fn find_question_any(
     (String::new(), None)
 }
 
-fn qpage_empty(lang: &str) -> String {
+fn qpage_error(lang: &str, key: &str) -> String {
     P_QPAGE_TXT
         .get(if lang == "en" { "en" } else { "tr" })
-        .and_then(|m| m.get("empty"))
+        .and_then(|m| m.get(key))
         .and_then(Value::as_str)
         .unwrap_or_default()
         .to_string()
@@ -495,10 +497,16 @@ pub fn question_page(
     let answered = match answer_q(c, p, &store, &found_sid, reply) {
         Ok(Some(a)) => a,
         Ok(None) => return Err("question vanished".into()),
-        Err(e) if is_empty_err(&e) => {
+        Err(e) if is_refused(&e) => {
+            let why = if pyc::strip(&answer).is_empty() {
+                "empty"
+            } else {
+                "long"
+            };
+            let error = qpage_error(&lang, why);
             return Ok((
                 400,
-                notify::question_page_html(Some(&q), &lang, "ask", &qpage_empty(&lang), &action),
+                notify::question_page_html(Some(&q), &lang, "ask", &error, &action),
             ));
         }
         Err(e) => return Err(e),
@@ -861,7 +869,7 @@ pub fn http_answer(c: &QaCtx<'_>, p: &mut QaPorts<'_>, data: &Value) -> Result<V
             return Ok(already_answered())
         }
         Ok(None) => return Ok(json!({"ok": false, "error": "unknown question id"})),
-        Err(e) if is_empty_err(&e) => return Ok(json!({"ok": false, "error": e})),
+        Err(e) if is_refused(&e) => return Ok(json!({"ok": false, "error": e})),
         Err(e) => return Err(e),
     };
     store.log(

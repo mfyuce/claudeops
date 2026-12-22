@@ -126,6 +126,8 @@ pub struct QuestionRec {
     pub text: String,
     pub status: String,
     pub routine: bool,
+    /// son ek metin ("" = yok): ertelenmiş soruya yeni ek gelince bildirimde görünür
+    pub extra: String,
 }
 
 /// `_already_sent`/`_mark_after_send` işaretçisi (Python'daki `mark` kapanışı).
@@ -330,8 +332,13 @@ pub fn apply(action: &Action, cfg: &ApplyCfg, fx: &mut dyn Effects) -> Value {
             if outcome == "same" || outcome == "merged" {
                 return json!({"ok": true, "id": q.id, "notified": false, "merged": true});
             }
+            let extra = if q.extra.is_empty() {
+                String::new()
+            } else {
+                format!("\n+ {}", q.extra)
+            };
             let text = format!(
-                "{} {}\n→ {}",
+                "{} {}{extra}\n→ {}",
                 fx.ask_prefix(&q.project),
                 q.text,
                 ask_hint(&q.id, &cfg.sid)
@@ -1115,6 +1122,8 @@ pub struct Recorder {
     pub notify_ok: bool,
     /// `add_question_ex` sonucu: (durum, routine, sonuç).
     pub ask_result: Option<(String, bool, String)>,
+    /// sorunun son ek metni
+    pub ask_extra: String,
     pub gate: Option<Value>,
     pub fast: Option<Value>,
     pub escalate_text: Option<String>,
@@ -1191,6 +1200,7 @@ impl Recorder {
                     a[2].as_str().unwrap_or("").into(),
                 )
             }),
+            ask_extra: v["ask_extra"].as_str().unwrap_or("").into(),
             gate: opt("gate"),
             fast: opt("fast"),
             escalate_text: v["escalate_text"].as_str().map(String::from),
@@ -1416,6 +1426,7 @@ impl Effects for Recorder {
                 text: req.text.clone(),
                 status,
                 routine,
+                extra: self.ask_extra.clone(),
             },
             out,
         )
@@ -1442,6 +1453,7 @@ impl Effects for Recorder {
             text: t,
             status: "open".into(),
             routine: false,
+            extra: String::new(),
         })
     }
     fn undelivered_answer(&mut self, _id: &str) -> bool {
