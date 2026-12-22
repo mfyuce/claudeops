@@ -1,15 +1,17 @@
 """rsstew incelemesi 22 Ara 2026, Parça 5 (küçük modüller) düzeltmelerinin testleri. Canlı tmux/CLI/ağ YOK.
 Çalıştırma: python3 -m unittest discover -s py/tests"""
+import datetime
 import os
 import subprocess
 import sys
 import time
 import unittest
 from unittest import mock
+from zoneinfo import ZoneInfo
 
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from steward_testlib import _Tmp  # noqa: E402
-from claudeops import steward as sw, steward_advance as sa, steward_nowork as snw  # noqa: E402
+from claudeops import steward as sw, steward_advance as sa, steward_nowork as snw, steward_quota as sq  # noqa: E402
 from claudeops.commands import web_steward as ws  # noqa: E402
 
 
@@ -193,6 +195,24 @@ class WorktreeTodoTest(_Tmp):
             rec["p:a:R-1"]["exported_to"] = path
             self.assertEqual([c["todo"] for c in sa.candidates([rec], lambda n: wt)], [want], path)
         self.assertEqual(sa.todo_status(os.path.join(main, "TODO.md"), other, "p:a:R-1"), "missing")
+
+
+class ResetDayPrefixTest(unittest.TestCase):
+    """P5-06: `/usage`in "day N of 7" ekli yeni biçiminde de sıfırlanma zamanı ve günlük tavan çözülür."""
+
+    def test_new_and_old_formats_agree(self):
+        now = datetime.datetime(2026, 12, 22, 21, 0, tzinfo=ZoneInfo("Europe/Istanbul")).timestamp()
+        want = datetime.datetime(2026, 12, 28, 18, 0, tzinfo=ZoneInfo("Europe/Istanbul")).timestamp()
+        old = "Resets Dec 28, 6pm (Europe/Istanbul)"
+        cfg = {"mode": "auto", "final_limit": "99"}
+        for detail in (old, "Resets day 2 of 7 · resets Dec 28, 6pm (Europe/Istanbul)", "Resets day 2 of 7 · Resets Dec 28, 6pm (Europe/Istanbul)"):
+            u = sq.usage_from_entries([{"label": "Current week (all models)", "percent": "60", "detail": detail}], now)
+            self.assertEqual((u.week_pct, u.reset_ts), (60.0, want), detail)
+            self.assertEqual(sq.decide(cfg, u, now).action, "drain", detail)
+        for tail in (" · resets Dec 28, 6pm (Europe/Istanbul)", " · day 2 of 7 · resets Dec 28, 6pm (Europe/Istanbul)"):
+            self.assertEqual(sq.parse_usage("Current week (all models): 60% used" + tail, now).reset_ts, want, tail)
+        u = sq.parse_usage("Current week (all models): 60% used\nCurrent week (Fable): 1% used · resets Dec 28, 6pm (Europe/Istanbul)", now)
+        self.assertIsNone(u.reset_ts)
 
 
 if __name__ == "__main__":
