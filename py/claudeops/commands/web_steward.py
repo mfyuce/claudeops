@@ -2712,6 +2712,53 @@ def _stop_exact_and_wait(session: str, target: str, lang: str, sid: str,
         waited += 0.5
 
 
+def _hold_directive(project: str, text: str, sid: str) -> bool:
+    """`ho_on_open`: açılan ESKİ konuşma önce devrediliyor, direktif ona yazılmaz. Metin `state.held_directives[proje]`e konur,
+    devirden sonraki ilk gönderim (`respawn` ya da sonraki açılış) onu da taşır. Aynı metin ikinci kez eklenmez.
+    Dönen: kayıt yazıldı mı."""
+    try:
+        with sw.steward_lock(sid):
+            state = sw.load_state(sid)
+            held = state.setdefault("held_directives", {}).setdefault(project, [])
+            if not any(h.get("text") == text for h in held):
+                held.append({"text": text, "at": time.time()})
+                sw.save_state(state, sid)
+        sw.log_event("directive_held", paths=sid, name=project, chars=len(text))
+        return True
+    except Exception as e:
+        diag_log("steward_hold_directive_failed", sid=sid, project=project, error=repr(e))
+        return False
+
+
+def _held_directives(project: str, session: str, sid: str) -> List[str]:
+    """Bekletilen direktifler; oturum hâlâ devir yazıyorsa (`ho_pending`) boş: metin devirden sonraki TAZE oturuma gider."""
+    try:
+        state = sw.load_state(sid)
+        if session in (state.get("ho_pending") or {}):
+            return []
+        texts = [str(h.get("text") or "") for h in ((state.get("held_directives") or {}).get(project) or [])]
+        return [t for t in texts if not _already_sent(lambda t=t: _drop_held_directive(project, t, sid), sid, "held_directive",
+                                                      f"{project}:{_wake_sha(t)}")]
+    except Exception:
+        return []
+
+
+def _drop_held_directive(project: str, text: str, sid: str) -> None:
+    with sw.steward_lock(sid):
+        state = sw.load_state(sid)
+        held = state.get("held_directives") or {}
+        left = [h for h in held.get(project) or [] if h.get("text") != text]
+        if left:
+            held[project] = left
+        else:
+            held.pop(project, None)
+        if held:
+            state["held_directives"] = held
+        else:
+            state.pop("held_directives", None)
+        sw.save_state(state, sid)
+
+
 def _give_directive(project: sw.Project, text: str, **kw: Any) -> Dict[str, Any]:
     """`_give_directive_impl` + etiket kuralı: başarılı girişten (start/cevap/direktif/yeniden açma; hepsi buradan geçer)
     sonra projenin `stuck`/`waiting-owner` etiketleri kalkar (`sw.auto_remove_labels`)."""
@@ -2796,6 +2843,9 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
             if not res.get("ok"):
                 return res
             if res.get("ho_on_open"):    # açılışta devir gitti: direktif/cevap devirden sonraki TAZE oturuma (respawn) gider
+                if text and not _hold_directive(project.name, text, cfg.sid):
+                    return {"ok": False, "name": target, "code": "directive_not_saved", "started": True,
+                            "error": "session opened for a handover first and the directive could not be saved; send it again"}
                 return {"ok": True, "name": target, "skipped": "ho_on_open", "started": True}
             started_here = bool(res.get("started"))
             live = _live_sessions(target, cfg.sid)
@@ -2814,7 +2864,9 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
         except Exception:
             compact = False
     shown = project if compact else _fresh_note_project({project.name: project, **sw.load_projects(paths)}, project, lang)
-    message = sw.build_directive(shown, lang=lang, extra=text, answer=answer, more=more, compact=compact,
+    held = _held_directives(project.name, sname, cfg.sid)
+    extra = "\n\n".join([t for t in [text] if t] + [t for t in held if t != text])
+    message = sw.build_directive(shown, lang=lang, extra=extra, answer=answer, more=more, compact=compact,
                                 paths=paths)
     if not started_here and _wake_gate(cfg, paths, sname, reason, answer, message, actor):
         return {"ok": True, "name": sname, "skipped": "wake_repeat"}
@@ -2846,6 +2898,9 @@ def _give_directive_impl(project: sw.Project, text: str, *, model: str = "", eff
         unrecorded = not _mark_after_send(lambda: sw.mark_delivered(answer.id, paths), cfg.sid, "answer", answer.id)
         for m in more or []:
             unrecorded |= not _mark_after_send(lambda m=m: sw.mark_delivered(m.id, paths), cfg.sid, "answer", m.id)
+    for t in held:
+        _mark_after_send(lambda t=t: _drop_held_directive(project.name, t, cfg.sid), cfg.sid, "held_directive",
+                         f"{project.name}:{_wake_sha(t)}")
     if project.name in sw.load_projects(paths):
         try:
             sw.upsert_project(project.name, paths=paths, last_visit=time.time(),

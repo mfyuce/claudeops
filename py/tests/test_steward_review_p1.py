@@ -82,5 +82,51 @@ class ManualNamesakeTest(_Local):
         self.assertIsNone(ws._target("hcr", "engine", world=stale))
 
 
+class HeldDirectiveTest(_Local):
+    """P1-03: `ho_on_open` yolunda gönderilmeyen direktif metni devirden sonraki taze oturuma gider."""
+    TEXT = "raporun üçüncü bölümünü yeniden yaz"
+
+    def _open_with_handover(self, **kw):
+        def ensure(name, **k):
+            self.run_session("hcr")
+            state = sw.load_state()
+            state["ho_pending"] = {"hcr": time.time()}
+            sw.save_state(state)
+            return {"ok": True, "started": True, "ho_on_open": True}
+        with mock.patch.object(ws, "_ensure_running", ensure):
+            return ws.http_directive(dict(name="hcr", text=self.TEXT, **kw))
+
+    def test_text_reaches_the_session_opened_after_handover(self):
+        res = self._open_with_handover()
+        self.assertEqual((res["ok"], res["skipped"], self.sent), (True, "ho_on_open", []), res)
+        p = sw.load_projects()["hcr"]
+        ws._give_directive(p, "ara mesaj", cfg=ws.steward_config(), host="")      # eski oturum hâlâ devir yazıyor: metin ona gitmez
+        self.assertNotIn(self.TEXT, self.sent[-1][1])
+        state = sw.load_state()
+        state["ho_pending"] = {}                                                   # plan_tick respawn'ı planlarken siler
+        sw.save_state(state)
+        with mock.patch.object(ws, "_ensure_running", lambda *a, **k: {"ok": True, "started": True}):
+            res = ws._respawn_local("hcr", ws.steward_config(), sw.load_projects(), None, "")
+        self.assertTrue(res["ok"], res)
+        self.assertIn(self.TEXT, self.sent[-1][1])
+        self.assertNotIn("held_directives", sw.load_state())
+        ws._give_directive(p, "sonraki", cfg=ws.steward_config(), host="")        # bir kez gider
+        self.assertNotIn(self.TEXT, self.sent[-1][1])
+
+    def test_failed_send_keeps_the_text(self):
+        self._open_with_handover()
+        sw.save_state(dict(sw.load_state(), ho_pending={}))
+        with mock.patch.object(ws, "_send", lambda *a, **k: False):
+            res = ws._give_directive(sw.load_projects()["hcr"], "", cfg=ws.steward_config(), host="")
+        self.assertFalse(res["ok"])
+        self.assertEqual([h["text"] for h in sw.load_state()["held_directives"]["hcr"]], [self.TEXT])
+
+    def test_unsaved_text_is_not_reported_ok(self):
+        with mock.patch.object(ws, "_ensure_running", lambda *a, **k: {"ok": True, "started": True, "ho_on_open": True}), \
+                mock.patch.object(sw, "save_state", side_effect=OSError(28, "No space left on device")):
+            res = ws._give_directive(sw.load_projects()["hcr"], self.TEXT, cfg=ws.steward_config(), host="")
+        self.assertEqual((res["ok"], res.get("code")), (False, "directive_not_saved"), res)
+
+
 if __name__ == "__main__":
     unittest.main()
