@@ -52,6 +52,14 @@ pub const LIFECYCLE_ACTIVATION_FILE: &str = "front_session_lifecycle";
 pub const HANDOVER_ACTIVATION_FILE: &str = "front_session_handover";
 /// Durum dizininde bu dosya varsa `POST /api/live-model` ve `/api/live-effort` (transkriptten salt okuma) Rust'ta.
 pub const LIVE_ACTIVATION_FILE: &str = "front_session_live";
+/// Durum dizininde bu dosya varsa `POST /api/session/lock|unlock|activate` (kendi grafik oturumumuz, `loginctl`) Rust'ta.
+pub const GRAPHICAL_ACTIVATION_FILE: &str = "front_session_graphical";
+/// Durum dizininde bu dosya varsa `POST /api/layout` (pencere yerleştirme: xdotool/wmctrl/xrandr) Rust'ta.
+pub const LAYOUT_ACTIVATION_FILE: &str = "front_session_layout";
+pub const LAYOUT_PATH: &str = "/api/layout";
+pub const SESSION_LOCK_PATH: &str = "/api/session/lock";
+pub const SESSION_UNLOCK_PATH: &str = "/api/session/unlock";
+pub const SESSION_ACTIVATE_PATH: &str = "/api/session/activate";
 /// Durum dizininde bu dosya varsa `POST /api/snapshot/resume` (W99) Rust'ta ([`SnapshotResumeHook`]).
 pub const RESUME_ACTIVATION_FILE: &str = "front_snapshot_resume";
 pub const RESUME_PATH: &str = "/api/snapshot/resume";
@@ -74,6 +82,10 @@ pub struct SessionHook {
     handover: bool,
     /// live-model + live-effort ([`LIVE_ACTIVATION_FILE`]).
     live: bool,
+    /// session/lock|unlock|activate ([`GRAPHICAL_ACTIVATION_FILE`]).
+    graphical: bool,
+    /// `POST /api/layout` ([`LAYOUT_ACTIVATION_FILE`]).
+    layout: bool,
     /// reactivate (lifecycle anahtarı VE oturum açılabiliyor).
     reactivate: bool,
     /// W99 snapshot resume (kendi etkinleştirme dosyası; açılış ön koşulları [`open_enabled`] ile aynı).
@@ -196,11 +208,13 @@ impl SessionHook {
         let lifecycle = ctx.state_dir.join(LIFECYCLE_ACTIVATION_FILE).is_file();
         let handover = ctx.state_dir.join(HANDOVER_ACTIVATION_FILE).is_file();
         let live = ctx.state_dir.join(LIVE_ACTIVATION_FILE).is_file();
+        let graphical = ctx.state_dir.join(GRAPHICAL_ACTIVATION_FILE).is_file();
+        let layout = ctx.state_dir.join(LAYOUT_ACTIVATION_FILE).is_file();
         let reactivate = lifecycle && ctx.session_open_block.is_none();
         let resume = resume_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
         let save = ctx.state_dir.join(SAVE_ACTIVATION_FILE).is_file();
         let diag_ask = diag_ask_enabled(&ctx.state_dir, ctx.session_open_block.as_deref());
-        if !open && !close && !lifecycle && !handover && !live && !resume && !save && !diag_ask {
+        if !open && !close && !lifecycle && !handover && !live && !graphical && !layout && !resume && !save && !diag_ask {
             return None;
         }
         let refuse = |why: &str| {
@@ -225,6 +239,8 @@ impl SessionHook {
             lifecycle,
             handover,
             live,
+            graphical,
+            layout,
             reactivate,
             resume,
             save,
@@ -273,6 +289,12 @@ impl SessionHook {
         }
         if self.live {
             v.extend([LIVE_MODEL_PATH, LIVE_EFFORT_PATH]);
+        }
+        if self.graphical {
+            v.extend([SESSION_LOCK_PATH, SESSION_UNLOCK_PATH, SESSION_ACTIVATE_PATH]);
+        }
+        if self.layout {
+            v.push(LAYOUT_PATH);
         }
         v
     }
@@ -344,8 +366,11 @@ fn parse_json_body<B: AsRef<[u8]>>(
 
 impl RouteHook for SessionHook {
     fn route(&self, view: &RequestView) -> Option<usize> {
-        (view.method == "POST" && Kind::of(&view.path).is_some_and(|k| self.serves(k)))
-            .then_some(MAX_JSON_BODY_BYTES)
+        (view.method == "POST"
+            && (Kind::of(&view.path).is_some_and(|k| self.serves(k))
+                || (self.graphical && is_graphical_path(&view.path))
+                || (self.layout && view.path == LAYOUT_PATH)))
+        .then_some(MAX_JSON_BODY_BYTES)
     }
 
     fn handle(&self, _req: RouteRequest) -> BoxFut<'_, RouteResponse> {
@@ -359,6 +384,33 @@ impl RouteHook for SessionHook {
 
     fn handle_or_pass_body(&self, req: RouteRequest) -> BoxFut<'_, Option<RouteResponse>> {
         Box::pin(async move {
+            if self.layout && req.view.path == LAYOUT_PATH {
+                let parsed = match parse_json_body(req.body) {
+                    Ok(p) => p,
+                    Err(r) => return r,
+                };
+                if !local_host(&parsed) {
+                    return None; // `/api/layout` host-routed: uzak host Python'da
+                }
+                let inner = self.inner.clone();
+                return tokio::task::spawn_blocking(move || layout_run(&inner, &parsed))
+                    .await
+                    .ok()
+                    .map(|j| json_reply(200, &j));
+            }
+            if self.graphical && is_graphical_path(&req.view.path) {
+                let view = req.view;
+                let parsed = match parse_json_body(req.body) {
+                    Ok(p) => p,
+                    Err(r) => return r,
+                };
+                let inner = self.inner.clone();
+                return tokio::task::spawn_blocking(move || graphical_run(&inner, &view, &parsed))
+                    .await
+                    .ok()
+                    .flatten()
+                    .flatten();
+            }
             let kind = Kind::of(&req.view.path)?;
             let parsed = match parse_json_body(req.body) {
                 Ok(p) => p,
@@ -396,6 +448,166 @@ impl RouteHook for SessionHook {
             payload: serde_json::json!({"path": view.path}),
         })
     }
+}
+
+/// `POST /api/layout` gövdesi (Python `do_POST`: `pin` str, `groups` liste, `claude_only` varsayılan True, `dry_run` varsayılan False).
+/// `claude_only` iken bilinen adlar = `find_sessions` adları ∪ `running_mirrors` anahtarları (Python `set(mirrors.running_mirrors())`
+/// de anahtarları olduğu gibi katar).
+fn layout_run(inner: &Inner, body: &Json) -> Json {
+    let lang = if body.get("lang").and_then(Json::as_str) == Some("en") {
+        "en"
+    } else {
+        "tr"
+    };
+    let pin = body.get("pin").map_or(String::new(), pycompat::str_of);
+    let groups: Vec<String> = match body.get("groups") {
+        None => Vec::new(),
+        Some(Json::Array(a)) => a.iter().map(pycompat::str_of).collect(),
+        Some(other) => vec![pycompat::str_of(other)],
+    };
+    let claude_only = body.get("claude_only").map(Json::truthy).unwrap_or(true);
+    let dry_run = body.get("dry_run").is_some_and(Json::truthy);
+    let settings = std::fs::read_to_string(inner.rt.paths().settings_json())
+        .ok()
+        .and_then(|t| Json::parse(&t).ok())
+        .filter(|j| matches!(j, Json::Object(_)))
+        .unwrap_or_else(|| Json::Object(cops_state::Map::new()));
+    let mut known: Vec<String> = Vec::new();
+    if claude_only {
+        let scfg = scan_config(inner.rt.paths());
+        let scan = cops_procscan::find_sessions(&scfg, cops_procscan::CpuMode::Skip);
+        known.extend(scan.sessions.into_iter().map(|s| s.name));
+        known.extend(cops_procscan::mirrors::running_mirrors(&scfg).into_keys());
+    }
+    let cfg = cops_ep_session::layout::LayoutCfg {
+        settings: &settings,
+        known_names: &known,
+    };
+    cops_ep_session::layout::run_layout(
+        &crate::layout_env::RealLayoutEnv,
+        &cfg,
+        &pin,
+        &groups,
+        claude_only,
+        None,
+        dry_run,
+        lang,
+    )
+}
+
+fn is_graphical_path(p: &str) -> bool {
+    matches!(
+        p,
+        SESSION_LOCK_PATH | SESSION_UNLOCK_PATH | SESSION_ACTIVATE_PATH
+    )
+}
+
+/// Günlük alanı için `Json` -> `serde_json` (yalnız `res.get(..)` türleri: bool/str/null).
+fn log_val(j: Option<&Json>) -> serde_json::Value {
+    match j {
+        Some(Json::Bool(b)) => serde_json::Value::Bool(*b),
+        Some(Json::Str(s)) => serde_json::Value::String(s.clone()),
+        _ => serde_json::Value::Null,
+    }
+}
+
+/// `web._session_lock` + `/api/session/activate` gövdesi. `None` = Python'a bırak (uzak host: yalnız `activate` host-routed).
+fn graphical_run(
+    inner: &Inner,
+    view: &RequestView,
+    body: &Json,
+) -> Option<Option<RouteResponse>> {
+    let env = cops_ep_session::graphical::RealEnv::default();
+    let user = cops_ep_session::graphical::current_user();
+    let settings = std::fs::read_to_string(inner.rt.paths().settings_json())
+        .ok()
+        .and_then(|t| Json::parse(&t).ok())
+        .filter(|j| matches!(j, Json::Object(_)))
+        .unwrap_or_else(|| Json::Object(cops_state::Map::new()));
+    let cfg = cops_ep_session::graphical::Cfg {
+        user: &user,
+        auto: cops_ep_session::graphical::auto_activate_enabled(&settings),
+        unlock_enabled: cops_ep_session::graphical::unlock_enabled(&settings),
+    };
+    let diag = &inner.rt.diag;
+    let local = local_host(body);
+    if view.path == SESSION_ACTIVATE_PATH {
+        if !local {
+            return Some(None); // `host` alanı Python'da uzağa yönlenir (HOST_ROUTED_PATHS)
+        }
+        let confirm = body.get("confirm").is_some_and(Json::truthy);
+        let res = cops_ep_session::graphical::activate(&env, &cfg, confirm);
+        diag.log(
+            "session_activate",
+            &[
+                ("ok", log_val(res.get("ok"))),
+                ("already", log_val(res.get("already"))),
+                ("need_confirm", log_val(res.get("need_confirm"))),
+                ("active_user", log_val(res.get("active_user"))),
+                ("confirm", serde_json::Value::Bool(confirm)),
+            ],
+        );
+        return Some(Some(json_reply(200, &res)));
+    }
+    let action = if view.path == SESSION_LOCK_PATH {
+        "lock"
+    } else {
+        "unlock"
+    };
+    let actor = match body.get("actor") {
+        Some(v) if v.truthy() => match v {
+            Json::Str(s) => pycompat::strip(s),
+            other => pycompat::strip(&pycompat::repr(other)),
+        },
+        _ => String::new(),
+    };
+    let actor = if actor.is_empty() { "human".to_string() } else { actor };
+    let ip = view.client_ip.to_string();
+    if !local {
+        return Some(Some(fail(400, "local_only")));
+    }
+    let agent_token = view
+        .header("authorization")
+        .and_then(|a| a.strip_prefix("Bearer "))
+        .map(|t| t.trim().to_string())
+        .is_some_and(|t| {
+            cops_providers::real::agents::AgentRegistry::new(inner.rt.paths())
+                .parent_for_token(&t)
+                .is_some()
+        });
+    if actor != "human" || agent_token {
+        diag.log(
+            "session_lock_refused",
+            &[
+                ("action", serde_json::Value::String(action.into())),
+                ("actor", serde_json::Value::String(actor)),
+                ("ip", serde_json::Value::String(ip)),
+            ],
+        );
+        return Some(Some(fail(403, "human_only")));
+    }
+    let confirm = body.get("confirm").is_some_and(Json::truthy);
+    let res = cops_ep_session::graphical::set_lock(&env, &cfg, action, confirm, 2.0);
+    let origin: String = view.header("origin").unwrap_or("").chars().take(80).collect();
+    diag.log(
+        "session_lock",
+        &[
+            ("action", serde_json::Value::String(action.into())),
+            ("actor", serde_json::Value::String("human".into())),
+            ("ip", serde_json::Value::String(ip)),
+            ("ok", log_val(res.get("ok"))),
+            ("already", log_val(res.get("already"))),
+            ("need_confirm", log_val(res.get("need_confirm"))),
+            ("error", log_val(res.get("error"))),
+            ("origin", serde_json::Value::String(origin)),
+        ],
+    );
+    let status = if res.get("error").and_then(Json::as_str) == Some("unlock_disabled") {
+        403
+    } else {
+        200
+    };
+    Some(Some(json_reply(status, &res)))
 }
 
 /// Gerçek [`ResumeEnv`]: her adım `Inner::with_ctx` ile TAZE taramayla kurulur.
@@ -743,6 +955,16 @@ mod tests {
         std::fs::write(d.path().join(OPEN_ACTIVATION_FILE), "").unwrap();
         assert!(open_enabled(d.path(), None));
         assert!(!open_enabled(d.path(), Some("notes postgres")));
+    }
+
+    #[test]
+    fn layout_off_by_default_and_path_fixed() {
+        // SessionHook::new kaydı etkinleştirme DOSYASINA bağlı: dosya yokken bayrak kapalı, yol sabit.
+        let d = tempfile::tempdir().unwrap();
+        assert!(!d.path().join(LAYOUT_ACTIVATION_FILE).is_file());
+        assert_eq!(LAYOUT_ACTIVATION_FILE, "front_session_layout");
+        assert_eq!(LAYOUT_PATH, "/api/layout");
+        assert!(!is_graphical_path(LAYOUT_PATH));
     }
 
     #[test]

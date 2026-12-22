@@ -103,9 +103,11 @@ impl Plan {
 mod diag;
 mod exec;
 pub use exec::kill_word;
+pub mod graphical;
 pub mod handover_apply;
 pub mod ho_stop;
 pub mod kill;
+pub mod layout;
 mod ops;
 pub mod real_env;
 pub mod real_host;
