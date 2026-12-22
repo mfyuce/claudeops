@@ -366,7 +366,8 @@ def handover_faz1(
     # Ho başında timestamp yaz — needs_ho baseline karşılaştırması için (bash _handover_stamp).
     # dry-run YAZMAZ (önizleme baseline'ı kaydırıp sonraki gerçek batch'te commit'leri "eski" gösteriyordu;
     # review 2026-11-04 E3/4A R-02) ve yazım atomik (yarım dosya `ci > ""` ile her commit'i yeni sayardı; 4B R-7).
-    if not dry_run:
+    # Yalnız toplu kipte: tek hedefli ho, baz kaydı olmayan BAŞKA repoların "son ho" zamanını kaydırmasın.
+    if not dry_run and not names:
         from .paths import STATE_DIR
         import datetime
         try:

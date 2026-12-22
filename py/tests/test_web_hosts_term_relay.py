@@ -71,6 +71,7 @@ class TermRelayTests(unittest.TestCase):
         self.connect_calls = 0   # başarısız olanlar dahil TÜM ws_connect denemeleri
         self.connect_error = None
         self.logged = []         # diag_log(event, **data) çağrıları
+        self.kwargs = []
 
         def fake_connect(url, **kwargs):
             self.connect_calls += 1
@@ -79,6 +80,7 @@ class TermRelayTests(unittest.TestCase):
             ws = FakeWS()
             self.conns.append(ws)
             self.urls.append(url)
+            self.kwargs.append(kwargs)
             return ws
 
         for p in (
@@ -210,7 +212,9 @@ class TermRelayTests(unittest.TestCase):
         self.assertTrue(wait_for(lambda: len(self.urls) == 1))
         qs = self._qs(self.urls[0])
         self.assertEqual(qs["lite"], ["1"])
-        self.assertEqual((qs["name"], qs["lang"], qs["token"]), (["s1"], ["en"], ["not-a-real-token"]))
+        self.assertEqual((qs["name"], qs["lang"]), (["s1"], ["en"]))
+        self.assertNotIn("token", qs)           # token sorguda değil, başlıkta
+        self.assertEqual(self.kwargs[0]["additional_headers"]["Authorization"], "Bearer not-a-real-token")
         self.assertEqual(urllib.parse.urlsplit(self.urls[0]).path, "/ws/term")
 
     def test_plain_relay_does_not_send_lite(self):
@@ -264,6 +268,8 @@ class RemovedGrpcUrlTests(unittest.TestCase):
         self.conns = []
 
         def fake_connect(url, **kwargs):
+            self.assertNotIn("token=", url)
+            self.assertTrue(kwargs["additional_headers"]["Authorization"].startswith("Bearer "))
             self.conns.append((url, FakeWS()))
             return self.conns[-1][1]
 
@@ -297,7 +303,7 @@ class RemovedGrpcUrlTests(unittest.TestCase):
     def test_status_consumer_uses_websocket(self):
         web_hosts._ensure_status_consumer(dict(FAKE_HOST))
         self.assertTrue(wait_for(lambda: len(self.conns) == 1))
-        self.assertIn("/ws?", self.conns[0][0])
+        self.assertEqual(urllib.parse.urlsplit(self.conns[0][0]).path, "/ws")
         self.assertEqual(self.grpc_opens, [])
         self.assertEqual(web_hosts.get_tier("fakehost"), "ws")
 

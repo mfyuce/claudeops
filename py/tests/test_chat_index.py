@@ -57,6 +57,9 @@ class IndexTest(unittest.TestCase):
     def test_classify_ucli_and_iso_overflow(self):
         c = I.classify("local/claude-ucli/work__projects__x/s9.jsonl")
         self.assertEqual((c["cli"], c["project"], c["session"]), ("claude-ucli", "work__projects__x", "s9"))
+        self.assertEqual(I._iso("2026-12-22T10:00:00.000Z"), I._iso(1797933600000))     # UTC dize = aynı anın epoch ms'i
+        self.assertEqual(I._iso("2026-12-22T13:00:00.123456789+03:00"), I._iso(1797933600))
+        self.assertEqual(I._iso("2026-12-22"), "2026-12-22")
         self.assertEqual(I._iso(10**18), "")          # taşan zaman damgası istisna fırlatmaz
 
 

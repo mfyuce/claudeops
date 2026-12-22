@@ -16,6 +16,13 @@ class PanelTransportTest(unittest.TestCase):
         with mock.patch.object(H, "proxy_get", return_value=(out, 200)):
             self.assertTrue(tr.idle())
 
+    def test_idle_rejects_continuation_and_repl_prompts(self):
+        tr = cr.PanelTransport("h", "s")
+        for last, want in (("> ", False), (">>> ", False), ("... ", False), ("heredoc> ", False), ("for> ", False),
+                           ("user@h:~$ ", True), ("host% ", True), ("root@h:/# ", True)):
+            with self.subTest(last=last), mock.patch.object(H, "proxy_get", return_value=({"ok": True, "text": "x\n" + last}, 200)):
+                self.assertIs(tr.idle(), want)
+
     def test_download_rejects_non_200(self):
         tr = cr.PanelTransport("h", "s")
         with tempfile.TemporaryDirectory() as d, mock.patch.object(H, "proxy_get_raw", return_value=(b'{"ok":false}', 404, {}, None)):
