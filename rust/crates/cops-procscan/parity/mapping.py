@@ -1730,7 +1730,7 @@ rsproc_stuck_fresh_decision:5:96a923dbfd
 disk_clean:23:0d47f6317c
 turns_same_answer:11:1fb1880755
 kill_scanned_identity:9:7bf8478aaa
-self_protect_background:4:11a803563c
+self_protect_background:6:8ccd7542fe
 """
 
 

@@ -212,8 +212,8 @@ def _run_inner(args, display, models, roster) -> int:
             self_hits = [s for s in procs if runs_inside(s, protected)]
             if self_hits:
                 for s in self_hits:
-                    print(f"  ⊘ self: {s.name} (pid={s.pid}) — bu komut onun içinden çalışıyor, kill atlandı")
-                procs = [s for s in procs if not runs_inside(s, protected)]
+                    print(f"  ⊘ self: {s.name} (pid={s.pid}) — bu komut onun içinden çalışıyor, atlandı")
+                continue        # oturum hâlâ çalışıyor: aynı adla ikincisi açılmaz
             if procs:
                 # Yeniden açılamayacak oturum öldürülmez (anahtar yok, tavan doldu, klasör silinmiş...).
                 refusal = _reopen_refusal(spawn_session, **spawn_args)
