@@ -412,6 +412,15 @@ class SmallFixesTest(_Tmp):
         self.assertEqual((q2.id, how), (q.id, "merged"))
         self.assertEqual(sw.add_question_ex("p", "`plan.md` bekliyor (TBD#332); hangisini seçeyim acaba?")[1], "new")
 
+    def test_manual_tour_ignores_file_questions_like_the_engine(self):
+        sw.upsert_project("p", phase="planned", goal="g")
+        sw.save_questions([sw.Question(id="q1", project="p", text="[TOBEDECIDED TBD#1] x", created_at=1.0, source=sw.TBD_FILE_SOURCE + "TBD#1")])
+        v = sw.SessionView(name="p", running=True, blueprint="p", busy=False, last_activity=time.time() - 9e5, started_at=time.time() - 9e5)
+        with mock.patch.object(ws, "_collect_views", lambda cfg: [v]), mock.patch.object(ws, "_ready_check_of", lambda *a: None), \
+                mock.patch.object(ws, "brain_start", lambda cfg: {"ok": False, "error": "madde var"}):
+            r = ws.run_tour(cfg=sw.Config(), world=sw.World(sid="default", owners={"p": "default"}, owned={"p": "p"}))
+        self.assertEqual(r["error"], "madde var")
+
 
 if __name__ == "__main__":
     unittest.main()
