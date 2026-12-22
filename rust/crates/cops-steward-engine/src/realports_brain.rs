@@ -430,6 +430,14 @@ impl BrainControl {
         self.locked(sid, |cfg, p| brainlife::brain_control(start, cfg, p))
     }
 
+    /// `run_tour`un `brain_start(cfg)` (fresh=False: koşan beyin yeniden açılmaz). `Err`/bilinmeyen kimlik = `None`.
+    pub fn start_plain(&self, sid: &str) -> Option<cops_state::Json> {
+        self.locked(sid, |cfg, p| {
+            let v = brainlife::brain_start(cfg, p, false, false).ok()?;
+            cops_state::Json::parse(&cops_steward_core::pyc::json_dumps(&v)).ok()
+        })
+    }
+
     /// `up`: `brain_start(steward_config(sid))` (`fresh=True`); `Err` (Python istisnası) = `None`.
     pub fn start(&self, sid: &str) -> Option<cops_state::Json> {
         self.locked(sid, |cfg, p| {
