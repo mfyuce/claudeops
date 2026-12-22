@@ -7132,6 +7132,28 @@ def http_project_remove(data: Dict[str, Any], sid: str = "default") -> Dict[str,
     return {"ok": ok} if ok else {"ok": False, "error": f"not a project of steward {sid}: {name!r}"}
 
 
+def _register_fields(known: Optional["sw.Project"], data: Dict[str, Any]) -> Dict[str, Any]:
+    """Kayıt çağrısının yazacağı alanlar. Kimlikte zaten kayıtlı projede (`known`) yalnız AÇIKÇA verilenler: verilmeyen faz
+    `planning`e dönmez (sahibin paused'ı kalır), verilmeyen amaç/tür silinmez."""
+    phase = data.get("phase") if data.get("phase") in sw.PHASES else None
+    kind, goal = data.get("kind") or None, str(data.get("goal") or "").strip() or None
+    if known is None:
+        phase, kind, goal = phase or "planning", kind or "", goal or ""
+    return {"phase": phase, "kind": kind, "goal": goal, "priority": data.get("priority"),
+            "cadence_minutes": data.get("cadence_minutes")}
+
+
+def _register_brain_phase(name: str, known: Optional["sw.Project"], data: Dict[str, Any], sid: str) -> Optional[Dict[str, Any]]:
+    """Beyin kayıtlı projenin fazını kayıt aracıyla değiştirirse değişiklik `http_project_upsert`in beyin kapılarından
+    (gerekçe, `brain_pause_verdict`, "owner decision") geçer. `None` = devam."""
+    if known is None or data.get("actor") != "brain":
+        return None
+    if data.get("phase") not in sw.PHASES or data["phase"] == known.phase:
+        return None
+    res = http_project_upsert({"name": name, "phase": data["phase"], "actor": "brain", "reason": data.get("reason")}, sid)
+    return None if res.get("ok") else res
+
+
 def _register_remote(name: str, host: str, want_host: str, known: Optional["sw.Project"], data: Dict[str, Any],
                      cfg: sw.Config) -> Dict[str, Any]:
     """`http_register`in uzak kolu (A6): uzak host'taki MEVCUT roster satırını benimser (taze `registered` satırında ad
@@ -7153,11 +7175,11 @@ def _register_remote(name: str, host: str, want_host: str, known: Optional["sw.P
         why = sw.reserved_reason(name, _ownership_index(fresh=True))
         if why:
             return {"ok": False, "error": str(sw.ReservedName(name, why))}
-    phase = data.get("phase") if data.get("phase") in sw.PHASES else "planning"
+    denied = _register_brain_phase(name, known, data, cfg.sid)
+    if denied is not None:
+        return denied
     try:
-        p = sw.upsert_project(name, paths=paths, phase=phase, kind=data.get("kind") or "",
-                              goal=str(data.get("goal") or "").strip(), priority=data.get("priority"),
-                              cadence_minutes=data.get("cadence_minutes"), host=host)
+        p = sw.upsert_project(name, paths=paths, host=host, **_register_fields(known, data))
     except ValueError as e:
         return {"ok": False, "error": str(e)}
     idea_id = str(data.get("idea_id") or "")
@@ -7225,6 +7247,9 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         if why:
             return {"ok": False, "error": str(sw.ReservedName(name, why))}
     warning = _prefix_warning(name, cfg.sid, idx)
+    denied = _register_brain_phase(name, known, data, cfg.sid)
+    if denied is not None:
+        return denied
     try:
         os.makedirs(cwd, exist_ok=True)
     except OSError as e:
@@ -7260,10 +7285,16 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         if copied or listed:
             lines.append("## Kaynaklar" if cfg.lang != "en" else "## Resources")
             lines += [f"- kaynaklar/{c}" for c in copied] + [f"- {l}" for l in listed]
+        block = "\n".join(lines).rstrip() + "\n"
         try:
             mode = "a" if os.path.exists(goal_path) else "w"
-            with open(goal_path, mode, encoding="utf-8") as f:
-                f.write(("\n" if mode == "a" else "") + "\n".join(lines).rstrip() + "\n")
+            old = ""
+            if mode == "a":
+                with open(goal_path, encoding="utf-8", errors="replace") as f:
+                    old = f.read()
+            if block not in old:        # aynı kayıt yinelenirse aynı blok bir daha eklenmez
+                with open(goal_path, mode, encoding="utf-8") as f:
+                    f.write(("\n" if mode == "a" else "") + block)
         except OSError as e:
             return {"ok": False, "error": f"cannot write GOAL.md: {e}"}
     cli = str(data.get("cli") or "").strip()
@@ -7274,10 +7305,8 @@ def http_register(data: Dict[str, Any], sid: str = "default") -> Dict[str, Any]:
         reg = _act("register_project", name, cwd, model=model, cli=cli, lang=cfg.lang)
         if not reg.get("ok"):
             return reg
-    phase = data.get("phase") if data.get("phase") in sw.PHASES else "planning"
     try:
-        p = sw.upsert_project(name, paths=paths, phase=phase, kind=data.get("kind") or "", goal=goal,
-                              priority=data.get("priority"), cadence_minutes=data.get("cadence_minutes"))
+        p = sw.upsert_project(name, paths=paths, **_register_fields(known, data))
     except ValueError as e:     # yarış: denetimden sonra başka kimlik talep etti (OwnedElsewhere) ya da rezerve
         return {"ok": False, "error": str(e), "cwd": cwd, "copied": copied, "roster": reg}
     idea_id = str(data.get("idea_id") or "")
