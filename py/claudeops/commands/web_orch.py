@@ -699,6 +699,17 @@ def _run_thread(run_id: str, workers: List[orch.Participant], controller: Option
             _CANCEL_EVENTS.pop(run_id, None)
 
 
+def recover_at_boot() -> None:
+    """Önceki süreçte yarım kalan koşular (iş parçacığı restart'la öldü) `failed` olur; aksi halde sonsuza `working`."""
+    for run in orch_store.list_runs(100):
+        if run.get("status") in ("briefing", "working", "deciding") and run.get("id") != _ACTIVE_RUN_ID:
+            run["status"] = "failed"
+            run["outcome"] = dataclasses.asdict(orch.Outcome(method="none", note="interrupted by restart"))
+            run["updated_at"] = time.time()
+            orch_store.save_run(run)
+            diag_log("orch_run_interrupted", run_id=run.get("id"))
+
+
 def start_run(participants: List[dict], task: str, verdict_hint: str = "",
               worker_timeout: float = DEFAULT_WORKER_TIMEOUT_SECONDS, lang: str = "tr") -> Tuple[Optional[str], Optional[str]]:
     """(run_id, None) ya da (None, hata-metni). Preflight'ı geçerse dispatch

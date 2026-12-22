@@ -7202,6 +7202,10 @@ def run(args) -> int:
         if tunnel_proc is not None:
             _terminate_tunnel()      # bind hatasında tünel yetim kalıp başka süreci dışarı açmasın
         return 1
+    try:
+        web_orch.recover_at_boot()       # port bizim olduktan sonra: başka canlı panelin koşusu ezilmesin
+    except Exception as _e:      # noqa: BLE001
+        diag_log("orch_recover_failed", error=repr(_e)[:200])
     print(f"claudeops web  →  {_shown_url(f'http://{args.host}:{args.port}', token)}")
     print(f"  token dosyası: {TOKEN_FILE} (chmod 600)")
     print("  ⚠ Bu token'ı KİMSEYLE paylaşma — panele/API'ye erişen herkes senin CLI")
