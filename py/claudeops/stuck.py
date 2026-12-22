@@ -31,7 +31,7 @@ import psutil
 
 from . import owner_dialog, paths
 from .discovery import find_sessions
-from .kill import kill_session, kill_session_and_parent, KILL_GRACE_SECONDS
+from .kill import kill_session, kill_session_and_parent, scanned_at, KILL_GRACE_SECONDS
 from .providers import get_provider
 from .providers.claude_provider import _live_transcript, live_or_spawn_effort, live_or_spawn_model
 from .session import Session
@@ -206,7 +206,7 @@ def recover_stuck(
         return "skipped: oturum onay/girdi kutusunda bekliyor"
 
     # PROC-02: tmux/gnome ebeveynini de temizler (yalnız pid öldürmek tmux oturumunu/pencereyi artık bırakıyordu)
-    kill_session_and_parent(s.pid, grace=grace, name=s.name)
+    kill_session_and_parent(s.pid, grace=grace, name=s.name, create_time=scanned_at(s))
     # already_dead olsa bile respawn et — proc ölmüş ama resume yine gerekli
 
     # Resume — prompt yok, jsonl'deki son user mesajı tetikleyecek

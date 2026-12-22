@@ -10,7 +10,7 @@ Kullanım:
 """
 from __future__ import annotations
 from ..discovery import find_sessions
-from ..guard import guard_lock
+from ..guard import PROC_WAIT_SECONDS, _NOT_OPENED, _wait_opened, guard_lock
 from ..stuck import find_stuck, recover_stuck, STUCK_CPU_THRESHOLD
 from ..spawn import detect_display
 
@@ -80,6 +80,7 @@ def run(args) -> int:
     display = args.display or detect_display()
     print()
     errors = 0
+    pending = []
     for info in stuck_list:
         prefix = "[dry-run] " if args.dry_run else ""
         print(f"  {prefix}{info.session.name} pid={info.session.pid}...",
@@ -92,7 +93,17 @@ def run(args) -> int:
         except Exception as e:      # noqa: BLE001  ör. AccessDenied: sıradaki oturumlar kurtarılsın
             result = f"error: {type(e).__name__}"
         print(f" {result}")
-        if not (result == "dry-run" or result.startswith("recovered")):
+        if result.startswith("recovered"):
+            pending.append(info.session.name)
+        elif result != "dry-run":
             errors += 1     # yalnız "recovered (...)" | "dry-run" başarı; "skipped: ..." (dokunulmadı) ve her başka değer hata
+
+    # `spawn_session` pencereyi isteyip hemen döner, dönüşü "açıldı" demek değildir: hepsi birlikte süreçten doğrulanır.
+    if pending:
+        opened = _wait_opened(pending, PROC_WAIT_SECONDS)
+        for name in pending:
+            if name not in opened:
+                print(f"  ✗ {name} açılmadı: {_NOT_OPENED}")
+                errors += 1
 
     return errors

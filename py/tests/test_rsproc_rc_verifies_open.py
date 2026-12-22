@@ -9,6 +9,7 @@ from unittest import mock
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), ".."))
 
+from claudeops import guard  # noqa: E402
 from claudeops.commands import rc  # noqa: E402
 from claudeops.session import Session  # noqa: E402
 
@@ -39,10 +40,8 @@ class RcVerifiesOpen(unittest.TestCase):
                 mock.patch.object(rc, "read_models", return_value={}), \
                 mock.patch.object(rc, "roster_by_name", return_value={}), \
                 mock.patch.object(rc, "get_instance", return_value=dict(REC)), \
-                mock.patch.object(rc, "find_sessions", side_effect=scan), \
-                mock.patch.object(rc, "find_by_name", side_effect=lambda n, measure_cpu: [
-                    s for s in scan(False) if s.name == n], create=True), \
-                mock.patch.object(rc, "time", fake_time), \
+                mock.patch.object(guard, "find_sessions", side_effect=scan), \
+                mock.patch.object(guard, "time", fake_time), \
                 mock.patch.object(rc, "spawn_session", side_effect=spawn), \
                 mock.patch.object(rc, "mark_started") as ms, \
                 mock.patch.object(rc, "repo_baseline_set") as base, mock.patch("builtins.print"):

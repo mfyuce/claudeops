@@ -92,6 +92,7 @@ DEFS["discovery.py"] = [
     ok("fold_background", "session.rs::fold_background",
        "U:session.rs::background_folds_into_single_front U:session.rs::background_fold_edge_cases_like_python "
        "I:fake_proc.rs::background_session_folds"),
+    ok("_create_time", "procfs.rs::OwnProc::id", "I:fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse"),
     ok("_ancestors", "discovery.rs::ancestors", "I:real_proc.rs::real_background_subshell_is_one_session",
        "sapma 2 (başka kullanıcının sürecinde durur)"),
     ok("fold_subshells", "session.rs::fold_subshells",
@@ -140,6 +141,7 @@ DEFS["session.py"] = [
     ok("Session.job_id", "session.rs::Session.job_id", "P:scan_sessions I:fake_proc.rs::background_session_folds"),
     ok("Session.parked_job_id", "session.rs::Session.parked_job_id",
        "P:scan_sessions I:fake_proc.rs::background_session_folds"),
+    ok("Session.create_time", "session.rs::Session.proc_id", "I:fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse"),
     ok("Session.bg_pid", "session.rs::Session.bg_pid", "P:scan_sessions I:fake_proc.rs::background_session_folds"),
     ok("Session.is_fresh", "session.rs::Session::is_fresh",
        "P:scan_sessions I:fake_proc.rs::json_source_merges_with_proc_scan "
@@ -672,6 +674,7 @@ CASES["test_discovery_sid.py"] = [
          "I:fake_proc.rs::is_fresh_without_json_entry_for_every_cli"),
     t_ok(cls(k, "test_a_non_claude_cli_keeps_its_cmdline_sid_and_its_old_is_fresh"),
          "I:fake_proc.rs::is_fresh_without_json_entry_for_every_cli", "sahte sağlayıcı yerine ucli ve codex"),
+    t_ok(cls(k, "test_the_scanned_identity_is_carried"), "I:fake_proc.rs::sessions_carry_proc_id_and_verify_detects_reuse"),
     t_ok("CpuSampleTests.test_an_idle_process_is_not_sampled_again_over_a_near_zero_interval",
          "I:fake_proc.rs::cpu_from_two_samples", "Rust'ta süreç başına tek ölçüm var, ikinci okuma yolu yok"),
     t_ok("IsFreshTests.test_flag_unknown_falls_back_to_the_sid "
@@ -1016,7 +1019,8 @@ CASES["test_agy_live_sid.py"] = [
               "test_sid_of_another_name_is_not_taken"), "tur sırasında bulunan kimliği ada yazma", T4),
 ]
 CASES["test_review2212_fixes.py"] = [
-    t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed"),
+    t_oos(cls("KillParentTests", "test_spawn_wrapper_bash_c_is_killed test_interactive_bash_is_not_killed "
+              "test_current_window_tail_is_killed test_someone_elses_bash_c_is_not_killed"),
           "sarmalayıcı bash'i kapatma", T4),
     t_oos("CopyModeQuoteTests.test_target_with_semicolon_is_quoted TermInputLimitTests."
           "test_oversized_text_refused_before_any_tmux_call", "tmux'a yazma", T2),
@@ -1052,6 +1056,9 @@ FILES = {
     "handover_cache_policy": ("devirde model/effort düşürme ve önbellek yaşı", f"{T4}; {T1}"),
     "input_box_typed": ("giriş kutusu ekran okuma", T2),
     "kill_access_denied": ("kill yolu", T4),
+    "kill_scanned_identity": ("kill yolu: taramadaki kimlik öldürmeye taşınır (Rust eşi `cops-ep-session` `kill.rs`)", T4),
+    "self_protect_background": ("`rc`/`handover` kendini koruma, katlanmış arka plan süreci dahil (Rust karşılığı yok: "
+                                "`rc` komutu Rust'ta yazılmadı)", T4),
     "live_model_effort": ("transkriptten canlı model/effort", T1),
     "model_usage": ("son 60 dakika model kullanım taraması", T7),
     "needs_ho_transcript": ("web/toplu devirde transkript seçimi (en yeni dosyaya düşüş Rust'ta yok, sapma 1; sid var "
@@ -1719,9 +1726,11 @@ refresh_stored_opus:3:0f1e19bb9c
 rsproc_base_fallback_registered:8:411e0ec3d3
 rsproc_rc_verifies_open:6:2a95aea23e
 rsproc_reopen_preflight:10:87acd079d3
-rsproc_stuck_fresh_decision:5:96a923dbfd
+rsproc_stuck_fresh_decision:7:e5f0281705
 disk_clean:23:0d47f6317c
 turns_same_answer:11:1fb1880755
+kill_scanned_identity:9:7bf8478aaa
+self_protect_background:6:8ccd7542fe
 """
 
 

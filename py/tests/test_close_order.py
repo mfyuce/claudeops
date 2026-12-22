@@ -20,7 +20,7 @@ class CloseOrderTest(unittest.TestCase):
             open(path, "w").write("mkt\tsonnet\tmedium\n")
             seen = []
 
-            def fake_kill(pid, grace, keep, name=None):
+            def fake_kill(pid, grace, keep, name=None, create_time=None):
                 seen.append(open(path).read())
                 return "ok"
 
