@@ -304,7 +304,9 @@ fn overview_matches_python() {
             m.insert("file".into(), f.map_or(Json::Null, Json::from));
             m.insert("state".into(), st.map_or(Json::Null, Json::from));
             let py = python("run", &Json::Array(vec![Json::Object(m)]));
-            let ps = py.as_array().unwrap()[0].get("status").and_then(Json::as_i64);
+            let ps = py.as_array().unwrap()[0]
+                .get("status")
+                .and_then(Json::as_i64);
             let pb = py.as_array().unwrap()[0]
                 .get("body")
                 .and_then(Json::as_str)

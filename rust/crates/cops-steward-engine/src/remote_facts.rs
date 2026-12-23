@@ -202,7 +202,15 @@ pub fn probe_facts_many(
         let i = idx[k];
         let host = &targets[i].0;
         let cached = cache.cached(host, now);
-        let (c, d) = probe_finish(cache, host, parsed, status, now, cached, failed.as_deref_mut());
+        let (c, d) = probe_finish(
+            cache,
+            host,
+            parsed,
+            status,
+            now,
+            cached,
+            failed.as_deref_mut(),
+        );
         slot[i] = Some((c, d, took));
     }
     slot.into_iter().map(|o| o.expect("slot")).collect()
@@ -739,10 +747,17 @@ mod par_tests {
 
     #[test]
     fn many_probe_uses_get_many_and_skips_cached_zero() {
-        let mut io = Par { many: RefCell::new(vec![]), single: 0, slow: None };
+        let mut io = Par {
+            many: RefCell::new(vec![]),
+            single: 0,
+            slow: None,
+        };
         let mut c = CapsCache::new();
         c.put("old", 0, None, 100.0);
-        let t = vec![("a".to_string(), vec!["x".to_string()]), ("old".to_string(), vec![])];
+        let t = vec![
+            ("a".to_string(), vec!["x".to_string()]),
+            ("old".to_string(), vec![]),
+        ];
         let r = probe_facts_many(&mut io, &mut c, &t, 5.0, 100.0, 4, None);
         assert_eq!(io.single, 0);
         assert_eq!(*io.many.borrow(), vec![4]);
@@ -753,14 +768,21 @@ mod par_tests {
 
     #[test]
     fn many_chat_reads_discard_slow_and_blame_only_bad_hosts() {
-        let mut io = Par { many: RefCell::new(vec![]), single: 0, slow: Some("h2") };
+        let mut io = Par {
+            many: RefCell::new(vec![]),
+            single: 0,
+            slow: Some("h2"),
+        };
         let t = vec![
             ("h1".to_string(), "a".to_string()),
             ("h2".to_string(), "b".to_string()),
         ];
         let mut failed = BTreeSet::new();
         let out = remote_last_assistant_many(&mut io, &t, 5.0, 2, &mut failed);
-        assert_eq!(out.get(&("h1".into(), "a".into())).map(String::as_str), Some("hi h1"));
+        assert_eq!(
+            out.get(&("h1".into(), "a".into())).map(String::as_str),
+            Some("hi h1")
+        );
         assert!(!out.contains_key(&("h2".into(), "b".into())));
         assert_eq!(failed, BTreeSet::from(["h2".to_string()]));
         assert_eq!(io.single, 0);
@@ -780,7 +802,11 @@ mod par_tests {
         };
         let rows = vec![row("proj")];
         let fresh = BTreeSet::from(["h1".to_string()]);
-        let io = Par { many: RefCell::new(vec![]), single: 0, slow: None };
+        let io = Par {
+            many: RefCell::new(vec![]),
+            single: 0,
+            slow: None,
+        };
         let mut e = RemoteEnricher::new(Box::new(io), 4, 10.0);
         let v = e.views(&rows, &world, &fresh, 1000.0);
         assert!(e.last_failed.is_empty());

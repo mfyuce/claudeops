@@ -20,8 +20,15 @@ fn key_off_does_nothing_key_on_opens_strong_only() {
     let mut h = hexer();
     assert!(!w.tbd_fmt_enabled());
     assert_eq!(w.sync_tbd_fmt(&docs, 1.0, &mut h).unwrap(), 0);
-    assert!(w.reader().questions("default").unwrap_or_default().is_empty());
-    assert!(!w.root().join("tbd_fmt_list.json").exists(), "kapalıyken dosya yazılmadı");
+    assert!(w
+        .reader()
+        .questions("default")
+        .unwrap_or_default()
+        .is_empty());
+    assert!(
+        !w.root().join("tbd_fmt_list.json").exists(),
+        "kapalıyken dosya yazılmadı"
+    );
 
     std::fs::write(d.path().join("front_tbd_formats"), "").unwrap();
     assert_eq!(w.sync_tbd_fmt(&docs, 2.0, &mut h).unwrap(), 1);

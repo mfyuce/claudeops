@@ -277,7 +277,11 @@ fn ho_on_open_takes_handover_after_start_and_notes_pending() {
         noted.lock().unwrap().clear();
         let (n2, h2) = (noted.clone(), handed.clone());
         let mut h = hooks(Arc::default());
-        h.resume_policy = Box::new(|_, f| ResumePolicy { fresh: f, ho_on_open: true, big_context: 0 });
+        h.resume_policy = Box::new(|_, f| ResumePolicy {
+            fresh: f,
+            ho_on_open: true,
+            big_context: 0,
+        });
         h.act_handover = Box::new(move |n, x| {
             h2.lock().unwrap().push((n.into(), x.into()));
             json!({"ok": ok})

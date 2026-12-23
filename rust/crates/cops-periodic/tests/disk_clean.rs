@@ -960,10 +960,7 @@ fn held_and_compiler_scans_use_injected_proc() {
     assert!(sess.exists(), "süreç içindeyken silinmez");
     assert!(!other.exists());
     assert_eq!(r.removed, 1);
-    assert!(r
-        .items
-        .iter()
-        .any(|i| i.why == "bir süreç kullanıyor"));
+    assert!(r.items.iter().any(|i| i.why == "bir süreç kullanıyor"));
     // derleyici taraması
     assert!(!compilers_running(&w.proc_()));
     std::fs::create_dir_all(w.proc_().join("9")).unwrap();
@@ -1064,7 +1061,11 @@ fn sweepable(w: &World) -> (PathBuf, PathBuf) {
     let rel = w.home().join(".cargo-target/release");
     w.file(&rel.join("taze"), 0.0, 10);
     for u in ["app-111", "lib-222"] {
-        w.file(&rel.join(".fingerprint").join(u).join("invoked.timestamp"), 100.0, 1);
+        w.file(
+            &rel.join(".fingerprint").join(u).join("invoked.timestamp"),
+            100.0,
+            1,
+        );
         w.file(&rel.join("deps").join(u), 100.0, 100);
     }
     (rel.join("deps/app-111"), rel.join("deps/lib-222"))
@@ -1105,7 +1106,12 @@ fn running_binary_keeps_target_and_sweep_unit() {
     }
     let (used, idle) = sweepable(&w);
     process(&w, 11, "exe", &bin("exe"));
-    process(&w, 12, "exe", Path::new(&format!("{} (deleted)", bin("rebuilt").display())));
+    process(
+        &w,
+        12,
+        "exe",
+        Path::new(&format!("{} (deleted)", bin("rebuilt").display())),
+    );
     process(&w, 13, "exe", &used);
     std::fs::write(
         w.proc_().join("13/maps"),
@@ -1122,7 +1128,10 @@ fn running_binary_keeps_target_and_sweep_unit() {
     assert!(bin("exe").exists() && bin("rebuilt").exists() && bin("mapped").exists());
     assert!(!bin("idle").exists());
     assert!(used.exists());
-    assert!(w.home().join(".cargo-target/release/.fingerprint/app-111").exists());
+    assert!(w
+        .home()
+        .join(".cargo-target/release/.fingerprint/app-111")
+        .exists());
     assert!(!idle.exists());
     assert_eq!(r.removed, 2);
 }
@@ -1201,15 +1210,27 @@ fn live_session_ids_from_records() {
     let w = World::new();
     let mut cfg = cops_procscan::Config::for_dirs(&w.home(), &w.root.join("out"));
     cfg.proc_root = w.proc_();
-    assert_eq!(live_session_ids(&cfg), Some(BTreeSet::new()), "kayıt dizini yok");
+    assert_eq!(
+        live_session_ids(&cfg),
+        Some(BTreeSet::new()),
+        "kayıt dizini yok"
+    );
     let d = w.home().join(".claude/sessions");
     std::fs::create_dir_all(&d).unwrap();
     std::fs::create_dir_all(w.proc_().join("7")).unwrap();
     // adsız kayıt: tarama atlar, pid kaydı yine sayılır; ölü pid sayılmaz
     std::fs::write(d.join("7.json"), r#"{"pid": 7, "sessionId": "BB"}"#).unwrap();
     std::fs::write(d.join("8.json"), r#"{"pid": 8, "sessionId": "olu"}"#).unwrap();
-    assert_eq!(live_session_ids(&cfg), Some(BTreeSet::from(["bb".to_string()])));
-    for bad in [r#"{"pid": 7}"#, r#"{"pid": 7"#, r#"[]"#, r#"{"sessionId": "x"}"#] {
+    assert_eq!(
+        live_session_ids(&cfg),
+        Some(BTreeSet::from(["bb".to_string()]))
+    );
+    for bad in [
+        r#"{"pid": 7}"#,
+        r#"{"pid": 7"#,
+        r#"[]"#,
+        r#"{"sessionId": "x"}"#,
+    ] {
         std::fs::write(d.join("7.json"), bad).unwrap();
         assert_eq!(live_session_ids(&cfg), None, "{bad}");
     }

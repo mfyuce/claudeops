@@ -185,7 +185,9 @@ impl Ctx<'_> {
         }
     }
     fn tree_info(&self, p: &Path, newer_than: Option<f64>) -> (i64, f64, bool) {
-        tree_info(p, newer_than, self.uid, &|m: &std::fs::Metadata| self.stamp(m))
+        tree_info(p, newer_than, self.uid, &|m: &std::fs::Metadata| {
+            self.stamp(m)
+        })
     }
     /// Python `_late_block`: silmeden HEMEN önceki son denetim (tarama uzun sürer; arada derleme/süreç/oturum başlamış olabilir).
     /// Engel nedeni ya da boş dize. `cargo_sweep`te tutulan birimler `paths`ten düşer.
@@ -828,12 +830,7 @@ fn drop_held(paths: Vec<PathBuf>, refs: Option<&Refs>) -> Vec<PathBuf> {
 }
 
 /// Python `cargo_sweep_candidates` (artifact düzeyi; profil başına tek aday). Bir süreç birimin çıktısını kullanıyorsa yalnız o birim kalır.
-pub fn cargo_sweep_candidates(
-    ctx: &Ctx,
-    roots: &[PathBuf],
-    idle_days: f64,
-    now: f64,
-) -> Vec<Item> {
+pub fn cargo_sweep_candidates(ctx: &Ctx, roots: &[PathBuf], idle_days: f64, now: f64) -> Vec<Item> {
     let (cutoff, uid) = (now - idle_days * DAY, ctx.uid);
     let mut out = Vec::new();
     let refs = ctx.held_paths(); // binlerce dosya için süreçler bir kez taranır
@@ -923,14 +920,7 @@ fn scratch_root_ok(root: &Path, uid: u32) -> bool {
 }
 
 /// Aday kararı (Python `_verdict` + öğe sözlüğü). `block`: çağıranın kendi engel nedeni (boş = yok).
-fn judge(
-    ctx: &Ctx,
-    kind: &'static str,
-    d: &Path,
-    idle_days: f64,
-    now: f64,
-    block: &str,
-) -> Item {
+fn judge(ctx: &Ctx, kind: &'static str, d: &Path, idle_days: f64, now: f64, block: &str) -> Item {
     let cutoff = now - idle_days * DAY;
     let (size, newest, ours) = ctx.tree_info(d, Some(cutoff));
     let why = if !ours {
@@ -1702,7 +1692,11 @@ mod tests {
     #[test]
     fn session_block_rules() {
         let sid = "0a1b2c3d-1111-2222-3333-444455556666";
-        let live = |v: &[&str]| v.iter().map(|s| s.to_string()).collect::<BTreeSet<String>>();
+        let live = |v: &[&str]| {
+            v.iter()
+                .map(|s| s.to_string())
+                .collect::<BTreeSet<String>>()
+        };
         assert!(!session_block(sid, None).is_empty(), "belirsiz = silme");
         assert_eq!(session_block("s", Some(&live(&[]))), "");
         assert!(!session_block(&sid.to_uppercase(), Some(&live(&[sid]))).is_empty());

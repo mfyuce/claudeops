@@ -641,7 +641,12 @@ impl StoreWriter {
 
     /// `tbd_bridge::sync_fmt`: yalnız `Strong` açık maddeler `tbd-fmt:` sorusu olur; `Weak/Section/strong-backlog` ayrı listeye
     /// (`tbd_fmt_list.json`) yazılır, soru DEĞİL. Anahtar kapalıysa hiçbir şey yapmaz. Dönen: açılan soru sayısı.
-    pub fn sync_tbd_fmt(&self, docs: &[(String, String)], now: f64, hex: Hex) -> Result<usize, String> {
+    pub fn sync_tbd_fmt(
+        &self,
+        docs: &[(String, String)],
+        now: f64,
+        hex: Hex,
+    ) -> Result<usize, String> {
         if docs.is_empty() || !self.tbd_fmt_enabled() {
             return Ok(0);
         }
@@ -662,7 +667,11 @@ impl StoreWriter {
             .and_then(|t| serde_json::from_str(&t).ok())
             .unwrap_or_default();
         let synced: std::collections::BTreeSet<&str> = docs.iter().map(|d| d.0.as_str()).collect();
-        list.retain(|e| !e.get("project").and_then(Value::as_str).is_some_and(|p| synced.contains(p)));
+        list.retain(|e| {
+            !e.get("project")
+                .and_then(Value::as_str)
+                .is_some_and(|p| synced.contains(p))
+        });
         for w in &res.weak {
             list.push(serde_json::json!({
                 "project": w.project, "id": w.id, "kind": w.kind, "shape": w.shape,

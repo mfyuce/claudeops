@@ -625,7 +625,10 @@ async fn factory_gets_the_shared_session_svc_and_the_ws_wake() {
     })));
     assert!(copsd::ho_stop::active(&w.ctx).is_some());
     let env = seen.lock().unwrap().take().expect("fabrika çağrıldı");
-    assert!(Arc::ptr_eq(&env.svc, &w.ctx.shared_session_svc().unwrap()), "tek SessionSvc örneği");
+    assert!(
+        Arc::ptr_eq(&env.svc, &w.ctx.shared_session_svc().unwrap()),
+        "tek SessionSvc örneği"
+    );
     env.wake.wake();
     tokio::time::timeout(Duration::from_secs(2), w.ctx.wake.notified())
         .await

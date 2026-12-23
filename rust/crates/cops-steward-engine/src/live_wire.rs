@@ -9,7 +9,8 @@ use crate::realfx::RealEffects;
 use crate::realports_brainwire::{shared_brain_control_process, BrainWireIn};
 use crate::realports_handover::{act_handover_fn, HandoverEnv};
 use crate::realports_wire::{
-    act_handover_hook, brain_start_fresh_via, real_extra, sess_hooks, sess_ports, wire_sess, RealExtraParts,
+    act_handover_hook, brain_start_fresh_via, real_extra, sess_hooks, sess_ports, wire_sess,
+    RealExtraParts,
 };
 use crate::realports_wiredata::RealWireData;
 use cops_providers::real::docs::StateDocStore;
@@ -42,16 +43,29 @@ pub struct LiveWire {
 
 fn runtime(paths: &Paths, env: &Env, docs: &Arc<StateDocs>) -> SpawnRuntime {
     let store = StateDocStore::new(docs.clone());
-    SpawnRuntime::build(RuntimeParts::new(paths.clone(), env.clone(), "python3", Arc::new(store)))
+    SpawnRuntime::build(RuntimeParts::new(
+        paths.clone(),
+        env.clone(),
+        "python3",
+        Arc::new(store),
+    ))
 }
 
 impl LiveWire {
     pub fn build(i: LiveWireIn) -> Result<LiveWire, String> {
-        let state = i.state_dir.to_str().ok_or("durum dizini UTF-8 değil")?.to_string();
+        let state = i
+            .state_dir
+            .to_str()
+            .ok_or("durum dizini UTF-8 değil")?
+            .to_string();
         if i.home.is_empty() {
             return Err("HOME yok".into());
         }
-        let paths = Paths { claudeops_dir: state, home: i.home.clone(), repo_dir: i.repo_dir };
+        let paths = Paths {
+            claudeops_dir: state,
+            home: i.home.clone(),
+            repo_dir: i.repo_dir,
+        };
         let docs = Arc::new(StateDocs::new(StateDir::at(&i.state_dir)));
         let svc = Arc::new(SessionSvc {
             rt: runtime(&paths, &i.env, &docs),
@@ -76,7 +90,14 @@ impl LiveWire {
             notifier: None,
             guard_path: None,
         });
-        Ok(LiveWire { svc, brain, scan, dir: i.state_dir, home: i.home, tmux: i.tmux })
+        Ok(LiveWire {
+            svc,
+            brain,
+            scan,
+            dir: i.state_dir,
+            home: i.home,
+            tmux: i.tmux,
+        })
     }
 
     pub fn svc(&self) -> Arc<SessionSvc> {
@@ -91,13 +112,31 @@ impl LiveWire {
     /// `_act("stop", brain)` (`RealSessOps::act_stop`, kill kuralı yolu), `waiting_refusal` = beyin bir kutuda bekliyorsa
     /// `waiting_error` (KAPALI yön: bekleyeni yeniden açma). `enrich`/`attach_backlog`/`notools_recover` HENÜZ bağsız (kimlik
     /// madde, müdahale yok): sonraki dilim.
-    pub fn tour(&self, effects: RealEffects, sid: &str, brain_name: &str, lang: &str) -> RealEffects {
+    pub fn tour(
+        &self,
+        effects: RealEffects,
+        sid: &str,
+        brain_name: &str,
+        lang: &str,
+    ) -> RealEffects {
         use crate::realfx::SessOps;
-        let data = Arc::new(RealWireData::new(self.svc.clone(), self.scan.clone(), &self.home, self.dir.clone(), sid));
+        let data = Arc::new(RealWireData::new(
+            self.svc.clone(),
+            self.scan.clone(),
+            &self.home,
+            self.dir.clone(),
+            sid,
+        ));
         let runner: Arc<dyn crate::realports_sess::SessRunner> = self.svc.clone();
         let hooks = |this: &LiveWire| {
             let h = act_handover_hook(
-                act_handover_fn(HandoverEnv::new(this.scan.clone(), &this.home, &this.dir.to_string_lossy(), this.tmux.clone(), lang)),
+                act_handover_fn(HandoverEnv::new(
+                    this.scan.clone(),
+                    &this.home,
+                    &this.dir.to_string_lossy(),
+                    this.tmux.clone(),
+                    lang,
+                )),
                 Box::new(|| {}),
             );
             sess_hooks(
@@ -121,23 +160,31 @@ impl LiveWire {
         )));
         let (b, sid1, name1) = (self.brain.clone(), sid.to_string(), brain_name.to_string());
         let (o1, o2, name2) = (ops.clone(), ops, brain_name.to_string());
-        effects.with_tour(Box::new(crate::realports_sess::HookTour(crate::realports_sess::TourHooks {
-            brain_start: Box::new(move || {
-                b.start_plain(&sid1)
-                    .and_then(|j| serde_json::from_str(&j.to_compact()).ok())
-                    .unwrap_or_else(|| serde_json::json!({"ok": false, "error": "brain_start unavailable"}))
-            }),
-            notools_recover: Box::new(|| None),
-            enrich: Box::new(|it| it.clone()),
-            attach_backlog: Box::new(|_| {}),
-            waiting_refusal: Box::new(move || {
-                let mut o = o1.lock().unwrap_or_else(|e| e.into_inner());
-                let s = o.running(&name2)?;
-                let w = o.session_waiting(&s);
-                (!w.is_empty()).then(|| crate::directive_in::waiting_error(&name2, &w, ""))
-            }),
-            stop_brain: Box::new(move || o2.lock().unwrap_or_else(|e| e.into_inner()).act_stop(&name1, false)),
-        })))
+        effects.with_tour(Box::new(crate::realports_sess::HookTour(
+            crate::realports_sess::TourHooks {
+                brain_start: Box::new(move || {
+                    b.start_plain(&sid1)
+                        .and_then(|j| serde_json::from_str(&j.to_compact()).ok())
+                        .unwrap_or_else(
+                            || serde_json::json!({"ok": false, "error": "brain_start unavailable"}),
+                        )
+                }),
+                notools_recover: Box::new(|| None),
+                enrich: Box::new(|it| it.clone()),
+                attach_backlog: Box::new(|_| {}),
+                waiting_refusal: Box::new(move || {
+                    let mut o = o1.lock().unwrap_or_else(|e| e.into_inner());
+                    let s = o.running(&name2)?;
+                    let w = o.session_waiting(&s);
+                    (!w.is_empty()).then(|| crate::directive_in::waiting_error(&name2, &w, ""))
+                }),
+                stop_brain: Box::new(move || {
+                    o2.lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .act_stop(&name1, false)
+                }),
+            },
+        )))
     }
 
     /// `effects`e kimlik için yerel oturum kapılarını takar (`lang`: devir mesajı dili).
@@ -170,11 +217,16 @@ impl LiveWire {
                 }),
                 act_handover: handover,
                 brain_start_fresh: brain_start_fresh_via(self.brain.clone(), sid.to_string()),
-                sleeper: Box::new(|s| std::thread::sleep(std::time::Duration::from_secs_f64(s.max(0.0)))),
+                sleeper: Box::new(|s| {
+                    std::thread::sleep(std::time::Duration::from_secs_f64(s.max(0.0)))
+                }),
             });
             sess_hooks(data.clone(), x)
         };
         let runner: Arc<dyn crate::realports_sess::SessRunner> = self.svc.clone();
-        wire_sess(effects, sess_ports(runner, self.scan.clone(), self.tmux.clone(), mk))
+        wire_sess(
+            effects,
+            sess_ports(runner, self.scan.clone(), self.tmux.clone(), mk),
+        )
     }
 }

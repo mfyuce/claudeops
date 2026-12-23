@@ -298,12 +298,21 @@ fn broken_periodic_config_is_not_shown_as_enabled() {
         br#"{"jobs": {"bilinmeyen": 1}}"#,
         br#"{"jobs": {"disk_clean": {"mode": "dry"}}, "custom": {"x": 1}}"#,
     ];
-    for (body, on) in bad.iter().map(|b| (*b, false)).chain(ok.iter().map(|b| (*b, true))) {
+    for (body, on) in bad
+        .iter()
+        .map(|b| (*b, false))
+        .chain(ok.iter().map(|b| (*b, true)))
+    {
         let e = Env::new();
         e.write("periodic.json", body);
         let out = assert_same(&e, Backend::Files);
         let enabled = out.get("disk_clean").and_then(|d| d.get("enabled"));
-        assert_eq!(enabled, Some(&Json::Bool(on)), "{}", String::from_utf8_lossy(body));
+        assert_eq!(
+            enabled,
+            Some(&Json::Bool(on)),
+            "{}",
+            String::from_utf8_lossy(body)
+        );
     }
 }
 

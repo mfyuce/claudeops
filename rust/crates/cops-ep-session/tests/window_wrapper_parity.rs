@@ -18,7 +18,10 @@ fn cases() -> Vec<(Vec<String>, bool)> {
         (vec!["bash", "-c", "cd /x; exec bash"], false),
         (vec!["bash", "-lc", "cd /x && claude; exec bash"], false),
         (vec!["bash", "-c"], false),
-        (vec!["bash", "-c", "cd /x && claude; exec bash", "ek"], false),
+        (
+            vec!["bash", "-c", "cd /x && claude; exec bash", "ek"],
+            false,
+        ),
         (vec!["bash", "/x/run.sh", "-c"], false),
         (vec!["sh", "-c", "cd /x && claude; exec bash"], false),
         (vec!["-bash"], false),

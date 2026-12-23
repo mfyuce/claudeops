@@ -108,7 +108,11 @@ fn front_and_parent(
                 killed += 1;
             }
         }
-        env.step(name, pid, &format!("outer_windows_loop count={count} killed={killed}"));
+        env.step(
+            name,
+            pid,
+            &format!("outer_windows_loop count={count} killed={killed}"),
+        );
         env.step(name, pid, "done");
         return result;
     }
@@ -165,7 +169,11 @@ fn clk_tck() -> Option<f64> {
 
 fn boot_time() -> Option<f64> {
     let raw = std::fs::read_to_string("/proc/stat").ok()?;
-    raw.lines().find_map(|l| l.strip_prefix("btime "))?.trim().parse().ok()
+    raw.lines()
+        .find_map(|l| l.strip_prefix("btime "))?
+        .trim()
+        .parse()
+        .ok()
 }
 
 fn ticks_to_epoch(ticks: u64) -> Option<f64> {
@@ -220,7 +228,9 @@ fn sig(pid: u32, ct: f64, signal: i32) -> Result<(), ProcErr> {
 
 impl Os for LibcOs {
     fn create_time(&self, pid: u32) -> Result<f64, ProcErr> {
-        stat_fields(pid).and_then(|f| ticks_to_epoch(f.3)).ok_or(ProcErr::NoSuch)
+        stat_fields(pid)
+            .and_then(|f| ticks_to_epoch(f.3))
+            .ok_or(ProcErr::NoSuch)
     }
     fn term(&self, pid: u32, ct: f64) -> Result<(), ProcErr> {
         sig(pid, ct, libc::SIGTERM)

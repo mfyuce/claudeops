@@ -371,7 +371,13 @@ fn orch_local_dry_run_on_private_tmux() {
         sc.spawn(|| {
             std::thread::sleep(std::time::Duration::from_millis(2500));
             append(&jsonl, &row("user", "do the thing"));
-            append(&jsonl, &row("assistant", "worker-reply-text\nCOPS-VERDICT: yes\nCOPS-END"));
+            append(
+                &jsonl,
+                &row(
+                    "assistant",
+                    "worker-reply-text\nCOPS-VERDICT: yes\nCOPS-END",
+                ),
+            );
         });
         run_thread(&host, &state_o, &store, &spec);
     });

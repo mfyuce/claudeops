@@ -232,7 +232,11 @@ fn tick_respects_enabled_and_mode() {
         life.tick(30.0, &env, &ops).is_some(),
         "ayar kapalı ama canlı çocuk var: süpürülür"
     );
-    assert_eq!(*ops.stops.lock().unwrap(), vec!["p_aj1"], "tavanı aşan durduruldu");
+    assert_eq!(
+        *ops.stops.lock().unwrap(),
+        vec!["p_aj1"],
+        "tavanı aşan durduruldu"
+    );
     env.enabled = true;
     assert!(life.tick(40.0, &env, &ops).is_none(), "sonraki vakit 60");
     life.set_mode(ReapMode::Off);

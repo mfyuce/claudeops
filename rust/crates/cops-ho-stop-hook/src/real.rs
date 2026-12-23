@@ -22,7 +22,10 @@ use std::sync::{Arc, Mutex};
 use tokio::runtime::Handle;
 
 fn pyexc(ty: &str, msg: impl Into<String>) -> PyExc {
-    PyExc { ty: ty.into(), msg: msg.into() }
+    PyExc {
+        ty: ty.into(),
+        msg: msg.into(),
+    }
 }
 
 fn wall() -> f64 {
@@ -43,7 +46,11 @@ impl Probe for ScanProbe<'_> {
         Ok(self
             .sessions
             .iter()
-            .map(|s| TLive { name: s.name.clone(), pid: s.pid, cli: s.cli.clone() })
+            .map(|s| TLive {
+                name: s.name.clone(),
+                pid: s.pid,
+                cli: s.cli.clone(),
+            })
             .collect())
     }
     fn registered(&self, name: &str) -> bool {
@@ -66,7 +73,12 @@ pub struct RealLocalFacts {
 }
 
 impl RealLocalFacts {
-    pub fn new(cfg: cops_procscan::Config, home: &str, state_dir: &str, tmux: cops_tmux::Tmux) -> Self {
+    pub fn new(
+        cfg: cops_procscan::Config,
+        home: &str,
+        state_dir: &str,
+        tmux: cops_tmux::Tmux,
+    ) -> Self {
         RealLocalFacts {
             live: LiveFacts::new(cfg, home, state_dir, tmux.clone()),
             docs: StateDocs::new(cops_state::StateDir::at(state_dir)),
@@ -78,8 +90,14 @@ impl RealLocalFacts {
 
 impl LocalFacts for RealLocalFacts {
     fn find_running(&self, name: &str) -> R<(Kind, Vec<HoProc>)> {
-        let scanned = cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip).sessions;
-        let probe = ScanProbe { sessions: &scanned, docs: &self.docs, tmux: &self.tmux };
+        let scanned =
+            cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip)
+                .sessions;
+        let probe = ScanProbe {
+            sessions: &scanned,
+            docs: &self.docs,
+            tmux: &self.tmux,
+        };
         let found = find_for_action_with(&probe, name, true).map_err(|e| pyexc("OSError", e))?;
         let to_proc = |l: &TLive| {
             let s = scanned.iter().find(|s| s.name == l.name && s.pid == l.pid);
@@ -116,14 +134,18 @@ impl LocalFacts for RealLocalFacts {
         }))
     }
     fn snapshot_for_live_sid(&self, _cwd: &str, cli: &str) -> R<bool> {
-        Ok(self.live.with_live(wall(), |l| l.snapshot_for_live_sid(Cli::parse(cli)).is_some()))
+        Ok(self.live.with_live(wall(), |l| {
+            l.snapshot_for_live_sid(Cli::parse(cli)).is_some()
+        }))
     }
     fn busy_pattern(&self, cli: &str) -> R<Option<String>> {
         Ok(Cli::parse(cli).busy_status_pattern().map(str::to_string))
     }
     fn discover_live_sid(&self, p: &HoProc) -> R<Option<String>> {
         // Python: `provider.discover_live_sid(cwd, live_snapshot)`; anlık görüntü `wait_local` içinde ayrıca alınır, burada yok.
-        Ok(self.live.with_live(wall(), |l| l.discover_live_sid(Cli::parse(&p.cli), None)))
+        Ok(self
+            .live
+            .with_live(wall(), |l| l.discover_live_sid(Cli::parse(&p.cli), None)))
     }
     fn busy_now(&self, name: &str, pattern: &str) -> R<bool> {
         // `BusyMatcher` Sync değil (desen önbelleği RefCell): çağrı başına taze (önbellek yalnız aynı çağrı içinde işe yarar)
@@ -145,7 +167,11 @@ pub struct RealRemoteWorld {
 
 impl RealRemoteWorld {
     pub fn new(io: RealRemoteIo, fed: Arc<Federation>, rt: Handle) -> Self {
-        RealRemoteWorld { io: Mutex::new(io), fed, rt }
+        RealRemoteWorld {
+            io: Mutex::new(io),
+            fed,
+            rt,
+        }
     }
     fn block<F: std::future::Future>(&self, f: F) -> F::Output {
         if Handle::try_current().is_ok() {
@@ -167,8 +193,18 @@ impl RemoteWorld for RealRemoteWorld {
     }
     fn proxy_get(&self, path: &str, host: &str, params: &[(&str, &str)]) -> (Json, u16) {
         let hosts = self.fed.source.load();
-        let opts = GetOpts { dedup: true, timeout: None };
-        let r = self.block(self.fed.client.proxy_get(&hosts, host, path, params, opts, Caller::Unbound));
+        let opts = GetOpts {
+            dedup: true,
+            timeout: None,
+        };
+        let r = self.block(self.fed.client.proxy_get(
+            &hosts,
+            host,
+            path,
+            params,
+            opts,
+            Caller::Unbound,
+        ));
         reply_json(r.0, r.1)
     }
     fn proxy_action(&self, path: &str, host: &str, body: Json) -> (Json, u16) {
@@ -182,7 +218,14 @@ impl RemoteWorld for RealRemoteWorld {
                 )
             }
         };
-        let r = self.block(self.fed.client.proxy_action(&hosts, host, path, map, None, Caller::Unbound));
+        let r = self.block(self.fed.client.proxy_action(
+            &hosts,
+            host,
+            path,
+            map,
+            None,
+            Caller::Unbound,
+        ));
         reply_json(r.0, r.1)
     }
 }
@@ -195,15 +238,20 @@ pub struct RealHoRuntime {
 }
 
 impl RealHoRuntime {
-    pub fn new(diag: cops_providers::real::diaglog::DiagLog, notify: Arc<dyn Fn() + Send + Sync>) -> Self {
+    pub fn new(
+        diag: cops_providers::real::diaglog::DiagLog,
+        notify: Arc<dyn Fn() + Send + Sync>,
+    ) -> Self {
         RealHoRuntime { diag, notify }
     }
 }
 
 impl HoRuntime for RealHoRuntime {
     fn diag(&self, event: &str, fields: Vec<(&'static str, String)>) {
-        let f: Vec<(&str, serde_json::Value)> =
-            fields.iter().map(|(k, v)| (*k, serde_json::Value::String(v.clone()))).collect();
+        let f: Vec<(&str, serde_json::Value)> = fields
+            .iter()
+            .map(|(k, v)| (*k, serde_json::Value::String(v.clone())))
+            .collect();
         self.diag.log(event, &f);
     }
     fn bind_principal(&self, _principal: Option<&str>) {}
@@ -222,18 +270,35 @@ pub struct RealSessionBinder {
 }
 
 impl RealSessionBinder {
-    pub fn new(svc: Arc<cops_session_svc::SessionSvc>, cfg: cops_procscan::Config, home: &str, state_dir: &str) -> Self {
+    pub fn new(
+        svc: Arc<cops_session_svc::SessionSvc>,
+        cfg: cops_procscan::Config,
+        home: &str,
+        state_dir: &str,
+    ) -> Self {
         let tmux = svc.tmux.clone();
-        RealSessionBinder { live: LiveFacts::new(cfg, home, state_dir, tmux.clone()), pane: TmuxPane::new(tmux), svc }
+        RealSessionBinder {
+            live: LiveFacts::new(cfg, home, state_dir, tmux.clone()),
+            pane: TmuxPane::new(tmux),
+            svc,
+        }
     }
 }
 
 impl crate::compose::SessionBinder for RealSessionBinder {
     fn with_session(&self, lang: &str, f: &mut dyn FnMut(&crate::compose::SessionWorld<'_>)) {
-        let sessions = cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip).sessions;
-        let io = cops_steward_engine::realports_handover::RealHandoverIo::new(&self.live, &self.pane, sessions);
+        let sessions =
+            cops_procscan::find_sessions(self.live.scan_config(), cops_procscan::CpuMode::Skip)
+                .sessions;
+        let io = cops_steward_engine::realports_handover::RealHandoverIo::new(
+            &self.live, &self.pane, sessions,
+        );
         self.svc.with_ctx(lang, &mut |ctx, host| {
-            f(&crate::compose::SessionWorld { ctx, host, handover: &io });
+            f(&crate::compose::SessionWorld {
+                ctx,
+                host,
+                handover: &io,
+            });
         });
     }
 }
@@ -246,8 +311,10 @@ pub struct RealEngineBinder {
     pub clock: Arc<dyn Fn() -> f64 + Send + Sync>,
     /// `(RealDirectivePorts, RealSessOps)` (`realports_wire::sess_ports`): her çağrıda taze kancalarla.
     pub sess_ports: Box<
-        dyn Fn() -> (cops_steward_engine::realports_sess::RealDirectivePorts, cops_steward_engine::realports_sess::RealSessOps)
-            + Send
+        dyn Fn() -> (
+                cops_steward_engine::realports_sess::RealDirectivePorts,
+                cops_steward_engine::realports_sess::RealSessOps,
+            ) + Send
             + Sync,
     >,
     pub remote_io: Box<dyn Fn() -> Box<dyn RemoteIo + Send> + Send + Sync>,
@@ -258,7 +325,13 @@ pub struct RealEngineBinder {
 }
 
 impl crate::compose::EngineBinder for RealEngineBinder {
-    fn with_engine(&self, f: &mut dyn FnMut(&cops_steward_engine::directive_in::DirCtx<'_>, &mut dyn cops_steward_engine::directive_in::DirPorts)) {
+    fn with_engine(
+        &self,
+        f: &mut dyn FnMut(
+            &cops_steward_engine::directive_in::DirCtx<'_>,
+            &mut dyn cops_steward_engine::directive_in::DirPorts,
+        ),
+    ) {
         let (dirp, sess) = (self.sess_ports)();
         let remote = (self.remote_io)();
         cops_steward_engine::realports_dir::with_engine_ctx(
@@ -267,7 +340,11 @@ impl crate::compose::EngineBinder for RealEngineBinder {
             (self.clock)(),
             (self.known_hosts)(),
             (self.blueprints)(),
-            move |projects, world| cops_steward_engine::realports_dir::RealDirPorts::new(sess, dirp, projects, world, remote),
+            move |projects, world| {
+                cops_steward_engine::realports_dir::RealDirPorts::new(
+                    sess, dirp, projects, world, remote,
+                )
+            },
             f,
         );
     }
@@ -282,7 +359,8 @@ pub struct RealHoStopGate {
 
 impl crate::HoStopGate for RealHoStopGate {
     fn defer_to_python(&self, host: &str, name: &str, _exact: bool) -> bool {
-        (host.is_empty() || host == "local") && cops_session_svc::agent_related(&self.state_dir, name)
+        (host.is_empty() || host == "local")
+            && cops_session_svc::agent_related(&self.state_dir, name)
     }
 }
 
@@ -312,7 +390,9 @@ pub struct Wiring {
 /// Yan etkisiz kurulur; etkinleştirme `front_ho_stop_local` dosyası ve `copsd::Hooks::ho_stop` (copsd-ent) işidir.
 pub fn ho_stop_hook(w: Wiring) -> crate::HoStopHook {
     use cops_steward_engine::realports_handover::{act_handover_fn, HandoverEnv};
-    use cops_steward_engine::realports_wire::{act_handover_hook, real_extra, sess_hooks, sess_ports, RealExtraParts};
+    use cops_steward_engine::realports_wire::{
+        act_handover_hook, real_extra, sess_hooks, sess_ports, RealExtraParts,
+    };
     let clock: Arc<dyn Fn() -> f64 + Send + Sync> = Arc::new(wall);
     let tmux = w.svc.tmux.clone();
     let state_str = w.state_dir.to_string_lossy().to_string();
@@ -338,8 +418,12 @@ pub fn ho_stop_hook(w: Wiring) -> crate::HoStopHook {
                     clock: clock.clone(),
                     act_handover: act_handover_hook(act_handover_fn(env), Box::new(move || inv())),
                     // beyin açma bu yoldan ULAŞILMAZ (ho-stop yalnız devir/durdurma): kapalı yön
-                    brain_start_fresh: Box::new(|| serde_json::json!({"ok": false, "error": "brain_start ho-stop yolunda bağlı değil"})),
-                    sleeper: Box::new(|s| std::thread::sleep(std::time::Duration::from_secs_f64(s))),
+                    brain_start_fresh: Box::new(
+                        || serde_json::json!({"ok": false, "error": "brain_start ho-stop yolunda bağlı değil"}),
+                    ),
+                    sleeper: Box::new(|s| {
+                        std::thread::sleep(std::time::Duration::from_secs_f64(s))
+                    }),
                 }),
             )
         }
@@ -351,7 +435,9 @@ pub fn ho_stop_hook(w: Wiring) -> crate::HoStopHook {
         dir: w.state_dir.clone(),
         sid: "default".into(),
         clock: clock.clone(),
-        sess_ports: Box::new(move || sess_ports(runner.clone(), scan2.clone(), tmux2.clone(), &mk_hooks)),
+        sess_ports: Box::new(move || {
+            sess_ports(runner.clone(), scan2.clone(), tmux2.clone(), &mk_hooks)
+        }),
         remote_io: {
             let (fed, rt, br) = (fed.clone(), rt.clone(), br.clone());
             Box::new(move || Box::new(RealRemoteIo::new(fed.clone(), rt.clone(), br.clone())))
@@ -367,10 +453,29 @@ pub fn ho_stop_hook(w: Wiring) -> crate::HoStopHook {
     };
     let io = crate::compose::ComposedHoStopIo {
         runtime: Arc::new(RealHoRuntime::new(w.diag, w.notify)),
-        facts: Arc::new(RealLocalFacts::new(w.scan.clone(), &w.home, &state_str, tmux)),
-        session: Arc::new(RealSessionBinder::new(w.svc.clone(), w.scan, &w.home, &state_str)),
+        facts: Arc::new(RealLocalFacts::new(
+            w.scan.clone(),
+            &w.home,
+            &state_str,
+            tmux,
+        )),
+        session: Arc::new(RealSessionBinder::new(
+            w.svc.clone(),
+            w.scan,
+            &w.home,
+            &state_str,
+        )),
         engine: Arc::new(engine),
-        remote: Arc::new(RealRemoteWorld::new(RealRemoteIo::new(fed.clone(), rt.clone(), br), fed, rt)),
+        remote: Arc::new(RealRemoteWorld::new(
+            RealRemoteIo::new(fed.clone(), rt.clone(), br),
+            fed,
+            rt,
+        )),
     };
-    crate::HoStopHook::threaded(Arc::new(io), Arc::new(RealHoStopGate { state_dir: w.state_dir }))
+    crate::HoStopHook::threaded(
+        Arc::new(io),
+        Arc::new(RealHoStopGate {
+            state_dir: w.state_dir,
+        }),
+    )
 }

@@ -313,7 +313,8 @@ fn binary_shadow_with_external_db_writes_nothing_into_state_dir() {
     {
         let c = rusqlite::Connection::open(root.join("claudeops.db")).unwrap();
         c.pragma_update(None, "journal_mode", "WAL").unwrap();
-        c.execute_batch("create table t(x); insert into t values (1);").unwrap();
+        c.execute_batch("create table t(x); insert into t values (1);")
+            .unwrap();
     }
     let status = tmp.path().join("status.json");
     write(&status, &json!({"sessions": rows(&root)}));
@@ -322,12 +323,22 @@ fn binary_shadow_with_external_db_writes_nothing_into_state_dir() {
     std::fs::create_dir_all(&out_dir).unwrap();
     let db = out_dir.join("shadow.db");
     let out = std::process::Command::new(env!("CARGO_BIN_EXE_cops-stewardd"))
-        .args(["--state-dir", root.to_str().unwrap(), "--status-file", status.to_str().unwrap(), "--db"])
+        .args([
+            "--state-dir",
+            root.to_str().unwrap(),
+            "--status-file",
+            status.to_str().unwrap(),
+            "--db",
+        ])
         .arg(&db)
         .arg("--once")
         .output()
         .unwrap();
-    assert!(out.status.success(), "{}", String::from_utf8_lossy(&out.stderr));
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
     assert_eq!(snapshot(&root), before, "durum dizini degismemeli");
     assert!(!root.join("steward_engine.db").exists());
     assert!(db.exists(), "cikti --db yoluna yazilir");

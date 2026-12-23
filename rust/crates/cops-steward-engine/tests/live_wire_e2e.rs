@@ -21,15 +21,31 @@ fn fx(dir: &std::path::Path) -> RealEffects {
         fresh_human: Default::default(),
         blueprints: Default::default(),
     };
-    RealEffects::new(dir, "default", "", IndexMap::new(), Box::new(|| 1000.0), Box::new(|_| "ab".into())).with_gate(gate)
+    RealEffects::new(
+        dir,
+        "default",
+        "",
+        IndexMap::new(),
+        Box::new(|| 1000.0),
+        Box::new(|_| "ab".into()),
+    )
+    .with_gate(gate)
 }
 
 fn stop(name: &str) -> Action {
-    Action { kind: "stop".into(), name: name.into(), reason: "test".into(), ..Action::default() }
+    Action {
+        kind: "stop".into(),
+        name: name.into(),
+        reason: "test".into(),
+        ..Action::default()
+    }
 }
 
 fn err_of(v: &Value) -> String {
-    v.get("error").and_then(Value::as_str).unwrap_or("").to_string()
+    v.get("error")
+        .and_then(Value::as_str)
+        .unwrap_or("")
+        .to_string()
 }
 
 #[test]
@@ -49,7 +65,11 @@ fn unwired_is_unbound_wired_is_not() {
         state_dir: state.clone(),
         home: home.to_string_lossy().into_owned(),
         repo_dir: d.path().to_string_lossy().into_owned(),
-        env: Env::fixed([("HOME", home.to_str().unwrap()), ("CLAUDEOPS_DIR", state.to_str().unwrap()), ("PATH", "/usr/bin:/bin")]),
+        env: Env::fixed([
+            ("HOME", home.to_str().unwrap()),
+            ("CLAUDEOPS_DIR", state.to_str().unwrap()),
+            ("PATH", "/usr/bin:/bin"),
+        ]),
         tmux,
     })
     .expect("build");

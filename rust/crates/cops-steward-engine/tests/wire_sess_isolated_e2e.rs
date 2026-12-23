@@ -12,19 +12,21 @@
 use cops_session_svc::Kind;
 use cops_state::Json;
 use cops_steward_core::types::Action;
+use cops_steward_core::types::{Config, Project};
 use cops_steward_engine::apply::{apply, ApplyCfg};
 use cops_steward_engine::gate::GateOwned;
 use cops_steward_engine::reader::Reader;
 use cops_steward_engine::realfx::RealEffects;
 use cops_steward_engine::realports_handover::{act_handover_fn, HandoverEnv};
 use cops_steward_engine::realports_sess::SessRunner;
-use cops_steward_engine::realports_wire::{act_handover_hook, sess_hooks, sess_ports, wire_sess, Extra, WireData};
-use cops_steward_core::types::{Config, Project};
-use std::sync::atomic::{AtomicUsize, Ordering};
-use std::sync::Arc;
+use cops_steward_engine::realports_wire::{
+    act_handover_hook, sess_hooks, sess_ports, wire_sess, Extra, WireData,
+};
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use std::process::Command;
+use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::Arc;
 use std::sync::Mutex;
 use std::time::{Duration, Instant};
 use tempfile::TempDir;
@@ -106,8 +108,10 @@ impl Sandbox {
         cops_tmux::Tmux::with_socket(self.socket.clone()).tmpdir(self.p("tmux"))
     }
     fn settings(&self) -> Value {
-        serde_json::from_str(&std::fs::read_to_string(self.p("home/.claude/settings.json")).unwrap())
-            .unwrap()
+        serde_json::from_str(
+            &std::fs::read_to_string(self.p("home/.claude/settings.json")).unwrap(),
+        )
+        .unwrap()
     }
     fn fake_file(&self, f: &str) -> String {
         std::fs::read_to_string(self.p("fake").join(f)).unwrap_or_default()
@@ -130,7 +134,17 @@ impl Sandbox {
         .unwrap();
         let st = self
             .tmux_cmd()
-            .args(["new-session", "-d", "-s", name, "-x", "200", "-y", "50", "-c"])
+            .args([
+                "new-session",
+                "-d",
+                "-s",
+                name,
+                "-x",
+                "200",
+                "-y",
+                "50",
+                "-c",
+            ])
             .arg(self.p("ws"))
             .arg(format!("/bin/bash {}", run.display()))
             .status()
@@ -195,8 +209,6 @@ fn orig(sb: &Sandbox) -> Value {
     o
 }
 
-
-
 /// Devir yolunda açma/durdurma ÇAĞRILMAZ: çağrılırsa test düşer (yalnız `handover` kolu denenir).
 struct NoRun;
 impl SessRunner for NoRun {
@@ -229,7 +241,10 @@ impl WireData for Wd {
         None
     }
     fn project(&self, n: &str) -> Option<Project> {
-        Some(Project { name: n.into(), ..Project::default() })
+        Some(Project {
+            name: n.into(),
+            ..Project::default()
+        })
     }
     fn config(&self) -> Config {
         Config::default()
@@ -251,13 +266,23 @@ fn seed(sb: &Sandbox, session: &str, pending: bool) {
     let q = json!([{"id": "q20261216_100000_0001", "project": session, "text": "Acik soru izole?", "created_at": 1.0e9,
         "status": "open", "answer": "", "answered_at": 0.0}]);
     std::fs::write(sd.join("questions.json"), q.to_string()).unwrap();
-    let st = if pending { json!({"ho_pending": {session: 1.0e9}, "ho_close": {session: "pause"}}) } else { json!({}) };
+    let st = if pending {
+        json!({"ho_pending": {session: 1.0e9}, "ho_close": {session: "pause"}})
+    } else {
+        json!({})
+    };
     std::fs::write(sd.join("state.json"), st.to_string()).unwrap();
     std::fs::write(sd.join("log.jsonl"), "").unwrap();
 }
 
 /// Motor kurulumu: gerçek `RealEffects` + `wire_sess(sess_ports(..))`; devir kapanışı `act_handover_hook(act_handover_fn(..))`.
-fn run_action(sb: &Sandbox, cfg: cops_procscan::Config, session: &str, kind: &str, inval: Arc<AtomicUsize>) -> Value {
+fn run_action(
+    sb: &Sandbox,
+    cfg: cops_procscan::Config,
+    session: &str,
+    kind: &str,
+    inval: Arc<AtomicUsize>,
+) -> Value {
     let dir = sb.p("state");
     let reader = Reader::new(&dir);
     let settings = reader.settings().unwrap();
@@ -265,7 +290,13 @@ fn run_action(sb: &Sandbox, cfg: cops_procscan::Config, session: &str, kind: &st
     c.brain_name = "degnekci".into();
     let projects = reader.projects("default").unwrap();
     let index = reader.ownership_index(&settings).unwrap();
-    let world = reader.world("default", &c, &index, &reader.state("default").unwrap_or_default(), None);
+    let world = reader.world(
+        "default",
+        &c,
+        &index,
+        &reader.state("default").unwrap_or_default(),
+        None,
+    );
     let gate = GateOwned {
         sid: "default".into(),
         cfg: c,
@@ -283,14 +314,23 @@ fn run_action(sb: &Sandbox, cfg: cops_procscan::Config, session: &str, kind: &st
     let mk = {
         let (tmux, wd) = (tmux.clone(), wd.clone());
         move || {
-            let env = HandoverEnv::new(env_cfg.clone(), home.to_str().unwrap(), state.to_str().unwrap(), tmux.clone(), "tr");
+            let env = HandoverEnv::new(
+                env_cfg.clone(),
+                home.to_str().unwrap(),
+                state.to_str().unwrap(),
+                tmux.clone(),
+                "tr",
+            );
             let inv = inval.clone();
             sess_hooks(
                 wd.clone(),
                 Extra {
-                    act_handover: act_handover_hook(act_handover_fn(env), Box::new(move || {
-                        inv.fetch_add(1, Ordering::SeqCst);
-                    })),
+                    act_handover: act_handover_hook(
+                        act_handover_fn(env),
+                        Box::new(move || {
+                            inv.fetch_add(1, Ordering::SeqCst);
+                        }),
+                    ),
                     mark_card_stale: Box::new(|_| {}),
                     has_periodic_label: Box::new(|_| false),
                     brain_start_fresh: Box::new(|| json!({"ok": true})),
@@ -301,12 +341,28 @@ fn run_action(sb: &Sandbox, cfg: cops_procscan::Config, session: &str, kind: &st
         }
     };
     let ports = sess_ports(Arc::new(NoRun), cfg, tmux, mk);
-    let mut fx = RealEffects::new(&dir, "default", "", projects, Box::new(|| 1.0e9), Box::new(|_| "00".into()))
-        .with_gate(gate)
-        .with_notifier(Box::new(|_| true));
+    let mut fx = RealEffects::new(
+        &dir,
+        "default",
+        "",
+        projects,
+        Box::new(|| 1.0e9),
+        Box::new(|_| "00".into()),
+    )
+    .with_gate(gate)
+    .with_notifier(Box::new(|_| true));
     fx = wire_sess(fx, ports);
-    let acfg = ApplyCfg { sid: "default".into(), lang: "tr".into(), brain_name: "degnekci".into() };
-    let a = Action { kind: kind.into(), name: session.into(), reason: "r".into(), ..Action::default() };
+    let acfg = ApplyCfg {
+        sid: "default".into(),
+        lang: "tr".into(),
+        brain_name: "degnekci".into(),
+    };
+    let a = Action {
+        kind: kind.into(),
+        name: session.into(),
+        reason: "r".into(),
+        ..Action::default()
+    };
     apply(&a, &acfg, &mut fx)
 }
 
@@ -320,7 +376,11 @@ fn engine_handover_goes_through_wire_sess_and_restores_defaults() {
     let inval = Arc::new(AtomicUsize::new(0));
     let r = run_action(&sb, cfg, "hoisow", "handover", inval.clone());
     assert_eq!(r["ok"], json!(true), "yanıt: {r}");
-    assert!(sb.wait_pane("hoisow", "READY FOR HANDOVER", 10), "READY görünmedi:\n{}", sb.pane("hoisow"));
+    assert!(
+        sb.wait_pane("hoisow", "READY FOR HANDOVER", 10),
+        "READY görünmedi:\n{}",
+        sb.pane("hoisow")
+    );
     let lines = sb.fake_file("lines");
     let at = |s: &str| lines.find(s).unwrap_or_else(|| panic!("yok: {s}\n{lines}"));
     assert!(at("/model sonnet") < at("/effort high"));
@@ -328,7 +388,11 @@ fn engine_handover_goes_through_wire_sess_and_restores_defaults() {
     // motor açık soru notunu devir mesajına ekledi (realfx handover kolu)
     assert!(lines.contains("Acik soru izole?"), "{lines}");
     assert_eq!(sb.settings(), want, "genel ayar geri konmadı");
-    assert_eq!(inval.load(Ordering::SeqCst), 1, "tarama önbelleği düşürme çağrılmadı");
+    assert_eq!(
+        inval.load(Ordering::SeqCst),
+        1,
+        "tarama önbelleği düşürme çağrılmadı"
+    );
 }
 
 #[test]
@@ -338,7 +402,11 @@ fn engine_refused_handover_undoes_pending_state() {
     let want = orig(&sb);
     seed(&sb, "hoisov", true);
     let cfg = sb.open("hoisov", true);
-    let k = sb.tmux_cmd().args(["send-keys", "-t", "=hoisov:", "-l", "taslak metin"]).status().unwrap();
+    let k = sb
+        .tmux_cmd()
+        .args(["send-keys", "-t", "=hoisov:", "-l", "taslak metin"])
+        .status()
+        .unwrap();
     assert!(k.success());
     assert!(sb.wait_pane("hoisov", "taslak metin", 5));
     let inval = Arc::new(AtomicUsize::new(0));
@@ -349,7 +417,9 @@ fn engine_refused_handover_undoes_pending_state() {
     assert!(sb.pane("hoisov").contains("taslak metin"));
     assert_eq!(sb.settings(), want);
     // reddedilen devir geri alındı: ho_pending/ho_close temizlendi (undo_refused_handover)
-    let st: Value = serde_json::from_str(&std::fs::read_to_string(sb.p("state/steward/state.json")).unwrap()).unwrap();
+    let st: Value =
+        serde_json::from_str(&std::fs::read_to_string(sb.p("state/steward/state.json")).unwrap())
+            .unwrap();
     assert!(st["ho_pending"].get("hoisov").is_none(), "{st}");
     assert!(st["ho_close"].get("hoisov").is_none(), "{st}");
 }

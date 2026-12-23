@@ -10,7 +10,10 @@ use std::path::PathBuf;
 use std::process::{Command, Stdio};
 
 fn repo() -> PathBuf {
-    std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../..").canonicalize().unwrap()
+    std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../..")
+        .canonicalize()
+        .unwrap()
 }
 
 #[derive(Clone, Default)]
@@ -34,8 +37,9 @@ impl WireData for W {
         ["alfa", "beta"]
             .iter()
             .find(|p| {
-                n.strip_prefix(**p)
-                    .is_some_and(|r| r.is_empty() || r.starts_with(|c: char| c.is_ascii_digit() || c == '_'))
+                n.strip_prefix(**p).is_some_and(|r| {
+                    r.is_empty() || r.starts_with(|c: char| c.is_ascii_digit() || c == '_')
+                })
             })
             .map(|p| p.to_string())
     }
@@ -88,7 +92,11 @@ fn rows(kind: &str) -> Vec<Value> {
     match kind {
         "work" => vec![user("is"), asst("yaptim", 10)],
         "rfh" => vec![user("is"), asst("READY FOR HANDOVER ozet", 10)],
-        "rfh_user_after" => vec![user("is"), asst("READY FOR HANDOVER ozet", 10), user("devam")],
+        "rfh_user_after" => vec![
+            user("is"),
+            asst("READY FOR HANDOVER ozet", 10),
+            user("devam"),
+        ],
         "no_user" => vec![json!({"type":"summary"}), asst("x", 10)],
         "big_work" => vec![user("is"), asst("yaptim", 900_000)],
         "big_rfh" => vec![user("is"), asst("READY FOR HANDOVER ozet", 900_000)],
@@ -98,7 +106,10 @@ fn rows(kind: &str) -> Vec<Value> {
 }
 
 fn now_secs() -> f64 {
-    std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_secs_f64()
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_secs_f64()
 }
 
 fn write_jsonl(dir: &std::path::Path, tag: &str, kind: &str, age: f64) -> PathBuf {
@@ -106,7 +117,12 @@ fn write_jsonl(dir: &std::path::Path, tag: &str, kind: &str, age: f64) -> PathBu
     let body: String = rows(kind).iter().map(|r| r.to_string() + "\n").collect();
     std::fs::write(&p, body).unwrap();
     let t = std::time::SystemTime::now() - std::time::Duration::from_secs_f64(age);
-    std::fs::File::options().write(true).open(&p).unwrap().set_modified(t).unwrap();
+    std::fs::File::options()
+        .write(true)
+        .open(&p)
+        .unwrap()
+        .set_modified(t)
+        .unwrap();
     p
 }
 
@@ -137,9 +153,17 @@ fn oracle(input: &Value) -> Value {
         .stderr(Stdio::piped())
         .spawn()
         .unwrap();
-    c.stdin.take().unwrap().write_all(input.to_string().as_bytes()).unwrap();
+    c.stdin
+        .take()
+        .unwrap()
+        .write_all(input.to_string().as_bytes())
+        .unwrap();
     let o = c.wait_with_output().unwrap();
-    assert!(o.status.success(), "python: {}", String::from_utf8_lossy(&o.stderr));
+    assert!(
+        o.status.success(),
+        "python: {}",
+        String::from_utf8_lossy(&o.stderr)
+    );
     serde_json::from_slice(&o.stdout).unwrap()
 }
 
@@ -163,7 +187,16 @@ fn wire_decisions_match_python() {
         n += 1;
         write_jsonl(dir.path(), &format!("r{n}"), kind, age)
     };
-    let kinds = ["work", "rfh", "rfh_user_after", "no_user", "big_work", "big_rfh", "big_no_user", "empty"];
+    let kinds = [
+        "work",
+        "rfh",
+        "rfh_user_after",
+        "no_user",
+        "big_work",
+        "big_rfh",
+        "big_no_user",
+        "empty",
+    ];
     for kind in kinds {
         for age in [10.0, 1000.0] {
             for fresh in [false, true] {
@@ -224,7 +257,12 @@ fn wire_decisions_match_python() {
     for (cwd, rid, path, d) in [
         ("", Some("rid"), Some(p.clone()), "cwd yok"),
         ("/w", None, Some(p.clone()), "rid yok"),
-        ("/w", Some("rid"), Some(p.with_extension("yok")), "dosya yok"),
+        (
+            "/w",
+            Some("rid"),
+            Some(p.with_extension("yok")),
+            "dosya yok",
+        ),
         ("/w", Some("rid"), None, "yol yok"),
     ] {
         push(
@@ -252,12 +290,34 @@ fn wire_decisions_match_python() {
         .collect();
 
     // ---- live ----
-    let scan = ["alfa", "alfa20261215", "alfa20261215_2", "alfa2", "beta1", "adhoc20261031_1", "zeta20261031_2", "zetax", "other"];
-    let targets = ["alfa", "beta", "adhoc", "zeta", "nada", "alfa20261215", "alfa20261215_2", "zetax", "zeta"];
+    let scan = [
+        "alfa",
+        "alfa20261215",
+        "alfa20261215_2",
+        "alfa2",
+        "beta1",
+        "adhoc20261031_1",
+        "zeta20261031_2",
+        "zetax",
+        "other",
+    ];
+    let targets = [
+        "alfa",
+        "beta",
+        "adhoc",
+        "zeta",
+        "nada",
+        "alfa20261215",
+        "alfa20261215_2",
+        "zetax",
+        "zeta",
+    ];
     let mut live_in = vec![];
     for t in targets {
         live_in.push(json!({"target": t, "scan": scan}));
-        live_in.push(json!({"target": t, "scan": scan.iter().filter(|s| **s != t).collect::<Vec<_>>()}));
+        live_in.push(
+            json!({"target": t, "scan": scan.iter().filter(|s| **s != t).collect::<Vec<_>>()}),
+        );
     }
 
     // ---- main_model_effort ----
@@ -296,8 +356,10 @@ fn wire_decisions_match_python() {
         }
     }
 
-    let py = oracle(&json!({"resume": resume_in, "live": live_in, "mme": mme_in, "launch": launch_in,
-                            "blueprints": blueprints()}));
+    let py = oracle(
+        &json!({"resume": resume_in, "live": live_in, "mme": mme_in, "launch": launch_in,
+                            "blueprints": blueprints()}),
+    );
 
     for (i, r) in rcs.iter().enumerate() {
         let want = &py["resume"][i];
@@ -319,12 +381,24 @@ fn wire_decisions_match_python() {
     // live: Core.live_sessions mantığı (tam ad önce; yoksa same_project süzgeci)
     for (i, c) in live_in.iter().enumerate() {
         let target = c["target"].as_str().unwrap();
-        let names: Vec<String> = c["scan"].as_array().unwrap().iter().map(|v| v.as_str().unwrap().to_string()).collect();
-        let w = W { blueprints: blueprints(), ..W::default() };
+        let names: Vec<String> = c["scan"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|v| v.as_str().unwrap().to_string())
+            .collect();
+        let w = W {
+            blueprints: blueprints(),
+            ..W::default()
+        };
         let got: Vec<String> = if names.iter().any(|n| n == target) {
             vec![target.to_string()]
         } else {
-            names.iter().filter(|s| same_project(&w, target, s)).cloned().collect()
+            names
+                .iter()
+                .filter(|s| same_project(&w, target, s))
+                .cloned()
+                .collect()
         };
         assert_eq!(json!(got), py["live"][i], "live {target} {names:?}");
     }
@@ -334,7 +408,13 @@ fn wire_decisions_match_python() {
         let w = W {
             cli: s("cli"),
             default_model: s("default"),
-            project: Some(Project { name: "alfa".into(), phase: s("phase"), model: s("pmodel"), effort: s("peffort"), ..Project::default() }),
+            project: Some(Project {
+                name: "alfa".into(),
+                phase: s("phase"),
+                model: s("pmodel"),
+                effort: s("peffort"),
+                ..Project::default()
+            }),
             cfg: Some(Config {
                 planned_model: s("planned_model"),
                 planned_effort: s("planned_effort"),
@@ -349,9 +429,14 @@ fn wire_decisions_match_python() {
     }
 
     for (i, c) in launch_in.iter().enumerate() {
-        let w = W { cli: c["cli"].as_str().unwrap().into(), last: c["last"].as_object().cloned(), ..W::default() };
+        let w = W {
+            cli: c["cli"].as_str().unwrap().into(),
+            last: c["last"].as_object().cloned(),
+            ..W::default()
+        };
         // py: kw = {model, effort, fresh, lang}; kw.update(_launch_kwargs(..)) (kayıtlı model/effort ezer)
-        let mut want = json!({"name": "alfa", "model": "m", "effort": "e", "fresh": false, "lang": "tr"});
+        let mut want =
+            json!({"name": "alfa", "model": "m", "effort": "e", "fresh": false, "lang": "tr"});
         for (k, v) in py["launch"][i].as_object().unwrap() {
             want[k] = v.clone();
         }

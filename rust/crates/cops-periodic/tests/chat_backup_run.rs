@@ -620,17 +620,26 @@ fn lost_backup_file_is_not_sent_as_deletion() {
         let r = p.step(name, serde_json::json!({}), &a);
         assert_eq!(r["ok"], true, "{r}");
         assert!(
-            r["warnings"].to_string().contains("1 yedek dosyası çalışma ağacında yok"),
+            r["warnings"]
+                .to_string()
+                .contains("1 yedek dosyası çalışma ağacında yok"),
             "{r}"
         );
         let ls = git_in(&p.rs.claude, &p.rs.home, &["ls-files"]);
         assert!(ls.contains(lost) && ls.contains("-p1/yeni.jsonl"), "{ls}");
     }
     p.both(|w| {
-        git_in(&w.claude, &w.home, &["checkout", "HEAD", "--", "local", "memory"]);
+        git_in(
+            &w.claude,
+            &w.home,
+            &["checkout", "HEAD", "--", "local", "memory"],
+        );
     });
     let r = p.step("geri geldi", serde_json::json!({}), &a);
-    assert!(!r["warnings"].to_string().contains("çalışma ağacında yok"), "{r}");
+    assert!(
+        !r["warnings"].to_string().contains("çalışma ağacında yok"),
+        "{r}"
+    );
 }
 
 #[test]
