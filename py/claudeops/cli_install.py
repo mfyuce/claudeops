@@ -250,6 +250,9 @@ def _ensure_tui_default_locked(path: str, atomic_write_json: Any) -> None:
 
 def install_cli(cli_name: str, lang: str = "tr") -> Dict[str, Any]:
     """Aynı anda TEK kurulum (hepsi aynı npm prefix'ini ve ayar anahtarlarını yazar): ikinci istek beklemez, hemen reddedilir."""
+    if cli_name not in NPM_INSTALLABLE and cli_name not in SCRIPT_INSTALLABLE:
+        return {"ok": False, "error": ("bu CLI için otomatik kurulum yok" if lang == "tr"
+                                        else "no automated install for this CLI")}
     from .atomic_json import LockError, _open_lock_file
     try:
         os.makedirs(INSTALL_DIR, exist_ok=True)
@@ -272,9 +275,6 @@ def _install_cli_locked(cli_name: str, lang: str) -> Dict[str, Any]:
     kurulmamışsa REDDEDER -- kullanıcının kendi kurduğu bir binary'nin
     üzerine asla yazmaz. claudeops'un KENDİ kurulumuysa tekrar çağrı = update
     (hem npm hem agy'nin script'i her seferinde en güncel sürümü çeker)."""
-    if cli_name not in NPM_INSTALLABLE and cli_name not in SCRIPT_INSTALLABLE:
-        return {"ok": False, "error": ("bu CLI için otomatik kurulum yok" if lang == "tr"
-                                        else "no automated install for this CLI")}
     status = cli_status(cli_name)
     if status["found"] and not status["managed_by_claudeops"]:
         return {"ok": False, "error": ("zaten kurulu (claudeops tarafından kurulmadı, dokunulmuyor)"

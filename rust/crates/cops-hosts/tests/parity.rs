@@ -596,6 +596,7 @@ fn shared_constants_and_error_texts_equal_python() {
         ("invalid_url", RecordError::InvalidUrl),
         ("invalid_grpc_url", RecordError::InvalidGrpcUrl),
         ("invalid_extra_url", RecordError::InvalidExtraUrl),
+        ("invalid_token", RecordError::InvalidToken),
         ("corrupt", RecordError::Corrupt),
         ("blocked_host", RecordError::BlockedHost),
         ("token_required", RecordError::TokenRequired),

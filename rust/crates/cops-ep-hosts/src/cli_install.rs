@@ -131,8 +131,11 @@ impl Runner for ProcessRunner {
                 }
                 Ok(None) => {
                     // Yalnız kendi başlattığımız kurulum komutunun süreç grubu (Python `_run`); çocuk henüz `wait` edilmedi.
-                    // SAFETY: işaretsiz bir sistem çağrısı; grup kimliği bu çocuğun kendi pid'i.
-                    unsafe { libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL) };
+                    #[allow(clippy::disallowed_methods)]
+                    // SAFETY: yalnız `kill` sistem çağrısı; negatif kimlik, bu koşucunun açtığı süreç grubudur.
+                    unsafe {
+                        libc::kill(-(child.id() as libc::pid_t), libc::SIGKILL)
+                    };
                     #[allow(clippy::disallowed_methods)]
                     let _ = child.kill();
                     let _ = child.wait();
